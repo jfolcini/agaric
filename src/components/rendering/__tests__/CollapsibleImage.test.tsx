@@ -184,6 +184,16 @@ describe('CollapsibleImage', () => {
     expect(screen.getByTestId('resize-handle')).toBeInTheDocument()
   })
 
+  it('has no full-screen button while collapsed', async () => {
+    const user = userEvent.setup()
+    render(<CollapsibleImage src="/c.png" alt="a cat" />)
+    const name = t('attachment.openImageFullscreen', { filename: 'a cat' })
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('image-collapse-toggle'))
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+
   it('has no a11y violations while expanded', async () => {
     const { container } = render(<CollapsibleImage src="/c.png" alt="a cat" />)
     await waitFor(async () => {

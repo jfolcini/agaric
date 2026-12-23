@@ -97,9 +97,7 @@ describe('page-blocks applyPageSource (#5140 Phase 4b)', () => {
   it('a save that writes nothing adds no undo entry and keeps the redo stack', async () => {
     const redoRef: OpRef = { device_id: 'dev1', seq: 7 }
     useUndoStore.setState({
-      pages: new Map([
-        ['PAGE_1', { undoStack: [], undoDepth: 1, redoStack: [redoRef], redoGroupSizes: [1] }],
-      ]),
+      pages: new Map([['PAGE_1', { undoStack: [], redoStack: [redoRef], redoGroupSizes: [1] }]]),
     })
     stubInvoke(mockedInvoke, {
       apply_page_source: () => report(),

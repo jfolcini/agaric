@@ -650,8 +650,10 @@ fn tool_desc_set_property() -> ToolDescription {
                       value_num / value_date / value_ref / value_bool / value_list must be \
                       provided. A key whose definition holds several values (`multiple` in \
                       list_property_defs) takes value_list and nothing else; a key with no definition \
-                      takes a list of strings or numbers, as it takes any value; a key of one \
-                      value takes no list. The task \
+                      takes a list of strings or numbers, as it takes any value, and holds a \
+                      date as text; a key of one \
+                      value takes no list. A value_ref is held as a reference only under a key \
+                      defined as `ref`, and as the id in text under any other. The task \
                       keys behave as in the app: `todo_state` and `priority` take value_text, \
                       `due_date` and `scheduled_date` take value_date, and `todo_state = DONE` \
                       stamps `completed_at` and creates a repeating task's next occurrence; \
@@ -2107,13 +2109,18 @@ async fn handle_undo(
     let space_id = normalize_ulid_arg(&args.space_id);
     let block_ids = own_op_block_ids(pool, &args.op_refs).await?;
     let guarded: Vec<String> = block_ids.iter().map(|id| id.as_str().to_owned()).collect();
+    // Resolved before the revert: a move undone leaves its page, which reloads too.
+    let old_pages =
+        agaric_sync::sync_protocol::loro_sync::resolve_changed_page_ids(pool, &block_ids).await?;
     let undone = with_space_guard(
         &space_id,
         guarded,
         revert_ops_inner(pool, device_id, materializer, args.op_refs),
     )
     .await?;
-    emit_blocks_changed_for_all(pool, emitter, &block_ids).await;
+    let mut seeds = block_ids;
+    seeds.extend(old_pages.iter().map(|id| BlockId::from_trusted(id)));
+    emit_blocks_changed_for_all(pool, emitter, &seeds).await;
     to_tool_result(&json!({ "undone": undone }))
 }
 

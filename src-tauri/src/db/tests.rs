@@ -4287,6 +4287,7 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
              JOIN blocks b ON b.id = ac.block_id \
              WHERE ac.date IN (SELECT value FROM json_each(?1)) \
                AND b.deleted_at IS NULL \
+               AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED')) \
                AND (?2 IS NULL OR b.space_id = ?2) \
              GROUP BY ac.date, ac.source"
         };
@@ -5305,6 +5306,41 @@ async fn sync_deferred_purges_0126_is_strict_and_cascades_with_its_block_5712() 
         .await
         .unwrap();
     assert_eq!(left, 0, "the row goes with its block (ON DELETE CASCADE)");
+}
+
+/// 0142 adds `sync_deferred_purges.edited`: a row deferred before it
+/// reads as not edited, and the column takes only 0 or 1.
+#[tokio::test]
+async fn sync_deferred_purges_0142_edited_is_unset_on_the_rows_it_finds() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 141).await;
+    let block = "01J00000000000000000BK0142";
+    for sql in [
+        "INSERT INTO blocks (id, block_type, content) VALUES (?, 'content', 'x')",
+        "INSERT INTO sync_deferred_purges (block_id) VALUES (?)",
+    ] {
+        sqlx::query(sql)
+            .bind(block)
+            .execute(&pool)
+            .await
+            .expect("defer a block before the column exists");
+    }
+
+    apply_migrations_through(&pool, 141, 142).await;
+
+    let edited: Vec<i64> = sqlx::query_scalar("SELECT edited FROM sync_deferred_purges")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(edited, [0]);
+    sqlx::query("UPDATE sync_deferred_purges SET edited = 2")
+        .execute(&pool)
+        .await
+        .expect_err("edited is 0 or 1");
+    sqlx::query("UPDATE sync_deferred_purges SET edited = 1")
+        .execute(&pool)
+        .await
+        .expect("an edit marks the row");
 }
 
 /// 0127 raises each `pages_cache.last_edited_ms` below its page's

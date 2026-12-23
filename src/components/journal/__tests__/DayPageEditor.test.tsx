@@ -9,7 +9,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/components/editor/BlockTree', () => ({
@@ -74,7 +74,7 @@ import {
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -82,7 +82,9 @@ import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 const DAY = 'PAGE_DAY'
-const DATE_TITLE = 'Wed, Nov 25, 2026'
+/** 25 November 2026, a Wednesday. */
+const DATE = new Date(2026, 10, 25)
+const DATE_TITLE = 'Wednesday, November 25, 2026'
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ ...handlers }))
@@ -91,7 +93,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
 function renderDay(onAddBlock = vi.fn()) {
   return render(
     <PageBlockStoreProvider pageId={DAY}>
-      <DayPageEditor pageId={DAY} displayDate={DATE_TITLE} onAddBlock={onAddBlock} />
+      <DayPageEditor pageId={DAY} date={DATE} onAddBlock={onAddBlock} />
     </PageBlockStoreProvider>,
   )
 }
@@ -183,7 +185,7 @@ describe('DayPageEditor', () => {
       <PageBlockStoreProvider pageId={DAY}>
         <DayPageEditor
           pageId={DAY}
-          displayDate={DATE_TITLE}
+          date={DATE}
           actions={<button type="button">Open</button>}
           onAddBlock={vi.fn()}
         />
@@ -243,7 +245,7 @@ describe('DayPageEditor', () => {
         <PageBlockStoreProvider pageId={DAY}>
           <DayPageEditor
             pageId={DAY}
-            displayDate={DATE_TITLE}
+            date={DATE}
             actions={<button type="button">Bookmark</button>}
             onAddBlock={vi.fn()}
           />
@@ -274,7 +276,7 @@ describe('DayPageEditor', () => {
         <PageBlockStoreProvider pageId={DAY}>
           <DayPageEditor
             pageId={DAY}
-            displayDate={DATE_TITLE}
+            date={DATE}
             onAddBlock={vi.fn()}
             onDeleteRequest={onDeleteRequest}
           />
@@ -308,19 +310,19 @@ describe('DayPageEditor', () => {
   })
 
   describe('DayHeader', () => {
-    const renderHeader = (insideScroller: boolean) =>
+    const renderHeader = (insideScroller: boolean, actions?: ReactNode, kebab?: ReactNode) =>
       render(
         <ViewHeaderOutletProvider>
           <ViewHeaderOutletSlot insideScroller={insideScroller} />
           <main>
-            <DayHeader displayDate={DATE_TITLE} actions={<button type="button">Act</button>} />
+            <DayHeader date={DATE} actions={actions} kebab={kebab} />
           </main>
         </ViewHeaderOutletProvider>,
       )
     const heading = () => screen.getByRole('heading', { name: DATE_TITLE })
 
     it('on desktop heads the view from its header slot, with the actions', async () => {
-      const { container } = renderHeader(false)
+      const { container } = renderHeader(false, <button type="button">Act</button>)
       await waitFor(() => {
         expect(screen.getByTestId('view-header-outlet')).toContainElement(heading())
       })
@@ -333,11 +335,94 @@ describe('DayPageEditor', () => {
       try {
         const { container } = renderHeader(true)
         expect(screen.getByRole('main')).toContainElement(heading())
-        expect(screen.queryByRole('button', { name: 'Act' })).not.toBeInTheDocument()
         expect(await axe(container)).toHaveNoViolations()
       } finally {
         restore()
       }
+    })
+
+    it('on a phone heads the view when it holds the day’s menu', () => {
+      const restore = asTouch(390)
+      try {
+        renderHeader(true, undefined, <button type="button">Menu</button>)
+        const outlet = screen.getByTestId('view-header-outlet')
+        expect(outlet).toContainElement(heading())
+        expect(outlet).toContainElement(screen.getByRole('button', { name: 'Menu' }))
+      } finally {
+        restore()
+      }
+    })
+  })
+
+  describe('DayHeader’s two lines (#7590)', () => {
+    const lines = (container: HTMLElement) => [
+      container.querySelector('h1')?.textContent,
+      container.querySelector('[data-slot="feature-page-header-subtitle"]')?.textContent,
+    ]
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2026, 10, 25, 23, 59, 30))
+    })
+    afterEach(async () => {
+      vi.useRealTimers()
+      removePreference(PREFERENCES.journalDateFormat)
+      await i18n.changeLanguage('en')
+    })
+
+    it.each([
+      [new Date(2026, 10, 25), 'Wednesday', 'Today · November 25, 2026'],
+      [new Date(2026, 10, 24, 18), 'Tuesday', 'Yesterday · November 24, 2026'],
+      [new Date(2026, 10, 26), 'Thursday', 'Tomorrow · November 26, 2026'],
+      [new Date(2026, 10, 22), 'Sunday', '3 days ago · November 22, 2026'],
+      [new Date(2026, 10, 30), 'Monday', 'In 5 days · November 30, 2026'],
+      [new Date(2026, 10, 19), 'Thursday', '6 days ago · November 19, 2026'],
+      [new Date(2026, 11, 1), 'Tuesday', 'In 6 days · December 1, 2026'],
+      [new Date(2026, 10, 18), 'Wednesday', 'November 18, 2026'],
+      [new Date(2026, 11, 2), 'Wednesday', 'December 2, 2026'],
+      [new Date(2025, 10, 25), 'Tuesday', 'November 25, 2025'],
+    ])('%s reads %s over %s', (date, weekday, line) => {
+      const { container } = render(<DayHeader date={date} />)
+      expect(lines(container)).toEqual([weekday, line])
+    })
+
+    it.each([
+      ['yyyy-MM-dd', 'Today · 2026-11-25'],
+      ['MMMM d, yyyy', 'Today · November 25, 2026'],
+      ['dd/MM/yyyy', 'Today · 25/11/2026'],
+      ['EEE, MMM d', 'Today · Wed, Nov 25'],
+    ] as const)(
+      'in the %s format its second line is %s, its name still the full date',
+      (fmt, line) => {
+        writePreference(PREFERENCES.journalDateFormat, fmt)
+        const { container } = render(<DayHeader date={DATE} />)
+        expect(lines(container)).toEqual(['Wednesday', line])
+        expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(DATE_TITLE)
+      },
+    )
+
+    it('opens each line with a capital where the language writes its days small', async () => {
+      await i18n.changeLanguage('es')
+      const { container } = render(<DayHeader date={DATE} />)
+      expect(lines(container)).toEqual(['Miércoles', 'Hoy · 25 de noviembre de 2026'])
+      expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+        'Miércoles, 25 de noviembre de 2026',
+      )
+    })
+
+    it('sets only Today in ink', () => {
+      const { rerender } = render(<DayHeader date={DATE} />)
+      expect(screen.getByText('Today')).toHaveClass('text-foreground', 'font-medium')
+      rerender(<DayHeader date={new Date(2026, 10, 24)} />)
+      expect(screen.getByText('Yesterday')).not.toHaveClass('text-foreground')
+    })
+
+    it('becomes Yesterday as midnight passes', () => {
+      const { container } = render(<DayHeader date={DATE} />)
+      act(() => {
+        vi.advanceTimersByTime(31_000)
+      })
+      expect(lines(container)).toEqual(['Wednesday', 'Yesterday · November 25, 2026'])
     })
   })
 
@@ -390,7 +475,7 @@ describe('DayPageEditor', () => {
         <PageBlockStoreProvider pageId={DAY}>
           <DayPageEditor
             pageId={DAY}
-            displayDate={DATE_TITLE}
+            date={DATE}
             onAddBlock={vi.fn()}
             onDeleteRequest={onDeleteRequest}
           />

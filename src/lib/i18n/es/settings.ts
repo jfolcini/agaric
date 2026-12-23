@@ -9,6 +9,15 @@ export const settings: Record<string, string> = {
   'settings.autostart.description': 'Abre Agaric automáticamente al iniciar sesión en tu equipo.',
   'settings.autostart.label': 'Abrir al iniciar sesión',
   'settings.autostart.toggleFailed': 'No se ha podido cambiar la opción de abrir al iniciar sesión',
+  'settings.keepRunning.label': 'Seguir en ejecución al cerrar la ventana',
+  'settings.keepRunning.description':
+    'Los recordatorios, la captura rápida y la sincronización siguen activos, con un icono en la bandeja del sistema. Si no ves ningún icono, vuelve a abrir Agaric para recuperar la ventana.',
+  'settings.keepRunning.failed':
+    'No se ha podido actualizar el icono de la bandeja, así que «Seguir en ejecución al cerrar la ventana» ha vuelto a su estado anterior.',
+  'tray.open': 'Abrir Agaric',
+  'tray.quit': 'Salir',
+  'tray.hiddenTitle': 'Agaric sigue en ejecución',
+  'tray.hiddenBody': 'Ciérralo desde el icono de la bandeja.',
   'settings.debugMode.label': 'Modo de depuración',
   'settings.debugMode.description':
     'Muestra códigos de error técnicos en los mensajes de error de diálogos y paneles, como un emparejamiento fallido. Déjalo desactivado para el uso diario; actívalo para anotar el código al informar de un problema.',
@@ -129,6 +138,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Recordarme las tareas que vencen',
   'notifications.enableDescription':
     'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, a la hora de recordatorio indicada abajo, mientras Agaric está en ejecución o minimizado. Los recordatorios son por dispositivo.',
+  'notifications.stopOnClose': 'Los recordatorios se detienen al cerrar Agaric.',
+  'notifications.keepRunning': 'Seguir en ejecución',
   'notifications.reminderTimeLabel': 'Hora del recordatorio',
   'notifications.reminderTimeDescription':
     'Hora local a la que se avisa de una tarea que vence hoy. Si abres Agaric más tarde ese día, se avisa igualmente una vez.',

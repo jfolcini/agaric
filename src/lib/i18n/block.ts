@@ -54,8 +54,9 @@ export const block: Record<string, string> = {
   // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
   // exactly as is, in English.
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
-  // Translators: Screen-reader description of a block on phones.
-  'block.swipeRowDescription': 'Swipe left to delete this block',
+  // Translators: Small label under a block whose text could not be saved yet. It is still on screen
+  // and is saved again later.
+  'block.notSaved': 'Not saved',
 
   // Translators: Block controls: the selection checkbox shown on hover (label and tooltip; Ctrl and
   // Shift are keys), the delete button revealed by swiping a block left on phones, and the arrow
@@ -95,9 +96,14 @@ export const block: Record<string, string> = {
 
   // Translators: Task checkbox at the start of a task block and the priority badge next to it:
   // screen-reader labels and tooltips. {{state}} = the task keyword (TODO, DOING, DONE,
-  // CANCELLED, kept in English); {{level}} = "P1", "P2" or "P3"; "cycle" = step to the next one.
-  'block.taskCycle': 'Task: {{state}}. Click to cycle.',
-  'block.todoCycleTip': '{{state}} (Ctrl+Enter to cycle)',
+  // CANCELLED, kept in English); "complete" = mark done, "open again" = set back to TODO.
+  // taskStateMenu names the menu of the four states. {{level}} = "P1", "P2" or "P3"; "cycle" =
+  // step to the next one.
+  'block.taskComplete': 'Task: {{state}}. Click to complete.',
+  'block.taskReopen': 'Task: {{state}}. Click to open again.',
+  'block.taskCompleteTip': '{{state}}. Click to complete (Ctrl+Enter for the next state)',
+  'block.taskReopenTip': '{{state}}. Click to open again',
+  'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',
 
@@ -142,6 +148,22 @@ export const block: Record<string, string> = {
   'block.pastedBlocks_other': 'Pasted {{count}} blocks',
   'block.pasteAsText': 'Paste as text',
   'block.pasteUndoStale': 'The page changed after the paste, so it can no longer be undone here',
+
+  // Translators: *Move to page…* window, opened from a block's menu, the selection bar or /move:
+  // it searches this space's pages; {{name}} = the typed text; leaveLink is a checkbox.
+  'moveToPage.title': 'Move to page',
+  'moveToPage.description': 'Pick the page to move the blocks to. They go to its end.',
+  'moveToPage.searchPlaceholder': 'Search pages…',
+  'moveToPage.recentPages': 'Recent pages',
+  'moveToPage.noMatch': 'No pages found',
+  'moveToPage.createPage': 'Create page “{{name}}”',
+  'moveToPage.leaveLink': 'Leave a link here',
+  // Translators: toasts after the move; {{title}} = the page the blocks went to.
+  'moveToPage.moved_one': 'Moved to {{title}}',
+  'moveToPage.moved_other': '{{count}} blocks moved to {{title}}',
+  'moveToPage.openPage': 'Open page',
+  'moveToPage.linkFailed': 'The blocks moved, but the link was not added',
+  'moveToPage.undoStale': 'The move can no longer be undone here',
 
   // Translators: Paperclip chip on a block that has attached files: screen-reader label and
   // tooltip; the click shows or hides the list of files. {{count}} = number of files.
@@ -281,15 +303,15 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel: warning about spaces (separate notebooks)
   // whose changes do not reach other devices; {{spaces}} = space names separated by commas,
-  // {{count}} = how many. In the hint, the quoted “…” section title, "Settings › Sync &
-  // devices" and "Help" name other parts of the app: keep them matching those labels.
+  // {{count}} = how many. In the hint, "Help" names another part of the app: keep it
+  // matching that label.
   // A space whose changes are held back from other devices.
   'status.exportRefusedMessage_one':
     'Changes in the space {{spaces}} are not reaching your other devices: its sync data and its database disagree about a deleted block.',
   'status.exportRefusedMessage_other':
     'Changes in the spaces {{spaces}} are not reaching your other devices: their sync data and their database disagree about a deleted block.',
   'status.exportRefusedHint':
-    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric, and retry any change listed under “Sync changes that could not be applied” in Settings › Sync & devices. If it is still here after that, report a bug from Help.',
+    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric. If it is still here after that, report a bug from Help.',
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.

@@ -2,7 +2,7 @@
 //!
 //! A derived cache stores the OUTPUT of a rule: the FTS strip, the link and
 //! tag-ref token regexes, the agenda projection, the Pages title sort key, the
-//! page-link roll-up, the tag count. A change to the rule changes what the next write
+//! page-link roll-up, the tag count, the inherited tags. A change to the rule changes what the next write
 //! produces, but the rows already in the cache keep the old output until
 //! something rewrites them, and the integrity check, which folds with the new
 //! rule, reports every one of them.
@@ -41,10 +41,13 @@ pub enum Derivation {
     /// `tags_cache.usage_count`: `cache::tags::DESIRED_TAGS_SQL` and the
     /// one-tag `DESIRED_TAG_USAGE_SQL`.
     TagUsage,
+    /// `block_tag_inherited`: the walk `tag_inheritance::rebuild_all` inserts
+    /// from.
+    TagInheritance,
 }
 
 impl Derivation {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::FtsStrip,
         Self::LinkTokens,
         Self::TagRefTokens,
@@ -52,6 +55,7 @@ impl Derivation {
         Self::TitleSortKey,
         Self::PageLink,
         Self::TagUsage,
+        Self::TagInheritance,
     ];
 
     /// The `app_settings` key a completed rebuild records the version under.
@@ -64,6 +68,7 @@ impl Derivation {
             Self::TitleSortKey => "derivation.title_sort_key",
             Self::PageLink => "derivation.page_link",
             Self::TagUsage => "derivation.tag_usage",
+            Self::TagInheritance => "derivation.tag_inheritance",
         }
     }
 
@@ -77,7 +82,8 @@ impl Derivation {
             | Self::Agenda
             | Self::TitleSortKey
             | Self::PageLink
-            | Self::TagUsage => 1,
+            | Self::TagUsage
+            | Self::TagInheritance => 1,
         }
     }
 }
@@ -237,7 +243,7 @@ mod tests {
     /// its output over the conformance vectors at that version. The test
     /// fails on any change to the output, and its message gives both new
     /// values, so a change lands with a bump and every vault rebuilds once.
-    const GOLDEN: [(Derivation, i64, u64); 7] = [
+    const GOLDEN: [(Derivation, i64, u64); 8] = [
         (Derivation::FtsStrip, 1, 10_971_062_773_864_822_168),
         (Derivation::LinkTokens, 1, 6_396_512_025_153_374_395),
         (Derivation::TagRefTokens, 1, 15_668_115_924_102_391_061),
@@ -245,6 +251,7 @@ mod tests {
         (Derivation::TitleSortKey, 1, 3_269_616_282_180_891_170),
         (Derivation::PageLink, 1, 11_583_657_963_650_717_047),
         (Derivation::TagUsage, 1, 4_696_616_430_259_714_054),
+        (Derivation::TagInheritance, 1, 17_055_066_795_635_423_529),
     ];
 
     const VECTOR_FILES: [&str; 4] = [
@@ -365,6 +372,9 @@ mod tests {
                 .iter()
                 .map(|sql| (*sql).to_owned())
                 .collect(),
+            Derivation::TagInheritance => {
+                vec![crate::tag_inheritance::REBUILD_RULE_SQL.to_owned()]
+            }
             Derivation::TitleSortKey => corpus
                 .iter()
                 .map(|text| agaric_core::title_sort::title_sort_key(text))

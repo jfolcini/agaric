@@ -35,6 +35,7 @@ import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
+import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -2046,6 +2047,36 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
     ).toHaveValue('active')
   })
 
+  it.each([
+    { held: ['bookmark'], chip: null },
+    { held: ['bookmark', 'status'], chip: 'Properties 1' },
+  ])('counts none of the keys the app keeps: $held', async ({ held, chip }) => {
+    setupTagMock(['TAG_1'])
+    const tagMock = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: any) => {
+      if (cmd === 'get_properties')
+        return held.map((key) => ({
+          key,
+          value_text: null,
+          value_num: 1,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        }))
+      return tagMock?.(cmd, args)
+    })
+
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await screen.findByText('urgent')
+    await waitFor(() =>
+      expect(queryClient.getQueryData(pagePropertiesQueryKey('PAGE_1'))).toHaveLength(held.length),
+    )
+
+    const chips = screen.queryAllByRole('button', { name: /^Properties/ })
+    expect(chips.map((c) => c.textContent)).toEqual(chip === null ? [] : [expect.anything()])
+    if (chip !== null) expect(chips[0]).toHaveAccessibleName(chip)
+  })
+
   it('aliases shown when aliases exist', async () => {
     setupTagMock([], ['my-alias'])
 
@@ -2071,7 +2102,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
 // ── Error path tests ──────────────────────────────────────────────────────
 
 describe('PageHeader error paths', () => {
-  it('undo_page_group rejection is handled gracefully (no crash, depth rolled back)', async () => {
+  it('undo_page_group rejection is handled gracefully (no crash, nothing to redo)', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -2095,8 +2126,8 @@ describe('PageHeader error paths', () => {
       })
     })
 
-    // Store catches the error and rolls back — undo depth should be 0
-    expect(useUndoStore.getState().pages.get('PAGE_1')?.undoDepth ?? 0).toBe(0)
+    // Nothing was undone, so there is nothing to redo.
+    expect(useUndoStore.getState().canRedo('PAGE_1')).toBe(false)
   })
 
   it('redo_page_op rejection is handled gracefully (redo stack restored)', async () => {
@@ -2110,7 +2141,6 @@ describe('PageHeader error paths', () => {
           {
             undoStack: [],
             redoStack: [{ device_id: 'dev1', seq: 1 }],
-            undoDepth: 1,
             redoGroupSizes: [1],
           },
         ],
@@ -2141,7 +2171,6 @@ describe('PageHeader error paths', () => {
     // Store catches error and rolls back — redo stack should be restored
     const pageState = useUndoStore.getState().pages.get('PAGE_1')
     expect(pageState?.redoStack).toHaveLength(1)
-    expect(pageState?.undoDepth).toBe(1)
   })
 
   it('toggle template on rejection shows error toast', async () => {

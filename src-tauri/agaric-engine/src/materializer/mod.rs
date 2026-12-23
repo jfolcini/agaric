@@ -27,6 +27,7 @@ pub use handlers::{
     collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants,
     dispatch_restore_ancestors, dispatch_restore_descendants, reindex_purge_referrers_fts,
     reindex_restored_cohort_fts, reindex_restored_cohort_links, remove_deleted_cohort_fts,
+    seed_restored_cohort_repairs_tx,
 };
 // The apply-projection entry point the LOCAL command sites call
 // (`advance_cursor = false`).
@@ -45,7 +46,10 @@ pub use change_feed::{ChangeDomain, ChangeFeed, PendingChanges};
 pub use coordinator::INBOUND_REBUILD_DEBOUNCE;
 pub use dispatch::CommitOp;
 pub use dispatch::FULL_CACHE_REBUILD_TASKS;
-pub use dispatch::seed_inbound_sync_rebuilds_tx;
+pub use dispatch::{
+    clear_inbound_tag_inheritance_rebuild, seed_inbound_sync_rebuilds_tx,
+    seed_inbound_tag_inheritance_rebuild_tx,
+};
 // The `move_same_page` hint producer; the local move command is its caller. It
 // lives next to `invalidations_for_op`'s `MoveBlock` arm because the condition
 // it encodes (`page_id` unchanged AND a real page, so the roll-up key cannot

@@ -1,4 +1,5 @@
 use crate::db::{CommandTx, WriteCtx};
+use agaric_core::error::ValidationCode;
 use agaric_store::op::{BlockPlacement, MoveBlockPayload};
 use tracing::instrument;
 
@@ -144,7 +145,10 @@ async fn validate_move_in_tx(
         // path's own (a user-driven move must surface the error, whereas the
         // sync-replay fallback no-op-warns — see the helper docstring).
         if agaric_store::block_descendants::move_would_cycle(&mut ***tx, block_id, pid).await? {
-            return Err(AppError::validation("cycle detected".into()));
+            return Err(AppError::validation_coded(
+                ValidationCode::MoveUnderItself,
+                "cycle detected",
+            ));
         }
 
         // Depth check: count ancestors of the target parent (its depth from
@@ -192,9 +196,10 @@ async fn validate_move_in_tx(
         let subtree_depth = depths.subtree_depth;
 
         if parent_depth + 1 + subtree_depth > MAX_BLOCK_DEPTH {
-            return Err(AppError::validation(format!(
-                "maximum nesting depth of {MAX_BLOCK_DEPTH} exceeded"
-            )));
+            return Err(AppError::validation_coded(
+                ValidationCode::MoveTooDeep,
+                format!("maximum nesting depth of {MAX_BLOCK_DEPTH} exceeded"),
+            ));
         }
     }
 

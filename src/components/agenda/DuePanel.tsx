@@ -2,8 +2,9 @@
  * DuePanel -- the journal day's open tasks.
  *
  * On today's page and later ones the tasks sit under tabs All · Overdue ·
- * Today · This week · Later · No date (`task-buckets.ts`), counted from that
- * page's date, each with its count; All shows every tab's rows under its name.
+ * Today · This week · Later · No date (`task-buckets.ts`), each with its count;
+ * a coming day's own tab is named after it ("Tomorrow"). All shows every tab's
+ * rows under its name.
  * A past day lists the open tasks dated that day. Each list runs by date then
  * priority, flat or (the Group choice) under one heading per page, and every
  * row keeps its due or scheduled chip and its page. Uses cursor-based pagination for the day's own
@@ -17,10 +18,13 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
+import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
+import { PanelUnread } from '@/components/agenda/PanelUnread'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import {
   bucketTasks,
   byDateThenPriority,
+  taskDate,
   groupByPage,
   TASK_BUCKETS,
   type TaskBucket,
@@ -44,7 +48,7 @@ import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { formatDate } from '@/lib/date-utils'
+import { formatDate, formatNearDay } from '@/lib/date-utils'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
 import { cn } from '@/lib/utils'
 
@@ -61,10 +65,9 @@ export interface DuePanelProps {
 
 type Tab = 'all' | TaskBucket
 
-const BUCKET_LABEL_KEYS: Record<Tab, string> = {
+const BUCKET_LABEL_KEYS: Record<Exclude<Tab, 'today'>, string> = {
   all: 'duePanel.tabAll',
   overdue: 'duePanel.tabOverdue',
-  today: 'duePanel.tabToday',
   thisWeek: 'duePanel.tabThisWeek',
   later: 'duePanel.tabLater',
   noDate: 'duePanel.tabNoDate',
@@ -133,6 +136,7 @@ export function DuePanel({
     projectedLoading,
     openTasks,
     openTasksLoading,
+    readFailed,
     fromToday,
     loadMore,
   } = useDuePanelData({ date, excludePageId })
@@ -150,10 +154,13 @@ export function DuePanel({
   const buckets = useMemo(() => {
     if (!fromToday) return null
     const weekEnd = formatDate(endOfWeek(new Date(`${date}T00:00:00`), { weekStartsOn }))
-    return bucketTasks(blocks, openTasks, date, weekEnd)
-  }, [fromToday, blocks, openTasks, date, weekStartsOn])
+    return bucketTasks(blocks, openTasks, { day: date, today: todayStr, weekEnd })
+  }, [fromToday, blocks, openTasks, date, todayStr, weekStartsOn])
 
-  const dayRows = useMemo(() => blocks.toSorted(byDateThenPriority(date)), [blocks, date])
+  const dayRows = useMemo(
+    () => blocks.toSorted(byDateThenPriority((row) => taskDate(row) ?? date)),
+    [blocks, date],
+  )
 
   // A projected occurrence of one of the day's own rows is that row. An open task
   // dated another day is not: its next occurrence still lists on this day.
@@ -172,7 +179,7 @@ export function DuePanel({
     }))
   }, [buckets, dayRows, tab])
 
-  // The day's own rows and its projected occurrences list under Today.
+  // The day's own rows and its projected occurrences list under the day's tab.
   const showsToday = buckets === null || tab === 'all' || tab === 'today'
   const listedProjected = useMemo(
     () => (showsToday ? uniqueProjected : []),
@@ -241,9 +248,19 @@ export function DuePanel({
   const anyLoading = loading || projectedLoading || openTasksLoading
   // Nothing until there is a row: a panel shown while the reads are in flight
   // only to vanish when they come back empty blinks under the page.
-  if (blocks.length + openTasks.length + uniqueProjected.length === 0) return null
+  const rowCount =
+    buckets === null
+      ? blocks.length
+      : TASK_BUCKETS.reduce((sum, bucket) => sum + buckets[bucket].length, 0)
+  if (rowCount + uniqueProjected.length === 0) {
+    return anyLoading || readFailed ? <PanelUnread /> : null
+  }
 
-  // Today's projected occurrences count under Today, and so under All.
+  /** A tab's name, its heading's too: the shown day's own is named after that day. */
+  const tabLabel = (value: Tab): string =>
+    value === 'today' ? formatNearDay(date, todayStr) : t(BUCKET_LABEL_KEYS[value])
+
+  // The day's projected occurrences count under its own tab, and so under All.
   const tabCount = (value: Tab): number => {
     if (buckets === null) return 0
     const counted: readonly TaskBucket[] = value === 'all' ? TASK_BUCKETS : [value]
@@ -289,10 +306,13 @@ export function DuePanel({
         pageId={block.page_id}
         pageTitle={block.page_id ? (pageTitles.get(block.page_id) ?? t('duePanel.untitled')) : ''}
         breadcrumbArrow={t('duePanel.breadcrumbArrow')}
-        className="due-panel-item hover:bg-muted/50 active:bg-muted/70 ml-2 max-w-[calc(100%-0.5rem)]"
+        className={cn('due-panel-item hover:bg-muted/50 active:bg-muted/70', OUTLINE_ROW_CLASS)}
         contentClassName="due-panel-item-text"
         // Under its page's heading a row does not name the page again.
-        breadcrumbClassName={cn('due-panel-breadcrumb', inPageGroup && 'hidden')}
+        breadcrumbClassName={cn(
+          'due-panel-breadcrumb tasks-beside:text-end',
+          inPageGroup && 'hidden',
+        )}
         testId="due-panel-item"
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
@@ -309,7 +329,7 @@ export function DuePanel({
     // container carries no `tabIndex`; keydown bubbles up from the row.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
     <div
-      className="due-panel-content mt-1 space-y-2"
+      className={cn('due-panel-content mt-1 space-y-2', COLUMN_FILL_CLASS)}
       ref={listRef}
       onKeyDown={(e) => {
         if (navHandleKeyDown(e)) e.preventDefault()
@@ -320,10 +340,11 @@ export function DuePanel({
       )}
       {virtualRows.length > 0 && (
         <ScrollArea
+          className="-mx-3 tasks-beside:min-h-0"
           viewportRef={scrollParentRef}
           // The padding keeps the last row's chips their whole hit area, which
           // reaches below the row: the viewport clips there.
-          viewportClassName="due-panel-scroll max-h-[calc(100dvh-260px)] pb-2"
+          viewportClassName="due-panel-scroll max-h-[calc(100dvh-260px)] pb-2 tasks-beside:max-h-none"
         >
           <ul
             className="due-panel-blocks relative m-0 list-none p-0"
@@ -333,7 +354,7 @@ export function DuePanel({
               const row = virtualRows[virtualRow.index]
               if (!row) return null
               // Placed by `top`, not a transform: a transformed row is a stacking
-              // context, and the row after it would cover the 44 px hit area a
+              // context, and the row after it would cover the hit area a
               // chip on this row's last line reaches below it with.
               const style: React.CSSProperties = {
                 position: 'absolute',
@@ -364,10 +385,14 @@ export function DuePanel({
                         group.bucket === 'overdue' ? 'text-alert-error-foreground' : undefined
                       }
                     >
-                      <h2>{t(BUCKET_LABEL_KEYS[group.bucket])}</h2>
+                      <h2>{tabLabel(group.bucket)}</h2>
                     </SectionGroupHeader>
                   ) : (
-                    <SectionGroupHeader asChild className="pl-4">
+                    <SectionGroupHeader
+                      asChild
+                      // Under its tab's heading a page's starts where its tasks' text does.
+                      className={cn(group.nested && 'pl-[calc(0.75rem+var(--block-task-shift))]')}
+                    >
                       {group.nested ? (
                         <h3>{pageHeading(group.pageId)}</h3>
                       ) : (
@@ -402,7 +427,11 @@ export function DuePanel({
   )
 
   return (
-    <section className="due-panel" aria-label={t('duePanel.duePanelLabel')} data-testid="due-panel">
+    <section
+      className={cn('due-panel', COLUMN_FILL_CLASS)}
+      aria-label={t('duePanel.duePanelLabel')}
+      data-testid="due-panel"
+    >
       <div className="flex items-center gap-2">
         <CollapsiblePanelHeader
           isCollapsed={collapsed}
@@ -444,18 +473,39 @@ export function DuePanel({
         (buckets === null ? (
           list
         ) : (
-          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-            {/* Six tabs do not fit a phone's width: the row scrolls sideways. */}
-            <ScrollArea orientation="horizontal" viewportClassName="pb-1">
-              <TabsList className="w-max min-w-full px-2" aria-label={t('duePanel.tabsLabel')}>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as Tab)}
+            className={COLUMN_FILL_CLASS}
+          >
+            {/* Six tabs do not fit a phone's width: the row scrolls sideways. Beside the
+                notes they stand in two rows of three. */}
+            {/* `px-3 pt-2` in the hung viewport: a tab's focus ring, clear of the clip. */}
+            <ScrollArea
+              orientation="horizontal"
+              className="-mx-3 -mt-2 shrink-0"
+              viewportClassName="px-3 pt-2 pb-1"
+            >
+              <TabsList
+                className="w-max min-w-full tasks-beside:grid tasks-beside:grid-cols-[repeat(3,auto)] tasks-beside:auto-rows-[2.125rem] tasks-beside:coarse:auto-rows-(--touch-target) tasks-beside:gap-x-3 tasks-beside:gap-y-0"
+                aria-label={t('duePanel.tabsLabel')}
+              >
                 {(['all', ...TASK_BUCKETS] as const).map((value) => (
-                  <TabsTrigger key={value} value={value} data-testid={`due-panel-tab-${value}`}>
-                    <SectionCount label={t(BUCKET_LABEL_KEYS[value])} count={tabCount(value)} />
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="px-0 tasks-beside:justify-self-start"
+                    data-testid={`due-panel-tab-${value}`}
+                  >
+                    <SectionCount label={tabLabel(value)} count={tabCount(value)} />
                   </TabsTrigger>
                 ))}
               </TabsList>
             </ScrollArea>
-            <TabsContent value={tab}>{list}</TabsContent>
+            {/* Hung like the rows, so its focus ring goes round their tint. */}
+            <TabsContent value={tab} className={cn('-mx-3 px-3', COLUMN_FILL_CLASS)}>
+              {list}
+            </TabsContent>
           </Tabs>
         ))}
     </section>

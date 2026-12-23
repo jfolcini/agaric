@@ -708,7 +708,7 @@ export const properties: Record<string, string> = {
   // are the task states shown.
   'propertiesView.taskCycleHelpLabel': 'Task cycle help',
   'propertiesView.taskCycleHelpContent':
-    'Task states cycle in a fixed order: TODO → DOING → DONE → CANCELLED → none. The order puts the common terminal (DONE) immediately after work begins (DOING); CANCELLED is the abandon-without-completing escape hatch at the end.',
+    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. Ctrl+Enter steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
 
   // Translators: Page picker of a property that links to a page: empty state (title + hint) and a
   // button creating a page with the searched name ({{name}}).
@@ -857,7 +857,7 @@ export const properties: Record<string, string> = {
   // Translators: Agenda, add-filter menu: tooltip describing each filter type. Keep TODO, DOING,
   // DONE, CANCELLED and "#tag" as they are.
   'filter.dimension.status.description': 'Task workflow state — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Priority level — A (highest) through C',
+  'filter.dimension.priority.description': 'Priority level — 1 (highest) through 3',
   'filter.dimension.dueDate.description': 'Hard due date — overdue if past',
   'filter.dimension.scheduledDate.description': 'Soft scheduled start — not overdue if past',
   'filter.dimension.completedDate.description': 'When the task was marked DONE or CANCELLED',
@@ -865,14 +865,14 @@ export const properties: Record<string, string> = {
   'filter.dimension.tag.description': 'Match blocks carrying a specific #tag',
   'filter.dimension.property.description': 'Match a custom property key/value pair',
 
-  // Translators: A tag's suggested properties. `property.suggestedFrom` labels an empty
-  // property row a block is offered because its tag (`{{tag}}`, a tag name) lists the key. The
+  // Translators: A tag's suggested properties. `property.suggestedFrom` heads the
+  // empty property rows a block is offered because its tag (`{{tag}}`, a tag name) lists them. The
   // `tagProperties.*` strings are the "Properties for tagged blocks" section on a tag's page: the
   // keys listed as removable chips, toasts for adding or removing one, and "Set on tagged
   // blocks": pick a key (`{{key}}`, a property name) and a value, two checkboxes, a confirmation
   // counting the blocks that get the value (`{{added}}`) and the values it replaces
   // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written).
-  'property.suggestedFrom': 'from #{{tag}}',
+  'property.suggestedFrom': 'From #{{tag}}',
   'tagProperties.title': 'Properties for tagged blocks',
   'tagProperties.description':
     'Blocks tagged with this tag are offered these properties as empty rows.',

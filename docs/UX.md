@@ -28,6 +28,7 @@ Three rules dominate everything below:
    Enforced in `Button`, `Input`, `SelectTrigger`, `Switch` and `ToggleGroup`.
    The `max-sm:` divergence on inline indicators is documented in `docs/UI-MAP.md` § Mobile/a11y.
    Chips inside block text keep their drawn size, where a taller hit area would take taps and caret placement from the lines above and below; a tag chip in a list row reaches 44 px in height through `touch-hit-area`, laid under the row's own text and chips so that where the text wraps, a tap on another line reaches that line (#6532).
+   The date chip and the calendar button under a task's title are the exception to the 44 px height, decided by the maintainer on 2026-12-22: 44 px wide, but 32 px tall and downwards only (`touch-hit-below`). Centred, or any taller, they took the taps on the title above or on the next row's.
 
 Source layout:
 
@@ -80,6 +81,8 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   A page's title, its blocks' first glyph (text or a task's checkbox), Add block and its section headings start one x. What leads a block (the grip, the chevron) hangs left of that edge (`--block-hang`), except a top-level parent's chevron on a phone, which ends its row: the margin there is too narrow for a 44 px target.
   The box around what is edited holds them: block mode's editing row (`SortableBlock`'s frame) starts where its grip does, as page mode's frame does, so both modes draw one width from one left edge.
   A column that holds an outline takes `outline-column` so the pane keeps room for it.
+  The sections under it (*Tasks*, *Completed*, the references) keep two edges: what leads a line (a chevron, the first tab, a group's name, a checkbox) starts the column's edge, and what it leads (a section's name, a task's text) starts where a task's text does in the notes (`--block-task-shift`).
+  A row's tint and a scroll area hang 12 px past both sides of the column (`-mx-3`), so text, hairlines and page names keep to it (`OUTLINE_ROW_CLASS`).
 - **Block content follows its direction; the chrome stays left to right.**
   A block's content root carries `dir="auto"`, so its content mirrors in an Arabic or Hebrew block: CSS for block content uses logical properties (`ps-`, `me-`, `border-s`, `rounded-e`, `text-start`, `inset-inline-start`), never `left` / `right`, and a control placed in JS beside block content (the table handles) reads its element's computed `direction`.
   Code takes `dir="ltr"`, and a chip `dir="auto"`, so its label does not decide the block's direction.
@@ -259,10 +262,12 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block, in a task row and as a day's count in the Week headers.
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
-- **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row.
+- **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
   The page editor's title is its own (`PageTitleEditor`).
-- **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the journal's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
+  A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
+- **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
+  In a pane of 1200 px and more (`usePaneAtLeast`), the journal's Day keeps `--side-room` (408 px) free at the right for its tasks (`tasks-beside:`), and its title, formatting toolbar and notes centre in what is left.
   Month and Graph run full width, as canvases.
   A view's title starts its column's edge.
 - **ListViewState** (`src/components/common/`) — wraps list + empty + loading + error states.

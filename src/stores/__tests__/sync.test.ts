@@ -265,6 +265,14 @@ describe('useSyncStore', () => {
       expect(useSyncStore.getState().peerProgress).toEqual({})
     })
 
+    // The daemon skipped a queued dial: the peer's own session holds it, and
+    // this channel will carry nothing more.
+    it('shows no session for a dial skipped as already syncing', () => {
+      const record = useSyncStore.getState().recordPeerProgress
+      record('PEER_A', ops('in_progress', 0, 0))
+      expect(useSyncStore.getState().peerProgress).toEqual({})
+    })
+
     it('ends a peer whose file exchange failed', () => {
       const record = useSyncStore.getState().recordPeerProgress
       record('PEER_B', files('receiving', 1, 3_000))

@@ -46,7 +46,7 @@ import { useSlashCommandTemplate } from '@/components/block-tree/use-block-slash
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
-import { SLASH_COMMANDS, searchSlashCommands } from '@/lib/slash-commands'
+import { NAME_DASH, SLASH_COMMANDS, searchSlashCommands } from '@/lib/slash-commands'
 import { addRecentCommand, getRecentCommands, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
 
 export type {
@@ -115,8 +115,6 @@ export function isSlashCommandOffered(command: PickerItem): boolean {
   return command.id !== 'voice' || canRecordVoiceNote()
 }
 
-const NAME_DASH = ' — '
-
 /** A command as the menu shows it: the name before its label's dash, and what it does after it, apart (#7040). */
 function asMenuRow(command: PickerItem): PickerItem {
   const dash = command.label.indexOf(NAME_DASH)
@@ -163,6 +161,7 @@ export function useBlockSlashCommands({
   openPropertyDrawer,
   openVoiceNoteRecorder,
   openMeetingDialog,
+  openMoveToPage,
 }: UseBlockSlashCommandsParams): UseBlockSlashCommandsReturn {
   const template = useSlashCommandTemplate({ focusedBlockId, rootParentId, blocks, load, t })
   const handlers = useSlashHandlers()
@@ -202,6 +201,7 @@ export function useBlockSlashCommands({
     openPropertyDrawer,
     openVoiceNoteRecorder,
     openMeetingDialog,
+    openMoveToPage,
     tables,
   })
   useLayoutEffect(() => {
@@ -220,6 +220,7 @@ export function useBlockSlashCommands({
       openPropertyDrawer,
       openVoiceNoteRecorder,
       openMeetingDialog,
+      openMoveToPage,
       tables,
     }
   })

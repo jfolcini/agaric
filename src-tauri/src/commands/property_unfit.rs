@@ -26,6 +26,7 @@ use agaric_engine::block_ops::{PropertyDeclaration, check_property_fields, prope
 use agaric_engine::import::property_list_items;
 use agaric_engine::loro::coerce::{coerce_in, value_fields_under};
 use agaric_engine::loro::engine::PropertyValue;
+use agaric_engine::loro::projection::visible_holders;
 use agaric_store::op::{
     OpPayload, PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields,
     PropertyValueWrite, RewritePropertiesPayload, RewriteReason,
@@ -37,9 +38,7 @@ use super::properties::{
     UNCOUNTED_PROPERTY_KEYS, append_and_apply, refuse_builtin_definition_write, user_property_def,
     write_property_def_in_tx,
 };
-use super::property_keys::{
-    declared_def, refuse_internal_key, shown_value, value_fields, visible_holders,
-};
+use super::property_keys::{declared_def, refuse_internal_key, shown_value, value_fields};
 use super::{PropertyDefinition, WithOps, capture_op_refs, sanitize_internal_error};
 
 /// How many values of a key don't fit it: `unfit` on live blocks,

@@ -42,6 +42,8 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMenu'
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
+import { moveToPage, type TargetPage } from '@/components/block-tree/move-to-page'
+import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
@@ -100,8 +102,6 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { announce } from '@/lib/announcer'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -112,12 +112,19 @@ import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
-import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils'
+import {
+  computeSelectionRoots,
+  getDragDescendants,
+  planRunMove,
+  selectionRuns,
+} from '@/lib/tree-utils'
+import { dropDraft } from '@/lib/unsaved-edits'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import {
   clearTaskStates,
+  saveUnsavedEdits,
   storeOwnsBlock,
   usePageBlockStore,
   usePageBlockStoreApi,
@@ -516,6 +523,7 @@ export function BlockTree({
     setHistoryBlockId,
     propertyDrawerBlockId,
     setPropertyDrawerBlockId,
+    propertyDrawerKey,
     queryBuilderOpen,
     setQueryBuilderOpen,
     emojiPickerOpen,
@@ -524,12 +532,15 @@ export function BlockTree({
     setVoiceNoteBlockId,
     meetingBlockId,
     setMeetingBlockId,
+    movingIds,
+    setMovingIds,
     handleShowHistory,
     handleShowProperties,
     openQueryBuilder,
     openEmojiPicker,
     openVoiceNoteRecorder,
     openMeetingDialog,
+    openMoveToPage,
     handleEmojiSelect,
     handleQuerySave,
   } = useBlockDialogs({
@@ -544,7 +555,7 @@ export function BlockTree({
   const resolve = useBlockResolve()
   const onTagClick = useTagClickHandler()
   const properties = useBlockProperties()
-  const { handleToggleTodo, handleTogglePriority } = properties
+  const { handleToggleTodo, handleSetTodo, handleTogglePriority } = properties
 
   // ── Refs that bridge handlers defined later in the render ──────────
   // `rovingEditorRef` is read by `handleNavigate` (and others) which run
@@ -711,6 +722,7 @@ export function BlockTree({
     openPropertyDrawer: handleShowProperties,
     openVoiceNoteRecorder,
     openMeetingDialog,
+    openMoveToPage: (blockId) => openMoveToPage([blockId]),
   })
 
   // ── Multi-select hook ──────────────────────────────────────────────
@@ -840,7 +852,7 @@ export function BlockTree({
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
       // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const written = edit(blockId, newContent)
+      const written = edit(blockId, newContent, { revertOnFailure: true })
       // Not once the write answers: what is typed meanwhile would be lost, and
       // the editor may be on another block by then.
       editor?.mount(blockId, newContent)
@@ -1009,23 +1021,18 @@ export function BlockTree({
   useLayoutEffect(() => {
     leaveOnUnmount.current = () => {
       const re = rovingEditorRef.current
-      const id = re?.activeBlockId
-      if (!re || !id || !storeOwnsBlock(pageStore, id)) return
-      if (useBlockStore.getState().focusedBlockId !== id) return
-      persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+      const id = re?.activeBlockId ?? null
+      if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
+        persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+      }
+      // After the leave: the block it saves is not sent a second time.
+      if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
     }
   })
   useLayoutEffect(() => () => leaveOnUnmount.current(), [])
 
   // ── Draft discard callback (Discard, caret split) ─────────────────────
-  const handleDiscardDraft = useCallback((blockId: string) => {
-    commands
-      .deleteDraft(blockId)
-      .then(unwrap)
-      .catch((err: unknown) => {
-        logger.warn('BlockTree', 'Failed to delete draft on discard', { blockId }, err)
-      })
-  }, [])
+  const handleDiscardDraft = useCallback((blockId: string) => void dropDraft(blockId), [])
 
   // A move steps over a folded heading and its section, and a folded
   // heading's move carries its section, as their drags do (`foldedMove`).
@@ -1080,6 +1087,29 @@ export function BlockTree({
       announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
     },
     [handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
+  )
+  const { onCreatePage } = resolve
+  const moveBlocksToPage = useCallback(
+    async (ids: string[], pick: PagePick, leaveLink: boolean) => {
+      let target: TargetPage
+      try {
+        target =
+          'create' in pick ? { id: await onCreatePage(pick.create), title: pick.create } : pick
+      } catch {
+        // `onCreatePage` logged it.
+        notify.error(t('error.createPageFailed'))
+        return
+      }
+      // A folded heading takes the siblings its fold hides, as its own move does.
+      const rows = pageStore.getState().blocks
+      const roots = computeSelectionRoots(
+        rows,
+        ids.flatMap((id) => [id, ...foldedSiblings(id)]),
+      )
+      const count = computeSelectionRoots(rows, ids).length
+      if (await moveToPage({ pageStore, ids: roots, count, target, leaveLink })) clearSelected()
+    },
+    [onCreatePage, pageStore, foldedSiblings, clearSelected, t],
   )
   const cycleSelectionPriority = useCallback(
     async (ids: string[]) => {
@@ -1515,6 +1545,7 @@ export function BlockTree({
     onMoveDown: handleMoveDownById,
     onMerge: handleMergeById,
     onToggleTodo: handleToggleTodo,
+    onSetTodo: handleSetTodo,
     onTogglePriority: handleTogglePriority,
     onToggleCollapse: toggleCollapse,
     onShowHistory: handleShowHistory,
@@ -1526,6 +1557,7 @@ export function BlockTree({
     onDuplicate: handleDuplicateAction,
     onBatchDelete: handleBatchDeleteAction,
     onBatchMove: moveSelection,
+    onMoveToPage: openMoveToPage,
     onBatchCyclePriority: cycleSelectionPriority,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
@@ -1634,6 +1666,7 @@ export function BlockTree({
               batchDeleteConfirm={batchDeleteConfirm}
               onBatchSetTodo={handleBatchSetTodo}
               onBatchSetPriority={handleBatchSetPriority}
+              onMoveToPage={() => openMoveToPage(selectedBlockIds)}
               onBatchDelete={handleBatchDelete}
               onSetBatchDeleteConfirm={setBatchDeleteConfirm}
               onClearSelection={clearSelected}
@@ -1740,10 +1773,22 @@ export function BlockTree({
               meetingBlockId={meetingBlockId}
               setMeetingBlockId={setMeetingBlockId}
               onMeetingCreated={() => void load()}
+              moveToPage={
+                movingIds && {
+                  excludedIds: rootParentId === null ? movingIds : [rootParentId, ...movingIds],
+                  searchPages: resolve.searchPages,
+                  onPick: (pick, leaveLink) => {
+                    setMovingIds(null)
+                    void moveBlocksToPage(movingIds, pick, leaveLink)
+                  },
+                  onClose: () => setMovingIds(null),
+                }
+              }
               historyBlockId={historyBlockId}
               setHistoryBlockId={setHistoryBlockId}
               propertyDrawerBlockId={propertyDrawerBlockId}
               setPropertyDrawerBlockId={setPropertyDrawerBlockId}
+              propertyDrawerKey={propertyDrawerKey}
             />
           </BatchPropertiesProvider>
         </BatchAttachmentsProvider>

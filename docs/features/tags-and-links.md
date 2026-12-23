@@ -30,9 +30,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A name with spaces is dashed (`[[Tag/deep work]]` makes `deep-work`), and you are told.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: a tag's page names the properties its blocks should have, like Logseq's classes.
-  Add a key from the space's definitions and it shows as a removable chip; each add and remove offers Undo.
-  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, marked *from #tag*, in the property drawer and the page's Properties table.
-  Nothing is written until you fill a row; its × hides it for now.
+  Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
+  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
+  Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
   The list travels in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
@@ -128,9 +128,10 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 - **Escape leaves, and keeps your edit.**
   It relocks the embed and focuses the container, from where Tab continues through the page.
   With a `/`, `[[`, `#` or `::` menu open, Escape closes the menu first.
+- **A failed load** says *Couldn't load the embedded content*, with **Retry**; *Source unavailable* means the block is gone or in another space.
 - **Indentation starts over inside the container**: the embedded block sits at its left edge and its descendants indent from there, whatever their depth on the source page.
 - **Rows draw what the block's own row draws**: a task's checkbox, a list marker, and the priority, date and property chips.
-  The checkbox works without unlocking: it steps the task on the page that owns it.
+  The checkbox works without unlocking: it ticks the task on the page that owns it.
 - **Live**: editing the source updates every embed of it, including on a page open in another tab.
 - **Backlinks**: an embed counts as an incoming link (a block embed under *Block refs*, a page embed under *Page links*), with nothing marking it as an embed.
 - **Degraded targets**: the container never silently disappears.
@@ -164,7 +165,7 @@ The page's last line, below them, is a muted *words · blocks · created* line.
   In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
   Open by default; it stays visible while a filter or link kind is set, so you can clear it.
   The journal's day view shows it too.
-- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*.
+- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*, which links the mention and keeps your words as the link's text.
   Collapsed by default.
 - **Outgoing links**: what this page's blocks link to, grouped by the page each target is on, each row naming the linking block and jumping to it.
   It has the same link kind toggle as Incoming links, and no sort or filter.
@@ -209,12 +210,12 @@ Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows t
 A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
-Other words are searched as text, and a relative date (`due:this-week`) is read on the day the query runs.
+Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
-`table:true` shows the results as a table.
+`table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name or a relative date); otherwise it is edited as text in the block.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from the properties the loaded rows carry, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.

@@ -164,6 +164,7 @@ beforeEach(() => {
   // preferences on mount.
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
+      get_keep_running: () => false,
       get_reminder_settings: () => ({ enabled: false, time: '09:00' }),
       list_quarantined_sync_slots: () => ({ slots: [], total: 0 }),
       // The Help tab asks whether a package manager owns updates.
@@ -559,6 +560,7 @@ describe('SettingsView', () => {
     }
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
+        get_keep_running: () => false,
         compute_reconciliation_report: () => report,
         self_update_disabled: () => false,
       }),
@@ -652,6 +654,7 @@ describe('SettingsView', () => {
   it('Sync tab shows quarantined sync changes first, outside the sync status card', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
+        get_keep_running: () => false,
         list_quarantined_sync_slots: () => ({
           slots: [
             {

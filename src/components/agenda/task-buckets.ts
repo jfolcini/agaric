@@ -1,7 +1,7 @@
 /**
- * The time buckets of a journal day's task panel, counted from that
- * day: every open task under the one tab its earlier date (due or scheduled)
- * puts it in, sorted by that date, then priority.
+ * The time buckets of a journal day's task panel: every open task under at most
+ * one tab, *Overdue* if it is late today, else the tab of its first date from
+ * that day on, sorted by the date that put it there, then priority.
  */
 
 import type { BlockRow } from '@/lib/bindings'
@@ -17,24 +17,55 @@ export function taskDate(block: BlockRow): string | null {
   return due ?? scheduled ?? null
 }
 
-/** By date, then priority; a row dated by a property alone sorts as `fallbackDate`. */
-export function byDateThenPriority(fallbackDate: string) {
+/** By `dateOf` a row, then priority. */
+export function byDateThenPriority(dateOf: (row: BlockRow) => string) {
   return (a: BlockRow, b: BlockRow): number =>
-    (taskDate(a) ?? fallbackDate).localeCompare(taskDate(b) ?? fallbackDate) ||
-    priorityRank(a.priority) - priorityRank(b.priority)
+    dateOf(a).localeCompare(dateOf(b)) || priorityRank(a.priority) - priorityRank(b.priority)
+}
+
+interface BucketDates {
+  /** The page's own date, today or later: the `today` bucket is that day's. */
+  day: string
+  /** The real today, which decides what is overdue on every page. */
+  today: string
+  /** The last day of the week `day` is in. */
+  weekEnd: string
+}
+
+/**
+ * The bucket a task belongs in and the date that puts it there; `null` for one
+ * dated between today and `day`, which is on its own day's page.
+ */
+function placeOf(
+  task: BlockRow,
+  { day, today, weekEnd }: BucketDates,
+): { bucket: TaskBucket; date: string } | null {
+  const { due_date: due, scheduled_date: scheduled } = task
+  const deadline = due ?? scheduled
+  if (deadline == null) return { bucket: 'noDate', date: '' }
+  if (deadline < today) return { bucket: 'overdue', date: deadline }
+  // Planned for a day that has passed and due later: still to do, so it is today's.
+  if (day === today && scheduled != null && scheduled < today) {
+    return { bucket: 'today', date: scheduled }
+  }
+  const [date] = [due, scheduled]
+    .filter((d) => d != null)
+    .filter((d) => d >= day)
+    .toSorted((a, b) => a.localeCompare(b))
+  if (date === undefined) return null
+  if (date === day) return { bucket: 'today', date }
+  return { bucket: date <= weekEnd ? 'thisWeek' : 'later', date }
 }
 
 /**
  * `dayRows` are the day's own agenda rows (any source, open or stateless);
- * `openTasks` every open task. A row in both goes where its date puts it, so a
- * task due today but scheduled last week is overdue.
+ * `openTasks` every open task. A row in both goes where its dates put it, so a
+ * task planned for the day but due before today is overdue.
  */
 export function bucketTasks(
   dayRows: BlockRow[],
   openTasks: BlockRow[],
-  /** The page's own date, which the buckets count from. */
-  today: string,
-  weekEnd: string,
+  dates: BucketDates,
 ): Record<TaskBucket, BlockRow[]> {
   const buckets: Record<TaskBucket, BlockRow[]> = {
     overdue: [],
@@ -43,24 +74,15 @@ export function bucketTasks(
     later: [],
     noDate: [],
   }
-  const placed = new Set<string>()
+  const placed = new Map<string, string>()
   for (const task of openTasks) {
-    const date = taskDate(task)
-    const bucket: TaskBucket =
-      date == null
-        ? 'noDate'
-        : date < today
-          ? 'overdue'
-          : date === today
-            ? 'today'
-            : date <= weekEnd
-              ? 'thisWeek'
-              : 'later'
-    buckets[bucket].push(task)
-    placed.add(task.id)
+    const place = placeOf(task, dates)
+    if (place === null) continue
+    buckets[place.bucket].push(task)
+    placed.set(task.id, place.date)
   }
   for (const row of dayRows) if (!placed.has(row.id)) buckets.today.push(row)
-  const order = byDateThenPriority(today)
+  const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)
   for (const bucket of TASK_BUCKETS) buckets[bucket].sort(order)
   return buckets
 }

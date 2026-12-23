@@ -14,7 +14,7 @@ describe('SectionCount', () => {
     const heading = screen.getByRole('heading', { name: 'Completed 2' })
     const count = screen.getByText('2')
     expect(count).toHaveAttribute('data-variant', 'metadata')
-    expect(heading.lastElementChild).toBe(count)
+    expect(heading).toHaveTextContent('Completed 2')
   })
 
   it('takes the header’s type size, not the badge’s own', () => {

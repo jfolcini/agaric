@@ -127,8 +127,8 @@ test.describe('Today’s tabs @journal', () => {
     await waitForBoot(page)
   })
 
-  // Today's tabs put each open task under the tab its earlier date
-  // names, each tab counting what it lists. The rows come from the agenda and
+  // Today's tabs put each open task under the one tab its dates name, each tab
+  // counting what it lists. The rows come from the agenda and
   // the open tasks the backend reads.
   test('today’s tabs place each open task by its date, and count what they list', async ({
     page,
@@ -152,6 +152,10 @@ test.describe('Today’s tabs @journal', () => {
     }
     const scheduled = await task('Plan the offsite')
     await ipc(page, 'set_scheduled_date', { blockId: scheduled, date: day(-1) })
+    // Planned for yesterday and due later: not late, so it is today's.
+    const notLate = await task('Draft the programme')
+    await ipc(page, 'set_scheduled_date', { blockId: notLate, date: day(-1) })
+    await ipc(page, 'set_due_date', { blockId: notLate, date: day(10) })
     const later = await task('Book the venue')
     await ipc(page, 'set_due_date', { blockId: later, date: day(10) })
     await task('Someday read the manual')
@@ -169,7 +173,8 @@ test.describe('Today’s tabs @journal', () => {
     }
 
     await listed('Overdue', ['Plan the offsite', 'Submit report'])
-    await expect(rows.filter({ hasText: 'Book the venue' })).toHaveCount(0)
+    await expect(rows.filter({ hasText: /Book the venue|Draft the programme/ })).toHaveCount(0)
+    await listed('Today', ['Draft the programme'])
     await listed('Later', ['Book the venue'])
     await listed('No date', ['Someday read the manual'])
     await expect(page.getByText('Hide future scheduled')).toHaveCount(0)

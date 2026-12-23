@@ -11,6 +11,15 @@ export const settings: Record<string, string> = {
   'settings.autostart.label': 'Iniciar ao fazer login',
   'settings.autostart.toggleFailed':
     'Não foi possível atualizar a configuração de iniciar ao fazer login',
+  'settings.keepRunning.label': 'Continuar em execução ao fechar a janela',
+  'settings.keepRunning.description':
+    'Os lembretes, a captura rápida e a sincronização continuam, com um ícone na bandeja do sistema. Se você não vir o ícone, abra o Agaric de novo para trazer a janela de volta.',
+  'settings.keepRunning.failed':
+    'Não foi possível atualizar o ícone da bandeja, então “Continuar em execução ao fechar a janela” voltou ao estado anterior.',
+  'tray.open': 'Abrir o Agaric',
+  'tray.quit': 'Sair',
+  'tray.hiddenTitle': 'O Agaric continua em execução',
+  'tray.hiddenBody': 'Saia dele pelo ícone na bandeja.',
   'settings.debugMode.label': 'Modo de depuração',
   'settings.debugMode.description':
     'Mostra códigos de erro técnicos nas mensagens de erro de diálogos e painéis, como em um pareamento que falhou. Deixe desativado no uso diário; ative para capturar o código ao relatar um problema.',
@@ -132,6 +141,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Lembrar-me das tarefas que vencem',
   'notifications.enableDescription':
     'Cada tarefa aberta é anunciada uma vez na data de vencimento, no horário do lembrete abaixo, enquanto o Agaric estiver aberto ou minimizado. Os lembretes são por dispositivo.',
+  'notifications.stopOnClose': 'Os lembretes param quando você fecha o Agaric.',
+  'notifications.keepRunning': 'Continuar em execução',
   'notifications.reminderTimeLabel': 'Horário do lembrete',
   'notifications.reminderTimeDescription':
     'Horário local em que uma tarefa que vence hoje é anunciada. Abrir o Agaric mais tarde no mesmo dia ainda a anuncia uma vez.',

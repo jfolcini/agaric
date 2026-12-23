@@ -6,7 +6,7 @@
  *  2. Returns null / does not render when no items
  *  3. Another day's tasks are one flat list
  *  4. Sorts by date, then priority (1 > 2 > 3 > null)
- *  5. Renders nothing while the first reads are in flight
+ *  5. Shows nothing while the first reads are in flight
  *  6. Shows source page breadcrumb from batchResolve
  *  7. Click navigates to source page
  *  8. Shows priority badge (P1/P2/P3)
@@ -16,7 +16,7 @@
  *  12. A11y audit passes (axe)
  */
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -317,17 +317,32 @@ describe('DuePanel', () => {
     expect(items[1]).toHaveTextContent('legacy priority')
   })
 
-  // 5. Renders nothing while the first reads are in flight
-  it('renders nothing while the first reads are in flight', async () => {
+  // 5. Shows nothing while the first reads are in flight
+  it('shows nothing while the first reads are in flight', async () => {
     // Never-resolving promise to keep loading state
     mockedListBlocks.mockImplementation(() => new Promise(() => {}))
 
-    const { container } = render(<DuePanel date="2025-06-15" />)
+    render(<DuePanel date="2025-06-15" />)
 
     await waitFor(() => {
       expect(mockedListBlocks).toHaveBeenCalled()
     })
-    expect(container).toBeEmptyDOMElement()
+    expect(screen.getByTestId('panel-unread')).not.toBeVisible()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the day’s rows', '2025-06-15', mockedListBlocks],
+    ['the projected ones', '2025-06-15', mockedListProjectedAgenda],
+    ['the open tasks', '2099-06-15', mockedQueryByProperty],
+  ])('does not count as empty when reading %s failed (#7590)', async (_what, date, read) => {
+    read.mockRejectedValue(new Error('disk'))
+    const { container } = render(<DuePanel date={date} />)
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    await act(async () => {})
+    // What the task column's "No tasks here." goes by.
+    expect(container).not.toBeEmptyDOMElement()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
   // 6. Shows source page breadcrumb from batchResolve
@@ -1471,27 +1486,65 @@ describe('DuePanel', () => {
       expect(todayRows[1]).toHaveTextContent('Property-dated note')
     })
 
-    it('on a later page, counts the tabs from that page’s date', async () => {
+    it.each([
+      ['2026-11-26', 'Tomorrow', 2],
+      ['2026-11-27', 'Friday', 3],
+      ['2026-12-31', 'Dec 31', 2],
+    ])('on the page of %s, the day’s tab and heading say %s', async (date, name, count) => {
+      render(<DuePanel date={date} />)
+
+      expect(await screen.findByRole('tab', { name: `${name} ${count}` })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: /^Today/ })).not.toBeInTheDocument()
+    })
+
+    it('on a coming day’s page, Overdue is what is late today and the days between are left out', async () => {
+      mockedListBlocks.mockResolvedValue({
+        items: [makeBlock({ id: 'PROP', content: 'Property-dated note', todo_state: null })],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
       render(<DuePanel date="2026-11-26" />)
 
-      await findRows(6)
-      // From Thursday the 26th: the 25th's task is overdue, Friday's is this
-      // week; the day's own property-dated row is the 26th's.
+      // Today's task is on today's page, and All does not count it.
+      await findRows(5)
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-        'All 6',
-        'Overdue 2',
-        'Today 1',
+        'All 5',
+        'Overdue 1',
+        'Tomorrow 1',
         'This week 1',
         'Later 1',
         'No date 1',
       ])
+      expect(screen.queryByText('Task for today')).not.toBeInTheDocument()
       // A row's age still counts from the real today (the 25th), not the page's date.
       expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
     })
 
-    it('on a later page, lists a projected occurrence of an open task under Today', async () => {
+    it('is not shown on a coming day when every open task is on a day before it', async () => {
+      const page = (items: ReturnType<typeof makeBlock>[]) => ({
+        items,
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      const open = (id: string, due: string) =>
+        page([makeBlock({ id, content: id, todo_state: 'TODO', due_date: due })])
+      mockedListBlocks.mockResolvedValue(page([]))
+      mockedQueryByProperty.mockResolvedValue(open('THAT_DAY', '2026-11-27'))
+      const { container, rerender } = render(<DuePanel date="2026-11-27" />)
+      await findRows(1)
+
+      mockedQueryByProperty.mockResolvedValue(open('BETWEEN', '2026-11-26'))
+      rerender(<DuePanel key="again" date="2026-11-27" />)
+      await waitFor(() => expect(mockedQueryByProperty).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(container).toBeEmptyDOMElement())
+    })
+
+    it('on a coming day’s page, lists a projected occurrence of an open task under that day', async () => {
       // LATE repeats: its next occurrence falls on the 26th, while the task
-      // itself stays in the open tasks (Overdue from the 26th).
+      // itself stays under Overdue.
       const late = makeBlock({
         id: 'LATE',
         content: 'Late task',
@@ -1504,14 +1557,14 @@ describe('DuePanel', () => {
         has_more: false,
         total_count: null,
       })
+      mockedListBlocks.mockResolvedValue(emptyResponse)
       const user = userEvent.setup()
       render(<DuePanel date="2026-11-26" />)
 
       const entry = await screen.findByTestId('projected-entry')
       expect(entry).toHaveTextContent('Late task')
-      expect(screen.getByRole('tab', { name: /^Today/ })).toHaveTextContent('Today 2')
 
-      await user.click(screen.getByRole('tab', { name: /^Today/ }))
+      await user.click(screen.getByRole('tab', { name: 'Tomorrow 1' }))
       expect(await screen.findByTestId('projected-entry')).toHaveTextContent('Late task')
     })
 
@@ -1723,20 +1776,6 @@ describe('DuePanel', () => {
 
   // --- Error paths ---
   describe('error paths', () => {
-    it('listBlocks rejection on initial load returns null', async () => {
-      mockedListBlocks.mockRejectedValueOnce(new Error('network failure'))
-
-      const { container } = render(<DuePanel date="2025-06-15" />)
-
-      // Wait for loading to finish — component returns null when all empty
-      await waitFor(() => {
-        expect(container.innerHTML).toBe('')
-      })
-
-      // Panel returns null when all sources are empty
-      expect(screen.queryByLabelText(t('duePanel.duePanelLabel'))).not.toBeInTheDocument()
-    })
-
     it('batchResolve rejection after listBlocks still renders blocks without page titles', async () => {
       mockedListBlocks.mockResolvedValueOnce({
         items: [
@@ -1819,26 +1858,6 @@ describe('DuePanel', () => {
           'Failed to load agenda',
           expect.objectContaining({ id: 'due-panel-load-failed' }),
         )
-      })
-    })
-
-    it('queryByProperty rejection for the open tasks returns null when all empty', async () => {
-      const today = new Date()
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-
-      mockedListBlocks.mockResolvedValueOnce(emptyResponse)
-      mockedQueryByProperty.mockRejectedValueOnce(new Error('open tasks query failed'))
-
-      const { container } = render(<DuePanel date={todayStr} />)
-
-      // Wait for loading to finish
-      await waitFor(() => {
-        expect(mockedListBlocks).toHaveBeenCalled()
-      })
-
-      // Panel returns null when all sources are empty
-      await waitFor(() => {
-        expect(container.innerHTML).toBe('')
       })
     })
 

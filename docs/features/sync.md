@@ -11,6 +11,7 @@ Edits from different devices merge automatically, so there is no conflict dialog
 - **See your paired devices** in Settings › Sync & devices.
 - **Sync now** with the sidebar's Sync button.
   A press syncs at once, even with a device that is waiting to be retried after a failure.
+  If the other device is already syncing with this one, the press says *Already syncing with Pixel 8* instead of waiting.
 - **Cancel a running sync** with *Cancel sync* on the device's row while it syncs.
   It stops every sync running on this device, not only that row's, and is not reported as a failure; changes already being applied finish first.
 - **Rename, sync, set an address for, or unpair** each paired device from its row; see [Per-peer settings](#per-peer-settings).
@@ -73,9 +74,10 @@ The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it r
   *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead.
 - **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
   Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
-  If the warning stays, restart Agaric and *Retry* any change for that space under *Sync changes that could not be applied*.
+  If the warning stays, restart Agaric.
 - **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row names the space, when the change arrived, its size, and why it would not merge.
   *Retry* tries it again the next time Agaric starts (its toast offers *Restart now*); one that still fails comes back with the new reason.
+  A listed change whose content has since reached this device another way is applied and leaves the list by itself the next time Agaric starts.
   A toast at startup says when changes were newly moved to this list, and its *Review* opens it.
 
 ## How sync runs
@@ -91,6 +93,7 @@ The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it r
   If another device deletes a page (or moves it to another space) and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
   Only blocks that never reached the other device are kept; edits to blocks it already had go with the page.
+  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.
@@ -115,8 +118,9 @@ Each paired device's row in Settings › Sync & devices offers:
 
 ## What's not synced
 
-- **Settings and view state on this device**: theme, zoom, keyboard shortcuts, sidebar width, open tabs, the last view of each space, *Open on launch*, reminders, the Markdown mirror, the internet fallback, and MCP agents with their activity feed.
+- **Settings and view state on this device**: theme, zoom, keyboard shortcuts, sidebar width and whether it is collapsed, open tabs, the last view of each space, *Open on launch*, reminders, the Markdown mirror, the internet fallback, and MCP agents with their activity feed.
   What lives on a page or a space syncs: bookmarks, saved views, templates, the journal template, and property definitions.
+- ***Keep running when I close the window***: each computer has its own switch.
 - **Link preview cache**: each device fetches its own.
 
 ## Pitfalls to know

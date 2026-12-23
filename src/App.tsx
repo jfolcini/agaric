@@ -69,6 +69,7 @@ import { useSyncExportRefused } from '@/hooks/useSyncExportRefused'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { useTheme } from '@/hooks/useTheme'
+import { useTray } from '@/hooks/useTray'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -92,7 +93,7 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 // outside the view dispatcher; the rest of the lazy-loaded view chunks
 // And the shared `<ViewFallback>` Suspense skeleton live in
 // `./components/ViewDispatcher`.
-const KeyboardShortcuts = lazy(() =>
+const KeyboardShortcuts = lazyWithPreload(() =>
   import('@/components/common/KeyboardShortcuts').then((m) => ({ default: m.KeyboardShortcuts })),
 )
 const WelcomeModal = lazy(() =>
@@ -115,12 +116,12 @@ const GestureCoachMark = lazy(() =>
 const BugReportDialog = lazy(() =>
   import('@/components/dialogs/BugReportDialog').then((m) => ({ default: m.BugReportDialog })),
 )
-const QuickCaptureDialog = lazy(() =>
+const QuickCaptureDialog = lazyWithPreload(() =>
   import('@/components/dialogs/QuickCaptureDialog').then((m) => ({
     default: m.QuickCaptureDialog,
   })),
 )
-const NewPageDialog = lazy(() =>
+const NewPageDialog = lazyWithPreload(() =>
   import('@/components/dialogs/NewPageDialog').then((m) => ({ default: m.NewPageDialog })),
 )
 const ImportQuestions = lazy(() =>
@@ -144,11 +145,22 @@ const SearchSheet = lazyWithPreload(() =>
   import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
 )
 
-/** Loads the overlay chunks so the first open renders without suspending. */
-function preloadSearchOverlays(): void {
-  for (const overlay of [InPageFind, CommandPalette, SearchSheet]) {
+/**
+ * Loads the chunks of the overlays a shortcut opens for typing, so the first
+ * open renders without suspending: a key pressed before a held-back overlay
+ * has the focus goes to whatever had it.
+ */
+function preloadTypedOverlays(): void {
+  for (const overlay of [
+    InPageFind,
+    CommandPalette,
+    SearchSheet,
+    NewPageDialog,
+    QuickCaptureDialog,
+    KeyboardShortcuts,
+  ]) {
     overlay.preload().catch((err: unknown) => {
-      logger.warn('App', 'search overlay preload failed', undefined, err)
+      logger.warn('App', 'overlay preload failed', undefined, err)
     })
   }
 }
@@ -312,8 +324,8 @@ function SearchOverlays(): ReactElement {
   const paletteOpen = useCommandPaletteStore((s) => s.open)
   const sheetSegment = useSearchSheetStore((s) => (s.open ? s.mode : null))
   useEffect(() => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadSearchOverlays)
-    else setTimeout(preloadSearchOverlays, 0)
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadTypedOverlays)
+    else setTimeout(preloadTypedOverlays, 0)
   }, [])
   return (
     <>
@@ -445,6 +457,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // The tray icon, while closing the window keeps the app running.
+  useTray()
   const { syncing, syncAll } = useSyncTrigger()
   const isOnline = useOnlineStatus()
   const phoneLayout = usePhoneLayout()
@@ -461,6 +475,7 @@ function App() {
     bugReportPrefill,
     setBugReportPrefill,
     quickCaptureOpen,
+    quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
     setQuickCapturePrefill,
@@ -836,7 +851,7 @@ function App() {
              */}
             {/* The hairline is the header's own (each is a centred column), so it runs
                 the column's width, not the window's. */}
-            <ViewHeaderOutletSlot className="px-(--pane-gutter) pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
+            <ViewHeaderOutletSlot className="pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
             <ScrollArea
               viewportRef={setMainContentViewport}
               className="flex-1"
@@ -867,7 +882,7 @@ function App() {
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 className={cn(
-                  'flex flex-1 min-h-0 flex-col',
+                  'flex flex-1 min-h-0 flex-col pr-(--side-room)',
                   fadeVisible
                     ? 'opacity-100 transition-opacity duration-normal ease-smooth'
                     : 'opacity-0',
@@ -977,10 +992,10 @@ function App() {
       </FeatureErrorBoundary>
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the floating button, and
-          `agaric://capture` links (#6555). Gated on `quickCaptureOpen`
-          + lazy-loaded so the editor surface stays off the critical path
-          until the chord fires. */}
-      {quickCaptureOpen && (
+          `agaric://capture` links (#6555). Lazy-loaded on its first open, so
+          the editor surface stays off the critical path until the chord
+          fires, and mounted from then on: it holds the unsaved text. */}
+      {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <Suspense fallback={null}>
             <QuickCaptureDialog

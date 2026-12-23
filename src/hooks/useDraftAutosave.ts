@@ -5,6 +5,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { isPoolBusy, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { dropDraft, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 
 /** Trailing debounce for the per-keystroke `saveDraft` cadence. */
 const DRAFT_DEBOUNCE_MS = 2000
@@ -86,11 +87,17 @@ export function useDraftAutosave(
   )
   // The `baseText` a save of `id` would send now, which boot and the flush
   // replay the draft's change from, so a peer's edit of the block survives.
-  // None while an edit of the block is unanswered, as the store's `edit`
-  // decides: the stored text has not moved to that edit's yet, and a replay
-  // from it would write that edit's change twice.
+  // None while a save of the block is unanswered: the row cannot wait for the
+  // answer as the store's `edit` does, and a replay from the stored text would
+  // write that save's change twice.
+  // A block whose last save failed takes that save's base: the editor's
+  // baseline is then the unsaved text, which the backend never held.
   const baseOf = useCallback(
-    (id: string): string | null => (editInFlight(id) ? null : (readBaseline() ?? null)),
+    (id: string): string | null => {
+      if (editInFlight(id)) return null
+      const unsaved = unsavedEdit(id)
+      return unsaved ? unsaved.base : (readBaseline() ?? null)
+    },
     [editInFlight, readBaseline],
   )
   const readActiveBlockId = useCallback(
@@ -124,9 +131,10 @@ export function useDraftAutosave(
     draftRowIdsRef.current.add(id)
     return retryOnPoolBusy(() => commands.saveDraft(id, md, base).then(unwrap))
   }
+  // Not the row of a block whose save failed (`dropDraft`), which logs its own failure.
   const deleteDraftRow = (id: string) => {
     draftRowIdsRef.current.delete(id)
-    return retryOnPoolBusy(() => commands.deleteDraft(id).then(unwrap))
+    void dropDraft(id)
   }
 
   /**
@@ -141,18 +149,12 @@ export function useDraftAutosave(
    * `edit_block`), it passes the save's outcome promise (`edit` resolves
    * `false` on failure, never rejects). The cancel + discarded marker stay
    * synchronous, but the row DELETE is deferred until the outcome resolves
-   * true: deleting concurrently with a failing save would destroy both copies
-   * of the typed text (store rollback + hard row DELETE, nothing left for
-   * boot-time `flush_all_drafts`). On failure the row is kept and the exact
-   * failed content is re-saved so recovery works even when no debounce tick
-   * ever wrote a row, with no base: an edit sent before the failed one may
-   * have landed since.
+   * true: deleted concurrently with a save that then fails, the row would
+   * leave nothing for boot-time `flush_all_drafts`. On failure the row is
+   * kept; the store has written it with the text that failed
+   * (`markUnsaved`).
    */
-  const discardDraftFor = (
-    id: string,
-    saveOutcome?: Promise<boolean | void>,
-    failedContent?: string,
-  ) => {
+  const discardDraftFor = (id: string, saveOutcome?: Promise<boolean | void>) => {
     versionRef.current++ // invalidate any pending save
     if (timerRef.current) clearTimeout(timerRef.current)
     pendingSinceRef.current = null
@@ -160,9 +162,7 @@ export function useDraftAutosave(
     // even if an unmount coincides with blur (blockIdRef still set).
     discardedRef.current.add(id)
     if (!saveOutcome) {
-      deleteDraftRow(id).catch((err: unknown) => {
-        logger.warn('useDraftAutosave', 'deleteDraft failed during discard', { blockId: id }, err)
-      })
+      deleteDraftRow(id)
       return
     }
     const capturedVersion = versionRef.current
@@ -182,25 +182,7 @@ export function useDraftAutosave(
         // Newer activity (a fresh debounced save after a refocus) supersedes
         // this discard — deleting now could destroy the newer draft row.
         if (versionRef.current !== capturedVersion) return
-        if (ok === false) {
-          logger.warn('useDraftAutosave', 'save failed — keeping draft row for recovery', {
-            blockId: id,
-          })
-          if (failedContent) {
-            saveDraftRow(id, failedContent, null).catch((err: unknown) => {
-              logger.warn(
-                'useDraftAutosave',
-                'draft re-save after failed save failed',
-                { blockId: id },
-                err,
-              )
-            })
-          }
-          return
-        }
-        deleteDraftRow(id).catch((err: unknown) => {
-          logger.warn('useDraftAutosave', 'deleteDraft failed during discard', { blockId: id }, err)
-        })
+        if (ok !== false) deleteDraftRow(id)
       })
   }
   // Mirror `discardDraftFor` into a ref so the memoized `onContentChange` can
@@ -362,13 +344,19 @@ export function useDraftAutosave(
       // and it disposes of the row once its save settles.
       if (isUnmountWhileFocused && readActiveBlockId() !== blockId) return
       const latest = isUnmountWhileFocused ? readLive() : ''
+      // The row of a block whose save failed is that save's, and the page's
+      // leave sends its text again: a flush here would write it unknown to
+      // either. Text typed since joins the row.
+      const unsaved = unsavedEdit(blockId)
+      if (unsaved) {
+        if (latest && latest !== unsaved.content) void markUnsaved(blockId, latest, unsaved.base)
+        return
+      }
       // Unchanged since the last durable commit: flushing would append an
       // `edit_block` with unchanged content. Drop the row instead, since a
       // debounced row may hold text the user has since undone.
       if (latest && latest === readBaseline()) {
-        deleteDraftRow(blockId).catch((err: unknown) => {
-          logger.warn('useDraftAutosave', 'deleteDraft of unchanged block failed', { blockId }, err)
-        })
+        deleteDraftRow(blockId)
         return
       }
       const ensureSaved = latest
@@ -424,11 +412,11 @@ export function useDraftAutosave(
 
   /**
    * Call after a normal save to discard the draft without flushing. Pass the
-   * save's outcome promise (and the content it saved) to defer the row
-   * DELETE until the save committed — see {@link discardDraftFor}.
+   * save's outcome promise to defer the row DELETE until the save committed —
+   * see {@link discardDraftFor}.
    */
-  const discardDraft = (saveOutcome?: Promise<boolean | void>, failedContent?: string) => {
-    if (blockIdRef.current) discardDraftFor(blockIdRef.current, saveOutcome, failedContent)
+  const discardDraft = (saveOutcome?: Promise<boolean | void>) => {
+    if (blockIdRef.current) discardDraftFor(blockIdRef.current, saveOutcome)
   }
 
   return { discardDraft, onContentChange }

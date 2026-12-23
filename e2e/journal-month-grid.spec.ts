@@ -1,12 +1,14 @@
 import { devices, type Locator } from '@playwright/test'
 
-import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expect, ipc, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
  * The Journal's Month grid on a phone: gridlines run between the
- * week rows as well as between the days, a day's count sits beside its dots,
- * and a tap still opens that day. The grid is pure layout over the mock's
- * agenda counts, so the mock lane shows it failing.
+ * week rows as well as between the days, a written day's mark sits on its
+ * number's line and a day's count beside its dots, and a tap still opens that
+ * day. The grid is pure layout over the mock's pages and agenda counts, so the
+ * mock lane shows it failing.
  *
  * The tasks are in next month, past every seeded task (due at most a week from
  * today), so the dotted day carries exactly the two seeded here.
@@ -84,11 +86,35 @@ function gridlinePaint(grid: Locator): Promise<{ day: string[]; week: string[] }
   })
 }
 
-test('Month on a phone draws gridlines between weeks, puts each count beside its dots, and a tap opens the day @mobile @journal', async ({
+/** How far the mark sits right of the day's number and left of the cell's edge, and how far off the number's line. */
+function markBesideNumber(
+  cell: Locator,
+): Promise<{ gap: number; toEdge: number; offLine: number }> {
+  return cell.evaluate((el) => {
+    const number = el.querySelector('span')
+    const mark = el.querySelector('[data-testid="day-has-page"]')
+    if (!number || !mark) throw new Error('no number and mark in the cell')
+    const n = number.getBoundingClientRect()
+    const m = mark.getBoundingClientRect()
+    return {
+      gap: m.left - n.right,
+      toEdge: el.getBoundingClientRect().right - m.right,
+      offLine: Math.abs(m.top + m.height / 2 - (n.top + n.height / 2)),
+    }
+  })
+}
+
+test('Month on a phone draws gridlines between weeks, marks a written day, puts each count beside its dots, and a tap opens the day @mobile @journal', async ({
   page,
 }) => {
   await waitForBoot(page)
+  const journalId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: DAY_ISO,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
   await seedSearchBlocks(page, [
+    { content: 'Walked to the lake', parentId: journalId },
     { content: `Due on ${DAY_ISO}`, todo: 'TODO', due: DAY_ISO },
     { content: `Scheduled on ${DAY_ISO}`, todo: 'TODO', scheduled: DAY_ISO },
   ])
@@ -99,7 +125,20 @@ test('Month on a phone draws gridlines between weeks, puts each count beside its
 
   const grid = page.getByRole('grid', { name: 'Monthly calendar' })
   const cell = grid.locator(`[role="gridcell"][data-date="${DAY_ISO}"]`)
-  await expect(cell).toHaveAccessibleName(/, 2 agenda items$/)
+  await expect(cell).toHaveAccessibleName(/, has notes, 2 agenda items$/)
+  await expect(grid.getByTestId('day-has-page')).toHaveCount(1)
+
+  // The narrowest phone too.
+  for (const width of [360, PHONE.viewport.width]) {
+    await page.setViewportSize({ ...PHONE.viewport, width })
+    // The day and its count: no words of the note, no task.
+    await expect(cell).toHaveText('122')
+    const { gap, toEdge, offLine } = await markBesideNumber(cell)
+    expect.soft(gap, `gap at ${width}`).toBeGreaterThanOrEqual(2)
+    expect.soft(toEdge, `edge at ${width}`).toBeGreaterThanOrEqual(2)
+    expect.soft(toEdge, `edge at ${width}`).toBeLessThanOrEqual(8)
+    expect.soft(offLine, `line at ${width}`).toBeLessThanOrEqual(1)
+  }
 
   // The count follows the last dot on the same line.
   const { gap, offLine } = await countBesideDot(cell, 2)
@@ -114,16 +153,19 @@ test('Month on a phone draws gridlines between weeks, puts each count beside its
     expect(week).toEqual(day)
   }).toPass({ timeout: 5000 })
 
+  // A contrast theme repaints every fill, and the mark is nothing but one.
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(cell.getByTestId('day-has-page')).toHaveCSS(
+    'background-color',
+    await cell.evaluate((el) => getComputedStyle(el).color),
+  )
+  await page.emulateMedia({ forcedColors: 'none' })
+
   // A tap still opens that day.
   await cell.tap()
   await expect(page.getByRole('button', { name: /^Journal view mode: Day/ })).toBeVisible()
   await expect(page.getByTestId('date-display')).toHaveText(
-    DAY.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
+    DAY.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )
   await expect(page.getByText(`Due on ${DAY_ISO}`)).toBeVisible()
 })

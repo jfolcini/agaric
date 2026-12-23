@@ -11,6 +11,15 @@ export const settings: Record<string, string> = {
   'settings.autostart.label': 'Bei Anmeldung starten',
   'settings.autostart.toggleFailed':
     'Die Einstellung "Bei Anmeldung starten" konnte nicht geändert werden',
+  'settings.keepRunning.label': 'Weiterlaufen, wenn ich das Fenster schließe',
+  'settings.keepRunning.description':
+    'Erinnerungen, Schnellerfassung und Synchronisierung laufen weiter, mit einem Symbol im Infobereich. Wenn du kein Symbol siehst, starte Agaric erneut, um das Fenster zurückzuholen.',
+  'settings.keepRunning.failed':
+    'Das Symbol im Infobereich konnte nicht aktualisiert werden. "Weiterlaufen, wenn ich das Fenster schließe" wurde zurückgesetzt.',
+  'tray.open': 'Agaric öffnen',
+  'tray.quit': 'Beenden',
+  'tray.hiddenTitle': 'Agaric läuft weiter',
+  'tray.hiddenBody': 'Beende es über das Symbol im Infobereich.',
   'settings.debugMode.label': 'Debug-Modus',
   'settings.debugMode.description':
     'Zeigt technische Fehlercodes in den Fehlermeldungen von Dialogen und Panels an, etwa bei einer fehlgeschlagenen Kopplung. Lass dies im Alltag ausgeschaltet; schalte es ein, um den Code festzuhalten, wenn du ein Problem meldest.',
@@ -131,6 +140,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'An fällige Aufgaben erinnern',
   'notifications.enableDescription':
     'Jede offene Aufgabe wird einmal an ihrem Fälligkeitsdatum zur unten angegebenen Erinnerungszeit gemeldet, solange Agaric läuft oder minimiert ist. Erinnerungen gelten pro Gerät.',
+  'notifications.stopOnClose': 'Erinnerungen enden, wenn du Agaric schließt.',
+  'notifications.keepRunning': 'Weiterlaufen lassen',
   'notifications.reminderTimeLabel': 'Erinnerungszeit',
   'notifications.reminderTimeDescription':
     'Ortszeit, zu der eine heute fällige Aufgabe gemeldet wird. Wenn du Agaric später am Tag öffnest, wird sie trotzdem einmal gemeldet.',

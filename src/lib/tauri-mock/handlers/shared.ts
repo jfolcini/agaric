@@ -63,6 +63,11 @@ import {
   propertyDefs,
   pushOp,
 } from '@/lib/tauri-mock/seed'
+import {
+  comparePositionThenId,
+  insertAtSlotIn,
+  renumberSiblingsIn,
+} from '@/lib/tauri-mock/siblings'
 
 export function appErrorRejection(err: AppError): Error & AppError {
   return Object.assign(new Error(err.message), err)
@@ -507,6 +512,28 @@ export function propertyDefinition(
 }
 
 /**
+ * A property row's columns as `project_property_row` stores them: a date
+ * under a key with no definition, and a ref under a key not declared a ref,
+ * is text.
+ */
+export function storedPropertyFields(
+  blockId: string,
+  key: string,
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  const date = fields['value_date']
+  const ref = fields['value_ref']
+  if (date == null && ref == null) return fields
+  const block = blocks.get(blockId)
+  const spaceId = block ? ((block['space_id'] as string | null) ?? ownerSpaceOf(block)) : null
+  const declared = propertyDefinition(spaceId, key)?.['value_type']
+  if (ref != null) {
+    return declared === 'ref' ? fields : { ...fields, value_text: ref, value_ref: null }
+  }
+  return declared === undefined ? { ...fields, value_text: date, value_date: null } : fields
+}
+
+/**
  * Mirror the backend's reserved-key value VALIDATION (NOT
  * normalization: `validate_property_value` in `agaric-engine/block_ops.rs` and
  * `validate_set_property` in `agaric-store/op.rs` only validate — they never
@@ -576,6 +603,15 @@ export function assertValidSetPropertyValue(
       message: `repeat rule '${valueText}' is not valid`,
     })
   }
+  assertSelectOption(spaceId, key, valueText)
+}
+
+/**
+ * `validate_property_value`'s options check: under a select with declared
+ * options, `text` is one of them. A ref's id is held to them too, since it is
+ * stored as text there.
+ */
+export function assertSelectOption(spaceId: string | null, key: string, text: string): void {
   const def = propertyDefinition(spaceId, key)
   if (def?.['value_type'] !== 'select') return
   const rawOptions = def['options'] as string | null
@@ -587,9 +623,9 @@ export function assertValidSetPropertyValue(
   // the backend (a false gate).
   if (rawOptions === null) return
   const options = JSON.parse(rawOptions) as string[]
-  if (!options.includes(valueText)) {
+  if (!options.includes(text)) {
     throw validationRejection(
-      `set_property.value_text.invalid_option: '${valueText}' not in [${options.join(', ')}]`,
+      `set_property.value_text.invalid_option: '${text}' not in [${options.join(', ')}]`,
     )
   }
 }
@@ -1526,6 +1562,19 @@ export function propertyEqMatches(
   return heldValues(prop, vc).some((held) => sameProperty(held, vc.wanted))
 }
 
+/**
+ * `compile_property_eq`, the `Eq` Pages, Search and the advanced query share:
+ * {@link propertyEqMatches}, and a day also equals the same day held as text,
+ * as a key with no definition holds one.
+ */
+function propertyEqOrDayAsText(
+  prop: StoredProp,
+  value: Record<string, unknown> | undefined,
+): boolean {
+  if (value?.['type'] === 'Date' && prop?.['value_text'] === value['value']) return true
+  return propertyEqMatches(prop, value)
+}
+
 /** `Lt`/`Gt`/`Lte`/`Gte`: ordered compare, value column guarded `IS NOT NULL`, or of a
  * list item. */
 export function propertyCompareMatches(
@@ -1621,12 +1670,12 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
       return prop == null
     }
     case 'Eq': {
-      return propertyEqMatches(prop, value)
+      return propertyEqOrDayAsText(prop, value)
     }
     case 'Ne': {
       // NOT EXISTS — true when the key is absent OR present-but-different, a
       // list holding no equal item included.
-      return !propertyEqMatches(prop, value)
+      return !propertyEqOrDayAsText(prop, value)
     }
     case 'Lt':
     case 'Gt':
@@ -1991,101 +2040,20 @@ export function spaceRootGroup(spaceId: string | null): Array<Record<string, unk
   return group
 }
 
-/**
- * `ORDER BY position ASC, id ASC` over block rows — the sibling order both the
- * backend's dense-rank projection and the engine's `legacy_slot` pair use.
- *
- * The id tiebreak is UTF-8 bytes, the collation both of those apply, where `_`
- * (0x5F) sorts after `X` (0x58). `localeCompare` is an ICU collation and files
- * punctuation first, so it disagrees: `SPACE_PERSONAL` before `SPACEX`, not
- * after. Real ids are ULIDs
- * (`[0-9A-Z]`), where the two coincide, so only the dev seed and hand-written
- * fixtures can tell them apart.
- */
-export function comparePositionThenId(
-  x: Record<string, unknown>,
-  y: Record<string, unknown>,
-): number {
-  const px = (x['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-  const py = (y['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-  if (px !== py) return px - py
-  return compareUtf8Bytes(x['id'] as string, y['id'] as string)
-}
+export { comparePositionThenId }
 
-/**
- * Assign dense 1-based `position` to every child of `parentId`, in
- * their current sort order, so the mock mirrors the backend's dense-rank
- * semantics (`position ASC, id ASC`, no gaps, no collisions).
- *
- * A soft-deleted child is INCLUDED and keeps its slot, because that is
- * what `reproject_dense_positions` does — its own test says so: "assigns dense
- * 1-based ranks for the whole ordered sibling group ... including a
- * soft-deleted tombstone that keeps its slot". Filtering tombstones out
- * here did not merely drift from the backend, it produced DUPLICATE positions:
- * create → delete → create left the tombstone at 1 (never renumbered) and gave
- * the new block 1 as well. Found by the differential-fuzz lane, which is the
- * first thing to exercise a delete followed by a create — no committed fixture
- * did.
- */
+/** {@link renumberSiblingsIn} over the mock's own blocks. */
 export function renumberSiblings(parentId: string | null): void {
-  const siblings = [...blocks.values()].filter((b) => (b['parent_id'] ?? null) === parentId)
-  siblings.sort(comparePositionThenId)
-  siblings.forEach((b, i) => {
-    b['position'] = i + 1
-  })
+  renumberSiblingsIn(blocks, parentId)
 }
 
-/**
- * Place `blockId` at the 0-based `slot` among `parentId`'s OTHER
- * children, then renumber the whole group to dense 1-based positions. `slot`
- * is clamped to `[0, otherCount]`; a value >= otherCount (e.g.
- * `Number.MAX_SAFE_INTEGER` for "append") lands the block last.
- *
- * "other children" includes SOFT-DELETED ones, because the backend
- * ranks the whole sibling group and a tombstone keeps its slot. Counting
- * only live siblings made the slot mean something different on each side:
- * create at index 0 → delete → create at index 1 put the new block at position
- * 1 in the mock (slot 1 clamped to 0, the tombstone being invisible) and at
- * position 2 in the backend (the tombstone still occupying slot 0). Found by
- * the differential-fuzz lane; `append_create_undo.json` pins a create after a
- * delete.
- */
+/** {@link insertAtSlotIn} over the mock's own blocks. */
 export function insertAtSlotAndRenumber(
   parentId: string | null,
   blockId: string,
   slot: number,
 ): void {
-  const moved = blocks.get(blockId)
-  if (!moved) return
-  const others = [...blocks.values()].filter(
-    (b) => (b['parent_id'] ?? null) === parentId && b['id'] !== blockId,
-  )
-  others.sort(comparePositionThenId)
-  // `slot` is a LIVE-sibling slot, and resolving it is a SEPARATE question from
-  // how the group is then densified. The backend's `LoroEngine::live_tree_slot`
-  // walks the whole ordered group — tombstones included — and stops at
-  // the tree index where this block becomes the `slot`-th LIVE child; only the
-  // densification below ranks tombstones. Resolving the slot against the
-  // tombstone-inclusive list instead places the block one slot early for every
-  // tombstone ordered before the drop point, which is both a `position`
-  // divergence and a wrong live ORDER.
-  let liveSeen = 0
-  let treeIndex = others.length
-  for (let i = 0; i < others.length; i += 1) {
-    if (liveSeen === slot) {
-      treeIndex = i
-      break
-    }
-    if (others[i]?.['deleted_at'] == null) liveSeen += 1
-  }
-  // Pre-rank the OTHER siblings 1..N, then give the moved block a fractional
-  // key that sits just before the sibling now at `treeIndex`. `renumberSiblings`
-  // then collapses everything — tombstones included — back to dense integers.
-  others.forEach((b, i) => {
-    b['position'] = i + 1
-  })
-  moved['position'] = treeIndex + 0.5
-  renumberSiblings(parentId)
+  insertAtSlotIn(blocks, parentId, blockId, slot)
 }
 
 /**
@@ -2653,7 +2621,7 @@ export function resolveUndoTarget(opRef: { device_id: string; seq: number }): Mo
 /**
  * Mock twin of `with_tag_path_partners`: `entries` with the other half
  * of each tag and page rename among them, the adjacent `edit_block` of a tag
- * and of the page titled with its path, newest first.
+ * and of the page titled with its path before and after, newest first.
  */
 export function withTagPathPartners(entries: MockOpLogEntry[]): MockOpLogEntry[] {
   const all = [...entries]
@@ -2673,30 +2641,24 @@ function tagPathPartnerOf(entry: MockOpLogEntry): MockOpLogEntry | undefined {
   )
 }
 
-/**
- * `UndoResult.paired_rename_of`: the tag or page `entry` renamed when
- * it is one half of a tag and page rename, spread into a result.
- */
-export function pairedRenameOf(entry: MockOpLogEntry): { paired_rename_of?: string } {
-  if (tagPathPartnerOf(entry) === undefined) return {}
-  const blockId = payloadBlockId(JSON.parse(entry.payload) as Record<string, unknown>)
-  return typeof blockId === 'string' ? { paired_rename_of: blockId } : {}
-}
-
 function isTagPathPair(a: MockOpLogEntry, b: MockOpLogEntry): boolean {
   if (a.op_type !== 'edit_block' || b.op_type !== 'edit_block') return false
   if (Boolean(a.is_undo) !== Boolean(b.is_undo)) return false
   const payloadOf = (o: MockOpLogEntry) => JSON.parse(o.payload) as Record<string, unknown>
   const typeOf = (o: MockOpLogEntry) =>
     blocks.get(payloadBlockId(payloadOf(o)) as string)?.['block_type']
-  const textOf = (o: MockOpLogEntry) => (payloadOf(o)['to_text'] as string | undefined) ?? ''
   const spaceOf = (o: MockOpLogEntry) =>
     blocks.get(payloadBlockId(payloadOf(o)) as string)?.['space_id']
   const [tag, page] = typeOf(a) === 'tag' ? [a, b] : [b, a]
   if (typeOf(tag) !== 'tag' || typeOf(page) !== 'page') return false
   if (spaceOf(tag) !== spaceOf(page)) return false
-  const name = tagOfPageTitle(textOf(page))
-  return name !== null && nameKey(name) === nameKey(textOf(tag))
+  // Before the rename as after it: a page respelled alone also ends on its
+  // tag's name, next to the rename before it.
+  return ['from_text', 'to_text'].every((field) => {
+    const textOf = (o: MockOpLogEntry) => (payloadOf(o)[field] as string | undefined) ?? ''
+    const name = tagOfPageTitle(textOf(page))
+    return name !== null && nameKey(name) === nameKey(textOf(tag))
+  })
 }
 
 /**
@@ -2717,7 +2679,6 @@ export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, un
     new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
     new_op_type: reverseOpType,
     is_redo: false,
-    ...pairedRenameOf(effective),
   }
 }
 

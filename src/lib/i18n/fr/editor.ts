@@ -155,6 +155,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.divider': 'Remplacer le bloc par une ligne horizontale.',
   'slashCommand.description.turn': 'Saisir /turn pour changer le type du bloc.',
   'slashCommand.description.duplicate': 'Copier le bloc et tout ce qui se trouve en dessous.',
+  'slashCommand.description.move':
+    'Déplacer le bloc et tout ce qui se trouve en dessous vers une autre page.',
   'slashCommand.description.query': 'Insérer une liste dynamique des blocs correspondants.',
   'slashCommand.description.embed': 'Afficher un bloc ou une page entière dans celui-ci.',
   'slashCommand.description.attach': 'Joindre un fichier au bloc.',

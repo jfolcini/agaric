@@ -10,6 +10,15 @@ export const settings: Record<string, string> = {
     'Lancer Agaric automatiquement lorsque vous ouvrez une session sur votre ordinateur.',
   'settings.autostart.label': 'Lancer à l’ouverture de session',
   'settings.autostart.toggleFailed': 'Impossible de modifier le lancement à l’ouverture de session',
+  'settings.keepRunning.label': 'Continuer à fonctionner quand je ferme la fenêtre',
+  'settings.keepRunning.description':
+    'Les rappels, la capture rapide et la synchronisation continuent, avec une icône dans la zone de notification. Si vous ne voyez pas d’icône, relancez Agaric pour retrouver la fenêtre.',
+  'settings.keepRunning.failed':
+    'Impossible de mettre à jour l’icône de la zone de notification : « Continuer à fonctionner quand je ferme la fenêtre » a repris son réglage précédent.',
+  'tray.open': 'Ouvrir Agaric',
+  'tray.quit': 'Quitter',
+  'tray.hiddenTitle': 'Agaric continue de fonctionner',
+  'tray.hiddenBody': 'Quittez-le depuis l’icône de la zone de notification.',
   'settings.debugMode.label': 'Mode débogage',
   'settings.debugMode.description':
     'Afficher les codes d’erreur techniques dans les messages d’erreur des boîtes de dialogue et des panneaux, par exemple après l’échec d’une association. Laissez cette option désactivée au quotidien\u00A0; activez-la pour relever le code lorsque vous signalez un problème.',
@@ -131,6 +140,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Me rappeler les tâches arrivées à échéance',
   'notifications.enableDescription':
     'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, à l’heure de rappel ci-dessous, tant qu’Agaric est ouvert ou réduit. Les rappels sont propres à chaque appareil.',
+  'notifications.stopOnClose': 'Les rappels s’arrêtent quand vous fermez Agaric.',
+  'notifications.keepRunning': 'Continuer à fonctionner',
   'notifications.reminderTimeLabel': 'Heure du rappel',
   'notifications.reminderTimeDescription':
     'Heure locale à laquelle une tâche arrivant à échéance aujourd’hui est annoncée. Si vous ouvrez Agaric plus tard dans la journée, elle est tout de même annoncée une fois.',

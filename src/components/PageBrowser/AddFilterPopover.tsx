@@ -36,7 +36,6 @@ import { FilterCategoryGroup, FilterMenuItem } from '@/components/PageBrowser/ad
 import {
   type DateOpKind,
   type EditorKey,
-  LAST_EDITED_BUCKETS,
   PROPERTY_OPS,
   type PropertyOpKind,
   propertyOpsForValueType,
@@ -55,6 +54,7 @@ import type {
   PropertyPredicate,
   PropertyValue,
 } from '@/lib/bindings'
+import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { logger } from '@/lib/logger'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { EXCLUDE_JOURNAL_PAGES_FILTER } from '@/stores/pageBrowserFilters'
@@ -445,7 +445,7 @@ export function AddFilterPopover({
                       type="button"
                       variant="outline"
                       size="xs"
-                      onClick={() => emit(bucket.spec)}
+                      onClick={() => emit({ type: 'LastEdited', spec: bucket.spec })}
                     >
                       {t(`pageBrowser.filter.lastEdited.${bucket.key}`)}
                     </Button>

@@ -48,6 +48,25 @@ function e2ePdfjsPreviewAsset(): Plugin {
   }
 }
 
+// KaTeX lists a woff and a ttf after each woff2, and Vite ships every file a
+// stylesheet names. Every webview the app runs in reads woff2 (Inter ships as
+// nothing else), so the other two are dead weight in the binary.
+function katexWoff2Only(): Plugin {
+  return {
+    name: 'katex-woff2-only',
+    enforce: 'pre',
+    transform: {
+      filter: { id: /katex\.min\.css/ },
+      handler(code) {
+        const kept = code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, '')
+        if (/\.(?:woff|ttf)\b/.test(kept))
+          this.error('katex.min.css names a font this cannot strip')
+        return { code: kept, map: null }
+      },
+    },
+  }
+}
+
 // https://vite.dev/config/
 // Set `ANALYZE=1` (e.g. `ANALYZE=1 npm run build`) to emit a
 // `dist/stats.html` bundle treemap from rollup-plugin-visualizer.
@@ -100,6 +119,7 @@ export default defineConfig({
       ? [babel({ include: /\.[jt]sx(?:$|\?)/, presets: [reactCompilerPreset()] })]
       : []),
     tailwindcss(),
+    katexWoff2Only(),
     ...(e2e ? [e2ePdfjsPreviewAsset()] : []),
     ...(analyze
       ? [

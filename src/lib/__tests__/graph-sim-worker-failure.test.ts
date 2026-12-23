@@ -104,6 +104,7 @@ function makeCtx(): SimulationCtx {
     height: 600,
     prefersReducedMotion: false,
     keptSettled: false,
+    onFrame: vi.fn(),
     onSettled: vi.fn(),
   }
 }

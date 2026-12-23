@@ -23,6 +23,7 @@ import { createContext, useContext } from 'react'
 
 import type { OpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
+import type { TodoState } from '@/lib/task-states'
 import type { SelectionMoveKind } from '@/lib/tree-utils'
 
 /**
@@ -46,6 +47,8 @@ export interface BlockActions {
   onMoveDown?: ((blockId: string) => void | Promise<void>) | undefined
   onMerge?: ((blockId: string) => void | Promise<void>) | undefined
   onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  /** Set the task state, as the block's checkbox and its menu do. */
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onShowHistory?: ((blockId: string) => void) | undefined
@@ -77,6 +80,8 @@ export interface BlockActions {
   onBatchSetTodo?: ((state: string | null) => void | Promise<void>) | undefined
   /** Indent, outdent or move the selected blocks `ids` once, on their roots, a run of siblings per batch. */
   onBatchMove?: ((ids: string[], kind: SelectionMoveKind) => void | Promise<void>) | undefined
+  /** Ask which page the blocks `ids` go to: the menu's one block, or the selection. */
+  onMoveToPage?: ((ids: string[]) => void) | undefined
   /** Step each of the selected blocks `ids` to its next priority, in batch writes. */
   onBatchCyclePriority?: ((ids: string[]) => void | Promise<void>) | undefined
 }

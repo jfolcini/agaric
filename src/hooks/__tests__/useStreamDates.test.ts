@@ -10,6 +10,8 @@
  * 4. `reachedEnd` flips true once the window reaches MIN_JOURNAL_DATE
  *    (and `loadOlder` then clamps).
  * 5. A calendar page-dates invalidation re-fetches the window in place.
+ * 6. A space switch blanks the last space's days, whether or not the new
+ *    space's fetch succeeds.
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -165,6 +167,67 @@ describe('useStreamDates', () => {
     })
 
     expect(result.current.pageMap).toBe(before)
+  })
+
+  describe('after a space switch', () => {
+    const dayOf = (id: string) => [{ id, content: '2026-06-20' }]
+
+    it('blanks the last space’s days behind the skeleton until the new ones land', async () => {
+      listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
+      const { result, rerender } = renderHook(() => useStreamDates())
+      await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
+
+      let answer: (rows: unknown[]) => void = () => {}
+      listJournalPagesInRange.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      spaceRef.current = 'space-2'
+      rerender()
+      expect([...result.current.pageMap]).toEqual([])
+      expect(result.current.loading).toBe(true)
+      expect(result.current.loadingOlder).toBe(false)
+
+      await act(async () => answer(dayOf('p-2')))
+      expect(result.current.pageMap.get('2026-06-20')).toBe('p-2')
+      expect(result.current.loading).toBe(false)
+    })
+
+    it('keeps them off the screen when the new space’s fetch fails', async () => {
+      listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
+      const { result, rerender } = renderHook(() => useStreamDates())
+      await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
+
+      listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+      spaceRef.current = 'space-2'
+      rerender()
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect([...result.current.pageMap]).toEqual([])
+    })
+
+    it('fetches the whole window on the way back, though the window grew meanwhile', async () => {
+      listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
+      const { result, rerender } = renderHook(() => useStreamDates())
+      await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
+
+      listJournalPagesInRange.mockRejectedValue(new Error('fetch failed'))
+      spaceRef.current = 'space-2'
+      rerender()
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => result.current.loadOlder())
+      await waitFor(() => expect(listJournalPagesInRange).toHaveBeenCalledTimes(3))
+
+      listJournalPagesInRange.mockResolvedValue(dayOf('p-1'))
+      spaceRef.current = 'space-1'
+      rerender()
+      await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
+      expect(listJournalPagesInRange.mock.calls.at(-1)).toEqual([
+        '2026-05-24',
+        '2026-06-20',
+        { kind: 'active', space_id: 'space-1' },
+      ])
+    })
   })
 
   it('short-circuits to an empty pageMap with no active space, fetching nothing (b1)', async () => {

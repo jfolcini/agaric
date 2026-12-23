@@ -15,23 +15,24 @@
 import { addMonths } from 'date-fns'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import { AgendaView } from '@/components/journal/AgendaView'
 import { DailyView } from '@/components/journal/DailyView'
+import { DayHeader } from '@/components/journal/DayPageEditor'
 import { journalPanelId, journalTabId } from '@/components/journal/JournalControls'
+import { JournalModeTitle } from '@/components/journal/JournalHeader'
 import { MonthlyView } from '@/components/journal/MonthlyView'
 import { StreamView } from '@/components/journal/StreamView'
 import { WeeklyView } from '@/components/journal/WeeklyView'
 import { LinkPreviewTooltip } from '@/components/LinkPreviewTooltip'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
-import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useJournalTemplatePreview } from '@/hooks/useJournalTemplatePreview'
+import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -68,11 +69,13 @@ interface JournalPageProps {
 
 // ── Component ─────────────────────────────────────────────────────────
 
+/** The narrowest pane that holds the notes at about 700 px beside the 408 px of `--side-room`. */
+const TASKS_BESIDE_MIN_WIDTH = 1200
+
 export function JournalPage({
   onBlockClick: _onBlockClick,
   onNavigateToPage,
 }: JournalPageProps): React.ReactElement {
-  const { t } = useTranslation()
   const { mode, currentDate, scrollToDate, scrollToPanel, clearScrollTarget } = useJournalStore(
     useShallow((s) => ({
       mode: s.mode,
@@ -138,6 +141,7 @@ export function JournalPage({
     [pageMap, createdPages, journalDateFormat],
   )
 
+  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily'
   const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
@@ -200,30 +204,25 @@ export function JournalPage({
     // `outline-none` is still needed: at app start no pointer has moved yet, so
     // the programmatic `.focus()` App.tsx fires matches `:focus-visible` and
     // the base-layer `:focus:not(:focus-visible)` rule does not cover it.
-    // The reading cap sits here, not on the tabpanel, so the header's actions
-    // end at the column's right edge; the month grid is a calendar, not text,
+    // The month grid is a calendar, not text,
     // so it keeps the full width. `w-full`: auto margins turn off the stretch.
     <div
       ref={journalRef}
       tabIndex={-1}
+      data-tasks-beside={tasksBeside ? '' : undefined}
       className={cn(
         'space-y-4 outline-none',
         mode !== 'monthly' && 'outline-column w-full max-w-reading mx-auto',
       )}
     >
-      {/* PEND-UX item 5 — `<h1>` landmark for the Journal view: the day
-          itself in the day view, "Journal" in the multi-day modes. The App-
-          shell header renders `<JournalControls />` instead of a label for
-          journal mode. Agenda mode skips it: `AgendaView` renders the title
-          inside its `ViewHeader`, above the sticky filter/sort bar, so it is
-          the only `<h1>` there. Once loaded, the day view's title row is the
-          day's own (`DayHeader`), with its actions. */}
-      {mode !== 'agenda' && (dailyEntry == null || dailyLoading) && (
-        <FeaturePageHeader
-          title={dailyEntry?.displayDate ?? t('sidebar.journal')}
-          className={cn('journal-page-header', dailyEntry != null && '[&_h1]:font-note')}
-        />
-      )}
+      {/* The view's `<h1>`, in the header outlet. The Agenda's sits above its filter
+          bar (`AgendaView`), and once loaded the day's has its actions beside it
+          (`DayPageEditor`); while loading it holds the same place without them. */}
+      {dailyEntry != null
+        ? dailyLoading && <DayHeader date={dailyEntry.date} />
+        : // `dailyEntry` is null only outside Day; the check narrows `mode` for the title.
+          mode !== 'daily' &&
+          mode !== 'agenda' && <JournalModeTitle mode={mode} date={currentDate} />}
 
       {/* View content — the tabpanel for the active mode tab. `id` +
           `aria-labelledby` complete the WAI-ARIA tab↔panel relationship with

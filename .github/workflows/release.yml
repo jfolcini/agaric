@@ -244,7 +244,7 @@ jobs:
             libssl-dev
             librsvg2-dev
             libsoup-3.0-dev
-            libappindicator3-dev
+            libayatana-appindicator3-dev
             patchelf
             zsync
             gstreamer1.0-plugins-base

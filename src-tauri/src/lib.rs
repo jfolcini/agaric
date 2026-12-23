@@ -60,6 +60,7 @@ pub mod sync_event_sinks;
 // The sync half of `StatusInfo`, kept out of `materializer/` so that
 // module does not depend on `agaric_sync`.
 pub mod sync_host;
+pub mod tray;
 pub mod ulid;
 
 /// Single source of truth for the list of Tauri commands exposed to the
@@ -131,6 +132,8 @@ macro_rules! agaric_commands {
             // frontend (its `recovery:degraded` listener may register after
             // boot already emitted).
             $crate::commands::recovery::get_recovery_status,
+            // Why a failed start failed, for the web view of a phone.
+            $crate::commands::recovery::get_boot_failure::<tauri::Wry>,
             $crate::commands::queries::search_blocks,
             // Partitioned palette search: one call returns `{ pages, blocks }`.
             $crate::commands::queries::search_blocks_partitioned,
@@ -270,6 +273,9 @@ macro_rules! agaric_commands {
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
             $crate::commands::notifier::set_reminder_text,
+            // Keep running when the window closes, and the tray icon
+            $crate::commands::tray::get_keep_running,
+            $crate::commands::tray::set_keep_running::<tauri::Wry>,
             // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,
@@ -1213,17 +1219,27 @@ async fn log_build_each_day() {
 /// open the read/write SQLite pools and resolve the persistent device UUID +
 /// sync endpoint identity.
 ///
-/// Returns the owned `(pools, device_id, endpoint_secret)` triple; the caller
-/// threads these (by reference, via cheap `Arc` clones) through the rest of
-/// boot and finally moves the originals into managed state.
+/// Returns the owned `(pools, device_id, endpoint_secret)`, which the caller
+/// threads (by reference, via cheap `Arc` clones) through the rest of boot
+/// and finally moves into managed state, and the restore it gave up, if any,
+/// for [`surface_recovery_status`].
 #[allow(clippy::type_complexity)]
 fn init_persistence(
     db_path: &std::path::Path,
     app_data_dir: &std::path::Path,
-) -> Result<(db::DbPools, String, agaric_sync::transport::SecretKey), Box<dyn std::error::Error>> {
+) -> Result<
+    (
+        db::DbPools,
+        String,
+        agaric_sync::transport::SecretKey,
+        Option<recovery::RestoreGivenUp>,
+    ),
+    Box<dyn std::error::Error>,
+> {
     // Before anything opens the vault: the pools, the engines and the
     // materializer then only ever see the restored one.
-    tauri::async_runtime::block_on(db::snapshot_restore::restore_pending(db_path))?;
+    let restore_given_up =
+        tauri::async_runtime::block_on(db::snapshot_restore::restore_pending(db_path))?;
 
     // Initialize separated read/write pools
     let pools = tauri::async_runtime::block_on(db::init_pools(db_path))?;
@@ -1250,7 +1266,7 @@ fn init_persistence(
         agaric_sync::transport::get_or_create_endpoint_secret(&endpoint_key_path)?;
     tracing::info!(endpoint_id = %endpoint_secret.public(), "sync endpoint identity loaded");
 
-    Ok((pools, device_id, endpoint_secret))
+    Ok((pools, device_id, endpoint_secret, restore_given_up))
 }
 
 /// Boot-phase 4 — construct the lifecycle hooks + materializer and bind the
@@ -1450,9 +1466,8 @@ fn bootstrap_spaces_and_sweep(
     materializer: &materializer::Materializer,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let started = std::time::Instant::now();
-    // Seed the two default spaces (Personal + Work) and
-    // migrate every pre-existing page into Personal. Idempotent across
-    // boots via an internal fast-path check. Failure is boot-fatal:
+    // Seed the two default spaces (Personal + Work) in a vault that holds no
+    // space, and place every page that has none. Failure is boot-fatal:
     // the app's "every page belongs to a space" invariant cannot be
     // honoured without this step completing.
     if let Err(e) = tauri::async_runtime::block_on(spaces::bootstrap_spaces(
@@ -1523,8 +1538,9 @@ fn bootstrap_spaces_and_sweep(
 /// Surface a degraded boot to the user.
 ///
 /// Computes the [`RecoveryStatus`](recovery::RecoveryStatus) from the boot
-/// report, stores it in managed state (so the `get_recovery_status` command
-/// can backfill a frontend that mounts after boot), and — when the boot-time
+/// report and the restore boot gave up, stores it in managed state (so the
+/// `get_recovery_status` command can backfill a frontend that mounts after
+/// boot), and — when the boot-time
 /// op-log replay failed wholesale — emits the durable
 /// [`EVENT_RECOVERY_DEGRADED`](recovery::EVENT_RECOVERY_DEGRADED) event so
 /// the frontend can show a persistent "data may be incomplete" banner.
@@ -1535,11 +1551,15 @@ fn bootstrap_spaces_and_sweep(
 fn surface_recovery_status<R: tauri::Runtime>(
     app: &tauri::App<R>,
     report: &recovery::RecoveryReport,
+    restore_given_up: Option<recovery::RestoreGivenUp>,
 ) {
     use recovery::{EVENT_RECOVERY_DEGRADED, RecoveryStatusState};
     use tauri::Manager;
 
-    let status = report.to_status();
+    let status = recovery::RecoveryStatus {
+        restore_given_up,
+        ..report.to_status()
+    };
 
     // Always register the status so `get_recovery_status` resolves managed
     // state even on a healthy boot (returns `degraded = false`).
@@ -1634,6 +1654,7 @@ async fn rebuild_stale_derivations(
             Derivation::Agenda => vec![MaterializeTask::RebuildAgendaCache],
             Derivation::TagUsage => vec![MaterializeTask::RebuildTagsCache],
             Derivation::PageLink => vec![MaterializeTask::RebuildPageLinkCache],
+            Derivation::TagInheritance => vec![MaterializeTask::RebuildTagInheritanceCache],
             Derivation::LinkTokens => {
                 match agaric_store::cache::rederive_block_links(write_pool).await {
                     Ok(()) => vec![
@@ -2799,10 +2820,13 @@ fn show_boot_failure_dialog(app: &tauri::App, error: &dyn std::fmt::Display) {
     #[cfg(desktop)]
     {
         use tauri_plugin_clipboard_manager::ClipboardExt;
-        let body = boot_failure_dialog_body(error);
         // `None` when the folder cannot be resolved (a broken `AGARIC_DATA_DIR`
         // override, say): no folder to open, so no button for it.
         let data_dir = crate::app_paths::resolve_app_data_dir(app).ok();
+        let copies = data_dir
+            .as_ref()
+            .and_then(|dir| db::vault_copy_names(&dir.join(db::VAULT_DB_FILE)).ok());
+        let body = boot_failure_dialog_body(error, copies.as_deref());
         #[cfg(target_os = "linux")]
         let mut ask = gtk_boot_failure_dialog(app, &body, data_dir.is_some());
         #[cfg(not(target_os = "linux"))]
@@ -2975,18 +2999,10 @@ fn install_panic_hook() {
 /// (`crate::main_thread`).
 #[cfg(desktop)]
 fn focus_and_forward_launch(app: &tauri::AppHandle, args: Vec<String>) {
-    use tauri::Manager;
     use tauri_plugin_deep_link::DeepLinkExt;
     let handle = app.clone();
     main_thread::run(app, move || {
-        if let Some(window) = handle.get_webview_window("main") {
-            if let Err(e) = window.show() {
-                tracing::warn!(error = %e, "second launch: could not show the window");
-            }
-            if let Err(e) = window.set_focus() {
-                tracing::warn!(error = %e, "second launch: could not focus the window");
-            }
-        }
+        tray::show_window(&handle);
         // The deep-link plugin keeps a lone argument in one of
         // `tauri.conf.json`'s schemes (`agaric`) and ignores anything else.
         handle.deep_link().handle_cli_arguments(args.into_iter());
@@ -3065,6 +3081,12 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     #[cfg(desktop)]
     {
         tauri_builder = tauri_builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    }
+
+    // Closing hides the window while the tray icon stands.
+    #[cfg(desktop)]
+    {
+        tauri_builder = tauri_builder.plugin(tray::plugin());
     }
 
     // Register `tauri-plugin-global-shortcut` so the JS API can
@@ -3227,7 +3249,8 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     deeplink::register_deeplink_handlers(app.handle());
 
     // Open the read/write pools and resolve device-id + sync endpoint identity.
-    let (pools, device_id, endpoint_secret) = init_persistence(&db_path, &app_data_dir)?;
+    let (pools, device_id, endpoint_secret, restore_given_up) =
+        init_persistence(&db_path, &app_data_dir)?;
 
     // Build the materializer BEFORE recovery so the boot-time
     // op-log replay can drive ApplyOp tasks through the foreground queue.
@@ -3245,7 +3268,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // via `get_recovery_status`), emit a durable `recovery:degraded`
     // event, and log at `error` (not `info`). Boot still continues —
     // the app is usable and the op_log is canonical.
-    surface_recovery_status(app, &report);
+    surface_recovery_status(app, &report, restore_given_up);
 
     // Best-effort boot maintenance (off-critical-path spawn + the
     // remaining synchronous enqueues + post-draft-recovery refresh).
@@ -3344,16 +3367,27 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// The body of the dialog a failed [`boot`] shows.
+/// The body of the dialog a failed [`boot`] shows. `copies` names the copies
+/// of the vault in the data folder ([`db::vault_copy_names`]), `None` when
+/// the folder could not be read: the dialog says what is there, not what an
+/// update should have left.
 #[cfg(desktop)]
-fn boot_failure_dialog_body(error: &dyn std::fmt::Display) -> String {
+fn boot_failure_dialog_body(error: &dyn std::fmt::Display, copies: Option<&[String]>) -> String {
+    let copies = match copies {
+        None => String::new(),
+        Some([]) => "The data folder holds no backup of the vault.\n\n".to_owned(),
+        Some(names) => format!(
+            "The data folder holds these copies of the vault (a \"pre-migration\" one was \
+             taken before an update, a \"daily\" one on that day):\n{}\n\n",
+            names.join("\n")
+        ),
+    };
     format!(
         "Agaric could not open your vault and had to close.\n\n{error}\n\n\
          This can happen after a failed or downgraded update, where an \
          older version cannot open a vault that a newer one upgraded, \
-         or if the vault database is damaged. Before each update that \
-         changes the database, a backup of it is kept beside it in the \
-         data folder, so your data should be recoverable.\n\n\
+         or if the vault database is damaged.\n\n\
+         {copies}\
          How to recover, and what not to do on a paired device:\n\
          {BOOT_RECOVERY_DOCS_URL}\n\n\
          Details are in the log files in the data folder \
@@ -3374,8 +3408,22 @@ fn boot_failure_details(error: &dyn std::fmt::Display) -> String {
     )
 }
 
+/// Keep why [`boot`] failed for the web view to ask for (`get_boot_failure`),
+/// where the start screen shows it. That screen's *Retry* asks this process,
+/// which starts only once, so the text says how to start again.
+fn keep_boot_failure_for_the_web_view<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    error: &dyn std::fmt::Display,
+) {
+    use tauri::Manager;
+    app.manage(commands::recovery::BootFailure(format!(
+        "{error}\n\nRetry will show this again. To start Agaric again, remove it from the \
+         recent apps and open it."
+    )));
+}
+
 /// The Tauri `setup` hook: run [`boot`] and turn any failure into a native
-/// dialog + exit.
+/// dialog + exit, or on a phone into the text its start screen shows.
 fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Run the boot orchestration through the fallible `boot`
     // so ANY failure (corrupt SQLite page, failed `sqlx::migrate!` run —
@@ -3386,6 +3434,15 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // the `.build().unwrap_or_else` handler and pop a second dialog.
     if let Err(e) = boot(app) {
         tracing::error!(error = %e, "fatal error during application setup");
+        // A phone has no native dialog, and exiting takes the window with
+        // it: the app closed as it opened, with the reason only in logcat.
+        // Its web view is already up and its commands already answer, so
+        // the window stays, with no vault state, and shows the reason.
+        // No host test reaches this arm: `cfg!(mobile)` is false there.
+        if cfg!(mobile) {
+            keep_boot_failure_for_the_web_view(app, &e);
+            return Ok(());
+        }
         // A downgrade / failed update, a corrupt vault database,
         // or a failed reprojection reaches here. Show it, then exit.
         show_boot_failure_dialog(app, &e);
@@ -3601,6 +3658,11 @@ mod specta_tests {
             .constant("EVENT_SYNC_ERROR", EVENT_SYNC_ERROR)
             .constant("EVENT_BLOCKS_CHANGED", EVENT_BLOCKS_CHANGED)
             .constant("EVENT_SYNC_LOCAL_TEXT_KEPT", EVENT_SYNC_LOCAL_TEXT_KEPT)
+            // The Trash says how long it keeps a deleted item.
+            .constant(
+                "TOMBSTONE_RETENTION_DAYS",
+                crate::maintenance::TOMBSTONE_RETENTION_DAYS,
+            )
             .dangerously_cast_bigints_to_number()
             // tauri-specta rc.26 made both of these opt-outs. Every caller reads
             // the `{ status, data | error }` result, so a throwing command would
@@ -4112,7 +4174,7 @@ mod boot_path_tests {
         let (_lifecycle, materializer) = super::build_materializer(&pools, dir.path());
         let failure = super::recover_and_bootstrap(&pools, "dev-6525", &materializer)
             .err()
-            .map(|e| super::boot_failure_dialog_body(&e));
+            .map(|e| super::boot_failure_dialog_body(&e, None));
         let after = tauri::async_runtime::block_on(snapshot_row(&pools.write));
         (failure, before, after)
     }
@@ -4219,7 +4281,7 @@ mod boot_path_tests {
     /// breaks this test, not the link in a dialog nobody sees until boot fails.
     #[test]
     fn the_boot_failure_dialog_links_its_troubleshooting_section_6554() {
-        let body = super::boot_failure_dialog_body(&"boom");
+        let body = super::boot_failure_dialog_body(&"boom", None);
         let prefix = "https://github.com/jfolcini/agaric/blob/main/docs/TROUBLESHOOTING.md#";
         let anchor = body
             .split_once(prefix)
@@ -4234,6 +4296,118 @@ mod boot_path_tests {
             anchors.iter().any(|a| a == anchor),
             "#{anchor} names no section of docs/TROUBLESHOOTING.md: {anchors:?}"
         );
+    }
+
+    /// The dialog used to promise a backup "before each update", which a
+    /// refused vault, a full disk or a first run never got.
+    #[cfg(desktop)]
+    #[test]
+    fn the_boot_failure_dialog_names_the_copies_that_are_there_and_promises_none() {
+        let copies = [
+            "notes.db.daily-2026-12-21".to_owned(),
+            "notes.db.pre-migration-1766400000-to-141".to_owned(),
+        ];
+        let listed = super::boot_failure_dialog_body(&"boom", Some(&copies));
+        assert!(
+            listed.contains(
+                "The data folder holds these copies of the vault (a \"pre-migration\" one was \
+                 taken before an update, a \"daily\" one on that day):\n\
+                 notes.db.daily-2026-12-21\n\
+                 notes.db.pre-migration-1766400000-to-141\n\n"
+            ),
+            "{listed}"
+        );
+
+        let none = super::boot_failure_dialog_body(&"boom", Some(&[]));
+        assert!(
+            none.contains("The data folder holds no backup of the vault.\n\n"),
+            "{none}"
+        );
+
+        let unread = super::boot_failure_dialog_body(&"boom", None);
+        for body in [&listed, &none, &unread] {
+            assert!(
+                !body.contains("should be recoverable") && !body.contains("a backup of it is kept"),
+                "no promise of a backup: {body}"
+            );
+        }
+        assert!(
+            !unread.contains("The data folder holds"),
+            "a folder that was not read is not described: {unread}"
+        );
+    }
+
+    /// A phone has no dialog: the reason is kept where `get_boot_failure`
+    /// finds it.
+    #[test]
+    fn a_failed_boot_is_kept_for_the_web_view_to_ask_for() {
+        let app = tauri::test::mock_app();
+        super::keep_boot_failure_for_the_web_view(&app, &"IO error: the disk is gone");
+        assert_eq!(
+            crate::commands::get_boot_failure(app.handle().clone())
+                .unwrap()
+                .as_deref(),
+            Some(
+                "IO error: the disk is gone\n\nRetry will show this again. To start Agaric \
+                 again, remove it from the recent apps and open it."
+            )
+        );
+    }
+
+    /// The restore boot gave up reaches the status the frontend asks for.
+    #[test]
+    fn the_restore_boot_gave_up_is_in_the_recovery_status() {
+        use tauri::Manager;
+        let given_up = crate::recovery::RestoreGivenUp {
+            reason: "IO error: no room".to_owned(),
+            snapshot: "/data/notes.db.daily-2026-03-01".to_owned(),
+        };
+        let report = crate::recovery::RecoveryReport {
+            drafts_recovered: Vec::new(),
+            drafts_already_flushed: 0,
+            duration_ms: 0,
+            draft_errors: Vec::new(),
+            ops_replayed: 0,
+            ops_skipped_idempotent: 0,
+            replay_errors: Vec::new(),
+            sync_inbox_replayed: 0,
+            sync_inbox_quarantined: 0,
+            sync_inbox_quarantine_pending: 0,
+        };
+        let app = tauri::test::mock_app();
+        super::surface_recovery_status(&app, &report, Some(given_up.clone()));
+        let status = app.state::<crate::recovery::RecoveryStatusState>();
+        assert_eq!(status.0.lock().unwrap().restore_given_up, Some(given_up));
+    }
+
+    /// Boot's first phase hands on the restore it gave up: the marker names
+    /// a day with no snapshot.
+    #[test]
+    fn opening_the_vault_reports_the_restore_it_gave_up() {
+        let dir = tempfile::tempdir().expect("throwaway app-data dir");
+        let db_path = dir.path().join("notes.db");
+        std::fs::write(
+            dir.path().join("notes.db.restore-pending"),
+            "2026-03-03 100\n",
+        )
+        .expect("a pending restore's marker");
+
+        let (pools, _device_id, _secret, given_up) =
+            super::init_persistence(&db_path, dir.path()).expect("the vault opens");
+
+        assert_eq!(
+            given_up.map(|given_up| given_up.snapshot),
+            Some(
+                dir.path()
+                    .join("notes.db.daily-2026-03-03")
+                    .display()
+                    .to_string()
+            )
+        );
+        tauri::async_runtime::block_on(async {
+            pools.write.close().await;
+            pools.read.close().await;
+        });
     }
 
     /// *Copy details* carries what a bug report needs, and the link a
@@ -5067,6 +5241,62 @@ mod boot_cache_gating_tests {
             count(&pools.read, "SELECT usage_count FROM tags_cache").await,
             0,
             "the block on the template page no longer counts"
+        );
+        mat.shutdown();
+    }
+
+    /// `block_tag_inherited` is a cache a `blocks` table rebuild empties.
+    /// Boot refills it for a vault whose last vault-wide rebuild of it is not
+    /// on record, and a vault on record schedules nothing on the next boot.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_emptied_inherited_tag_table_is_refilled_at_boot() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let pools = db::init_pools(&dir.path().join("test.db")).await.unwrap();
+        seed_tag_and_source(&pools.write, "note".to_owned()).await;
+        const CHILD: &str = "0000000000000000000KID5420";
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, parent_id) VALUES (?1, 'content', 'kid', ?2)",
+            "INSERT INTO block_tags (block_id, tag_id) VALUES (?2, ?3)",
+        ] {
+            sqlx::query(sql)
+                .bind(CHILD)
+                .bind(SOURCE)
+                .bind(TAG)
+                .execute(&pools.write)
+                .await
+                .unwrap();
+        }
+        let mat =
+            materializer::Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background()
+            .await
+            .expect("drain the boot rebuilds");
+
+        let inherited: Vec<(String, String, String)> =
+            sqlx::query_as("SELECT block_id, tag_id, inherited_from FROM block_tag_inherited")
+                .fetch_all(&pools.read)
+                .await
+                .unwrap();
+        assert_eq!(
+            inherited,
+            vec![(CHILD.to_owned(), TAG.to_owned(), SOURCE.to_owned())],
+            "the child inherits its parent's tag again"
+        );
+
+        let load = || {
+            mat.metrics()
+                .bg_processed
+                .load(std::sync::atomic::Ordering::Relaxed)
+        };
+        let before = load();
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background().await.expect("drain the second boot");
+        assert_eq!(
+            load() - before,
+            1,
+            "every rule is on record now: only the flush barrier runs"
         );
         mat.shutdown();
     }

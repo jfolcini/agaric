@@ -35,6 +35,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 
 export interface EmojiPickerDialogProps {
   open: boolean
@@ -53,6 +54,7 @@ export function EmojiPickerDialog({
 }: EmojiPickerDialogProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
+  const returnFocus = useReturnFocus(open)
 
   const handleSelect = useCallback(
     (char: string) => {
@@ -65,7 +67,7 @@ export function EmojiPickerDialog({
   if (phoneLayout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" data-editor-portal="">
+        <SheetContent side="bottom" data-editor-portal="" onCloseAutoFocus={returnFocus}>
           <SheetHeader>
             <SheetTitle>{t('emojiPicker.title')}</SheetTitle>
             <SheetDescription className="sr-only">
@@ -82,7 +84,11 @@ export function EmojiPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Mouse: just wider than the 8-column grid. Touch keeps the room its
           44px category tabs and skin-tone buttons need. */}
-      <DialogContent className="sm:max-w-sm coarse:sm:max-w-md" data-editor-portal="">
+      <DialogContent
+        className="sm:max-w-sm coarse:sm:max-w-md"
+        data-editor-portal=""
+        onCloseAutoFocus={returnFocus}
+      >
         <DialogHeader>
           <DialogTitle>{t('emojiPicker.title')}</DialogTitle>
           <DialogDescription className="sr-only">

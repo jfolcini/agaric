@@ -15,6 +15,7 @@
  *  - A rejected save toasts and rolls the UI back to the stored value.
  *  - A rejected load toasts and keeps the defaults.
  *  - "Request permission" / "Send test notification" behave as before.
+ *  - The line about closing shows while reminders are on and closing quits.
  *  - `axe(container)` a11y audit returns zero violations.
  */
 
@@ -29,6 +30,7 @@ import { i18n, t } from '@/lib/i18n'
 import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
+import { queryClient } from '@/lib/query-client'
 
 vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
@@ -42,11 +44,14 @@ interface Settings {
 const mockNotifyTask = vi.fn()
 const mockGetSettings = vi.fn()
 const mockSetSettings = vi.fn()
+const mockSetKeepRunning = vi.fn()
 vi.mock('@/lib/bindings', () => ({
   commands: {
     notifyTask: (...args: unknown[]) => mockNotifyTask(...args),
     getReminderSettings: (...args: unknown[]) => mockGetSettings(...args),
     setReminderSettings: (...args: unknown[]) => mockSetSettings(...args),
+    getKeepRunning: async () => ({ status: 'ok', data: keepRunning }),
+    setKeepRunning: (enabled: boolean) => mockSetKeepRunning(enabled),
   },
 }))
 
@@ -67,10 +72,18 @@ const mockNotify = mockNotifyTask
 
 /** The in-memory `app_settings` the mocked commands read and write. */
 let stored: Settings
+/** The stored *Keep running when I close the window* switch. */
+let keepRunning: boolean
 
 beforeEach(() => {
   vi.clearAllMocks()
+  queryClient.clear()
   stored = { enabled: false, time: '09:00' }
+  keepRunning = false
+  mockSetKeepRunning.mockImplementation(async (enabled: boolean) => {
+    keepRunning = enabled
+    return ok(null)
+  })
   mockEnsure.mockResolvedValue(true)
   mockNotify.mockResolvedValue(ok(null))
   mockGetSettings.mockImplementation(() => Promise.resolve(ok({ ...stored })))
@@ -339,5 +352,43 @@ describe('NotificationsTab', () => {
   it('has no a11y violations', async () => {
     const { container } = await renderLoaded()
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('NotificationsTab: what closing the window does', () => {
+  const line = () => screen.queryByText(t('notifications.stopOnClose'))
+
+  /** The keep-running answer has arrived too, so a missing line is a decision. */
+  async function renderAnswered() {
+    const result = await renderLoaded()
+    await waitFor(() => expect(queryClient.getQueryData(['keepRunning'])).toBe(keepRunning))
+    return result
+  }
+
+  it('says nothing while reminders are off', async () => {
+    await renderAnswered()
+    expect(line()).not.toBeInTheDocument()
+  })
+
+  it('says nothing while Agaric keeps running', async () => {
+    stored.enabled = true
+    keepRunning = true
+    await renderAnswered()
+    expect(screen.getByTestId('notifications-enabled-switch')).toBeChecked()
+    expect(line()).not.toBeInTheDocument()
+  })
+
+  it('says that reminders stop, and turns keep running on right there', async () => {
+    stored.enabled = true
+    const user = userEvent.setup()
+    const { container } = await renderAnswered()
+    expect(line()).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(screen.getByRole('button', { name: t('notifications.keepRunning') }))
+
+    await waitFor(() => expect(keepRunning).toBe(true))
+    expect(line()).not.toBeInTheDocument()
+    expect(screen.getByTestId('notifications-enabled-switch')).toHaveFocus()
   })
 })

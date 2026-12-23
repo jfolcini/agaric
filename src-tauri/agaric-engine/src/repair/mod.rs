@@ -29,6 +29,10 @@
 //! * [`attachments`](crate::repair::attachments) — `attachments` rows written
 //!   before attachments were in the engine. Each row's fields enter its
 //!   block's doc.
+//! * [`as_text`](crate::repair::as_text) — dates a local write kept in
+//!   `value_date` under a key with no definition, and refs it kept in
+//!   `value_ref` under a key not declared a ref, which every other device
+//!   holds as text. Each moves to `value_text`.
 //!
 //! # Every change is an op
 //!
@@ -42,7 +46,8 @@
 //! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
 //! [`attachments`](crate::repair::attachments) are the exceptions: their rows
 //! already have their ops, so they write none and bring the engine up to the
-//! rows. No new op can put back a lost node, and a second `AddAttachment` would
+//! rows. [`as_text`](crate::repair::as_text) brings rows up
+//! to the engine, as a reprojection would. No new op can put back a lost node, and a second `AddAttachment` would
 //! restamp its row and double what History and undo read. SQL takes only the
 //! dense positions the block seed reprojects.
 //!
@@ -75,8 +80,8 @@ use agaric_store::task_locals::{Actor, ActorContext};
 use crate::apply::kernel::apply_op_projected;
 use crate::block_ops::{create_block_in_tx, live_child_count, set_property_in_tx};
 use crate::loro::shared::LoroState;
-use crate::spaces::SPACE_PERSONAL_ULID;
 
+pub mod as_text;
 pub mod attachments;
 pub mod completed_at;
 pub mod engine_missing_blocks;
@@ -121,14 +126,15 @@ fn housekeeping(label: &str) -> ActorContext {
     }
 }
 
-/// `space_id` if it is a live, registered space; else Personal — the same
-/// choice the boot backfill makes for a space-less page (`pages_without_space`
-/// → `migrate_pages_to_personal_space`). A block with no space
-/// therefore goes where the rest of its era's space-less content went.
+/// `space_id` if it is a live, registered space; else the default space — the
+/// same choice the boot backfill makes for a space-less page
+/// (`pages_without_space` → `migrate_pages_to_default_space`). A block with no
+/// space therefore goes where the rest of its era's space-less content went.
+/// `None` when no space is live.
 async fn destination_space(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     space_id: Option<&str>,
-) -> Result<String, AppError> {
+) -> Result<Option<String>, AppError> {
     if let Some(space) = space_id {
         let live = sqlx::query_scalar!(
             r#"SELECT 1 AS "ok: i32" FROM spaces s
@@ -140,10 +146,10 @@ async fn destination_space(
         .await?
         .is_some();
         if live {
-            return Ok(space.to_owned());
+            return Ok(Some(space.to_owned()));
         }
     }
-    Ok(SPACE_PERSONAL_ULID.to_owned())
+    crate::spaces::default_space(tx).await
 }
 
 /// The `Unreachable` page of one space, found or created this run and

@@ -12,6 +12,7 @@
  * holds the switch's row, sits above the blocks.
  */
 
+import { differenceInCalendarDays } from 'date-fns'
 import { MoreVertical, Settings2, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useRef, useState } from 'react'
@@ -19,12 +20,11 @@ import { useTranslation } from 'react-i18next'
 
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
-import { ViewHeader } from '@/components/layout/ViewHeader'
+import { JournalHeader } from '@/components/journal/JournalHeader'
 import { EditModeItem } from '@/components/pages/EditModeItem'
 import { EditModeSwitch } from '@/components/pages/EditModeSwitch'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { Button } from '@/components/ui/button'
-import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
@@ -36,49 +36,73 @@ import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { useEditModeShortcut, usePageMode } from '@/editor/page-mode/use-page-mode'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
+import { useToday } from '@/hooks/useToday'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import {
+  capitalized,
+  dateFormatter,
+  formatDate,
+  formatJournalTitle,
+  formatRelativeDay,
+} from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 
+const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const
+
 const DESTRUCTIVE_ROW =
   'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive'
 
+/** How many days off a day still says how far from today it is. */
+const NEAR_DAYS = 6
+
 /**
- * The day's title, the view's one `<h1>`. On desktop the row heads the view
- * (the header outlet, above the formatting toolbar) with `actions` and `kebab`;
- * on a phone the top bar names the day and the title is for assistive tech.
+ * The day's title, the view's one `<h1>`: its weekday, over how far it is from
+ * today and its date. On desktop the row heads the view (the header outlet,
+ * above the formatting toolbar) with `actions` and `kebab`; on a phone the top
+ * bar names the day and the title is for assistive tech.
  */
 export function DayHeader({
-  displayDate,
+  date,
   actions,
   kebab,
 }: {
-  displayDate: string
+  date: Date
   actions?: React.ReactNode
   kebab?: React.ReactNode
 }): React.ReactElement {
-  const isTouch = useIsTouch()
-  const phoneLayout = usePhoneLayout()
-  if (isTouch && phoneLayout) {
-    return (
-      <FeaturePageHeader title={displayDate} className="journal-page-header [&_h1]:font-note" />
-    )
-  }
+  const { journalDateFormat } = useJournalDateFormat()
+  const today = useToday()
+  const offset = differenceInCalendarDays(date, new Date(`${today}T00:00`))
+  // The default format opens with the weekday, which is the title.
+  const shownDate =
+    journalDateFormat === 'locale'
+      ? dateFormatter(LONG_DATE).format(date)
+      : formatJournalTitle(formatDate(date), journalDateFormat)
   return (
-    <ViewHeader>
-      {/* Capped and centred like the day's column below the outlet. */}
-      <div className="outline-column max-w-reading mx-auto">
-        <FeaturePageHeader
-          title={displayDate}
-          className="journal-page-header [&_h1]:font-note"
-          actions={actions}
-          kebab={kebab}
-        />
-      </div>
-    </ViewHeader>
+    <JournalHeader
+      title={capitalized(dateFormatter({ weekday: 'long' }).format(date))}
+      titleLabel={capitalized(dateFormatter({ ...LONG_DATE, weekday: 'long' }).format(date))}
+      subtitle={
+        <>
+          {Math.abs(offset) <= NEAR_DAYS && (
+            <>
+              <span className={cn(offset === 0 && 'font-medium text-foreground')}>
+                {formatRelativeDay(offset)}
+              </span>
+              {' · '}
+            </>
+          )}
+          {shownDate}
+        </>
+      }
+      actions={actions}
+      kebab={kebab}
+    />
   )
 }
 
@@ -140,8 +164,8 @@ function DayActionsMenu({
 
 interface DayPageEditorProps {
   pageId: string
-  /** The day's title, its view's heading. */
-  displayDate: string
+  /** The day, its view's heading. */
+  date: Date
   /** The day's own actions (the bookmark), on the title row. */
   actions?: React.ReactNode
   /** The menu's Delete page row; the host confirms. */
@@ -154,7 +178,7 @@ interface DayPageEditorProps {
 
 export function DayPageEditor({
   pageId,
-  displayDate,
+  date,
   actions,
   onDeleteRequest,
   onNavigateToPage,
@@ -212,7 +236,7 @@ export function DayPageEditor({
   return (
     <div className="journal-day-page">
       <DayHeader
-        displayDate={displayDate}
+        date={date}
         actions={
           onPhone ? undefined : (
             <>

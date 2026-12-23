@@ -2,7 +2,7 @@
  * Resolve `AutocompleteItem[]` for the caret-anchored
  * autocomplete popover.
  *
- * Composes static value lists (state / priority / due / scheduled) with
+ * Composes static value lists (state / priority / due / scheduled / edited) with
  * dynamic sources (tag names via IPC, path-history MRU, property keys
  * cached for the session). The hook is the single source of truth for
  * "what should the popover show right now"; the orchestrator
@@ -20,6 +20,7 @@ import { isCancellation, unwrap } from '@/lib/app-error'
 import type { AutocompleteItem } from '@/lib/autocomplete-item'
 import { commands } from '@/lib/bindings'
 import { foldForSearch } from '@/lib/fold-for-search'
+import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { getPathHistory } from '@/lib/path-history'
@@ -50,6 +51,9 @@ export const DATE_BUCKET_VALUES = [
   'older',
   'none',
 ] as const
+
+/** The named windows, then one number of days to change. */
+const EDITED_VALUES: readonly string[] = [...LAST_EDITED_BUCKETS.map(({ word }) => word), '7d']
 
 const TAG_DEBOUNCE_MS = 150
 const TAG_LIMIT = 20
@@ -287,6 +291,9 @@ export function useAutocompleteSources(
     case 'due':
     case 'scheduled': {
       return { items: projectStatic(DATE_BUCKET_VALUES, anchor.query), loading: false }
+    }
+    case 'edited': {
+      return { items: projectStatic(EDITED_VALUES, anchor.query), loading: false }
     }
     case 'pathInclude':
     case 'pathExclude': {

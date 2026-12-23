@@ -1334,7 +1334,7 @@ function expectLineKept(
   expect(lineLeft).toBe(heldKeys.has(line.key))
 }
 
-/** Cycle a block's task state through the checkbox's command. */
+/** Cycle a block's task state through Ctrl+Enter's command. */
 async function cycleTask(acted: Acted | null, save: PageSaveState, states: Map<string, string>) {
   const cycled = acted?.cycled
   if (cycled === undefined || !save.saved.has(cycled)) return

@@ -17,7 +17,7 @@ import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import type { TodoState } from '@/lib/task-states'
-import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
+import { TASK_STATE_TO_MARKER, taskStateFromMarker } from '@/lib/task-states'
 import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 import {
   type TypedHandlers,
@@ -47,6 +47,7 @@ import {
   renumberSiblings,
   restoreCohort,
   spaceRootGroup,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   taskLineOf,
@@ -1089,7 +1090,7 @@ function writeBatchTypedProperties(
       ...listField({ value_list: value.value_list ?? null }),
     }
     if (!properties.has(id)) properties.set(id, new Map())
-    properties.get(id)?.set(key, { block_id: id, key, ...fields })
+    properties.get(id)?.set(key, { block_id: id, key, ...storedPropertyFields(id, key, fields) })
     const op = pushOp('set_property', { block_id: id, key, ...fields })
     return { device_id: op.device_id, seq: op.seq }
   })
@@ -1233,7 +1234,13 @@ function validateMove(blockId: string, newParentId: string | null): void {
     ancestors.push(up)
     row = blocks.get(up)
   }
-  if (ancestors.includes(blockId)) throw validationRejection('cycle detected')
+  if (ancestors.includes(blockId)) {
+    throw appErrorRejection({
+      kind: 'validation',
+      code: 'MoveUnderItself',
+      message: 'cycle detected',
+    })
+  }
   let subtreeDepth = 0
   for (let level = [blockId]; subtreeDepth < 100; subtreeDepth++) {
     const ids = new Set(level)
@@ -1243,7 +1250,11 @@ function validateMove(blockId: string, newParentId: string | null): void {
     if (level.length === 0) break
   }
   if (ancestors.length + subtreeDepth > MAX_BLOCK_DEPTH) {
-    throw validationRejection(`maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`)
+    throw appErrorRejection({
+      kind: 'validation',
+      code: 'MoveTooDeep',
+      message: `maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`,
+    })
   }
 }
 
@@ -2115,14 +2126,10 @@ export const blocksHandlers = {
     // re-inserted at slot 0 = unchanged. Ranking among live siblings makes
     // `old_position` the true 1-based slot the undo must restore to.
     //
-    // LIVE-only, and not the tombstone-inclusive group the forward
-    // densification uses. `old_position` is consumed by the REVERSE path, which
-    // resolves it against `WHERE deleted_at IS NULL` and clamps it to that
-    // group's length (`apply_reverse_in_tx`, `src-tauri/src/commands/history.rs`).
-    // Recording an all-siblings rank here would overshoot by one for every
-    // tombstone ordered before the block, and the undo would restore it too
-    // late. See `renumberSiblingsIn` in `../revert.ts` for why the two paths
-    // rank differently on purpose.
+    // LIVE-only, though the group is ranked with its tombstones: the undo
+    // reads it as a live-sibling slot, as `newIndex` is one, so an
+    // all-siblings rank would restore the block one place late for every
+    // tombstone before it.
     const oldSiblings = [...blocks.values()]
       .filter(
         (s) => ((s['parent_id'] as string | null) ?? null) === oldParentId && !s['deleted_at'],
@@ -2466,12 +2473,15 @@ export const blocksHandlers = {
   // Appends a content block to today's daily page in the requested space,
   // creating the day first when it is missing — born with the space's
   // journal template, as `createPageInSpace` mirrors — and returns
-  // the new BlockRow.
+  // the new BlockRow. A leading checkbox becomes the block's task state.
   // ---------------------------------------------------------------------------
 
   quick_capture_block: (args) => {
     const a = args as Record<string, unknown>
-    const content = (a['content'] as string) ?? ''
+    const typed = (a['content'] as string) ?? ''
+    const checkbox = /^(?:[-*] )?\[([ xX/-])\](?: |$)/.exec(typed)
+    const content = checkbox === null ? typed : typed.slice(checkbox[0].length)
+    const todoState = checkbox === null ? null : taskStateFromMarker(checkbox[1] as string)
     const spaceId = (a['spaceId'] as string | null) ?? null
     // Local date, like the seed's daily page and the backend's `chrono::Local`.
     const todayIso = todayDate()
@@ -2486,7 +2496,7 @@ export const blocksHandlers = {
       page_id: parentId,
       position: 0,
       deleted_at: null,
-      todo_state: null,
+      todo_state: todoState,
       priority: null,
       due_date: null,
       scheduled_date: null,
@@ -2500,6 +2510,9 @@ export const blocksHandlers = {
       block_type: 'content',
       position: row.position,
     })
+    if (todoState !== null) {
+      pushOp('set_property', { block_id: id, key: 'todo_state', from_value: null })
+    }
     return row
   },
 } satisfies Pick<

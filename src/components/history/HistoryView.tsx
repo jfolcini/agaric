@@ -38,12 +38,44 @@ import type { HistoryEntry, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { categorizeHistoryError, type HistoryErrorCategory } from '@/lib/categorize-history-error'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { ALL_PAGES_HISTORY_ID } from '@/lib/history-utils'
+import { displayPageTitle } from '@/lib/date-utils'
+import { ALL_PAGES_HISTORY_ID, deletedBlockId } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type HistoryPageScope, useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
+
+/** What each deleted block is called, by id: `null` once it is gone for good. */
+type DeletedNames = Map<string, string | null>
+
+type HistoryPage = PageResponse<HistoryEntry> & { deletedNames: DeletedNames }
+
+/**
+ * A `delete_block` op carries only the block's id. Asked afresh, not through the resolve store,
+ * which still names a block purged since.
+ */
+async function loadDeletedNames(entries: HistoryEntry[], spaceId: string): Promise<DeletedNames> {
+  const names: DeletedNames = new Map()
+  for (const entry of entries) {
+    const id = deletedBlockId(entry)
+    if (id !== null) names.set(id, null)
+  }
+  if (names.size === 0) return names
+  try {
+    const blocks = unwrap(
+      await commands.batchResolve([...names.keys()], requireActiveScope(spaceId)),
+    )
+    for (const { id, title, block_type } of blocks) {
+      const text = title ?? ''
+      names.set(id, block_type === 'page' ? displayPageTitle(text) : text)
+    }
+    return names
+  } catch (err) {
+    logger.warn('HistoryView', 'Failed to name what was deleted', { count: names.size }, err)
+    return new Map()
+  }
+}
 
 export function HistoryView(): React.ReactElement {
   const { t } = useTranslation()
@@ -101,10 +133,16 @@ export function HistoryView(): React.ReactElement {
   } = useInfiniteQuery(
     {
       queryKey,
-      queryFn: async ({ pageParam }): Promise<PageResponse<HistoryEntry>> => {
+      queryFn: async ({ pageParam }): Promise<HistoryPage> => {
         // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
-          return { items: [], next_cursor: null, has_more: false, total_count: null }
+          return {
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+            deletedNames: new Map(),
+          }
         }
         try {
           const result = unwrap(
@@ -116,7 +154,7 @@ export function HistoryView(): React.ReactElement {
               PAGINATION_LIMIT,
             ),
           )
-          return result
+          return { ...result, deletedNames: await loadDeletedNames(result.items, currentSpaceId) }
         } catch (err) {
           const category = categorizeHistoryError(err)
           if (category !== null) {
@@ -155,6 +193,10 @@ export function HistoryView(): React.ReactElement {
   )
 
   const entries = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
+  const deletedNames = useMemo<DeletedNames>(
+    () => new Map(data?.pages.flatMap((p) => [...p.deletedNames])),
+    [data],
+  )
   // `loading` is true during ANY in-flight fetch (initial AND load-more),
   // driving both the skeleton and the LoadMoreButton busy state (`isLoading`
   // would be false during load-more).
@@ -323,6 +365,7 @@ export function HistoryView(): React.ReactElement {
 
       <HistoryListView
         entries={entries}
+        deletedNames={deletedNames}
         selectedIds={selectedIds}
         focusedIndex={focusedIndex}
         expandedKeys={expandedKeys}

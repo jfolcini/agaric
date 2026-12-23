@@ -30,11 +30,13 @@ export interface UseBlockSlashCommandsParams {
   /** Open the browse-grid emoji picker for the focused block (#286). */
   openEmojiPicker: () => void
   /** Open the block property drawer for value entry (#2656). */
-  openPropertyDrawer: (blockId: string) => void
+  openPropertyDrawer: (blockId: string, key?: string) => void
   /** Open the voice-note recorder for a block (#5364). */
   openVoiceNoteRecorder: (blockId: string) => void
   /** Open the *New meeting* dialog, linking the meeting from `blockId` (#5364). */
   openMeetingDialog: (blockId: string) => void
+  /** Open *Move to page…* for a block. */
+  openMoveToPage: (blockId: string) => void
 }
 
 export interface UseBlockSlashCommandsReturn {

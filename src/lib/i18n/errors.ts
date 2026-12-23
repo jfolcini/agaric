@@ -31,6 +31,15 @@ export const errors: Record<string, string> = {
   'error.spacesLoadFailed': 'Failed to refresh spaces',
   'error.saveFailed': 'Failed to save',
   'error.createBlockFailed': 'Failed to create block',
+  // Translators: Toasts when the text typed in one block could not be saved. The text stays on
+  // screen in that block under a small "Not saved" label (keep the quoted words the same as that
+  // label); "Copy my text" is the toast's button, which copies the text to the clipboard. The
+  // second one is shown when the app could not keep its own recovery copy of the text either.
+  'error.blockNotSaved':
+    'This block could not be saved. Your text stays in it, marked “Not saved”, and is saved again with your next edit or when you leave the page.',
+  'error.blockNotSavedNoDraft':
+    'This block could not be saved, and no safe copy of your text could be kept. It is only on screen: copy it now.',
+  'error.copyMyText': 'Copy my text',
   // Shown when a navigation jump (link click, search result) targets
   // a block that never mounts (e.g. still hidden under a collapse/mount-cap
   // reveal that didn't resolve in time), so the user gets a visible signal
@@ -138,4 +147,6 @@ export const errors: Record<string, string> = {
   'errorCode.builtinPropertyLocked': 'This property is built in, so it cannot be changed.',
   'errorCode.unacknowledgedPropertyLoss':
     'The values changed since the preview. Preview again before you confirm.',
+  'errorCode.moveUnderItself': "A block can't move into a page that lies under it.",
+  'errorCode.moveTooDeep': 'That would nest the blocks too deep, so nothing moved.',
 }

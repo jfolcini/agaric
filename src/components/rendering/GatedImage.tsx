@@ -52,8 +52,8 @@ export interface GatedImageProps {
   width?: number | null
   /** Extra classes for the real `<img>` (node view vs. static differ slightly). */
   imgClassName?: string
-  /** Drawn on the real `<img>`'s corner — never on a placeholder. */
-  resizeHandle?: React.ReactNode
+  /** Drawn over the real `<img>`, given its `src` — never on a placeholder. */
+  renderOverlay?: (imgSrc: string) => React.ReactNode
   /**
    * Wraps the image in the link it sits in (`[![alt](src)](href)`).
    * While the image is withheld, only its alt is the link, so the link keeps
@@ -67,7 +67,7 @@ export function GatedImage({
   alt,
   width = null,
   imgClassName = 'image-rendered inline-block max-w-full align-middle',
-  resizeHandle,
+  renderOverlay,
   link,
 }: GatedImageProps): React.ReactNode {
   const linked = (content: React.ReactNode) => (link ? link(content) : content)
@@ -103,11 +103,11 @@ export function GatedImage({
         onError={() => setFailed(true)}
       />
     )
-    if (resizeHandle === undefined) return linked(img)
+    if (renderOverlay === undefined) return linked(img)
     return linked(
       <span className="relative inline-block max-w-full align-middle">
         {img}
-        {resizeHandle}
+        {renderOverlay(imgSrc)}
       </span>,
     )
   }

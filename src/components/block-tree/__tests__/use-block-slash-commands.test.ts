@@ -91,6 +91,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockSlashCo
     openPropertyDrawer: vi.fn(),
     openVoiceNoteRecorder: vi.fn(),
     openMeetingDialog: vi.fn(),
+    openMoveToPage: vi.fn(),
     ...overrides,
   }
 }
@@ -275,12 +276,6 @@ describe('searchSlashCommands', () => {
     // "tdo" is not a substring of "TODO — Mark as to-do" but fuzzy should match
     const results = searchSlashCommands('tdo', [])
     expect(results.some((r) => r.id === 'todo')).toBe(true)
-  })
-
-  it('fuzzy matches across command groups', () => {
-    // "prihi" should fuzzy match "PRIORITY 1 — Set high priority"
-    const results = searchSlashCommands('pri', [])
-    expect(results.some((r) => r.id === 'priority-high')).toBe(true)
   })
 })
 

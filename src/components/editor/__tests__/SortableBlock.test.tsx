@@ -24,8 +24,10 @@ vi.mock('@dnd-kit/utilities', () => ({
 
 // Mock EditableBlock to keep tests focused on SortableBlock behavior
 vi.mock('@/components/editor/EditableBlock', () => ({
-  EditableBlock: (props: { blockId: string }) => (
-    <div data-testid={`editable-block-${props.blockId}`}>EditableBlock</div>
+  EditableBlock: (props: { blockId: string; textId?: string }) => (
+    <div data-testid={`editable-block-${props.blockId}`}>
+      <span id={props.textId}>EditableBlock</span>
+    </div>
   ),
 }))
 
@@ -504,7 +506,7 @@ describe('SortableBlock', () => {
     expect(mockUseSortable).toHaveBeenCalledWith({ id: 'MY_BLOCK_ID' })
   })
 
-  it('drag handle has correct aria-label for accessibility', () => {
+  it('names the drag handle with the block’s text', () => {
     mockUseSortable.mockReturnValue({
       attributes: { role: 'button', tabIndex: 0 },
       listeners: {},
@@ -523,7 +525,9 @@ describe('SortableBlock', () => {
       />,
     )
 
-    const handle = screen.getByLabelText('Reorder block (drag or use keyboard)')
+    const handle = screen.getByRole('button', {
+      name: 'Reorder block (drag or use keyboard) EditableBlock',
+    })
     expect(handle).toBeInTheDocument()
     expect(handle.tagName.toLowerCase()).toBe('button')
   })
@@ -812,7 +816,7 @@ describe('SortableBlock task marker', () => {
     expect(container.querySelector('.task-checkbox-doing')).not.toBeInTheDocument()
   })
 
-  it('has descriptive aria-label when task state is set', () => {
+  it('names the checkbox with its state and the block’s text', () => {
     render(
       <SortableBlock
         blockId="BLOCK_1"
@@ -823,15 +827,17 @@ describe('SortableBlock task marker', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Task: DOING. Click to cycle.' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Task: DOING. Click to complete. EditableBlock' }),
+    ).toBeInTheDocument()
   })
 
-  it('calls onToggleTodo with blockId when task marker is clicked', async () => {
+  it('sets DONE when task marker is clicked', async () => {
     const user = userEvent.setup()
-    const onToggleTodo = vi.fn()
+    const onSetTodo = vi.fn()
 
     render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: onToggleTodo }}>
+      <TestBlockActionsOverride actions={{ onSetTodo }}>
         <SortableBlock
           blockId="BLOCK_42"
           content="hello"
@@ -845,11 +851,11 @@ describe('SortableBlock task marker', () => {
     const marker = screen.getByRole('button', { name: /task: todo/i })
     await user.click(marker)
 
-    expect(onToggleTodo).toHaveBeenCalledOnce()
-    expect(onToggleTodo).toHaveBeenCalledWith('BLOCK_42')
+    expect(onSetTodo).toHaveBeenCalledOnce()
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_42', 'DONE')
   })
 
-  it('does not crash when onToggleTodo is not provided', async () => {
+  it('does not crash when onSetTodo is not provided', async () => {
     const user = userEvent.setup()
 
     render(
@@ -1722,7 +1728,7 @@ describe('SortableBlock inline controls', () => {
 
   it('alignment handled by items-center instead of per-element mt-1', () => {
     const { container } = render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: vi.fn(), onTogglePriority: vi.fn() }}>
+      <TestBlockActionsOverride actions={{ onSetTodo: vi.fn(), onTogglePriority: vi.fn() }}>
         <SortableBlock
           blockId="BLOCK_1"
           content="hello"
@@ -2462,6 +2468,20 @@ describe('SortableBlock due date chip', () => {
     const chip = container.querySelector('.due-date-chip')
     expect(chip?.className).toContain('bg-alert-error')
     expect(chip?.className).toContain('text-alert-error-foreground')
+  })
+
+  it("does not draw a finished task's past due date as overdue", () => {
+    const { container } = render(
+      <SortableBlock
+        blockId="BLOCK_1"
+        content="hello"
+        isFocused={false}
+        rovingEditor={makeRovingEditor()}
+        todoState="DONE"
+        dueDate="2020-01-01"
+      />,
+    )
+    expect(container.querySelector('.due-date-chip')).toHaveClass('bg-secondary')
   })
 
   it('renders a future due date as a neutral chip', () => {
@@ -4300,10 +4320,10 @@ describe('SortableBlock error paths', () => {
   // continue to render normally.
   it('todo, priority and due-date all render when no batch attachment provider wraps the block', async () => {
     const user = userEvent.setup()
-    const onToggleTodo = vi.fn()
+    const onSetTodo = vi.fn()
 
     const { container } = render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: onToggleTodo }}>
+      <TestBlockActionsOverride actions={{ onSetTodo }}>
         <SortableBlock
           blockId="BLOCK_ERR_4"
           content="still works"
@@ -4319,7 +4339,7 @@ describe('SortableBlock error paths', () => {
     // Task marker still works
     const marker = screen.getByRole('button', { name: /task: todo/i })
     await user.click(marker)
-    expect(onToggleTodo).toHaveBeenCalledWith('BLOCK_ERR_4')
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_ERR_4', 'DONE')
 
     // Priority badge still renders
     expect(screen.getByRole('button', { name: /priority P1/i })).toBeInTheDocument()
@@ -4615,6 +4635,25 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     } finally {
       vi.useRealTimers()
       narrow.mockRestore()
+    }
+  })
+
+  it('a hold on the checkbox neither opens the row’s menu nor lifts it', () => {
+    vi.useFakeTimers()
+    const onTouchStart = vi.fn()
+    mockUseSortable.mockReturnValue({ ...makeSortable(), listeners: { onTouchStart } })
+    try {
+      renderTouchRow({ todoState: 'TODO' })
+      const marker = screen.getByTestId('task-marker')
+      fireEvent.touchStart(marker, { touches: [{ clientX: 10, clientY: 10 }] })
+      act(() => {
+        vi.advanceTimersByTime(400)
+      })
+      fireEvent.touchEnd(marker)
+      expect(onTouchStart).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('block-context-menu')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
     }
   })
 
@@ -5356,7 +5395,7 @@ describe('SortableBlock selection re-render isolation (#1018)', () => {
   })
 })
 
-// ── #1346 / #1347 / #1349: swipe-row gesture wiring + a11y ──────────────────
+// ── #1346 / #1347: swipe-row gesture wiring ──────────────────
 //
 // UseBlockSwipeActions implements swipe-to-indent/outdent but the call
 //   site passed no options, so the gestures were dead. Assert the options are
@@ -5364,9 +5403,7 @@ describe('SortableBlock selection re-render isolation (#1018)', () => {
 // The swipe-slide transition was a hardcoded inline `transform 0.2s`
 //   that outranked the prefers-reduced-motion `*` override. Assert it now
 //   rides a token-driven CSS class with no inline transition.
-// The row used the raw `aria-description` attribute; assert it now
-//   references an sr-only span via `aria-describedby`.
-describe('SortableBlock swipe-row gestures & a11y (#1346/#1347/#1349)', () => {
+describe('SortableBlock swipe-row gestures (#1346/#1347)', () => {
   const originalMatchMedia = window.matchMedia
 
   function forceTouch() {
@@ -5482,7 +5519,8 @@ describe('SortableBlock swipe-row gestures & a11y (#1346/#1347/#1349)', () => {
     expect(content.style.transition).toBe('')
   })
 
-  it('describes the swipe row via aria-describedby + an sr-only span, not raw aria-description (#1349)', () => {
+  // A screen reader takes the swipe for itself, and heard this before every row's text.
+  it('puts no gesture instruction in the row on touch', () => {
     forceTouch()
     render(
       <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
@@ -5495,12 +5533,7 @@ describe('SortableBlock swipe-row gestures & a11y (#1346/#1347/#1349)', () => {
       </TestBlockActionsOverride>,
     )
     const row = screen.getByTestId('sortable-block')
-    expect(row.getAttribute('aria-description')).toBeNull()
-    const descId = row.getAttribute('aria-describedby')
-    expect(descId).toBeTruthy()
-    const desc = document.getElementById(descId as string)
-    expect(desc).not.toBeNull()
-    expect(desc?.className).toContain('sr-only')
-    expect(desc?.textContent?.length).toBeGreaterThan(0)
+    expect(row).toHaveTextContent(/^EditableBlock$/)
+    expect(row).not.toHaveAccessibleDescription()
   })
 })

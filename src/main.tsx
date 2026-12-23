@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode } from 'react'
+import { type ComponentType, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from '@/App.tsx'
@@ -8,6 +8,7 @@ import '@/index.css'
 // Both axes (`opsz` + `wght`): the browser picks Inter's text or display cut
 // from the font size on its own (`font-optical-sizing: auto`).
 import '@fontsource-variable/inter/opsz.css'
+import '@fontsource-variable/inter/opsz-italic.css'
 // The other faces of *Note typeface*; a webview reads a file only once text on screen uses it.
 import '@fontsource-variable/literata/wght.css'
 import '@fontsource-variable/literata/wght-italic.css'
@@ -111,9 +112,12 @@ async function main() {
   // `VITE_E2E=1` keeps the mock in that one build. `import.meta.env.VITE_E2E`
   // is statically `undefined` in a normal `npm run build` (the env var is
   // unset), so the OR arm folds to `false` and the shipped bundle is mock-free.
+  let Gallery: ComponentType | undefined
   if ((!import.meta.env.PROD || import.meta.env.VITE_E2E) && !window.__TAURI_INTERNALS__) {
     const { setupMock } = await import('@/lib/tauri-mock')
     setupMock()
+    // The component gallery, for the UI review tour, in place of the app.
+    if (window.location.hash === '#gallery') Gallery = (await import('@/gallery/Gallery')).Gallery
   }
 
   // Initialise frontend observability (M3b). Off by default — this is a
@@ -174,9 +178,7 @@ async function main() {
          */}
         <QueryClientProvider client={queryClient}>
           <PrimaryFocusProvider>
-            <SidePaneProvider>
-              <AppRoot />
-            </SidePaneProvider>
+            <SidePaneProvider>{Gallery ? <Gallery /> : <AppRoot />}</SidePaneProvider>
           </PrimaryFocusProvider>
         </QueryClientProvider>
       </ErrorBoundary>

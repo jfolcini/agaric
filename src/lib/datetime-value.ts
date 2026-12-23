@@ -32,8 +32,8 @@ function localDayOf(at: Date): string {
   return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
 }
 
-/** A local wall time: `setFullYear`, unlike the constructor, does not read years 0-99 as 1900s. */
-function localDate(day: string, hours: number, minutes: number): Date {
+/** A local wall time (hour 24 is the next midnight): `setFullYear`, unlike the constructor, does not read years 0-99 as 1900s. */
+export function localDate(day: string, hours: number, minutes: number): Date {
   const [y, m, d] = dayParts(day)
   const at = new Date(2000, 0, 1, 0, 0, 0, 0)
   at.setFullYear(y, m - 1, d)

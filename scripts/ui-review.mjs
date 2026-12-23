@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────
-// ui-review.mjs — shoot every view and state of the app on a phone and a
-// desktop, in light and dark where dark can differ, and report what changed
-// against another ref (#7040).
+// ui-review.mjs — shoot every view, state and component of the app, in the
+// windows and looks each can differ in, and report what changed against
+// another ref (#7040).
 //
 //   node scripts/ui-review.mjs                      # shoot this checkout (against the last base)
 //   node scripts/ui-review.mjs --base origin/main   # shoot both, report the change
@@ -20,8 +20,8 @@
 // checkout, or a whole scene of the base, failed.
 //
 // Output, in `ui-review-out/` (gitignored; `--out` moves it):
-//   shots/before|after/<profile>-<theme>/<scene>/<shot>.png   the raw shots
-//   report/index.html   one row per shot, its profiles and themes side by side,
+//   shots/before|after/<window>-<look>/<scene>/<shot>.png   the raw shots
+//   report/index.html   one row per shot, its windows and looks side by side,
 //                       with a before, after and diff where it changed
 //
 // Under each changed pair the report says in one line what changed: the first
@@ -174,7 +174,7 @@ function stop(child) {
   }
 }
 
-/** `<profile>-<theme>/<scene>/<shot>` → { png?, failed?, time } for one run's shots. */
+/** `<window>-<look>/<scene>/<shot>` → { png?, failed?, time } for one run's shots. */
 function readShots(dir) {
   const shots = new Map()
   if (!existsSync(dir)) return shots

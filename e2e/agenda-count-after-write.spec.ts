@@ -9,7 +9,7 @@ import { expect, navigateToView, test, typeSlashCommand, waitForBoot } from './h
  * the rebuild kept the old count. This spec's bridge starts every background
  * batch a second late, so the rebuild outlasts the debounce, and the spec never
  * leaves the week view between the write and the count. The mock keeps no such
- * cache.
+ * cache. Finishing the task takes it off the count again.
  */
 test.use({ slowMaterializerMs: 1000 })
 
@@ -36,6 +36,8 @@ test('the week view counts a task made due today, without leaving the view @jour
   await today.getByRole('button', { name: 'Add block', exact: true }).click()
   await expect(today.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
   await page.keyboard.type(TASK)
+  await typeSlashCommand(page, 'todo')
+  await page.locator('#suggestion-todo').click()
   await typeSlashCommand(page, 'due')
   await page.locator('#suggestion-due').click()
   const picker = page.locator('[data-testid="date-picker-popup"]')
@@ -49,4 +51,13 @@ test('the week view counts a task made due today, without leaving the view @jour
   await expect(
     today.getByRole('button', { name: `${before + 1} Due items, click to view`, exact: true }),
   ).toBeVisible()
+
+  // Finished, it is no longer due.
+  const marker = today
+    .locator('[data-testid="sortable-block"]', { hasText: TASK })
+    .getByTestId('task-marker')
+  await expect(marker).toBeVisible()
+  await marker.click()
+  await expect(marker).toHaveAccessibleName(/^Task: DONE\./)
+  await expect(count).toHaveAccessibleName(new RegExp(`^${before} Due items?, click to view$`))
 })

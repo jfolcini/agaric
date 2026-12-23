@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Démarrage d’Agaric…',
   'boot.failedToStart': 'Échec du démarrage',
+  'boot.preparingNotes':
+    'Préparation de vos notes… Après une mise à jour, cela peut prendre quelques minutes. Gardez Agaric ouvert.',
   'boot.recoveredDrafts_one': '{{count}} brouillon non enregistré récupéré',
   'boot.recoveredDrafts_other': '{{count}} brouillons non enregistrés récupérés',
   'boot.showDetailsButton': 'Afficher les détails',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     '{{count}} modification provenant d’un autre appareil n’a pas pu être appliquée. Elle a été conservée, pas perdue.',
   'boot.syncQuarantinedBody_other':
     '{{count}} modifications provenant d’un autre appareil n’ont pas pu être appliquées. Elles ont été conservées, pas perdues.',
+  'boot.restoreGivenUp':
+    'L’instantané n’a pas été restauré, et vos notes sont telles qu’elles étaient. Ce qui l’a empêché\u00A0: {{reason}}. L’instantané\u00A0: {{snapshot}}',
   'boot.spacesLoadFailed':
     'Impossible de charger vos espaces. Vérifiez votre connexion et réessayez.',
   'sidebar.pages': 'Pages',
@@ -84,6 +88,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Supprimer l’espace '{{name}}'\u00A0?",
   'space.deleteConfirmDescription':
     'Cet espace doit déjà être vide. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} élément de la Corbeille de cet espace ne pourra plus être restauré. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} éléments de la Corbeille de cet espace ne pourront plus être restaurés. Cette action est irréversible.',
   'space.deleteFailed': 'Échec de la suppression de l’espace',
   'space.renameFailed': 'Échec du renommage de l’espace',
   'space.accentFailed': 'Échec de la mise à jour de la couleur d’accentuation',
@@ -156,6 +164,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Diminuer le retrait',
   'contextMenu.moveUp': 'Déplacer vers le haut',
   'contextMenu.moveDown': 'Déplacer vers le bas',
+  'contextMenu.moveToPage': 'Déplacer vers une page…',
   'contextMenu.merge': 'Fusionner avec le précédent',
   'contextMenu.moveArrange': 'Déplacer et organiser',
   'contextMenu.collapse': 'Réduire',
@@ -594,6 +603,14 @@ export const common: Record<string, string> = {
     'La base de données de vos notes et le moteur de synchronisation contiennent des versions différentes de ces lignes. Une reconstruction ne corrige pas ce problème, et la synchronisation peut propager l’une ou l’autre version.',
   'integrity.groupEngineAction':
     'Copiez le rapport et signalez un bug avant de synchroniser à nouveau.',
+  'integrity.summaryRecords_one':
+    '{{count}} enregistrement de vos fichiers joints ou de vos espaces ne correspond pas à vos notes (une reconstruction ne corrige pas ce problème).',
+  'integrity.summaryRecords_other':
+    '{{count}} enregistrements de vos fichiers joints ou de vos espaces ne correspondent pas à vos notes (une reconstruction ne corrige pas ce problème).',
+  'integrity.groupRecordsTitle': 'Enregistrements qu’une reconstruction ne réécrit pas',
+  'integrity.groupRecordsDetail':
+    'L’application écrit son registre des fichiers joints et sa liste des espaces au fil de votre travail, au lieu de les construire à partir de vos notes, et ces lignes ne correspondent plus à vos notes. Reconstruire les caches ne les réécrit pas.',
+  'integrity.groupRecordsAction': 'Copiez le rapport et signalez un bug.',
   'integrity.summaryIds_one':
     '{{count}} bloc a un identifiant dans un format non standard (les actions groupées de la corbeille l’ignorent).',
   'integrity.summaryIds_other':

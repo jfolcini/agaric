@@ -54,7 +54,7 @@ test('Monthly mode dots each source on a day, none on an empty day, and a click 
   await page.getByRole('tab', { name: 'Monthly view' }).click()
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByTestId('date-display')).toHaveText(
-    CLICKED.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    CLICKED.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
   )
   const grid = page.getByRole('grid', { name: 'Monthly calendar' })
   const cell = (date: string) => grid.locator(`[role="gridcell"][data-date="${date}"]`)
@@ -82,12 +82,7 @@ test('Monthly mode dots each source on a day, none on an empty day, and a click 
     'true',
   )
   await expect(page.getByTestId('date-display')).toHaveText(
-    CLICKED.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
+    CLICKED.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )
   await expect(page.getByText(`Note for ${iso(CLICKED)}`, { exact: true })).toBeVisible()
   const duePanel = page.getByTestId('due-panel')

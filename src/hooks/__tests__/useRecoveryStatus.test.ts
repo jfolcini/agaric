@@ -1,16 +1,19 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   RECOVERY_DEGRADED_EVENT,
   RECOVERY_DEGRADED_TOAST_ID,
+  RESTORE_GIVEN_UP_TOAST_ID,
   SYNC_QUARANTINED_TOAST_ID,
   showRecoveryDegradedBanner,
+  showRestoreGivenUpToast,
   showSyncQuarantinedToast,
   useRecoveryStatus,
 } from '@/hooks/useRecoveryStatus'
 import type { RecoveryStatus } from '@/lib/bindings'
+import { useBootStore } from '@/stores/boot'
 import { useNavigationStore } from '@/stores/navigation'
 
 // -- Hoisted mocks ------------------------------------------------------------
@@ -41,11 +44,13 @@ const HEALTHY: RecoveryStatus = {
   degraded: false,
   replay_errors: [],
   sync_quarantined_this_boot: 0,
+  restore_given_up: null,
 }
 const DEGRADED: RecoveryStatus = {
   degraded: true,
   replay_errors: ['replay aborted: op_log spans 2 devices'],
   sync_quarantined_this_boot: 0,
+  restore_given_up: null,
 }
 
 // -- Setup / teardown ---------------------------------------------------------
@@ -64,6 +69,7 @@ beforeEach(() => {
   }
   mockListen.mockResolvedValue(mockUnlisten)
   mockGetRecoveryStatus.mockResolvedValue(ok(HEALTHY))
+  useBootStore.setState({ state: 'ready' })
 })
 
 afterEach(() => {
@@ -165,6 +171,53 @@ describe('useRecoveryStatus — mount backfill', () => {
     for (const [, opts] of vi.mocked(toast.warning).mock.calls) {
       expect(opts).toMatchObject({ id: RECOVERY_DEGRADED_TOAST_ID })
     }
+  })
+})
+
+describe('useRecoveryStatus — a backend still starting', () => {
+  it('asks once the start is over, not while every command is still refused', async () => {
+    useBootStore.setState({ state: 'booting' })
+    mockGetRecoveryStatus.mockResolvedValue(ok(DEGRADED))
+    renderHook(() => useRecoveryStatus())
+    // A tick for an effect that asked at mount to have done so.
+    await act(async () => {})
+    expect(mockGetRecoveryStatus).not.toHaveBeenCalled()
+
+    act(() => useBootStore.setState({ state: 'ready' }))
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1))
+    expect(mockGetRecoveryStatus).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useRecoveryStatus — a restore given up at this start', () => {
+  it('says once that the snapshot was not restored, why, and where it is', async () => {
+    mockGetRecoveryStatus.mockResolvedValue(
+      ok({
+        ...HEALTHY,
+        restore_given_up: {
+          reason: 'IO error: No space left on device (os error 28)',
+          snapshot: '/data/notes.db.daily-2026-03-01',
+        },
+      }),
+    )
+    renderHook(() => useRecoveryStatus())
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1))
+    const [message, opts] = vi.mocked(toast.warning).mock.calls[0] ?? []
+    expect(message).toBe(
+      'The snapshot was not restored, and your notes are as they were. What stopped it: No space left on device (os error 28). The snapshot: /data/notes.db.daily-2026-03-01',
+    )
+    // An id of its own: sharing one would replace the degraded or quarantine toast.
+    expect(RESTORE_GIVEN_UP_TOAST_ID).toBe('restore-given-up')
+    expect(opts).toMatchObject({
+      id: RESTORE_GIVEN_UP_TOAST_ID,
+      duration: Number.POSITIVE_INFINITY,
+    })
+  })
+
+  it('says nothing after a start that gave up no restore', () => {
+    showRestoreGivenUpToast(HEALTHY)
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 })
 

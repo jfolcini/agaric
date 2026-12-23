@@ -482,12 +482,12 @@ async fn agenda_cache_after_set_property() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     insert_block_direct(&pool, "BLK_AGD_1", "content", "task").await;
-    insert_property_date(&pool, "BLK_AGD_1", "due", "2025-03-15").await;
+    insert_property_date(&pool, "BLK_AGD_1", "meeting_date", "2025-03-15").await;
     let r = make_op_record(
         &pool,
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: BlockId::test_id("BLK_AGD_1"),
-            key: "due".into(),
+            key: "meeting_date".into(),
             value_text: None,
             value_num: None,
             value_date: Some("2025-03-15".into()),
@@ -516,7 +516,7 @@ async fn agenda_cache_after_set_property() {
     );
     assert_eq!(
         row.get::<String, _>("source"),
-        "property:due",
+        "property:meeting_date",
         "agenda source should indicate the property key"
     );
 }
@@ -916,4 +916,29 @@ async fn a_large_inbound_change_seeds_its_vault_wide_rebuilds() {
             .await
             .unwrap();
     assert_eq!(marked, 8, "every row carries the inbound-sync marker");
+}
+
+/// The tag-inheritance seed tells its caller of a row an earlier import left,
+/// and the clear takes the row away.
+#[tokio::test]
+async fn the_inbound_tag_rebuild_seed_reports_a_row_already_owed() {
+    let (pool, _dir) = test_pool().await;
+    let mut conn = pool.acquire().await.unwrap();
+
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+        .await
+        .unwrap();
+    assert!(!owed, "the first seed finds nothing owed");
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (vec!["RebuildTagInheritanceCache".to_owned()], 1),
+    );
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+        .await
+        .unwrap();
+    assert!(owed, "the second seed finds the first one's row");
+    drop(conn);
+
+    clear_inbound_tag_inheritance_rebuild(&pool).await.unwrap();
+    assert_eq!(global_retry_kinds(&pool).await, (Vec::new(), 0));
 }

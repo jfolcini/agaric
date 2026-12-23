@@ -3,7 +3,6 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blockRow, pickDate } from './domain'
 import {
-  activePopover,
   activeSheet,
   activeSuggestionList,
   expect,
@@ -56,9 +55,21 @@ test.describe('slash parents without an action of their own @editor', () => {
     await openPage(page, 'Getting Started')
   })
 
-  for (const { parent, preset, key, value } of [
-    { parent: 'EFFORT', preset: 'EFFORT 15m', key: 'effort', value: '15m' },
-    { parent: 'REPEAT', preset: 'REPEAT WEEKLY', key: 'repeat', value: 'weekly' },
+  for (const { parent, preset, key, value, topRow } of [
+    {
+      parent: 'EFFORT',
+      preset: 'EFFORT 15m',
+      key: 'effort',
+      value: '15m',
+      topRow: { name: 'EFFORT 15m', value: '15m' },
+    },
+    {
+      parent: 'REPEAT',
+      preset: 'REPEAT WEEKLY',
+      key: 'repeat',
+      value: 'weekly',
+      topRow: { name: 'REPEAT DAILY', value: 'daily' },
+    },
   ]) {
     test(`/${key} opens its family, whose ${preset} row is written`, async ({ page }) => {
       await focusBlockById(page, GS_1)
@@ -69,6 +80,23 @@ test.describe('slash parents without an action of their own @editor', () => {
       await expect(list).toBeVisible()
       await row(list, preset).click()
       await expect.poll(async () => (await property(page, GS_1, key))?.value_text).toBe(value)
+    })
+
+    test(`/${key} from the keyboard: Enter on ${parent} lists its rows, and Enter sets ${topRow.value}`, async ({
+      page,
+    }) => {
+      await focusBlockById(page, GS_1)
+      const list = await typeSlashCommand(page, '')
+      await row(list, parent).hover()
+      await page.keyboard.press('Enter')
+
+      const top = list.getByRole('option').first()
+      await expect(top).toHaveAccessibleName(new RegExp(`^${topRow.name} — `))
+      await expect(top).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expect
+        .poll(async () => (await property(page, GS_1, key))?.value_text)
+        .toBe(topRow.value)
     })
 
     test(`in page mode too, /${key} opens its family, whose ${preset} row is written`, async ({
@@ -131,24 +159,22 @@ test.describe('slash property presets @editor', () => {
     })
   }
 
-  for (const { name, key, label } of [
-    { name: 'ASSIGNEE', key: 'assignee', label: 'Assignee' },
-    { name: 'ASSIGNEE Custom...', key: 'assignee', label: 'Assignee' },
-    { name: 'LOCATION', key: 'location', label: 'Location' },
-    { name: 'LOCATION Custom...', key: 'location', label: 'Location' },
+  for (const { name, key } of [
+    { name: 'ASSIGNEE', key: 'assignee' },
+    { name: 'ASSIGNEE Custom...', key: 'assignee' },
+    { name: 'LOCATION', key: 'location' },
+    { name: 'LOCATION Custom...', key: 'location' },
   ]) {
-    test(`${name} opens the property drawer, where the ${key} typed is kept`, async ({ page }) => {
+    test(`${name} opens the drawer with the caret in ${key}, where what is typed is kept`, async ({
+      page,
+    }) => {
       await focusBlockById(page, GS_2)
       await pick(page, key, name)
       const sheet = activeSheet(page)
       await expect(sheet.getByText('Block properties')).toBeVisible()
-      await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
-      await activePopover(page)
-        .getByRole('button', { name: `${label} text`, exact: true })
-        .click()
-      const input = sheet.getByTestId(`property-value-input-${key}`)
-      await input.fill('Basement')
-      await input.press('Enter')
+      await expect(sheet.getByTestId(`property-value-input-${key}`)).toBeFocused()
+      await page.keyboard.type('Basement')
+      await page.keyboard.press('Enter')
       await expect.poll(async () => (await property(page, GS_2, key))?.value_text).toBe('Basement')
 
       await sheet.getByRole('button', { name: 'Close', exact: true }).click()
@@ -202,8 +228,10 @@ test.describe('slash recurrence @editor @journal', () => {
       .poll(async () => (await property(page, GS_1, 'repeat-until'))?.value_date)
       .toBe(until)
 
-    // The block is still being edited under the closed picker.
-    await page.locator('[data-testid="block-editor"] [contenteditable="true"]').focus()
+    // The closed picker gave the caret back.
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeFocused()
     await pick(page, 'repeat', 'REPEAT LIMIT REMOVE')
     await expect.poll(() => property(page, GS_1, 'repeat-count')).toBeNull()
     await expect.poll(() => property(page, GS_1, 'repeat-until')).toBeNull()

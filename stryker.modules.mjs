@@ -331,6 +331,7 @@ export const MODULES = {
     tests: [
       'src/editor/page-mode/__tests__/page-tasks.test.tsx',
       'src/editor/page-mode/__tests__/page-tasks.gate.test.tsx',
+      'src/editor/page-mode/__tests__/page-attachments.test.tsx',
       'src/editor/page-mode/__tests__/page-gutter.test.tsx',
     ],
   },
@@ -459,6 +460,16 @@ export const MODULES = {
       'src/editor/page-mode/__tests__/page-block-actions.test.ts',
       'src/editor/page-mode/__tests__/page-block-ids.test.ts',
       'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
+    ],
+  },
+  // Text a save could not write: a survivor is typed text with no draft, or a
+  // draft deleted while it is the only other copy.
+  'unsaved-edits': {
+    setup: true,
+    src: 'src/lib/unsaved-edits.ts',
+    tests: [
+      'src/stores/__tests__/page-blocks.unsaved-edit.test.ts',
+      'src/components/editor/__tests__/UnsavedMark.test.tsx',
     ],
   },
 }

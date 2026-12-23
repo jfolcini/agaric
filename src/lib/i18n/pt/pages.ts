@@ -47,6 +47,7 @@ export const pages: Record<string, string> = {
   'journal.agendaCountBadge_other': '{{count}} itens ({{label}}), clique para ver',
   'journal.backlinkCountBadge_one': '{{count}} referência, clique para ver',
   'journal.backlinkCountBadge_other': '{{count}} referências, clique para ver',
+  'journal.dayCellHasNotes': 'com notas',
   'journal.dayCellAgendaCount_one': '{{count}} item da agenda',
   'journal.dayCellAgendaCount_other': '{{count}} itens da agenda',
   'journal.dayCellBacklinkCount_one': '{{count}} referência',
@@ -100,7 +101,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportMenu': 'Exportar',
   'pageHeader.exportBack': 'Voltar',
   'templates.description':
-    'Um modelo é uma página que você pode copiar para qualquer outra página com /template. Os marcadores abaixo são preenchidos quando ele é inserido.',
+    'Um modelo é uma página com a qual você pode começar uma página nova, ou que pode copiar para qualquer outra página com /template. Os marcadores abaixo são preenchidos quando ele é usado.',
   'templates.empty': 'Nenhum modelo ainda. Marque uma página como modelo para vê-la aqui.',
   'templates.search': 'Pesquisar modelos…',
   'templates.journalIndicator': 'Modelo de diário',
@@ -287,7 +288,9 @@ export const pages: Record<string, string> = {
   'canvas.connectorAdded': 'Conector de {{source}} para {{target}} adicionado',
   'pageMode.todoToggleTip': 'Definir ou limpar TODO',
   'pageMode.saveFailed':
-    'Algumas alterações desta página ainda não puderam ser salvas; elas serão tentadas novamente na sua próxima edição.',
+    'Algumas alterações desta página ainda não puderam ser salvas. Seu texto foi mantido e será salvo novamente na sua próxima edição.',
+  'pageMode.saveFailedCopyNow':
+    'Algumas alterações desta página não puderam ser salvas, e não foi possível guardar uma cópia de segurança do seu texto. Copie-o agora.',
   'pageMode.placeholder':
     'Digite [[ para vincular, @ para etiquetar, (( para referenciar um bloco · Shift+Enter para quebrar a linha',
   'pageMode.footerHint.markdown': 'Suporta Markdown',
@@ -377,6 +380,8 @@ export const pages: Record<string, string> = {
     'As páginas com nome parecido aparecem abaixo, para que você possa abrir uma delas.',
   'newPageDialog.inputLabel': 'Título da nova página',
   'newPageDialog.placeholder': 'Sem título',
+  'newPageDialog.startFrom': 'Começar com',
+  'newPageDialog.emptyPage': 'Página vazia',
   'newPageDialog.parentPath': 'Dentro de {{path}}',
   'newPageDialog.similarHeading': 'Páginas parecidas',
   'newPageDialog.noSimilar': 'Nenhuma página parecida',

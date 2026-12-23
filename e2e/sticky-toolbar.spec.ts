@@ -205,8 +205,10 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
         await expect(rows(page)).toHaveText(TEXTS)
       } else {
         await navigateToView(page, 'Journal')
-        await expect(page.locator('section.bg-accent\\/10')).toBeVisible()
+        await expect(page.locator('section[id^="journal-"]')).toBeVisible()
       }
+      // The journal's title has no hairline (#7590), so its header ends 1 px sooner.
+      const aboveHairline = where === 'page' ? 9 : 8
       // The header's last row, its hairline and the first row: the gap under the
       // hairline is the bar's room and 8 px under its rule, and 8 px part the hairline from the
       // row above it.
@@ -223,13 +225,13 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
             belowHairline: Math.round(first.getBoundingClientRect().top - hairline),
           }
         })
-      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 36 })
+      expect(await gaps()).toEqual({ aboveHairline, belowHairline: 36 })
 
       await rows(page).first().locator('[data-testid="block-static"]').click()
       await expect(toolbar(page)).toBeVisible()
       const strip = await toolbar(page).locator('xpath=..').boundingBox()
       expect(strip?.height).toBe(28)
-      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 36 })
+      expect(await gaps()).toEqual({ aboveHairline, belowHairline: 36 })
     })
   }
 
@@ -296,8 +298,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
       })
       await expect(toolbar(page)).toBeVisible()
       expect(await barBottom()).toBeLessThanOrEqual(
-        // Below `md` the "Journal" title is screen-reader only; its header row stays.
-        await top(page.locator('[data-slot="feature-page-header"]').first()),
+        await top(page.locator('section[id^="journal-"]').first()),
       )
     })
   }

@@ -207,7 +207,7 @@ pub struct SearchFilter {
     /// [`Self::excluded_state_filter`].
     #[serde(default)]
     pub excluded_priority_filter: Vec<String>,
-    /// #1320-C — `last-edited:` time-window predicate. Resolved against
+    /// #1320-C — `edited:` time-window predicate. Resolved against
     /// each block's last `op_log.created_at` (epoch-ms `MAX(...)`, else the
     /// block's ULID creation time).
     /// `None` (the default) preserves the existing "no filter" behaviour.

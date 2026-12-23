@@ -181,7 +181,7 @@ describe('tag-colors', () => {
     it('paints an accent token through its themed var(--accent-*)', () => {
       expect(tagColorStyle('accent-rose')).toEqual({
         '--tag-color': 'var(--accent-rose, var(--accent-current))',
-        color: 'color-mix(in oklab, var(--tag-color) 50%, var(--foreground))',
+        color: 'color-mix(in oklab, var(--tag-color) 50%, var(--tag-ink))',
         backgroundColor: 'color-mix(in oklab, var(--tag-color) 15%, transparent)',
       })
     })

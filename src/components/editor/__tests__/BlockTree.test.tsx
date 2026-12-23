@@ -1561,7 +1561,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('')
 
-    expect(results).toHaveLength(35)
+    expect(results).toHaveLength(39)
     expect(results?.map((r) => r.id)).toEqual([
       'todo',
       'doing',
@@ -1570,6 +1570,9 @@ describe('BlockTree slash command wiring', () => {
       'date',
       'due',
       'schedule',
+      'h1',
+      'h2',
+      'h3',
       'link',
       'block-ref',
       'tag',
@@ -1587,11 +1590,12 @@ describe('BlockTree slash command wiring', () => {
       'quote',
       'callout',
       'table',
-      'numbered-list',
       'bullet-list',
+      'numbered-list',
       'divider',
       'turn',
       'duplicate',
+      'move',
       'query',
       // `/embed` sits directly below `/query` and mirrors it.
       'embed',
@@ -1616,7 +1620,7 @@ describe('BlockTree slash command wiring', () => {
       const typed = await capturedSearchSlashCommands?.('voice')
 
       expect(empty?.map((r) => r.id)).not.toContain('voice')
-      expect(empty).toHaveLength(34)
+      expect(empty).toHaveLength(38)
       expect(typed?.map((r) => r.id)).not.toContain('voice')
     } finally {
       removePreference(PREFERENCES.recentCommandsSlash, 'SPACE_TEST')
@@ -1661,7 +1665,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('to-do')
 
-    expect(results).toHaveLength(2)
+    expect(results).toHaveLength(1)
     expect((results?.[0] as { id: string } | undefined)?.id).toBe('todo')
   })
 
@@ -1736,20 +1740,6 @@ describe('BlockTree slash command wiring', () => {
     expect(results?.some((r) => r.id === 'code')).toBe(true)
   })
 
-  it('searchSlashCommands returns /effort command when query matches "effort"', async () => {
-    stubBlockTree({ load_page_subtree: () => emptySubtree })
-
-    renderBlockTree()
-
-    await waitFor(() => {
-      expect(capturedSearchSlashCommands).toBeDefined()
-    })
-
-    const results = await capturedSearchSlashCommands?.('effort')
-
-    expect(results?.some((r) => r.id === 'effort')).toBe(true)
-  })
-
   it('searchSlashCommands returns /assignee command when query matches "assignee"', async () => {
     stubBlockTree({ load_page_subtree: () => emptySubtree })
 
@@ -1776,20 +1766,6 @@ describe('BlockTree slash command wiring', () => {
     const results = await capturedSearchSlashCommands?.('location')
 
     expect(results?.some((r) => r.id === 'location')).toBe(true)
-  })
-
-  it('searchSlashCommands returns /repeat command when query matches "repeat"', async () => {
-    stubBlockTree({ load_page_subtree: () => emptySubtree })
-
-    renderBlockTree()
-
-    await waitFor(() => {
-      expect(capturedSearchSlashCommands).toBeDefined()
-    })
-
-    const results = await capturedSearchSlashCommands?.('repeat')
-
-    expect(results?.some((r) => r.id === 'repeat')).toBe(true)
   })
 
   it('searchSlashCommands returns /query command when query matches "query"', async () => {

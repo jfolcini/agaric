@@ -209,6 +209,15 @@ export const commands = {
 	 */
 	getRecoveryStatus: (options?: InvokeOptions) => typedError<RecoveryStatus, AppError>(__TAURI_INVOKE("get_recovery_status", undefined, options)),
 	/**
+	 *  Tauri command: why the backend failed to start; `null` while it is
+	 *  starting and once it has started.
+	 * 
+	 *  Reads no other state, so it answers while every command that needs the
+	 *  vault is still refused: the frontend asks it between those refusals, and
+	 *  shows the answer in place of waiting on a start that has already failed.
+	 */
+	getBootFailure: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("get_boot_failure", undefined, options)),
+	/**
 	 *  Tauri command: full-text search across blocks. Delegates to [`search_blocks_inner`].
 	 * 
 	 *  Phase 0 — `parent_id` / `tag_ids` / `space_id` are bundled
@@ -734,6 +743,13 @@ export const commands = {
 	 *  language. A blank string surfaces as [`AppError::Validation`].
 	 */
 	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
+	/**  Whether closing the window keeps the app running. */
+	getKeepRunning: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_keep_running", undefined, options)),
+	/**
+	 *  Turn it on, with the menu's words, or off. Sent again while on, it only puts
+	 *  the new words on the menu.
+	 */
+	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -1176,6 +1192,8 @@ export const EVENT_SYNC_COMPLETE = "sync:complete" as const;
 export const EVENT_SYNC_ERROR = "sync:error" as const;
 
 export const EVENT_SYNC_LOCAL_TEXT_KEPT = "sync:local_text_kept" as const;
+
+export const TOMBSTONE_RETENTION_DAYS = 90 as const;
 
 /* Types */
 /**
@@ -2862,7 +2880,7 @@ export type IssueStatus = {
 };
 
 /**
- *  `last-edited:` time-window spec.
+ *  `edited:` time-window spec.
  * 
  *  Internally-tagged on `"type"` (PascalCase) so the TS union reads
  *  `{ type: "Rolling", days } | { type: "Range", start, end }
@@ -2872,13 +2890,14 @@ export type IssueStatus = {
  *  vocabulary, so no `LastEditedBucket` variant is needed — the parser
  *  maps each chip token to one of these variants:
  * 
- *  | Chip token                | Variant               |
- *  |---------------------------|-----------------------|
- *  | `last-edited:today`       | `Rolling { days: 1 }`  |
- *  | `last-edited:this-week`   | `Rolling { days: 7 }`  |
- *  | `last-edited:this-month`  | `Rolling { days: 30 }` |
- *  | `last-edited:older`       | `OlderThan { days: 30 }` |
- *  | `last-edited:>=YYYY-MM-DD` | `Range { .. }`        |
+ *  | Chip token            | Variant                  |
+ *  |-----------------------|--------------------------|
+ *  | `edited:today`        | `Rolling { days: 1 }`    |
+ *  | `edited:this-week`    | `Rolling { days: 7 }`    |
+ *  | `edited:this-month`   | `Rolling { days: 30 }`   |
+ *  | `edited:older`        | `OlderThan { days: 30 }` |
+ *  | `edited:7d`           | `Rolling { days: 7 }`    |
+ *  | `edited:>=YYYY-MM-DD` | `Range { .. }`           |
  */
 export type LastEditedSpec = 
 /**
@@ -2891,7 +2910,7 @@ export type LastEditedSpec =
 { type: "Range"; start: string; end: string } | 
 /**
  *  Older than the given rolling N-days window (the inverse of
- *  `Rolling`). Used by `last-edited:older` chip.
+ *  `Rolling`). Used by the `edited:older` chip.
  */
 { type: "OlderThan"; days: number };
 
@@ -4333,6 +4352,12 @@ export type RecoveryStatus = {
 	 *  backlog, because nothing can delete a quarantined delta.
 	 */
 	sync_quarantined_this_boot: number,
+	/**
+	 *  The daily-snapshot restore this boot gave up, with the vault unchanged.
+	 *  Replay knows nothing of it: the app's boot sets it, so the person who
+	 *  pressed Restore is told once why the notes are the old ones.
+	 */
+	restore_given_up: RestoreGivenUp | null,
 };
 
 /**
@@ -4395,6 +4420,14 @@ export type ResolvedPageTitle = {
 	 *  instead of creating one.
 	 */
 	page_id: string | null,
+};
+
+/**  A daily-snapshot restore that boot gave up before the vault moved. */
+export type RestoreGivenUp = {
+	/**  The error that stopped it, in its own words. */
+	reason: string,
+	/**  The path of the snapshot that was to be restored. */
+	snapshot: string,
 };
 
 export type RestoreResponse = {
@@ -4663,7 +4696,7 @@ export type SearchFilter = {
 	 */
 	excludedPriorityFilter?: string[],
 	/**
-	 *  #1320-C — `last-edited:` time-window predicate. Resolved against
+	 *  #1320-C — `edited:` time-window predicate. Resolved against
 	 *  each block's last `op_log.created_at` (epoch-ms `MAX(...)`, else the
 	 *  block's ULID creation time).
 	 *  `None` (the default) preserves the existing "no filter" behaviour.
@@ -5308,9 +5341,10 @@ export type SyncEvent = { type: "progress"; state: string; remote_device_id: str
  */
 changed_page_ids?: string[]; 
 /**
- *  #4305: how many blocks this session actually changed or purged —
- *  the **only** field on this event that answers "did anything
- *  happen", and the only one a "N changes" string may be built from.
+ *  #4305: how many blocks this session actually changed or purged,
+ *  plus the property definitions it changed — the **only** field on
+ *  this event that answers "did anything happen", and the only one a
+ *  "N changes" string may be built from.
  * 
  *  `ops_received` / `ops_sent` above are *protocol message* counts,
  *  one per registered space regardless of whether that space had a
@@ -5324,7 +5358,8 @@ changed_page_ids?: string[];
  *  * `Some(0)` — the session completed and moved nothing. The
  *    frontend **must** stay silent and skip the page-store reload:
  *    there is nothing to tell and nothing to reload.
- *  * `Some(n > 0)` — exactly `n` blocks changed. Safe to count.
+ *  * `Some(n > 0)` — exactly `n` blocks and property definitions
+ *    changed. Safe to count.
  *  * `None` — content changed but the count is not enumerable. Only
  *    the whole-space snapshot catch-up
  *    (`sync_daemon::snapshot_transfer`) sends this: it reimports an
@@ -5474,7 +5509,9 @@ export type SyncProgressUpdate =
  *  Op-sync state transitions (Tier 1). Mirrors the
  *  [`SyncEvent::Progress`] / [`SyncEvent::Complete`] /
  *  [`SyncEvent::Error`] envelope, with `state` carrying
- *  `"complete"` / `"error"` for the terminal cases.
+ *  `"complete"` / `"error"` for the terminal cases, and `"in_progress"`
+ *  as the only update of a queued dial the daemon skipped because the
+ *  peer's own session was already running.
  */
 { kind: "sync"; state: string; remote_device_id: string; ops_received: number; ops_sent: number } | 
 /**
@@ -5637,6 +5674,14 @@ export type TodoStateSet = {
 	repeat_needs_date?: boolean,
 } & BlockRow;
 
+/**  The menu's words, in the UI language. */
+export type TrayText = {
+	open: string,
+	capture: string,
+	today: string,
+	quit: string,
+};
+
 /**  Result of an undo or redo operation. */
 export type UndoResult = {
 	/**  The op that was reversed (the original op for undo, the undo-op for redo). */
@@ -5652,12 +5697,6 @@ export type UndoResult = {
 	new_op_type: string,
 	/**  Whether this was a redo (true) or undo (false). */
 	is_redo: boolean,
-	/**
-	 *  #6755 — on the reverse of one half of a tag and page rename, the tag
-	 *  or page that half renamed: a page's undo counts only its own half
-	 *  toward its positional depth (#6971). Null otherwise.
-	 */
-	paired_rename_of?: BlockId | null,
 };
 
 /**
@@ -5811,7 +5850,15 @@ export type ValidationCode =
  *  Renaming a tag whose page would move onto a title another page of the
  *  space holds (#6755).
  */
-"TagPageTitleTaken";
+"TagPageTitleTaken" | 
+/**
+ *  Moving a block under itself or a block below it (`validate_move_in_tx`).
+ *  Coded, like [`Self::MoveTooDeep`], so *Move to page…* can say why
+ *  nothing moved.
+ */
+"MoveUnderItself" | 
+/**  A move that would nest a block past `MAX_BLOCK_DEPTH`. */
+"MoveTooDeep";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

@@ -18,6 +18,11 @@ export const errors: Record<string, string> = {
   'error.loadFailed': 'No se han podido cargar los datos',
   'error.spacesLoadFailed': 'No se han podido actualizar los espacios',
   'error.saveFailed': 'No se ha podido guardar',
+  'error.blockNotSaved':
+    'No se ha podido guardar este bloque. Tu texto sigue en él, marcado como «Sin guardar», y se volverá a guardar con tu próxima edición o al salir de la página.',
+  'error.blockNotSavedNoDraft':
+    'No se ha podido guardar este bloque ni conservar una copia de seguridad de tu texto. Solo está en pantalla: cópialo ahora.',
+  'error.copyMyText': 'Copiar mi texto',
   'error.createBlockFailed': 'No se ha podido crear el bloque',
   'error.blockNotFound': 'No se ha encontrado ese bloque en la página',
   'error.sectionCrashed': '{{section}} ha encontrado un error',
@@ -74,4 +79,7 @@ export const errors: Record<string, string> = {
   'errorCode.builtinPropertyLocked': 'Esta propiedad es predefinida, así que no se puede cambiar.',
   'errorCode.unacknowledgedPropertyLoss':
     'Los valores han cambiado desde la vista previa. Vuelve a verla antes de confirmar.',
+  'errorCode.moveUnderItself': 'Un bloque no puede moverse a una página que está debajo de él.',
+  'errorCode.moveTooDeep':
+    'Los bloques quedarían anidados a demasiada profundidad, así que no se ha movido nada.',
 }

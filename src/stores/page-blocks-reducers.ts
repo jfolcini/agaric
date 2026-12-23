@@ -34,6 +34,7 @@ import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildIndexById, type FlatBlock, getDragDescendants } from '@/lib/tree-utils'
+import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import {
   buildBlocksById,
   cloneBlocksByIdWith,
@@ -138,6 +139,24 @@ function siblingOf(block: FlatBlock, id: string, content: string): FlatBlock {
 
 type PageBlockSet = StoreApi<PageBlockState>['setState']
 
+/** What an answered save of a block's text leaves for the next one. */
+interface SavedText {
+  /** The text the next save starts from: this save's if it was stored, else what this one started from. */
+  text: string | null
+  /** The text a next save that is reverted goes back to; none for a block the store does not hold. */
+  shown: string | null | undefined
+  /** The text last saved, as far as the store knows: not `shown` where a save failed and its text stayed. */
+  lastSaved: string | null | undefined
+}
+
+/**
+ * What a failed split or merge that took the block's text from `previous` to
+ * `text` leaves. Typing behind it was typed on `text`: replayed from the text
+ * before, it would write the split or merge as well.
+ */
+const changedFrom = (before: SavedText, previous: string | null, text: string): SavedText =>
+  before.text === previous ? { ...before, text } : before
+
 /** What `move_block` answers. */
 type MoveAnswer = WithOps<MoveResponse>
 
@@ -167,6 +186,7 @@ export function createReducers({
   | 'optimisticWrite'
   | 'createBelow'
   | 'edit'
+  | 'sendText'
   | 'whenEditsSettle'
   | 'editInFlight'
   | 'remove'
@@ -186,20 +206,100 @@ export function createReducers({
   | 'applyPageSource'
   | 'appendBlock'
 > {
-  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads })
+  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads, inTurn: () => inTurn([]) })
 
-  /** How many `edit`s of each block have not answered yet. */
-  const editsInFlight = new Map<string, number>()
-  /** What waits for each block's `edit`s to answer (`whenEditsSettle`). */
-  const editsSettled = new Map<string, Array<() => void>>()
+  /** The newest unanswered save of each block's text; the older ones settle before it. */
+  const savesInFlight = new Map<string, Promise<SavedText>>()
+
+  /**
+   * Queue a save of `blockId`'s text behind the unanswered ones. The editor's
+   * baseline moves only once a save has answered, so which text this one is
+   * rebased from is known only then: sent sooner, it would overwrite a peer's
+   * edit or write the earlier save's change twice.
+   */
+  function queueSave(blockId: string, baseText: string | undefined) {
+    const shown = get().blocksById.get(blockId)?.content
+    const unsaved = unsavedEdit(blockId)
+    const start: SavedText = unsaved
+      ? { text: unsaved.base, shown, lastSaved: unsaved.shownBefore }
+      : { text: baseText ?? null, shown, lastSaved: shown }
+    const earlier = savesInFlight.get(blockId)
+    let answer: (saved: SavedText) => void = () => undefined
+    const mine = new Promise<SavedText>((resolve) => {
+      answer = resolve
+    })
+    savesInFlight.set(blockId, mine)
+    return {
+      /** Await it only when there is one: a save with none ahead goes out in the caller's tick. */
+      earlier,
+      /** What this save starts from, given what `earlier` left. */
+      startFrom: (left?: SavedText) => {
+        if (left === undefined) return { base: start.text, before: start }
+        if (baseText === undefined) return { base: null, before: left }
+        // An editor that shows what the backend wrote was typed in from there.
+        const text = baseText === left.lastSaved ? baseText : left.text
+        return { base: text, before: { ...left, text } }
+      },
+      /** Whether no save has been queued behind this one that is still unanswered. */
+      isNewest: () => (savesInFlight.get(blockId) ?? mine) === mine,
+      settle: (saved: SavedText) => {
+        if (savesInFlight.get(blockId) === mine) savesInFlight.delete(blockId)
+        answer(saved)
+      },
+    }
+  }
+
+  const savesSettled = async (blockId: string): Promise<void> => {
+    for (let save = savesInFlight.get(blockId); save; save = savesInFlight.get(blockId)) await save
+  }
+
+  /**
+   * Awaited before the blocks are deleted: a save still queued would find its
+   * block gone. `undefined` when none is.
+   */
+  function savesOf(ids: readonly string[]): Promise<unknown> | undefined {
+    const unanswered = ids.filter((id) => savesInFlight.has(id))
+    return unanswered.length > 0 ? Promise.all(unanswered.map(savesSettled)) : undefined
+  }
+
+  /** Changes to the tree that are shown but wait for something before their command goes out. */
+  const unsent = new Set<Promise<unknown>>()
+
+  /**
+   * What a change to the tree awaits before its command: `waits`, and the
+   * changes shown before it that have not gone out. Its slot counts those as
+   * done, so sent first it would land in another place. `null` when there is
+   * nothing to wait for; else it resolves to what `waits` did, in their order.
+   */
+  function inTurn<T extends readonly unknown[]>(
+    waits: readonly [...T],
+  ): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> | null {
+    if (unsent.size === 0 && waits.every((wait) => wait === undefined)) return null
+    const earlier = [...unsent]
+    const turn = Promise.all(waits).then(async (results) => {
+      await Promise.all(earlier)
+      return results
+    })
+    unsent.add(turn)
+    // Here, not above: it then runs right before the caller sends its command,
+    // with no tick between for a new change to go out first.
+    void turn.then(() => unsent.delete(turn))
+    return turn
+  }
 
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
-   * replaced what this call wrote.
+   * replaced what this call wrote, or a save still waiting will: typed on the
+   * text taken here, an edit behind that save would write a peer's twice.
    */
-  function adoptWrittenText(blockId: string, sent: string, written: string | null): void {
-    if (typeof written !== 'string' || written === sent) return
+  function adoptWrittenText(
+    save: { isNewest: () => boolean },
+    blockId: string,
+    sent: string,
+    written: string | null,
+  ): void {
+    if (typeof written !== 'string' || written === sent || !save.isNewest()) return
     set((state) => {
       const cur = state.blocksById.get(blockId)
       if (!cur || cur.content !== sent) return {}
@@ -275,12 +375,12 @@ export function createReducers({
         return { blocks: newBlocks }
       })
 
-      const anchorCreate = heldBlocks.get(afterBlockId)
+      const turn = inTurn([heldBlocks.get(afterBlockId)])
       const settle = hold([newId])
       const recorded = holdUndo(rootParentId)
       try {
         // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
-        if (anchorCreate) await anchorCreate
+        if (turn) await turn
         // No active space: refuse through the rollback below.
         const spaceId = useSpaceStore.getState().currentSpaceId
         if (spaceId == null) throw new Error('No active space; cannot create block')
@@ -317,30 +417,34 @@ export function createReducers({
       }
     },
 
-    edit: async (blockId: string, content: string, { merge = true, undoGroup, baseText } = {}) => {
-      const { rootParentId, blocksById } = get()
-      const previousContent = blocksById.get(blockId)?.content
-      // An edit of the block still on its way has not moved the editor's
-      // baseline yet: rebased from the older text, this one would write that
-      // edit's change a second time. It goes as sent instead.
-      const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
-      // Counted before the text is in the store, which a waiter may be watching.
-      editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
+    edit: async (
+      blockId: string,
+      content: string,
+      { merge = true, undoGroup, baseText, revertOnFailure = false } = {},
+    ) => {
+      const { rootParentId } = get()
+      // Queued before the text is in the store, which a waiter may be watching.
+      const save = queueSave(blockId, baseText)
+      // Read now: by this save's turn, one queued behind it may hold the block.
+      const held = heldBlocks.get(blockId)
       const release = holdLoads()
       const recorded = holdUndo(rootParentId)
+      // Copy only the edited slot and key: rows memo on block object identity,
+      // and a whole-array walk or Map rebuild per keystroke fans out to every
+      // mounted row.
+      set((state) => withFields(state, blockId, { content }))
+      const { base, before } = save.startFrom(save.earlier && (await save.earlier))
+      let saved = before
       try {
-        // Copy only the edited slot and key: rows memo on block object identity,
-        // and a whole-array walk or Map rebuild per keystroke fans out to every
-        // mounted row.
-        set((state) => withFields(state, blockId, { content }))
-        const held = heldBlocks.get(blockId)
         if (held) await held
         // Retry pool_busy before rolling back text the user can see.
         const resp = await retryOnPoolBusy(() =>
           commands.editBlock(blockId, content, base).then(unwrap),
         )
-        adoptWrittenText(blockId, content, resp?.content)
-        const cleared = await leaveListIfTextDid(blockId, previousContent, content)
+        saved = { text: content, shown: resp.content, lastSaved: resp.content }
+        markSaved(blockId)
+        adoptWrittenText(save, blockId, content, resp?.content)
+        const cleared = await leaveListIfTextDid(blockId, before.lastSaved, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
         // One undo entry per block's typing session. A `merge: false`
         // edit gets no key, so the typing after it does not join it either;
@@ -349,44 +453,57 @@ export function createReducers({
         notifyUndoNewAction(rootParentId, opRefs, coalesceKey, { merge })
         return true
       } catch (err) {
-        // Roll back only if the live text is still what this edit wrote; a
-        // newer edit must not be clobbered.
-        if (previousContent !== undefined) {
-          set((state) => {
-            const cur = state.blocksById.get(blockId)
-            if (!cur || cur.content !== content) return {}
-            const restored = { ...cur, content: previousContent }
-            const idx = state.blocks.findIndex((b) => b.id === blockId)
-            if (idx < 0) return {}
-            const blocks = state.blocks.slice()
-            blocks[idx] = restored
-            return { blocks, blocksById: cloneBlocksByIdWith(state.blocksById, [restored]) }
-          })
-        }
         logger.error('page-blocks', 'Failed to edit block', { blockId }, err)
-        notify.error(i18n.t('error.saveFailed'))
+        const live = get().blocksById.get(blockId)?.content
+        // Not over newer text, which a later edit wrote, one of the same text included.
+        const own = live === content && save.isNewest()
+        if (revertOnFailure || before.shown === undefined) {
+          if (own) set((state) => withFields(state, blockId, { content: before.shown ?? null }))
+          notify.error(i18n.t('error.saveFailed'))
+        } else {
+          // The typed text stays in the block; a draft of it is start-up
+          // recovery's copy until a save lands. A newer change waiting behind
+          // this one, a delete included, may fail too and put this text back.
+          saved = { ...before, shown: content }
+          const drafting = markUnsaved(blockId, content, before.text, before.lastSaved)
+          // With a newer save waiting, its answer tells.
+          if (own) {
+            notify.error(
+              i18n.t((await drafting) ? 'error.blockNotSaved' : 'error.blockNotSavedNoDraft'),
+              { id: `block-not-saved-${blockId}`, action: copyMyTextAction(content) },
+            )
+          } else if (live === undefined) notify.error(i18n.t('error.saveFailed'))
+        }
         return false
       } finally {
         release()
         recorded()
-        const others = (editsInFlight.get(blockId) ?? 1) - 1
-        if (others > 0) {
-          editsInFlight.set(blockId, others)
-        } else {
-          editsInFlight.delete(blockId)
-          for (const settled of editsSettled.get(blockId) ?? []) settled()
-          editsSettled.delete(blockId)
-        }
+        save.settle(saved)
       }
     },
 
-    whenEditsSettle: (blockId: string) =>
-      new Promise<void>((settled) => {
-        if (!editsInFlight.has(blockId)) settled()
-        else editsSettled.set(blockId, [...(editsSettled.get(blockId) ?? []), settled])
-      }),
+    sendText: async (blockId, content) => {
+      // Its base is only for the save after it, should this one fail.
+      const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
+      const held = heldBlocks.get(blockId)
+      const release = holdLoads()
+      set((state) => withFields(state, blockId, { content }))
+      let { before: saved } = save.startFrom(save.earlier && (await save.earlier))
+      try {
+        if (held) await held
+        const resp = await commands.editBlock(blockId, content, null).then(unwrap)
+        saved = { text: content, shown: resp.content, lastSaved: resp.content }
+        markSaved(blockId)
+        return resp
+      } finally {
+        release()
+        save.settle(saved)
+      }
+    },
 
-    editInFlight: (blockId: string) => editsInFlight.has(blockId),
+    whenEditsSettle: savesSettled,
+
+    editInFlight: (blockId: string) => savesInFlight.has(blockId),
 
     remove: async (blockId: string, options?: DeleteBlockOptions) => {
       // Before the splice too: the create's reconcile would find the row gone
@@ -420,6 +537,8 @@ export function createReducers({
       })
 
       try {
+        const turn = inTurn([savesOf(removedIds)])
+        if (turn) await turn
         // Released before the rollback, which may load.
         const resp = await retryOnPoolBusy(() =>
           commands.deleteBlock(blockId).then(unwrap),
@@ -460,9 +579,11 @@ export function createReducers({
     },
 
     removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
-      // As `remove`: a block's create must land before its delete.
+      // As `remove`: a block's create and its last save must land before its delete.
       await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
-      const { rootParentId } = get()
+      const { rootParentId, blocks: shown } = get()
+      const shownIndex = buildIndexById(shown)
+      await savesOf(ids.flatMap((id) => [id, ...getDragDescendants(shown, id, shownIndex)]))
       const spaceId = useSpaceStore.getState().currentSpaceId
       const result: RemoveManyResult = { failed: [], affectedPageIds: [], opRefs: [] }
       const committed: string[] = []
@@ -519,26 +640,23 @@ export function createReducers({
         }
         // Create the after-parts before shortening the original: a `[[link]]`
         // to another space is accepted only while a live block of this page
-        // holds it. Any failure deletes what was created and leaves the
-        // original whole, reporting `false` so the draft survives.
+        // holds it. Any failure deletes what was created and saves the whole
+        // text in the original, which keeps it if that fails too.
         const createdIds: string[] = []
+        const keepWhole = async (): Promise<false> => {
+          for (const id of createdIds) await get().remove(id)
+          await get().edit(blockId, markdown)
+          return false
+        }
         let lastId = blockId
         for (const content of plan.rest) {
           const newId = await get().createBelow(lastId, content)
-          if (newId === null) {
-            // createBelow logged + toasted.
-            for (const id of createdIds) await get().remove(id)
-            return false
-          }
+          // createBelow logged + toasted.
+          if (newId === null) return await keepWhole()
           createdIds.push(newId)
           lastId = newId
         }
-        // A failed `edit()` restores the original, which the after-parts would
-        // then duplicate.
-        if (!(await get().edit(blockId, plan.first))) {
-          for (const id of createdIds) await get().remove(id)
-          return false
-        }
+        if (!(await get().edit(blockId, plan.first))) return await keepWhole()
         return true
       } finally {
         recorded()
@@ -550,8 +668,7 @@ export function createReducers({
       const { rootParentId, blocksById } = get()
       const previousContent = blocksById.get(blockId)?.content
       if (previousContent === undefined) return false
-      // As `edit`: an unanswered edit has not moved the editor's baseline yet.
-      const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
+      const save = queueSave(blockId, baseText)
       // The block's own create, when Enter split a block Enter just made.
       const earlier = heldBlocks.get(blockId)
       const handle = applyProvisionalMove(set, newId, (state) => {
@@ -571,22 +688,28 @@ export function createReducers({
       })
       const settle = hold([blockId, newId])
       const recorded = holdUndo(rootParentId)
+      const turn = inTurn([save.earlier, earlier])
+      const start = save.startFrom(turn ? (await turn)[0] : undefined)
       try {
-        if (earlier) await earlier
         const resp = await retryOnPoolBusy(() =>
           commands
-            .splitBlock({ blockId, before, after, newBlockId: newId, baseText: base })
+            .splitBlock({ blockId, before, after, newBlockId: newId, baseText: start.base })
             .then(unwrap),
         )
+        // Before the reconcile, whose reload shows text that is still unsaved.
+        markSaved(blockId)
+        // With the hold: a queued save waits on this one, and a load on that save.
+        save.settle({ text: before, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
-        adoptWrittenText(blockId, before, resp.block.content)
+        adoptWrittenText(save, blockId, before, resp.block.content)
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
           ...(await leaveListIfTextDid(blockId, previousContent, before)),
         ])
         return true
       } catch (err) {
+        save.settle(changedFrom(start.before, previousContent, before))
         settle()
         await rollbackProvisionalMove(set, get, handle)
         logger.error('page-blocks', 'Failed to split block', { blockId }, err)
@@ -602,21 +725,23 @@ export function createReducers({
       const previousContent = state.blocksById.get(intoId)?.content
       const merged = mergedTree(state, blockId, intoId, mergedText)
       if (previousContent === undefined || merged === null) return false
-      const base = editsInFlight.has(intoId) ? null : (baseText ?? null)
-      const earlier = [heldBlocks.get(blockId), heldBlocks.get(intoId)].filter(
-        (held) => held !== undefined,
-      )
+      const save = queueSave(intoId, baseText)
+      const earlier = [heldBlocks.get(blockId), heldBlocks.get(intoId)]
       const spaceId = useSpaceStore.getState().currentSpaceId
       set({ blocks: merged.blocks, blocksById: buildBlocksById(merged.blocks) })
       const settle = hold([intoId])
       const recorded = holdUndo(state.rootParentId)
+      // The merge deletes `blockId`: a save of it still queued would find it gone.
+      const turn = inTurn([save.earlier, savesOf([blockId]), ...earlier])
+      const start = save.startFrom(turn ? (await turn)[0] : undefined)
       try {
-        await Promise.all(earlier)
         const resp = await retryOnPoolBusy(() =>
-          commands.mergeBlocks({ blockId, intoId, mergedText, baseText: base }).then(unwrap),
+          commands.mergeBlocks({ blockId, intoId, mergedText, baseText: start.base }).then(unwrap),
         )
+        save.settle({ text: mergedText, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
-        adoptWrittenText(intoId, mergedText, resp.block.content)
+        markSaved(intoId)
+        adoptWrittenText(save, intoId, mergedText, resp.block.content)
         // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])
         notifyUndoNewAction(state.rootParentId, [
@@ -631,6 +756,7 @@ export function createReducers({
         }
         return true
       } catch (err) {
+        save.settle(changedFrom(start.before, previousContent, mergedText))
         settle()
         // Exact restore when nothing landed since; otherwise reload, so a
         // concurrent write is not clobbered.
@@ -840,6 +966,8 @@ export function createReducers({
       if (ordered.length === 0) return false
 
       try {
+        const turn = inTurn([])
+        if (turn) await turn
         // One IPC lands the run at consecutive slots in one transaction.
         // Loads are released before the reconcile, which may load.
         const resp = await retryOnPoolBusy(() =>

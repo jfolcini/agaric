@@ -15,7 +15,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 // Mock lucide-react icons so we don't pull in the full icon library in tests.
@@ -39,6 +39,7 @@ vi.mock('lucide-react', () => ({
   Loader2: (props: Record<string, unknown>) => <svg data-testid="icon-loader2" {...props} />,
 }))
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { WelcomeModal } from '@/components/pages/WelcomeModal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
@@ -46,8 +47,10 @@ import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { nameKey } from '@/lib/name-tokens'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
+import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
 import { useNavigationStore } from '@/stores/navigation'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -310,6 +313,73 @@ describe('WelcomeModal', () => {
 
     expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
     expect(localStorage.getItem('agaric-onboarding-done')).toBe('true')
+  })
+
+  describe('the caret, given back on close', () => {
+    /** A page shown behind the welcome, holding block `B1`. */
+    function renderOverPage() {
+      const view = render(
+        <PageBlockStoreProvider pageId="PAGE_1">
+          <WelcomeModal />
+        </PageBlockStoreProvider>,
+      )
+      getPageStore('PAGE_1')?.setState({
+        blocksById: new Map([['B1', makeBlock({ id: 'B1', parent_id: 'PAGE_1' })]]),
+      })
+      return view
+    }
+
+    /** The dialog taking the focus closes the block's editor. */
+    const dialogTookFocus = () => useBlockStore.setState({ focusedBlockId: null })
+
+    beforeEach(() => {
+      useBlockStore.setState({ focusedBlockId: null })
+    })
+
+    it('returns it to the block that had it as the welcome opened', async () => {
+      useBlockStore.setState({ focusedBlockId: 'B1' })
+      renderOverPage()
+      dialogTookFocus()
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
+
+      await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('B1'))
+    })
+
+    it('returns it to a block that took it behind the welcome', async () => {
+      renderOverPage()
+      useBlockStore.setState({ focusedBlockId: 'B1' })
+      dialogTookFocus()
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
+
+      await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('B1'))
+    })
+
+    it('puts the focus in an editor that opened behind the welcome and never got it', async () => {
+      renderOverPage()
+      const row = document.createElement('div')
+      row.innerHTML =
+        '<div data-testid="block-editor"><div contenteditable="true" tabindex="0"></div></div>'
+      document.body.append(row)
+      onTestFinished(() => row.remove())
+      useBlockStore.setState({ focusedBlockId: 'B1' })
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
+
+      await waitFor(() => expect(row.querySelector('[contenteditable]')).toHaveFocus())
+    })
+
+    it('leaves it alone when no page on screen holds that block', async () => {
+      useBlockStore.setState({ focusedBlockId: 'GONE' })
+      renderOverPage()
+      dialogTookFocus()
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
+
+      await waitFor(() => expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument())
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    })
   })
 
   // Page creation routes through `create_page_in_space`

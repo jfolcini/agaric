@@ -5,6 +5,7 @@ import {
   focusBlockById,
   replaceEditorText,
   saveBlock,
+  selectEditorRange,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -13,7 +14,8 @@ import {
 /**
  * Happy paths for slash commands no other spec drives end to end:
  * `/cancelled`, `/schedule`, `/bullet-list`, `/code`, `/h2` on a list block,
- * `/duplicate`, and the menu's Recent group. Each test runs the command from the `/` menu and reads
+ * `/duplicate`, a command found by an everyday word, typing on after the date picker closes, and
+ * the menu's Recent group. Each test runs the command from the `/` menu and reads
  * its effect back from the mock, which shows a failure of each, so it lives
  * in `e2e/`.
  *
@@ -36,7 +38,7 @@ test('/cancelled marks the block CANCELLED and it persists @editor', async ({ pa
   await runSlashCommand(page, 'cancelled', 'CANCELLED — Mark as cancelled')
 
   const marker = blockRow(page, GS1).getByRole('button', {
-    name: 'Task: CANCELLED. Click to cycle.',
+    name: 'Task: CANCELLED. Click to open again.',
   })
   await expect(marker).toBeVisible()
   await expectPersisted(page, PAGE, marker)
@@ -52,6 +54,49 @@ test('/schedule: the picked day becomes a scheduled chip that persists @editor @
   await expect(chip).toBeVisible()
   await expectPersisted(page, PAGE, chip)
 })
+
+test('/task is a TODO: Enter marks the block, though no command is named Task @editor', async ({
+  page,
+}) => {
+  await typeSlashCommand(page, 'task')
+  await page.keyboard.press('Enter')
+
+  const marker = blockRow(page, GS1).getByRole('button', { name: 'Task: TODO. Click to complete.' })
+  await expect(marker).toBeVisible()
+  await expectPersisted(page, PAGE, marker)
+})
+
+for (const { closes, press, due } of [
+  { closes: 'a typed date and Enter', press: ['tomorrow', 'Enter'], due: 1 },
+  { closes: 'Escape', press: ['', 'Escape'], due: 0 },
+] as const) {
+  test(`/due closed by ${closes} leaves the caret where it was, mid-sentence @editor`, async ({
+    page,
+  }) => {
+    const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+    await replaceEditorText(page, 'Call the plumber')
+    await selectEditorRange(page, 9, 9)
+    await page.keyboard.type('/due', { delay: 30 })
+    await page.getByRole('option', { name: 'DUE — Set due date on block' }).click()
+
+    const picker = page.getByTestId('date-picker-popup')
+    await expect(picker.getByRole('textbox')).toBeFocused()
+    await page.keyboard.type(press[0])
+    await page.keyboard.press(press[1])
+    await expect(picker).toBeHidden()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('old ')
+
+    await saveBlock(page, 'Escape')
+    await expectPersisted(
+      page,
+      PAGE,
+      page.locator(`[data-testid="block-static"][data-block-id="${GS1}"]`),
+      'Call the old plumber',
+    )
+    await expect(blockRow(page, GS1).getByRole('button', { name: 'Due Mar 12' })).toHaveCount(due)
+  })
+}
 
 test('/bullet-list gives the block a bullet marker that persists @editor', async ({ page }) => {
   await runSlashCommand(page, 'bullet', BULLET_LIST)

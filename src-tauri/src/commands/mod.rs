@@ -80,6 +80,7 @@ pub mod sync_cmds;
 pub mod tag_pages;
 pub mod tag_properties;
 pub mod tags;
+pub mod tray;
 
 // Tauri command handlers and testable _inner functions — explicitly re-exported.
 pub use agenda::{
@@ -228,7 +229,7 @@ pub use queries::{
     list_unlinked_references_inner, query_by_property, query_by_property_inner, search_blocks,
     search_blocks_inner,
 };
-pub use recovery::get_recovery_status;
+pub use recovery::{get_boot_failure, get_recovery_status};
 pub use spaces::{
     McpSpaceRow, ResolvedPageTitle, SpaceRow, create_page_in_space, create_page_in_space_inner,
     create_space, create_space_inner, list_spaces, list_spaces_inner, list_spaces_registry_inner,

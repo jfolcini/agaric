@@ -98,6 +98,7 @@ function makeCtx(): { ctx: SimulationCtx; applyPositions: ReturnType<typeof vi.f
     height: 600,
     prefersReducedMotion: false,
     keptSettled: false,
+    onFrame: vi.fn(),
     onSettled: vi.fn(),
   }
   return { ctx, applyPositions }
@@ -450,6 +451,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
       height: 600,
       prefersReducedMotion: false,
       keptSettled: false,
+      onFrame: vi.fn(),
       onSettled: vi.fn(),
     }
 

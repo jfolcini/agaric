@@ -47,6 +47,7 @@ export const pages: Record<string, string> = {
   'journal.agendaCountBadge_other': '{{count}} éléments ({{label}}), cliquez pour afficher',
   'journal.backlinkCountBadge_one': '{{count}} référence, cliquez pour afficher',
   'journal.backlinkCountBadge_other': '{{count}} références, cliquez pour afficher',
+  'journal.dayCellHasNotes': 'avec des notes',
   'journal.dayCellAgendaCount_one': '{{count}} élément d’agenda',
   'journal.dayCellAgendaCount_other': '{{count}} éléments d’agenda',
   'journal.dayCellBacklinkCount_one': '{{count}} référence',
@@ -101,7 +102,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportMenu': 'Exporter',
   'pageHeader.exportBack': 'Retour',
   'templates.description':
-    'Un modèle est une page que vous pouvez copier dans n’importe quelle autre page avec /template. Les espaces réservés ci-dessous sont remplis lors de son insertion.',
+    'Un modèle est une page dont vous pouvez partir pour créer une nouvelle page, ou que vous pouvez copier dans n’importe quelle autre page avec /template. Les espaces réservés ci-dessous sont remplis lors de son utilisation.',
   'templates.empty': 'Aucun modèle pour l’instant. Marquez une page comme modèle pour la voir ici.',
   'templates.search': 'Rechercher des modèles…',
   'templates.journalIndicator': 'Modèle de journal',
@@ -292,7 +293,9 @@ export const pages: Record<string, string> = {
   'canvas.connectorAdded': 'Connecteur de {{source}} vers {{target}} ajouté',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
-    'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',
+    'Certaines modifications de cette page n’ont pas encore pu être enregistrées. Votre texte est conservé et sera enregistré à nouveau lors de votre prochaine modification.',
+  'pageMode.saveFailedCopyNow':
+    'Certaines modifications de cette page n’ont pas pu être enregistrées, et aucune copie de sécurité de votre texte n’a pu être conservée. Copiez-le maintenant.',
   'pageMode.placeholder':
     'Tapez [[ pour lier, @ pour étiqueter, (( pour référencer un bloc · Shift+Enter pour un saut de ligne',
   'pageMode.footerHint.markdown': 'Prend en charge Markdown',
@@ -382,6 +385,8 @@ export const pages: Record<string, string> = {
     'Les pages au nom similaire sont listées ci-dessous, pour que vous puissiez en ouvrir une à la place.',
   'newPageDialog.inputLabel': 'Titre de la nouvelle page',
   'newPageDialog.placeholder': 'Sans titre',
+  'newPageDialog.startFrom': 'Partir de',
+  'newPageDialog.emptyPage': 'Page vide',
   'newPageDialog.parentPath': 'Dans {{path}}',
   'newPageDialog.similarHeading': 'Pages similaires',
   'newPageDialog.noSimilar': 'Aucune page similaire',

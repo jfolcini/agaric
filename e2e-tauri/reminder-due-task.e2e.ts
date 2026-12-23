@@ -38,7 +38,6 @@
 // helpers.ts.
 // ---------------------------------------------------------------------------
 
-import { type ChildProcess, spawn } from 'node:child_process'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -59,6 +58,14 @@ import {
   typeMarkerVerified,
   waitForAppReady,
 } from './helpers'
+import {
+  hhmm,
+  notifications,
+  reminderMinute,
+  startNotifyMonitor,
+  stopNotifyMonitor,
+  waitForNotification,
+} from './notify-monitor'
 
 const TASK_A = runScopedMarker('wdio-remind-first')
 const TASK_B = runScopedMarker('wdio-remind-spanish')
@@ -66,83 +73,6 @@ const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const DATE_PICKER = '[data-testid="date-picker-popup"]'
 const SWITCH = '[data-testid="notifications-enabled-switch"]'
 const TIME_INPUT = '[data-testid="notifications-reminder-time"]'
-const NOTIFY_MATCH = "type='method_call',interface='org.freedesktop.Notifications',member='Notify'"
-// Seeding plus one tick fits in this, so a minute this close to midnight moves to midnight.
-const ROLLOVER_MARGIN_MS = 120_000
-// The margin, a tick, and slack.
-const REMINDER_TIMEOUT = 240_000
-
-let monitor: ChildProcess | undefined
-let monitorLog = ''
-let monitorExit = ''
-
-/** Start `dbus-monitor` on the session bus and resolve once it is monitoring. */
-function startNotifyMonitor(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('dbus-monitor', ['--session', NOTIFY_MATCH], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    monitor = child
-    let stderr = ''
-    const timer = setTimeout(
-      () => reject(new Error(`dbus-monitor never started monitoring: ${stderr}`)),
-      ACTION_TIMEOUT,
-    )
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString()
-    })
-    child.stdout?.on('data', (chunk: Buffer) => {
-      monitorLog += chunk.toString()
-      // The bus names the monitor's connection as it becomes a monitor.
-      if (monitorLog.includes('member=NameAcquired')) {
-        clearTimeout(timer)
-        resolve()
-      }
-    })
-    child.on('error', (err) => {
-      clearTimeout(timer)
-      reject(new Error(`dbus-monitor failed to start; the lane needs dbus-bin: ${err.message}`))
-    })
-    child.on('exit', (code, signal) => {
-      clearTimeout(timer)
-      monitorExit = `dbus-monitor exited (${code ?? signal}): ${stderr}`
-      reject(new Error(monitorExit))
-    })
-  })
-}
-
-/** The captured `Notify` calls' summary and body (their third and fourth top-level strings). */
-function notifications(): { summary: string; body: string }[] {
-  return monitorLog
-    .split(/\n(?=\S)/)
-    .filter((message) => message.includes('member=Notify'))
-    .map((message) => {
-      const strings = [...message.matchAll(/^ {3}string "(.*)"$/gm)].map((m) => m[1] ?? '')
-      return { summary: strings[2] ?? '', body: strings[3] ?? '' }
-    })
-}
-
-function notifiedCount(task: string): number {
-  return notifications().filter((n) => n.summary === task).length
-}
-
-/** Wait until a reminder for `task` has been captured. */
-async function waitForReminder(task: string): Promise<void> {
-  await browser.waitUntil(() => Promise.resolve(notifiedCount(task) > 0), {
-    timeout: REMINDER_TIMEOUT,
-    interval: 2_000,
-    timeoutMsg:
-      `no Notify for ${task} reached the session bus; captured ` +
-      `${JSON.stringify(notifications())} ${monitorExit}`,
-  })
-}
-
-/** The reminder minute: now, or the coming midnight when the first run could fall past it. */
-function reminderMinute(now: Date): Date {
-  const midnight = new Date(now)
-  midnight.setHours(24, 0, 0, 0)
-  return midnight.getTime() - now.getTime() < ROLLOVER_MARGIN_MS ? midnight : now
-}
 
 /** A page holding one block, `task`, still in its editor; resolves the block's id. */
 async function seedTask(task: string): Promise<string> {
@@ -209,7 +139,7 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
   })
 
   after(() => {
-    monitor?.kill()
+    stopNotifyMonitor()
   })
 
   it('writes one snapshot of the vault after boot and Settings › Data says when (#6554)', async () => {
@@ -236,7 +166,7 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
 
   it('reminders on at the current minute, with a task due that day', async () => {
     const at = reminderMinute(new Date())
-    const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+    const time = hhmm(at)
 
     reminderDay = isoDay(at)
     await seedTaskDue(TASK_A, reminderDay)
@@ -267,7 +197,7 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
   })
 
   it('notifies the due task once it is time', async () => {
-    await waitForReminder(TASK_A)
+    await waitForNotification(TASK_A)
     expect(notifications().filter((n) => n.summary === TASK_A)).toEqual([
       { summary: TASK_A, body: 'Due today' },
     ])
@@ -285,7 +215,7 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
 
     await invoke('set_due_date', { blockId: id, date: reminderDay })
 
-    await waitForReminder(TASK_B)
+    await waitForNotification(TASK_B)
     expect(notifications().filter((n) => n.summary === TASK_B)).toEqual([
       { summary: TASK_B, body: 'Vence hoy' },
     ])

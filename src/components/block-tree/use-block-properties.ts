@@ -40,7 +40,7 @@ function stateLabel(state: TodoState): string {
 export interface UseBlockPropertiesReturn {
   getTodoState: (blockId: string) => string | null
   handleToggleTodo: (blockId: string) => Promise<void>
-  /** Set the task state, as Enter in a task does to the block it makes and to an empty task. */
+  /** Set the task state, as the checkbox and its menu do, and Enter in a task. */
   handleSetTodo: (blockId: string, state: TodoState | null) => Promise<void>
   handleTogglePriority: (blockId: string) => Promise<void>
 }

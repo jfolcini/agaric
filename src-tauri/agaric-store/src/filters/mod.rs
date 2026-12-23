@@ -6,7 +6,7 @@
 //! `ALLOWED_KEYS` discipline.
 //!
 //! The shared cross-surface vocabulary today: `tag:`, `path:`,
-//! `has-property:`, `last-edited:`, `space:`, `priority:`. Pages adds
+//! `has-property:`, `edited:`, `space:`, `priority:`. Pages adds
 //! grooming facets (`orphan:`, `stub:`, `has-no-inbound-links:`); Search
 //! keeps regex / case-sensitive / whole-word / snippet specialty.
 

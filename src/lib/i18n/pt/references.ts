@@ -61,6 +61,7 @@ export const references: Record<string, string> = {
   'embed.expand': 'Expandir incorporação',
   'embed.loading': 'Carregando conteúdo incorporado…',
   'embed.loadingLabel': 'Carregando conteúdo incorporado',
+  'embed.loadFailed': 'Não foi possível carregar o conteúdo incorporado',
   'embed.sourceDeleted': 'Origem excluída',
   'embed.deletedLabel': 'Bloco incorporado excluído: {{title}}',
   'embed.restore': 'Restaurar da lixeira',
@@ -304,6 +305,7 @@ export const references: Record<string, string> = {
   'search.filterCategory.priority': 'Prioridade',
   'search.filterCategory.due': 'Data de vencimento',
   'search.filterCategory.scheduled': 'Data agendada',
+  'search.filterCategory.lastEdited': 'Última edição',
   'search.filterCategory.prop': 'Propriedade',
   'search.filterCategoryTip': 'Digite `tag:` ou `path:` diretamente para pular este menu',
   'search.removeFilter': 'Remover filtro {{token}}',
@@ -317,6 +319,8 @@ export const references: Record<string, string> = {
   'searchQuery.unknownPriority': "prioridade desconhecida: '{{value}}'",
   'searchQuery.dateExpectedAfterOperator': "esperado YYYY-MM-DD após '{{op}}', recebido '{{rest}}'",
   'searchQuery.unknownDate': "data desconhecida '{{value}}'",
+  'searchQuery.unknownEdited':
+    "valor desconhecido '{{value}}': use today, this-week, this-month, older, um número de dias (7d) ou uma data (2026-01-31, >=2026-01-01)",
   'searchQuery.propKeyValueRequired': '{{prefix}}: requer key=value',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: esperado 'key=value'",
   'searchQuery.propKeyEmpty': '{{prefix}}: a chave não pode ficar vazia',
@@ -351,6 +355,8 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateOpLabel': 'Operador de comparação',
   'search.filterHelper.dateValueLabel': 'Data',
   'search.filterHelper.dateInvalid': 'Digite uma data válida (AAAA-MM-DD)',
+  'search.filterHelper.daysValueLabel': 'Número de dias',
+  'search.filterHelper.daysInvalid': 'Digite um número inteiro de dias, a partir de 1',
   'search.filterHelper.propKeyLabel': 'Chave da propriedade',
   'search.filterHelper.propKeyPlaceholder': 'área',
   'search.filterHelper.propValueLabel': 'Valor da propriedade',
@@ -406,8 +412,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 ocorrência',
   'search.matchCountInGroupPlural': '{{count}} ocorrências',
   'search.matchCountInGroupNameOnly': '1 ocorrência (no nome)',
-  'search.groupCollapsedLabel': 'Mostrar ocorrências em {{pageTitle}}',
-  'search.groupExpandedLabel': 'Ocultar ocorrências em {{pageTitle}}',
   'search.helpButtonLabel': 'Ajuda da pesquisa',
   'search.help.description':
     'Noções básicas: pesquisa de texto completo, paginada, em blocos e páginas.',
@@ -491,6 +495,7 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navegar',
   'palette.cmdGroupAction': 'Ações',
   'palette.cmdGoJournal': 'Abrir a visualização do diário',
+  'palette.cmdGoAgenda': 'Abrir a agenda',
   'palette.cmdGoPages': 'Abrir a visualização de páginas',
   'palette.cmdGoTags': 'Abrir a visualização de etiquetas',
   'palette.cmdGoGraph': 'Abrir a visualização do grafo',
@@ -561,6 +566,8 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.due':
     'Intervalo nomeado (today, this-week, overdue, …), data ISO ou forma de comparação (>=2026-01-01).',
   'search.help.filter.cell.scheduled': 'Mesmo formato de due:, mas aplicado a scheduled_date.',
+  'search.help.filter.cell.edited':
+    'Última alteração do próprio bloco: today, this-week, this-month (as últimas 24 horas, 7 e 30 dias, não a semana nem o mês do calendário), older (antes disso), 7d, data ISO ou forma de comparação (>=2026-01-01).',
   'search.help.filter.cell.prop':
     'O bloco tem a propriedade KEY com o valor VALUE. Valor vazio = apenas presença da chave.',
   'search.help.filter.cell.notProp': 'O bloco NÃO tem essa propriedade/valor.',

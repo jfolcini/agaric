@@ -2,12 +2,16 @@ import { es } from 'date-fns/locale/es'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  capitalized,
+  dateFormatter,
   displayPageTitle,
   dueDateColor,
   formatCompactDate,
   formatDate,
   formatDateDisplay,
   formatJournalTitle,
+  formatNearDay,
+  formatRelativeDay,
   formatWeekRange,
   getCalendarMonthRange,
   getDateRangeForFilter,
@@ -275,6 +279,68 @@ describe('formatDateDisplay — locale tracking (#4555)', () => {
     } finally {
       construct.mockRestore()
     }
+  })
+})
+
+describe('formatRelativeDay (#7590)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it.each([
+    ['en', ['3 days ago', 'Yesterday', 'Today', 'Tomorrow', 'In 5 days']],
+    ['fr', ['Il y a 3 jours', 'Hier', 'Aujourd’hui', 'Demain', 'Dans 5 jours']],
+  ])('says how far off a day is, with a capital (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    expect([-3, -1, 0, 1, 5].map(formatRelativeDay)).toEqual(expected)
+  })
+})
+
+describe('formatNearDay (#7590)', () => {
+  afterEach(async () => {
+    vi.useRealTimers()
+    await i18n.changeLanguage('en')
+  })
+
+  it.each([
+    ['en', ['Yesterday', 'Today', 'Tomorrow', 'Friday', 'Tuesday']],
+    ['fr', ['Hier', 'Aujourd’hui', 'Demain', 'Vendredi', 'Mardi']],
+  ])('says a day near today in a word, up to the sixth from it (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    const days = ['11-24', '11-25', '11-26', '11-27', '12-01']
+    expect(days.map((d) => formatNearDay(`2026-${d}`, '2026-11-25'))).toEqual(expected)
+  })
+
+  it('writes any other day as its date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+    const days = ['2026-11-23', '2026-12-02', '2027-01-04']
+    expect(days.map((d) => formatNearDay(d, '2026-11-25'))).toEqual([
+      'Nov 23',
+      'Dec 2',
+      'Jan 4, 2027',
+    ])
+  })
+})
+
+describe('capitalized (#7590)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('raises the first letter as the app’s language does', async () => {
+    expect(capitalized('miércoles')).toBe('Miércoles')
+    expect(capitalized('ilk')).toBe('Ilk')
+    await i18n.changeLanguage('tr')
+    expect(capitalized('ilk')).toBe('İlk')
+  })
+})
+
+describe('dateFormatter (#7590)', () => {
+  it('keeps the shapes of one language apart', () => {
+    const day = new Date(2026, 10, 25)
+    expect(dateFormatter({ weekday: 'long' }).format(day)).toBe('Wednesday')
+    expect(dateFormatter({ month: 'long' }).format(day)).toBe('November')
   })
 })
 

@@ -239,6 +239,21 @@ describe('SpacesTab', () => {
     expect(screen.getByDisplayValue('Home')).toBeInTheDocument()
   })
 
+  it('keeps the name when Escape leaves a rename, as the re-queried list shows', async () => {
+    const user = userEvent.setup()
+    render(<SpacesTab />)
+
+    const input = screen.getByDisplayValue('Personal')
+    await user.clear(input)
+    await user.type(input, 'Home{Escape}')
+
+    await waitFor(() => {
+      expect(input).toHaveValue('Personal')
+    })
+    expect(listedSpaces().map((s) => s.name)).toEqual(['Personal', 'Work'])
+    await settleProbes()
+  })
+
   it('restores the name and reports a failed rename', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(
@@ -261,7 +276,7 @@ describe('SpacesTab', () => {
     expect(listedSpaces().map((s) => s.name)).toEqual(['Personal', 'Work'])
   })
 
-  it('recolours a space, as the re-queried list shows', async () => {
+  it('recolours a space, as the re-queried list and the store show', async () => {
     const user = userEvent.setup()
     render(<SpacesTab />)
 
@@ -271,9 +286,13 @@ describe('SpacesTab', () => {
       }),
     )
 
+    // The store is what the switcher's dot and the top stripe read.
     await waitFor(() => {
-      expect(listedSpaces().find((s) => s.id === WORK)?.accent_color).toBe('accent-violet')
+      expect(
+        useSpaceStore.getState().availableSpaces.find((s) => s.id === WORK)?.accent_color,
+      ).toBe('accent-violet')
     })
+    expect(listedSpaces().find((s) => s.id === WORK)?.accent_color).toBe('accent-violet')
     await settleProbes()
   })
 
@@ -324,6 +343,28 @@ describe('SpacesTab', () => {
       await waitFor(() => {
         expect(renameInputs().map((input) => input.value)).toEqual(['Personal'])
       })
+      expect(listedSpaces().map((s) => s.name)).toEqual(['Personal'])
+    })
+  })
+
+  it('deletes a space whose only page is in the Trash, after saying the Trash is lost', async () => {
+    const page = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Trashed',
+      spaceId: WORK,
+    }) as string
+    dispatch('delete_block', { blockId: page })
+    const user = userEvent.setup()
+    render(<SpacesTab />)
+    await settleProbes()
+
+    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      t('space.deleteConfirmTrashDescription', { count: 1 }),
+    )
+    await user.click(screen.getByRole('button', { name: t('action.delete') }))
+
+    await waitFor(() => {
       expect(listedSpaces().map((s) => s.name)).toEqual(['Personal'])
     })
   })

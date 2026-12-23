@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Agaric wird gestartet…',
   'boot.failedToStart': 'Start fehlgeschlagen',
+  'boot.preparingNotes':
+    'Deine Notizen werden vorbereitet… Nach einem Update kann das ein paar Minuten dauern. Lass Agaric geöffnet.',
   'boot.recoveredDrafts_one': '{{count}} ungespeicherter Entwurf wiederhergestellt',
   'boot.recoveredDrafts_other': '{{count}} ungespeicherte Entwürfe wiederhergestellt',
   'boot.showDetailsButton': 'Details anzeigen',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     '{{count}} Änderung von einem anderen Gerät konnte nicht übernommen werden. Sie wurde aufbewahrt und ist nicht verloren.',
   'boot.syncQuarantinedBody_other':
     '{{count}} Änderungen von einem anderen Gerät konnten nicht übernommen werden. Sie wurden aufbewahrt und sind nicht verloren.',
+  'boot.restoreGivenUp':
+    'Der Schnappschuss wurde nicht wiederhergestellt, und deine Notizen sind wie zuvor. Was es verhindert hat: {{reason}}. Der Schnappschuss: {{snapshot}}',
   'boot.spacesLoadFailed':
     'Deine Bereiche konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.',
   'sidebar.pages': 'Seiten',
@@ -85,6 +89,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Bereich '{{name}}' löschen?",
   'space.deleteConfirmDescription':
     'Dieser Bereich muss bereits leer sein. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} Element im Papierkorb dieses Bereichs lässt sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} Elemente im Papierkorb dieses Bereichs lassen sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
   'space.deleteFailed': 'Bereich konnte nicht gelöscht werden',
   'space.renameFailed': 'Bereich konnte nicht umbenannt werden',
   'space.accentFailed': 'Akzentfarbe konnte nicht aktualisiert werden',
@@ -157,6 +165,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Ausrücken',
   'contextMenu.moveUp': 'Nach oben verschieben',
   'contextMenu.moveDown': 'Nach unten verschieben',
+  'contextMenu.moveToPage': 'Auf Seite verschieben…',
   'contextMenu.merge': 'Mit vorherigem Block zusammenführen',
   'contextMenu.moveArrange': 'Verschieben & anordnen',
   'contextMenu.collapse': 'Einklappen',
@@ -590,6 +599,14 @@ export const common: Record<string, string> = {
     'Deine Notizdatenbank und die Sync-Engine enthalten unterschiedliche Versionen dieser Zeilen. Eine Neuerstellung behebt das nicht, und eine Synchronisierung kann jede der beiden Versionen verbreiten.',
   'integrity.groupEngineAction':
     'Kopiere den Bericht und melde einen Fehler, bevor du erneut synchronisierst.',
+  'integrity.summaryRecords_one':
+    '{{count}} Eintrag zu deinen Anhangsdateien oder Bereichen stimmt nicht mit deinen Notizen überein (eine Neuerstellung behebt das nicht).',
+  'integrity.summaryRecords_other':
+    '{{count}} Einträge zu deinen Anhangsdateien oder Bereichen stimmen nicht mit deinen Notizen überein (eine Neuerstellung behebt das nicht).',
+  'integrity.groupRecordsTitle': 'Einträge, die eine Neuerstellung nicht neu schreibt',
+  'integrity.groupRecordsDetail':
+    'Die App schreibt ihr Verzeichnis der Anhangsdateien und ihre Liste der Bereiche während der Arbeit, statt sie aus deinen Notizen zu erstellen, und diese Zeilen stimmen nicht mehr mit deinen Notizen überein. Eine Neuerstellung der Caches schreibt sie nicht neu.',
+  'integrity.groupRecordsAction': 'Kopiere den Bericht und melde einen Fehler.',
   'integrity.summaryIds_one':
     '{{count}} Block hat eine ID in nicht standardmäßiger Form (Sammelaktionen im Papierkorb überspringen ihn).',
   'integrity.summaryIds_other':

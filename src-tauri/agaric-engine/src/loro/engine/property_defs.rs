@@ -141,7 +141,29 @@ impl LoroEngine {
         old_key: &str,
         new_key: &str,
     ) -> Result<(), AppError> {
-        let movable = self.blocks_movable(old_key, new_key)?;
+        self.rename_property_key(old_key, new_key, None)
+    }
+
+    /// [`Self::apply_rename_property_key`] beside SQL: a block holds `new_key`
+    /// only when it is in `shown`, the blocks with a row under it. A value SQL
+    /// shows no row for (a ref whose target is gone) is written over, as the
+    /// projection moves that block's row.
+    pub fn apply_rename_property_key_shown(
+        &mut self,
+        old_key: &str,
+        new_key: &str,
+        shown: &std::collections::HashSet<String>,
+    ) -> Result<(), AppError> {
+        self.rename_property_key(old_key, new_key, Some(shown))
+    }
+
+    fn rename_property_key(
+        &mut self,
+        old_key: &str,
+        new_key: &str,
+        shown: Option<&std::collections::HashSet<String>>,
+    ) -> Result<(), AppError> {
+        let movable = self.blocks_movable(old_key, new_key, shown)?;
         let rename_err =
             |e: loro::LoroError| AppError::validation(format!("loro: rename {old_key}: {e}"));
         for (block_props, value) in &movable {
@@ -171,6 +193,7 @@ impl LoroEngine {
         &self,
         old_key: &str,
         new_key: &str,
+        shown: Option<&std::collections::HashSet<String>>,
     ) -> Result<Vec<(LoroMap, LoroValue)>, AppError> {
         let mut movable = Vec::new();
         let mut err = None;
@@ -190,9 +213,10 @@ impl LoroEngine {
                 let Some(held) = block_props.get(old_key) else {
                     return;
                 };
-                let taken = block_props
-                    .get(new_key)
-                    .is_some_and(|voc| !matches!(voc.into_value(), Ok(LoroValue::Null)));
+                let taken = shown.is_none_or(|shown| shown.contains(block_id))
+                    && block_props
+                        .get(new_key)
+                        .is_some_and(|voc| !matches!(voc.into_value(), Ok(LoroValue::Null)));
                 match held.into_value() {
                     Ok(value) if !taken => movable.push((block_props, value)),
                     Ok(_) => {}
@@ -682,6 +706,31 @@ mod tests {
             values_of(&e, "project"),
             vec![text("B1", "later")],
             "the later write stays under its key"
+        );
+    }
+
+    /// Beside SQL, a block holds the new key only where SQL shows a row:
+    /// `B1`'s value there is a ref whose target is gone, so the rename writes
+    /// over it, and `B2`, which SQL shows holding the new key, keeps both.
+    #[test]
+    fn a_rename_beside_sql_writes_over_a_value_sql_does_not_show() {
+        let mut e = holding_project("dev-a");
+        e.apply_set_property("B1", "area", Some("01HZ0000000000000000000GNE"))
+            .expect("a ref whose target is gone");
+        e.apply_set_property("B2", "area", Some("kept"))
+            .expect("a value SQL shows");
+        let shown = std::collections::HashSet::from(["B2".to_owned()]);
+        e.apply_rename_property_key_shown("project", "area", &shown)
+            .expect("rename");
+        assert_eq!(
+            values_of(&e, "area"),
+            vec![text("B1", "p1"), text("B2", "kept"), text("B3", "p3")],
+            "the hidden value is written over, the shown one kept"
+        );
+        assert_eq!(
+            values_of(&e, "project"),
+            vec![text("B2", "p2")],
+            "only the block SQL shows holding the new key keeps the old one"
         );
     }
 

@@ -20,6 +20,7 @@ import {
   REDUCED_MOTION_TICK_LIMIT,
   RESIZE_ALPHA,
   startAlpha,
+  warmUp,
 } from '@/lib/graph-forces'
 import type {
   WorkerErrorMessage,
@@ -138,6 +139,7 @@ function toSimNode(n: WorkerNode): SimNode {
  */
 function settle(sim: Simulation<SimNode, SimEdge>): void {
   if (!reducedMotion) {
+    warmUp(sim)
     sim.restart()
     return
   }
@@ -168,11 +170,13 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         simNodes = nodes.map((n) => toSimNode(n))
         const simEdges: SimEdge[] = edges.map((e) => Object.assign({}, e))
 
+        // Read first: the simulation places every node as it is made.
+        const alpha = startAlpha(simNodes, msg.keptSettled)
         simulation = applyGraphForces(forceSimulation<SimNode, SimEdge>(simNodes), {
           edges: simEdges,
           width,
           height,
-        }).alpha(startAlpha(simNodes, msg.keptSettled))
+        }).alpha(alpha)
 
         simulation.on('tick', () => {
           // Throttle tick emission to ~one per animation-frame interval.
@@ -193,7 +197,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         })
 
         reducedMotion = msg.reducedMotion
-        if (reducedMotion) settle(simulation)
+        settle(simulation)
 
         break
       }
@@ -214,6 +218,8 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         lastTickEmit = Number.NEGATIVE_INFINITY
 
         simNodes = msg.nodes.map((n) => toSimNode(n))
+        // Read first, as on `start`. No positions: none had reached the view yet.
+        const alpha = startAlpha(simNodes, false)
 
         // Re-bind the node set. d3 assigns each node a fresh `.index` here and
         // reuses carried x/y/vx/vy from the plain objects above.
@@ -231,9 +237,9 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
           linkForce.links(simEdges)
         }
 
-        // Nudge alpha so the existing layout re-settles around the new
-        // topology instead of restarting cold (mirror `resize`).
-        settle(simulation.alpha(0.3))
+        // An existing layout re-settles around the new topology instead of
+        // restarting cold (mirror `resize`).
+        settle(simulation.alpha(alpha))
         break
       }
 

@@ -984,6 +984,15 @@ describe('rename_property_option', () => {
     expect(textOf(X, 'stage')).toBe('review')
   })
 
+  it('refuses a name a list holds', () => {
+    seedStage()
+    properties.get(X)?.set('stage', { key: 'stage', value_list: ['draft', 'archived'] })
+    expect(rejectionOf(() => renameOption('review', 'archived')).message).toBe(
+      "'archived' is already held by 1 block(s) of this space, the Trash included",
+    )
+    expect(optionsOf('stage')).toEqual(['draft', 'review', 'done'])
+  })
+
   it('undo renames back, keeping the order, and redo renames again', () => {
     seedStage()
     const { op_refs } = renameOption('review', 'in_review')

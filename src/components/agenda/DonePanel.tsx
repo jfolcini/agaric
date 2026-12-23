@@ -1,7 +1,7 @@
 /**
  * DonePanel -- shows blocks completed on a given date, grouped by source page.
  *
- * Renders on JournalPage below LinkedReferences. Groups blocks by parent page
+ * Renders on JournalPage below DuePanel. Groups blocks by parent page
  * (titles via `resolveTitles`). Within each group, sorts blocks by ID descending
  * (ULID ≈ most recently created first). Uses cursor-based pagination with
  * a `t('donePanel.loadMore')` button.
@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { collectUniqueParentIds, groupBlocksByPage } from '@/components/agenda/DonePanel.helpers'
+import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
+import { PanelUnread } from '@/components/agenda/PanelUnread'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
@@ -33,6 +35,7 @@ import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
+import { cn } from '@/lib/utils'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
@@ -260,13 +263,16 @@ export function DonePanel({
   // while the read is in flight only to vanish when it comes back empty blinks
   // under the page.
   if (blocks.length === 0) {
-    return null
+    return isFetching ? <PanelUnread /> : null
   }
 
   const virtualItems = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
   return (
-    <section className="done-panel" aria-label={t('donePanel.completedItems')}>
+    <section
+      className={cn('done-panel', COLUMN_FILL_CLASS)}
+      aria-label={t('donePanel.completedItems')}
+    >
       {/* Main header -- collapsible */}
       <CollapsiblePanelHeader
         isCollapsed={collapsed}
@@ -286,7 +292,7 @@ export function DonePanel({
         // here and fires via keydown bubbling from the focused row.
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
         <div
-          className="done-panel-content mt-1"
+          className={cn('done-panel-content mt-1', COLUMN_FILL_CLASS)}
           ref={listRef}
           onKeyDown={(e) => {
             if (navHandleKeyDown(e)) e.preventDefault()
@@ -300,8 +306,9 @@ export function DonePanel({
                       lets the windowing logic skip entire offscreen
                       groups instead of mounting every sub-list. */}
           <ScrollArea
+            className="-mx-3 tasks-beside:min-h-0"
             viewportRef={scrollParentRef}
-            viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)]"
+            viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)] tasks-beside:max-h-none"
           >
             {/* No aria-label here: the enclosing `<section>` is
                         already labelled `donePanel.completedItems`,
@@ -373,9 +380,13 @@ export function DonePanel({
                     }
                     breadcrumbArrow={t('donePanel.breadcrumbArrow')}
                     breadcrumbAsLink={false}
-                    className="done-panel-item hover:bg-muted/50 active:bg-muted/70 ml-2 max-w-[calc(100%-0.5rem)]"
+                    className={cn(
+                      'done-panel-item hover:bg-muted/50 active:bg-muted/70',
+                      OUTLINE_ROW_CLASS,
+                    )}
                     contentClassName="done-panel-item-text"
-                    breadcrumbClassName="done-panel-breadcrumb coarse:text-sm"
+                    // The group's heading names the page; in the column that would cost a line.
+                    breadcrumbClassName="done-panel-breadcrumb coarse:text-sm tasks-beside:hidden"
                     onClick={rowHandlers.onClick}
                     onKeyDown={rowHandlers.onKeyDown}
                     isFocused={focusedIndex === row.flatItemIndex}

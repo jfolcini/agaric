@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"n!: i64\"\n           FROM block_properties bp\n           JOIN blocks b ON b.id = bp.block_id\n           WHERE bp.key = ?1 AND b.space_id = ?2 AND bp.value_text IS NOT NULL\n             AND NOT EXISTS (SELECT 1 FROM blocks t\n                             WHERE t.id = bp.value_text AND t.space_id = ?2)",
+  "describe": {
+    "columns": [
+      {
+        "name": "n!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "413959339909e2071c35dfa0182fd23936b2d276d435a2b77ce97b8d4de386d5"
+}

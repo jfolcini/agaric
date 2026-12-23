@@ -108,10 +108,10 @@ export function takeUnstubbedInvokes(): string[] {
   return unique
 }
 
-/** The Pages view's own page-property reads: its bookmarks and its saved views. */
+/** The Pages view's page-property reads: its bookmarks, its saved views, its New page dialog's templates. */
 function isPagesViewPropertyQuery(args: unknown): boolean {
   const request = (args as { request?: { key?: unknown } } | undefined)?.request
-  return request?.key === 'bookmark' || request?.key === 'saved_view'
+  return ['bookmark', 'saved_view', 'template'].includes(String(request?.key))
 }
 
 /**
@@ -126,9 +126,10 @@ function isPagesViewPropertyQuery(args: unknown): boolean {
  * mock slot, and then falling through to a fallback resolving `undefined`, is
  * exactly what #3217 was.
  *
- * The Pages view reads the space's bookmarks and saved views
- * (`query_by_property` on the `bookmark` and `saved_view` keys); it
- * answers none. A suite that asserts either stubs that query itself.
+ * The Pages view reads the space's bookmarks and saved views, and its New page
+ * dialog the templates (`query_by_property` on the `bookmark`, `saved_view` and
+ * `template` keys); it answers none. A suite that asserts one stubs that query
+ * itself.
  *
  * Everything else still goes to {@link strictInvokeFallback}.
  */
@@ -304,6 +305,57 @@ export async function answerInvokeFromMock(
       ? Promise.resolve().then(() => dispatch(command, args))
       : strictInvokeFallback(command),
   )
+}
+
+/**
+ * Reject the next `times` calls of `commands` (every one by default), as a
+ * failing disk does, and answer everything else as before. Returns the way
+ * back to answering all of them.
+ */
+export function refuseInvoke(
+  mockedInvoke: MockedFunction<typeof invoke>,
+  commands: readonly string[],
+  times = Number.POSITIVE_INFINITY,
+): () => void {
+  const answer = (mockedInvoke.getMockImplementation() ?? strictInvokeFallback) as (
+    command: string,
+    args?: unknown,
+  ) => Promise<unknown>
+  let left = times
+  mockedInvoke.mockImplementation((command: string, args?: unknown) => {
+    if (!commands.includes(command) || left === 0) return answer(command, args)
+    left--
+    return Promise.reject(new Error('disk I/O error'))
+  })
+  return () => {
+    mockedInvoke.mockImplementation(answer)
+  }
+}
+
+/**
+ * Park each call of a command `isHeld` names until its entry in `held` is
+ * called: with no argument it runs then and is answered as before, with an
+ * error it is refused. Everything else is answered as before. `sent` lists
+ * every command in the order it went out.
+ */
+export function holdInvoke(
+  mockedInvoke: MockedFunction<typeof invoke>,
+  isHeld: (command: string) => boolean,
+): { held: Array<(refusal?: Error) => void>; sent: string[] } {
+  const answer = (mockedInvoke.getMockImplementation() ?? strictInvokeFallback) as (
+    command: string,
+    args?: unknown,
+  ) => Promise<unknown>
+  const held: Array<(refusal?: Error) => void> = []
+  const sent: string[] = []
+  mockedInvoke.mockImplementation((command: string, args?: unknown) => {
+    sent.push(command)
+    if (!isHeld(command)) return answer(command, args)
+    return new Promise((resolve, reject) => {
+      held.push((refusal) => (refusal ? reject(refusal) : resolve(answer(command, args))))
+    })
+  })
+  return { held, sent }
 }
 
 /** A `move_block` response: `WithOps<MoveResponse>`, `op_refs` included. */

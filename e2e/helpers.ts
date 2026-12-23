@@ -763,6 +763,11 @@ export async function navigateToView(page: Page, view: string) {
     await navigateToView(page, 'Pages')
     // A phone's Pages header keeps these in its ⋮ menu.
     const more = page.getByTestId('page-browser-more')
+    const button = page
+      .locator('.page-browser-header')
+      .getByRole('button', { name: headerButtonName, exact: true })
+    // Which of the two it is shows only once the header has mounted.
+    await more.or(button).first().waitFor()
     if (await more.isVisible()) {
       await more.click()
       await page
@@ -771,10 +776,7 @@ export async function navigateToView(page: Page, view: string) {
         .click()
       return
     }
-    await page
-      .locator('.page-browser-header')
-      .getByRole('button', { name: headerButtonName, exact: true })
-      .click()
+    await button.click()
     return
   }
   if (view === 'Status') {
@@ -811,10 +813,10 @@ export async function navigateToView(page: Page, view: string) {
 /**
  * The level-1 heading each top-level view shows once it has switched, keyed by
  * its `navigateToView` label (Status is a Settings tab, so its heading is
- * Settings'; the Journal's is the day).
+ * Settings'; the Journal's is the weekday).
  */
 export const VIEW_HEADING = {
-  Journal: /, \d{4}$/,
+  Journal: /^\w+day$/,
   Pages: 'Pages',
   Search: 'Search',
   Tags: 'Tags',
@@ -1970,14 +1972,11 @@ export async function chooseSelectOption(
 ): Promise<void> {
   const trigger = page.getByRole('combobox', { name: combobox })
   await trigger.click()
-  const item = page.getByRole('option', { name: option, exact: true })
-  // An option clicked while the list animates open is not stable, and Playwright's fourth try
-  // scrolls it to the list's top. Radix then mounts its scroll-up button above the options, which
-  // moves them down under the pointer: the pointerup lands on the button and nothing is picked.
-  await item
-    .locator('xpath=ancestor::*[@role="listbox"]')
-    .evaluate((list) => Promise.all(list.getAnimations().map((a) => a.finished)))
-  await item.click()
+  // Enter, not a click. In a list long enough to scroll, Radix mounts and unmounts its scroll
+  // buttons as the list moves, so the options shift between a click's press and its release and
+  // nothing is picked. The open list focuses its current option first, which would take the key.
+  await expect(page.locator('[role="option"]:focus')).toHaveCount(1)
+  await page.getByRole('option', { name: option, exact: true }).press('Enter')
   await expect(trigger).toHaveText(option)
 }
 

@@ -4,9 +4,11 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   attachFile,
+  chooseSelectOption,
   clearConsoleErrors,
   clearInvokeCalls,
   expect,
+  failNext,
   focusBlock,
   getInvokeCalls,
   installIpcRecorder,
@@ -208,8 +210,7 @@ test.describe('HistoryView — filter bar @pages', () => {
     const createBadges = page.locator(`${badges}[data-op-type="create_block"]`)
     await expect(createBadges.first()).toBeVisible()
 
-    await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
-    await page.getByRole('option', { name: 'Edit', exact: true }).click()
+    await chooseSelectOption(page, 'Filter by operation type', 'Edit')
     await expect(createBadges).toHaveCount(0)
     await expect(page.locator(`${badges}:not([data-op-type="edit_block"])`)).toHaveCount(0)
     await expect(
@@ -323,13 +324,7 @@ test('each op type option lists only that type, and All types brings the others 
   await navigateToView(page, 'History')
 
   const badges = '[data-history-item] [data-testid="history-type-badge"]'
-  const pick = async (label: string) => {
-    await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
-    await page
-      .locator('[data-slot="select-content"]')
-      .getByRole('option', { name: label, exact: true })
-      .click()
-  }
+  const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
   for (const [label, opType] of OP_TYPE_OPTIONS) {
     await test.step(label, async () => {
       await pick(label)
@@ -414,4 +409,51 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     await expect(page.getByText('Compacted 0 operations')).toBeVisible()
     await expect(totalOps).toHaveText(totalBefore ?? '')
   })
+
+  test('a failed status load shows in the card, and Retry brings the stats', async ({ page }) => {
+    await failNext(page, 'get_compaction_status', 'database is locked')
+    await navigateToView(page, 'History')
+    await page.getByRole('button', { name: 'Remove old history' }).click()
+
+    const error = page.getByTestId('compaction-load-error')
+    await expect(error).toContainText('Failed to load compaction status')
+    await error.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByTestId('compaction-total-ops')).toHaveText(/^[1-9]\d*$/)
+    await expect(error).toHaveCount(0)
+  })
+})
+
+test('a deletion names what was deleted, and says so once that is gone for good @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Trip ideas',
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const { id: blockId } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'pack the tent',
+    parentId: SEED_IDS.PAGE_GETTING_STARTED,
+    index: null,
+    scope,
+  })
+  await ipc(page, 'delete_block', { blockId: pageId })
+  await ipc(page, 'delete_block', { blockId })
+
+  const deletions = page
+    .locator('[data-history-item]')
+    .filter({ has: page.locator('[data-op-type="delete_block"]') })
+  await navigateToView(page, 'History')
+  await expect(deletions.nth(0)).toContainText('pack the tent')
+  await expect(deletions.nth(1)).toContainText('Trip ideas')
+  await expect(page.getByText('(deleted for good)')).toHaveCount(0)
+
+  await ipc(page, 'purge_block', { blockId: pageId })
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'History')
+  await expect(deletions.nth(0)).toContainText('pack the tent')
+  await expect(deletions.nth(1)).toContainText('(deleted for good)')
 })

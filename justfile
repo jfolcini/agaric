@@ -109,7 +109,7 @@ falsify file old new *CMD:
 e2e-coverage-map: _require-npm
     bash scripts/e2e-coverage-map.sh
 
-# Shoot every view and state on a phone and a desktop, in light and dark where dark can differ, into ui-review-out/report/index.html; `--base origin/main` shoots that ref too and shows what changed (e2e/AGENTS.md § UI review tour).
+# Shoot every view, state and component, on a phone and a desktop, in light and dark, and in the other themes, sizes and languages where they can differ, into ui-review-out/report/index.html; `--base origin/main` shoots that ref too and shows what changed (e2e/AGENTS.md § UI review tour).
 [group('test')]
 [positional-arguments]
 ui-review *ARGS: _require-npm
@@ -198,10 +198,10 @@ verify:
 push *ARGS:
     bash scripts/push.sh {{ARGS}}
 
-# Can PR <pr> merge now? One line per check (required checks and review on the head sha, mergeable state, files moved on main, main's last completed CI run); exits non-zero on any failure. Uses `gh api` only.
+# Can PR <pr> merge now? One line per check (required checks and review on the head sha, mergeable state, files moved on main, main's last completed CI run); exits non-zero on any failure. `--tested-with <main sha>`: the main commit whose merge with the PR you tested. Uses `gh api` only.
 [group('verify')]
-merge-ready pr:
-    bash scripts/merge-ready.sh {{pr}}
+merge-ready pr *ARGS:
+    bash scripts/merge-ready.sh {{pr}} {{ARGS}}
 
 # --- Codegen ---------------------------------------------------------------
 

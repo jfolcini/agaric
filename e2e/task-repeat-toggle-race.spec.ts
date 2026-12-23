@@ -43,13 +43,13 @@ test('a task ticked while a repeating task completes keeps its state @editor @jo
     .filter({ hasText: REPEATING })
   await expect(repeatingRows).toHaveCount(2)
   await expect(blockRow(page, repeating).getByTestId('task-checkbox-done')).toHaveCount(1)
-  await expect(blockRow(page, other).getByTestId('task-checkbox-doing')).toHaveCount(1)
+  await expect(blockRow(page, other).getByTestId('task-checkbox-done')).toHaveCount(1)
 
   await reopenPage(page, 'Projects')
   await expect(blockRow(page, repeating).getByTestId('task-checkbox-done')).toHaveCount(1)
-  await expect(blockRow(page, other).getByTestId('task-checkbox-doing')).toHaveCount(1)
+  await expect(blockRow(page, other).getByTestId('task-checkbox-done')).toHaveCount(1)
   const stateOf = async (blockId: string) =>
     (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state
   expect(await stateOf(repeating)).toBe('DONE')
-  expect(await stateOf(other)).toBe('DOING')
+  expect(await stateOf(other)).toBe('DONE')
 })

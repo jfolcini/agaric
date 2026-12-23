@@ -38,8 +38,10 @@ import {
   getConsoleErrors,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   navigateToView,
   openPage,
+  settleBackend,
   showJournalPages,
   switchToSpace,
   test,
@@ -271,12 +273,7 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     await switchToSpace(page, 'Work')
 
     const today = await page.evaluate(() =>
-      new Date().toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
+      new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     )
     await expect(page.locator('[data-testid="date-display"]')).toHaveText(today)
     await expect(page.locator('[data-testid="block-tree"]').first()).toBeVisible()
@@ -310,35 +307,85 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
 
     // Rows render alphabetically (list_spaces sorts by name):
     // Personal (0), Work (1).
-    const workRow = panel.locator('[data-slot="space-manage-row"]').nth(1)
+    const rows = panel.locator('[data-slot="space-manage-row"]')
+    const names = () =>
+      rows
+        .getByRole('textbox', { name: 'Rename space' })
+        .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))
+
+    // Recolouring the active space reaches its dot and the stripe with no
+    // other change to carry it.
+    const personalRow = rows.first()
+    await personalRow.getByRole('button', { name: 'Use rose accent', exact: true }).click()
+    await expect(page.getByTestId('space-top-stripe')).toHaveAttribute('style', /accent-rose/)
+    await expect(page.getByTestId('space-switcher-accent-dot')).toHaveAttribute(
+      'style',
+      /accent-rose/,
+    )
+
+    // Escape leaves a rename without saving it: the re-read below still
+    // finds Personal.
+    const personalName = personalRow.getByRole('textbox', { name: 'Rename space' })
+    await personalName.fill('Never saved')
+    await personalName.press('Escape')
+    await expect(personalName).toHaveValue('Personal')
+
+    const workRow = rows.nth(1)
     const nameInput = workRow.getByRole('textbox', { name: 'Rename space' })
     await expect(nameInput).toHaveValue('Work')
-
-    // Recolour to rose FIRST — `SpaceAccentPicker` writes the property
-    // straight to the mock (`setProperty`) but, unlike rename/delete/
-    // create, never calls `onRefresh()` (see its file-header comment:
-    // "nothing flows back up … refreshAvailableSpaces picks it up via
-    // the next list_spaces call"). Renaming right after DOES call
-    // `onRefresh()`, so doing the rename SECOND is what actually
-    // refreshes the space store with both the new name AND the new
-    // accent in one shot — reordering these two steps would leave the
-    // switcher/stripe assertions below reading the stale accent.
-    const roseSwatch = workRow.getByRole('button', { name: 'Use rose accent', exact: true })
-    await roseSwatch.click()
-    await expect(roseSwatch).toHaveAttribute('aria-pressed', 'true')
-
     await nameInput.fill('Work Renamed')
     await nameInput.press('Enter')
     await expect(nameInput).toHaveValue('Work Renamed')
+    const violetSwatch = workRow.getByRole('button', { name: 'Use violet accent', exact: true })
+    await violetSwatch.click()
+    await expect(violetSwatch).toHaveAttribute('aria-pressed', 'true')
+
+    await navigateToView(page, 'Journal')
+    await openSpacesSettings(page)
+    await expect.poll(names).toEqual(['Personal', 'Work Renamed'])
 
     await switchToSpace(page, 'Work Renamed')
 
     // Switcher's accent dot and the top stripe both carry the new token.
     await expect(page.getByTestId('space-switcher-accent-dot')).toHaveAttribute(
       'style',
-      /accent-rose/,
+      /accent-violet/,
     )
-    await expect(page.getByTestId('space-top-stripe')).toHaveAttribute('style', /accent-rose/)
+    await expect(page.getByTestId('space-top-stripe')).toHaveAttribute('style', /accent-violet/)
+  })
+
+  test('deleting a space whose pages are all in the Trash says how many items that strands', async ({
+    page,
+  }) => {
+    // Work is seeded empty: one page, trashed, leaves it with no live page.
+    const doomed = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Doomed',
+      spaceId: SEED_IDS.SPACE_WORK,
+    })
+    await ipc(page, 'delete_block', { blockId: doomed })
+    await settleBackend(page)
+
+    const panel = await openSpacesSettings(page)
+    const rows = panel.locator('[data-slot="space-manage-row"]')
+    const workRow = rows.nth(1)
+    await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
+
+    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    const dialog = activeAlertDialog(page)
+    await expect(dialog).toContainText(
+      '1 item in this space’s Trash can no longer be restored. This cannot be undone.',
+    )
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(rows).toHaveCount(1)
+
+    await navigateToView(page, 'Journal')
+    const reopened = await openSpacesSettings(page)
+    await expect(
+      reopened.locator('[data-slot="space-manage-row"]').getByRole('textbox', {
+        name: 'Rename space',
+      }),
+    ).toHaveValue('Personal')
   })
 
   test('delete is blocked for a space holding pages and for the sole space, and deletes an empty one', async ({

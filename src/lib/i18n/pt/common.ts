@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Iniciando o Agaric…',
   'boot.failedToStart': 'Não foi possível iniciar',
+  'boot.preparingNotes':
+    'Preparando as suas notas… Depois de uma atualização, isso pode levar alguns minutos. Mantenha o Agaric aberto.',
   'boot.recoveredDrafts_one': '{{count}} rascunho não salvo recuperado',
   'boot.recoveredDrafts_other': '{{count}} rascunhos não salvos recuperados',
   'boot.showDetailsButton': 'Mostrar detalhes',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     '{{count}} alteração de outro dispositivo não pôde ser aplicada. Ela foi mantida, não perdida.',
   'boot.syncQuarantinedBody_other':
     '{{count}} alterações de outro dispositivo não puderam ser aplicadas. Elas foram mantidas, não perdidas.',
+  'boot.restoreGivenUp':
+    'O instantâneo não foi restaurado, e as suas notas estão como estavam. O que impediu: {{reason}}. O instantâneo: {{snapshot}}',
   'boot.spacesLoadFailed':
     'Não foi possível carregar seus espaços. Verifique sua conexão e tente novamente.',
   'sidebar.pages': 'Páginas',
@@ -83,6 +87,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Excluir o espaço '{{name}}'?",
   'space.deleteConfirmDescription':
     'Este espaço já precisa estar vazio. Isso não pode ser desfeito.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} item na Lixeira deste espaço não poderá mais ser restaurado. Isso não pode ser desfeito.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} itens na Lixeira deste espaço não poderão mais ser restaurados. Isso não pode ser desfeito.',
   'space.deleteFailed': 'Não foi possível excluir o espaço',
   'space.renameFailed': 'Não foi possível renomear o espaço',
   'space.accentFailed': 'Não foi possível atualizar a cor de destaque',
@@ -156,6 +164,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Diminuir recuo',
   'contextMenu.moveUp': 'Mover para cima',
   'contextMenu.moveDown': 'Mover para baixo',
+  'contextMenu.moveToPage': 'Mover para uma página…',
   'contextMenu.merge': 'Mesclar com o anterior',
   'contextMenu.moveArrange': 'Mover e organizar',
   'contextMenu.collapse': 'Recolher',
@@ -585,6 +594,14 @@ export const common: Record<string, string> = {
     'O banco de dados das suas notas e o mecanismo de sincronização têm versões diferentes destas linhas. Uma reconstrução não corrige isso, e sincronizar pode espalhar qualquer uma das versões.',
   'integrity.groupEngineAction':
     'Copie o relatório e registre um bug antes de sincronizar novamente.',
+  'integrity.summaryRecords_one':
+    '{{count}} registro dos seus arquivos anexos ou espaços não corresponde às suas notas (uma reconstrução não corrige isso).',
+  'integrity.summaryRecords_other':
+    '{{count}} registros dos seus arquivos anexos ou espaços não correspondem às suas notas (uma reconstrução não corrige isso).',
+  'integrity.groupRecordsTitle': 'Registros que uma reconstrução não reescreve',
+  'integrity.groupRecordsDetail':
+    'O aplicativo grava seu registro de arquivos anexos e sua lista de espaços enquanto você trabalha, em vez de construí-los a partir das suas notas, e estas linhas não correspondem mais às suas notas. Reconstruir os caches não as reescreve.',
+  'integrity.groupRecordsAction': 'Copie o relatório e registre um bug.',
   'integrity.summaryIds_one':
     '{{count}} bloco tem um ID em formato não padrão (as ações em massa da lixeira o ignoram).',
   'integrity.summaryIds_other':

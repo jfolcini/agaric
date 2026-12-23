@@ -35,6 +35,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'dedent',
   'moveUp',
   'moveDown',
+  'moveToPage',
   'duplicate',
   'merge',
   'collapse',
@@ -76,7 +77,7 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, and `onBatchCyclePriority`.
+   * `onBatchMove`, `onMoveToPage`, and `onBatchCyclePriority`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined

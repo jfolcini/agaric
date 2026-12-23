@@ -17,6 +17,21 @@ export const settings: Record<string, string> = {
   'settings.autostart.label': 'Launch on login',
   'settings.autostart.toggleFailed': "Couldn't update launch-on-login setting",
 
+  // Translators: Settings › General: the switch that keeps Agaric running after its window is
+  // closed (label, description, and the toast when the tray icon could not be made or removed;
+  // the toast quotes the label).
+  'settings.keepRunning.label': 'Keep running when I close the window',
+  'settings.keepRunning.description':
+    'Reminders, quick capture and sync go on, with an icon in the system tray. If you see no icon, start Agaric again to bring the window back.',
+  'settings.keepRunning.failed':
+    'Could not update the tray icon, so "Keep running when I close the window" was set back.',
+  // Translators: The tray icon's menu (with "Quick capture" and "Today" between the two), then the
+  // system notification shown the first time the window is hidden: its title and its text.
+  'tray.open': 'Open Agaric',
+  'tray.quit': 'Quit',
+  'tray.hiddenTitle': 'Agaric keeps running',
+  'tray.hiddenBody': 'Quit it from the icon in the tray.',
+
   // Translators: Settings › About: the "Debug mode" switch row and its description.
   'settings.debugMode.label': 'Debug mode',
   'settings.debugMode.description':
@@ -229,6 +244,10 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Remind me about due tasks',
   'notifications.enableDescription':
     'Each open task is announced once on its due date, at the reminder time below, while Agaric is running or minimized. Reminders are per device.',
+  // Translators: One line under that switch, while it is on and closing the window quits Agaric,
+  // with a link that turns on "Keep running when I close the window".
+  'notifications.stopOnClose': 'Reminders stop when you close Agaric.',
+  'notifications.keepRunning': 'Keep running',
   'notifications.reminderTimeLabel': 'Reminder time',
   'notifications.reminderTimeDescription':
     'Local time at which a task due today is announced. Opening Agaric later in the day still announces it once.',

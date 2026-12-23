@@ -4,7 +4,7 @@
  * tagged with it are offered as empty rows, and "Set on tagged blocks".
  *
  * The keys are picked from the space's own definitions (built-ins and the
- * app's keys are not offered). Each add or remove is one ordinary
+ * app's keys are not offered) or created there. Each add or remove is one ordinary
  * `set_property` of the list (removing the last key deletes the property),
  * with an Undo in its toast.
  */
@@ -108,7 +108,11 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
         ))}
         <AddPropertyPopover
           definitions={offered}
-          onAdd={(def) => write([...keys, def.key], t('tagProperties.keyAdded', { key: def.key }))}
+          onAdd={async (def) => {
+            // Creating a key the space declares answers its definition.
+            if (keys.includes(def.key)) return
+            await write([...keys, def.key], t('tagProperties.keyAdded', { key: def.key }))
+          }}
         />
       </div>
       {keys.length > 0 && <SetOnTaggedBlocks tagId={tagId} keys={keys} definitions={definitions} />}

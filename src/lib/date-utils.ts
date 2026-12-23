@@ -2,7 +2,14 @@
  * Shared date utility helpers for the journal views.
  */
 
-import { addMonths, eachDayOfInterval, endOfWeek, format, startOfWeek } from 'date-fns'
+import {
+  addMonths,
+  differenceInCalendarDays,
+  eachDayOfInterval,
+  endOfWeek,
+  format,
+  startOfWeek,
+} from 'date-fns'
 
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
@@ -33,11 +40,22 @@ export function formatDate(d: Date): string {
 }
 
 /**
- * One formatter per locale for `formatDateDisplay`: `toLocaleDateString`
- * builds a new `Intl.DateTimeFormat` on every call, and the journal's first
- * render formats the day several times.
+ * One formatter per locale and shape: a new `Intl.DateTimeFormat` costs more
+ * than a format, and the journal's first render formats the day several times.
  */
-const dateDisplayFormatters = new Map<string, Intl.DateTimeFormat>()
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** An `Intl` date formatter in the app's language. */
+export function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const locale = getAppLocaleTag()
+  const key = `${locale} ${JSON.stringify(options)}`
+  let formatter = dateFormatters.get(key)
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    dateFormatters.set(key, formatter)
+  }
+  return formatter
+}
 
 /** Format a Date as a readable string (e.g., "Mon, Jan 15 2025").
  *
@@ -48,18 +66,24 @@ const dateDisplayFormatters = new Map<string, Intl.DateTimeFormat>()
  * (e.g. test fixtures).
  */
 export function formatDateDisplay(d: Date): string {
-  const locale = getAppLocaleTag()
-  let formatter = dateDisplayFormatters.get(locale)
-  if (formatter === undefined) {
-    formatter = new Intl.DateTimeFormat(locale, {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
-    dateDisplayFormatters.set(locale, formatter)
-  }
-  return formatter.format(d)
+  return dateFormatter({
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(d)
+}
+
+/** Some languages write weekdays, months and "today" in lower case; a title or a label opens with a capital. */
+export function capitalized(text: string): string {
+  return text.charAt(0).toLocaleUpperCase(getAppLocaleTag()) + text.slice(1)
+}
+
+/** A day `offset` days from today, in words: "Today", "Yesterday", "In 5 days". */
+export function formatRelativeDay(offset: number): string {
+  return capitalized(
+    new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' }).format(offset, 'day'),
+  )
 }
 
 /**
@@ -168,6 +192,19 @@ export function formatCompactDate(dateStr: string): string {
   const now = new Date()
   if (y === now.getFullYear()) return `${month} ${day}`
   return `${month} ${day}, ${y}`
+}
+
+/**
+ * A YYYY-MM-DD date in the word a reader near it would use, seen from `today`:
+ * "Yesterday", "Today", "Tomorrow", then the weekday for the next five days,
+ * then the compact date.
+ */
+export function formatNearDay(dateStr: string, today: string): string {
+  const date = new Date(`${dateStr}T00:00`)
+  const offset = differenceInCalendarDays(date, new Date(`${today}T00:00`))
+  if (offset < -1 || offset > 6) return formatCompactDate(dateStr)
+  if (offset > 1) return capitalized(dateFormatter({ weekday: 'long' }).format(date))
+  return formatRelativeDay(offset)
 }
 
 /** Compute a { start, end } date range for common filter presets. Returns null for 'overdue'. */
