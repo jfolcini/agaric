@@ -12,7 +12,8 @@ use agaric_core::text_utils::strip_yaml_quotes;
 /// the call site): the very top of the file, or immediately after a single
 /// leading `# Heading` line (Agaric's older export shape). In the latter case
 /// the heading line is left in the returned body. An unterminated fence is
-/// treated as plain content (returns the input unchanged, no properties).
+/// treated as plain content (returns the input unchanged, no properties), and
+/// so is a fence at the top whose text names no key.
 pub(super) fn strip_frontmatter<'a>(
     normalized: &'a str,
     frontmatter: &mut Vec<(String, String)>,
@@ -35,12 +36,20 @@ pub(super) fn strip_frontmatter<'a>(
 
     // Case 1: fence at the very top of the file.
     if normalized.starts_with("---") {
-        if let Some(after_fence) = parse_fence(normalized, frontmatter, list_items, warnings)
-            .and_then(|consumed| normalized.get(consumed..))
-        {
-            return Cow::Owned(after_fence.to_string());
+        let Some((yaml, consumed)) = front_matter_fence(normalized) else {
+            return Cow::Borrowed(normalized);
+        };
+        let mut scratch_list_items = std::collections::HashMap::new();
+        let mut scratch_warn = Vec::new();
+        let scan = scan_frontmatter(yaml, &mut scratch_list_items, &mut scratch_warn, true);
+        // Two rules around text that names no key: the page's own text.
+        if !scan.named_a_key && scan.unread.is_some() {
+            return Cow::Borrowed(normalized);
         }
-        return Cow::Borrowed(normalized);
+        frontmatter.extend(scan.pairs);
+        list_items.extend(scratch_list_items);
+        warnings.extend(scratch_warn);
+        return Cow::Owned(normalized.get(consumed..).unwrap_or("").to_string());
     }
 
     // Case 2: a single leading `# Heading` line, then (optionally blank
@@ -300,6 +309,8 @@ pub(super) struct FrontmatterScan<'a> {
     /// The first line no page property is read from, and why: an import
     /// skips it, and a source buffer's save refuses it.
     pub(super) unread: Option<(usize, String)>,
+    /// Whether a line named a property key, read or not.
+    pub(super) named_a_key: bool,
     /// A file's front matter, which reads the [`FILE_KEYS`].
     file: bool,
 }
@@ -322,6 +333,7 @@ impl<'a> FrontmatterScan<'a> {
             line: 0,
             key_lines: std::collections::HashMap::new(),
             unread: None,
+            named_a_key: false,
             file,
         }
     }
@@ -420,6 +432,7 @@ impl<'a> FrontmatterScan<'a> {
             self.note_unread(format!("`{line}` is not a `key: value` line"));
             return;
         }
+        self.named_a_key = true;
         if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
             // Exporter-managed key — silently filtered (it is never meant
             // to round-trip as a user property).

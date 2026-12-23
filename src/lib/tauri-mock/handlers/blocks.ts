@@ -104,7 +104,8 @@ const PURGE_DEPTH_SATURATION = 99
  * `purge_block_sql_cascade`) and FK `ON DELETE CASCADE`s
  * (`purge_subtree_tables` + migrations 0034/0061):
  *   - `blocks`
- *   - `block_properties` (block_id side; the value_ref side is not modeled)
+ *   - `block_properties`: a purged block's rows, and a surviving block's
+ *     `value_ref` row naming a purged one
  *   - `block_tags`: `block_id IN cohort OR tag_id IN cohort` — a purged block
  *     USED AS a tag on a surviving block leaves a dangling ref that FK-cascades.
  *   - `block_tag_refs`: `source_id IN cohort OR tag_id IN cohort` — both FK
@@ -200,6 +201,11 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   // dangling association/reference the backend FK-cascades. Sweep every set.
   for (const tagSet of blockTags.values()) {
     for (const id of ids) tagSet.delete(id)
+  }
+  for (const rows of properties.values()) {
+    for (const [key, row] of rows) {
+      if (ids.has(row['value_ref'] as string)) rows.delete(key)
+    }
   }
   for (const refSet of blockTagRefs.values()) {
     for (const id of ids) refSet.delete(id)

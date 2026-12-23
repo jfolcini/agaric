@@ -237,9 +237,8 @@ function writeCompletedAtTransition(
 
 /**
  * Route a reserved-key `set_property` onto the block's dedicated column (NOT
- * `block_properties`) and append the op. `from_value: null` keeps the op's
- * revert a no-op against the properties map — the column value is reverted via
- * the dedicated `set_<key>` op, never re-materialized into block_properties.
+ * `block_properties`) and append the op, with the `prior` an undo gives the
+ * column back.
  * Returns the `WithOps<BlockRow>` response (or null when the block is absent).
  */
 function setReservedColumnProperty(
@@ -256,8 +255,13 @@ function setReservedColumnProperty(
   // `done`) fails instead of landing raw on the column.
   assertValidReservedPropertyValue(key, channel, channelValue)
   const b = blocks.get(blockId)
+  const prior = (b?.[key] as string | null | undefined) ?? null
   if (b) b[key] = channelValue
-  const op = pushOp('set_property', { block_id: blockId, key, from_value: null })
+  const op = pushOp('set_property', {
+    block_id: blockId,
+    key,
+    prior: valueFieldsOf({ [channel]: prior }),
+  })
   return b ? { ...b, op_refs: [{ device_id: op.device_id, seq: op.seq }] } : null
 }
 

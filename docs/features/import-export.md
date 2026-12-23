@@ -185,7 +185,7 @@ The folder must be empty or one this device's mirror created (hidden files such 
 **What it writes.**
 Every page of every mirrored space is a `.md` file, one folder per space with namespaces as subfolders, kept up to date as pages change.
 A file holds the page's front matter, then its blocks as *Edit as Markdown* writes them, with block ids only where something refers to the block.
-A file keeps its own formatting (`*` bullets, indents, key order) until a block is edited in Agaric, which rewrites only that block's lines.
+A file keeps its own formatting (`*` bullets, indents, key order, CRLF line ends) until a block is edited in Agaric, which rewrites only that block's lines.
 *Spaces mirrored* lists every space with a switch, all on by default; turning one off removes the files Agaric wrote unchanged and leaves the rest.
 *Copy attachments into the folder* (off by default) copies each linked file into `assets/<id>/<name>`, as the export does, so the folder reads on its own in another editor; a copy you change there is never overwritten.
 
@@ -252,4 +252,5 @@ If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agari
   After they sync, one device renames its newer pages `Title (2)` ([sync.md](sync.md#how-sync-runs)).
   Import on one device, then sync.
 - **Front-matter lines Agaric cannot read are skipped, with a warning;** the page and the rest of its front matter still import.
+  Text between two `---` lines at the top of a file that names no key is not front matter: it imports as the page's text.
 - **Export does not include device-local state** (drafts, recent pages, sidebar width, keyboard customisations).
