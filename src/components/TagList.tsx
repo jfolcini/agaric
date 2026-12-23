@@ -48,7 +48,7 @@ import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
-import { resolveTagBackground, TAG_COLOR_PRESETS, tagColorStyle } from '@/lib/tag-colors'
+import { accentTokenSwatches, resolveTagBackground, tagColorStyle } from '@/lib/tag-colors'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -436,11 +436,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       >
                         <ColorSwatchPicker
                           aria-label={t('tagList.colorPaletteLabel')}
-                          swatches={TAG_COLOR_PRESETS.map((preset) => ({
-                            value: preset.value,
-                            label: t(`tagList.color.${preset.name}`),
-                            color: resolveTagBackground(preset.value),
-                          }))}
+                          swatches={accentTokenSwatches(t)}
                           value={color}
                           onValueChange={(value) => {
                             void setColor(tag.tag_id, value)

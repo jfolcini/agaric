@@ -201,7 +201,7 @@ export function AddFilterPopover({
   //
   // DERIVED during render rather than reconciled in an effect. The effect form
   // (which `QueryControlsBar`'s Relevance-sort reconciliation still uses) needs
-  // a second render to settle, so for one commit the native `<select>` is
+  // a second render to settle, so for one commit the select is
   // pointed at an option that no longer renders AND `buildPredicate` can read
   // the stale operator. Deriving makes the invalid state unrepresentable
   // instead of transient, and drops the `react(set-state-in-effect)` warning

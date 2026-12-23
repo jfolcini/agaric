@@ -1,5 +1,6 @@
 import type React from 'react'
 
+import { Checkbox } from '@/components/ui/checkbox'
 import { i18n } from '@/lib/i18n'
 
 export function ChoiceValuePicker({
@@ -26,18 +27,16 @@ export function ChoiceValuePicker({
             key={choice}
             className="flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs hover:bg-accent active:bg-accent/70 cursor-pointer"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={checked}
               aria-label={choice}
-              onChange={() => {
+              onCheckedChange={() => {
                 if (checked) {
                   onChange(selected.filter((v) => v !== choice))
                 } else {
                   onChange([...selected, choice])
                 }
               }}
-              className="accent-primary"
             />
             {choice}
           </label>

@@ -77,7 +77,6 @@ export const common: Record<string, string> = {
     'Dein aktiver Bereich wurde auf einem anderen Gerät gelöscht. Zum Bereich {{space}} gewechselt.',
   'space.renameLabel': 'Bereich umbenennen',
   'space.accentColorLabel': 'Akzentfarbe',
-  'space.accentSwatchLabel': 'Akzentfarbe {{color}} verwenden',
   'space.deleteSpaceLabel': 'Bereich löschen',
   'space.deleteSpaceTooltipDisabled':
     'Lösche zuerst alle Seiten in diesem Bereich — Bereiche können nur gelöscht werden, wenn sie leer sind.',

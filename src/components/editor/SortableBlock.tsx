@@ -134,7 +134,7 @@ function SwipeAffordances({
           <button
             type="button"
             aria-label={t('block.delete')}
-            className="flex items-center justify-center h-full"
+            className="flex items-center justify-center h-full focus-ring-visible focus-visible:-outline-offset-3"
             onClick={() => {
               onDelete(blockId)
               onReset()

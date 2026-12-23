@@ -9,6 +9,7 @@ import {
   ipc,
   navigateToView,
   openAddFilter,
+  pickOption,
   runAxe,
   seedBulkPages,
   seedFacetPage,
@@ -165,7 +166,7 @@ async function addPropertyFilter(
   const pop = activePopover(page)
   await pop.getByRole('button', { name: /^Has property/ }).click()
   await pop.getByPlaceholder('Property key').fill(key)
-  await pop.getByRole('combobox', { name: 'Comparison' }).selectOption({ label: op })
+  await pickOption(page, pop.getByRole('combobox', { name: 'Comparison' }), op)
   if (value !== undefined) {
     await pop.getByPlaceholder('Value', { exact: true }).fill(value)
   }

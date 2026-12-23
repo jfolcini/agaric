@@ -56,6 +56,27 @@ describe('ColorSwatchPicker', () => {
     expect(screen.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'false')
   })
 
+  it('draws a check in the picked swatch alone', () => {
+    renderPicker('green')
+
+    const checked = screen.getAllByRole('radio').filter((r) => r.querySelector('svg') !== null)
+    expect(checked.map((r) => r.getAttribute('aria-label'))).toEqual(['Green'])
+  })
+
+  it('without onClear offers no "no colour" swatch', () => {
+    render(
+      <ColorSwatchPicker
+        aria-label="Palette"
+        swatches={SWATCHES}
+        value="red"
+        onValueChange={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  })
+
   it('reports the swatch picked', async () => {
     const user = userEvent.setup()
     const { onValueChange } = renderPicker('red')

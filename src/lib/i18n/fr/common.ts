@@ -76,7 +76,6 @@ export const common: Record<string, string> = {
     'Votre espace actif a été supprimé sur un autre appareil. Passage à {{space}}.',
   'space.renameLabel': 'Renommer l’espace',
   'space.accentColorLabel': 'Couleur d’accentuation',
-  'space.accentSwatchLabel': 'Utiliser la couleur d’accentuation {{color}}',
   'space.deleteSpaceLabel': 'Supprimer l’espace',
   'space.deleteSpaceTooltipDisabled':
     'Supprimez d’abord toutes les pages de cet espace — un espace ne peut être supprimé que s’il est vide.',

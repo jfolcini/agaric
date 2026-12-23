@@ -10,17 +10,18 @@ import { useEditorState } from '@tiptap/react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { Button } from '@/components/ui/button'
-import { asHighlightColor, HIGHLIGHT_COLORS, type HighlightColor } from '@/lib/highlight-colors'
-import { cn } from '@/lib/utils'
+import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
+import { asHighlightColor, HIGHLIGHT_COLORS } from '@/lib/highlight-colors'
 
-const SWATCHES: ReadonlyArray<{ color: HighlightColor | null; label: string; fill: string }> = [
-  { color: null, label: 'toolbar.highlightDefault', fill: 'bg-highlight' },
-  ...HIGHLIGHT_COLORS.map(({ id, fill }) => ({
-    color: id,
+/** The value of the theme's own highlight, whose mark carries no colour. */
+const DEFAULT = 'default'
+
+const SWATCHES = [
+  { value: DEFAULT, label: 'toolbar.highlightDefault', color: 'var(--highlight)' },
+  ...HIGHLIGHT_COLORS.map(({ id }) => ({
+    value: id,
     label: `toolbar.highlight.${id}`,
-    fill,
+    color: `var(--highlight-${id})`,
   })),
 ]
 
@@ -33,39 +34,34 @@ export function HighlightColorPicker({
   onPick?: (() => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
-  // `undefined`: the selection is not in a highlight, so no swatch is pressed.
+  // `undefined`: the selection is not in a highlight, so no swatch is picked.
   const current = useEditorState({
     editor,
-    selector: (ctx): HighlightColor | null | undefined =>
+    selector: (ctx): string | undefined =>
       ctx.editor?.isActive('highlight')
-        ? asHighlightColor(ctx.editor.getAttributes('highlight')['color'])
+        ? (asHighlightColor(ctx.editor.getAttributes('highlight')['color']) ?? DEFAULT)
         : undefined,
   })
 
   return (
-    <fieldset
-      aria-label={t('toolbar.highlightColor')}
-      className="flex min-w-0 items-center gap-0.5"
+    <div
       data-testid="highlight-color-picker"
+      // A press leaves the focus, and a phone's keyboard, with the editor.
+      onPointerDown={(e) => e.preventDefault()}
     >
-      {SWATCHES.map(({ color, label, fill }) => {
-        const pressed = current === color
-        return (
-          <Button
-            key={label}
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t(label)}
-            aria-pressed={pressed}
-            {...toolbarPressHandlers(() => {
-              editor.chain().focus().setMark('highlight', { color }).run()
-              onPick?.()
-            })}
-          >
-            <span className={cn('size-3.5 rounded-full border border-border', fill)} />
-          </Button>
-        )
-      })}
-    </fieldset>
+      <ColorSwatchPicker
+        aria-label={t('toolbar.highlightColor')}
+        swatches={SWATCHES.map(({ value, label, color }) => ({ value, label: t(label), color }))}
+        value={current}
+        onValueChange={(value) => {
+          editor
+            .chain()
+            .focus()
+            .setMark('highlight', { color: asHighlightColor(value) })
+            .run()
+          onPick?.()
+        }}
+      />
+    </div>
   )
 }

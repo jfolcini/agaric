@@ -9,9 +9,9 @@
  * write every one of them.
  *
  * The picked swatch carries a `border-foreground` ring around a gap of the
- * popover's colour, inside the swatch's own box. A check mark would need a
- * colour that reads on every swatch in every theme, and the accents span
- * light amber to dark slate.
+ * popover's colour, inside the swatch's own box, and a check, so the pick does
+ * not rest on telling colours apart. The check is white with a dark edge: the
+ * swatches span light amber to dark slate.
  *
  * The custom colour is react-colorful's `HexColorPicker` (restyled in
  * `index.css`) and a hex field, offered only with `onCustomColor`: a canvas
@@ -20,7 +20,7 @@
  * blur once edited.
  */
 
-import { Ban } from 'lucide-react'
+import { Ban, Check } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import type * as React from 'react'
 import { useId, useState } from 'react'
@@ -69,26 +69,30 @@ interface CustomColorProps {
   hexError: string
 }
 
-/** The custom colour's props, all or none. */
-type CustomColorChoice = CustomColorProps | { [K in keyof CustomColorProps]?: undefined }
-
-export type ColorSwatchPickerProps = CustomColorChoice & {
-  swatches: readonly ColorSwatch[]
-  /**
-   * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
-   * matches no swatch and is not unset, such as several cards' different colours.
-   */
-  value: string | undefined
-  /** A swatch was picked. Not called for the swatch already picked. */
-  onValueChange: (value: string) => void
+interface ClearProps {
   /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
   onClear: () => void
   clearLabel: string
-  /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
-  tooltips?: boolean
-  'aria-label': string
-  className?: string
 }
+
+/** A part's props, all or none. */
+type AllOrNone<T> = T | { [K in keyof T]?: undefined }
+
+export type ColorSwatchPickerProps = AllOrNone<CustomColorProps> &
+  AllOrNone<ClearProps> & {
+    swatches: readonly ColorSwatch[]
+    /**
+     * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
+     * matches no swatch and is not unset, such as several cards' different colours.
+     */
+    value: string | undefined
+    /** A swatch was picked. Not called for the swatch already picked. */
+    onValueChange: (value: string) => void
+    /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
+    tooltips?: boolean
+    'aria-label': string
+    className?: string
+  }
 
 function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
   const {
@@ -125,9 +129,16 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
               >
                 <span
                   aria-hidden
-                  className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
+                  className="flex size-full items-center justify-center rounded-full ring-1 ring-foreground/10 ring-inset"
                   style={{ backgroundColor: swatch.color }}
-                />
+                >
+                  {swatch.value === value && (
+                    <Check
+                      strokeWidth={3}
+                      className="size-3 text-white drop-shadow-(--shadow-accent-stroke)"
+                    />
+                  )}
+                </span>
               </ToggleGroupPrimitive.Item>
             )
             if (!tooltips) return item
@@ -139,19 +150,23 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
             )
           })}
         </ToggleGroupPrimitive.Root>
-        <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
-        <button
-          type="button"
-          aria-label={clearLabel}
-          disabled={value === undefined}
-          onClick={onClear}
-          className={cn(
-            SWATCH_CLASSES,
-            'text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
-          )}
-        >
-          <Ban aria-hidden className="size-4" />
-        </button>
+        {onClear !== undefined && (
+          <>
+            <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
+            <button
+              type="button"
+              aria-label={clearLabel}
+              disabled={value === undefined}
+              onClick={onClear}
+              className={cn(
+                SWATCH_CLASSES,
+                'text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
+              )}
+            >
+              <Ban aria-hidden className="size-4" />
+            </button>
+          </>
+        )}
       </div>
       {props.onCustomColor !== undefined && (
         <CustomDisclosure

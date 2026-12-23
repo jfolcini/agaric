@@ -297,8 +297,9 @@ describe('QueryResultTable', () => {
       />,
     )
 
-    const link = screen.getByText('Navigate me')
-    await user.click(link.closest('button') as HTMLElement)
+    const link = screen.getByText('Navigate me').closest('button') as HTMLElement
+    expect(link).toHaveClass('focus-ring-visible')
+    await user.click(link)
 
     expect(onNavigate).toHaveBeenCalledWith('P1')
   })

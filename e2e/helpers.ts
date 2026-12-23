@@ -588,6 +588,14 @@ export function activePopover(page: Page): Locator {
   return page.locator('[data-slot="popover-content"]').last()
 }
 
+/** Pick `option` in the Radix Select whose trigger is `select`, and wait for its list to close. */
+export async function pickOption(page: Page, select: Locator, option: string): Promise<void> {
+  await select.click()
+  const list = page.locator('[data-slot="select-content"]')
+  await list.getByRole('option', { name: option, exact: true }).click()
+  await expect(list).toHaveCount(0)
+}
+
 /**
  * Open the Pages-view "Add filter" popover (a bottom sheet on a phone)
  * and return its content locator, guaranteeing it is visible before the caller

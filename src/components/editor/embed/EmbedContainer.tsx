@@ -197,7 +197,7 @@ function EmbedStub({
         {onNavigate && (
           <button
             type="button"
-            className="embed-open-source underline underline-offset-2"
+            className="embed-open-source rounded-sm underline underline-offset-2 focus-ring-visible"
             onClick={() => onNavigate(targetId)}
           >
             {t('embed.openSource')}
@@ -355,7 +355,7 @@ function RestoreFromTrashButton(): React.ReactElement {
   return (
     <button
       type="button"
-      className="embed-header-action inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs hover:bg-accent"
+      className="embed-header-action inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs hover:bg-accent focus-ring-visible"
       tabIndex={-1}
       onClick={() => setView('trash')}
     >
@@ -615,7 +615,7 @@ function EmbedBody({
       {hiddenCount > 0 && (
         <button
           type="button"
-          className="embed-mount-boundary m-1 w-[calc(100%-0.5rem)] rounded-lg border border-dashed border-border bg-transparent p-1.5 text-xs text-muted-foreground hover:bg-accent"
+          className="embed-mount-boundary m-1 w-[calc(100%-0.5rem)] rounded-lg border border-dashed border-border bg-transparent p-1.5 text-xs text-muted-foreground hover:bg-accent focus-ring-visible"
           onClick={onOpenSource}
         >
           {t('embed.showAllInSource', { count: hiddenCount })}
@@ -764,7 +764,7 @@ function EmbedShell({
         {onToggleCollapse && (
           <button
             type="button"
-            className="embed-collapse-toggle shrink-0 rounded-sm p-0.5 hover:bg-accent"
+            className="embed-collapse-toggle shrink-0 rounded-sm p-0.5 hover:bg-accent focus-ring-visible"
             tabIndex={-1}
             aria-expanded={!collapsed}
             aria-label={collapsed ? t('embed.expand') : t('embed.collapse')}
@@ -814,7 +814,7 @@ function EmbedShell({
         {onOpenSource && (
           <button
             type="button"
-            className="embed-open-source shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent"
+            className="embed-open-source shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent focus-ring-visible"
             tabIndex={-1}
             onClick={onOpenSource}
           >
