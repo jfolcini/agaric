@@ -1,4 +1,4 @@
-# Session 5089 — The Agenda by date, and lists that scroll with the page
+# Session 5094 — The Agenda by date, and lists that scroll with the page
 
 #7603, its third part. The Agenda opens grouped by date and sorted by priority. The *Tasks* and *Completed* panels and the desktop's Agenda scroll with the page: a box inside it trapped the wheel and hid half the list. A finished task is struck through and muted in all three, and a row under its page's heading does not name the page again.
 
