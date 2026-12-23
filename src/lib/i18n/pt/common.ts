@@ -292,6 +292,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Para mover uma aba, pressione a barra de espaço para pegá-la, use as teclas de seta para a esquerda e para a direita para movê-la e pressione a barra de espaço novamente para soltá-la. Pressione Esc para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
+  'launcherShortcut.newNote': 'Nova nota',
   'gestures.coachmark.title': 'Gestos de toque',
   'gestures.coachmark.description':
     'O Agaric tem alguns gestos de toque ocultos. Aqui estão os essenciais.',

@@ -1,11 +1,16 @@
 /**
- * Native -> web hand-over of text another Android app shared into Agaric.
+ * Native <-> web hand-over of what another Android app, or a shortcut behind
+ * Agaric's icon, asked the app to open.
  *
- * `MainActivity` keeps the text of a `text/plain` `ACTION_SEND` intent and
- * exposes it through `AgaricShareBridge`, an object bound to the webview with
- * `addJavascriptInterface` as `AgaricThemeBridge` is. The web layer pulls it:
- * the activity cannot push it into the document, because an intent that starts
- * the app arrives before the document has loaded.
+ * `MainActivity` keeps the text of a `text/plain` `ACTION_SEND` or
+ * `ACTION_PROCESS_TEXT` intent, or the action of a shortcut's, and exposes them
+ * through `AgaricShareBridge`, an object bound to the webview with
+ * `addJavascriptInterface` as `AgaricThemeBridge` is. The web layer pulls them:
+ * the activity cannot push them into the document, because an intent that
+ * starts the app arrives before the document has loaded.
+ *
+ * The shortcuts' names go the other way: their language is the one chosen in
+ * Agaric, which only the web layer knows.
  */
 
 import { logger } from '@/lib/logger'
@@ -13,6 +18,10 @@ import { logger } from '@/lib/logger'
 export interface AndroidShareBridge {
   /** The shared text, or `null`; reading it clears it on the native side. */
   takePendingText: () => string | null
+  /** The action of the shortcut that opened the app, or `null`; reading it clears it. */
+  takePendingAction: () => string | null
+  setShortcutLabels: (capture: string, today: string, search: string) => void
+  showKeyboard: () => void
 }
 
 declare global {
@@ -22,17 +31,48 @@ declare global {
   }
 }
 
-/**
- * The text another app shared, once: a second call returns `null` until the
- * next share. `null` too off Android, and when the bridge throws.
- */
-export function takePendingSharedText(): string | null {
+/** What `call` returns, or `null` off Android and when the bridge throws. */
+function callBridge<T>(failure: string, call: (bridge: AndroidShareBridge) => T): T | null {
   const bridge = window.AgaricShareBridge
   if (bridge == null) return null
   try {
-    return bridge.takePendingText() || null
+    return call(bridge)
   } catch (err) {
-    logger.warn('share', 'reading the text shared from another app failed', undefined, err)
+    logger.warn('share', failure, undefined, err)
     return null
   }
+}
+
+/**
+ * The text another app shared, once: a second call returns `null` until the
+ * next share.
+ */
+export function takePendingSharedText(): string | null {
+  return (
+    callBridge('reading the text shared from another app failed', (b) => b.takePendingText()) ||
+    null
+  )
+}
+
+/** The action of the shortcut that opened the app, once, as `takePendingSharedText`. */
+export function takePendingShortcut(): string | null {
+  return callBridge('reading the shortcut that started the app failed', (b) =>
+    b.takePendingAction(),
+  )
+}
+
+/** Put the shortcuts behind the app's icon, or rename them. */
+export function setShortcutLabels(capture: string, today: string, search: string): void {
+  callBridge("naming the icon's shortcuts failed", (b) =>
+    b.setShortcutLabels(capture, today, search),
+  )
+}
+
+/**
+ * Open Android's on-screen keyboard for the focused field. Chromium opens it by
+ * itself only once the page has been touched, and *New note* behind the icon
+ * can start the app right into a field.
+ */
+export function showKeyboard(): void {
+  callBridge('opening the keyboard failed', (b) => b.showKeyboard())
 }
