@@ -1,4 +1,4 @@
-# Session 5146 — A link from the palette goes into a block that leaving rewrote
+# Session 5148 — A link from the palette goes into a block that leaving rewrote
 
 A review note from #7572, still true on `main`. `Ctrl+O`, then `[[`, puts a link into the block being edited. Opening the palette leaves that block, and where that changed its text (a `key:: value` line, a second paragraph) `Enter` opened the picked page instead.
 
