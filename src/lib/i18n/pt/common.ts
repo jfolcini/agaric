@@ -84,13 +84,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'Você precisa manter pelo menos um espaço — não é possível excluir o último espaço restante.',
   'space.deleteDisabledInfo': 'Por que este espaço não pode ser excluído',
-  'space.deleteConfirmTitle': "Excluir o espaço '{{name}}'?",
-  'space.deleteConfirmDescription':
-    'Este espaço já precisa estar vazio. Isso não pode ser desfeito.',
+  'space.deleteConfirmTitle': 'Excluir o espaço “{{name}}”?',
+  'space.deleteConfirmDescription': 'Ele está vazio. Isso não pode ser desfeito.',
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} item na Lixeira deste espaço não poderá mais ser restaurado. Isso não pode ser desfeito.',
+    '{{count}} item na Lixeira dele é excluído junto. Isso não pode ser desfeito.',
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} itens na Lixeira deste espaço não poderão mais ser restaurados. Isso não pode ser desfeito.',
+    '{{count}} itens na Lixeira dele são excluídos junto. Isso não pode ser desfeito.',
   'space.deleteFailed': 'Não foi possível excluir o espaço',
   'space.renameFailed': 'Não foi possível renomear o espaço',
   'space.accentFailed': 'Não foi possível atualizar a cor de destaque',
@@ -104,6 +103,7 @@ export const common: Record<string, string> = {
   'action.save': 'Salvar',
   'action.cancel': 'Cancelar',
   'action.delete': 'Excluir',
+  'action.moveToTrash': 'Mover para a Lixeira',
   'action.undo': 'Desfazer',
   'action.redo': 'Refazer',
   'action.retry': 'Tentar novamente',
@@ -213,7 +213,6 @@ export const common: Record<string, string> = {
   'sidebar.properties': 'Propriedades',
   'shortcuts.title': 'Referência rápida',
   'shortcuts.syntaxSection': 'Sintaxe',
-  'dialog.no': 'Não',
   'common.expand': 'Expandir {{section}}',
   'common.collapse': 'Recolher {{section}}',
   'common.empty': '(vazio)',
@@ -308,6 +307,7 @@ export const common: Record<string, string> = {
   'gestures.quickCapture.desc':
     'Toque no botão flutuante de caneta para anotar algo no seu diário.',
   'dialog.cancel': 'Cancelar',
+  'dialog.cannotUndo': 'Isso não pode ser desfeito.',
   'dialog.confirm': 'Confirmar',
   'data.importTitle': 'Importar',
   'data.importDesc':

@@ -37,8 +37,7 @@ export function TrashEmptyDialog({
       descriptionKey={
         hasMore ? 'trash.emptyTrashDescriptionPaginated' : 'trash.emptyTrashDescription'
       }
-      cancelKey="trash.noButton"
-      confirmKey="trash.yesDeleteButton"
+      confirmKey="trash.emptyTrashButton"
       values={{ count: itemCount }}
       variant="destructive"
       onConfirm={onConfirm}

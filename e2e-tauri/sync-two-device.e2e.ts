@@ -172,11 +172,11 @@ interface MirrorStatus {
   last_pass_ms: number | null
 }
 
-/** Close the open pairing dialog through its "Cancel pairing?" guard. */
+/** Close the open pairing dialog through its "Stop pairing?" guard. */
 async function cancelPairing(): Promise<void> {
   // A passphrase on screen makes a close ask first (`handleAttemptClose`).
   await browser.keys(['Escape'])
-  const cancel = $('[role="alertdialog"]').$('button=Cancel pairing')
+  const cancel = $('[role="alertdialog"]').$('button=Stop')
   await cancel.waitForClickable({ timeout: ACTION_TIMEOUT })
   await cancel.click()
   await $('[data-testid="pairing-qr-code"]').waitForExist({
@@ -1664,7 +1664,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       const unpair = peerRow(deviceId).$('button[aria-label^="Unpair device"]')
       await unpair.waitForClickable({ timeout: ACTION_TIMEOUT })
       await unpair.click()
-      const confirm = $('[role="alertdialog"]').$('button=Yes, unpair')
+      const confirm = $('[role="alertdialog"]').$('button=Unpair')
       await confirm.waitForClickable({ timeout: ACTION_TIMEOUT })
       await confirm.click()
       await $('[data-testid="device-no-peers"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })

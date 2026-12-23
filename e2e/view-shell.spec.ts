@@ -216,15 +216,15 @@ test.describe('the view shell on a phone @mobile @pages @settings @graph @search
     expect(kebab.x, '⋮ after the filter').toBeGreaterThanOrEqual(filter.x + filter.width)
 
     for (const [item, title] of [
-      ['Restore all', 'Restore all items?'],
-      ['Empty trash', 'Empty trash?'],
+      ['Restore all', 'Restore everything in the Trash?'],
+      ['Empty Trash', 'Empty the Trash?'],
     ] as const) {
       await more.click()
       await page.getByTestId('trash-more-menu').getByRole('button', { name: item }).click()
       // A phone shows the confirm dialog as a sheet.
       const dialog = page.getByRole('dialog', { name: title })
       await expect(dialog).toBeVisible()
-      await dialog.getByRole('button', { name: 'No', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(dialog).toHaveCount(0)
     }
     await expect(page.getByTestId('trash-item')).toHaveCount(1)

@@ -363,9 +363,9 @@ describe('DeviceManagement', () => {
     await user.click(unpairBtns[0] as HTMLElement)
 
     // Confirmation dialog
-    expect(screen.getByText('Unpair device?')).toBeInTheDocument()
+    expect(screen.getByText(/^Unpair “.+”\?$/)).toBeInTheDocument()
 
-    const yesBtn = screen.getByRole('button', { name: /Yes, unpair/i })
+    const yesBtn = screen.getByRole('button', { name: 'Unpair' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -973,14 +973,8 @@ describe('DeviceManagement', () => {
     const unpairBtn = screen.getByRole('button', { name: /Unpair/i })
     await user.click(unpairBtn)
 
-    // Confirmation copy is now generic (does not interpolate the
-    // device name) and reassures the user that data is retained locally.
-    expect(
-      screen.getByText(
-        'This removes the pairing. Your notes and sync history remain on this device. You can pair again later to resume syncing.',
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Yes, unpair/i })).toBeInTheDocument()
+    expect(screen.getByText('Unpair “Work Laptop”?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unpair' })).toBeInTheDocument()
   })
 
   it('sorts peers: named alphabetically first, then unnamed (#434)', async () => {
@@ -1226,7 +1220,7 @@ describe('DeviceManagement', () => {
     await user.click(unpairBtn)
 
     // Confirm in the dialog
-    const confirmBtn = screen.getByRole('button', { name: /Yes, unpair/i })
+    const confirmBtn = screen.getByRole('button', { name: 'Unpair' })
     await user.click(confirmBtn)
 
     await waitFor(() => {
@@ -1681,7 +1675,7 @@ describe('DeviceManagement', () => {
       await screen.findByText('peer-abc-123...')
 
       await user.click(screen.getByRole('button', { name: /Unpair/i }))
-      await user.click(screen.getByRole('button', { name: /Yes, unpair/i }))
+      await user.click(screen.getByRole('button', { name: 'Unpair' }))
 
       // t('device.unpairFailed') === 'Failed to unpair device'
       await waitFor(() => {

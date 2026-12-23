@@ -216,8 +216,8 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
       if (layout === 'phone')
         await page.getByRole('button', { name: 'More Trash options', exact: true }).click()
       await page
-        .getByRole('button', { name: 'Empty trash', exact: true })
-        .or(page.getByRole('menuitem', { name: 'Empty trash', exact: true }))
+        .getByRole('button', { name: 'Empty Trash', exact: true })
+        .or(page.getByRole('menuitem', { name: 'Empty Trash', exact: true }))
         .click()
     },
     confirm,

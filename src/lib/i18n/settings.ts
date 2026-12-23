@@ -398,10 +398,6 @@ export const settings: Record<string, string> = {
   'agentAccess.killSwitchButton': 'Disconnect all',
   'agentAccess.disconnectSuccess': 'Disconnected all active sessions',
   'agentAccess.disconnectFailed': 'Failed to disconnect sessions',
-  'agentAccess.confirmDisconnectTitle': 'Disconnect all sessions?',
-  'agentAccess.confirmDisconnectDescription':
-    'Every currently-connected agent will be dropped. They can reconnect immediately after.',
-  'agentAccess.confirmDisconnectAction': 'Disconnect all',
 
   // Translators: Recent activity: undo button on one agent action: screen-reader label, tooltip,
   // the short text shown beside its icon on touch screens, and the toasts after undoing.
@@ -421,11 +417,8 @@ export const settings: Record<string, string> = {
   'agentAccess.revertSession.buttonAriaLabel_one': 'Revert this agent session ({{count}} action)',
   'agentAccess.revertSession.buttonAriaLabel_other':
     'Revert this agent session ({{count}} actions)',
-  'agentAccess.revertSession.confirmTitle': 'Revert session?',
-  'agentAccess.revertSession.confirmDescription_one':
-    'This will undo {{count}} agent action in this session. Continue?',
-  'agentAccess.revertSession.confirmDescription_other':
-    'This will undo {{count}} agent actions in this session. Continue?',
+  'agentAccess.revertSession.confirmTitle_one': "Revert this session's {{count}} action?",
+  'agentAccess.revertSession.confirmTitle_other': "Revert this session's {{count}} actions?",
   'agentAccess.revertSession.confirmAction': 'Revert session',
   'agentAccess.revertSession.success_one': 'Session reverted ({{count}} action)',
   'agentAccess.revertSession.success_other': 'Session reverted ({{count}} actions)',

@@ -140,10 +140,7 @@ export const pages: Record<string, string> = {
     'Sur un bloc à part, là où une nouvelle réunion place son enregistrement\u00A0; les autres insertions l’omettent',
   'pageHeader.exportMarkdown': 'Copier en Markdown',
   'pageHeader.deletePage': 'Supprimer la page',
-  'pageHeader.deletePageTitle': 'Supprimer la page',
-  'pageHeader.deletePageDescription':
-    'Cette action est irréversible. La page et tous ses blocs seront supprimés définitivement.',
-  'pageHeader.cancel': 'Annuler',
+  'pageHeader.deletePageTitle': 'Mettre «\u00A0{{name}}\u00A0» à la corbeille\u00A0?',
   'pageHeader.templateSaved': 'Enregistrée comme modèle',
   'pageHeader.templateRemoved': 'Statut de modèle retiré',
   'pageHeader.templateFailed': 'Impossible de mettre à jour le statut de modèle',
@@ -340,8 +337,6 @@ export const pages: Record<string, string> = {
     'Écraser fait primer votre texte sur tout ce qui a changé ailleurs depuis que vous avez ouvert la source\u00A0: les modifications faites ailleurs sont annulées, les blocs ajoutés ailleurs sont supprimés, les blocs supprimés ailleurs reviennent sous forme de nouvelles copies, et une page renommée ailleurs est liée par son ancien nom, ce qui crée une nouvelle page.',
   'pageHeader.pageDeleted': 'Page supprimée',
   'pageHeader.deleteFailed': 'Impossible de supprimer la page',
-  'pageHeader.deleteConfirm':
-    'Supprimer cette page\u00A0? Elle pourra être restaurée depuis la corbeille.',
   'pageHeader.addBookmark': 'Ajouter cette page aux favoris',
   'pageHeader.removeBookmark': 'Retirer cette page des favoris',
   'pageDeleteAction.deleted': 'Page supprimée',
@@ -350,9 +345,6 @@ export const pages: Record<string, string> = {
   'pageDeleteAction.undo': 'Annuler',
   'pageDeleteAction.restored': 'Page restaurée',
   'pageDeleteAction.restoreFailed': 'Impossible de restaurer la page',
-  'journal.deleteDayTitle': 'Supprimer la note du {{date}}\u00A0?',
-  'journal.deleteDayDescription':
-    'La note du jour (et ses blocs) sera placée dans la corbeille. Vous pourrez la restaurer depuis la corbeille ou avec Annuler.',
   'pageTree.delete': 'Supprimer {{path}}',
   'pageTree.createUnder': 'Créer une page sous {{path}}',
   'pageBrowser.newPage': 'Nouvelle page',
@@ -365,13 +357,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Créer votre première page',
   'pageBrowser.untitled': 'Sans titre',
   'pageBrowser.loadMore': 'Charger plus',
-  'pageBrowser.deletePage': 'Supprimer la page\u00A0?',
-  'pageBrowser.deleteDescription':
-    'La page “{{name}}” et tous ses blocs enfants seront supprimés définitivement. Cette action est irréversible.',
   'pageBrowser.deleteSuccess': 'Page supprimée',
-  'pageBrowser.deleteCascadeWarning': 'La page et tous ses blocs seront supprimés définitivement.',
-  'pageBrowser.delete': 'Supprimer',
-  'pageBrowser.cancel': 'Annuler',
   'pageBrowser.deleteButton': 'Supprimer la page',
   'pageBrowser.loadFailed': 'Impossible de charger les pages',
   'pageBrowser.createFailed': 'Impossible de créer la page\u00A0: {{error}}',
@@ -463,13 +449,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.batch.trashFailed': 'Impossible de mettre les pages sélectionnées à la corbeille',
   'pageBrowser.batch.retryNoSelection':
     'Aucune sélection — sélectionnez à nouveau les pages pour réessayer',
-  'pageBrowser.batch.trashConfirmTitle_one': 'Déplacer {{count}} page dans la corbeille\u00A0?',
-  'pageBrowser.batch.trashConfirmTitle_other': 'Déplacer {{count}} pages dans la corbeille\u00A0?',
-  'pageBrowser.batch.trashConfirmDescription_one':
-    'La page et tout ce qu’elle contient vont dans la corbeille. Vous pourrez la restaurer depuis celle-ci.',
-  'pageBrowser.batch.trashConfirmDescription_other':
-    'Les {{count}} pages et tout ce qu’elles contiennent vont dans la corbeille. Vous pourrez les restaurer depuis celle-ci.',
-  'pageBrowser.batch.trashConfirmAction': 'Mettre à la corbeille',
+  'pageBrowser.batch.trashConfirmTitle_one': 'Mettre {{count}} page à la corbeille\u00A0?',
+  'pageBrowser.batch.trashConfirmTitle_other': 'Mettre {{count}} pages à la corbeille\u00A0?',
   'pageBrowser.batch.trashUndone_one': '{{count}} page restaurée',
   'pageBrowser.batch.trashUndone_other': '{{count}} pages restaurées',
   'pageBrowser.batch.trashUndoFailed': 'Impossible de restaurer les pages',
@@ -556,9 +537,9 @@ export const pages: Record<string, string> = {
   'journal.legendDue': 'Échéance',
   'journal.legendScheduled': 'Planifiée',
   'journal.legendProperty': 'Propriété',
-  'templates.removeConfirmTitle': 'Retirer le statut de modèle',
-  'templates.removeConfirmDesc':
-    'Retirer le statut de modèle de "{{name}}"\u00A0? Les pages déjà créées à partir de ce modèle ne seront pas affectées.',
+  'templates.removeConfirmTitle': 'Ne plus utiliser «\u00A0{{name}}\u00A0» comme modèle\u00A0?',
+  'templates.removeConfirmDesc': 'La page reste.',
+  'templates.removeConfirmAction': 'Ne plus utiliser',
   'pageBrowser.loadedMorePages_one': '{{count}} page supplémentaire chargée',
   'pageBrowser.loadedMorePages_other': '{{count}} pages supplémentaires chargées',
   'metadata.wordCount_one': '{{count}} mot',

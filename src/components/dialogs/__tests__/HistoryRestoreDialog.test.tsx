@@ -82,7 +82,7 @@ describe('HistoryRestoreDialog', () => {
         onSuccess={onSuccess}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Restore/i }))
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
       expect(mockRestore).toHaveBeenCalledTimes(1)
       expect(mockNotify.success).toHaveBeenCalled()
@@ -105,7 +105,7 @@ describe('HistoryRestoreDialog', () => {
         onSuccess={vi.fn()}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Restore/i }))
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
       expect(mockNotify.success).toHaveBeenCalledWith('1 operation reverted successfully')
     })
@@ -126,7 +126,7 @@ describe('HistoryRestoreDialog', () => {
         onSuccess={onSuccess}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Restore/i }))
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
       expect(mockNotify.error).toHaveBeenCalledWith('Failed to restore — please try again')
     })
@@ -151,7 +151,7 @@ describe('HistoryRestoreDialog', () => {
         onSuccess={vi.fn()}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Restore/i }))
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
       expect(mockNotify.error).toHaveBeenCalledWith(message)
     })

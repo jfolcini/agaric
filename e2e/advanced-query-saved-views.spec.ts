@@ -122,7 +122,10 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await savedViews(page)
     .getByRole('button', { name: `Delete "${RENAMED}"` })
     .click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Move to Trash', exact: true })
+    .click()
   await reopenAdvancedQuery(page)
   await expect(savedViews(page).getByText('No saved views yet')).toBeVisible()
 

@@ -187,9 +187,10 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.resetShortcutFor':
     'Restablecer el atajo de {{action}} al valor predeterminado',
   'keyboard.settings.resetAllButton': 'Restablecer todo a los valores predeterminados',
-  'keyboard.settings.resetAllConfirm':
-    '¿Restablecer todos los atajos de teclado a sus asignaciones predeterminadas?',
+  'keyboard.settings.resetAllConfirm_one': 'Se pierde tu cambio.',
+  'keyboard.settings.resetAllConfirm_other': 'Se pierden tus {{count}} cambios.',
   'keyboard.settings.resetAllTitle': '¿Restablecer todos los atajos?',
+  'keyboard.settings.resetAllAction': 'Restablecer todo',
   'keyboard.settings.conflictWarning': 'Entra en conflicto con: {{shortcuts}}',
   'keyboard.settings.customized': 'Personalizado',
   'keyboard.settings.typeNewBinding': 'Escribe la nueva combinación de teclas...',

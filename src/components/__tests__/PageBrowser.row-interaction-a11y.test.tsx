@@ -193,7 +193,7 @@ describe('PageBrowser', () => {
     await user.click(trashBtn)
 
     // Click Delete in dialog
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
     // Dialog closes but trash button should be disabled while delete is in progress
@@ -224,7 +224,7 @@ describe('PageBrowser', () => {
     const pageRow = screen.getByText('Toast Page').closest('.group') as HTMLElement
     const trashBtn = findTrashButton(pageRow)
     await user.click(trashBtn)
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled())

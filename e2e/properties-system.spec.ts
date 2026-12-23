@@ -467,10 +467,10 @@ test.describe('Property definitions view @editor', () => {
     // active alert-dialog-content so a stale AlertDialog from a previous
     // test can't match.
     const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete this property definition?')).toBeVisible()
+    await expect(confirm.getByText(/^Delete the property “.+”\?$/)).toBeVisible()
 
     // Confirm deletion
-    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
 
     // "reviewer" should no longer be in the list
     await expect(settingsPanel.locator('ul > li', { hasText: 'reviewer' })).not.toBeVisible()
@@ -738,7 +738,9 @@ test.describe('Property definitions view usage count @editor @settings', () => {
     )
       .getByRole('button', { name: 'Delete property', exact: true })
       .click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Delete property', exact: true })
+      .click()
     await expect(
       page.getByText(
         /^Can't delete 'stage': 2 block\(s\) still use it\. .* Blocks in the Trash count too/,

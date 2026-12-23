@@ -233,11 +233,10 @@ describe('PageBrowser', () => {
       await user.click(trashBtn)
 
       // AlertDialog should describe the real soft-delete/Trash behavior.
-      expect(await screen.findByText(/Delete page\?/i)).toBeInTheDocument()
-      expect(screen.getByText(/can be restored from trash/i)).toBeInTheDocument()
+      expect(await screen.findByText('Move “Deletable Page” to the Trash?')).toBeInTheDocument()
       expect(screen.queryByText(/cannot be undone|permanently delete/i)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument()
     })
 
     it('cancelling the dialog keeps the page', async () => {
@@ -261,7 +260,7 @@ describe('PageBrowser', () => {
 
       // Page should still be there
       expect(screen.getByText('Keep This Page')).toBeInTheDocument()
-      expect(screen.queryByText(/Delete page\?/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Move “.+” to the Trash\?$/)).not.toBeInTheDocument()
     })
 
     it('confirming the dialog deletes the page', async () => {
@@ -287,7 +286,7 @@ describe('PageBrowser', () => {
       await user.click(trashBtn)
 
       // Click Delete
-      const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+      const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
       await user.click(confirmBtn)
 
       // Page should be removed
@@ -331,7 +330,7 @@ describe('PageBrowser', () => {
 
       const pageRow = screen.getByText('Undo this deletion').closest('.group') as HTMLElement
       await user.click(findTrashButton(pageRow))
-      await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+      await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
       await waitFor(() => {
         expect(screen.queryByText('Undo this deletion')).not.toBeInTheDocument()
       })
@@ -466,7 +465,7 @@ describe('PageBrowser', () => {
       const pageRow = screen.getByText('Fail Delete').closest('.group') as HTMLElement
       const trashBtn = findTrashButton(pageRow)
       await user.click(trashBtn)
-      const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+      const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
       await user.click(confirmBtn)
 
       await waitFor(() => {

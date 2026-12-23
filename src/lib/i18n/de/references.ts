@@ -161,11 +161,12 @@ export const references: Record<string, string> = {
   'tags.renameTitle': 'Tag umbenennen',
   'tags.renameDescription': 'Gib einen neuen Namen für diesen Tag ein.',
   'tags.renamePlaceholder': 'Tag-Name',
-  'tags.deleteTitle': 'Tag löschen?',
-  'tags.deleteDescription':
-    'Dadurch wird der Tag “{{name}}” gelöscht. Diese Aktion kann nicht rückgängig gemacht werden. Blöcke mit diesem Tag verlieren den Verweis.',
-  'tags.deleteConfirm': 'Löschen',
-  'tags.deleteCancel': 'Abbrechen',
+  'tags.deleteTitle': 'Tag „{{name}}“ löschen?',
+  'tags.deleteDescription_one':
+    'Er wird von {{count}} Block entfernt. Das kann nicht rückgängig gemacht werden.',
+  'tags.deleteDescription_other':
+    'Er wird von {{count}} Blöcken entfernt. Das kann nicht rückgängig gemacht werden.',
+  'tags.deleteConfirm': 'Tag löschen',
   'tagList.empty': 'Noch keine Tags. Erstelle oben einen, um deine Blöcke zu ordnen.',
   'taggedItems.pages': 'Seiten',
   'taggedItems.blocks': 'Blöcke',

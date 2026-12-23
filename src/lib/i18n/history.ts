@@ -151,13 +151,11 @@ export const history: Record<string, string> = {
   'trash.purgeButton': 'Purge',
   'trash.purgeTooltip': 'Permanently delete (cannot be undone)',
 
-  // Translators: Confirmation dialog after a row's Purge button. "No" and "Yes, delete" are the
-  // cancel and confirm buttons, shared by every Trash confirmation dialog.
-  'trash.permanentlyDeleteTitle': 'Permanently delete?',
-  'trash.permanentlyDeleteDescription':
-    'This action cannot be undone. This block will be permanently deleted.',
-  'trash.noButton': 'No',
-  'trash.yesDeleteButton': 'Yes, delete',
+  // Translators: Confirmation dialog after a row's Purge button: title ({{name}} = the item's
+  // text or page title), body, and the confirm button, shared by the dialog for ticked rows.
+  'trash.permanentlyDeleteTitle': 'Delete “{{name}}” for good?',
+  'trash.permanentlyDeleteDescription': "You can't get it back.",
+  'trash.deleteForGood': 'Delete for good',
 
   // Translators: Trash selection toolbar (shown while rows are ticked): tick every row, untick
   // every row.
@@ -178,27 +176,23 @@ export const history: Record<string, string> = {
 
   // Translators: Buttons in the Trash view's header: delete everything in the trash for good, and
   // put every item back where it was.
-  'trash.emptyTrashButton': 'Empty trash',
+  'trash.emptyTrashButton': 'Empty Trash',
   'trash.restoreAllHeaderButton': 'Restore all',
   'trash.moreMenu': 'More Trash options',
 
-  // Translators: "Empty trash" confirmation dialog: title and body. {{count}} = items. The
-  // "Paginated" body is used when only part of the trash is listed yet ("loaded" = listed on screen
-  // so far); it still deletes everything.
-  'trash.emptyTrashTitle': 'Empty trash?',
-  'trash.emptyTrashDescription_one': 'Permanently delete {{count}} item? This cannot be undone.',
-  'trash.emptyTrashDescription_other': 'Permanently delete {{count}} items? This cannot be undone.',
-  'trash.emptyTrashDescriptionPaginated_one':
-    'Permanently delete every trashed item ({{count}} loaded, more available)? This cannot be undone.',
-  'trash.emptyTrashDescriptionPaginated_other':
-    'Permanently delete every trashed item ({{count}} loaded, more available)? This cannot be undone.',
+  // Translators: "Empty Trash" confirmation dialog: title and body. {{count}} = items. The
+  // "Paginated" body is used when the number of items is not known yet; "it" = the Trash.
+  'trash.emptyTrashTitle': 'Empty the Trash?',
+  'trash.emptyTrashDescription_one': '{{count}} item is deleted for good.',
+  'trash.emptyTrashDescription_other': '{{count}} items are deleted for good.',
+  'trash.emptyTrashDescriptionPaginated': 'Everything in it is deleted for good.',
 
-  // Translators: "Restore all" confirmation dialog: title and body.
-  'trash.restoreAllTitle': 'Restore all items?',
-  'trash.restoreAllDescription':
-    'This will restore all items from the trash to their original locations.',
+  // Translators: "Restore all" confirmation dialog: title, and the body it shares with the dialog
+  // for ticked rows.
+  'trash.restoreAllTitle': 'Restore everything in the Trash?',
+  'trash.restoreDescription': 'Each item goes back where it was.',
 
-  // Translators: Brief pop-up messages (toasts) after "Restore all" and "Empty trash". {{count}} =
+  // Translators: Brief pop-up messages (toasts) after "Restore all" and "Empty Trash". {{count}} =
   // items. The "Partial" messages: an error stopped the action after {{count}} items were already
   // done.
   'trash.allRestored_one': '{{count}} item restored',
@@ -250,21 +244,11 @@ export const history: Record<string, string> = {
   // identically until the listing is refreshed, which this path now does.
   'trash.batchPurgeStale': 'The trash listing was out of date and has been refreshed',
 
-  // Translators: Confirmation dialog for purging the ticked Trash rows: body and title; {{count}} =
-  // blocks.
-  'trash.batchPurgeDescription_one':
-    'This action cannot be undone. {{count}} block will be permanently deleted.',
-  'trash.batchPurgeDescription_other':
-    'This action cannot be undone. {{count}} blocks will be permanently deleted.',
-  'trash.batchPurgeTitle_one': 'Permanently delete {{count}} item?',
-  'trash.batchPurgeTitle_other': 'Permanently delete {{count}} items?',
+  // Translators: Title of the confirmation for purging the ticked Trash rows; {{count}} = items.
+  'trash.batchPurgeTitle_one': 'Delete {{count}} item for good?',
+  'trash.batchPurgeTitle_other': 'Delete {{count}} items for good?',
 
-  // Translators: Confirmation dialog for restoring many ticked Trash rows: body and title;
-  // {{count}} = blocks. "Descendants" = the child blocks nested under a block.
-  'trash.batchRestoreConfirmDescription_one':
-    '{{count}} block (and any descendants soft-deleted with it) will be restored to its original location.',
-  'trash.batchRestoreConfirmDescription_other':
-    '{{count}} blocks (and any descendants soft-deleted with them) will be restored to their original locations.',
+  // Translators: Title of the confirmation for restoring many ticked Trash rows; {{count}} = items.
   'trash.batchRestoreConfirmTitle_one': 'Restore {{count}} item?',
   'trash.batchRestoreConfirmTitle_other': 'Restore {{count}} items?',
 
@@ -367,10 +351,10 @@ export const history: Record<string, string> = {
   'history.restoreToHereTouchLabel': 'Reset',
 
   // Translators: Confirmation dialog of "Reset to this point": title and body; {{timestamp}} = the
-  // entry's date and time, e.g. "Jun 17, 2026, 2:05 PM". "Purge" = a permanent deletion.
-  'history.restoreToTitle': 'Restore to {{timestamp}}?',
+  // entry's date and time, e.g. "Jun 17, 2026, 2:05 PM". "That" = this point in time; "this" = going back.
+  'history.restoreToTitle': 'Go back to {{timestamp}}?',
   'history.restoreToDescription':
-    'All operations after this point will be reverted. Non-reversible operations (purge) will be skipped. This action itself can be undone, and the original operations remain in history.',
+    'Every change made after that is undone, except things deleted for good. You can undo this too.',
 
   // Translators: Toasts after "Reset to this point": {{count}} = changes reverted, or changes that
   // cannot be reverted and were skipped; then the failure message.
@@ -380,19 +364,14 @@ export const history: Record<string, string> = {
   'history.restoreSkipped_other': '{{count}} non-reversible operations were skipped',
   'history.restoreFailed': 'Failed to restore — please try again',
 
-  // Translators: Buttons of the History view's confirmation dialogs: cancel (shared), and the
-  // confirm button of "Reset to this point" (verb).
-  'history.cancelButton': 'Cancel',
-  'history.restoreButton': 'Restore',
+  // Translators: Confirm button of the "Go back to …?" dialog (verb).
+  'history.restoreButton': 'Go back',
 
   // Translators: Confirmation dialog for reverting the ticked History entries: title, body and
   // confirm button (verb); {{count}} = ticked changes.
-  'history.revertTitle_one': 'Revert {{count}} operation?',
-  'history.revertTitle_other': 'Revert {{count}} operations?',
-  'history.revertDescription_one':
-    'This will create {{count}} new operation that reverses the selected changes. The original operations remain in history.',
-  'history.revertDescription_other':
-    'This will create {{count}} new operations that reverse the selected changes. The original operations remain in history.',
+  'history.revertTitle_one': 'Revert {{count}} change?',
+  'history.revertTitle_other': 'Revert {{count}} changes?',
+  'history.revertDescription': 'You can revert this too.',
   'history.revertButton': 'Revert',
 
   // Translators: Toasts after "Restore this version" in the Block History sheet: success, failure,
@@ -486,16 +465,14 @@ export const history: Record<string, string> = {
   // Translators: Destructive button on that card; "Compact" = delete the old change records.
   'compaction.compactNow': 'Compact now',
 
-  // Translators: Confirmation dialog of "Compact Now": title, body, confirm and cancel buttons. "Op
-  // Log" = the record of every change; {{count}} = changes to delete, {{days}} = the age limit in
-  // days.
-  'compaction.confirmTitle': 'Compact op log?',
+  // Translators: Confirmation dialog of "Compact Now": title, body and confirm button.
+  // {{count}} = changes to delete, {{days}} = the age limit in days.
+  'compaction.confirmTitle': 'Remove history older than {{days}} days?',
   'compaction.confirmDescription_one':
-    'This will permanently delete {{count}} operation older than {{days}} days. The original data in this operation will be lost. This cannot be undone.',
+    '{{count}} change can no longer be viewed or undone. Your notes stay as they are.',
   'compaction.confirmDescription_other':
-    'This will permanently delete {{count}} operations older than {{days}} days. The original data in these operations will be lost. This cannot be undone.',
-  'compaction.compactButton': 'Compact',
-  'compaction.cancel': 'Cancel',
+    '{{count}} changes can no longer be viewed or undone. Your notes stay as they are.',
+  'compaction.compactButton': 'Remove',
 
   // Translators: Toasts of that card: {{count}} = change records deleted; the compaction failed;
   // its status could not be loaded.

@@ -23,8 +23,7 @@
  *
  * The hook does NOT mutate any list state. Callers that need post-delete
  * or post-restore side effects pass `onDeleted(pageId)` / `onRestored(pageId)`
- * callbacks. The optional `confirmCopy` lets each surface preserve its
- * established dialog copy.
+ * callbacks.
  *
  * Undo is wired to the existing `restoreBlocksByIds` IPC, which accepts
  * a list and cascade-restores the root + descendants in a single
@@ -37,6 +36,7 @@ import { useTranslation } from 'react-i18next'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import { takenNameReason } from '@/lib/error-display'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
@@ -46,23 +46,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
-/** Locked-in copy slots a caller can override per-invocation. */
-export interface PageDeleteConfirmCopy {
-  /** Dialog title i18n key. Default: `pageHeader.deletePageTitle`. */
-  titleKey?: string
-  /** Dialog body i18n key. Default: `pageHeader.deleteConfirm`. */
-  descriptionKey?: string
-  /** Confirm-button i18n key. Default: `pageHeader.deletePage`. */
-  confirmKey?: string
-  /** Cancel-button i18n key. Default: `pageHeader.cancel`. */
-  cancelKey?: string
-  /** Values for interpolating the title/description keys via `t()`. */
-  values?: Record<string, string | number>
-}
-
 export interface RequestDeleteOptions {
-  /** Override the default confirm-dialog copy (used by the journal). */
-  confirmCopy?: PageDeleteConfirmCopy
   /**
    * Called once the delete IPC resolves successfully. Used by hosts that
    * need post-delete UI side effects (the journal drops the deleted day).
@@ -72,14 +56,10 @@ export interface RequestDeleteOptions {
   onRestored?: (pageId: string) => void
 }
 
-/** Stable empty-values default so the confirm dialog memo doesn't rebuild each render. */
-const EMPTY_VALUES: Record<string, string | number> = {}
-
 interface DeleteTarget {
   id: string
   title: string
   originSpaceId: string | null
-  copy: PageDeleteConfirmCopy
   onDeleted: ((pageId: string) => void) | undefined
   onRestored: ((pageId: string) => void) | undefined
 }
@@ -99,11 +79,8 @@ export interface PageDeleteConfirmDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   titleKey: string
-  descriptionKey: string
   confirmKey: string
-  cancelKey: string
-  values: Record<string, string | number>
-  variant: 'destructive'
+  values: { name: string }
   onConfirm: () => Promise<void>
 }
 
@@ -132,7 +109,6 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // row/header title remains the fallback for pages not preloaded yet.
         title: resolveStore.has(pageId) ? resolveStore.resolveTitle(pageId) : title,
         originSpaceId: useSpaceStore.getState().currentSpaceId,
-        copy: options?.confirmCopy ?? {},
         onDeleted: options?.onDeleted,
         onRestored: options?.onRestored,
       })
@@ -272,34 +248,16 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
     if (!open) setTarget(null)
   }, [])
 
-  const dialogTitleKey = target?.copy.titleKey ?? 'pageHeader.deletePageTitle'
-  const dialogDescriptionKey = target?.copy.descriptionKey ?? 'pageHeader.deleteConfirm'
-  const dialogConfirmKey = target?.copy.confirmKey ?? 'pageHeader.deletePage'
-  const dialogCancelKey = target?.copy.cancelKey ?? 'pageHeader.cancel'
-  const dialogValues = target?.copy.values ?? EMPTY_VALUES
-
   const confirmDialogProps = useMemo(
     (): PageDeleteConfirmDialogProps => ({
       open: target != null,
       onOpenChange: handleOpenChange,
-      titleKey: dialogTitleKey,
-      descriptionKey: dialogDescriptionKey,
-      confirmKey: dialogConfirmKey,
-      cancelKey: dialogCancelKey,
-      values: dialogValues,
-      variant: 'destructive',
+      titleKey: 'pageHeader.deletePageTitle',
+      confirmKey: 'action.moveToTrash',
+      values: { name: displayPageTitle(target?.title ?? '') },
       onConfirm: handleConfirm,
     }),
-    [
-      dialogCancelKey,
-      dialogConfirmKey,
-      dialogDescriptionKey,
-      dialogTitleKey,
-      dialogValues,
-      handleConfirm,
-      handleOpenChange,
-      target,
-    ],
+    [handleConfirm, handleOpenChange, target],
   )
 
   return {

@@ -64,6 +64,7 @@ export function KeyboardTab(): React.ReactElement {
 
   // Same rationale as `shortcuts` above — computed plainly, not memoized.
   const conflicts = findConflicts()
+  const customCount = shortcuts.filter((s) => s.isCustom).length
 
   // Validate the in-progress edit value (only meaningful while editing).
   const validationError = useMemo<BindingValidationError | null>(() => {
@@ -300,7 +301,12 @@ export function KeyboardTab(): React.ReactElement {
           )}
 
           <div className="pt-2">
-            <Button variant="outline" size="sm" onClick={() => setConfirmResetAll(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={customCount === 0}
+              onClick={() => setConfirmResetAll(true)}
+            >
               {t('keyboard.settings.resetAllButton')}
             </Button>
           </div>
@@ -312,8 +318,8 @@ export function KeyboardTab(): React.ReactElement {
         onOpenChange={setConfirmResetAll}
         titleKey="keyboard.settings.resetAllTitle"
         descriptionKey="keyboard.settings.resetAllConfirm"
-        confirmKey="keyboard.settings.resetAllButton"
-        variant="destructive"
+        confirmKey="keyboard.settings.resetAllAction"
+        values={{ count: customCount }}
         onConfirm={handleResetAll}
       />
     </div>

@@ -158,7 +158,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.delete': 'Supprimer',
   'advancedQuery.savedViews.deleteTitle': 'Supprimer "{{name}}"',
   'advancedQuery.savedViews.deleteConfirm':
-    'Supprimer la vue enregistrée "{{name}}"\u00A0? Vous pourrez la restaurer depuis la corbeille.',
+    'Mettre la vue enregistrée «\u00A0{{name}}\u00A0» à la corbeille\u00A0?',
   'advancedQuery.savedViews.deleted': 'Vue "{{name}}" supprimée',
   'query.operator.eqDesc': 'égal à',
   'query.operator.neqDesc': 'différent de',
@@ -226,8 +226,7 @@ export const properties: Record<string, string> = {
   'property.invalidNumber': 'Valeur numérique non valide',
   'property.invalidBoolean': 'Valeur booléenne non valide — utilisez true ou false',
   'property.invalidDatetime': 'Date et heure non valides : utilisez AAAA-MM-JJ HH:MM',
-  'property.deleteConfirm': 'Supprimer cette propriété\u00A0?',
-  'property.deleteConfirmDesc': 'La propriété sera retirée du bloc.',
+  'property.deleteConfirm': 'Supprimer la propriété «\u00A0{{name}}\u00A0»\u00A0?',
   'property.createDefFailed': 'Impossible de créer la définition de propriété',
   'property.dueDate': 'Échéance',
   'property.scheduledDate': 'Planifiée',
@@ -257,7 +256,6 @@ export const properties: Record<string, string> = {
   'propertiesView.createKey': 'Clé de propriété',
   'propertiesView.createType': 'Type',
   'propertiesView.create': 'Créer',
-  'propertiesView.deleteConfirm': 'Supprimer cette définition de propriété\u00A0?',
   'propertiesView.deleteDesc':
     'Une propriété encore utilisée dans cet espace ne peut pas être supprimée. Retirez-la d’abord de tous les blocs qui l’utilisent.',
   'propertiesView.deleted': 'Définition de propriété supprimée',

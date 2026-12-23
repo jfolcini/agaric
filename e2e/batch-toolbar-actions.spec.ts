@@ -60,7 +60,9 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     await selectBlocks(page, ids)
 
     await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
 
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(2)
     for (const id of ids) await expect(row(page, id)).toHaveCount(0)
@@ -167,7 +169,9 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
 
     await selectAll(page)
     await toolbar.getByRole('button', { name: 'Delete' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 5,?001 blocks/)
     await expect(deleted).toBeVisible({ timeout: BULK_WRITE_MS })
     // The emptied page offers one blank block to type in.

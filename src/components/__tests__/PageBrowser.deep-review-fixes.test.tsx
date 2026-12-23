@@ -675,7 +675,7 @@ describe('PageBrowser', () => {
       await user.click(
         within(appleRow).getByRole('button', { name: t('pageBrowser.deleteButton') }),
       )
-      await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+      await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
       // Count drops from 2 → 1 (a single decrement, not two). A
       // double-decrement (the earlier in-updater bug under StrictMode)

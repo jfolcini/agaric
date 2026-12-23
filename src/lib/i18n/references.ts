@@ -332,13 +332,12 @@ export const references: Record<string, string> = {
   'tags.renameDescription': 'Enter a new name for this tag.',
   'tags.renamePlaceholder': 'Tag name',
 
-  // Translators: Tags view: delete confirmation dialog (ConfirmDialog). {{name}} = tag name.
-  // Confirm and Cancel buttons.
-  'tags.deleteTitle': 'Delete tag?',
-  'tags.deleteDescription':
-    'This will delete the tag “{{name}}”. This action cannot be undone. Blocks using this tag will lose the reference.',
-  'tags.deleteConfirm': 'Delete',
-  'tags.deleteCancel': 'Cancel',
+  // Translators: Tags view: delete confirmation dialog (ConfirmDialog): title, body and confirm
+  // button. {{name}} = tag name; {{count}} = blocks that carry the tag.
+  'tags.deleteTitle': 'Delete the tag “{{name}}”?',
+  'tags.deleteDescription_one': "It comes off {{count}} block. You can't undo this.",
+  'tags.deleteDescription_other': "It comes off {{count}} blocks. You can't undo this.",
+  'tags.deleteConfirm': 'Delete tag',
 
   // Translators: Tags view: empty state of the tag list; "above" is the new-tag field at the top of
   // the view.

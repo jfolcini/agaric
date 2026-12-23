@@ -84,7 +84,9 @@ test.describe('Trash: a deleted page’s tree, restored or purged (#5737) @pages
 
     await navigateToView(page, 'Pages')
     await pageRow(page, 'Cascade page').getByRole('button', { name: 'Delete page' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(pageRow(page, 'Cascade page')).toHaveCount(0)
 
     await navigateToView(page, 'Trash')
@@ -109,13 +111,17 @@ test.describe('Trash: a deleted page’s tree, restored or purged (#5737) @pages
     await openFromPages(page, 'Purged page')
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Delete page', exact: true }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete page', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
     await expect(pageRow(page, 'Purged page')).toHaveCount(0)
 
     await navigateToView(page, 'Trash')
     await trashRow(page, 'Purged page').getByTestId('trash-purge-btn').click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Delete for good', exact: true })
+      .click()
     await expect(trashRow(page, 'Purged page')).toHaveCount(0)
 
     // TrashView drops the row before its reload lands; only a fresh read shows the purge.

@@ -32,11 +32,10 @@ const mockedUseIsMobile = vi.mocked(useIsMobile)
 // Shared i18n keys + their resolved strings (the real catalog is loaded via
 // test-setup). ConfirmDialog now resolves every label from an i18n key, so
 // tests drive it through keys instead of pre-resolved strings.
-const TITLE_KEY = 'device.unpairConfirmTitle'
-const TITLE_TEXT = 'Unpair device?'
-const DESC_KEY = 'device.unpairConfirmDescription'
-const DESC_TEXT =
-  'This removes the pairing. Your notes and sync history remain on this device. You can pair again later to resume syncing.'
+const TITLE_KEY = 'pairing.confirmCloseTitle'
+const TITLE_TEXT = 'Stop pairing?'
+const DESC_KEY = 'pairing.confirmCloseDescription'
+const DESC_TEXT = "You'll need a new code to try again."
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -156,12 +155,12 @@ describe('ConfirmDialog', () => {
       <ConfirmDialog
         {...defaultProps}
         cancelKey="pairing.confirmCloseKeep"
-        confirmKey="device.unpairConfirmAction"
+        confirmKey="device.unpairButton"
       />,
     )
 
     expect(screen.getByRole('button', { name: /Keep pairing/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Yes, unpair/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Unpair$/ })).toBeInTheDocument()
   })
 
   it('does not render when open is false', () => {
@@ -566,10 +565,9 @@ describe('ConfirmDialog', () => {
 
   describe('i18n-key API + async onConfirm', () => {
     // Use existing i18n keys from the catalog so we don't fuss with a fixture.
-    const TITLE = 'Cancel pairing?'
-    const DESCRIPTION =
-      'Pairing is in progress. Closing this dialog will cancel the handshake and the other device will need to start over.'
-    const CONFIRM = 'Cancel pairing'
+    const TITLE = 'Stop pairing?'
+    const DESCRIPTION = "You'll need a new code to try again."
+    const CONFIRM = 'Stop'
     const CANCEL_KEEP = 'Keep pairing'
 
     const baseProps = {
@@ -670,14 +668,14 @@ describe('ConfirmDialog', () => {
           open
           onOpenChange={vi.fn()}
           onConfirm={vi.fn()}
-          titleKey="device.unpairConfirmTitle"
-          descriptionKey="device.unpairConfirmDescription"
-          confirmKey="device.unpairConfirmAction"
+          titleKey="pairing.confirmCloseTitle"
+          descriptionKey="pairing.confirmCloseDescription"
+          confirmKey="device.unpairButton"
           values={{ deviceName: 'Work Laptop' }}
         />,
       )
 
-      expect(screen.getByText('Unpair device?')).toBeInTheDocument()
+      expect(screen.getByText('Stop pairing?')).toBeInTheDocument()
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     })
 

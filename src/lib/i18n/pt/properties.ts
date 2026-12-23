@@ -154,8 +154,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'Novo nome para esta visualização:',
   'advancedQuery.savedViews.delete': 'Excluir',
   'advancedQuery.savedViews.deleteTitle': 'Excluir "{{name}}"',
-  'advancedQuery.savedViews.deleteConfirm':
-    'Excluir a visualização salva "{{name}}"? Você pode restaurá-la pela Lixeira.',
+  'advancedQuery.savedViews.deleteConfirm': 'Mover a visualização salva “{{name}}” para a Lixeira?',
   'advancedQuery.savedViews.deleted': 'Visualização "{{name}}" excluída',
   'query.operator.eqDesc': 'igual a',
   'query.operator.neqDesc': 'diferente de',
@@ -224,8 +223,7 @@ export const properties: Record<string, string> = {
   'property.invalidNumber': 'Valor numérico inválido',
   'property.invalidBoolean': 'Valor booleano inválido — use true ou false',
   'property.invalidDatetime': 'Data e hora inválidas: use AAAA-MM-DD HH:MM',
-  'property.deleteConfirm': 'Excluir esta propriedade?',
-  'property.deleteConfirmDesc': 'Isso removerá a propriedade do bloco.',
+  'property.deleteConfirm': 'Excluir a propriedade “{{name}}”?',
   'property.createDefFailed': 'Não foi possível criar a definição da propriedade',
   'property.dueDate': 'Vencimento',
   'property.scheduledDate': 'Agendamento',
@@ -255,7 +253,6 @@ export const properties: Record<string, string> = {
   'propertiesView.createKey': 'Chave da propriedade',
   'propertiesView.createType': 'Tipo',
   'propertiesView.create': 'Criar',
-  'propertiesView.deleteConfirm': 'Excluir esta definição de propriedade?',
   'propertiesView.deleteDesc':
     'Uma propriedade ainda em uso neste espaço não pode ser excluída. Primeiro, remova-a de todos os blocos que a usam.',
   'propertiesView.deleted': 'Definição de propriedade excluída',

@@ -6,11 +6,9 @@
 
 export const sync: Record<string, string> = {
   'device.thisDevice': 'Este dispositivo',
-  'device.unpairConfirmTitle': '¿Desemparejar el dispositivo?',
+  'device.unpairConfirmTitle': '¿Desemparejar «{{deviceName}}»?',
   'device.unpairConfirmDescription':
-    'Se eliminará el emparejamiento. Tus notas y el historial de sincronización se conservan en este dispositivo. Puedes volver a emparejarlo más tarde para reanudar la sincronización.',
-  'device.unpairConfirmAction': 'Sí, desemparejar',
-  'device.pairedDevice': 'el dispositivo emparejado',
+    'Deja de sincronizarse. Tus notas se quedan en los dos dispositivos.',
   'pairing.cancelFailed': 'No se ha podido cancelar el emparejamiento',
   'pairing.mutationTimedOut': 'el dispositivo ha dejado de responder',
   'pairing.startFailed': 'No se ha podido iniciar el emparejamiento: {{message}}',
@@ -66,10 +64,9 @@ export const sync: Record<string, string> = {
   'pairing.cancelButton': 'Cancelar',
   'pairing.pairButton': 'Emparejar',
   'pairing.pairedDevicesTitle': 'Dispositivos emparejados',
-  'pairing.confirmCloseTitle': '¿Cancelar el emparejamiento?',
-  'pairing.confirmCloseDescription':
-    'Hay un emparejamiento en curso. Si cierras este diálogo, se cancelará el proceso y el otro dispositivo tendrá que empezar de nuevo.',
-  'pairing.confirmCloseAction': 'Cancelar emparejamiento',
+  'pairing.confirmCloseTitle': '¿Detener el emparejamiento?',
+  'pairing.confirmCloseDescription': 'Necesitarás un código nuevo para volver a intentarlo.',
+  'pairing.confirmCloseAction': 'Detener',
   'pairing.confirmCloseKeep': 'Seguir emparejando',
   'pairing.srCountdownMinutes_one': 'La sesión caduca en {{count}} minuto',
   'pairing.srCountdownMinutes_other': 'La sesión caduca en {{count}} minutos',

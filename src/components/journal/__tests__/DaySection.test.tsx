@@ -892,7 +892,7 @@ describe('DaySection', () => {
       await user.click(screen.getByRole('button', { name: t('pageHeader.pageActions') }))
       await user.click(await screen.findByRole('menuitem', { name: t('pageHeader.deletePage') }))
 
-      expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
+      expect(await screen.findByText('Move “Sun, Jun 15, 2025” to the Trash?')).toBeInTheDocument()
     })
 
     it('does NOT render star/delete when entry.pageId is null (auto-create placeholder)', () => {
@@ -907,7 +907,7 @@ describe('DaySection', () => {
       expect(screen.queryByRole('button', { name: /delete page/i })).not.toBeInTheDocument()
     })
 
-    it('clicking delete opens the confirm dialog with the journal-specific copy', async () => {
+    it('clicking delete opens the confirm dialog naming the day', async () => {
       const user = userEvent.setup()
       const entry = makeDayEntry({ pageId: 'PAGE_1', displayDate: 'Sun, Jun 15, 2025' })
 
@@ -917,10 +917,7 @@ describe('DaySection', () => {
 
       await user.click(screen.getByRole('button', { name: /delete page/i }))
 
-      // Journal-specific title interpolates the displayDate.
-      expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
-      // Description references Trash + Undo.
-      expect(screen.getByText(/moves the day's note .* to Trash/i)).toBeInTheDocument()
+      expect(await screen.findByText('Move “Sun, Jun 15, 2025” to the Trash?')).toBeInTheDocument()
     })
 
     it('keeps the ISO journal title in a cold cache while showing friendly delete copy', async () => {
@@ -949,8 +946,8 @@ describe('DaySection', () => {
       )
 
       await user.click(screen.getByRole('button', { name: /delete page/i }))
-      expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /^Delete page$/i }))
+      expect(await screen.findByText('Move “Sun, Jun 15, 2025” to the Trash?')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Move to Trash' }))
 
       await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
       expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({

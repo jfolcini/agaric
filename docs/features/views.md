@@ -109,7 +109,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together.
 - **Search** the trash with a text field.
-- **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore All* and *Empty Trash* sit in the header.
+- **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
   Every purge asks first, and so does restoring more than five items at once.
 - A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
@@ -136,7 +136,7 @@ Opened from Settings › Data › *Open edit history*.
   The reset also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was purged.
 - **Keys**: `j` / `k` for next / previous; `Home` / `End` for first / last; `PageDown` / `PageUp` to page.
 - **Remove old history**: operations older than 90 days are removed in a daily pass while the app is idle.
-  The collapsed card at the top of the whole log shows how many are eligible, and *Compact* removes them now.
+  The collapsed card at the top of the whole log shows how many are eligible, and *Compact now* removes them after a confirmation.
 
 ## Templates
 

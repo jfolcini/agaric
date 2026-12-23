@@ -35,6 +35,7 @@ import {
   APP_MANAGED_BUILTIN_KEYS,
   SYSTEM_MANAGED_PROPERTY_KEYS,
 } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
@@ -383,10 +384,8 @@ export function PagePropertyTable({
           if (!confirmOpen) setDeleteTarget(null)
         }}
         titleKey="property.deleteConfirm"
-        descriptionKey="property.deleteConfirmDesc"
-        cancelKey="action.cancel"
-        confirmKey="action.delete"
-        variant="destructive"
+        confirmKey="property.delete"
+        values={{ name: formatPropertyName(deleteTarget ?? '') }}
         onConfirm={handleConfirmDelete}
       />
     </>

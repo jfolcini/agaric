@@ -323,7 +323,7 @@ export function ConfirmDialog({
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}
-          <parts.Description>{description}</parts.Description>
+          <parts.Description className="empty:hidden">{description}</parts.Description>
         </Header>
         {/*
           PEND dialog-responsiveness-primitive-2026-05-13: when the caller

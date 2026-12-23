@@ -461,11 +461,8 @@ export const block: Record<string, string> = {
   'blockContext.doingLabel': 'DOING',
   'blockContext.doneLabel': 'DONE',
   'blockContext.delete': 'Delete',
-  'blockContext.deleteConfirmTitle_one': 'Delete {{count}} block?',
-  'blockContext.deleteConfirmTitle_other': 'Delete {{count}} blocks?',
-  'blockContext.deleteConfirmDescription':
-    'This will soft-delete the selected blocks. They can be restored from the trash.',
-  'blockContext.deleteConfirmAction': 'Yes, delete',
+  'blockContext.deleteConfirmTitle_one': 'Move {{count}} block to the Trash?',
+  'blockContext.deleteConfirmTitle_other': 'Move {{count}} blocks to the Trash?',
 
   // Translators: "No task state" value, lower case: inserted as {{state}} in
   // blockTree.setStateMessage when the selected blocks' task state is cleared.

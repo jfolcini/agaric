@@ -77,7 +77,7 @@ test.describe('Pages list controls @pages', () => {
 
     await page.getByRole('button', { name: 'Delete Area/One', exact: true }).click()
     const confirm = activeAlertDialog(page)
-    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
     await expect(confirm).toHaveCount(0)
     await expect(child).toHaveCount(0)
 

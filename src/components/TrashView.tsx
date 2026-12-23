@@ -46,8 +46,9 @@ import { useTrashListShortcuts } from '@/hooks/useTrashListShortcuts'
 import { isInvalidOperation, unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
 import { commands, TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
-import { resolveStoreTitle } from '@/lib/block-title'
+import { normalizeBlockRefTitle, resolveStoreTitle, untitledOr } from '@/lib/block-title'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { displayPageTitle } from '@/lib/date-utils'
 import { takenNameReason } from '@/lib/error-display'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import {
@@ -59,6 +60,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
+import { spokenUtterances } from '@/lib/speech/spoken-text'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -146,6 +148,16 @@ export function TrashView(): React.ReactElement {
     useTrashFilter({ blocks })
 
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null)
+  const askedAbout = blocks.find((block) => block.id === confirmPurgeId)
+  const purgeName =
+    askedAbout === undefined
+      ? ''
+      : askedAbout.block_type === 'content'
+        ? normalizeBlockRefTitle(
+            // Its text alone, not the task state a reader would hear before it.
+            spokenUtterances([{ ...askedAbout, todo_state: null }], callbacks, t)[0]?.text ?? null,
+          )
+        : displayPageTitle(untitledOr(askedAbout.content))
 
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -669,6 +681,7 @@ export function TrashView(): React.ReactElement {
 
       <TrashPurgeDialog
         blockId={confirmPurgeId}
+        name={purgeName}
         onOpenChange={(open) => {
           if (!open) setConfirmPurgeId(null)
         }}

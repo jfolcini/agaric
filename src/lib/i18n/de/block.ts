@@ -266,11 +266,8 @@ export const block: Record<string, string> = {
   'blockContext.doingLabel': 'DOING',
   'blockContext.doneLabel': 'DONE',
   'blockContext.delete': 'Löschen',
-  'blockContext.deleteConfirmTitle_one': '{{count}} Block löschen?',
-  'blockContext.deleteConfirmTitle_other': '{{count}} Blöcke löschen?',
-  'blockContext.deleteConfirmDescription':
-    'Die ausgewählten Blöcke werden in den Papierkorb verschoben. Von dort kannst du sie wiederherstellen.',
-  'blockContext.deleteConfirmAction': 'Ja, löschen',
+  'blockContext.deleteConfirmTitle_one': '{{count}} Block in den Papierkorb verschieben?',
+  'blockContext.deleteConfirmTitle_other': '{{count}} Blöcke in den Papierkorb verschieben?',
   'task.noneState': 'keinen Status',
   'block.repeatStatus': 'Wiederholt sich {{value}}',
 }

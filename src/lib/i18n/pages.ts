@@ -269,15 +269,11 @@ export const pages: Record<string, string> = {
   'templates.variablesMore': '+{{n}} more',
 
   // Translators: PageHeader kebab menu: "Copy as Markdown" copies the page as Markdown text to
-  // the clipboard; "Delete page" is a menu item, the delete dialog's confirm button and the tooltip
-  // of the trash button next to the page title or on a journal day. The title and Cancel belong to
-  // that confirmation dialog.
+  // the clipboard; "Delete page" is a menu item and the tooltip of the trash button next to the page
+  // title or on a journal day; the title is its confirmation's, {{name}} = the page title.
   'pageHeader.exportMarkdown': 'Copy as Markdown',
   'pageHeader.deletePage': 'Delete page',
-  'pageHeader.deletePageTitle': 'Delete page',
-  'pageHeader.deletePageDescription':
-    'This action cannot be undone. This will permanently delete the page and all its blocks.',
-  'pageHeader.cancel': 'Cancel',
+  'pageHeader.deletePageTitle': 'Move “{{name}}” to the Trash?',
 
   // Translators: Toasts after the template menu items of the PageHeader kebab menu, and after
   // "Copy as Markdown". "template status" = being marked as a template.
@@ -603,7 +599,6 @@ export const pages: Record<string, string> = {
   // or on a journal day. "trash" = the Trash view.
   'pageHeader.pageDeleted': 'Page deleted',
   'pageHeader.deleteFailed': 'Failed to delete page',
-  'pageHeader.deleteConfirm': 'Delete this page? It can be restored from trash.',
   'pageHeader.addBookmark': 'Bookmark this page',
   'pageHeader.removeBookmark': 'Remove this page from bookmarks',
 
@@ -619,15 +614,6 @@ export const pages: Record<string, string> = {
   'pageDeleteAction.undo': 'Undo',
   'pageDeleteAction.restored': 'Page restored',
   'pageDeleteAction.restoreFailed': 'Failed to restore page',
-
-  // Journal-specific confirm copy ("Delete the note for {{date}}?") —
-  // higher-stakes than a regular page delete, so the dialog body calls
-  // out that the day's blocks go to Trash but can be restored.
-  // Translators: Confirmation dialog when deleting a journal day's note (title and body). {{date}}
-  // = a localized date like "Mon, Jun 17, 2026".
-  'journal.deleteDayTitle': 'Delete the note for {{date}}?',
-  'journal.deleteDayDescription':
-    "This moves the day's note (and its blocks) to Trash. You can restore it from Trash or with Undo.",
 
   // Translators: Pages view tree of namespaced pages (titles with "/", e.g. "Projects/Work"):
   // aria-labels of a row's delete button and of the "+" button that creates a page under it.
@@ -656,16 +642,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
 
-  // Translators: Pages view: confirmation dialog when deleting a page from the list (title, body,
-  // confirm and cancel buttons), the related success toast, and the aria-label of a row's trash
-  // button. {{name}} = the page title.
-  'pageBrowser.deletePage': 'Delete page?',
-  'pageBrowser.deleteDescription':
-    'This will permanently delete the page \u201C{{name}}\u201D and all its child blocks. This action cannot be undone.',
+  // Translators: Pages view: toast after deleting a page from the list, and the aria-label of a
+  // row's trash button.
   'pageBrowser.deleteSuccess': 'Page deleted',
-  'pageBrowser.deleteCascadeWarning': 'This will permanently delete the page and all its blocks.',
-  'pageBrowser.delete': 'Delete',
-  'pageBrowser.cancel': 'Cancel',
   'pageBrowser.deleteButton': 'Delete page',
 
   // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
@@ -815,13 +794,8 @@ export const pages: Record<string, string> = {
   // Retry on the trash-failure toast re-opens the confirm, which
   // needs a selection to confirm. Say so rather than doing nothing silently.
   'pageBrowser.batch.retryNoSelection': 'Nothing selected — select the pages again to retry',
-  'pageBrowser.batch.trashConfirmTitle_one': 'Move {{count}} page to Trash?',
-  'pageBrowser.batch.trashConfirmTitle_other': 'Move {{count}} pages to Trash?',
-  'pageBrowser.batch.trashConfirmDescription_one':
-    'The page and everything under it moves to Trash. You can restore it from there.',
-  'pageBrowser.batch.trashConfirmDescription_other':
-    'The {{count}} pages and everything under them move to Trash. You can restore them from there.',
-  'pageBrowser.batch.trashConfirmAction': 'Move to Trash',
+  'pageBrowser.batch.trashConfirmTitle_one': 'Move {{count}} page to the Trash?',
+  'pageBrowser.batch.trashConfirmTitle_other': 'Move {{count}} pages to the Trash?',
   'pageBrowser.batch.trashUndone_one': 'Restored {{count}} page',
   'pageBrowser.batch.trashUndone_other': 'Restored {{count}} pages',
   'pageBrowser.batch.trashUndoFailed': 'Failed to restore the pages',
@@ -972,9 +946,9 @@ export const pages: Record<string, string> = {
 
   // Translators: Templates view: confirmation dialog (ConfirmDialog) before removing a page's
   // template status. {{name}} = the page title.
-  'templates.removeConfirmTitle': 'Remove template status',
-  'templates.removeConfirmDesc':
-    'Remove template status from "{{name}}"? Pages already created from this template will not be affected.',
+  'templates.removeConfirmTitle': 'Stop using “{{name}}” as a template?',
+  'templates.removeConfirmDesc': 'The page stays.',
+  'templates.removeConfirmAction': 'Stop using',
 
   // Translators: Pages view: screen-reader announcement after "Load more" adds pages. {{count}} =
   // pages added.

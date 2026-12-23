@@ -1211,7 +1211,8 @@ export function PairingDialog({
 
       {/* The shared UnpairConfirmDialog */}
       <UnpairConfirmDialog
-        open={!!unpairPeerId}
+        peerId={unpairPeerId}
+        peers={peers}
         onOpenChange={(o) => {
           if (!o) setUnpairPeerId(null)
         }}
@@ -1232,7 +1233,6 @@ export function PairingDialog({
         descriptionKey="pairing.confirmCloseDescription"
         cancelKey="pairing.confirmCloseKeep"
         confirmKey="pairing.confirmCloseAction"
-        variant="destructive"
         onConfirm={handleCancel}
         className="pairing-close-confirm"
       />

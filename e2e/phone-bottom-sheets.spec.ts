@@ -452,11 +452,11 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await navigateToView(page, 'Trash')
     await page.getByRole('button', { name: 'More Trash options', exact: true }).tap()
     await page.getByTestId('trash-more-menu').getByRole('button', { name: 'Restore all' }).tap()
-    const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
+    const dialog = page.getByRole('dialog', { name: 'Restore everything in the Trash?' })
     await expect(dialog).toBeVisible()
     // Slowed down, the sheet's exit outlasts the toast's entrance.
     await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
-    await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     const toast = page.locator('[data-sonner-toast]', { hasText: '2 items restored' })
     await expect(toast).toBeVisible()
     await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))

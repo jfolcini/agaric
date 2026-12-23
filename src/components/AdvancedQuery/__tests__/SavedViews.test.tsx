@@ -212,9 +212,7 @@ describe('SavedViews', () => {
 
     // Confirm dialog (portal) — destructive confirm button.
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(
-      within(dialog).getByRole('button', { name: t('advancedQuery.savedViews.delete') }),
-    )
+    await user.click(within(dialog).getByRole('button', { name: t('action.moveToTrash') }))
 
     expect(await screen.findByText(t('advancedQuery.savedViews.empty'))).toBeInTheDocument()
     expect(await storedNames()).toEqual([])
@@ -236,9 +234,7 @@ describe('SavedViews', () => {
       }),
     )
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(
-      within(dialog).getByRole('button', { name: t('advancedQuery.savedViews.delete') }),
-    )
+    await user.click(within(dialog).getByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() =>
       expect(mockedToastError).toHaveBeenCalledWith(t('advancedQuery.savedViews.deleteError')),

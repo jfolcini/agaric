@@ -343,13 +343,13 @@ describe('PropertyDefinitionsList', () => {
 
     await pressDelete(user, 'to-delete')
 
-    expect(await screen.findByText('Delete this property definition?')).toBeInTheDocument()
+    expect(await screen.findByText('Delete the property “To Delete”?')).toBeInTheDocument()
     expect(screen.getByText(t('propertiesView.deleteDesc'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
   })
 
-  it('styles the delete confirm as destructive and focuses Cancel first', async () => {
+  it('styles the delete confirm as a plain action: Undo brings the definition back', async () => {
     const user = userEvent.setup()
     stubDefs(pageOf([makePropDef('to-delete', 'text')]))
 
@@ -357,9 +357,8 @@ describe('PropertyDefinitionsList', () => {
 
     await pressDelete(user, 'to-delete')
 
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
-    expect(confirmBtn).toHaveClass('bg-destructive')
-    expect(screen.getByRole('button', { name: /Cancel/i })).toHaveFocus()
+    const confirmBtn = await screen.findByRole('button', { name: t('property.delete') })
+    expect(confirmBtn).not.toHaveClass('bg-destructive')
   })
 
   it('confirming delete removes the definition', async () => {
@@ -374,7 +373,7 @@ describe('PropertyDefinitionsList', () => {
 
     await pressDelete(user, 'to-delete')
 
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+    const confirmBtn = await screen.findByRole('button', { name: t('property.delete') })
     await user.click(confirmBtn)
 
     await waitFor(() => {
@@ -501,7 +500,7 @@ describe('PropertyDefinitionsList', () => {
 
     await pressDelete(user, 'to-delete')
 
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+    const confirmBtn = await screen.findByRole('button', { name: t('property.delete') })
     await user.click(confirmBtn)
 
     // See loading test above.
@@ -532,7 +531,7 @@ describe('PropertyDefinitionsList', () => {
     stubInvoke({ delete_property_def: () => Promise.reject(inUse) })
 
     await pressDelete(user, 'project')
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(inUse.message)
@@ -1043,7 +1042,7 @@ describe('PropertyDefinitionsList', () => {
       })
 
       await pressDelete(user, 'stage')
-      await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+      await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
       // The backend's own count stays, followed by why it differs from the badge.
       await waitFor(() => {
@@ -1070,7 +1069,7 @@ describe('PropertyDefinitionsList', () => {
       })
 
       await pressDelete(user, 'reviewer')
-      await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+      await user.click(await screen.findByRole('button', { name: t('property.delete') }))
       await waitFor(() => {
         expect(usageBadge('reviewer')).not.toBeInTheDocument()
       })
@@ -1138,7 +1137,7 @@ describe('Undo after a definition write', () => {
     seedMock()
     render(<PropertyDefinitionsList />)
     await pressDelete(user, 'reviewer')
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
     await waitFor(() => {
       expect(screen.queryByText('Reviewer')).not.toBeInTheDocument()
     })
@@ -1218,7 +1217,7 @@ describe('Undo after a definition write', () => {
     })
     render(<PropertyDefinitionsList />)
     await pressDelete(user, 'to-delete')
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
     await waitFor(() => {
       expect(vi.mocked(toast.success)).toHaveBeenCalled()
     })

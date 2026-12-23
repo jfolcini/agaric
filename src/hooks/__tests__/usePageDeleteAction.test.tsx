@@ -71,33 +71,24 @@ beforeEach(() => {
 })
 
 describe('usePageDeleteAction', () => {
-  it('opens with default copy and accepts caller-specific button copy', async () => {
+  it('asks about the page by its name, and a journal page by its day', async () => {
     const handle = renderHarness()
 
     act(() => {
       handle.api.requestDelete('PAGE_1', 'My Page')
     })
-    expect(await screen.findByRole('heading', { name: /^Delete page$/i })).toBeInTheDocument()
-    expect(screen.getByText(/can be restored from trash/i)).toBeInTheDocument()
-    expect(screen.queryByText(/cannot be undone|permanently delete/i)).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Move “My Page” to the Trash?' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move to Trash' })).not.toHaveClass('bg-destructive')
 
-    await userEvent.setup().click(screen.getByRole('button', { name: /^Cancel$/i }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
     act(() => {
-      handle.api.requestDelete('PAGE_1', 'My Page', {
-        confirmCopy: {
-          titleKey: 'pageBrowser.deletePage',
-          descriptionKey: 'pageHeader.deleteConfirm',
-          confirmKey: 'pageBrowser.delete',
-          cancelKey: 'pageBrowser.cancel',
-          values: { name: 'My Page' },
-        },
-      })
+      handle.api.requestDelete('DAY_1', '2025-06-15')
     })
-
-    expect(await screen.findByRole('heading', { name: 'Delete page?' })).toBeInTheDocument()
-    expect(screen.getByText(/can be restored from trash/i)).toBeInTheDocument()
-    expect(screen.queryByText(/cannot be undone|permanently delete/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Move “Sun, Jun 15, 2025” to the Trash?' }),
+    ).toBeInTheDocument()
   })
 
   it('uses the cached title on a successful delete and calls onDeleted once', async () => {
@@ -117,7 +108,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Visible fallback', { onDeleted })
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
     expect(onDeleted).toHaveBeenCalledWith('PAGE_1')
@@ -149,7 +140,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Visible title', { onRestored })
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(useResolveStore.getState().cache.get(keyFor('SPACE_A', 'PAGE_1'))).toEqual({
       title: 'Visible title',
@@ -194,7 +185,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Parent', { onRestored })
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(useResolveStore.getState().resolveStatus('NESTED_PAGE')).toBe('deleted')
 
@@ -236,7 +227,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Parent')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     expect(useTabsStore.getState().tabs).toEqual([
@@ -262,7 +253,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Still deleted', { onRestored })
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     act(() => {
@@ -297,7 +288,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Taken')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     act(() => {
@@ -319,7 +310,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Visible title', { onDeleted })
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -357,7 +348,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Fallback')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_B' })
       resolveDelete?.()
@@ -394,7 +385,7 @@ describe('usePageDeleteAction', () => {
       act(() => {
         handle.api.requestDelete('PAGE_1', 'Doomed')
       })
-      await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
       await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
       expect(changes).toEqual([
@@ -424,7 +415,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Doomed')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     // Reset AFTER the delete: it drops the delete's own bump and its pending
@@ -456,7 +447,7 @@ describe('usePageDeleteAction', () => {
     act(() => {
       handle.api.requestDelete('PAGE_1', 'Doomed')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
     expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).toBeNull()
@@ -500,7 +491,7 @@ describe('single delete — cascaded nested pages (#4523)', () => {
     act(() => {
       handle.api.requestDelete(pageId, 'Doomed')
     })
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: pageId })
     })
@@ -664,7 +655,7 @@ describe('single delete — cascaded nested pages (#4523)', () => {
       expect.arrayContaining(['MOVED_CHILD', 'MOVED_SIBLING']),
     )
 
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'PAGE_ROOT' })
     })

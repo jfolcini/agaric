@@ -454,7 +454,8 @@ export function DeviceManagement(): React.ReactElement {
 
       {/* Unpair confirmation dialog */}
       <UnpairConfirmDialog
-        open={!!unpairPeerId}
+        peerId={unpairPeerId}
+        peers={peers}
         onOpenChange={(o) => {
           if (!o) setUnpairPeerId(null)
         }}
@@ -462,10 +463,6 @@ export function DeviceManagement(): React.ReactElement {
           // `executeUnpair` consumes its own rejection; nothing to await.
           if (unpairPeerId) void handleUnpair(unpairPeerId)
         }}
-        deviceName={peerDisplayNameOrId(
-          peers.find((p) => p.peer_id === unpairPeerId),
-          unpairPeerId ?? '',
-        )}
         className="device-unpair-confirm"
       />
 

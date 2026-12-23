@@ -55,7 +55,6 @@ export function SpaceMoveConfirmDialog({
       descriptionKey="spaceMove.lossDescription"
       confirmKey="spaceMove.lossConfirm"
       values={{ space: confirmation?.request.targetName ?? '' }}
-      variant="destructive"
       onConfirm={onConfirm}
       contentTestId="space-move-loss-dialog"
     >

@@ -187,12 +187,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'You must keep at least one space — delete is disabled on the last remaining space.',
   'space.deleteDisabledInfo': 'Why this space cannot be deleted',
-  'space.deleteConfirmTitle': "Delete space '{{name}}'?",
-  'space.deleteConfirmDescription': 'This space must already be empty. This cannot be undone.',
+  'space.deleteConfirmTitle': 'Delete the space “{{name}}”?',
+  'space.deleteConfirmDescription': "It's empty. You can't undo this.",
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} item in this space’s Trash can no longer be restored. This cannot be undone.',
+    "{{count}} item in its Trash goes with it. You can't undo this.",
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} items in this space’s Trash can no longer be restored. This cannot be undone.',
+    "{{count}} items in its Trash go with it. You can't undo this.",
   'space.deleteFailed': 'Failed to delete space',
 
   // Translators: error toasts in Settings › Spaces.
@@ -219,6 +219,7 @@ export const common: Record<string, string> = {
   'action.save': 'Save',
   'action.cancel': 'Cancel',
   'action.delete': 'Delete',
+  'action.moveToTrash': 'Move to Trash',
   'action.undo': 'Undo',
   'action.redo': 'Redo',
   'action.retry': 'Retry',
@@ -437,9 +438,6 @@ export const common: Record<string, string> = {
   'shortcuts.title': 'Quick reference',
   'shortcuts.syntaxSection': 'Syntax',
 
-  // Translators: "No" answer button of a yes/no question dialog.
-  'dialog.no': 'No',
-
   // Translators: screen-reader label of a collapsible panel header in the Journal;
   // {{section}} = the panel title, such as "Due" or "Done".
   'common.expand': 'Expand {{section}}',
@@ -615,8 +613,10 @@ export const common: Record<string, string> = {
   'gestures.quickCapture.title': 'Quick-capture button',
   'gestures.quickCapture.desc': 'Tap the floating pen button to jot a note into your journal.',
 
-  // Translators: default buttons of ConfirmDialog; "Confirm" is also its default title.
+  // Translators: default buttons of ConfirmDialog; "Confirm" is also its default title. The
+  // sentence between them is the body of a confirmation with nothing else to add.
   'dialog.cancel': 'Cancel',
+  'dialog.cannotUndo': "You can't undo this.",
   'dialog.confirm': 'Confirm',
 
   // Translators: Settings › Data, Import card: title and description.
@@ -1136,14 +1136,14 @@ export const common: Record<string, string> = {
   'integrity.groupRecordsAction': 'Copy the report and file a bug.',
 
   // Translators: integrity check: summary part ({{count}} = blocks) and section for blocks whose
-  // internal id is written in a non-standard form. "Empty trash", "Restore all" = Trash buttons.
+  // internal id is written in a non-standard form. "Empty Trash", "Restore all" = Trash buttons.
   'integrity.summaryIds_one':
     '{{count}} block has an id in a non-standard form (bulk Trash actions skip it).',
   'integrity.summaryIds_other':
     '{{count}} blocks have ids in a non-standard form (bulk Trash actions skip them).',
   'integrity.groupIdsTitle': 'Blocks with ids in a non-standard form',
   'integrity.groupIdsDetail':
-    'These blocks were stored under an id written differently from the standard form, likely by an older version. Bulk Trash actions such as Empty trash and Restore all skip them. A rebuild does not change ids.',
+    'These blocks were stored under an id written differently from the standard form, likely by an older version. Bulk Trash actions such as Empty Trash and Restore all skip them. A rebuild does not change ids.',
   'integrity.groupIdsAction': 'Copy the report and file a bug so the repair can be decided.',
 
   // Translators: integrity problem name, shown after a table name and ": " (so lowercase).

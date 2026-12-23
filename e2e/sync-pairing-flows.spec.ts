@@ -638,8 +638,8 @@ test.describe('Sync pairing flows @sync', () => {
 
       await panel.getByRole('button', { name: 'Unpair device Paired Device', exact: true }).click()
       const confirm = activeAlertDialog(page)
-      await expect(confirm.getByText('Unpair device?')).toBeVisible()
-      await confirm.getByRole('button', { name: 'Yes, unpair', exact: true }).click()
+      await expect(confirm.getByText(/^Unpair “.+”\?$/)).toBeVisible()
+      await confirm.getByRole('button', { name: 'Unpair', exact: true }).click()
 
       await expect(activeAlertDialog(page)).toHaveCount(0)
       await expect(panel.getByTestId('device-no-peers')).toBeVisible()
@@ -744,16 +744,14 @@ test.describe('Sync pairing flows @sync', () => {
 
       await peerRow.getByRole('button', { name: 'Unpair', exact: true }).click()
       const confirm = activeAlertDialog(page)
-      await expect(confirm.getByText('Unpair device?')).toBeVisible()
-      await confirm.getByRole('button', { name: 'Yes, unpair', exact: true }).click()
+      await expect(confirm.getByText(/^Unpair “.+”\?$/)).toBeVisible()
+      await confirm.getByRole('button', { name: 'Unpair', exact: true }).click()
 
       await expect(peerRow).toHaveCount(0)
       await expect.poll(() => listPeerRows(page)).toEqual([])
 
       await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-      await activeAlertDialog(page)
-        .getByRole('button', { name: 'Cancel pairing', exact: true })
-        .click()
+      await activeAlertDialog(page).getByRole('button', { name: 'Stop', exact: true }).click()
       await expect(activeDialog(page)).toHaveCount(0)
       await reopenSyncPanel(page)
       await expect(page.getByTestId('device-no-peers')).toBeVisible()

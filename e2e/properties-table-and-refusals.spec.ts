@@ -256,8 +256,8 @@ test.describe('Page Properties table @editor', () => {
     // Delete `budget`.
     await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
     const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete this property?')).toBeVisible()
-    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(confirm.getByText('Delete the property “Budget”?')).toBeVisible()
+    await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
     await expect(budget).toHaveCount(0)
     await expect.poll(() => storedProperties(page, QUICK_NOTES)).toEqual({ reviewer: 'Bea' })
 
@@ -338,8 +338,8 @@ test.describe('Select definition options and in-use delete @editor', () => {
       .getByRole('button', { name: 'Delete property', exact: true })
       .click()
     const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete this property definition?')).toBeVisible()
-    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(confirm.getByText('Delete the property “Project”?')).toBeVisible()
+    await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
 
     await expect(
       toasts(

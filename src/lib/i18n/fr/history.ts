@@ -89,11 +89,9 @@ export const history: Record<string, string> = {
   'trash.restoreButton': 'Restaurer',
   'trash.purgeButton': 'Supprimer définitivement',
   'trash.purgeTooltip': 'Supprimer définitivement (action irréversible)',
-  'trash.permanentlyDeleteTitle': 'Supprimer définitivement\u00A0?',
-  'trash.permanentlyDeleteDescription':
-    'Cette action est irréversible. Ce bloc sera supprimé définitivement.',
-  'trash.noButton': 'Non',
-  'trash.yesDeleteButton': 'Oui, supprimer',
+  'trash.permanentlyDeleteTitle': 'Supprimer définitivement «\u00A0{{name}}\u00A0»\u00A0?',
+  'trash.permanentlyDeleteDescription': 'Vous ne pourrez pas le récupérer.',
+  'trash.deleteForGood': 'Supprimer définitivement',
   'trash.selectAllButton': 'Tout sélectionner',
   'trash.deselectAllButton': 'Tout désélectionner',
   'trash.restoreAllButton': 'Tout restaurer',
@@ -105,17 +103,11 @@ export const history: Record<string, string> = {
   'trash.restoreAllHeaderButton': 'Tout restaurer',
   'trash.moreMenu': 'Plus d’options pour la corbeille',
   'trash.emptyTrashTitle': 'Vider la corbeille\u00A0?',
-  'trash.emptyTrashDescription_one':
-    'Supprimer définitivement {{count}} élément\u00A0? Cette action est irréversible.',
-  'trash.emptyTrashDescription_other':
-    'Supprimer définitivement {{count}} éléments\u00A0? Cette action est irréversible.',
-  'trash.emptyTrashDescriptionPaginated_one':
-    'Supprimer définitivement tous les éléments de la corbeille ({{count}} chargé, d’autres disponibles)\u00A0? Cette action est irréversible.',
-  'trash.emptyTrashDescriptionPaginated_other':
-    'Supprimer définitivement tous les éléments de la corbeille ({{count}} chargés, d’autres disponibles)\u00A0? Cette action est irréversible.',
-  'trash.restoreAllTitle': 'Restaurer tous les éléments\u00A0?',
-  'trash.restoreAllDescription':
-    'Tous les éléments de la corbeille seront restaurés à leur emplacement d’origine.',
+  'trash.emptyTrashDescription_one': '{{count}} élément est supprimé définitivement.',
+  'trash.emptyTrashDescription_other': '{{count}} éléments sont supprimés définitivement.',
+  'trash.emptyTrashDescriptionPaginated': 'Tout son contenu est supprimé définitivement.',
+  'trash.restoreAllTitle': 'Restaurer tout le contenu de la corbeille\u00A0?',
+  'trash.restoreDescription': 'Chaque élément revient à sa place.',
   'trash.allRestored_one': '{{count}} élément restauré',
   'trash.allRestored_other': '{{count}} éléments restaurés',
   'trash.allPurged_one': 'Corbeille vidée ({{count}} élément supprimé définitivement)',
@@ -142,16 +134,8 @@ export const history: Record<string, string> = {
   'trash.batchRestoreFailed': 'Impossible de restaurer les blocs sélectionnés',
   'trash.batchPurgeFailed': 'Impossible de supprimer définitivement les blocs sélectionnés',
   'trash.batchPurgeStale': 'La liste de la corbeille n’était plus à jour et a été actualisée',
-  'trash.batchPurgeDescription_one':
-    'Cette action est irréversible. {{count}} bloc sera supprimé définitivement.',
-  'trash.batchPurgeDescription_other':
-    'Cette action est irréversible. {{count}} blocs seront supprimés définitivement.',
   'trash.batchPurgeTitle_one': 'Supprimer définitivement {{count}} élément\u00A0?',
   'trash.batchPurgeTitle_other': 'Supprimer définitivement {{count}} éléments\u00A0?',
-  'trash.batchRestoreConfirmDescription_one':
-    '{{count}} bloc (et les descendants mis à la corbeille avec lui) sera restauré à son emplacement d’origine.',
-  'trash.batchRestoreConfirmDescription_other':
-    '{{count}} blocs (et les descendants mis à la corbeille avec eux) seront restaurés à leur emplacement d’origine.',
   'trash.batchRestoreConfirmTitle_one': 'Restaurer {{count}} élément\u00A0?',
   'trash.batchRestoreConfirmTitle_other': 'Restaurer {{count}} éléments\u00A0?',
   'trash.regionLabel': 'Corbeille',
@@ -212,22 +196,18 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip':
     'Annule toutes les opérations postérieures à ce point — utilisez l’action Revenir en arrière de chaque entrée pour les entrées individuelles.',
   'history.restoreToHereTouchLabel': 'Revenir ici',
-  'history.restoreToTitle': 'Revenir à l’état du {{timestamp}}\u00A0?',
+  'history.restoreToTitle': 'Revenir au {{timestamp}}\u00A0?',
   'history.restoreToDescription':
-    'Toutes les opérations postérieures à ce point seront annulées. Les opérations irréversibles (suppression définitive) seront ignorées. Cette action peut elle-même être annulée, et les opérations d’origine restent dans l’historique.',
+    'Toutes les modifications faites ensuite sont annulées, sauf les suppressions définitives. Vous pourrez aussi annuler ce retour.',
   'history.restoreSuccess_one': '{{count}} opération annulée avec succès',
   'history.restoreSuccess_other': '{{count}} opérations annulées avec succès',
   'history.restoreSkipped_one': '{{count}} opération irréversible a été ignorée',
   'history.restoreSkipped_other': '{{count}} opérations irréversibles ont été ignorées',
   'history.restoreFailed': 'Échec de la restauration — veuillez réessayer',
-  'history.cancelButton': 'Annuler',
-  'history.restoreButton': 'Restaurer',
-  'history.revertTitle_one': 'Revenir sur {{count}} opération\u00A0?',
-  'history.revertTitle_other': 'Revenir sur {{count}} opérations\u00A0?',
-  'history.revertDescription_one':
-    'Cela créera {{count}} nouvelle opération qui inverse les modifications sélectionnées. Les opérations d’origine restent dans l’historique.',
-  'history.revertDescription_other':
-    'Cela créera {{count}} nouvelles opérations qui inversent les modifications sélectionnées. Les opérations d’origine restent dans l’historique.',
+  'history.restoreButton': 'Revenir',
+  'history.revertTitle_one': 'Revenir sur {{count}} modification\u00A0?',
+  'history.revertTitle_other': 'Revenir sur {{count}} modifications\u00A0?',
+  'history.revertDescription': 'Vous pourrez aussi revenir sur cette action.',
   'history.revertButton': 'Revenir en arrière',
   'history.revertedSuccessfully': 'Retour en arrière effectué',
   'history.revertPanelFailed': 'Impossible de revenir en arrière',
@@ -265,13 +245,12 @@ export const history: Record<string, string> = {
   'compaction.oldestOpNone': 'Opération la plus ancienne\u00A0: aucune',
   'compaction.eligibleOps': 'Éligibles au nettoyage\u00A0: {{count}}',
   'compaction.compactNow': 'Compacter maintenant',
-  'compaction.confirmTitle': 'Compacter le registre des opérations\u00A0?',
+  'compaction.confirmTitle': 'Supprimer l’historique de plus de {{days}} jours\u00A0?',
   'compaction.confirmDescription_one':
-    'Cette action supprimera définitivement {{count}} opération de plus de {{days}} jours. Les données d’origine de cette opération seront perdues. Cette action est irréversible.',
+    '{{count}} modification ne pourra plus être consultée ni annulée. Vos notes restent telles quelles.',
   'compaction.confirmDescription_other':
-    'Cette action supprimera définitivement {{count}} opérations de plus de {{days}} jours. Les données d’origine de ces opérations seront perdues. Cette action est irréversible.',
-  'compaction.compactButton': 'Compacter',
-  'compaction.cancel': 'Annuler',
+    '{{count}} modifications ne pourront plus être consultées ni annulées. Vos notes restent telles quelles.',
+  'compaction.compactButton': 'Supprimer',
   'compaction.success_one': '{{count}} opération compactée',
   'compaction.success_other': '{{count}} opérations compactées',
   'compaction.failed': 'Impossible de compacter le registre des opérations',

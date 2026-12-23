@@ -490,7 +490,7 @@ export function PageBrowserBatchToolbar({
       </Button>
 
       <Button
-        variant="destructive"
+        variant="outline"
         size="sm"
         onClick={() => setTrashConfirmOpen(true)}
         disabled={busy}
@@ -508,10 +508,8 @@ export function PageBrowserBatchToolbar({
         open={trashConfirmOpen}
         onOpenChange={setTrashConfirmOpen}
         titleKey="pageBrowser.batch.trashConfirmTitle"
-        descriptionKey="pageBrowser.batch.trashConfirmDescription"
-        confirmKey="pageBrowser.batch.trashConfirmAction"
+        confirmKey="action.moveToTrash"
         values={{ count: selectedIds.length }}
-        variant="destructive"
         onConfirm={handleTrash}
         className="page-batch-trash-confirm"
       />

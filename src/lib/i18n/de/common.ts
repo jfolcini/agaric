@@ -86,13 +86,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'Du musst mindestens einen Bereich behalten — der letzte verbleibende Bereich kann nicht gelöscht werden.',
   'space.deleteDisabledInfo': 'Warum dieser Bereich nicht gelöscht werden kann',
-  'space.deleteConfirmTitle': "Bereich '{{name}}' löschen?",
-  'space.deleteConfirmDescription':
-    'Dieser Bereich muss bereits leer sein. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmTitle': 'Bereich „{{name}}“ löschen?',
+  'space.deleteConfirmDescription': 'Er ist leer. Das kann nicht rückgängig gemacht werden.',
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} Element im Papierkorb dieses Bereichs lässt sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
+    '{{count}} Element in seinem Papierkorb wird mitgelöscht. Das kann nicht rückgängig gemacht werden.',
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} Elemente im Papierkorb dieses Bereichs lassen sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
+    '{{count}} Elemente in seinem Papierkorb werden mitgelöscht. Das kann nicht rückgängig gemacht werden.',
   'space.deleteFailed': 'Bereich konnte nicht gelöscht werden',
   'space.renameFailed': 'Bereich konnte nicht umbenannt werden',
   'space.accentFailed': 'Akzentfarbe konnte nicht aktualisiert werden',
@@ -106,6 +105,7 @@ export const common: Record<string, string> = {
   'action.save': 'Speichern',
   'action.cancel': 'Abbrechen',
   'action.delete': 'Löschen',
+  'action.moveToTrash': 'In den Papierkorb verschieben',
   'action.undo': 'Rückgängig',
   'action.redo': 'Wiederholen',
   'action.retry': 'Erneut versuchen',
@@ -214,7 +214,6 @@ export const common: Record<string, string> = {
   'sidebar.properties': 'Eigenschaften',
   'shortcuts.title': 'Kurzreferenz',
   'shortcuts.syntaxSection': 'Syntax',
-  'dialog.no': 'Nein',
   'common.expand': '{{section}} ausklappen',
   'common.collapse': '{{section}} einklappen',
   'common.empty': '(leer)',
@@ -308,6 +307,7 @@ export const common: Record<string, string> = {
   'gestures.quickCapture.desc':
     'Tippe auf den schwebenden Stift-Button, um schnell eine Notiz in dein Journal zu schreiben.',
   'dialog.cancel': 'Abbrechen',
+  'dialog.cannotUndo': 'Das kann nicht rückgängig gemacht werden.',
   'dialog.confirm': 'Bestätigen',
   'data.importTitle': 'Importieren',
   'data.importDesc':

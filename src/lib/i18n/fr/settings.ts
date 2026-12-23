@@ -224,10 +224,6 @@ export const settings: Record<string, string> = {
   'agentAccess.killSwitchButton': 'Tout déconnecter',
   'agentAccess.disconnectSuccess': 'Toutes les sessions actives ont été déconnectées',
   'agentAccess.disconnectFailed': 'Impossible de déconnecter les sessions',
-  'agentAccess.confirmDisconnectTitle': 'Déconnecter toutes les sessions\u00A0?',
-  'agentAccess.confirmDisconnectDescription':
-    'Tous les agents actuellement connectés seront déconnectés. Ils peuvent se reconnecter immédiatement après.',
-  'agentAccess.confirmDisconnectAction': 'Tout déconnecter',
   'agentAccess.undoAgentOp.ariaLabel': 'Annuler cette action de l’agent',
   'agentAccess.undoAgentOp.tooltip': 'Annuler cette action de l’agent',
   'agentAccess.undoAgentOp.buttonText': 'Annuler',
@@ -241,11 +237,10 @@ export const settings: Record<string, string> = {
     'Revenir sur cette session d’agent ({{count}} action)',
   'agentAccess.revertSession.buttonAriaLabel_other':
     'Revenir sur cette session d’agent ({{count}} actions)',
-  'agentAccess.revertSession.confirmTitle': 'Revenir sur la session\u00A0?',
-  'agentAccess.revertSession.confirmDescription_one':
-    'Cela annulera {{count}} action d’agent dans cette session. Continuer\u00A0?',
-  'agentAccess.revertSession.confirmDescription_other':
-    'Cela annulera {{count}} actions d’agent dans cette session. Continuer\u00A0?',
+  'agentAccess.revertSession.confirmTitle_one':
+    'Revenir sur {{count}} action de cette session\u00A0?',
+  'agentAccess.revertSession.confirmTitle_other':
+    'Revenir sur {{count}} actions de cette session\u00A0?',
   'agentAccess.revertSession.confirmAction': 'Revenir sur la session',
   'agentAccess.revertSession.success_one': '{{count}} action de la session annulée',
   'agentAccess.revertSession.success_other': '{{count}} actions de la session annulées',

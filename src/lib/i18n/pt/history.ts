@@ -87,11 +87,9 @@ export const history: Record<string, string> = {
   'trash.restoreButton': 'Restaurar',
   'trash.purgeButton': 'Excluir permanentemente',
   'trash.purgeTooltip': 'Excluir permanentemente (não pode ser desfeito)',
-  'trash.permanentlyDeleteTitle': 'Excluir permanentemente?',
-  'trash.permanentlyDeleteDescription':
-    'Esta ação não pode ser desfeita. Este bloco será excluído permanentemente.',
-  'trash.noButton': 'Não',
-  'trash.yesDeleteButton': 'Sim, excluir',
+  'trash.permanentlyDeleteTitle': 'Excluir “{{name}}” permanentemente?',
+  'trash.permanentlyDeleteDescription': 'Não será possível recuperar.',
+  'trash.deleteForGood': 'Excluir permanentemente',
   'trash.selectAllButton': 'Selecionar tudo',
   'trash.deselectAllButton': 'Desmarcar tudo',
   'trash.restoreAllButton': 'Restaurar tudo',
@@ -99,21 +97,15 @@ export const history: Record<string, string> = {
   'trash.restoreSelectedButton': 'Restaurar selecionados',
   'trash.restoreThresholdTooltip': 'Pede confirmação para restaurar mais de {{threshold}} itens',
   'trash.purgeSelectedButton': 'Excluir selecionados permanentemente',
-  'trash.emptyTrashButton': 'Esvaziar lixeira',
+  'trash.emptyTrashButton': 'Esvaziar Lixeira',
   'trash.restoreAllHeaderButton': 'Restaurar tudo',
   'trash.moreMenu': 'Mais opções da lixeira',
-  'trash.emptyTrashTitle': 'Esvaziar lixeira?',
-  'trash.emptyTrashDescription_one':
-    'Excluir permanentemente {{count}} item? Isso não pode ser desfeito.',
-  'trash.emptyTrashDescription_other':
-    'Excluir permanentemente {{count}} itens? Isso não pode ser desfeito.',
-  'trash.emptyTrashDescriptionPaginated_one':
-    'Excluir permanentemente todos os itens da lixeira ({{count}} carregado, há mais)? Isso não pode ser desfeito.',
-  'trash.emptyTrashDescriptionPaginated_other':
-    'Excluir permanentemente todos os itens da lixeira ({{count}} carregados, há mais)? Isso não pode ser desfeito.',
-  'trash.restoreAllTitle': 'Restaurar todos os itens?',
-  'trash.restoreAllDescription':
-    'Isso restaurará todos os itens da lixeira aos seus locais originais.',
+  'trash.emptyTrashTitle': 'Esvaziar a Lixeira?',
+  'trash.emptyTrashDescription_one': '{{count}} item é excluído permanentemente.',
+  'trash.emptyTrashDescription_other': '{{count}} itens são excluídos permanentemente.',
+  'trash.emptyTrashDescriptionPaginated': 'Tudo o que há nela é excluído permanentemente.',
+  'trash.restoreAllTitle': 'Restaurar tudo o que está na Lixeira?',
+  'trash.restoreDescription': 'Cada item volta para onde estava.',
   'trash.allRestored_one': '{{count}} item restaurado',
   'trash.allRestored_other': '{{count}} itens restaurados',
   'trash.allPurged_one': 'Lixeira esvaziada ({{count}} item excluído permanentemente)',
@@ -140,16 +132,8 @@ export const history: Record<string, string> = {
   'trash.batchRestoreFailed': 'Não foi possível restaurar os blocos selecionados',
   'trash.batchPurgeFailed': 'Não foi possível excluir permanentemente os blocos selecionados',
   'trash.batchPurgeStale': 'A lista da lixeira estava desatualizada e foi atualizada',
-  'trash.batchPurgeDescription_one':
-    'Esta ação não pode ser desfeita. {{count}} bloco será excluído permanentemente.',
-  'trash.batchPurgeDescription_other':
-    'Esta ação não pode ser desfeita. {{count}} blocos serão excluídos permanentemente.',
   'trash.batchPurgeTitle_one': 'Excluir permanentemente {{count}} item?',
   'trash.batchPurgeTitle_other': 'Excluir permanentemente {{count}} itens?',
-  'trash.batchRestoreConfirmDescription_one':
-    '{{count}} bloco (e os descendentes excluídos junto com ele) será restaurado ao seu local original.',
-  'trash.batchRestoreConfirmDescription_other':
-    '{{count}} blocos (e os descendentes excluídos junto com eles) serão restaurados aos seus locais originais.',
   'trash.batchRestoreConfirmTitle_one': 'Restaurar {{count}} item?',
   'trash.batchRestoreConfirmTitle_other': 'Restaurar {{count}} itens?',
   'trash.regionLabel': 'Lixeira',
@@ -210,22 +194,18 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip':
     'Desfaz todas as operações após este ponto — use a ação Reverter de cada entrada para entradas individuais.',
   'history.restoreToHereTouchLabel': 'Redefinir',
-  'history.restoreToTitle': 'Restaurar para {{timestamp}}?',
+  'history.restoreToTitle': 'Voltar para {{timestamp}}?',
   'history.restoreToDescription':
-    'Todas as operações após este ponto serão revertidas. Operações irreversíveis (exclusão permanente) serão ignoradas. Esta ação pode ser desfeita, e as operações originais permanecem no histórico.',
+    'Todas as alterações feitas depois são desfeitas, exceto o que foi excluído permanentemente. Você também pode desfazer isso.',
   'history.restoreSuccess_one': '{{count}} operação revertida com sucesso',
   'history.restoreSuccess_other': '{{count}} operações revertidas com sucesso',
   'history.restoreSkipped_one': '{{count}} operação irreversível foi ignorada',
   'history.restoreSkipped_other': '{{count}} operações irreversíveis foram ignoradas',
   'history.restoreFailed': 'Não foi possível restaurar — tente novamente',
-  'history.cancelButton': 'Cancelar',
-  'history.restoreButton': 'Restaurar',
-  'history.revertTitle_one': 'Reverter {{count}} operação?',
-  'history.revertTitle_other': 'Reverter {{count}} operações?',
-  'history.revertDescription_one':
-    'Isso criará {{count}} nova operação que reverte as alterações selecionadas. As operações originais permanecem no histórico.',
-  'history.revertDescription_other':
-    'Isso criará {{count}} novas operações que revertem as alterações selecionadas. As operações originais permanecem no histórico.',
+  'history.restoreButton': 'Voltar',
+  'history.revertTitle_one': 'Reverter {{count}} alteração?',
+  'history.revertTitle_other': 'Reverter {{count}} alterações?',
+  'history.revertDescription': 'Você também pode reverter isso.',
   'history.revertButton': 'Reverter',
   'history.revertedSuccessfully': 'Revertido com sucesso',
   'history.revertPanelFailed': 'Não foi possível reverter',
@@ -263,13 +243,12 @@ export const history: Record<string, string> = {
   'compaction.oldestOpNone': 'Operação mais antiga: N/D',
   'compaction.eligibleOps': 'Elegíveis para limpeza: {{count}}',
   'compaction.compactNow': 'Compactar agora',
-  'compaction.confirmTitle': 'Compactar o registro de operações?',
+  'compaction.confirmTitle': 'Remover o histórico com mais de {{days}} dias?',
   'compaction.confirmDescription_one':
-    'Isso excluirá permanentemente {{count}} operação com mais de {{days}} dias. Os dados originais desta operação serão perdidos. Isso não pode ser desfeito.',
+    '{{count}} alteração não poderá mais ser vista nem desfeita. Suas notas ficam como estão.',
   'compaction.confirmDescription_other':
-    'Isso excluirá permanentemente {{count}} operações com mais de {{days}} dias. Os dados originais dessas operações serão perdidos. Isso não pode ser desfeito.',
-  'compaction.compactButton': 'Compactar',
-  'compaction.cancel': 'Cancelar',
+    '{{count}} alterações não poderão mais ser vistas nem desfeitas. Suas notas ficam como estão.',
+  'compaction.compactButton': 'Remover',
   'compaction.success_one': '{{count}} operação compactada',
   'compaction.success_other': '{{count}} operações compactadas',
   'compaction.failed': 'Não foi possível compactar o registro de operações',

@@ -290,8 +290,10 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.resetButton': 'Reset to default',
   'keyboard.settings.resetShortcutFor': 'Reset {{action}} to default',
   'keyboard.settings.resetAllButton': 'Reset all to defaults',
-  'keyboard.settings.resetAllConfirm': 'Reset all keyboard shortcuts to their default bindings?',
+  'keyboard.settings.resetAllConfirm_one': 'Your change is lost.',
+  'keyboard.settings.resetAllConfirm_other': 'Your {{count}} changes are lost.',
   'keyboard.settings.resetAllTitle': 'Reset all shortcuts?',
+  'keyboard.settings.resetAllAction': 'Reset all',
 
   // Translators: Warning under a row whose keys another action also uses; {{shortcuts}} = a
   // comma-separated list of action labels. "Customized" = very short badge on a changed binding

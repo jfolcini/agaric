@@ -142,8 +142,7 @@ export function SpaceDeleteButton({
         descriptionKey={
           trashCount > 0 ? 'space.deleteConfirmTrashDescription' : 'space.deleteConfirmDescription'
         }
-        cancelKey="space.cancelLabel"
-        confirmKey="action.delete"
+        confirmKey="space.deleteSpaceLabel"
         values={{ name: spaceName, count: trashCount }}
         variant="destructive"
         onConfirm={handleDeleteConfirm}

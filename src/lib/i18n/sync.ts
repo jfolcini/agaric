@@ -12,13 +12,10 @@ export const sync: Record<string, string> = {
 
   // Translators: Unpair confirmation dialog (Settings › Sync & devices, and the Pair device
   // dialog): title, body and confirm button. "Unpair" = stop syncing with a paired device.
-  'device.unpairConfirmTitle': 'Unpair device?',
-  'device.unpairConfirmDescription':
-    'This removes the pairing. Your notes and sync history remain on this device. You can pair again later to resume syncing.',
-  'device.unpairConfirmAction': 'Yes, unpair',
+  'device.unpairConfirmTitle': 'Unpair “{{deviceName}}”?',
+  'device.unpairConfirmDescription': 'It stops syncing. Your notes stay on both devices.',
   // Translators: Fallback name passed to that dialog as {{deviceName}} when the device has no name;
   // the English dialog text does not show it. Lowercase, used mid-sentence.
-  'device.pairedDevice': 'the paired device',
 
   // Translators: Toast when stopping a pairing fails ("pairing" = linking two of your devices so
   // they sync).
@@ -170,10 +167,9 @@ export const sync: Record<string, string> = {
   // Translators: Confirmation when closing the Pair device dialog during a pairing: title, body,
   // confirm button (stops the pairing) and the button that keeps pairing (closes only this
   // question).
-  'pairing.confirmCloseTitle': 'Cancel pairing?',
-  'pairing.confirmCloseDescription':
-    'Pairing is in progress. Closing this dialog will cancel the handshake and the other device will need to start over.',
-  'pairing.confirmCloseAction': 'Cancel pairing',
+  'pairing.confirmCloseTitle': 'Stop pairing?',
+  'pairing.confirmCloseDescription': "You'll need a new code to try again.",
+  'pairing.confirmCloseAction': 'Stop',
   'pairing.confirmCloseKeep': 'Keep pairing',
 
   // Translators: Screen-reader announcements of the time left before the pairing code expires;

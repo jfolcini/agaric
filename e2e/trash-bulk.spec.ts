@@ -109,10 +109,10 @@ test.describe('Trash bulk restore/purge @pages', () => {
     await page.getByTestId('trash-batch-purge-btn').click()
     const dialog = activeAlertDialog(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Permanently delete 2 items?')).toBeVisible()
+    await expect(dialog.getByText('Delete 2 items for good?')).toBeVisible()
 
     // No dismisses without deleting.
-    await dialog.getByRole('button', { name: 'No', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(rows).toHaveCount(2)
 
@@ -120,7 +120,9 @@ test.describe('Trash bulk restore/purge @pages', () => {
     await page.getByTestId('trash-batch-purge-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Delete for good', exact: true })
+      .click()
 
     const calls = await getInvokeCalls(page, 'purge_blocks_by_ids')
     expect(calls).toHaveLength(1)
@@ -189,13 +191,11 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await page.getByTestId('trash-empty-trash-btn').click()
     const dialog = activeAlertDialog(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Empty trash?')).toBeVisible()
-    await expect(
-      dialog.getByText('Permanently delete 3 items? This cannot be undone.'),
-    ).toBeVisible()
+    await expect(dialog.getByText('Empty the Trash?')).toBeVisible()
+    await expect(dialog.getByText('3 items are deleted for good.')).toBeVisible()
 
     // No leaves the trash intact.
-    await dialog.getByRole('button', { name: 'No', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(3)
 
@@ -203,7 +203,7 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await page.getByTestId('trash-empty-trash-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
 
     await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
     await expect(
@@ -242,7 +242,7 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
 
     await page.getByTestId('trash-empty-trash-btn').click()
     const dialog = activeAlertDialog(page)
-    const confirm = dialog.getByRole('button', { name: 'Yes, delete', exact: true })
+    const confirm = dialog.getByRole('button', { name: 'Empty Trash', exact: true })
     await confirm.click()
     await expect(confirm).toBeDisabled()
     await page.keyboard.press('Escape')
@@ -270,10 +270,10 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await page.getByTestId('trash-restore-all-btn').click()
     const dialog = activeAlertDialog(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Restore all items?')).toBeVisible()
+    await expect(dialog.getByText('Restore everything in the Trash?')).toBeVisible()
 
     // No leaves the trash intact.
-    await dialog.getByRole('button', { name: 'No', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(2)
 
@@ -281,7 +281,7 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await page.getByTestId('trash-restore-all-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
-    await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Restore all', exact: true }).click()
 
     await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
 
@@ -361,9 +361,9 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
 
   test('Restore all brings every trashed block back to its page', async ({ page }) => {
     await trashTwoAndPick(page, 'Restore all')
-    const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
+    const dialog = page.getByRole('dialog', { name: 'Restore everything in the Trash?' })
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 
     await openPageMobile(page, 'Getting Started')
@@ -371,10 +371,10 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
   })
 
   test('Empty trash deletes every trashed block for good', async ({ page }) => {
-    await trashTwoAndPick(page, 'Empty trash')
-    const dialog = page.getByRole('dialog', { name: 'Empty trash?' })
+    await trashTwoAndPick(page, 'Empty Trash')
+    const dialog = page.getByRole('dialog', { name: 'Empty the Trash?' })
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Empty Trash', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 
     await openPageMobile(page, 'Getting Started')

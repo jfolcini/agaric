@@ -87,7 +87,7 @@ test.describe('Sync UI @sync', () => {
     // The host's live QR screen is a genuinely armed pairing
     // window on the backend, symmetric with the joiner's post-confirm wait.
     // Closing used to go straight to `handleCancel`; now it raises a
-    // "Cancel pairing?" confirmation first (see PairingDialog's
+    // "Stop pairing?" confirmation first (see PairingDialog's
     // `handleAttemptClose`), so a close attempt no longer closes the dialog
     // in one step. This test drives that real flow instead of assuming the
     // old direct-close behaviour.
@@ -112,12 +112,12 @@ test.describe('Sync UI @sync', () => {
 
       // The guard intercepted the close: the confirmation appears, and the
       // pairing dialog underneath is still open with its live window intact.
-      await expect(page.getByText('Cancel pairing?')).toBeVisible()
+      await expect(page.getByText('Stop pairing?')).toBeVisible()
       await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
 
       // Confirming tears down the pairing window and closes the dialog.
-      await page.getByRole('button', { name: /^Cancel pairing$/i }).click()
-      await expect(page.getByText('Cancel pairing?')).not.toBeVisible()
+      await page.getByRole('button', { name: 'Stop' }).click()
+      await expect(page.getByText('Stop pairing?')).not.toBeVisible()
       await expect(page.getByText('Pair device', { exact: true })).not.toBeVisible()
     })
 
@@ -129,12 +129,12 @@ test.describe('Sync UI @sync', () => {
       await expect(page.getByText(/alpha/i)).toBeVisible()
 
       await page.keyboard.press('Escape')
-      await expect(page.getByText('Cancel pairing?')).toBeVisible()
+      await expect(page.getByText('Stop pairing?')).toBeVisible()
 
       // Dismissing the confirmation must NOT close the pairing dialog, and
       // must leave the live window's contents (QR/passphrase) intact.
       await page.getByRole('button', { name: /Keep pairing/i }).click()
-      await expect(page.getByText('Cancel pairing?')).not.toBeVisible()
+      await expect(page.getByText('Stop pairing?')).not.toBeVisible()
       await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       await expect(page.getByText(/alpha/i)).toBeVisible()
     })

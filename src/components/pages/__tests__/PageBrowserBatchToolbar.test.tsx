@@ -191,9 +191,7 @@ describe('PageBrowserBatchToolbar', () => {
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: SELECTED })
@@ -229,9 +227,7 @@ describe('PageBrowserBatchToolbar', () => {
     renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() => {
       expect(useTabsStore.getState().tabs).toEqual([
@@ -255,9 +251,7 @@ describe('PageBrowserBatchToolbar', () => {
     const { onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalled()
     })
@@ -288,9 +282,7 @@ describe('PageBrowserBatchToolbar', () => {
     renderToolbar({ selectedIds: ['P1'] })
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalled()
     })
@@ -324,9 +316,7 @@ describe('PageBrowserBatchToolbar', () => {
     renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalled()
     })
@@ -351,9 +341,7 @@ describe('PageBrowserBatchToolbar', () => {
     renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalled()
     })
@@ -375,9 +363,7 @@ describe('PageBrowserBatchToolbar', () => {
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
@@ -405,9 +391,7 @@ describe('PageBrowserBatchToolbar', () => {
       const utils = renderToolbar()
 
       await user.click(screen.getByTestId('page-batch-trash-btn'))
-      await user.click(
-        await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-      )
+      await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(
           t('pageBrowser.batch.trashFailed'),
@@ -768,9 +752,7 @@ describe('batch trash — name-cache fan-out (#4008 review note 3)', () => {
     stubInvoke({ delete_blocks_by_ids: () => trashReply(ids, cascadedPageIds) })
     renderToolbar({ selectedIds: ids })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ids })
     })
@@ -860,9 +842,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
     stubInvoke({ delete_blocks_by_ids: () => trashReply(ids, cascadedPageIds) })
     renderToolbar({ selectedIds: ids })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ids })
     })
@@ -931,9 +911,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
       })
       renderToolbar({ selectedIds: ['P_LIVE', 'P_GONE'] })
       await user.click(screen.getByTestId('page-batch-trash-btn'))
-      await user.click(
-        await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-      )
+      await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
       await waitFor(() => {
         expect(changes).toHaveLength(2)
       })
@@ -979,9 +957,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
     // The batch itself belongs to SPACE_TEST, where the selected root lives.
     renderToolbar({ selectedIds: ['P_ROOT'], currentSpaceId: 'SPACE_TEST' })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['P_ROOT'] })
     })
@@ -1013,9 +989,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
 
     renderToolbar({ selectedIds: ['P_ROOT'] })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['P_ROOT'] })
     })
@@ -1162,9 +1136,7 @@ describe('batch actions — resolve cache and graph', () => {
 
   async function confirmTrash(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalled()
     })

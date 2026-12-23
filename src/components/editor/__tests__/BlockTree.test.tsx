@@ -7238,7 +7238,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     await screen.findByTestId('sortable-block-A')
 
     await user.click(screen.getByRole('button', { name: /Delete/i }))
-    await user.click(screen.getByRole('button', { name: /Yes, delete/i }))
+    await user.click(screen.getByRole('button', { name: 'Move to Trash' }))
 
     // Only the roots: B, under A, goes with it.
     await waitFor(() => {
@@ -7278,7 +7278,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     const deleteBtn = screen.getByRole('button', { name: /Delete/i })
     await user.click(deleteBtn)
 
-    expect(screen.getByText(/Delete 2 block/)).toBeInTheDocument()
+    expect(screen.getByText('Move 2 blocks to the Trash?')).toBeInTheDocument()
   })
 
   it('batch delete sends a single delete_blocks_by_ids IPC for the whole selection', async () => {
@@ -7308,7 +7308,7 @@ describe('BlockTree batch toolbar (#657)', () => {
 
     // Click Delete, then confirm
     await user.click(screen.getByRole('button', { name: /Delete/i }))
-    await user.click(screen.getByRole('button', { name: /Yes, delete/i }))
+    await user.click(screen.getByRole('button', { name: 'Move to Trash' }))
 
     await waitFor(() => {
       const batchCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'delete_blocks_by_ids')
@@ -8350,7 +8350,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
       expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: /Delete/i }))
-    await user.click(await screen.findByRole('button', { name: /Yes, delete/i }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     await waitFor(() => {
       expect(
@@ -8400,7 +8400,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
       expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: /Delete/i }))
-    await user.click(await screen.findByRole('button', { name: /Yes, delete/i }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     await waitFor(() => {
       expect(

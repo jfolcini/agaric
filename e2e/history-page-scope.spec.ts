@@ -54,7 +54,7 @@ test.describe('History scoped to one page (#6535) @pages', () => {
     await expect(rows.filter({ hasText: 'Bravo edit' })).toHaveCount(0)
 
     await rows.filter({ hasText: 'Alpha first' }).locator('.restore-to-here-btn').click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
     await expect(page.getByText('1 operation reverted successfully')).toBeVisible()
 
     // The way back to the whole vault's history.

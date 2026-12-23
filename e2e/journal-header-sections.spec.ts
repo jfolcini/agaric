@@ -78,7 +78,7 @@ test.describe('journal on a phone @journal @mobile @pages', () => {
       .getByRole('menuitem', { name: 'Delete page' })
       .click()
     const confirm = activeSheet(page)
-    await expect(confirm).toContainText('Delete the note for')
+    await expect(confirm).toContainText(/Move “.+” to the Trash\?/)
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
 
     await expect(confirm).toHaveCount(0)

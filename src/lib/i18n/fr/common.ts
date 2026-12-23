@@ -85,13 +85,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'Vous devez conserver au moins un espace — la suppression est désactivée pour le dernier espace restant.',
   'space.deleteDisabledInfo': 'Pourquoi cet espace ne peut pas être supprimé',
-  'space.deleteConfirmTitle': "Supprimer l’espace '{{name}}'\u00A0?",
-  'space.deleteConfirmDescription':
-    'Cet espace doit déjà être vide. Cette action est irréversible.',
+  'space.deleteConfirmTitle': 'Supprimer l’espace «\u00A0{{name}}\u00A0»\u00A0?',
+  'space.deleteConfirmDescription': 'Il est vide. Cette action est irréversible.',
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} élément de la Corbeille de cet espace ne pourra plus être restauré. Cette action est irréversible.',
+    '{{count}} élément de sa corbeille est supprimé avec lui. Cette action est irréversible.',
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} éléments de la Corbeille de cet espace ne pourront plus être restaurés. Cette action est irréversible.',
+    '{{count}} éléments de sa corbeille sont supprimés avec lui. Cette action est irréversible.',
   'space.deleteFailed': 'Échec de la suppression de l’espace',
   'space.renameFailed': 'Échec du renommage de l’espace',
   'space.accentFailed': 'Échec de la mise à jour de la couleur d’accentuation',
@@ -105,6 +104,7 @@ export const common: Record<string, string> = {
   'action.save': 'Enregistrer',
   'action.cancel': 'Annuler',
   'action.delete': 'Supprimer',
+  'action.moveToTrash': 'Mettre à la corbeille',
   'action.undo': 'Annuler',
   'action.redo': 'Rétablir',
   'action.retry': 'Réessayer',
@@ -214,7 +214,6 @@ export const common: Record<string, string> = {
   'sidebar.properties': 'Propriétés',
   'shortcuts.title': 'Aide-mémoire',
   'shortcuts.syntaxSection': 'Syntaxe',
-  'dialog.no': 'Non',
   'common.expand': 'Développer {{section}}',
   'common.collapse': 'Réduire {{section}}',
   'common.empty': '(vide)',
@@ -310,6 +309,7 @@ export const common: Record<string, string> = {
   'gestures.quickCapture.desc':
     'Touchez le bouton flottant en forme de stylo pour noter une idée dans votre journal.',
   'dialog.cancel': 'Annuler',
+  'dialog.cannotUndo': 'Cette action est irréversible.',
   'dialog.confirm': 'Confirmer',
   'data.importTitle': 'Importer',
   'data.importDesc':

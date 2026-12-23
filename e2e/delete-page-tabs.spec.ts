@@ -42,7 +42,9 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
 
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Delete page', exact: true }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete page', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
 
     // Lands where a single-tab delete lands: the Pages view the page was opened from.
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
@@ -74,7 +76,9 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
       .locator('[data-page-item]:has-text("Getting Started")')
       .getByRole('button', { name: 'Delete page' })
       .click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(grid.getByText('Getting Started', { exact: true })).toHaveCount(0)
 
     // Tab 1 emptied and closed; the view stays on Pages.

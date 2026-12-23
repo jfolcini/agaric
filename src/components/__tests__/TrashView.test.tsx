@@ -337,13 +337,40 @@ describe('TrashView', () => {
     await user.click(purgeBtn)
 
     // After first click, confirmation dialog should appear
-    expect(screen.getByText('Permanently delete?')).toBeInTheDocument()
+    expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
 
-    // Clicking "No" should cancel
-    const noBtn = screen.getByRole('button', { name: /No/i })
+    // Clicking Cancel should close it
+    const noBtn = screen.getByRole('button', { name: 'Cancel' })
     await user.click(noBtn)
 
-    expect(screen.queryByText('Permanently delete?')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Delete “.+” for good\?$/)).not.toBeInTheDocument()
+  })
+
+  it('names the item in plain words before deleting it for good', async () => {
+    const user = userEvent.setup()
+    mockListAndResolve([
+      makeBlock({
+        id: 'B1',
+        content: '**Call** the [plumber](https://example.com)\nabout the sink',
+        todo_state: 'TODO',
+        deleted_at: 1736899200000,
+      }),
+      makeBlock({
+        id: 'P1',
+        block_type: 'page',
+        content: '2025-06-15',
+        deleted_at: 1736899200000,
+      }),
+    ])
+    render(<TrashView />)
+
+    const purges = await screen.findAllByRole('button', { name: /^Purge$/i })
+    await user.click(purges[0] as HTMLElement)
+    expect(screen.getByText('Delete “Call the plumber” for good?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(purges[1] as HTMLElement)
+    expect(screen.getByText('Delete “Sun, Jun 15, 2025” for good?')).toBeInTheDocument()
   })
 
   // Destructive dialogs must not confirm on a reflex Enter on open.
@@ -357,13 +384,13 @@ describe('TrashView', () => {
     // Open the destructive purge confirmation.
     const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
     await user.click(purgeBtn)
-    expect(screen.getByText('Permanently delete?')).toBeInTheDocument()
+    expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
 
     // Cancel is auto-focused for destructive — reflex Enter dismisses.
     await user.keyboard('{Enter}')
 
     await waitFor(() => {
-      expect(screen.queryByText('Permanently delete?')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Delete “.+” for good\?$/)).not.toBeInTheDocument()
     })
 
     // purge_block MUST NOT have been called.
@@ -381,15 +408,15 @@ describe('TrashView', () => {
     const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
     await user.click(purgeBtn)
 
-    expect(screen.getByText('Permanently delete?')).toBeInTheDocument()
+    expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
 
     // Press Escape to dismiss
     await user.keyboard('{Escape}')
 
-    expect(screen.queryByText('Permanently delete?')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Delete “.+” for good\?$/)).not.toBeInTheDocument()
   })
 
-  it('purge executes on confirmation Yes click', async () => {
+  it('purge executes once confirmed', async () => {
     const user = userEvent.setup()
     const block = makeBlock({ id: 'B1', content: 'to purge', deleted_at: 1736899200000 })
     stubInvoke({
@@ -406,7 +433,7 @@ describe('TrashView', () => {
     await user.click(purgeBtn)
 
     // Second click (Yes) executes purge
-    const yesBtn = screen.getByRole('button', { name: /Yes/i })
+    const yesBtn = screen.getByRole('button', { name: 'Delete for good' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -449,7 +476,7 @@ describe('TrashView', () => {
     expect(await screen.findByText('block B')).toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: /^Purge$/i })[0] as HTMLElement)
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
       expect(screen.queryByText('block B')).not.toBeInTheDocument()
@@ -803,7 +830,7 @@ describe('TrashView', () => {
     await user.click(purgeBtn)
 
     // Second click (Yes) triggers purge which fails
-    const yesBtn = screen.getByRole('button', { name: /Yes/i })
+    const yesBtn = screen.getByRole('button', { name: 'Delete for good' })
     await user.click(yesBtn)
 
     // Block should still be in the list (purge failed)
@@ -861,7 +888,7 @@ describe('TrashView', () => {
     const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
     await user.click(purgeBtn)
 
-    const yesBtn = screen.getByRole('button', { name: /Yes/i })
+    const yesBtn = screen.getByRole('button', { name: 'Delete for good' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -1158,10 +1185,10 @@ describe('TrashView', () => {
     await user.click(purgeSelectedBtn)
 
     // Confirmation dialog should appear
-    expect(screen.getByText(/Permanently delete 2 items\?/)).toBeInTheDocument()
+    expect(screen.getByText(/Delete 2 items for good\?/)).toBeInTheDocument()
 
     // Confirm
-    const yesBtn = screen.getByRole('button', { name: /Yes/i })
+    const yesBtn = screen.getByRole('button', { name: 'Delete for good' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -1198,9 +1225,9 @@ describe('TrashView', () => {
     await user.click(screen.getByTestId('trash-item-checkbox'))
     await user.click(screen.getByRole('button', { name: /Purge selected/i }))
 
-    expect(screen.getByText('Permanently delete 1 item?')).toBeInTheDocument()
+    expect(screen.getByText('Delete 1 item for good?')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('1 block permanently deleted')
@@ -1673,11 +1700,9 @@ describe('TrashView', () => {
     const emptyTrashBtn = screen.getByTestId('trash-empty-trash-btn')
     await user.click(emptyTrashBtn)
 
-    expect(screen.getByText('Empty trash?')).toBeInTheDocument()
+    expect(screen.getByText('Empty the Trash?')).toBeInTheDocument()
     // Dialog description shows the count of trashed items.
-    expect(
-      screen.getByText('Permanently delete 1 item? This cannot be undone.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('1 item is deleted for good.')).toBeInTheDocument()
   })
 
   // Confirmation dialog shows the count of items that will be purged.
@@ -1690,12 +1715,8 @@ describe('TrashView', () => {
     await screen.findByText('only item')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
 
-    expect(
-      screen.getByText('Permanently delete 1 item? This cannot be undone.'),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText('Permanently delete 1 items? This cannot be undone.'),
-    ).not.toBeInTheDocument()
+    expect(screen.getByText('1 item is deleted for good.')).toBeInTheDocument()
+    expect(screen.queryByText('1 items are deleted for good.')).not.toBeInTheDocument()
   })
 
   it('empty-trash dialog uses plural form when multiple items are loaded', async () => {
@@ -1711,9 +1732,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
 
-    expect(
-      screen.getByText('Permanently delete 3 items? This cannot be undone.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('3 items are deleted for good.')).toBeInTheDocument()
   })
 
   // When more pages remain, the dialog must NOT claim a precise count
@@ -1734,15 +1753,9 @@ describe('TrashView', () => {
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
 
     // Paginated copy makes clear we're purging everything, not just the loaded set.
-    expect(
-      screen.getByText(
-        'Permanently delete every trashed item (2 loaded, more available)? This cannot be undone.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Everything in it is deleted for good.')).toBeInTheDocument()
     // The non-paginated copy must NOT appear, since it would understate the purge.
-    expect(
-      screen.queryByText('Permanently delete 2 items? This cannot be undone.'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('2 items are deleted for good.')).not.toBeInTheDocument()
   })
 
   // Empty Trash must scope to the active space: it must purge
@@ -1772,7 +1785,7 @@ describe('TrashView', () => {
     await user.click(emptyTrashBtn)
 
     // Confirm the dialog
-    const yesBtn = screen.getByRole('button', { name: /Yes/i })
+    const yesBtn = screen.getByRole('button', { name: 'Empty Trash' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -1819,7 +1832,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('purge_blocks_by_ids', { blockIds: ['B1'] })
@@ -1870,7 +1883,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('purge_blocks_by_ids', {
@@ -1897,7 +1910,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Trash emptied (5 items permanently deleted)')
@@ -1925,7 +1938,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Trash emptied (1 item permanently deleted)')
@@ -1952,7 +1965,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to empty trash')
@@ -1983,7 +1996,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -2019,7 +2032,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -2051,7 +2064,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -2072,10 +2085,8 @@ describe('TrashView', () => {
     const restoreAllBtn = screen.getByTestId('trash-restore-all-btn')
     await user.click(restoreAllBtn)
 
-    expect(screen.getByText('Restore all items?')).toBeInTheDocument()
-    expect(
-      screen.getByText('This will restore all items from the trash to their original locations.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Restore everything in the Trash?')).toBeInTheDocument()
+    expect(screen.getByText('Each item goes back where it was.')).toBeInTheDocument()
   })
 
   // Restore All must scope to the active space: it must restore
@@ -2108,7 +2119,7 @@ describe('TrashView', () => {
 
     // Confirm the dialog
     const dialog = screen.getByRole('alertdialog')
-    const restoreBtn = within(dialog).getByRole('button', { name: /^Restore$/i })
+    const restoreBtn = within(dialog).getByRole('button', { name: 'Restore all' })
     await user.click(restoreBtn)
 
     await waitFor(() => {
@@ -2158,7 +2169,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', { blockIds: ['B1'] })
@@ -2205,7 +2216,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', {
@@ -2233,7 +2244,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('3 items restored')
@@ -2261,7 +2272,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('1 item restored')
@@ -2289,7 +2300,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to restore all items')
@@ -2331,7 +2342,7 @@ describe('TrashView', () => {
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Restore$/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -2565,7 +2576,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
     await user.click(screen.getByRole('button', { name: /Purge selected/i }))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('2 blocks permanently deleted')
@@ -2653,7 +2664,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
     await user.click(screen.getByRole('button', { name: /Purge selected/i }))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to purge selected blocks')
@@ -2662,7 +2673,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
 
     // Confirmation dialog closed, but selection preserved for retry.
-    expect(screen.queryByText(/Permanently delete 2 items\?/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Delete 2 items for good\?/i)).not.toBeInTheDocument()
     const toolbar = screen.getByRole('toolbar')
     expect(within(toolbar).getByText('2 selected')).toBeInTheDocument()
     for (const cb of screen.getAllByTestId('trash-item-checkbox')) {
@@ -2710,7 +2721,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
     await user.click(screen.getByRole('button', { name: /Purge selected/i }))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
@@ -2750,7 +2761,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Trash emptied (5 items permanently deleted)')
@@ -2779,7 +2790,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/i }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to empty trash')
@@ -2901,7 +2912,7 @@ describe('TrashView  batch toolbar interaction', () => {
     await user.keyboard('{Shift>}{Delete}{/Shift}')
 
     // Batch purge confirmation should be visible.
-    expect(await screen.findByText(/Permanently delete 1 items?/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Delete 1 items? for good/i)).toBeInTheDocument()
   })
 
   it('toolbar shortcuts do nothing when nothing is selected', async () => {
@@ -2924,7 +2935,7 @@ describe('TrashView  batch toolbar interaction', () => {
     // no batch purge confirmation dialog mounted.
     expect(mockedInvoke).not.toHaveBeenCalledWith('restore_blocks_by_ids', expect.anything())
     expect(mockedInvoke).not.toHaveBeenCalledWith('purge_blocks_by_ids', expect.anything())
-    expect(screen.queryByText(/Permanently delete \d+ items\?/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Delete \d+ items for good\?/i)).not.toBeInTheDocument()
   })
 
   it('aria-keyshortcuts are advertised on the batch action buttons', async () => {
@@ -3185,7 +3196,7 @@ describe('TrashView restores — chips', () => {
     await screen.findByText('restorable')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Restore$/i }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restore all' }),
     )
 
     await expectChipsLive()
@@ -3238,7 +3249,7 @@ describe('TrashView restores — chips', () => {
     await screen.findByText('restorable')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
     await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Restore$/i }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restore all' }),
     )
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(nameTakenToast))
@@ -3293,7 +3304,7 @@ describe('TrashView bulk action that changes nothing', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to empty trash'))
     expect(toast.success).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('TrashView', 'empty trash changed nothing', {
@@ -3308,7 +3319,9 @@ describe('TrashView bulk action that changes nothing', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-restore-all-btn'))
-    await user.click(screen.getByRole('button', { name: 'Restore' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restore all' }),
+    )
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to restore all items'))
     expect(toast.success).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('TrashView', 'restore all changed nothing', {
@@ -3324,7 +3337,7 @@ describe('TrashView bulk action that changes nothing', () => {
     await screen.findByText('item 1')
     await selectBoth(user)
     await user.click(screen.getByTestId('trash-batch-purge-btn'))
-    await user.click(screen.getByRole('button', { name: /Yes/ }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to purge selected blocks'))
     expect(toast.success).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('TrashView', 'batch purge changed nothing', {

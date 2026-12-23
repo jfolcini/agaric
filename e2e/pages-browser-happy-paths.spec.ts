@@ -100,7 +100,7 @@ test('Ctrl+Click and Shift+Click select three pages, and batch Trash moves them 
 
   await toolbar.getByRole('button', { name: 'Trash', exact: true }).click()
   const confirm = activeAlertDialog(page)
-  await expect(confirm.getByText('Move 3 pages to Trash?', { exact: true })).toBeVisible()
+  await expect(confirm.getByText('Move 3 pages to the Trash?', { exact: true })).toBeVisible()
   await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
   await expect(flatPageTitles(page)).toHaveText(['Getting Started', 'Quick Notes'])
 
@@ -319,7 +319,7 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   const confirm = activeAlertDialog(page)
 
   await deleteRow('Projects')
-  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
   await expect(grid(page).getByText('Projects', { exact: true })).toHaveCount(0)
   await toast(page, 'Page deleted').getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(toast(page, 'Page restored')).toBeVisible()
@@ -331,7 +331,7 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   // The first delete fails; the confirm stays open, and Retry deletes once it is closed.
   await failNext(page, 'delete_block', 'database is locked')
   await deleteRow('Meetings')
-  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
   const failed = toast(page, 'Failed to delete page')
   await expect(failed).toBeVisible()
   await expect(confirm).toBeVisible()

@@ -185,7 +185,7 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     const deletePage = $('[role="menu"]').$('button*=Delete page')
     await deletePage.waitForClickable({ timeout: ACTION_TIMEOUT })
     await deletePage.click()
-    const confirm = $('[role="alertdialog"]').$('button*=Delete page')
+    const confirm = $('[role="alertdialog"]').$('button=Move to Trash')
     await confirm.waitForClickable({ timeout: ACTION_TIMEOUT })
     await confirm.click()
     // With a template, a today with no page shows the template unsaved.
