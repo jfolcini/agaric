@@ -72,8 +72,15 @@ const findBridge: BridgeStore = {
 
 const paletteBridge: BridgeStore = {
   isOpen: () => useCommandPaletteStore.getState().open,
-  open: () => useCommandPaletteStore.getState().open$(),
-  close: () => useCommandPaletteStore.getState().close(),
+  open: () => {
+    useCommandPaletteStore.getState().open$()
+    useCommandPaletteStore.setState({ inSheet: true })
+  },
+  close: () => {
+    useCommandPaletteStore.getState().close()
+    // The other segment took its place, so it starts empty when it comes back.
+    if (useSearchSheetStore.getState().open) useCommandPaletteStore.getState().setQuery('')
+  },
   setQuery: (q) => useCommandPaletteStore.getState().setQuery(q),
   subscribeQuery: (listener) => subscribeToQuery(useCommandPaletteStore, listener),
 }

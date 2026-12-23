@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { CommandPalette } from '@/components/common/CommandPalette'
+import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { useNavigationStore } from '@/stores/navigation'
 import { addRecentSearch, getRecentSearches } from '@/stores/recent-searches'
 import { useSpaceStore } from '@/stores/space'
@@ -37,6 +37,11 @@ vi.mock('@/hooks/useIsMobile', () => ({
 
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { searchBlocks, searchBlocksPartitioned } from '@/lib/ipc-helpers'
+
+/** The palette as App shows it: open while the store says so. */
+function CommandPalette() {
+  return <Palette open={useCommandPaletteStore((state) => state.open)} />
+}
 
 const mockedSearchBlocksPartitioned = vi.mocked(searchBlocksPartitioned)
 const mockedSearchBlocks = vi.mocked(searchBlocks)

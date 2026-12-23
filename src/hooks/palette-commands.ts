@@ -355,9 +355,10 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     // page dialog.
     shortcutId: 'createNewPage',
     run: ({ onClose }) => {
-      const { newTab } = useCommandPaletteStore.getState()
+      // *Repeat last command* runs it with the palette closed, for this tab.
+      const { open, newTab } = useCommandPaletteStore.getState()
       onClose()
-      openNewPageDialog('', { newTab })
+      openNewPageDialog('', { newTab: open && newTab })
     },
   },
   {

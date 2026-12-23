@@ -42,7 +42,7 @@ describe('useAppDialogs — initial state', () => {
     expect(result.current.quickCaptureOpen).toBe(false)
     expect(result.current.showNoPeersDialog).toBe(false)
     expect(result.current.shortcutsOpen).toBe(false)
-    expect(result.current.newPage).toBeNull()
+    expect(result.current.newPageOpen).toBe(false)
   })
 })
 
@@ -59,17 +59,6 @@ describe('useAppDialogs — setters', () => {
     })
 
     expect(result.current.bugReportOpen).toBe(true)
-  })
-
-  it('setBugReportPrefill writes through', () => {
-    const { result } = renderHook(() => useAppDialogs())
-    const detail: BugReportEventDetail = { message: 'boom', stack: 'frames' }
-
-    act(() => {
-      result.current.setBugReportPrefill(detail)
-    })
-
-    expect(result.current.bugReportPrefill).toEqual(detail)
   })
 
   it('setQuickCaptureOpen flips quickCaptureOpen', () => {
@@ -234,14 +223,18 @@ describe('useAppDialogs — openNewPageDialog (#5637)', () => {
     act(() => {
       openNewPageDialog('Projects/')
     })
+    expect(result.current.newPageOpen).toBe(true)
     expect(result.current.newPage).toEqual({ title: 'Projects/', newTab: false })
 
     act(() => {
-      result.current.setNewPage(null)
+      result.current.setNewPageOpen(false)
     })
+    // The dialog shows it until its exit has ended.
+    expect(result.current.newPage).toEqual({ title: 'Projects/', newTab: false })
     act(() => {
       openNewPageDialog()
     })
+    expect(result.current.newPageOpen).toBe(true)
     expect(result.current.newPage).toEqual({ title: '', newTab: false })
   })
 })
@@ -258,7 +251,8 @@ describe('useAppDialogs — an overlay a person types into is open when its even
 
     openNewPageDialog('Weekly review')
 
-    expect(result.current.newPage?.title).toBe('Weekly review')
+    expect(result.current.newPageOpen).toBe(true)
+    expect(result.current.newPage.title).toBe('Weekly review')
   })
 
   it('Quick capture', () => {

@@ -41,6 +41,7 @@ import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { usePageCreation } from '@/hooks/usePageCreation'
 import type { BlockRow } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
@@ -163,6 +164,9 @@ export function NewPageDialog({
   // opened, whose view takes focus instead.
   const [returnFocusTo] = useState(() => document.activeElement)
   const openedPageRef = useRef(false)
+  useFocusOnClose(open, () => {
+    if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
+  })
 
   // This dialog's own matcher cache, filled once on open the way `[[` fills
   // the picker's (its empty query): without it a query past two characters
@@ -265,14 +269,7 @@ export function NewPageDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content
-        data-testid="new-page-dialog"
-        aria-describedby={undefined}
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
-        }}
-      >
+      <Content data-testid="new-page-dialog" aria-describedby={undefined}>
         <Header>
           <Title>{t('newPageDialog.title')}</Title>
         </Header>
