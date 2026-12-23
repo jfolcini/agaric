@@ -51,7 +51,7 @@ An RW write tells open views to reload through `view_notify.rs`. A tool that tou
 
 ## Disconnect grace period
 
-When `mcp_disconnect_all` fires mid-call, `run_connection` gives the in-flight call `MCP_DISCONNECT_GRACE_PERIOD` so the reply and activity entry can land before the stream drops. Don't lower it below the slowest tool's p95 latency.
+When `mcp_disconnect_all` fires mid-call, `run_connection` gives the in-flight call `MCP_DISCONNECT_GRACE_PERIOD` so the reply can land before the stream drops. Don't lower it below the slowest tool's p95 latency.
 
 ## Agents
 
