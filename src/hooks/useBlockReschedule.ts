@@ -21,7 +21,7 @@ export type TaskDates = Partial<Record<RescheduleField, string | null>>
  */
 export function movedFields(
   task: { [F in RescheduleField]?: BlockRow[F] | undefined },
-  fields: readonly RescheduleField[],
+  fields: readonly RescheduleField[] = [],
 ): readonly RescheduleField[] {
   if (fields.length > 0) return fields
   return [task.scheduled_date && !task.due_date ? 'scheduled_date' : 'due_date']
@@ -47,7 +47,7 @@ export function fieldsToMove({ task, fields }: PlacedTask, to: string | null): R
 export function movedDates(
   task: { [F in RescheduleField]?: BlockRow[F] | undefined },
   date: string,
-  fields: readonly RescheduleField[] = [],
+  fields?: readonly RescheduleField[],
 ): TaskDates {
   return Object.fromEntries(movedFields(task, fields).map((field) => [field, date]))
 }

@@ -813,6 +813,21 @@ describe('useBatchPropertyRows', () => {
       expect(renderedStyleOf('B1')).toBe('ordered')
     })
 
+    it('a refused write leaves a style shown since', async () => {
+      stubInvoke({ get_batch_properties: () => ({ B1: [] }) })
+      const { styleOf, renderedStyleOf } = renderPeeked(['B1'])
+      await waitFor(() => expect(styleOf('B1')).toBe('none'))
+
+      let refuse: (written: boolean) => void = () => undefined
+      act(() => {
+        refuse = showListStyle('B1', 'bullet')
+        showListStyle('B1', 'ordered')
+      })
+      act(() => refuse(false))
+      expect(styleOf('B1')).toBe('ordered')
+      expect(renderedStyleOf('B1')).toBe('ordered')
+    })
+
     it('holds over a fetch that answers before the write settles, and not after', async () => {
       const held: Array<(rows: Record<string, PropertyRow[]>) => void> = []
       stubInvoke({

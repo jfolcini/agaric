@@ -314,6 +314,8 @@ export function useUndoShortcuts(): void {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (isEditableTarget(e.target)) return
+      // An open question can be about the change an undo would take back.
+      if ((e.target as Element).closest?.('[role="alertdialog"]')) return
 
       // Skip while the roving block editor is mounted. A `data-editor-portal`
       // overlay (context menu, date picker) can hold DOM focus on a plain

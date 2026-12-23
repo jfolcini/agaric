@@ -401,6 +401,23 @@ describe('useUndoShortcuts', () => {
     })
   })
 
+  it('does NOT fire while a question is open, which can be about the change it would undo', () => {
+    const question = document.createElement('div')
+    question.setAttribute('role', 'alertdialog')
+    const button = document.createElement('button')
+    question.append(button)
+    document.body.append(question)
+    onTestFinished(() => question.remove())
+    const { unmount } = renderHook(() => useUndoShortcuts())
+    onTestFinished(unmount)
+
+    fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
+    fireEvent.keyDown(button, { key: 'y', ctrlKey: true })
+
+    expect(mockUndo).not.toHaveBeenCalled()
+    expect(mockRedo).not.toHaveBeenCalled()
+  })
+
   it('Cmd+Z works (metaKey for Mac)', () => {
     const { unmount } = renderHook(() => useUndoShortcuts())
 

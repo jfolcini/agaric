@@ -30,7 +30,7 @@ import { useExtraBlockProperties } from '@/hooks/useExtraBlockProperties'
 import { useListStyles } from '@/hooks/useListStyles'
 import { delegatedLinkClickProps } from '@/hooks/useOpenInBackgroundTab'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
-import { DROP_LINE_CLASS, DROP_ROW_CLASS } from '@/lib/drop-line'
+import { DROP_GUIDE_CLASS, DROP_LINE_CLASS, DROP_ROW_CLASS } from '@/lib/drop-line'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
@@ -462,10 +462,7 @@ function DragIndentGuides({
             key={level}
             data-testid={`drag-indent-guide-${level}`}
             data-target={isTarget ? 'true' : undefined}
-            className={cn(
-              'absolute inset-y-0',
-              isTarget ? 'w-0.5 bg-(--accent-blue)/70' : 'w-px bg-primary/10',
-            )}
+            className={cn('absolute inset-y-0', isTarget ? DROP_GUIDE_CLASS : 'w-px bg-primary/10')}
             style={{ left: `calc(var(--indent-width) * ${level})` }}
           />
         )
