@@ -6297,7 +6297,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
 /// the cursor to, so a vault that exited cleanly boots with nothing to heal.
 ///
 /// Boot-level on purpose: the call site once announced a rewind whatever the
-/// heal decided, so only a boot shows both lines are gone.
+/// heal decided, so only a boot shows that nothing does.
 #[tokio::test]
 async fn a_healthy_boot_replays_nothing_and_is_silent_about_the_cursor_4018() {
     #[derive(Clone, Default)]
