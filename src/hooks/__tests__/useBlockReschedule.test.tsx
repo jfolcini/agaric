@@ -169,12 +169,10 @@ describe('useBlockReschedule.reschedule', () => {
 
     const { result } = renderHook(() => useBlockReschedule())
 
-    let outcome: { field: 'due_date' | 'scheduled_date' } | undefined
     await act(async () => {
-      outcome = await result.current.reschedule('BLOCK_1', '2026-04-15')
+      await result.current.reschedule('BLOCK_1', '2026-04-15')
     })
 
-    expect(outcome).toEqual({ field: 'due_date' })
     expect(mockedInvoke).toHaveBeenNthCalledWith(1, 'get_block', { blockId: 'BLOCK_1' })
     expect(mockedInvoke).toHaveBeenNthCalledWith(2, 'set_due_date', {
       blockId: 'BLOCK_1',
@@ -191,12 +189,10 @@ describe('useBlockReschedule.reschedule', () => {
 
     const { result } = renderHook(() => useBlockReschedule())
 
-    let outcome: { field: 'due_date' | 'scheduled_date' } | undefined
     await act(async () => {
-      outcome = await result.current.reschedule('BLOCK_1', '2026-04-15')
+      await result.current.reschedule('BLOCK_1', '2026-04-15')
     })
 
-    expect(outcome).toEqual({ field: 'scheduled_date' })
     expect(mockedInvoke).toHaveBeenNthCalledWith(2, 'set_scheduled_date', {
       blockId: 'BLOCK_1',
       date: '2026-04-15',
@@ -212,15 +208,47 @@ describe('useBlockReschedule.reschedule', () => {
 
     const { result } = renderHook(() => useBlockReschedule())
 
-    let outcome: { field: 'due_date' | 'scheduled_date' } | undefined
     await act(async () => {
-      outcome = await result.current.reschedule('BLOCK_1', '2026-04-15')
+      await result.current.reschedule('BLOCK_1', '2026-04-15')
     })
 
-    expect(outcome).toEqual({ field: 'due_date' })
     expect(mockedInvoke).toHaveBeenNthCalledWith(2, 'set_due_date', {
       blockId: 'BLOCK_1',
       date: '2026-04-15',
+    })
+  })
+
+  it.each([
+    [['scheduled_date'], ['set_scheduled_date']],
+    [['due_date'], ['set_due_date']],
+  ] as const)(
+    'writes only %j when told to, whatever dates the block has',
+    async (fields, setters) => {
+      stubInvoke({ set_due_date: () => block1, set_scheduled_date: () => block1 })
+
+      const { result } = renderHook(() => useBlockReschedule())
+      await act(async () => {
+        await result.current.reschedule('BLOCK_1', '2026-04-15', fields)
+      })
+
+      expect(mockedInvoke.mock.calls).toEqual(
+        setters.map((setter) => [setter, { blockId: 'BLOCK_1', date: '2026-04-15' }]),
+      )
+    },
+  )
+
+  it('writes both dates when told to, into the page store too', async () => {
+    const { owner } = mountPageStores({ due_date: '2026-04-10', scheduled_date: '2026-04-10' })
+    stubInvoke({ set_due_date: () => block1, set_scheduled_date: () => block1 })
+
+    const { result } = renderHook(() => useBlockReschedule())
+    await act(async () => {
+      await result.current.reschedule('BLOCK_1', '2026-04-15', ['due_date', 'scheduled_date'])
+    })
+
+    expect(owner.getState().blocksById.get('BLOCK_1')).toMatchObject({
+      due_date: '2026-04-15',
+      scheduled_date: '2026-04-15',
     })
   })
 
@@ -234,12 +262,10 @@ describe('useBlockReschedule.reschedule', () => {
 
     const { result } = renderHook(() => useBlockReschedule())
 
-    let outcome: { field: 'due_date' | 'scheduled_date' } | undefined
     await act(async () => {
-      outcome = await result.current.reschedule('BLOCK_1', '2026-04-15')
+      await result.current.reschedule('BLOCK_1', '2026-04-15')
     })
 
-    expect(outcome).toEqual({ field: 'due_date' })
     expect(warnSpy).toHaveBeenCalledWith(
       'useBlockReschedule',
       'reschedule getBlock lookup failed; falling back to setDueDate',

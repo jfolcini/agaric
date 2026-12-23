@@ -152,7 +152,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
           {availableSpaces.map((space) => (
             <PopoverMenuItem
               key={space.id}
-              active={space.id === currentSpaceId}
+              checked={space.id === currentSpaceId}
               aria-current={space.id === currentSpaceId ? 'true' : undefined}
               onClick={() => pick(space.id)}
             >

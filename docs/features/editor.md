@@ -374,6 +374,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   `Ctrl+Y` / `Ctrl+Shift+Z` redo.
 - **Page undo keeps to this visit.**
   It takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
+  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.

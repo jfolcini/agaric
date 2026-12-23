@@ -6,7 +6,7 @@
  * the menu's purpose too.
  */
 
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -61,8 +61,7 @@ export function JournalModeMenu<M extends string>({
           {modes.map((m) => (
             <li key={m}>
               <PopoverMenuItem
-                className="justify-between"
-                active={m === mode}
+                checked={m === mode}
                 aria-current={m === mode ? 'true' : undefined}
                 onClick={() => {
                   onSelect(m)
@@ -70,7 +69,6 @@ export function JournalModeMenu<M extends string>({
                 }}
               >
                 {labels[m]}
-                {m === mode && <Check aria-hidden="true" />}
               </PopoverMenuItem>
             </li>
           ))}

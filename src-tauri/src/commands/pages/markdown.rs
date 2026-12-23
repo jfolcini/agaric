@@ -269,21 +269,12 @@ pub async fn duplicate_block_inner(
         .ok_or_else(|| AppError::validation(format!("block '{block_id}' is on no page")))?;
     let data = load_page_export_data(&mut tx, page_id.as_str(), PageRead::Duplicate).await?;
     let (source, ids) = render_subtree(&data, &root);
-    let parsed = import::parse_document_outline(&source);
-    // A value the grammar cannot carry, such as a carriage return in the
-    // text, reads back as extra text or an extra block: refuse, never write a
-    // mangled copy.
-    let anchors = parsed.blocks.iter().map(|b| b.block_anchor.as_deref());
-    if !anchors.eq(ids.iter().map(|id| Some(id.as_str()))) {
-        return Err(AppError::validation(format!(
+    let blocks = read_copied(&source, &ids).ok_or_else(|| {
+        AppError::validation(format!(
             "block '{block_id}' holds a value Duplicate cannot copy"
-        )));
-    }
-    let mut lines = PropertyLines::load_for_block(&mut tx, &page_id, PropertyWrite::Copy).await?;
-    // A copy writes back each list its blocks held, declared or not.
-    for (block, key, text) in held_lists(&data) {
-        lines.note_list(HeldBy::Block(Some(&block)), key, text);
-    }
+        ))
+    })?;
+    let lines = copied_property_lines(&mut tx, &page_id, &data).await?;
     let parent_id = root.parent_id.map(BlockId::into_string);
     let siblings =
         super::super::blocks::move_ops::ordered_live_children(&mut tx, parent_id.as_deref())
@@ -300,7 +291,7 @@ pub async fn duplicate_block_inner(
         device_id,
         parent_id,
         index,
-        &parsed.blocks,
+        &blocks,
         &lines,
     ))
     .await?;
