@@ -12,15 +12,16 @@ import { DayMenu } from '@/components/journal/DayMenu'
 import { t } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space'
 
-const phone = vi.hoisted(() => ({ on: false }))
-vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => phone.on }))
-vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => phone.on }))
+const device = vi.hoisted(() => ({ touch: false, narrow: false }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.narrow }))
 
 const DAY = 'Sun, Jun 15, 2025'
 const held = new Map<string, number>()
 
 beforeEach(() => {
-  phone.on = false
+  device.touch = false
+  device.narrow = false
   held.clear()
   vi.mocked(invoke).mockImplementation(mockInvokeCommands(bookmarkInvokeHandlers(held)))
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
@@ -43,19 +44,24 @@ describe.each([
   ['a phone’s sheet', true],
 ])('DayMenu as %s', (_name, onPhone) => {
   beforeEach(() => {
-    phone.on = onPhone
+    device.touch = onPhone
+    device.narrow = onPhone
   })
 
   it('bookmarks the day, then says that it can be undone', async () => {
     const user = userEvent.setup()
     const trigger = renderMenu()
     await user.click(trigger)
-    await user.click(await screen.findByRole('menuitem', { name: t('journal.dayBookmark') }))
+    const add = await screen.findByRole('menuitem', { name: t('journal.dayBookmark') })
+    expect(add.querySelector('svg')).toHaveAttribute('fill', 'none')
+    await user.click(add)
     await waitFor(() => expect([...held.keys()]).toEqual(['PAGE_1']))
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
 
     await user.click(trigger)
-    await user.click(await screen.findByRole('menuitem', { name: t('journal.dayRemoveBookmark') }))
+    const remove = await screen.findByRole('menuitem', { name: t('journal.dayRemoveBookmark') })
+    expect(remove.querySelector('svg')).toHaveAttribute('fill', 'currentColor')
+    await user.click(remove)
     await waitFor(() => expect(held.size).toBe(0))
   })
 
@@ -76,6 +82,26 @@ describe.each([
     expect(onDeleteRequest).toHaveBeenCalledTimes(1)
   })
 })
+
+it.each([
+  ['a phone', true, true, 1],
+  ['a narrow window', false, true, 0],
+  ['a tablet', true, false, 0],
+])(
+  'DayMenu on %s closes without a pick and deletes nothing',
+  async (_name, touch, narrow, sheets) => {
+    device.touch = touch
+    device.narrow = narrow
+    const user = userEvent.setup()
+    const onDeleteRequest = vi.fn()
+    await user.click(renderMenu(onDeleteRequest))
+    await screen.findByRole('menu')
+    expect(document.querySelectorAll('[data-slot="sheet-content"]')).toHaveLength(sheets)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(onDeleteRequest).not.toHaveBeenCalled()
+  },
+)
 
 it('DayMenu is off while its day is being deleted', () => {
   expect(renderMenu(vi.fn(), true)).toBeDisabled()

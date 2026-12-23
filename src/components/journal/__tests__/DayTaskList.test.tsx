@@ -12,6 +12,7 @@ import type { PlacedTask } from '@/components/agenda/task-buckets'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import type { RescheduleField } from '@/hooks/useBlockReschedule'
+import { t } from '@/lib/i18n'
 
 const mockedInvoke = vi.mocked(invoke)
 const TITLES = new Map([['PAGE_1', 'Projects']])
@@ -97,13 +98,51 @@ describe('DayTaskList', () => {
     expect(onNavigateToPage).toHaveBeenCalledExactlyOnceWith('PAGE_1', 'Projects', 'B')
   })
 
+  it('opens a clicked task, End reaches the last, and its keys do not scroll the week', async () => {
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    render(
+      <DayTaskList
+        label="No date"
+        titles={TITLES}
+        tasks={[placed('A'), placed('B'), placed('C')]}
+        onNavigateToPage={onNavigateToPage}
+      />,
+    )
+    const rows = screen.getAllByTestId('day-task')
+    rows[0]?.focus()
+    await user.keyboard('{End}')
+    expect(rows[2]).toHaveFocus()
+    // `fireEvent` returns false for an event whose default was prevented.
+    expect(fireEvent.keyDown(rows[2] as HTMLElement, { key: 'ArrowUp' })).toBe(false)
+    expect(fireEvent.keyDown(rows[1] as HTMLElement, { key: 'x' })).toBe(true)
+    await user.click(screen.getByText('Task A'))
+    expect(onNavigateToPage).toHaveBeenCalledExactlyOnceWith('PAGE_1', 'Projects', 'A')
+  })
+
+  it('names a page with no title, and a task with no text', () => {
+    const { task, fields } = placed('A')
+    render(
+      <DayTaskList
+        label="No date"
+        titles={new Map()}
+        tasks={[{ task: { ...task, content: '' }, fields }]}
+      />,
+    )
+    expect(screen.getByTestId('day-task')).toHaveTextContent(t('duePanel.emptyContent'))
+    expect(screen.getByTestId('day-task')).toHaveTextContent(t('duePanel.untitled'))
+  })
+
   it('draws 50 tasks, then 50 more on demand', async () => {
     const user = userEvent.setup()
-    const tasks = Array.from({ length: 70 }, (_, i) => placed(`T${i}`))
-    render(<DayTaskList label="No date" titles={TITLES} tasks={tasks} />)
+    const tasks = Array.from({ length: 100 }, (_, i) => placed(`T${i}`))
+    const { rerender } = render(
+      <DayTaskList label="No date" titles={TITLES} tasks={[...tasks, placed('LAST')]} />,
+    )
     expect(screen.getAllByTestId('day-task')).toHaveLength(50)
     await user.click(screen.getByRole('button', { name: /load more/i }))
-    expect(screen.getAllByTestId('day-task')).toHaveLength(70)
+    expect(screen.getAllByTestId('day-task')).toHaveLength(100)
+    rerender(<DayTaskList label="No date" titles={TITLES} tasks={tasks} />)
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
   })
 

@@ -132,11 +132,11 @@ export function weekTasks(
   { days, today }: { days: string[]; today: string },
 ): WeekTasks {
   const weekStart = days[0] ?? today
-  const place = (isHere: (date: string, task: BlockRow, field: RescheduleField) => boolean) =>
+  const place = (isHere: (date: string, task: BlockRow) => boolean) =>
     tasks.flatMap((task): PlacedTask[] => {
       const fields = RESCHEDULE_FIELDS.filter((field) => {
         const date = task[field]
-        return date != null && isHere(date, task, field)
+        return date != null && isHere(date, task)
       })
       return fields.length > 0 ? [{ task, fields }] : []
     })
@@ -145,18 +145,14 @@ export function weekTasks(
     return rows.toSorted((a, b) => order(a.task, b.task))
   }
   // Planned for a day before the week and not late yet: today's, or no day would have it.
-  const isPassedPlan = (date: string, task: BlockRow, field: RescheduleField) =>
-    field === 'scheduled_date' && date < weekStart && !isOverdue(task, today)
+  const isPassedPlan = (date: string, task: BlockRow) => date < weekStart && !isOverdue(task, today)
   const deadlineOf = (task: BlockRow) => task.due_date ?? task.scheduled_date ?? ''
   return {
     byDay: new Map(
       days.map((day) => [
         day,
         sorted(
-          place(
-            (date, task, field) =>
-              date === day || (day === today && isPassedPlan(date, task, field)),
-          ),
+          place((date, task) => date === day || (day === today && isPassedPlan(date, task))),
           () => day,
         ),
       ]),

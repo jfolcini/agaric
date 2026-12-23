@@ -38,8 +38,8 @@ vi.mock('@/hooks/useBatchCounts', () => ({
 // ── Mock useOpenTasks ───────────────────────────────────────────────
 const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[] }))
 vi.mock('@/hooks/useOpenTasks', () => ({
-  useOpenTasks: () => ({
-    tasks: openTasks.tasks,
+  useOpenTasks: (enabled: boolean) => ({
+    tasks: enabled ? openTasks.tasks : [],
     titles: new Map([['OTHER', 'Projects']]),
     loading: false,
     failed: false,
@@ -313,7 +313,7 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     return () => vi.useRealTimers()
   })
 
-  const task = (content: string, due: string | null, page = 'OTHER') =>
+  const task = (content: string, due: string | null, page: string | null = 'OTHER') =>
     makeBlock({
       id: content.toUpperCase().replaceAll(/\W/g, '_'),
       content,
@@ -333,7 +333,11 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
       task('In Tuesday’s notes', '2025-01-16', 'page-2025-01-14'),
     ]
     renderWeek()
-    expect(rowsIn(screen.getByTestId('day-section-2025-01-16'))).toHaveLength(2)
+    const list = screen.getByRole('list', { name: 'Tasks for Thu, Jan 16, 2025' })
+    expect(screen.getByTestId('day-section-2025-01-16')).toContainElement(list)
+    expect(rowsIn(list)).toHaveLength(2)
+    // The other six days have none.
+    expect(screen.getAllByRole('list')).toHaveLength(1)
     expect(screen.getByText('From elsewhere')).toBeInTheDocument()
     expect(screen.getByText('In Tuesday’s notes')).toBeInTheDocument()
     expect(screen.queryByText('In its own notes')).not.toBeInTheDocument()
@@ -360,15 +364,22 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
       task('Undated one', null),
       task('Undated two', null),
       task('Undated in the notes', null, 'page-2025-01-14'),
+      task('Old in the notes', '2025-01-02', 'page-2025-01-14'),
     ]
     const { container } = renderWeek()
     const overdue = screen.getByRole('region', { name: 'Overdue' })
     const noDate = screen.getByRole('region', { name: 'No date' })
     expect(within(overdue).getByRole('button')).toHaveTextContent('Overdue 1')
+    expect(within(overdue).getByRole('button')).toHaveClass('text-alert-error-foreground')
+    expect(within(noDate).getByRole('button')).toHaveAttribute('aria-expanded', 'false')
     expect(within(noDate).getByRole('button')).toHaveTextContent('No date 2')
     expect(screen.queryAllByTestId('day-task')).toHaveLength(0)
 
     await user.click(within(noDate).getByRole('button'))
+    expect(within(noDate).getByRole('button', { name: /^No date/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     expect(rowsIn(noDate)).toHaveLength(2)
     await user.click(within(overdue).getByRole('button'))
     expect(rowsIn(overdue)).toHaveLength(1)
@@ -376,6 +387,27 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     // A source to drag from, not a day to drop on.
     expect(overdue.closest('[data-testid^="reschedule-drop-zone"]')).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('follows the tasks as they change', () => {
+    openTasks.tasks = [task('First', '2025-01-16')]
+    const { rerender } = renderWeek()
+    openTasks.tasks = [task('Second', '2025-01-16')]
+    rerender(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={async () => true} />)
+    expect(screen.getAllByTestId('day-task')).toHaveLength(1)
+    expect(screen.getByText('Second')).toBeInTheDocument()
+  })
+
+  it('lists a task of no page on a day with no note', () => {
+    openTasks.tasks = [task('Loose', '2025-01-16', null), task('Loose, undated', null, null)]
+    render(
+      <WeeklyView
+        makeDayEntry={(d) => ({ ...makeDayEntry(d), pageId: null })}
+        onAddBlock={async () => true}
+      />,
+    )
+    expect(rowsIn(screen.getByTestId('day-section-2025-01-16'))).toHaveLength(1)
+    expect(screen.getByRole('region', { name: 'No date' })).toBeInTheDocument()
   })
 
   it('leaves out an empty Overdue and No date', () => {

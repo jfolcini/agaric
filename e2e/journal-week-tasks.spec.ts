@@ -89,3 +89,14 @@ test('a task planned for one day and due on another moves only the date it is dr
     due_date: FRIDAY,
   })
 })
+
+test('a long task shortens itself before its page’s name @journal', async ({ page }) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [
+    { content: `Water ${'every plant in the house and '.repeat(12)}`, todo: 'TODO', due: FRIDAY },
+  ])
+  await openNextWeek(page)
+  const name = row(day(page, FRIDAY), 'Water').locator('span.truncate').last()
+  await expect(name).toBeVisible()
+  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+})

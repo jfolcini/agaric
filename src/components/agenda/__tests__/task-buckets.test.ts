@@ -203,14 +203,17 @@ describe('weekTasks', () => {
         task('PLAN_PASSED_NO_DUE', '2026-12-22', null),
         task('LATE_MONDAY', null, '2026-12-28'),
         task('LATE_PLANNED_THURSDAY', '2026-12-31', '2026-12-27'),
+        task('LATE_PLANNED_TODAY', '2026-12-30', '2026-12-27'),
       ]),
     ).toEqual({
       '2026-12-28': ['LATE_MONDAY due_date'],
+      '2026-12-30': ['LATE_PLANNED_TODAY scheduled_date'],
       '2026-12-31': ['LATE_PLANNED_THURSDAY scheduled_date'],
       overdue: [
         'PLAN_PASSED_NO_DUE scheduled_date',
         'LATE due_date scheduled_date',
         'LATE_PLANNED_THURSDAY due_date',
+        'LATE_PLANNED_TODAY due_date',
       ],
     })
   })

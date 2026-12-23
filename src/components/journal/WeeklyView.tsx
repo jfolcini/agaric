@@ -79,8 +79,8 @@ export function WeeklyView({
   const { byDay, overdue, noDate } = useMemo(() => {
     const week = weekTasks(tasks, { days: entries.map((e) => e.dateStr), today: todayStr })
     // A task written in one of the week's notes is there already.
-    const notes = new Set(entries.map((e) => e.pageId).filter((id) => id != null))
-    const elsewhere = ({ task }: PlacedTask) => task.page_id == null || !notes.has(task.page_id)
+    const notes = new Set(entries.map((e) => e.pageId))
+    const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
     return {
       byDay: week.byDay,
       overdue: week.overdue.filter(elsewhere),
