@@ -86,8 +86,10 @@ pub fn reverse_rewrite_properties(record: &OpRecord) -> Result<OpPayload, AppErr
 /// merge's moved value, a value that doesn't fit moved to another key,
 /// or the undo of either. Both move a value in only where the block held none,
 /// so a value moved into `key` is another key's, and its moving out again (the
-/// undo) leaves `key` where it is. A value a merge dropped or a move left
-/// stays under its key, and so does one an undo brought back.
+/// undo) leaves `key` where it is. One deleted there lets a second move in, so
+/// `key` stays through as many moves out as there were moves in. A value a
+/// merge dropped or a move left stays under its key, and so does one an undo
+/// brought back.
 ///
 /// An option rename maps `old_option` to `new_option` only: no block held
 /// `new_option` before it, so a value equal to it is an older, different one.
@@ -151,7 +153,7 @@ async fn forward_in_space(
     .fetch_all(&mut *conn)
     .await?;
     let mut key = key.to_owned();
-    let mut moved_in = false;
+    let mut moved_in = 0_usize;
     for row in rows {
         match row.op_type.as_str() {
             "rename_property_key" => {
@@ -174,13 +176,9 @@ async fn forward_in_space(
                 let Some(block) = block else { continue };
                 let p: RewriteValues = serde_json::from_str(&row.payload)?;
                 match value_move(&p.values, block, &key) {
-                    Some(ValueMove::Out(to)) => {
-                        if !moved_in {
-                            key = to.to_owned();
-                        }
-                        moved_in = false;
-                    }
-                    Some(ValueMove::In) => moved_in = true,
+                    Some(ValueMove::Out(to)) if moved_in == 0 => key = to.to_owned(),
+                    Some(ValueMove::Out(_)) => moved_in -= 1,
+                    Some(ValueMove::In) => moved_in += 1,
                     None => {}
                 }
             }
@@ -849,6 +847,28 @@ mod option_walk_tests {
         })
     }
 
+    /// A rewrite that moves [`BLOCK`]'s value from `from` to `to`.
+    fn value_moved(from: &str, to: &str) -> OpPayload {
+        let a = || {
+            Some(PropertyValueFields {
+                value_text: Some("a".into()),
+                ..Default::default()
+            })
+        };
+        let write = |key: &str, value, prior| PropertyValueWrite {
+            block_id: BlockId::from_trusted(BLOCK),
+            key: key.into(),
+            value,
+            prior,
+        };
+        OpPayload::RewriteProperties(RewritePropertiesPayload {
+            space_id: BlockId::from_trusted(SPACE),
+            reason: agaric_store::op::RewriteReason::Merge,
+            defs: vec![],
+            values: vec![write(from, None, a()), write(to, a(), None)],
+        })
+    }
+
     /// `(key, value)` walked from [`AFTER`] through `ops`, logged in order,
     /// for [`BLOCK`] of [`SPACE`].
     async fn walk(ops: Vec<OpPayload>, key: &str, value: &str) -> (String, String) {
@@ -1071,6 +1091,34 @@ mod option_walk_tests {
             .await,
             kv("phase", "a"),
             "a rename of the key's old name, after it moved, is not the value's"
+        );
+    }
+
+    /// A value deleted under a key lets a second one move in, so the key is
+    /// under two moved values: it stays while both move out again, and goes
+    /// with a third move out, which is of its own value.
+    #[tokio::test]
+    async fn a_key_stays_through_as_many_moves_out_as_moves_in_5841() {
+        let twice_in_and_out = vec![
+            value_moved("phase", "area"),
+            value_moved("stage", "area"),
+            value_moved("area", "stage"),
+            value_moved("area", "phase"),
+        ];
+        assert_eq!(
+            walk(twice_in_and_out, "area", "a").await,
+            kv("area", "a"),
+            "each value moved in moves out without the key"
+        );
+        let out_once_more = vec![
+            value_moved("phase", "area"),
+            value_moved("area", "phase"),
+            value_moved("area", "stage"),
+        ];
+        assert_eq!(
+            walk(out_once_more, "area", "a").await,
+            kv("stage", "a"),
+            "a move out with no moved value left is the key's own"
         );
     }
 

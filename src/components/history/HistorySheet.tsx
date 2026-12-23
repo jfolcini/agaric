@@ -9,14 +9,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { HistoryPanel } from '@/components/history/HistoryPanel'
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 
 export interface HistorySheetProps {
@@ -41,10 +34,10 @@ export function HistorySheet({
       <SheetContent
         side={phoneLayout ? 'bottom' : 'right'}
         className={phoneLayout ? undefined : 'sm:max-w-lg'}
+        aria-describedby={undefined}
       >
         <SheetHeader>
           <SheetTitle>{t('history.title')}</SheetTitle>
-          <SheetDescription>{t('history.description')}</SheetDescription>
         </SheetHeader>
         <SheetBody>{blockId && <HistoryPanel blockId={blockId} />}</SheetBody>
       </SheetContent>

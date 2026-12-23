@@ -7,15 +7,13 @@
  */
 
 export const history: Record<string, string> = {
-  // Translators: Block History sheet (the side panel a block's context menu opens): its heading and
-  // the line under it. "Mutation history" = the record of every change made to the block.
+  // Translators: Block History sheet (the side panel a block's context menu opens): its heading.
   'history.title': 'Block history',
-  'history.description': 'View and revert the mutation history for this block.',
 
   // Translators: Names of the kinds of change ("operation types") in the History view and the Block
   // History sheet: the chip on each entry, the items of the type filter dropdown, the terms of the
   // "What do these mean?" legend, and inserted as {{opType}} in history.selectOperationLabel. Keep
-  // them short. "Restore" = brought back from the Trash; "Purge" = deleted for good; "alias" =
+  // them short. "Restore" = brought back from the Trash; "alias" =
   // another name for a page; "Property definition" = the type a space declares for a property.
   'history.opTypeEdit': 'Edit',
   'history.opTypeCreate': 'Create',
@@ -35,14 +33,14 @@ export const history: Record<string, string> = {
   'history.opTypeRemoveAttachment': 'Remove attachment',
   'history.opTypeRenameAttachment': 'Rename attachment',
   'history.opTypeRestore': 'Restore',
-  'history.opTypePurge': 'Purge',
+  'history.opTypePurge': 'Deleted for good',
 
   // Translators: "What do these mean?" legend popover of the history filter bar: the one-line
   // explanation shown beside each change type above. "Space" = a separate workspace of notes;
   // "soft-deleted" = moved to the Trash, still recoverable.
   'history.opTypeDescription.editBlock': 'Block content was edited',
   'history.opTypeDescription.createBlock': 'A new block was created',
-  'history.opTypeDescription.deleteBlock': 'A block was soft-deleted (recoverable from Trash)',
+  'history.opTypeDescription.deleteBlock': 'A block was moved to the Trash',
   'history.opTypeDescription.moveBlock': 'A block was moved or reordered',
   'history.opTypeDescription.addTag': 'A tag was added to a block',
   'history.opTypeDescription.removeTag': 'A tag was removed from a block',
@@ -61,8 +59,8 @@ export const history: Record<string, string> = {
   'history.opTypeDescription.addAttachment': 'An attachment was added to a block',
   'history.opTypeDescription.deleteAttachment': 'An attachment was removed from a block',
   'history.opTypeDescription.renameAttachment': 'An attachment was renamed',
-  'history.opTypeDescription.restoreBlock': 'A soft-deleted block was restored',
-  'history.opTypeDescription.purgeBlock': 'A block was permanently deleted',
+  'history.opTypeDescription.restoreBlock': 'A block came back from the Trash',
+  'history.opTypeDescription.purgeBlock': 'A block was deleted for good',
 
   // Translators: The ⓘ help button of the history filter bar and the popover it opens:
   // screen-reader label of the button (it also names the popover) and the popover's heading.
@@ -116,11 +114,11 @@ export const history: Record<string, string> = {
   // Translators: One entry of the History view list. Screen-reader label of its checkbox:
   // {{opType}} = a change type such as "Edit", {{seq}} = the change's sequence number. Then the
   // button that opens the text comparison ("Diff", short), and on an entry that cannot be reverted
-  // the text of its ⓘ button ("Purges" = permanent deletions) and that button's screen-reader
+  // the text of its ⓘ button and that button's screen-reader
   // label.
   'history.selectOperationLabel': 'Select operation {{opType}} #{{seq}}',
   'history.diffButton': 'Diff',
-  'history.nonReversibleTooltip': 'Purges cannot be undone',
+  'history.nonReversibleTooltip': "Deleting for good can't be undone",
   'history.nonReversibleInfoLabel': "Why this can't be undone",
 
   // Translators: History view: empty-state messages (for the whole space, or for one page); the
@@ -133,7 +131,7 @@ export const history: Record<string, string> = {
   'history.showAllPages': 'Show all pages',
 
   // Translators: History view: on a "Delete" row, in place of the name of the deleted page or
-  // block, when it was purged since and has no name any more.
+  // block, when it was deleted for good since and has no name any more.
   'history.deletedForGood': '(deleted for good)',
 
   // Translators: Trash view (deleted blocks, opened from the Sidebar): its empty state, and
@@ -143,15 +141,19 @@ export const history: Record<string, string> = {
   // A line under the Trash title, and under trash.emptyMessage. {{days}} is a whole number, 90.
   'trash.retention': 'Trash deletes items for good after {{days}} days.',
   'trash.emptyContent': '(empty)',
+  // Translators: Chip on each Trash row: what kind of thing was deleted.
+  'trash.typeBlock': 'Block',
+  'trash.typePage': 'Page',
+  'trash.typeTag': 'Tag',
 
   // Translators: Buttons on each Trash row, with their tooltips: "Restore" puts the block back
-  // where it was (also the confirm button of the restore dialogs); "Purge" deletes it for good.
+  // where it was (also the confirm button of the restore dialogs).
   'trash.restoreTooltip': 'Restore this block from trash',
   'trash.restoreButton': 'Restore',
-  'trash.purgeButton': 'Purge',
+  'trash.purgeButton': 'Delete for good',
   'trash.purgeTooltip': 'Permanently delete (cannot be undone)',
 
-  // Translators: Confirmation dialog after a row's Purge button: title ({{name}} = the item's
+  // Translators: Confirmation dialog after a row's "Delete for good" button: title ({{name}} = the item's
   // text or page title), body, and the confirm button, shared by the dialog for ticked rows.
   'trash.permanentlyDeleteTitle': 'Delete “{{name}}” for good?',
   'trash.permanentlyDeleteDescription': "You can't get it back.",
@@ -162,17 +164,14 @@ export const history: Record<string, string> = {
   'trash.selectAllButton': 'Select all',
   'trash.deselectAllButton': 'Deselect all',
 
-  // Translators: Trash buttons that act on every item in the trash at once ("Purge" = delete for
-  // good).
+  // Translators: Confirm button of the dialog that restores every item in the Trash.
   'trash.restoreAllButton': 'Restore all',
-  'trash.purgeAllButton': 'Purge all',
 
-  // Translators: Trash selection toolbar: restore or purge the ticked rows ("Purge" = delete for
-  // good). Tooltip of the restore button: {{threshold}} = a number of items (5); restoring more
+  // Translators: Trash selection toolbar: restore the ticked rows, or delete them for good. Tooltip of the restore button: {{threshold}} = a number of items (5); restoring more
   // than that asks for confirmation first.
   'trash.restoreSelectedButton': 'Restore selected',
   'trash.restoreThresholdTooltip': 'Confirms restore for more than {{threshold}} items',
-  'trash.purgeSelectedButton': 'Purge selected',
+  'trash.purgeSelectedButton': 'Delete selected for good',
 
   // Translators: Buttons in the Trash view's header: delete everything in the trash for good, and
   // put every item back where it was.
@@ -197,8 +196,7 @@ export const history: Record<string, string> = {
   // done.
   'trash.allRestored_one': '{{count}} item restored',
   'trash.allRestored_other': '{{count}} items restored',
-  'trash.allPurged_one': 'Trash emptied ({{count}} item permanently deleted)',
-  'trash.allPurged_other': 'Trash emptied ({{count}} items permanently deleted)',
+  'trash.allPurged': 'Trash emptied',
   'trash.emptyTrashFailed': 'Failed to empty trash',
   // Surfaces PARTIAL progress from `PartialPurgeError`: earlier
   // chunks already committed before a later chunk failed, so this is
@@ -228,15 +226,15 @@ export const history: Record<string, string> = {
   'trash.deletedPage': 'a deleted page',
   'trash.deletedPageNamed': '{{page}} (deleted)',
 
-  // Translators: Toasts after restoring or purging the ticked Trash rows ("purged" = deleted for
-  // good). {{count}} = blocks. batchPurgeStale: the list was outdated, so nothing was purged and
+  // Translators: Toasts after restoring the ticked Trash rows or deleting them for good.
+  // {{count}} = blocks. batchPurgeStale: the list was outdated, so nothing was deleted and
   // the list was reloaded.
   'trash.batchRestored_one': '{{count}} block restored',
   'trash.batchRestored_other': '{{count}} blocks restored',
   'trash.batchPurged_one': '{{count}} block permanently deleted',
   'trash.batchPurged_other': '{{count}} blocks permanently deleted',
   'trash.batchRestoreFailed': 'Failed to restore selected blocks',
-  'trash.batchPurgeFailed': 'Failed to purge selected blocks',
+  'trash.batchPurgeFailed': "Couldn't delete the selected items",
   // `purge_blocks_by_ids` rejected the batch because the trash
   // listing this selection came from is stale (a restore landed elsewhere
   // between the listing render and this purge). Distinct from the generic
@@ -244,7 +242,7 @@ export const history: Record<string, string> = {
   // identically until the listing is refreshed, which this path now does.
   'trash.batchPurgeStale': 'The trash listing was out of date and has been refreshed',
 
-  // Translators: Title of the confirmation for purging the ticked Trash rows; {{count}} = items.
+  // Translators: Title of the confirmation for deleting the ticked Trash rows for good; {{count}} = items.
   'trash.batchPurgeTitle_one': 'Delete {{count}} item for good?',
   'trash.batchPurgeTitle_other': 'Delete {{count}} items for good?',
 
@@ -258,11 +256,10 @@ export const history: Record<string, string> = {
   // Translators: Screen-reader name of the whole Trash view.
   'trash.regionLabel': 'Trash',
 
-  // Translators: Trash filter box: placeholder (also its screen-reader label; "root content" = the
-  // text of the top deleted block of each row), the count shown while filtering ({{filtered}} =
+  // Translators: Trash filter box: placeholder (also its screen-reader label), the count shown while filtering ({{filtered}} =
   // matching items, {{total}} = all listed items), the empty states when nothing matches ({{count}}
   // = items listed so far, more not loaded yet), and a button that empties the filter box.
-  'trash.filterPlaceholder': 'Filter deleted items (root content)...',
+  'trash.filterPlaceholder': 'Search the Trash',
   'trash.showingCount': 'Showing {{filtered}} of {{total}} deleted items',
   'trash.noMatchMessage': 'No matching deleted items',
   // The filter runs in memory over the loaded pages only, so with more pages
@@ -360,20 +357,19 @@ export const history: Record<string, string> = {
   'history.restoreUndone': 'Restore undone',
 
   // Translators: Button on each History view entry that undoes every change made after it:
-  // screen-reader label, tooltip ("Revert" = the Revert selected action), and the short text shown
+  // screen-reader label, tooltip, and the short text shown
   // beside its icon on touch screens.
-  'history.restoreToHereLabel': 'Reset to this point',
-  'history.restoreToHereTooltip':
-    'Undoes every operation after this point — use the per-entry Revert action for individual entries.',
-  'history.restoreToHereTouchLabel': 'Reset',
+  'history.restoreToHereLabel': 'Go back to here',
+  'history.restoreToHereTooltip': 'Undoes every change made after this one.',
+  'history.restoreToHereTouchLabel': 'Go back',
 
-  // Translators: Confirmation dialog of "Reset to this point": title and body; {{timestamp}} = the
+  // Translators: Confirmation dialog of "Go back to here": title and body; {{timestamp}} = the
   // entry's date and time, e.g. "Jun 17, 2026, 2:05 PM". "That" = this point in time; "this" = going back.
   'history.restoreToTitle': 'Go back to {{timestamp}}?',
   'history.restoreToDescription':
     'Every change made after that is undone, except things deleted for good. You can undo this too.',
 
-  // Translators: Toasts after "Reset to this point": {{count}} = changes reverted, or changes that
+  // Translators: Toasts after "Go back to here": {{count}} = changes reverted, or changes that
   // cannot be reverted and were skipped; then the failure message.
   'history.restoreSuccess_one': '{{count}} operation reverted successfully',
   'history.restoreSuccess_other': '{{count}} operations reverted successfully',
@@ -398,11 +394,11 @@ export const history: Record<string, string> = {
   'history.notRestorable': "This entry can't be restored",
 
   // Translators: Marks on a history entry. foreignOp: text of the ⓘ button beside the icon on a
-  // change synced from another device ("audit-only" = kept as a record only); foreignOpInfoLabel:
+  // change synced from another device; foreignOpInfoLabel:
   // that button's screen-reader label. agentOp: screen-reader text of the chip on a change written
   // by an AI agent (an assistant app given Agent access); {{name}} = the agent's name.
-  'history.foreignOp': 'Synced from another device (audit-only; not revertible here)',
-  'history.foreignOpInfoLabel': 'Synced from another device',
+  'history.foreignOp': 'Made on another device. Undo it there.',
+  'history.foreignOpInfoLabel': 'Made on another device',
   'history.agentOp': 'Written by agent {{name}}',
 
   // Translators: Error when the text comparison of an entry fails to load (a toast, or inline in
@@ -446,12 +442,16 @@ export const history: Record<string, string> = {
   // Translators: Hint in the Trash selection toolbar; "Shift+click" = hold the Shift key and click.
   'trash.batchHint': 'Tip: Shift+click to select a range',
 
-  // Translators: Toasts after a Trash row's Restore or Purge button ("purge" = delete for good);
-  // loadFailed is also shown in place of the list when it cannot load.
+  // Translators: Toasts after a Trash row's Restore or "Delete for good" button. restoredTo:
+  // {{page}} = the title of the page the block is back on; restoredNamed: {{name}} = the title of a
+  // restored page or tag; openRestored = the button that opens the page. loadFailed is also shown in place of the list when it cannot load.
   'trash.blockRestored': 'Block restored',
+  'trash.restoredTo': 'Restored to {{page}}',
+  'trash.restoredNamed': 'Restored “{{name}}”',
+  'trash.openRestored': 'Open',
   'trash.restoreFailed': 'Failed to restore block',
   'trash.blockPurged': 'Block permanently deleted',
-  'trash.purgeFailed': 'Failed to purge block',
+  'trash.purgeFailed': "Couldn't delete the item",
   'trash.loadFailed': 'Failed to load trash',
 
   // Translators: Screen-reader announcement after "Load more" in a history list; {{count}} =
@@ -463,26 +463,15 @@ export const history: Record<string, string> = {
   // it deletes old change records for good to save space.
   'compaction.title': 'Remove old history',
 
-  // Translators: Rows of that card. Only the text before the ":" is shown, as the row label; the
-  // number or date appears separately, so keep exactly one colon and put the label before it.
-  // {{count}} and {{date}} are never displayed. "Eligible for cleanup" = old enough to be removed.
-  // `compaction.totalOps`/`compaction.eligibleOps` interpolate
-  // {{count}} but CompactionCard.tsx only ever consumes the label text
-  // before the ":" (`.split(':')[0]`) — the actual number is rendered
-  // separately in a <dd>. The interpolated value never reaches the screen,
-  // and "operations"/"cleanup" here are fixed category labels (like "Total
-  // operations:", not "N operations agree/disagrees"), not count-agreeing
-  // nouns, so no plural forms are needed. See PRE_EXISTING_COUNT_EXEMPT in
-  // catalog-parity.test.ts.
-  'compaction.totalOps': 'Total operations: {{count}}',
-  'compaction.oldestOp': 'Oldest operation: {{date}}',
-  'compaction.oldestOpNone': 'Oldest operation: N/A',
-  'compaction.eligibleOps': 'Eligible for cleanup: {{count}}',
+  // Translators: Labels of that card's rows; the number or date stands beside each.
+  'compaction.totalOps': 'Changes recorded',
+  'compaction.oldestOp': 'Oldest change',
+  'compaction.eligibleOps': 'Old enough to remove',
 
-  // Translators: Destructive button on that card; "Compact" = delete the old change records.
-  'compaction.compactNow': 'Compact now',
+  // Translators: Button on that card; it opens the dialog below.
+  'compaction.compactNow': 'Remove…',
 
-  // Translators: Confirmation dialog of "Compact Now": title, body and confirm button.
+  // Translators: Confirmation dialog of that button: title, body and confirm button.
   // {{count}} = changes to delete, {{days}} = the age limit in days.
   'compaction.confirmTitle': 'Remove history older than {{days}} days?',
   'compaction.confirmDescription_one':
@@ -491,12 +480,12 @@ export const history: Record<string, string> = {
     '{{count}} changes can no longer be viewed or undone. Your notes stay as they are.',
   'compaction.compactButton': 'Remove',
 
-  // Translators: Toasts of that card: {{count}} = change records deleted; the compaction failed;
+  // Translators: Toasts of that card: {{count}} = change records deleted; removing them failed;
   // its status could not be loaded.
-  'compaction.success_one': 'Compacted {{count}} operation',
-  'compaction.success_other': 'Compacted {{count}} operations',
-  'compaction.failed': 'Failed to compact op log',
-  'compaction.loadFailed': 'Failed to load compaction status',
+  'compaction.success_one': 'Removed {{count}} old change',
+  'compaction.success_other': 'Removed {{count}} old changes',
+  'compaction.failed': "Couldn't remove old history",
+  'compaction.loadFailed': "Couldn't check the old history",
 
   // Translators: Label before the time of deletion on a Trash row, e.g. "Deleted: 3 days ago".
   'trash.deletedPrefix': 'Deleted:',
@@ -510,5 +499,5 @@ export const history: Record<string, string> = {
   'history.diff.empty': 'No changes',
 
   // Translators: Shown in place of the History view's "Remove old history" card when it fails.
-  'compactionCard.errorBoundary': 'Compaction status unavailable.',
+  'compactionCard.errorBoundary': "Couldn't check the old history.",
 }

@@ -358,7 +358,7 @@ describe('useQueryExecution', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    expect(result.current.error).toBe('Backlinks query requires target:ULID parameter')
+    expect(result.current.error).toBe('This query needs a page: add target: and pick one')
     expect(result.current.results).toHaveLength(0)
   })
 

@@ -117,7 +117,7 @@ test.describe('Block lists on a phone (#5928) @editor @journal @mobile', () => {
     await page.getByRole('button', { name: 'Week', exact: true }).click()
 
     // The seed has a journal page for today only, so the other six days are empty.
-    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' })
+    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     await expect(emptyDays).toHaveCount(6)
     const taskless = emptyDays.filter({ hasNot: page.getByTestId('day-task') })
     await expect(taskless.first()).toBeVisible()

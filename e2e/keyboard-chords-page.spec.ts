@@ -86,9 +86,7 @@ test('the Tab indents blocks switch decides whether Tab indents or moves focus @
   await focusBlockById(page, GS_3)
   await page.keyboard.press('Tab')
   await expect(
-    page
-      .locator(`li[data-block-id="${GS_4}"]`)
-      .getByRole('button', { name: 'Reorder block (drag or use keyboard)' }),
+    page.locator(`li[data-block-id="${GS_4}"]`).getByRole('button', { name: /^Move / }),
   ).toBeFocused()
   await reopenPage(page, PAGE)
   await expect(row).toHaveAttribute('aria-level', '1')

@@ -13,7 +13,8 @@ export const properties: Record<string, string> = {
   'query.column.scheduled': 'Planifiée',
   'query.column.page': 'Page',
   'query.propertyRequiresKey': 'Une requête de propriété nécessite le paramètre key:NAME',
-  'query.backlinksRequiresTarget': 'Une requête de rétroliens nécessite le paramètre target:ULID',
+  'query.backlinksRequiresTarget':
+    'Cette requête a besoin d’une page\u00A0: ajoutez target: et choisissez-en une',
   'query.unknownType': 'Type de requête inconnu\u00A0: {{type}}',
   'query.expressionEmpty': 'L’expression de la requête est vide',
   'query.failed': 'Échec de la requête',
@@ -517,12 +518,12 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Colonnes issues des résultats',
   'filter.dimension.status.description':
     'État de la tâche dans son cycle — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Niveau de priorité — de 1 (la plus haute) à 3',
+  'filter.dimension.priority.description': 'De P1 (la plus haute) à P3',
   'filter.dimension.dueDate.description': 'Date d’échéance ferme — en retard si elle est passée',
   'filter.dimension.scheduledDate.description':
     'Début planifié indicatif — pas en retard s’il est passé',
   'filter.dimension.completedDate.description':
-    'Date à laquelle la tâche a été marquée DONE ou CANCELLED',
+    'Date à laquelle la tâche a été marquée comme faite',
   'filter.dimension.createdDate.description': 'Date de création du bloc',
   'filter.dimension.tag.description': 'Trouve les blocs portant une étiquette (#tag) précise',
   'filter.dimension.property.description': 'Trouve une paire clé/valeur de propriété personnalisée',

@@ -1413,7 +1413,7 @@ describe('SearchPanel', () => {
         screen.getByRole('region', { name: t('search.resultsRegionLabel') }),
       ).toBeInTheDocument()
     })
-    expect(screen.getByRole('listbox', { name: 'Owning Page' })).toBeInTheDocument()
+    expect(screen.getByRole('listbox', { name: 'Matches in Owning Page' })).toBeInTheDocument()
   })
 
   // =========================================================================

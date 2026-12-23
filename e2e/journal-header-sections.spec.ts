@@ -178,7 +178,7 @@ test.describe('journal on a desktop @journal @pages', () => {
     await page.getByRole('tab', { name: 'Weekly view' }).click()
     // A day with blocks has its own "Add block" under them, and today has the
     // seeded blocks, so the empty day is found by what it says to a screen reader.
-    const emptyDay = page.locator('section').filter({ hasText: 'No blocks for ' }).first()
+    const emptyDay = page.locator('section').filter({ hasText: 'Nothing written on ' }).first()
     const add = emptyDay.getByRole('button', { name: 'Add block', exact: true })
     await expect(add).toBeVisible()
     // Measured from what precedes the + in its row: the date, or the day's Due

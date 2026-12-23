@@ -69,8 +69,8 @@ async function reopen(page: Page, title: string): Promise<void> {
 
 // New line stays on a phone's bar: its keyboard has no key for a line break.
 const PHONES = [
-  { name: 'Pixel 7', width: 412, onBar: ['Toggle TODO state', 'Indent', 'Outdent', 'New line'] },
-  { name: 'Galaxy S8', width: 360, onBar: ['Toggle TODO state', 'Indent', 'New line'] },
+  { name: 'Pixel 7', width: 412, onBar: ['Make this a task', 'Indent', 'Outdent', 'New line'] },
+  { name: 'Galaxy S8', width: 360, onBar: ['Make this a task', 'Indent', 'New line'] },
 ] as const
 
 for (const { name, width, onBar } of PHONES) {
@@ -227,7 +227,7 @@ test.describe('the toolbar with a fine pointer @editor', () => {
     // The off-screen sentinel mirrors every item the bar has, shown or folded into More.
     const items = toolbar(page).locator('[data-toolbar-item-key]')
     await expect(
-      items.filter({ has: page.locator('[aria-label="Toggle TODO state"]') }),
+      items.filter({ has: page.locator('[aria-label="Make this a task"]') }),
     ).toHaveCount(1)
     for (const label of ['Indent', 'Outdent']) {
       await expect(items.filter({ has: page.locator(`[aria-label="${label}"]`) })).toHaveCount(0)

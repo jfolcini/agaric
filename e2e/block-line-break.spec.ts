@@ -330,7 +330,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
     await reopenPage(page, 'Getting Started')
     const row = page.locator(`[data-testid="sortable-block"][data-block-id="${splitId}"]`)
     await expect(rows.filter({ hasText: TASK })).toHaveCount(1)
-    await expect(row.getByTestId('task-marker')).toHaveAttribute('aria-label', /^Task: TODO\./)
+    await expect(row.getByTestId('task-marker')).toHaveAttribute('aria-label', 'To do')
     await expect(row.getByTestId('tag-ref-chip')).toHaveText(TAG)
     await expect(row.getByTestId('property-chip')).toContainText('done')
     await expect(row.getByTestId('block-static')).not.toContainText('[ ]')

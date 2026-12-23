@@ -269,8 +269,8 @@ export const shortcuts: Record<string, string> = {
     'Abre Agaric desde cualquier lugar — pega estas URL en tu navegador, en la terminal o en cualquier sitio que admita enlaces.',
   'keyboard.deepLinks.pathHeader': 'URL',
   'keyboard.deepLinks.actionHeader': 'Abre',
-  'keyboard.deepLinks.block': 'Ir a un bloque concreto por su ULID',
-  'keyboard.deepLinks.page': 'Ir a una página concreta por su ULID',
+  'keyboard.deepLinks.block': 'Abrir un bloque por su id',
+  'keyboard.deepLinks.page': 'Abrir una página por su id',
   'keyboard.deepLinks.settings': 'Abrir una pestaña de Configuración (p. ej., keyboard, sync)',
   'keyboard.deepLinks.safeMode': 'Desactivar el CSS personalizado y abrir Apariencia',
 }

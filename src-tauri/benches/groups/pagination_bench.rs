@@ -249,14 +249,15 @@ fn bench_list_trash(c: &mut Criterion) {
 
         group.bench_with_input(BenchmarkId::new("first_page", total), &total, |b, _| {
             let page = PageRequest::new(None, Some(50)).unwrap();
-            b.to_async(&rt).iter(|| list_trash(&pool, &page, None));
+            b.to_async(&rt)
+                .iter(|| list_trash(&pool, &page, None, false));
         });
 
         let mid_cursor = rt.block_on(walk_to_mid(total, |cur, step| {
             let pool = &pool;
             async move {
                 let page = PageRequest::new(cur, Some(step)).unwrap();
-                let resp = list_trash(pool, &page, None).await.unwrap();
+                let resp = list_trash(pool, &page, None, false).await.unwrap();
                 (resp.items.len(), resp.next_cursor)
             }
         }));
@@ -264,7 +265,8 @@ fn bench_list_trash(c: &mut Criterion) {
         if mid_cursor.is_some() {
             group.bench_with_input(BenchmarkId::new("cursor_page", total), &total, |b, _| {
                 let page = PageRequest::new(mid_cursor.clone(), Some(50)).unwrap();
-                b.to_async(&rt).iter(|| list_trash(&pool, &page, None));
+                b.to_async(&rt)
+                    .iter(|| list_trash(&pool, &page, None, false));
             });
         }
     }

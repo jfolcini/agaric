@@ -12,6 +12,7 @@ import {
   settleBackend,
   test,
   waitForBoot,
+  openHealthDetails,
 } from './helpers'
 
 /**
@@ -31,9 +32,10 @@ async function openAppHealth(page: Page): Promise<void> {
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'App health')
   await expect(page.getByTestId('settings-panel-status')).toBeVisible()
+  await openHealthDetails(page)
 }
 
-/** The Materializer status cards, label to number, once all six have loaded. */
+/** The counters of App health, label to number, once all six have loaded. */
 async function readMetrics(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() =>
     Object.fromEntries(
@@ -45,17 +47,17 @@ async function readMetrics(page: Page): Promise<Record<string, number>> {
   )
 }
 
-/** Press Run check and resolve to the block count and date the backend rebuilt from. */
-async function runIntegrityCheck(page: Page): Promise<{ blocks: number; date: string }> {
+/** Press Run check and resolve to the number of blocks it checked. */
+async function runIntegrityCheck(page: Page): Promise<number> {
   await openAppHealth(page)
   const result = page.locator('output[aria-label="Integrity check result"]')
   await expect(result).toHaveText('')
   await page.getByTestId('integrity-run-button').click()
-  await expect(result).toContainText('Everything matches')
+  await expect(result).toContainText('Everything is in order')
   const text = (await result.textContent()) ?? ''
-  const match = /from (\d+) blocks? on (\d{4}-\d{2}-\d{2})/.exec(text)
+  const match = /Checked (\d+) blocks?\./.exec(text)
   expect(match, `the integrity result names no block count: ${text}`).not.toBeNull()
-  return { blocks: Number(match?.[1]), date: match?.[2] ?? '' }
+  return Number(match?.[1])
 }
 
 test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdown @editor @attachments', () => {
@@ -170,7 +172,7 @@ test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdo
       const seeded = await runIntegrityCheck(page)
       // The imported page, its three blocks, the new tag and the page its link created; the
       // linker page, its block and the page the typed link created.
-      expect(seeded.blocks - empty.blocks).toBe(9)
+      expect(seeded - empty).toBe(9)
     },
   )
 })

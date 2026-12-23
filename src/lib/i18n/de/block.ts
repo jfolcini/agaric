@@ -27,7 +27,7 @@ export const block: Record<string, string> = {
   'readAloud.noVoice':
     'Zum Vorlesen ist keine Stimme verfügbar. Füge in den Sprachausgabe-Einstellungen deines Systems eine hinzu.',
   'readAloud.failed': 'Vorlesen abgebrochen: Die Sprachausgabe hat einen Fehler gemeldet',
-  'block.reorder': 'Block verschieben (ziehen oder Tastatur verwenden)',
+  'block.reorder': 'Verschieben',
   'block.reorderTip': 'Verschieben — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   'block.notSaved': 'Nicht gespeichert',
@@ -44,8 +44,6 @@ export const block: Record<string, string> = {
   'block.swipe.outdented': 'Block ausgerückt',
   'block.swipe.indentHint': 'Einrücken',
   'block.swipe.outdentHint': 'Ausrücken',
-  'block.taskComplete': 'Aufgabe: {{state}}. Klicken zum Erledigen.',
-  'block.taskReopen': 'Aufgabe: {{state}}. Klicken zum erneuten Öffnen.',
   'block.taskCompleteTip': '{{state}}. Klicken zum Erledigen (Ctrl+Enter für den nächsten Status)',
   'block.taskReopenTip': '{{state}}. Klicken zum erneuten Öffnen',
   'taskRow.done': 'Erledigt: „{{text}}“',
@@ -167,8 +165,7 @@ export const block: Record<string, string> = {
   'status.importButton': '.md-Dateien auswählen',
   'status.foregroundQueueInfo':
     'Operationen, die darauf warten, in die Datenbank übernommen zu werden. Sollte nahe null bleiben.',
-  'status.backgroundQueueInfo':
-    'Aufgaben für Cache-Neuaufbau und FTS-Indizierung. Unkritisch, wird nach Möglichkeit verarbeitet.',
+  'status.backgroundQueueInfo': 'Suche, Agenda und Zähler, die noch aktualisiert werden müssen.',
   'status.opsDispatchedInfo': 'Insgesamt verarbeitete Operationen seit dem App-Start.',
   'status.backgroundDispatchedInfo':
     'Insgesamt abgeschlossene Cache-Hintergrundaufgaben seit dem App-Start.',
@@ -178,13 +175,16 @@ export const block: Record<string, string> = {
     'Löschungen oder Wiederherstellungen verschachtelter Blöcke seit dem App-Start, denen die Sync-Engine nicht gefolgt ist. Sollte bei null bleiben; falls nicht, führe die Integritätsprüfung aus.',
   'status.peerCountInfo': 'Anzahl gekoppelter Geräte',
   'status.lastSyncedInfo': 'Zeit seit der letzten erfolgreichen Synchronisierung',
-  'status.opsReceivedInfo':
-    'Insgesamt von Gegenstellen empfangene Sync-Nachrichten, eine pro synchronisiertem Bereich (wird beim Neustart der App zurückgesetzt)',
-  'status.opsSentInfo':
-    'Insgesamt an Gegenstellen gesendete Sync-Nachrichten, eine pro synchronisiertem Bereich (wird beim Neustart der App zurückgesetzt)',
   'status.importedMessage': '{{totalBlocks}} Blöcke aus {{fileCount}} Datei(en) importiert',
-  'status.materializerStatusTitle': 'Materializer-Status',
   'status.loadingLabel': 'Status wird geladen',
+  'status.upToDate': 'Alles ist auf dem neuesten Stand.',
+  'status.workingThrough_one': '{{count}} Änderung wird verarbeitet.',
+  'status.workingThrough_other': '{{count}} Änderungen werden verarbeitet.',
+  'status.missedChanges_one':
+    '{{count}} Änderung erreicht deine anderen Geräte vielleicht nicht. Starte die Prüfung.',
+  'status.missedChanges_other':
+    '{{count}} Änderungen erreichen deine anderen Geräte vielleicht nicht. Starte die Prüfung.',
+  'status.details': 'Details für einen Fehlerbericht',
   'status.foregroundQueueLabel': 'Vordergrund-Warteschlange',
   'status.peakLabel': 'Höchstwert:',
   'status.backgroundQueueLabel': 'Hintergrund-Warteschlange',
@@ -221,8 +221,6 @@ export const block: Record<string, string> = {
   'status.peerLabel_one': 'Gegenstelle',
   'status.peerLabel_other': 'Gegenstellen',
   'status.lastSyncedLabel': 'Zuletzt synchronisiert',
-  'status.opsReceivedLabel': 'Empfangene Operationen',
-  'status.opsSentLabel': 'Gesendete Operationen',
   'status.importingMessage': 'Wird importiert...',
   'blockTree.updateFailedMessage':
     '{{failCount}} von {{totalCount}} konnten nicht aktualisiert werden',

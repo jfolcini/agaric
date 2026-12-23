@@ -141,9 +141,7 @@ describe('IntegrityCheckSection', () => {
     await user.click(screen.getByTestId('integrity-run-button'))
 
     expect(await screen.findByText(t('integrity.cleanTitle'))).toBeInTheDocument()
-    expect(
-      screen.getByText(t('integrity.cleanDetail', { count: 1200, date: '2026-09-09' })),
-    ).toBeInTheDocument()
+    expect(screen.getByText(t('integrity.cleanDetail', { count: 1200 }))).toBeInTheDocument()
     expect(screen.queryByTestId('integrity-artefact-list')).not.toBeInTheDocument()
     expect(mockedInvoke).toHaveBeenCalledWith('compute_reconciliation_report')
   })

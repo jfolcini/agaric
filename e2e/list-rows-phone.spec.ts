@@ -80,7 +80,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
     await navigateToView(page, 'History')
     const row = page.locator('[data-history-item]').filter({ hasText: 'Row one' }).first()
     const badge = row.getByTestId('history-type-badge')
-    const reset = row.getByRole('button', { name: 'Reset to this point' })
+    const reset = row.getByRole('button', { name: 'Go back to here' })
     const content = row.locator('.history-item-preview')
     const device = row.locator('.history-item-device-group')
     await expect(content).toBeVisible()

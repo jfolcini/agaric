@@ -456,6 +456,7 @@ pub async fn list_trash_inner(
     cursor: Option<String>,
     limit: Option<i64>,
     space_id: String,
+    include_empty: bool,
 ) -> Result<PageResponse<BlockRow>, AppError> {
     if let Some(l) = limit
         && !(1..=100).contains(&l)
@@ -466,7 +467,7 @@ pub async fn list_trash_inner(
         )));
     }
     let page = pagination::PageRequest::new(cursor, limit)?;
-    pagination::list_trash(pool, &page, Some(space_id.as_str())).await
+    pagination::list_trash(pool, &page, Some(space_id.as_str()), include_empty).await
 }
 
 /// Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`].
@@ -477,9 +478,10 @@ pub async fn list_trash(
     cursor: Option<String>,
     limit: Option<i64>,
     scope: SpaceScope,
+    include_empty: bool,
 ) -> Result<PageResponse<BlockRow>, AppError> {
     let space_id = scope.space_id().as_str().to_owned();
-    list_trash_inner(&pool.0, cursor, limit, space_id)
+    list_trash_inner(&pool.0, cursor, limit, space_id, include_empty)
         .await
         .map_err(sanitize_internal_error)
 }
@@ -656,6 +658,9 @@ pub async fn first_child_for_blocks(
 /// column value so the filter applies identically to live and deleted
 /// blocks.
 ///
+/// Leaves out the blocks `pagination::list_trash` leaves out: no text,
+/// children, files, properties, tags, task state, priority or dates.
+///
 /// Returns the raw row count — descendants of a deleted root are
 /// counted individually. The badge only needs a non-zero / count
 /// summary; root-vs-descendant accounting is the trash view's job
@@ -669,7 +674,13 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
     let count: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) FROM blocks b
            WHERE b.deleted_at IS NOT NULL
-             AND b.space_id = ?1"#,
+             AND b.space_id = ?1
+             AND (TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
+                  OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
+                  OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
+                  OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
+                  OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
+                  OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id))"#,
         space_id,
     )
     .fetch_one(pool)
@@ -802,6 +813,72 @@ mod tests {
             count, 3,
             "count_trash must return exactly the soft-deleted blocks in the space \
              (live blocks excluded)"
+        );
+    }
+
+    /// The Trash and its count leave out a block with nothing to give back;
+    /// each of the four things the list names keeps an otherwise empty one.
+    #[tokio::test]
+    async fn trash_leaves_out_only_blocks_with_nothing_in_them() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "Personal").await;
+        for (id, content) in [
+            ("EMPTY_NULL", None),
+            ("EMPTY_SPACES", Some("  ")),
+            ("HAS_TEXT", Some("milk")),
+            ("HAS_CHILD", None),
+            ("HAS_FILE", None),
+            ("HAS_PROPERTY", None),
+            ("HAS_STATE", None),
+        ] {
+            insert_deleted_page(&pool, id, 1_738_368_000_000).await;
+            sqlx::query("UPDATE blocks SET content = ? WHERE id = ?")
+                .bind(content)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+            assign_to_space(&pool, id, SPACE_A_ID).await;
+        }
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at, page_id) \
+             VALUES ('CHILD', 'content', NULL, 'HAS_CHILD', 1, 1738368000000, 'HAS_CHILD')",
+            "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+             VALUES ('FILE', 'HAS_FILE', 'image/png', 'a.png', 1, 'attachments/a.png', 0)",
+            "INSERT INTO block_properties (block_id, key, value_text) \
+             VALUES ('HAS_PROPERTY', 'effort', '2h')",
+            "UPDATE blocks SET todo_state = 'TODO' WHERE id = 'HAS_STATE'",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        assign_to_space(&pool, "HAS_CHILD", SPACE_A_ID).await;
+
+        let ids = async |include_empty| {
+            list_trash_inner(&pool, None, None, SPACE_A_ID.to_owned(), include_empty)
+                .await
+                .unwrap()
+                .items
+                .into_iter()
+                .map(|b| b.id.into_string())
+                .collect::<Vec<_>>()
+        };
+        let kept = [
+            "HAS_CHILD",
+            "HAS_FILE",
+            "HAS_PROPERTY",
+            "HAS_STATE",
+            "HAS_TEXT",
+        ];
+        assert_eq!(ids(false).await, kept);
+        assert_eq!(
+            ids(true).await,
+            [&["EMPTY_NULL", "EMPTY_SPACES"][..], &kept[..]].concat(),
+            "Empty Trash removes what the list leaves out"
+        );
+        assert_eq!(
+            count_trash_inner(&pool, SPACE_A_ID).await.unwrap(),
+            5,
+            "the empty child of a listed block is not counted either"
         );
     }
 

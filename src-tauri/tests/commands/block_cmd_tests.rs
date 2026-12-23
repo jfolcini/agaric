@@ -4604,7 +4604,7 @@ async fn list_blocks_show_deleted_returns_trash() {
         .unwrap();
 
     assign_all_to_test_space(&pool).await;
-    let resp = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into())
+    let resp = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
 
@@ -4743,7 +4743,7 @@ async fn list_blocks_single_filter_is_accepted() {
         "block_type alone should be accepted"
     );
     assert!(
-        list_trash_inner(&pool, None, None, TEST_SPACE_ID.into())
+        list_trash_inner(&pool, None, None, TEST_SPACE_ID.into(), false)
             .await
             .is_ok(),
         "list_trash alone should be accepted"

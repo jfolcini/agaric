@@ -413,7 +413,7 @@ async fn a_saved_view_is_read_by_its_property_its_id_and_the_trash() {
             .collect::<Vec<_>>(),
         [Some("Weekly review")]
     );
-    let trash = list_trash_inner(&v.pool, None, Some(10), v.space.clone())
+    let trash = list_trash_inner(&v.pool, None, Some(10), v.space.clone(), false)
         .await
         .unwrap();
     assert_eq!(

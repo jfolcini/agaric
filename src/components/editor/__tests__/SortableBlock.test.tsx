@@ -408,7 +408,7 @@ describe('SortableBlock', () => {
     )
 
     // Drag handle button exists
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle).toBeInTheDocument()
 
     // GripVertical icon rendered inside
@@ -528,7 +528,7 @@ describe('SortableBlock', () => {
     )
 
     const handle = screen.getByRole('button', {
-      name: 'Reorder block (drag or use keyboard) EditableBlock',
+      name: 'Move EditableBlock',
     })
     expect(handle).toBeInTheDocument()
     expect(handle.tagName.toLowerCase()).toBe('button')
@@ -829,9 +829,7 @@ describe('SortableBlock task marker', () => {
       />,
     )
 
-    expect(
-      screen.getByRole('button', { name: 'Task: DOING. Click to complete. EditableBlock' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'EditableBlock In progress' })).toBeInTheDocument()
   })
 
   it('sets DONE when task marker is clicked', async () => {
@@ -850,7 +848,7 @@ describe('SortableBlock task marker', () => {
       </TestBlockActionsOverride>,
     )
 
-    const marker = screen.getByRole('button', { name: /task: todo/i })
+    const marker = screen.getByRole('button', { name: /to do$/i })
     await user.click(marker)
 
     expect(onSetTodo).toHaveBeenCalledOnce()
@@ -870,7 +868,7 @@ describe('SortableBlock task marker', () => {
       />,
     )
 
-    const marker = screen.getByRole('button', { name: /task: todo/i })
+    const marker = screen.getByRole('button', { name: /to do$/i })
     // Should not throw
     await user.click(marker)
   })
@@ -1105,7 +1103,7 @@ describe('gutter alignment', () => {
         rovingEditor={makeRovingEditor()}
       />,
     )
-    const handle = screen.getByRole('button', { name: /drag/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).toContain('p-0.5')
     expect(handle.className).not.toContain('mt-1')
   })
@@ -1419,7 +1417,7 @@ describe('SortableBlock visibility controls', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).toContain('opacity-0')
     expect(handle.className).not.toContain('opacity-30')
     expect(handle.className).toContain('group-hover:opacity-100')
@@ -1435,7 +1433,7 @@ describe('SortableBlock visibility controls', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).toContain('group-hover:opacity-100')
   })
 
@@ -1449,7 +1447,7 @@ describe('SortableBlock visibility controls', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).toContain('[.block-active_&]:opacity-100')
   })
 
@@ -1541,7 +1539,7 @@ describe('SortableBlock visibility controls', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).not.toContain('max-sm:hidden')
     expect(handle.className).not.toContain('max-sm:flex')
   })
@@ -1809,7 +1807,7 @@ describe('SortableBlock a11y enhancements', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     // Migrated from the legacy `focus-ring` to canonical `focus-ring-visible`.
     expect(handle.className).toContain('focus-ring-visible')
   })
@@ -1840,7 +1838,7 @@ describe('SortableBlock a11y enhancements', () => {
       />,
     )
 
-    const marker = screen.getByRole('button', { name: /task: todo/i })
+    const marker = screen.getByRole('button', { name: /to do$/i })
     expect(marker.className).toContain('focus-ring-visible')
   })
 
@@ -1859,9 +1857,9 @@ describe('SortableBlock a11y enhancements', () => {
       </TestBlockActionsOverride>,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     const collapseBtn = screen.getByRole('button', { name: /collapse children/i })
-    const marker = screen.getByRole('button', { name: /task: todo/i })
+    const marker = screen.getByRole('button', { name: /to do$/i })
     const badge = screen.getByRole('button', { name: /priority P1/i })
 
     for (const btn of [handle, collapseBtn, marker, badge]) {
@@ -1879,7 +1877,7 @@ describe('SortableBlock a11y enhancements', () => {
       />,
     )
 
-    const handle = screen.getByRole('button', { name: /reorder block/i })
+    const handle = screen.getByRole('button', { name: /^move/i })
     expect(handle.className).toContain('focus-visible:opacity-100')
   })
 
@@ -4364,7 +4362,7 @@ describe('SortableBlock error paths', () => {
     )
 
     // Task marker still works
-    const marker = screen.getByRole('button', { name: /task: todo/i })
+    const marker = screen.getByRole('button', { name: /to do$/i })
     await user.click(marker)
     expect(onSetTodo).toHaveBeenCalledWith('BLOCK_ERR_4', 'DONE')
 

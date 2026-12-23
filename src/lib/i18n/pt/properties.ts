@@ -13,7 +13,8 @@ export const properties: Record<string, string> = {
   'query.column.scheduled': 'Data agendada',
   'query.column.page': 'Página',
   'query.propertyRequiresKey': 'A consulta de propriedade requer o parâmetro key:NAME',
-  'query.backlinksRequiresTarget': 'A consulta de backlinks requer o parâmetro target:ULID',
+  'query.backlinksRequiresTarget':
+    'Esta consulta precisa de uma página: adicione target: e escolha uma',
   'query.unknownType': 'Tipo de consulta desconhecido: {{type}}',
   'query.expressionEmpty': 'A expressão da consulta está vazia',
   'query.failed': 'A consulta falhou',
@@ -508,12 +509,11 @@ export const properties: Record<string, string> = {
   'queryResult.columns.moveDown': 'Mover {{column}} para baixo',
   'queryResult.columns.automatic': 'Colunas a partir dos resultados',
   'filter.dimension.status.description': 'Estado do fluxo da tarefa — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Nível de prioridade — de 1 (mais alta) a 3',
+  'filter.dimension.priority.description': 'De P1 (a mais alta) a P3',
   'filter.dimension.dueDate.description': 'Data de vencimento fixa — atrasada se já passou',
   'filter.dimension.scheduledDate.description':
     'Início agendado flexível — não fica atrasada se já passou',
-  'filter.dimension.completedDate.description':
-    'Quando a tarefa foi marcada como DONE ou CANCELLED',
+  'filter.dimension.completedDate.description': 'Quando a tarefa foi marcada como concluída',
   'filter.dimension.createdDate.description': 'Quando o bloco foi criado',
   'filter.dimension.tag.description': 'Corresponde a blocos com uma etiqueta específica (#tag)',
   'filter.dimension.property.description':

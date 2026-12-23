@@ -138,17 +138,17 @@ describe('PageHeaderMenu rendering', () => {
     expect(screen.getByText('Add alias')).toBeInTheDocument()
     expect(screen.getByText('Add tag')).toBeInTheDocument()
     expect(screen.getByText('Properties…')).toBeInTheDocument()
-    expect(screen.getByText(/Save as template/i)).toBeInTheDocument()
+    expect(screen.getByText(/Use as template/i)).toBeInTheDocument()
     expect(screen.getByText(/Set as journal template/i)).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toBeInTheDocument()
     expect(screen.getByText(/Delete page/i)).toBeInTheDocument()
   })
 
-  it('shows "Remove template status" when isTemplate is true', () => {
+  it('shows "Stop using as template" when isTemplate is true', () => {
     renderMenu({ kebabOpen: true, isTemplate: true })
 
-    expect(screen.getByText(/Remove template status/i)).toBeInTheDocument()
-    expect(screen.queryByText(/Save as template/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Stop using as template/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Use as template/i)).not.toBeInTheDocument()
   })
 
   it('shows "Remove journal template" when isJournalTemplate is true', () => {
@@ -256,7 +256,7 @@ describe('PageHeaderMenu interaction', () => {
 
     renderMenu({ kebabOpen: true, onToggleTemplate })
 
-    await user.click(screen.getByText(/Save as template/i))
+    await user.click(screen.getByText(/Use as template/i))
     expect(onToggleTemplate).toHaveBeenCalledOnce()
   })
 

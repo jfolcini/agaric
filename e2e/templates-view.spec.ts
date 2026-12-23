@@ -42,7 +42,7 @@ test('lists a journal template with its first block and the journal badge @edito
 }) => {
   await waitForBoot(page)
   await openPage(page, 'Getting Started')
-  await pickPageAction(page, 'Save as template')
+  await pickPageAction(page, 'Use as template')
   await expect(page.getByText('Saved as template')).toBeVisible()
   await pickPageAction(page, 'Set as journal template')
 
@@ -127,7 +127,7 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
   await navigateToView(page, 'Templates')
   const name = 'Meeting Notes Template'
   const remove = page.getByRole('button', {
-    name: `Remove template status from ${name}`,
+    name: `Stop using ${name} as a template`,
     exact: true,
   })
 

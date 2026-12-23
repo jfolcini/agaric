@@ -547,11 +547,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Ejecutar comprobación',
   'integrity.resultLabel': 'Resultado de la comprobación de integridad',
   'integrity.runFailed': 'La comprobación de integridad ha fallado',
-  'integrity.cleanTitle': 'Todo coincide',
-  'integrity.cleanDetail_one':
-    'Se han reconstruido todas las tablas derivadas a partir de {{count}} bloque el {{date}} y no se han encontrado diferencias.',
-  'integrity.cleanDetail_other':
-    'Se han reconstruido todas las tablas derivadas a partir de {{count}} bloques el {{date}} y no se han encontrado diferencias.',
+  'integrity.cleanTitle': 'Todo está en orden',
+  'integrity.cleanDetail_one': '{{count}} bloque comprobado.',
+  'integrity.cleanDetail_other': '{{count}} bloques comprobados.',
   'integrity.divergedSummary_one':
     '{{count}} fila no coincide con una reconstrucción nueva ({{blocks}} bloques comprobados, {{date}}).',
   'integrity.divergedSummary_other':

@@ -6,6 +6,7 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import type { TodoState } from '../src/lib/task-states'
 import { blockRow, stateMenu } from './domain'
 import {
   centerOf,
@@ -21,6 +22,7 @@ import {
   touchLongPress,
   waitForBoot,
   withTouch,
+  TASK_STATE_NAME,
 } from './helpers'
 import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
@@ -59,8 +61,8 @@ for (const mode of ['Blocks', 'Page'] as const) {
     }) => {
       const id = await seedTask(page)
       const marker = await openTask(page, id, mode)
-      const reads = async (state: string) => {
-        await expect(marker).toHaveAttribute('aria-label', new RegExp(`^Task: ${state}\\.`))
+      const reads = async (state: TodoState) => {
+        await expect(marker).toHaveAttribute('aria-label', TASK_STATE_NAME[state])
         await expect.poll(() => stateOf(page, id)).toBe(state)
       }
 
@@ -84,7 +86,7 @@ for (const mode of ['Blocks', 'Page'] as const) {
       await reads('TODO')
 
       // The caret never left the block, so the key and the text go to it.
-      for (const state of ['DOING', 'DONE', 'CANCELLED']) {
+      for (const state of ['DOING', 'DONE', 'CANCELLED'] as const) {
         await page.keyboard.press('Control+Enter')
         await reads(state)
       }

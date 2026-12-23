@@ -17,8 +17,6 @@ describe('useSyncStore', () => {
       expect(state.error).toBeNull()
       expect(state.peers).toEqual([])
       expect(state.lastSyncedAt).toBeNull()
-      expect(state.opsReceived).toBe(0)
-      expect(state.opsSent).toBe(0)
       expect(state.peerProgress).toEqual({})
     })
   })
@@ -181,38 +179,6 @@ describe('useSyncStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // setOpsReceived
-  // ---------------------------------------------------------------------------
-  describe('setOpsReceived', () => {
-    it('sets an absolute value for opsReceived', () => {
-      useSyncStore.getState().setOpsReceived(42)
-      expect(useSyncStore.getState().opsReceived).toBe(42)
-    })
-
-    it('overwrites previous value (not incremental)', () => {
-      useSyncStore.getState().setOpsReceived(10)
-      useSyncStore.getState().setOpsReceived(3)
-      expect(useSyncStore.getState().opsReceived).toBe(3)
-    })
-  })
-
-  // ---------------------------------------------------------------------------
-  // setOpsSent
-  // ---------------------------------------------------------------------------
-  describe('setOpsSent', () => {
-    it('sets an absolute value for opsSent', () => {
-      useSyncStore.getState().setOpsSent(17)
-      expect(useSyncStore.getState().opsSent).toBe(17)
-    })
-
-    it('overwrites previous value (not incremental)', () => {
-      useSyncStore.getState().setOpsSent(10)
-      useSyncStore.getState().setOpsSent(5)
-      expect(useSyncStore.getState().opsSent).toBe(5)
-    })
-  })
-
-  // ---------------------------------------------------------------------------
   // recordPeerProgress
   // ---------------------------------------------------------------------------
   describe('recordPeerProgress', () => {
@@ -295,8 +261,6 @@ describe('useSyncStore', () => {
           { peerId: 'peer-1', lastSyncedAt: '2025-01-15T00:00:00Z', resetCount: 0, name: null },
         ])
       useSyncStore.getState().updateLastSynced('2025-01-15T12:00:00Z')
-      useSyncStore.getState().setOpsReceived(42)
-      useSyncStore.getState().setOpsSent(17)
       useSyncStore.getState().recordPeerProgress('peer-1', {
         kind: 'sync',
         state: 'streaming',
@@ -314,8 +278,6 @@ describe('useSyncStore', () => {
       expect(state.error).toBeNull()
       expect(state.peers).toEqual([])
       expect(state.lastSyncedAt).toBeNull()
-      expect(state.opsReceived).toBe(0)
-      expect(state.opsSent).toBe(0)
       expect(state.peerProgress).toEqual({})
     })
   })
@@ -324,26 +286,22 @@ describe('useSyncStore', () => {
   // state independence
   // ---------------------------------------------------------------------------
   describe('state independence', () => {
-    it('setState does not affect peers or counters', () => {
+    it('setState does not affect peers', () => {
       useSyncStore
         .getState()
         .setPeers([{ peerId: 'peer-1', lastSyncedAt: null, resetCount: 0, name: null }])
-      useSyncStore.getState().setOpsReceived(5)
 
       useSyncStore.getState().setState('syncing')
 
       expect(useSyncStore.getState().peers).toHaveLength(1)
-      expect(useSyncStore.getState().opsReceived).toBe(5)
     })
 
-    it('setPeers does not affect sync state or counters', () => {
+    it('setPeers does not affect sync state', () => {
       useSyncStore.getState().setState('syncing')
-      useSyncStore.getState().setOpsSent(3)
 
       useSyncStore.getState().setPeers([])
 
       expect(useSyncStore.getState().state).toBe('syncing')
-      expect(useSyncStore.getState().opsSent).toBe(3)
     })
   })
 })
