@@ -2,7 +2,7 @@
 
 The weekly mutation lanes read a few files only, so the PRs merged since `0d3fd157` were mutated here on the lines they changed: `agaric-engine` and `agaric-store`, without the files #7587 has.
 
-**Result.** 236 mutants: 31 do not compile, 201 are killed, 4 are recorded in `mutation-accepted.tsv` already (two counters and the log line of the attachment sweep, and `Derivation::version`). Of the 201, 23 lived before this PR, all for one reason: the code moved down to `agaric-engine` and its tests stayed in the app crate, which a mutant's own package run does not see.
+**Result.** 247 mutants: 33 do not compile, 210 are killed, 4 are recorded in `mutation-accepted.tsv` already (two counters and the log line of the attachment sweep, and `Derivation::version`). Of the 210, 23 lived before this PR, all for one reason: the code moved down to `agaric-engine` and its tests stayed in the app crate, which a mutant's own package run does not see.
 
 - `spaces.rs`: launch gives a new vault its spaces once, a loose page goes to the first live one and into its doc, and a seeded space deleted in its doc only is restored there once.
 - `handlers/attachments.rs`: the test that keeps a file whose row has not committed yet moves down from the app crate. It now holds a file 59 minutes old too, because `age_past_reap_window` reads the same constant as the sweep and so cannot tell what the constant is.
