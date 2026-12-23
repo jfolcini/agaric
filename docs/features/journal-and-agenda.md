@@ -88,6 +88,7 @@ A toast names the task and its new date, and offers *Undo*. When a drop changes 
 
 The Day view's *Tasks* panel lists the day's open tasks.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
+Open tasks on template pages are not listed, here or in Week and Month.
 
 Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
 There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
