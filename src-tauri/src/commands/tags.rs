@@ -8,7 +8,7 @@ use tauri::State;
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
-use agaric_core::ulid::BlockId;
+use agaric_core::ulid::{BlockId, PageId};
 use agaric_store::op::{AddTagPayload, OpPayload, RemoveTagPayload, SetPropertyPayload};
 use agaric_store::op_log;
 use agaric_store::pagination::ActiveBlockRow;
@@ -690,6 +690,38 @@ pub async fn list_inherited_tags_for_block_inner(
     tag_query::list_inherited_tags_for_block(pool, block_id.as_str()).await
 }
 
+/// List the tags attached to the live blocks of `page_id`, the page itself
+/// aside: the tags a block's row shows as chips. One read for the whole page,
+/// whatever its size. A tag only written in a block's text is
+/// `block_tag_refs`' and an inherited one `block_tag_inherited`'s, so neither
+/// is listed, nor is a deleted tag.
+///
+/// # Errors
+/// - [`AppError::Validation`] — `page_id` is empty
+#[instrument(skip(pool), err(level = "info"))]
+pub async fn list_block_tags_in_page_inner(
+    pool: &SqlitePool,
+    page_id: &PageId,
+) -> Result<Vec<BlockTagRow>, AppError> {
+    let page_id = page_id.as_str();
+    if page_id.trim().is_empty() {
+        return Err(AppError::validation("page_id must not be empty".into()));
+    }
+    Ok(sqlx::query_as!(
+        BlockTagRow,
+        r#"SELECT bt.block_id AS "block_id!", bt.tag_id AS "tag_id!"
+             FROM blocks b
+             JOIN block_tags bt ON bt.block_id = b.id
+             JOIN blocks tag ON tag.id = bt.tag_id
+            WHERE b.page_id = ?1 AND b.id <> ?1
+              AND b.deleted_at IS NULL AND tag.deleted_at IS NULL
+            ORDER BY bt.block_id, bt.tag_id"#,
+        page_id,
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Tauri command: add a tag to a block. Delegates to [`add_tag_inner`].
 ///
 /// #2468: the response carries the produced op ref(s) (`WithOps` — a
@@ -1032,6 +1064,19 @@ pub async fn list_tags_by_prefix(
 ) -> Result<Vec<TagCacheRow>, AppError> {
     let space_id = scope.space_id();
     list_tags_by_prefix_inner(&pool.0, space_id.as_str(), prefix, limit)
+        .await
+        .map_err(sanitize_internal_error)
+}
+
+/// Tauri command: the tags attached to a page's blocks. Delegates to
+/// [`list_block_tags_in_page_inner`].
+#[tauri::command]
+#[specta::specta]
+pub async fn list_block_tags_in_page(
+    pool: State<'_, ReadPool>,
+    page_id: PageId,
+) -> Result<Vec<BlockTagRow>, AppError> {
+    list_block_tags_in_page_inner(&pool.0, &page_id)
         .await
         .map_err(sanitize_internal_error)
 }

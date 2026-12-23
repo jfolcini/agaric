@@ -203,6 +203,7 @@ function renderMetadata(props: BlockMetadataRowProps) {
 function makeMetaProps(overrides: Partial<BlockMetadataRowProps> = {}): BlockMetadataRowProps {
   return {
     blockId: 'BLOCK_1',
+    tagIds: [],
     filteredProperties: [],
     attachmentCount: 0,
     showAttachments: false,

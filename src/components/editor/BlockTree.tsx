@@ -100,6 +100,7 @@ import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import { BlockTagsContext, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
@@ -1629,6 +1630,7 @@ export function BlockTree({
 
   // The page's reference counts, one read for the whole page.
   const refCounts = useBlockRefCounts(parentId ?? null)
+  const blockTags = usePageBlockTags()
 
   // The skeleton covers only the store's first load. A reload (a sync, an MCP
   // write, an undo) keeps every row and the focused editor mounted.
@@ -1721,28 +1723,30 @@ export function BlockTree({
               <BlockActionsProvider value={blockActions}>
                 <BlockResolversProvider value={blockResolvers}>
                   <BlockRefCountsContext.Provider value={refCounts}>
-                    <BlockListRenderer
-                      visibleItems={dnd.visibleItems}
-                      blocks={blocks}
-                      loading={firstLoad}
-                      rootParentId={rootParentId}
-                      isZoomed={zoomedBlockId !== null}
-                      onExitZoom={zoomToRoot}
-                      focusedBlockId={focusedBlockId}
-                      selectedBlockIds={selectedBlockIds}
-                      cursorBlockId={cursorBlockId}
-                      projected={dnd.projected}
-                      activeId={dnd.activeId}
-                      overId={dnd.overId}
-                      dropAfter={dnd.dropAfter}
-                      viewport={viewport}
-                      rovingEditor={rovingEditor}
-                      onContainerPointerDown={handleContainerPointerDown}
-                      foldableSet={foldableSet}
-                      collapsedIds={collapsedIds}
-                      hiddenMountCount={hiddenMountCount}
-                      onExpandMount={expandMountLimit}
-                    />
+                    <BlockTagsContext.Provider value={blockTags}>
+                      <BlockListRenderer
+                        visibleItems={dnd.visibleItems}
+                        blocks={blocks}
+                        loading={firstLoad}
+                        rootParentId={rootParentId}
+                        isZoomed={zoomedBlockId !== null}
+                        onExitZoom={zoomToRoot}
+                        focusedBlockId={focusedBlockId}
+                        selectedBlockIds={selectedBlockIds}
+                        cursorBlockId={cursorBlockId}
+                        projected={dnd.projected}
+                        activeId={dnd.activeId}
+                        overId={dnd.overId}
+                        dropAfter={dnd.dropAfter}
+                        viewport={viewport}
+                        rovingEditor={rovingEditor}
+                        onContainerPointerDown={handleContainerPointerDown}
+                        foldableSet={foldableSet}
+                        collapsedIds={collapsedIds}
+                        hiddenMountCount={hiddenMountCount}
+                        onExpandMount={expandMountLimit}
+                      />
+                    </BlockTagsContext.Provider>
                   </BlockRefCountsContext.Provider>
                 </BlockResolversProvider>
               </BlockActionsProvider>

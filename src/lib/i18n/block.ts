@@ -505,6 +505,8 @@ export const block: Record<string, string> = {
   'blockContext.tagged_one': '{{count}} block is tagged #{{tag}}',
   'blockContext.tagged_other': '{{count}} blocks are tagged #{{tag}}',
   'blockContext.tagFailed': 'Failed to tag the blocks',
+  'blockContext.untagged': 'Took #{{tag}} off the block',
+  'blockContext.untagFailed': 'Failed to take the tag off the block',
   'blockContext.delete': 'Delete',
   'blockContext.deleteConfirmTitle_one': 'Move {{count}} block to the Trash?',
   'blockContext.deleteConfirmTitle_other': 'Move {{count}} blocks to the Trash?',

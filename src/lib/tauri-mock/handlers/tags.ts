@@ -353,6 +353,23 @@ export const tagsHandlers = {
     return [...tagSet].toSorted().slice(0, BLOCK_TAG_CAP)
   },
 
+  // `list_block_tags_in_page_inner`: the live tags attached to the page's live
+  // blocks, the page aside, `ORDER BY block_id, tag_id`.
+  list_block_tags_in_page: (args) => {
+    const pageId = (args as Record<string, unknown>)['pageId'] as string
+    if (pageId.trim().length === 0) throw validationRejection('page_id must not be empty')
+    return [...blocks.values()]
+      .filter((b) => b['page_id'] === pageId && b['id'] !== pageId && !b['deleted_at'])
+      .map((b) => b['id'] as string)
+      .toSorted()
+      .flatMap((blockId) =>
+        [...(blockTags.get(blockId) ?? [])]
+          .filter((tagId) => blocks.has(tagId) && !blocks.get(tagId)?.['deleted_at'])
+          .toSorted()
+          .map((tagId) => ({ block_id: blockId, tag_id: tagId })),
+      )
+  },
+
   // Inherited (DERIVED) tag ids, computed from the parent
   // chain by {@link inheritedTagIds}. Returns ONLY inherited tags: a direct tag
   // the block itself holds is `list_tags_for_block`'s answer, not this one
@@ -410,5 +427,6 @@ export const tagsHandlers = {
   | 'list_tags_by_prefix'
   | 'list_all_tags_in_space'
   | 'list_tags_for_block'
+  | 'list_block_tags_in_page'
   | 'list_inherited_tags_for_block'
 >

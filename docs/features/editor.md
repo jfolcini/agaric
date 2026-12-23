@@ -220,7 +220,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Switching keeps your place** (cursor and scroll).
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
-- **Everything block mode shows is here**: task checkboxes, priority and date chips, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
+- **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
   Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
   A query or embed shows its text while the cursor is in it; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
