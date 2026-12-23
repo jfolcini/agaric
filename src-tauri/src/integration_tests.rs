@@ -1902,7 +1902,7 @@ async fn property_lifecycle_set_get_edit_delete_cascade() {
 //      property OR space block id.
 //
 // Both tests use a populated fixture (bootstrapped Personal/Work
-// spaces + user pages + children + a cross-space move). The lifecycle
+// spaces + user pages + children + a move to another page). The lifecycle
 // variant additionally exercises `RestoreBlock`, `DeleteBlock`,
 // `PurgeBlock`, and `SetProperty(space=...)` and re-runs the audit
 // after each transition.
@@ -2090,10 +2090,10 @@ async fn run_drift_audit(pool: &SqlitePool, label: &str) {
 }
 
 /// Populated-fixture per-block drift audit. Bootstraps
-/// Personal + Work, creates two pages (one per space) each with a
-/// child + grandchild, and moves one child cross-space. After the
-/// fixture settles, runs the three-assertion audit on every live
-/// block.
+/// Personal + Work, creates a page in each with a child (and a
+/// grandchild in Personal), and moves one child to another Personal
+/// page: a move stays in its space. After the fixture settles, runs
+/// the three-assertion audit on every live block.
 ///
 /// This test is expected to PASS on first run; if it ever fails,
 /// that is a real `page_id` ↔ `space` drift discovery, not a flaky
@@ -2124,6 +2124,17 @@ async fn page_id_space_drift_audit_per_block() {
         None,
         "Work page".into(),
         crate::spaces::SPACE_WORK_ULID.to_owned(),
+    )
+    .await
+    .unwrap();
+
+    let p2 = create_page_in_space_inner(
+        &pool,
+        DEV,
+        &mat,
+        None,
+        "Second personal page".into(),
+        crate::spaces::SPACE_PERSONAL_ULID.to_owned(),
     )
     .await
     .unwrap();
@@ -2165,14 +2176,14 @@ async fn page_id_space_drift_audit_per_block() {
     .await
     .unwrap();
 
-    // Cross-space move: c_p (and its grandchild gc_p, via descendant
-    // page_id rewrite in `move_block_inner`) re-parents under w1.
+    // Cross-page move: c_p (and its grandchild gc_p, via descendant
+    // page_id rewrite in `move_block_inner`) re-parents under p2.
     move_block_inner(
         &pool,
         DEV,
         &mat,
         c_p.id.clone(),
-        Some(w1.as_str().into()),
+        Some(p2.as_str().into()),
         1_i64,
     )
     .await

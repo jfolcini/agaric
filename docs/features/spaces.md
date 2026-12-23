@@ -53,6 +53,7 @@ A tap or click on the chip, or Enter on it, opens a popover saying the link is b
 Removing it says so in a toast with *Undo* (`Ctrl+Z` works too).
 A labelled link (`[[target|label]]`) leaves its label behind as plain text; an unlabelled one leaves nothing, so a block that held only the link is left empty.
 Agaric refuses to save a new link to a page in another space.
+It refuses to move a block under a page of another space too.
 A link that ended up across spaces because its page moved shows again in the target's backlinks once the two share a space, whichever of them moved.
 
 ## Per-space integrations
