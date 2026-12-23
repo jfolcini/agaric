@@ -58,3 +58,7 @@ An independent session re-ran 15 of the reds, all on the assertions named here.
 - With enough tabs open the print lay behind their labels, down to 2.54:1. Fixed: the picture starts under the bars.
 - The recent pages cut the top off the print. The same fix.
 - While a block is edited beside the notes, the toolbar's strip cuts the print's faint part. Kept, and said in the comment there: the strip has to hide the notes that scroll under it.
+
+## A test fixed on the way
+
+`quick-capture-keys.spec.ts` lost the first letters once in this PR's CI. It waited for `networkidle`, which the page had reached before the dialog's chunk was asked for, so a slow chunk opened the dialog late. With the chunk held for half a second the old wait fails every time ("nd eggs", " eggs"). The test now waits for that chunk to arrive and run.
