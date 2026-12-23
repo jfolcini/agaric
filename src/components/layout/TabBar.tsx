@@ -161,6 +161,7 @@ function SortableTab({
       // dnd-kit marks a dragged button `aria-pressed`, which a tab does not take.
       aria-pressed={undefined}
       aria-selected={isActive}
+      data-elsewhere={state === 'elsewhere' ? '' : undefined}
       // Along the strip only: it clips anything above or below it.
       style={{ transform: CSS.Translate.toString(transform && { ...transform, y: 0 }), transition }}
       className={cn(tabVariants({ state }), isDragging && 'z-10')}
