@@ -10,7 +10,6 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import {
   carryOver,
   centerOf,
-  chooseSelectOption,
   dndClickGuardLifted,
   expect,
   expectNoHorizontalOverflow,
@@ -59,9 +58,9 @@ async function reopenBoard(page: Page): Promise<void> {
 
 async function openStateBoard(page: Page): Promise<void> {
   await navigateToView(page, 'Advanced query')
-  await expect(page.getByRole('radio', { name: 'Board' })).toBeDisabled()
-  await chooseSelectOption(page, 'Group by', 'State')
+  // With nothing chosen to group by, the board picks the state.
   await page.getByRole('radio', { name: 'Board' }).click()
+  await expect(page.getByRole('combobox', { name: 'Group by' })).toHaveText('State')
 }
 
 test('a State grouping shows as a board whose cards open their page @search', async ({ page }) => {

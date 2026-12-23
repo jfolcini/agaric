@@ -11,7 +11,9 @@ export const settings: Record<string, string> = {
   'settings.autostart.toggleFailed': 'No se ha podido cambiar la opción de abrir al iniciar sesión',
   'settings.keepRunning.label': 'Seguir en ejecución al cerrar la ventana',
   'settings.keepRunning.description':
-    'Los recordatorios, la captura rápida y la sincronización siguen activos, con un icono en la bandeja del sistema. Si no ves ningún icono, vuelve a abrir Agaric para recuperar la ventana.',
+    'Los recordatorios, la captura rápida y la sincronización siguen activos, con un icono en la bandeja del sistema.',
+  'settings.keepRunning.info':
+    'Si no ves ningún icono, vuelve a abrir Agaric para recuperar la ventana.',
   'settings.keepRunning.failed':
     'No se ha podido actualizar el icono de la bandeja, así que «Seguir en ejecución al cerrar la ventana» ha vuelto a su estado anterior.',
   'tray.open': 'Abrir Agaric',
@@ -20,7 +22,7 @@ export const settings: Record<string, string> = {
   'tray.hiddenBody': 'Ciérralo desde el icono de la bandeja.',
   'settings.debugMode.label': 'Modo de depuración',
   'settings.debugMode.description':
-    'Muestra códigos de error técnicos en los mensajes de error de diálogos y paneles, como un emparejamiento fallido. Déjalo desactivado para el uso diario; actívalo para anotar el código al informar de un problema.',
+    'Añade códigos técnicos a los mensajes de error, para cuando informes de un problema.',
   'settings.showWelcomeTour.title': 'Volver a mostrar la bienvenida',
   'settings.showWelcomeTour.description':
     'Vuelve a abrir la ventana de bienvenida del primer inicio, con su página de ejemplo.',
@@ -28,8 +30,8 @@ export const settings: Record<string, string> = {
   'settings.tabGeneral': 'General',
   'settings.tabSpaces': 'Espacios',
   'settings.spaces.description':
-    'Los espacios mantienen separados contextos distintos, como el trabajo y lo personal. Las páginas, los diarios, las etiquetas y los enlaces nunca pasan de un espacio a otro. Cambia de espacio desde la parte superior de la barra lateral.',
-  'settings.spaces.openOnLaunchLabel': 'Abrir al iniciar',
+    'Los espacios separan notas como las del trabajo y las personales; páginas, etiquetas y enlaces nunca pasan de uno a otro.',
+  'settings.spaces.openOnLaunchLabel': 'Espacio al iniciar',
   'settings.spaces.openOnLaunchHelp':
     'El espacio en el que se abre este dispositivo al iniciar Agaric. Último usado mantiene el espacio en el que estabas.',
   'settings.spaces.lastUsed': 'Último usado',
@@ -38,21 +40,26 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Editar páginas como',
   'settings.editor.editModeHelp':
-    'Bloques edita un bloque cada vez; Página edita toda la página como un solo documento. La cabecera de una página cambia el modo de esa página en pantalla (Ctrl+E).',
+    'Edita un bloque cada vez o toda la página como un solo texto; Ctrl+E cambia la página en pantalla.',
   'settings.editor.editModeBlocks': 'Bloques',
   'settings.editor.editModePage': 'Página',
   'settings.editor.emojiPickerLabel': 'Selector de emojis',
-  'settings.editor.emojiPickerHelp':
-    'Escribe : seguido de un código corto (p. ej., :joy) para insertar un emoji en el texto. Desactívalo para escribir dos puntos sin que aparezca la ventana emergente.',
+  'settings.editor.emojiPickerHelp': 'Escribe : y un nombre, como en :joy, para insertar un emoji.',
   'settings.editor.tabIndentLabel': 'Tab cambia la sangría de los bloques',
   'settings.editor.tabIndentHelp':
-    'Tab y Shift+Tab aumentan y reducen la sangría de los bloques. Desactívalo para usar Tab para mover el foco y cambiar la sangría con Ctrl/Cmd+Shift+Arrow. Pulsa Escape para salir del editor.',
+    'Tab y Shift+Tab cambian la sangría de los bloques, en lugar de mover el foco.',
+  'settings.editor.tabIndentInfo':
+    'Si está desactivado, cambia la sangría con Ctrl/Cmd+Shift+Arrow. En ambos casos, Escape sale del editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar la sintaxis Markdown alrededor del cursor',
   'settings.editor.revealMarkdownHelp':
-    'Cuando el cursor está en texto con formato, un encabezado o un enlace, muestra su sintaxis Markdown; junto a una ficha de página, etiqueta o referencia a bloque, muestra sus corchetes solo para lectura. Borra un marcador para quitar el formato, bajar el nivel de un encabezado o quitar el enlace del texto.',
+    'Muestra los signos Markdown de un texto con formato, un encabezado o un enlace mientras el cursor está en él.',
+  'settings.editor.revealMarkdownInfo':
+    'Borra un signo para quitar el formato, bajar el nivel de un encabezado o quitar el enlace del texto. Junto a una página, una etiqueta o una referencia a bloque, los corchetes son solo de lectura.',
   'settings.editor.externalImageLabel': 'Imágenes externas',
   'settings.editor.externalImageHelp':
-    'Cargar una imagen de otro sitio web le indica a ese sitio que has abierto la página. Elegir Cargar en una imagen bloqueada recuerda su dominio para la próxima vez. Las imágenes locales, pegadas y adjuntas nunca se ven afectadas.',
+    'Cargar una imagen de otro sitio web le indica a ese sitio que has abierto la página.',
+  'settings.editor.externalImageInfo':
+    'Cargar, en una imagen bloqueada, recuerda su sitio web para la próxima vez. Las imágenes de este dispositivo, pegadas o adjuntas, nunca se ven afectadas.',
   'settings.editor.externalImageAlways': 'Cargar siempre',
   'settings.editor.externalImageClick': 'Preguntar cada vez (recomendado)',
   'settings.editor.externalImageNever': 'No cargar nunca',
@@ -60,13 +67,11 @@ export const settings: Record<string, string> = {
   'settings.editor.externalImageRemoveHost': 'Quitar {{host}}',
   'settings.editor.linkPreviewLabel': 'Obtener vistas previas de enlaces al pasar el cursor',
   'settings.editor.linkPreviewHelp':
-    'Pasar el cursor sobre un enlace externo o enfocarlo obtiene su título e icono, lo que le indica a ese sitio que tienes el enlace. Si está desactivado, las vistas previas en caché se siguen mostrando y un enlace que pegues o insertes se sigue obteniendo una vez.',
+    'Al señalar un enlace se obtienen su título y su icono, y ese sitio sabe que lo tienes.',
+  'settings.editor.linkPreviewInfo':
+    'Si está desactivado, las vistas previas ya obtenidas se siguen mostrando, y un enlace que pegues o insertes se obtiene igualmente una vez.',
   'settings.tabSync': 'Sincronización y dispositivos',
   'settings.tabData': 'Datos',
-  'settings.history.label': 'Explorar y revertir cambios',
-  'settings.history.description':
-    'Consulta los cambios anteriores en tus notas y deshaz los que quieras.',
-  'settings.history.openButton': 'Abrir el historial de ediciones',
   'settings.tabStatus': 'Estado de la aplicación',
   'settings.languageLabel': 'Idioma',
   'settings.languageHelp': 'Sistema usa el idioma de tu dispositivo.',
@@ -109,22 +114,22 @@ export const settings: Record<string, string> = {
   'settings.noteFontSystem': 'Sistema',
   'settings.noteFontSample': 'Tus notas',
   'settings.customCssLabel': 'CSS personalizado',
-  'settings.customCssHelp':
-    'Tu propia hoja de estilos, aplicada después de la de la aplicación. Solo los tokens documentados se mantienen entre versiones; los selectores, los nombres de clase y la estructura de la página pueden cambiar. Si oculta la aplicación, abre agaric://settings/safe-mode para desactivarla.',
+  'settings.customCssHelp': 'Tu propia hoja de estilos, aplicada después de la de la aplicación.',
+  'settings.customCssInfo':
+    'Solo los tokens documentados se mantienen entre versiones; los selectores, los nombres de clase y la estructura de la página pueden cambiar. Si oculta la aplicación, abre agaric://settings/safe-mode para desactivarla.',
   'settings.customCssTextLabel': 'Hoja de estilos CSS personalizada',
   'settings.customCssDocs': 'Referencia de tokens',
   'settings.zoomLabel': 'Zoom',
   'settings.zoomHelp': 'Escala toda la interfaz: barra lateral, menús, diálogos y notas.',
   'settings.motionLabel': 'Animaciones',
   'settings.motionHelp':
-    'Un solo control para la velocidad de las animaciones. Sistema sigue el ajuste de movimiento reducido de tu sistema operativo, Rápidas hace que todo sea más ágil y Desactivadas desactiva las animaciones.',
+    'Sistema sigue el ajuste de movimiento reducido de tu dispositivo, Rápidas es más ágil y Desactivadas quita las animaciones.',
   'settings.motionSystem': 'Sistema',
   'settings.motionFull': 'Completas',
   'settings.motionFast': 'Rápidas',
   'settings.motionOff': 'Desactivadas',
   'settings.tooltipDelayLabel': 'Retraso de la ayuda emergente',
-  'settings.tooltipDelayHelp':
-    'Cuánto tiempo hay que mantener el cursor encima antes de que se abra una ayuda emergente. Instantáneo las muestra al momento; Rápido acorta la espera; Predeterminado es la espera estándar.',
+  'settings.tooltipDelayHelp': 'Cuánto tiempo hay que señalar un botón para que aparezca su ayuda.',
   'settings.tooltipDelayInstant': 'Instantáneo',
   'settings.tooltipDelayFast': 'Rápido',
   'settings.tooltipDelayDefault': 'Predeterminado',
@@ -148,23 +153,24 @@ export const settings: Record<string, string> = {
     'El texto del enlace es más largo de lo que cabe en un bloque, así que la captura rápida no se ha abierto.',
   'settings.tabHelp': 'Acerca de',
   'settings.tabNotifications': 'Tareas y recordatorios',
-  'notifications.description':
-    'Recibe una notificación nativa del sistema operativo el día en que vence una tarea y envíate una de prueba para confirmar que te llegan.',
+  'notifications.description': 'Agaric te avisa el día en que vence una tarea.',
   'notifications.enableLabel': 'Recordarme las tareas que vencen',
   'notifications.enableDescription':
-    'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, a la hora de recordatorio indicada abajo, mientras Agaric está en ejecución o minimizado. Los recordatorios son por dispositivo.',
+    'Avisa de cada tarea abierta una vez, el día en que vence, mientras Agaric está en ejecución en este dispositivo.',
   'notifications.enableDescriptionAndroid':
-    'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, hacia la hora de recordatorio indicada abajo, aunque Agaric esté cerrado. Android puede entregar un recordatorio hasta una hora tarde, y más tarde con el ahorro de batería. Los cambios hechos en otro dispositivo cuentan después de abrir Agaric aquí. Los recordatorios son por dispositivo.',
+    'Avisa de cada tarea abierta una vez, el día en que vence, aunque Agaric esté cerrado.',
+  'notifications.enableInfoAndroid':
+    'Android puede entregar un recordatorio hasta una hora tarde, y más tarde con el ahorro de batería. Los cambios hechos en otro dispositivo cuentan después de abrir Agaric aquí.',
   'notifications.stopOnClose': 'Los recordatorios se detienen al cerrar Agaric.',
   'notifications.keepRunning': 'Seguir en ejecución',
   'notifications.reminderTimeLabel': 'Hora del recordatorio',
   'notifications.reminderTimeDescription':
-    'Hora local a la que se avisa de una tarea que vence hoy. Si abres Agaric más tarde ese día, se avisa igualmente una vez.',
+    'Cuándo se avisa de una tarea que vence hoy; si abres Agaric más tarde ese día, se avisa igualmente una vez.',
   'notifications.settingsLoadFailed': 'No se ha podido cargar la configuración de recordatorios',
   'notifications.settingsSaveFailed': 'No se ha podido guardar la configuración de recordatorios',
-  'notifications.permissionLabel': 'Permiso del sistema operativo',
+  'notifications.permissionLabel': 'Comprobar las notificaciones',
   'notifications.permissionDescription':
-    'En Android 13+ hay que conceder el permiso una sola vez. En el escritorio se concede automáticamente — usa la prueba de abajo para confirmarlo.',
+    'Android pregunta una vez si Agaric puede enviarte notificaciones.',
   'notifications.requestPermissionButton': 'Solicitar permiso',
   'notifications.permissionGranted': 'Permiso de notificaciones concedido',
   'notifications.permissionDenied': 'No se ha concedido el permiso de notificaciones',
@@ -316,7 +322,7 @@ export const settings: Record<string, string> = {
     'Usa un nombre de hasta 128 caracteres, sin caracteres de control',
   'settings.tabIntegrations': 'GitHub y GitLab',
   'integrations.description':
-    'Muestra el estado de las incidencias, pull requests y solicitudes de fusión de GitHub y GitLab junto a sus enlaces. Los tokens se quedan en este dispositivo y nunca se sincronizan.',
+    'Muestra el estado de las incidencias y pull requests de GitHub y GitLab junto a sus enlaces; los tokens se quedan en este dispositivo.',
   'integrations.loadFailed': 'No se pudieron cargar las conexiones con GitHub y GitLab',
   'integrations.github.title': 'GitHub',
   'integrations.gitlab.title': 'GitLab',
@@ -325,7 +331,7 @@ export const settings: Record<string, string> = {
   'integrations.connectedWithToken': 'Conectado con un token',
   'integrations.cancel': 'Cancelar',
   'integrations.github.description':
-    'Basta con un token de solo lectura: un token detallado (fine-grained) con acceso de lectura a tus repositorios. Para ver "In progress", dale también acceso de lectura a Projects.',
+    'Basta un token detallado (fine-grained) con acceso de lectura a tus repositorios; "In progress" necesita también acceso de lectura a Projects.',
   'integrations.github.connect': 'Conectar',
   'integrations.github.replaceToken': 'Reemplazar token',
   'integrations.github.saveToken': 'Guardar token',
@@ -336,7 +342,7 @@ export const settings: Record<string, string> = {
   'integrations.github.disconnected': 'GitHub desconectado',
   'integrations.github.disconnectFailed': 'No se pudo desconectar GitHub',
   'integrations.gitlab.description':
-    'Añade gitlab.com o un servidor propio. El token es opcional: sin él, solo los proyectos públicos muestran su estado.',
+    'Añade gitlab.com o tu propio servidor; sin token, solo los proyectos públicos muestran su estado.',
   'integrations.gitlab.empty': 'Aún no hay servidores de GitLab',
   'integrations.gitlab.emptyDescription':
     'Añade uno abajo para ver el estado de sus incidencias y solicitudes de fusión.',
@@ -360,6 +366,8 @@ export const settings: Record<string, string> = {
   'settings.backToSections': 'Volver a toda la configuración',
   'settings.startupViewLabel': 'Abrir al iniciar',
   'settings.startupViewHelp': 'Lo que Agaric muestra al iniciarse en este dispositivo.',
+  'settings.journalHeading': 'Diario',
+  'settings.moreAbout': 'Más sobre «{{setting}}»',
   'settings.startupViewLast': 'Donde lo dejé',
   'settings.startupViewToday': 'Diario de hoy',
   'settings.startupViewStream': 'Flujo del diario',
@@ -371,19 +379,17 @@ export const settings: Record<string, string> = {
     'Un día nuevo en este espacio empieza como una copia de esta página.',
   'settings.journalTemplateNone': 'Ninguna',
   'settings.journalTemplateOpen': 'Abrir',
-  'settings.templatesLabel': 'Páginas de plantilla',
-  'settings.templatesOpen': 'Abrir plantillas',
   'settings.journalDateFormatLabel': 'Formato de fecha del diario',
   'settings.journalDateFormatHelp':
-    'Cómo se muestran los títulos del diario. Las páginas siempre se guardan como YYYY-MM-DD, así que cambiar esto nunca afecta a los diarios existentes.',
+    'Cómo se muestran los títulos del diario; cambiarlo nunca toca tus páginas.',
   'settings.journalDateFormatLocale': 'Localizado (p. ej., mié, 17 jun 2026)',
   'settings.journalDateFormatIso': 'YYYY-MM-DD (p. ej., 2026-06-17)',
   'settings.journalDateFormatLong': 'Mes D, YYYY (p. ej., junio 17, 2026)',
   'settings.journalDateFormatSlash': 'DD/MM/YYYY (p. ej., 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Ddd, Mmm D (p. ej., mié, jun 17)',
-  'settings.streamHideEmptyDaysLabel': 'Flujo: ocultar días vacíos',
+  'settings.streamHideEmptyDaysLabel': 'Ocultar los días vacíos en el flujo',
   'settings.streamHideEmptyDaysHelp':
-    'En el flujo del diario, omite los días sin página, de modo que después de hoy aparece el último día en que escribiste. Hoy siempre se muestra.',
+    'El flujo omite los días sin página del diario; hoy siempre se muestra.',
   'settings.streamDayHeadersLabel': 'Flujo: encabezados por día',
   'settings.streamDayHeadersHelp':
     'Empieza cada día del flujo del diario con un encabezado grande de fecha y una línea debajo.',
@@ -417,8 +423,9 @@ export const settings: Record<string, string> = {
   'settings.search.import': 'importar importación',
   'settings.search.export': 'exportar exportación descargar zip',
   'settings.search.mirror': 'espejo markdown archivos',
+  'settings.search.mirrorFolder':
+    'espejo markdown archivos leer cambios externos preguntar copiar adjuntos',
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
-  'settings.search.history': 'historial versiones deshacer',
   'settings.search.reference': 'ayuda teclas teclado markdown formato guía manual chuleta',
   'settings.search.reportBug': 'comentarios problema error fallo',
   'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',

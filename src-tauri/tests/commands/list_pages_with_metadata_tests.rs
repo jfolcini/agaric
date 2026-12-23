@@ -8,8 +8,8 @@
 use sqlx::SqlitePool;
 
 use agaric_lib::commands::pages::{
-    ListPagesWithMetadataFilter, PageSort, PageWithMetadataRow,
-    compose_list_pages_with_metadata_sql, list_pages_with_metadata_inner, record_page_open_inner,
+    ListPagesWithMetadataFilter, PageSort, compose_list_pages_with_metadata_sql,
+    list_pages_with_metadata_inner, record_page_open_inner,
 };
 use agaric_lib::commands::tests::common::{
     DEV, TEST_SPACE_B_ID, TEST_SPACE_ID, assign_to_space, ensure_test_space, ensure_test_space_b,
@@ -300,10 +300,6 @@ async fn list_pages_with_metadata_returns_pages_in_space_with_metadata_columns()
     assert_eq!(alpha.last_modified_at, Some(1_767_225_600_000));
     assert_eq!(alpha.inbound_link_count, 0);
     assert_eq!(alpha.child_block_count, 0);
-    assert!(!alpha.flags.has_tags);
-    assert!(!alpha.flags.has_todo);
-    assert!(!alpha.flags.has_scheduled);
-    assert!(!alpha.flags.has_due);
 }
 
 // ── Sort: alphabetical ────────────────────────────────────────────────────
@@ -598,81 +594,6 @@ async fn cursor_pagination_subsequent_pages_most_linked() {
     assert_eq!(page2.items[1].id, "01PAGE0000000000000000P03");
     assert!(page2.has_more);
     assert!(page2.next_cursor.is_some());
-}
-
-// ── has_property_flags bitmask ────────────────────────────────────────────
-
-#[tokio::test]
-async fn has_property_flags_reflects_tags_todo_scheduled_due() {
-    let (pool, _dir) = test_pool().await;
-    ensure_test_space(&pool).await;
-    seed_page(&pool, "01PAGE000000000000000000A1", "TaggedPage").await;
-    seed_tag(
-        &pool,
-        "01PAGE000000000000000000A1",
-        "01TAG000000000000000000T1",
-    )
-    .await;
-
-    seed_page(&pool, "01PAGE000000000000000000B1", "TodoPage").await;
-    seed_child(
-        &pool,
-        "01CHILD0000000000000000B1",
-        "01PAGE000000000000000000B1",
-        "task",
-    )
-    .await;
-    sqlx::query("UPDATE blocks SET todo_state = 'TODO' WHERE id = ?")
-        .bind("01CHILD0000000000000000B1")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    seed_page(&pool, "01PAGE000000000000000000C1", "ScheduledPage").await;
-    seed_child(
-        &pool,
-        "01CHILD0000000000000000C1",
-        "01PAGE000000000000000000C1",
-        "evt",
-    )
-    .await;
-    sqlx::query("UPDATE blocks SET scheduled_date = '2026-05-01' WHERE id = ?")
-        .bind("01CHILD0000000000000000C1")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    seed_page(&pool, "01PAGE000000000000000000D1", "DuePage").await;
-    seed_child(
-        &pool,
-        "01CHILD0000000000000000D1",
-        "01PAGE000000000000000000D1",
-        "deadline",
-    )
-    .await;
-    sqlx::query("UPDATE blocks SET due_date = '2026-05-15' WHERE id = ?")
-        .bind("01CHILD0000000000000000D1")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    seed_page(&pool, "01PAGE000000000000000000E1", "Empty").await;
-
-    let resp = list_pages_with_metadata_inner(&pool, filter(PageSort::Created), None, Some(50))
-        .await
-        .unwrap();
-    let by_id: std::collections::HashMap<&str, &PageWithMetadataRow> =
-        resp.items.iter().map(|p| (p.id.as_str(), p)).collect();
-
-    assert!(by_id["01PAGE000000000000000000A1"].flags.has_tags);
-    assert!(by_id["01PAGE000000000000000000B1"].flags.has_todo);
-    assert!(by_id["01PAGE000000000000000000C1"].flags.has_scheduled);
-    assert!(by_id["01PAGE000000000000000000D1"].flags.has_due);
-    let empty = &by_id["01PAGE000000000000000000E1"];
-    assert!(!empty.flags.has_tags);
-    assert!(!empty.flags.has_todo);
-    assert!(!empty.flags.has_scheduled);
-    assert!(!empty.flags.has_due);
 }
 
 // ── Space filter ──────────────────────────────────────────────────────────
@@ -1446,15 +1367,12 @@ async fn filtered_query_perf_gate_20k_pages() {
 /// `LastOpened` (`po.opened_ms`). The audit's finding is that the
 /// space-filter IN-subquery forces the planner to drive off the membership
 /// set, so EVERY sort mode gets `USE TEMP B-TREE FOR ORDER BY` and the LIMIT
-/// cannot short-circuit; the 4 `has_*` EXISTS subqueries are evaluated across
-/// the whole filtered set before the first page returns.
+/// cannot short-circuit.
 ///
 /// This seeds the same realistic 20k fixture (link skew + op_log depth +
-/// tags on ~1/10 pages) so the per-row EXISTS / MAX subqueries do real
-/// index probes, then times both modes' first page. It is the "measure"
+/// tags on ~1/10 pages), then times each mode's first page. It is the "measure"
 /// half of the bench-first decision on #424: the heavier remedy
-/// (materialising a per-page `space` column / folding `has_*` into
-/// `pages_cache`) is a schema promotion gated by AGENTS.md "Architectural
+/// (materialising a per-page `space` column in `pages_cache`) is a schema promotion gated by AGENTS.md "Architectural
 /// Stability" and is only justified if a measured mode exceeds budget.
 ///
 /// `#[ignore]`'d so CI doesn't pay for 20k-row seeding on every run —
@@ -1474,8 +1392,7 @@ async fn created_and_alphabetical_sort_perf_gate_20k_pages() {
         seed_page(&pool, &pid, &format!("p{i}")).await;
         page_ids.push(pid);
     }
-    // Realistic inbound-link skew + op_log depth so the per-row `has_*`
-    // subqueries probe a genuine index range rather than an empty one.
+    // Realistic inbound-link skew + op_log depth.
     bulk_seed_link_skew(&pool, &page_ids).await;
     bulk_seed_op_log_depth(&pool, &page_ids, 8).await;
     for (i, pid) in page_ids.iter().enumerate() {
@@ -1509,12 +1426,10 @@ async fn created_and_alphabetical_sort_perf_gate_20k_pages() {
         samples.sort_unstable();
         let median_ms = samples[samples.len() / 2];
         eprintln!("[#424 PERF] {label} @ 20k pages: samples={samples:?} median={median_ms} ms");
-        // Soft assertion. Every mode pays the temp B-tree + per-row EXISTS
-        // subqueries (index probes, not table scans). MEASURED (#424,
+        // Soft assertion. MEASURED (#424,
         // 2026-06-05, before #5371): id order median ~38 ms, alphabetical
         // median ~67 ms @ 20k pages — well within budget, so the gated schema promotion
-        // (materialised per-page `space` column / folded `has_*` into
-        // `pages_cache`) is NOT justified at this scale and stays deferred
+        // (materialised per-page `space` column in `pages_cache`) is NOT justified at this scale and stays deferred
         // behind this gate. Budget matches the un-materialised
         // correlated-subquery gates (250 ms) to absorb CI noise; if a
         // future change pushes past it, the schema promotion should be
@@ -1544,25 +1459,13 @@ async fn most_content_query_plan_uses_pages_cache_not_blocks_subquery() {
         plan.to_lowercase().contains("pages_cache"),
         "MostContent plan must reference pages_cache; got:\n{plan}"
     );
-    // This now plans the IPC's REAL SQL, which legitimately
-    // carries correlated scalar subqueries for the per-row METADATA columns
-    // (the four `has_*` EXISTS flags over block_tags / blocks). What the
-    // materialised-count contract forbids is the *sort key*
-    // `child_block_count` being recomputed via a correlated
-    // `COUNT(*) FROM blocks` aggregate (the pre-existing shape). So we pin the
-    // correlated-subquery COUNT to exactly the known metadata flags (4). If a
-    // regression reverts the sort key to a per-row count, a 5th correlated
-    // subquery appears and this assert fires. The materialised path also
-    // means `block_links` is never scanned for the count.
-    let correlated = plan
-        .to_uppercase()
-        .matches("CORRELATED SCALAR SUBQUERY")
-        .count();
-    assert_eq!(
-        correlated, 4,
-        "MostContent plan must carry ONLY the 4 has_* correlated subqueries — a \
-         5th means a sort key or metadata column regressed to a per-row \
-         aggregate; got:\n{plan}"
+    // The IPC's REAL SQL. The materialised-count contract forbids recomputing
+    // the sort key or a metadata column by a correlated aggregate per row; the
+    // materialised path also means `block_links` is never scanned for the count.
+    assert!(
+        !plan.to_uppercase().contains("CORRELATED SCALAR SUBQUERY"),
+        "MostContent plan must carry no correlated subquery — one means a sort \
+         key or metadata column regressed to a per-row aggregate; got:\n{plan}"
     );
     assert!(
         !plan.to_lowercase().contains("block_links"),

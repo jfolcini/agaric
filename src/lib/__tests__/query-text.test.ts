@@ -812,6 +812,47 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(filterToQueryText(filter)).toBeNull()
   })
 
+  const either: FilterExpr = { type: 'Or', children: [asLeaf(todo), work] }
+  it.each<[string, string, FilterExpr, string]>([
+    ['words alone', 'budget', built(), 'budget'],
+    [
+      'words and conditions',
+      'budget',
+      built(todo, { type: 'Tag', tag: TAG_WORK }),
+      `budget state:TODO #[${TAG_WORK}]`,
+    ],
+    ['a phrase', '"annual  budget" plan', built(todo), '"annual  budget" plan state:TODO'],
+    ['an OR of words alone', 'budget OR plan', built(), 'budget OR plan'],
+    ['an OR of words', 'budget OR plan', built(todo), '(budget OR plan) state:TODO'],
+    ['an OR of conditions', 'budget', either, `budget (state:TODO OR #[${TAG_WORK}])`],
+    ['an OR of each', 'budget OR plan', either, `(budget OR plan) (state:TODO OR #[${TAG_WORK}])`],
+    [
+      'any of one condition',
+      'budget',
+      { type: 'Or', children: [asLeaf(todo)] },
+      'budget state:TODO',
+    ],
+    ['spaces around the words', '  budget ', built(todo), 'budget state:TODO'],
+  ])('writes %s first, and reads both back', (_name, fulltext, filter, expected) => {
+    expect(filterToQueryText(filter, fulltext)).toBe(expected)
+    const read = compileQueryTextWithTags(expected, [])
+    if (!read.ok) throw new Error('did not compile')
+    expect(read.fulltext).toBe(fulltext.trim())
+    expect(sortedTree(read.filter)).toEqual(sortedTree(filter))
+  })
+
+  it.each<[string, string, FilterExpr]>([
+    ['a word that reads as a filter', 'state:TODO', built()],
+    ['such a word beside its own filter', 'state:TODO', built(todo)],
+    ['a word that reads as a view word', 'budget table:true', built(todo)],
+    ['a word of the older text', 'type:tag', built(todo)],
+    ['a word holding a Markdown escape', 'a\\*b', built(todo)],
+    ['words beside a filter with no text', 'budget', { type: 'Not', child: asLeaf(todo) }],
+    ['words beside a group that matches nothing', 'budget', { type: 'Or', children: [] }],
+  ])('has no text for %s', (_name, fulltext, filter) => {
+    expect(filterToQueryText(filter, fulltext)).toBeNull()
+  })
+
   it.each<LastEditedSpec>([
     { type: 'OlderThan', days: 14 },
     { type: 'Rolling', days: 0 },

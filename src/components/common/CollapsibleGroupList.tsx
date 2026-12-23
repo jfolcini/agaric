@@ -68,7 +68,8 @@ export const GROUP_HEADER_CLASS =
  * A group's rows, inset so their text starts under the header's title and ends
  * where its count does: the header's `px-3`, less a row's own `px-2`.
  */
-export const GROUP_LIST_CLASS = 'mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
+export const GROUP_LIST_CLASS =
+  '@container/task-list mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */

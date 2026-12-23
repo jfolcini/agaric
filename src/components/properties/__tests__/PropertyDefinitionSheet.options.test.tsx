@@ -247,6 +247,7 @@ describe('PropertyDefinitionSheet options', () => {
 
   it('a built-in select offers no options editor', async () => {
     render(<PropertyDefinitionsList />)
+    await userEvent.setup().click(await screen.findByTestId('properties-builtin-toggle'))
     await screen.findByText('Todo State')
     expect(
       within(row('Todo State')).queryByRole('button', {

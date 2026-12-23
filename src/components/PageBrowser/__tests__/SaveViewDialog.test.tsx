@@ -32,7 +32,7 @@ describe('SaveViewDialog', () => {
     render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
     expect(screen.getByText('Save current view')).toBeInTheDocument()
     expect(
-      screen.getByText('Saves the current sort and filters so you can reapply them later.'),
+      screen.getByText('Saves the current view so you can come back to it later.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument()

@@ -630,17 +630,16 @@ describe('update status (#3076)', () => {
     expect(persisted.availableVersion).toBeUndefined()
   })
 
-  it('captures status=error with the message instead of swallowing it (manual path)', async () => {
+  it('captures status=error and says so in a toast (manual path)', async () => {
     mockCheck.mockRejectedValueOnce(new Error('network down'))
 
     await checkForUpdatesNow()
 
     const persisted = readPreference(PREFERENCES.updateStatus)
     expect(persisted.status).toBe('error')
-    expect(persisted.error).toBe('network down')
     expect(persisted.lastCheckedAt).toBeTypeOf('string')
     // The manual path still surfaces a toast on failure.
-    expect(notify.error).toHaveBeenCalledWith('network down')
+    expect(notify.error).toHaveBeenCalledWith(i18n.t('help.updateCheckFailedLabel'))
   })
 
   it('captures status=error on the SILENT boot path without a toast (no longer swallowed)', async () => {
@@ -655,7 +654,6 @@ describe('update status (#3076)', () => {
     await waitFor(() => {
       expect(readPreference(PREFERENCES.updateStatus).status).toBe('error')
     })
-    expect(readPreference(PREFERENCES.updateStatus).error).toBe('boot blip')
     // Silent path: no toast raised, but the failure reaches the log.
     expect(notify.error).not.toHaveBeenCalled()
     expect(logger.warn).toHaveBeenCalledWith(

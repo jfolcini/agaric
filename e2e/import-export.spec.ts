@@ -1237,9 +1237,9 @@ test.describe('Round-trip fidelity @markdown', () => {
     await openPage(page, 'Quick Notes')
 
     // Get the visible block text from the editor
-    const blockTexts = await page
-      .locator('[data-testid="sortable-block"] [data-testid="block-static"]')
-      .allTextContents()
+    const blocks = page.locator('[data-testid="sortable-block"] [data-testid="block-static"]')
+    await expect(blocks.first()).toBeVisible()
+    const blockTexts = await blocks.allTextContents()
 
     // Get the exported markdown
     const markdown = (await page.evaluate(() => {

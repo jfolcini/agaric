@@ -79,6 +79,7 @@ export function InternetRelaySetting(): React.ReactElement {
         id="internet-relay-enabled"
         label={t('device.internetRelayLabel')}
         description={t('device.internetRelayDescription')}
+        info={t('device.internetRelayInfo')}
         checked={settings.enabled}
         onCheckedChange={(checked) => void save({ enabled: checked })}
         data-testid="internet-relay-switch"

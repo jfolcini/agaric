@@ -1,13 +1,7 @@
 /**
- * SaveViewDialog — name-entry modal for saving the Pages view's current
- * `{ sort, filters }` tuple as a named saved view.
- *
- * Deliberately simpler than `RenameDialog`: desktop-only (no
- * `useDialogOrSheet` mobile Sheet variant — the Pages view saved-views
- * feature is a power-user desktop affordance, matching the rest of
- * `PageBrowserHeader`'s sort control, which has no mobile Sheet
- * fallback either). Validates only non-empty + a length cap; a name the
- * space already holds is refused by the save itself (`saveView` in
+ * SaveViewDialog — name-entry modal for saving the current Pages view or
+ * query as a named saved view. Validates only non-empty + a length cap; a name
+ * the space already holds is refused by the save itself (`saveView` in
  * `src/lib/saved-views.ts`), which reads the space's titles.
  */
 

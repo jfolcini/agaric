@@ -121,6 +121,24 @@ describe('RenameDialog', () => {
     })
   })
 
+  it('takes a name of any length with no `maxLength`', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const long = 'a'.repeat(MAX_RENAME_LENGTH * 3)
+    render(
+      <RenameDialog
+        open
+        onOpenChange={vi.fn()}
+        onConfirm={onConfirm}
+        currentName={long}
+        maxLength={null}
+      />,
+    )
+    await user.type(screen.getByRole('textbox'), '{End}b')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onConfirm).toHaveBeenCalledWith(`${long}b`)
+  })
+
   it('disables Save when the input is empty', () => {
     render(<RenameDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} currentName="" />)
     const save = screen.getByRole('button', { name: /save/i })
