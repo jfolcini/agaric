@@ -110,6 +110,8 @@ async function restartPhone() {
 async function main() {
   adb(['wait-for-device'])
   adb(['shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'])
+  // Quick capture holds what an earlier script typed until the app is gone.
+  adb(['shell', 'am', 'force-stop', PKG])
 
   open('today')
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
