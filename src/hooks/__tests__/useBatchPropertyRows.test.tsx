@@ -828,6 +828,22 @@ describe('useBatchPropertyRows', () => {
       expect(renderedStyleOf('B1')).toBe('ordered')
     })
 
+    // Enter in a list shows the new line's bullet, and then its write shows it again.
+    it('a refused write shown twice puts back the style from before both', async () => {
+      stubInvoke({ get_batch_properties: () => ({ B1: [] }) })
+      const { styleOf, renderedStyleOf } = renderPeeked(['B1'])
+      await waitFor(() => expect(styleOf('B1')).toBe('none'))
+
+      act(() => {
+        const onEnter = showListStyle('B1', 'bullet')
+        const onWrite = showListStyle('B1', 'bullet')
+        onWrite(false)
+        onEnter(false)
+      })
+      expect(styleOf('B1')).toBe('none')
+      expect(renderedStyleOf('B1')).toBe('none')
+    })
+
     it('holds over a fetch that answers before the write settles, and not after', async () => {
       const held: Array<(rows: Record<string, PropertyRow[]>) => void> = []
       stubInvoke({

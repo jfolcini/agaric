@@ -6,7 +6,7 @@ Faults, each with a test seen red on `main`'s code:
 
 - **Two imports, one retry row** (#7607). An import's rebuild of the inherited tags is owed in one global row, which its clear deleted whoever wrote it: a local rebuild that failed in between, or a second import still on its way, was then owed nowhere. The row now carries the import's own marker, a later import takes it over, and the clear deletes only its own.
 - **Stream after midnight** (#7532). The stream kept the day it was opened on as its first; it now follows `useToday`.
-- **A refused write in a selection's properties** (#7491) put back the old style over a newer one shown since.
+- **A refused list style** (#7491) put the old one back over a newer one shown since.
 - **A tick in the Agenda** (#7728) sent the keyboard back to the first row, and so did *Load more*. The cursor now starts over only on other filters, sorting, grouping or another space.
 - **Undo while a question is open** (#7721) undid the page behind the dialog. The browser's own undo is stopped too: it took back the page title.
 - **Duplicate** (#7597) lost text silently under a key made a reference since. It is refused, as the next occurrence of a repeating task is, and the message says which value is in the way.

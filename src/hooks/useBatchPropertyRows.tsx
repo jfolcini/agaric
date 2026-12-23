@@ -200,10 +200,10 @@ export function BatchPropertiesProvider({
       shown.set(blockId, style)
       show(blockId, style)
       return (written) => {
-        // A style shown since is not this write's to settle.
-        if (shown.get(blockId) !== style) return
-        shown.delete(blockId)
-        if (!written) show(blockId, before)
+        if (shown.get(blockId) === style) shown.delete(blockId)
+        if (written) return
+        // A style shown since is not this write's to put back.
+        if (listStyleFromRows(cacheRef.current.get(blockId)) === style) show(blockId, before)
       }
     })
   }, [])
