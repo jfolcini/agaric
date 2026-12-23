@@ -54,7 +54,6 @@ export const block: Record<string, string> = {
   'taskRow.noDueDate': '“{{text}}”: sem data de vencimento',
   'taskRow.noScheduledDate': '“{{text}}”: sem data agendada',
   'taskRow.noDate': '“{{text}}”: sem data',
-  'taskRow.moved': '“{{text}}”: nova data, {{day}}',
   'taskRow.tasksDue_one': '{{count}} tarefa: vence {{day}}',
   'taskRow.tasksDue_other': '{{count}} tarefas: vencem {{day}}',
   'taskRow.tasksScheduled_one': '{{count}} tarefa: agendada para {{day}}',
