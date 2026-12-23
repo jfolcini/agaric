@@ -35,7 +35,7 @@ Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is 
 - Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR between filters](../SEARCH.md#or-between-filters)).
 - Case-sensitive, whole-word and regex toggles beside the box; the `?` button opens the in-app help.
 - On a phone the toggles and **Add filter** are in a sheet behind the **Filters** button, which shows how many are on; the chips stay on one line under the box.
-- With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
+- With the box empty, a line under it shows how to filter, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a touch device one sheet has *This page* and *All pages* segments: a phone opens it from the bottom bar, a tablet with no keyboard from the header ([Mobile](../SEARCH.md#mobile)).
@@ -66,6 +66,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
+  A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
@@ -285,8 +286,10 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   Until you are back at them the top bar has the page's icon and name (the last part of a path; the whole of it on hover), its bookmark and its ⋮, which then also has *Blocks* and *Page*; a click on the name goes back to the top.
   A canvas scrolls inside its own frame, so its title stays unless the window is too low for both.
 - **Icon**: one emoji before the title, set with the page menu's *Set icon…* and changed by a click on it or with *Change icon…*; *Remove icon* takes it away.
-  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages and the page headings of grouped results.
-  It is not part of the name, so sorting, search and links do not see it, and like a bookmark it syncs to your other devices.
+  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages, the Agenda and the page headings of grouped results.
+  A link to the page shows it as well, and so do the `[[` list, the way back to the page from a zoomed block, and the name a graph node shows on hover; a link to another space's page does not.
+  It is not part of the name: sorting and search do not see it, a copied link and *Find in page* leave it out, and the note's Markdown stays the same.
+  Like a bookmark, it syncs to your other devices.
 - **Breadcrumb** for namespaced titles (e.g. `Projects › Website › Backlog`).
 - **Aliases** below the title.
 - **Tag row**: inline tag editor for page-level tags.
@@ -367,7 +370,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 ## First run
 
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
-It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only.
+It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only, or, when it started the app, waits until you have closed it.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.

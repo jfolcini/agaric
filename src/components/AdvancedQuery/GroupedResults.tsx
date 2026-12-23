@@ -11,6 +11,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
+import { PageIcon } from '@/components/common/PageIcon'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { listCardVariants } from '@/components/ui/list-item'
 import type { BlockRow, GroupSpec, QueryGroup } from '@/lib/bindings'
@@ -92,6 +93,7 @@ export function GroupedResults({
           >
             <header className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium" data-testid="advanced-query-group-key">
+                <PageIcon pageId={group.key} className="me-1 align-[-1px]" />
                 {headerLabel(group.key)}
               </span>
               <span className="text-xs text-muted-foreground">

@@ -10,6 +10,7 @@ import {
   replaceEditorText,
   saveBlock,
   seedSearchBlocks,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -85,6 +86,32 @@ test('Month shows what a day says and what is due, and follows an edit and a tic
   await navigateToView(page, 'Journal')
   await page.getByRole('tab', { name: 'Monthly view' }).click()
   await expect(cell).toHaveText('12Rained all day')
+})
+
+test('Month counts a task once, though a property has its date too @journal', async ({ page }) => {
+  await waitForBoot(page)
+  const [taskId] = await seedSearchBlocks(page, [
+    { content: 'Renew the visa', todo: 'TODO', due: DAY },
+  ])
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'deadline',
+    valueType: 'date',
+    options: null,
+    multiple: null,
+    description: null,
+  })
+  await ipc(page, 'set_property', {
+    blockId: taskId,
+    key: 'deadline',
+    value: { value_date: DAY },
+  })
+  await settleBackend(page)
+
+  const cell = (await openNextMonth(page)).locator(`[role="gridcell"][data-date="${DAY}"]`)
+  // First, as the text is the same before the counts are in.
+  await expect(cell).toHaveAccessibleName(/, 1 agenda item$/)
+  await expect(cell).toHaveText('12Renew the visa')
 })
 
 test('Month fills a wide window, scrolls in a low one, and keeps every day in its cell @journal', async ({

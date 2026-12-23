@@ -13,6 +13,7 @@ import { folderToggle } from './domain'
 import {
   activePopover,
   attachFile,
+  createTagInView,
   expect,
   expect44,
   fingerTap,
@@ -27,6 +28,7 @@ import {
   pageTitle,
   pickFilterRow,
   seedLinksTo,
+  tagField,
   test,
   waitForBoot,
   withTouch,
@@ -109,12 +111,14 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
 
   // An input is a button's 36 px and cannot carry a hit area, so it trades 8 px
   // of tap height to line up with the button beside it.
-  test('the Tags and Templates name inputs are as tall as their buttons', async ({ page }) => {
+  test('the Tags field and the Templates name input are as tall as the control beside them', async ({
+    page,
+  }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Tags')
-    const tagName = page.getByRole('textbox', { name: 'New tag name' })
-    expect((await tagName.boundingBox())?.height).toBe(36)
-    expect((await page.getByRole('button', { name: 'Add tag' }).boundingBox())?.height).toBe(36)
+    expect((await tagField(page).boundingBox())?.height).toBe(36)
+    const sort = page.getByRole('combobox', { name: 'Sort order' })
+    expect((await sort.boundingBox())?.height).toBe(36)
     await navigateToView(page, 'Templates')
     const templateName = page.getByRole('textbox', { name: 'New template name' })
     expect((await templateName.boundingBox())?.height).toBe(36)
@@ -339,10 +343,8 @@ test.describe('tag chips on the rows of a 360 px touch phone @mobile @journal @p
     // One-letter names, so both chips are narrower than 44 px. Created in the
     // Tags view, which tells the chips their names.
     await navigateToView(page, 'Tags')
-    const nameInput = page.getByRole('textbox', { name: 'New tag name' })
     for (const name of ['a', 'b']) {
-      await nameInput.fill(name)
-      await nameInput.press('Enter')
+      await createTagInView(page, name)
       await expect(page.getByTestId(`tag-item-${name}`)).toBeVisible()
     }
     const tags = await ipc<Array<{ tag_id: string; name: string }>>(

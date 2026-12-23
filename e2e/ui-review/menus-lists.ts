@@ -16,6 +16,7 @@ import {
   openSettingsTab,
   pairOnePeer,
   pickFilterRow,
+  pickTagAction,
   seedLinksTo,
 } from '../helpers'
 import { dismiss, goToPage, journalMode, type Scene, SETTINGS_TABS } from './app'
@@ -197,8 +198,7 @@ export async function listMenus(scene: Scene): Promise<void> {
       'tag-rename',
       async () => {
         await navigateToView(page, 'Tags')
-        const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-        await row.getByRole('button', { name: 'Rename tag' }).click()
+        await pickTagAction(page, 'work', 'Rename tag')
       },
       dialog,
     )

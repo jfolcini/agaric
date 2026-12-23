@@ -1748,6 +1748,19 @@ const AGENDA_SORT_BY_PREFERENCE: PreferenceDefinition<AgendaSortBy> = {
   serialize: identity,
 }
 
+export type TagSort = 'name' | 'use'
+const TAG_SORTS: readonly TagSort[] = ['name', 'use']
+
+/** `agaric:tags:sort` — the order of the Tags view. */
+const TAG_SORT_PREFERENCE: PreferenceDefinition<TagSort> = {
+  key: 'agaric:tags:sort',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'name',
+  parse: oneOf(TAG_SORTS),
+  serialize: identity,
+}
+
 /**
  * Central registry of every localStorage-backed app preference. New keys go
  * here (see module docstring) so preferences stay discoverable in one place.
@@ -1763,6 +1776,7 @@ export const PREFERENCES = {
   spaceTextJournalTemplatesDeleted: SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE,
   debugMode: DEBUG_MODE_PREFERENCE,
   tagColors: TAG_COLORS_PREFERENCE,
+  tagSort: TAG_SORT_PREFERENCE,
   pinnedSearchScope: PINNED_SEARCH_SCOPE_PREFERENCE,
   emojiPickerEnabled: EMOJI_PICKER_ENABLED_PREFERENCE,
   bookmarksCollapsed: BOOKMARKS_COLLAPSED_PREFERENCE,

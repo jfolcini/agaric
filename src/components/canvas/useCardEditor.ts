@@ -35,12 +35,12 @@ import { useBlockNavigateToLink } from '@/components/block-tree/use-block-naviga
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
-import type { CardClick, CardEditing } from '@/components/canvas/engine/useCanvasGestures'
+import type { CardEditing } from '@/components/canvas/engine/useCanvasGestures'
 import { useNewCard } from '@/components/canvas/useNewCard'
 import { persistUnmount } from '@/components/editor/EditableBlock'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
-import { textPointAtClick } from '@/editor/click-caret'
+import type { TextPoint } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
@@ -221,12 +221,10 @@ export function useCardEditor(
     }
   }, [openEditorRef, editingId, pageStore])
 
-  const begin = (id: string, click?: CardClick | null): void => {
+  const begin = (id: string, caret?: TextPoint | null): void => {
     const block = pageStore.getState().blocksById.get(id)
     if (block === undefined) return
     const content = block.content ?? ''
-    // Read before `reveal` moves the text from under the click.
-    const caret = click ? textPointAtClick(click.root, content, click.x, click.y) : null
     store.select([id])
     reveal(id)
     useBlockStore.getState().setFocused(id)

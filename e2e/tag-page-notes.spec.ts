@@ -10,6 +10,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  pickTagAction,
   saveBlock,
   test,
   waitForBoot,
@@ -145,11 +146,7 @@ test.describe("A tag's page is written on @pages @editor", () => {
     expect(pageId).not.toBeNull()
 
     await navigateToView(page, 'Tags')
-    const row = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByTestId('tag-item-idea') })
-    await row.hover()
-    await row.getByRole('button', { name: 'Rename tag' }).click()
+    await pickTagAction(page, 'idea', 'Rename tag')
     const dialog = activeDialog(page)
     await dialog.getByLabel('New tag name').fill('insight')
     await dialog.getByRole('button', { name: 'Save' }).click()

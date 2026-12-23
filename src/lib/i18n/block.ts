@@ -114,6 +114,10 @@ export const block: Record<string, string> = {
   'taskRow.noScheduledDate': '“{{text}}” has no scheduled date',
   // For a task, or several, dragged to another day or to the list *No date*.
   'taskRow.noDate': '“{{text}}” has no date',
+  'taskRow.moved': '“{{text}}” moved to {{day}}',
+  'taskRow.scheduledFailed': 'Failed to change the scheduled date of “{{text}}”',
+  'taskRow.tasksScheduledFailed_one': 'Failed to change the scheduled date of {{count}} task',
+  'taskRow.tasksScheduledFailed_other': 'Failed to change the scheduled date of {{count}} tasks',
   'taskRow.tasksDue_one': '{{count}} task is due {{day}}',
   'taskRow.tasksDue_other': '{{count}} tasks are due {{day}}',
   'taskRow.tasksScheduled_one': '{{count}} task is scheduled for {{day}}',

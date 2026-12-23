@@ -1,4 +1,12 @@
-import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  navigateToView,
+  openSettingsTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * Settings › General's two Stream switches: *Hide empty days in the stream* leaves only
@@ -8,7 +16,8 @@ import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './he
  *
  * In `e2e/` because both are frontend preferences over the mock's journal
  * page map; the hidden stretch reaches back to the journal's start, which
- * only loads when the sentinel re-arms after each batch that adds no row.
+ * only loads when the sentinel re-arms after each batch that adds no row, in
+ * batches that double, so the walk asks nine times and not once a fortnight.
  */
 
 // A Wednesday; the seed has a journal page for today only.
@@ -41,10 +50,12 @@ test('Stream can hide empty days and set a header over a separator per day @jour
   await page.getByRole('switch', { name: 'Hide empty days in the stream' }).click()
   await page.getByRole('switch', { name: 'Stream: day headers' }).click()
 
+  await installIpcRecorder(page)
   await navigateToView(page, 'Journal')
   await page.getByRole('tab', { name: 'Continuous stream view' }).click()
   // Every older batch is empty, so the stream runs to the journal's start.
   await expect(page.getByTestId('stream-end')).toBeVisible()
+  expect(await getInvokeCalls(page, 'list_journal_pages_in_range')).toHaveLength(9)
   await expect(days).toHaveCount(2)
   await expect(days.nth(0)).toHaveAttribute('id', `journal-${TODAY}`)
   await expect(days.nth(1)).toHaveAttribute('id', `journal-${WRITTEN}`)

@@ -19,7 +19,7 @@
  */
 
 import type { Editor } from '@tiptap/core'
-import type { Command } from '@tiptap/pm/state'
+import { type Command, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -32,6 +32,7 @@ import {
   type BlockMenuActionId,
 } from '@/components/editor/block-context-menu/types'
 import { BlockContextMenu } from '@/components/editor/BlockContextMenu'
+import { takesEmoji } from '@/editor/insert-emoji'
 import {
   blockIdsBetween,
   canMerge,
@@ -48,7 +49,7 @@ import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import { type BlockTypeToken, detectBlockType } from '@/lib/block-type-convert'
 import { pageLinkIdAt } from '@/lib/link-chip'
-import { CALLOUT_COMMANDS, TURN_INTO_COMMANDS } from '@/lib/slash-commands'
+import { CALLOUT_COMMANDS, SLASH_COMMANDS, TURN_INTO_COMMANDS } from '@/lib/slash-commands'
 import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 
@@ -64,6 +65,8 @@ export interface PageBlockMenuActions {
   openHistory: (id: string) => void
   /** Ask which page the blocks of `ids` go to. */
   openMoveToPage: (ids: string[]) => void
+  /** Run a slash item at the caret. */
+  command: (item: PickerItem) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
   turnInto: (id: string, item: PickerItem) => void
 }
@@ -86,6 +89,8 @@ interface OpenMenu {
   linkUrl?: string
   pageLinkId?: string
   selectedIds: string[]
+  /** Where *Insert emoji…* puts it: the right-clicked place, the caret, or the block's end. */
+  caret: number
   /** The block's row as the store held it once saved; none while it is not saved yet. */
   row: FlatBlock | undefined
   /** The block's type as the document holds it, which the store lags while it is typed in. */
@@ -108,6 +113,17 @@ function blockAtCoords(view: EditorView, coords: { left: number; top: number }):
   return at === null ? null : blockAt(view, at.pos)
 }
 
+/** The caret if it is in block `blockId`, else the end of the block's text. */
+function caretIn(view: EditorView, blockId: string): number {
+  const { doc, selection } = view.state
+  if (blockAt(view, selection.head) === blockId) return selection.head
+  let end = 0
+  doc.forEach((node, offset) => {
+    if (blockIdOf(node) === blockId) end = offset + node.nodeSize
+  })
+  return TextSelection.near(doc.resolve(end), -1).head
+}
+
 /** The blocks the menu acts on: the selection's, if it spans several and holds `blockId`. */
 function selectedBlocks(view: EditorView, blockId: string): string[] {
   const { from, to } = view.state.selection
@@ -122,6 +138,8 @@ function onSelectedText(view: EditorView, coords: { left: number; top: number })
   const at = view.posAtCoords(coords)
   return at !== null && at.pos >= from && at.pos <= to
 }
+
+const EMOJI = SLASH_COMMANDS.find((command) => command.id === 'emoji') as PickerItem
 
 export function PageBlockMenu({
   editor,
@@ -169,6 +187,7 @@ export function PageBlockMenu({
         position: { x: e.clientX, y: e.clientY },
         ...(linkUrl === undefined ? {} : { linkUrl }),
         ...(pageLinkId === undefined ? {} : { pageLinkId }),
+        caret: view.posAtCoords(coords)?.pos ?? caretIn(view, blockId),
         selectedIds: selectedBlocks(view, blockId),
       })
     }
@@ -179,6 +198,7 @@ export function PageBlockMenu({
         {
           blockId,
           position: { x: box.left, y: box.bottom },
+          caret: caretIn(view, blockId),
           selectedIds: selectedBlocks(view, blockId),
         },
         control,
@@ -203,6 +223,7 @@ export function PageBlockMenu({
       show({
         blockId,
         position: { x: caret.left, y: caret.bottom },
+        caret: head,
         selectedIds: selectedBlocks(view, blockId),
       })
     }
@@ -306,6 +327,16 @@ function menuActions(
       const item = [...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].find((c) => c.id === itemId)
       if (item !== undefined) actions.current.turnInto(id, item)
     },
+    ...(takesEmoji(blockText(editor, menu.blockId).read())
+      ? {
+          onInsertEmoji: () => {
+            const { tr, doc } = view.state
+            const at = doc.resolve(Math.min(menu.caret, doc.content.size))
+            view.dispatch(tr.setSelection(TextSelection.near(at)))
+            actions.current.command(EMOJI)
+          },
+        }
+      : {}),
     ...(mergeable
       ? {
           onMerge: (id: string) => {

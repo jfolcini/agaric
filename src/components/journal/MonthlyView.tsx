@@ -46,8 +46,8 @@ const WORDS_MIN_PANE_WIDTH = 768
 
 /**
  * `counts`, the agenda's of `day` by source, without its written-out `tasks`: a
- * dated line that is no task stays counted. The agenda has a block once a day,
- * by its due date before its scheduled one.
+ * dated line that is no task stays counted. The agenda counts a task once a day,
+ * by its due date, then its scheduled one, before any property or tag.
  */
 function countsWithout(
   tasks: BlockRow[],

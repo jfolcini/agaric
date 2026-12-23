@@ -4,7 +4,7 @@ import { useDraggable } from '@dnd-kit/core'
 import type { DOMAttributes, SyntheticEvent } from 'react'
 import { createContext, useContext, useId } from 'react'
 
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import type { PlacedTask } from '@/hooks/task-dates'
 
 /** Provided by `RescheduleDragSourceProvider`. */
 export const RescheduleDragSourceContext = createContext(false)

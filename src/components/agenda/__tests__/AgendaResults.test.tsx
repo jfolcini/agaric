@@ -108,6 +108,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 })
 
 import { makeBlock as _makeBlock } from '@/__tests__/fixtures'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import {
   AgendaResults,
   type AgendaResultsProps,
@@ -712,17 +713,28 @@ describe('AgendaResults', () => {
       ['01BBBBBBBBBBBBBBBBBBBBPAGE', 'Project B'],
     ])
 
-    const { container } = render(
+    seedPageIcons('SPACE_1', { '01AAAAAAAAAAAAAAAAAAAAPAGE': '🌱' })
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    const { container, rerender } = render(
       <AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />,
     )
 
     const headers = container.querySelectorAll('.agenda-group-header')
-    const labels = [...headers].map((h) => h.textContent?.replace(/ \d+$/, ''))
+    const labels = [...headers].map((h) => h.textContent?.replace(/^🌱| \d+$/g, ''))
     expect(labels).toEqual(['Project A', 'Project B'])
+    expect([...headers].map((h) => h.querySelector('[data-page-icon]')?.textContent)).toEqual([
+      '🌱',
+      undefined,
+    ])
 
     // Project A has 2 blocks, Project B has 1
     expect(screen.getByText('2')).toHaveAttribute('data-variant', 'metadata')
     expect(screen.getByText('1')).toHaveAttribute('data-variant', 'metadata')
+
+    // Another grouping's heading names no page, so it has no icon.
+    rerender(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="state" />)
+    expect(container.querySelectorAll('.agenda-group-header').length).toBe(3)
+    expect(container.querySelector('.agenda-group-header [data-page-icon]')).toBeNull()
   })
 
   it('a journal page reads as the journal header does, in its group header and its rows’ link (#6544)', async () => {

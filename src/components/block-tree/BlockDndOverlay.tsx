@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { TaskDragCard } from '@/components/journal/TaskDragCard'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import type { PlacedTask } from '@/hooks/task-dates'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { useResolveStore } from '@/stores/resolve'

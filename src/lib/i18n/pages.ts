@@ -108,10 +108,14 @@ export const pages: Record<string, string> = {
   // Translators: Week and Stream journal views, day heading: screen-reader labels of the clickable
   // date (opens that day in the Day view) and of the count badges beside it (a click jumps to the
   // list). {{date}} = a localized date like "Mon, Jun 17, 2026"; {{count}} = number of items;
-  // {{label}} = the kind of date, e.g. "Due", "Scheduled" or a property name.
+  // {{label}} = a property name, or one of the two names below.
   'journal.goToDailyView': 'Go to daily view for {{date}}',
   'journal.agendaCountBadge_one': '{{count}} {{label}} item, click to view',
   'journal.agendaCountBadge_other': '{{count}} {{label}} items, click to view',
+  // Translators: The {{label}} of those counts for the date of a meeting (a property the app comes
+  // with), and for blocks tagged with a day, such as #date/2026-06-15.
+  'journal.countMeetingDate': 'Meeting date',
+  'journal.countDateTag': 'Date tag',
   'journal.backlinkCountBadge_one': '{{count}} reference, click to view',
   'journal.backlinkCountBadge_other': '{{count}} references, click to view',
 
@@ -195,6 +199,10 @@ export const pages: Record<string, string> = {
   'pageHeader.edit': 'Edit',
   'pageHeader.removeAlias': 'Remove alias {{alias}}',
 
+  // Translators: the page title's right-click menu.
+  'pageHeader.cut': 'Cut',
+  'pageHeader.copy': 'Copy',
+  'pageHeader.paste': 'Paste',
   // Translators: aria-label of the emoji button in the page's tag picker.
   'pageHeader.insertEmoji': 'Insert emoji',
 

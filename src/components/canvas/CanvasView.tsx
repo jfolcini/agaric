@@ -9,6 +9,8 @@
 import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
 import {
+  lazy,
+  Suspense,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -45,6 +47,7 @@ import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -54,6 +57,12 @@ import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
 import { usePageBlockStore } from '@/stores/page-blocks'
+
+const EmojiPickerDialog = lazy(() =>
+  import('@/components/EmojiPicker/EmojiPickerDialog').then((m) => ({
+    default: m.EmojiPickerDialog,
+  })),
+)
 
 export interface CanvasViewProps {
   pageId: string
@@ -113,6 +122,7 @@ function CanvasSurface({
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
+  const [pickingEmoji, setPickingEmoji] = useState(false)
   const touch = useIsTouch()
   // A touch phone views the canvas: its cards are edited in the outline.
   const viewOnly = usePhoneLayout() && touch
@@ -124,7 +134,7 @@ function CanvasSurface({
     cardEditor,
     announcer,
     setLabelling,
-    () => toolbarRef.current?.openMenu(),
+    (caret) => toolbarRef.current?.openMenu(caret),
     viewOnly,
   )
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
@@ -278,6 +288,10 @@ function CanvasSurface({
           viewportRef={controller.viewportRef}
           announcer={announcer}
           editText={cardEditor.begin}
+          insertEmoji={(id, caret) => {
+            cardEditor.begin(id, caret)
+            setPickingEmoji(true)
+          }}
           openInOutline={openInOutline}
           removeSelected={gestures.removeSelected}
           viewOnly={viewOnly}
@@ -291,6 +305,15 @@ function CanvasSurface({
           removeSelected={gestures.removeSelected}
           editLabel={() => setLabelling(store.selectedEdge)}
         />
+      )}
+      {pickingEmoji && (
+        <Suspense fallback={null}>
+          <EmojiPickerDialog
+            open
+            onOpenChange={setPickingEmoji}
+            onSelect={insertEmojiIntoActiveEditor}
+          />
+        </Suspense>
       )}
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

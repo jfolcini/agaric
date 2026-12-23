@@ -5,6 +5,7 @@ import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { BlockLinkNode } from '@/editor/types'
+import { usePageIcon } from '@/hooks/usePageIcons'
 import { i18n } from '@/lib/i18n'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { getPageDisplayName } from '@/lib/page-display'
@@ -107,6 +108,25 @@ export function BrokenBlockLink({
   )
 }
 
+/** A link's chip, with its page's icon where `index.css` draws it from: not text, so it is neither copied nor found. */
+function LinkChip({
+  linkId,
+  fullTitle,
+  ...props
+}: Omit<React.ComponentProps<'span'>, 'title'> & {
+  linkId: string
+  fullTitle: string | undefined
+}): React.ReactElement {
+  return (
+    <span
+      data-icon={usePageIcon(linkId)}
+      // oxlint-disable-next-line react/forbid-dom-props -- the rule's second sanctioned case: a chip showing a leaf or a label is shortened text, so its full target stays on hover; one showing its full title carries none
+      title={fullTitle}
+      {...props}
+    />
+  )
+}
+
 export function renderBlockLink(
   node: BlockLinkNode,
   key: string,
@@ -146,8 +166,9 @@ export function renderBlockLink(
     ? blockLinkProps(linkId, ctx.onNavigate as (id: string) => void)
     : inertProps
   return (
-    <span
+    <LinkChip
       key={key}
+      linkId={linkId}
       className={cn(
         'block-link-chip',
         clickable && 'cursor-pointer',
@@ -159,12 +180,11 @@ export function renderBlockLink(
       dir="auto"
       // The editor's NodeView carries the same pair; `pageLinkIdAt` finds either.
       {...(clickable ? { 'data-type': 'block-link', 'data-id': linkId } : {})}
-      // oxlint-disable-next-line react/forbid-dom-props -- the rule's second sanctioned case: a chip showing a leaf or a label is shortened text, so its full target stays on hover; one showing its full title carries none
-      title={label === title ? undefined : title}
+      fullTitle={label === title ? undefined : title}
       {...deletedProps}
       {...interactiveProps}
     >
       {label}
-    </span>
+    </LinkChip>
   )
 }

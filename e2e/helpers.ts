@@ -2625,3 +2625,24 @@ export function caretAndToolbar(page: Page): Promise<{ caret: number; toolbar: n
     return { caret: caret ?? Infinity, toolbar: bar?.getBoundingClientRect().top ?? -Infinity }
   })
 }
+
+/** The Tags view's field, which finds a tag and offers to create the name none has. */
+export function tagField(page: Page): Locator {
+  return page.getByRole('textbox', { name: 'Find or create a tag' })
+}
+
+/** Creates `name` from the Tags view, which stays open. */
+export async function createTagInView(page: Page, name: string): Promise<void> {
+  await tagField(page).fill(name)
+  await page.getByRole('button', { name: `Create "#${name}"`, exact: true }).click()
+}
+
+/** Picks an entry of the ⋮ on `name`'s row in the Tags view. */
+export async function pickTagAction(
+  page: Page,
+  name: string,
+  action: 'Set tag color' | 'Rename tag' | 'Delete tag',
+): Promise<void> {
+  await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
+  await page.getByRole('menuitem', { name: action, exact: true }).click()
+}

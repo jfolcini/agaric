@@ -3,6 +3,7 @@ import type React from 'react'
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import {
@@ -46,13 +47,20 @@ function ResultTypeIcon({ block }: { block: BlockRow }): React.ReactElement {
           : 'page'
         : 'block'
   const Icon = RESULT_TYPE_ICONS[type]
+  // The task checkbox's size and margin, so the text starts at one edge on every row.
+  const box = 'm-0.5 size-[1em] shrink-0 coarse:size-[1.125em]'
   return (
-    <Icon
-      // The task checkbox's size and margin, so the text starts at one edge on every row.
-      className="m-0.5 size-[1em] shrink-0 text-muted-foreground coarse:size-[1.125em]"
-      aria-hidden="true"
-      data-testid="query-result-type"
-      data-type={type}
+    <PageIcon
+      pageId={block.id}
+      className={box}
+      fallback={
+        <Icon
+          className={cn(box, 'text-muted-foreground')}
+          aria-hidden="true"
+          data-testid="query-result-type"
+          data-type={type}
+        />
+      }
     />
   )
 }
@@ -183,6 +191,7 @@ export function QueryResultList({
               {shownPage && (
                 // Plain text, not `PageLink`: the row's own click and Enter open this page.
                 <span className="ml-auto max-w-[120px] shrink-0 truncate text-xs text-muted-foreground two-line:ml-0">
+                  <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
                   {shownPage}
                 </span>
               )}

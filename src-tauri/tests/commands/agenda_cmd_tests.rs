@@ -614,6 +614,84 @@ async fn count_agenda_batch_by_source_leaves_out_finished_and_cancelled_tasks() 
     );
 }
 
+/// The views list a task by its due or scheduled date, so its count is there
+/// too, though the cache has it under a property or a tag of that date.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn count_agenda_batch_by_source_counts_a_task_by_the_date_that_lists_it() {
+    let (pool, _dir) = test_pool().await;
+    let (day, other) = ("2025-09-03", "2025-09-20");
+    for (id, state, due, scheduled, source) in [
+        (
+            "BSL_DUE",
+            Some("TODO"),
+            Some(day),
+            None,
+            "property:deadline",
+        ),
+        ("BSL_BOTH", Some("DOING"), Some(day), Some(day), "tag:T1"),
+        (
+            "BSL_PLAN",
+            Some("TODO"),
+            Some(other),
+            Some(day),
+            "property:deadline",
+        ),
+        (
+            "BSL_PLAN_ONLY",
+            Some("TODO"),
+            None,
+            Some(day),
+            "column:scheduled_date",
+        ),
+        (
+            "BSL_PROPERTY",
+            Some("TODO"),
+            Some(other),
+            None,
+            "property:deadline",
+        ),
+        ("BSL_LINE", None, Some(day), None, "property:deadline"),
+        ("BSL_PLAN_LINE", None, None, Some(day), "property:deadline"),
+        ("BSL_DUE_LINE", None, Some(day), None, "column:due_date"),
+    ] {
+        insert_block(&pool, id, "content", "text", None, None).await;
+        sqlx::query(
+            "UPDATE blocks SET todo_state = ?, due_date = ?, scheduled_date = ? WHERE id = ?",
+        )
+        .bind(state)
+        .bind(due)
+        .bind(scheduled)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO agenda_cache (date, block_id, source) VALUES (?, ?, ?)")
+            .bind(day)
+            .bind(id)
+            .bind(source)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    assign_all_to_test_space(&pool).await;
+    let result = count_agenda_batch_by_source_inner(&pool, vec![day.into()], &test_space_scope())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        result,
+        HashMap::from([(
+            day.to_owned(),
+            HashMap::from([
+                ("column:due_date".to_owned(), 3),
+                ("column:scheduled_date".to_owned(), 2),
+                ("property:deadline".to_owned(), 3),
+            ])
+        )])
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn count_agenda_batch_by_source_single_date_returns_expected_counts() {
     // Regression test for json_each conversion preserves single-date semantics.

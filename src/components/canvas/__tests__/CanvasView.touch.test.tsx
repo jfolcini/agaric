@@ -570,7 +570,7 @@ describe('CanvasView on a tablet: a hold', () => {
     expect(menu()).toBeNull()
   })
 
-  it('keeps the browser’s own long-press menu off what a finger presses, but not off a mouse', async () => {
+  it('keeps the browser’s own long-press menu off what a finger presses, and a mouse’s off a card, whose menu opens', async () => {
     await openBoard()
 
     touchDown(card('Alpha'))
@@ -580,11 +580,25 @@ describe('CanvasView on a tablet: a hold', () => {
     // A Ctrl+click on a Mac presses the main button and asks for the menu.
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, ctrlKey: true }
     fireEvent.pointerDown(card('Beta'), mouse)
-    expect(fireEvent.contextMenu(card('Beta')), 'a mouse').toBe(true)
+    expect(fireEvent.contextMenu(card('Beta')), 'a mouse').toBe(false)
     fireEvent.pointerUp(card('Beta'), mouse)
-    // A right click asks for it with nothing pressed.
-    fireEvent.pointerDown(card('Beta'), { ...mouse, button: 2, ctrlKey: false })
-    expect(fireEvent.contextMenu(card('Beta')), 'a right click').toBe(true)
+    expect(menu()).not.toBeNull()
+    expect(selected()).toEqual(['Beta'])
+    // A right click asks for it with nothing pressed; on empty canvas it is the browser’s.
+    fireEvent.pointerDown(card('Alpha'), { ...mouse, button: 2, ctrlKey: false })
+    expect(fireEvent.contextMenu(card('Alpha')), 'a right click').toBe(false)
+    expect(selected()).toEqual(['Alpha'])
+    expect(fireEvent.contextMenu(screen.getByTestId('canvas-viewport')), 'no card').toBe(true)
+  })
+
+  it('a right-click opens the menu of a card that was not selected', async () => {
+    await openBoard()
+    expect(selected()).toEqual([])
+
+    fireEvent.contextMenu(card('Beta'))
+
+    expect(menu()).not.toBeNull()
+    expect(selected()).toEqual(['Beta'])
   })
 
   it('a tap is no hold: the hold’s time passing after the finger is up opens no menu and selects nothing', async () => {

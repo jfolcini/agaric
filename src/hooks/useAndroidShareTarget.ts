@@ -9,13 +9,17 @@
  * activity before it delivers the intent and resumes it after). A no-op where
  * there is no `AgaricShareBridge`.
  *
+ * A shortcut that started the app waits for the welcome to close: the welcome
+ * would open over, or under, what the shortcut opened.
+ *
  * Call it after `useAppDialogs`, whose listener opens the dialog.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { capturePayloadForText, handleCapturePayload } from '@/hooks/useDeepLinkRouter'
+import { isOnboardingDone, WELCOME_CLOSED_EVENT } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT, openQuickCapture } from '@/lib/overlay-events'
 import {
   setShortcutLabels,
@@ -31,6 +35,7 @@ export function useAndroidShareTarget(setQuickCaptureOpen: (open: boolean) => vo
   const { t } = useTranslation()
   // The start can still change the space, and with it the view *Today* sets.
   const started = useBootStore((s) => s.state === 'ready')
+  const waiting = useRef<string | null>(null)
 
   useEffect(() => {
     setShortcutLabels(t('launcherShortcut.newNote'), t('journal.today'), t('sidebar.search'))
@@ -38,9 +43,9 @@ export function useAndroidShareTarget(setQuickCaptureOpen: (open: boolean) => vo
 
   useEffect(() => {
     if (!started) return
-    const openShortcut = (): void => {
-      const action = takePendingShortcut()
+    const openShortcut = (action: string | null): void => {
       if (action == null) return
+      waiting.current = null
       // The menu, or a sheet an earlier shortcut opened, would cover this one.
       // Closed, Quick Capture keeps its text.
       window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
@@ -62,16 +67,24 @@ export function useAndroidShareTarget(setQuickCaptureOpen: (open: boolean) => vo
         }
       }
     }
-    const openPending = (): void => {
+    const openSharedText = (): void => {
       const text = takePendingSharedText()
       if (text != null) handleCapturePayload(capturePayloadForText(text))
-      openShortcut()
     }
     const handleVisibilityChange = (): void => {
-      if (document.visibilityState === 'visible') openPending()
+      if (document.visibilityState !== 'visible') return
+      openSharedText()
+      openShortcut(takePendingShortcut())
     }
-    openPending()
+    const openWaiting = (): void => openShortcut(waiting.current)
+    openSharedText()
+    if (isOnboardingDone()) openShortcut(takePendingShortcut())
+    else waiting.current ??= takePendingShortcut()
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener(WELCOME_CLOSED_EVENT, openWaiting)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener(WELCOME_CLOSED_EVENT, openWaiting)
+    }
   }, [started, setQuickCaptureOpen])
 }

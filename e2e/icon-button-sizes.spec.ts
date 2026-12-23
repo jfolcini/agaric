@@ -40,12 +40,10 @@ test('icon buttons across the app render their icons at the asked size @pages', 
   )
   expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(0.5)
 
-  // A tag row's actions ask for 14 px, the size of the row's color swatch.
   await page
     .locator('[data-slot="sidebar"]')
     .getByRole('button', { name: 'Tags', exact: true })
     .click()
-  const rename = page.getByRole('button', { name: 'Rename tag' }).first()
-  await expect(rename).toBeAttached()
-  expect(await iconSize(rename)).toBe('14x14')
+  const actions = page.getByRole('button', { name: 'Actions for work', exact: true })
+  expect(await iconSize(actions)).toBe('16x16')
 })

@@ -131,6 +131,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   copySubtreeContent: 'The buffer is the subtree’s markdown: select its lines and copy them.',
   copySelectionContent: 'It copies selected blocks; the buffer selects text, which copies as text.',
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
+  insertEmoji: 'The toolbar this menu opens from has its own emoji button.',
   merge:
     'Backspace at the start of a line is the buffer’s merge: it joins the line to the one above, keeping that block.',
   moveToPage: 'It moves saved blocks; the buffer’s lines are cut and pasted into the other page.',

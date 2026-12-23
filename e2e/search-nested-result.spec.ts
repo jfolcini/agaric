@@ -10,9 +10,9 @@
 import {
   createPageFromPagesView,
   expect,
+  expectSearchListed,
   navigateToView,
   reopenPage,
-  submitSearch,
   test,
   waitForBoot,
 } from './helpers'
@@ -41,7 +41,7 @@ test('a result for an indented block opens its page with the block focused @sear
   await expect(child.getByTestId('block-static')).toHaveText(CHILD)
 
   await navigateToView(page, 'Search')
-  await submitSearch(page, 'zircon')
+  await expectSearchListed(page, 'zircon', [childId])
   await page.getByTestId(`search-result-row-${childId}`).click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(PAGE)
   await expect(editor).toHaveAttribute('data-block-id', childId)
