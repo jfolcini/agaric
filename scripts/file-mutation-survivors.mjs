@@ -491,7 +491,7 @@ export const LANE_MAX_CHILDREN =
  * one per enrolled module.
  *
  * Used to gate the CLOSE, and only the close. The rust lane already refuses to
- * write from a partial set: a merge that reassembled fewer than its 21 shards
+ * write from a partial set: a merge that reassembled fewer than all its shards
  * forces `--dry-run`. The frontend lane has no such signal, and
  * `--require-input` passes on a SINGLE report, so a Stryker run that lost a
  * module's report rewrites the frontend issue from partial data.
