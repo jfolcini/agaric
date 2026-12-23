@@ -219,6 +219,7 @@ test.describe('Settings › Appearance @settings @search', () => {
       { content: 'Typeface probe `inline code` #[000000000000000000000TAG01]' },
       { content: '```js\nconst probe = 1\n```' },
       { content: '```mermaid\ngraph TD; A-->B\n```' },
+      { content: `{{embed ((${SEED_IDS.BLOCK_PROJ_1}))}}` },
     ])
     await attachFile(page, SEED_IDS.BLOCK_PROJ_1, 'notes.md', 'text/markdown', '# Notes')
     await openPage(page, 'Projects')
@@ -228,6 +229,9 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect(probe.locator('code')).toHaveCSS('font-family', /^ui-monospace/)
     await expect(blocks.locator('code.language-js')).toHaveCSS('font-family', /^ui-monospace/)
     await expect(probe.locator('.tag-ref-chip')).toHaveCSS('font-family', /^"Inter Variable"/)
+
+    const embeddedTask = page.getByTestId('embed-container').locator('.block-metadata-row').first()
+    await expect(embeddedTask).toHaveCSS('font-family', /^"Inter Variable"/)
 
     // Page mode draws the code and the chips under a block inside the note's own element.
     await page.getByRole('radio', { name: 'Page', exact: true }).click()

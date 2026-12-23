@@ -1224,6 +1224,7 @@
   .tag-ref-chip,
   .block-ref-chip,
   .page-block-metadata,
+  .block-metadata-row,
   .embed-container,
   .query-result {
     font-family: var(--font-sans);
