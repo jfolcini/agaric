@@ -319,13 +319,23 @@ async fn edit_reaches_sql_alone(
         super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
     );
     if !replay {
-        sqlx::query!(
-            "UPDATE sync_deferred_purges SET edited = 1 WHERE block_id = ?",
-            block_id,
-        )
-        .execute(conn)
-        .await?;
+        mark_written_awaiting_purge(conn, block_id).await?;
     }
+    Ok(())
+}
+
+/// Record that `block_id`, if it awaits a purge another device made, was
+/// written here since (`sync_deferred_purges.edited`): the sweep keeps it.
+async fn mark_written_awaiting_purge(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "UPDATE sync_deferred_purges SET edited = 1 WHERE block_id = ?",
+        block_id,
+    )
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
@@ -2424,6 +2434,9 @@ pub async fn apply_add_tag_via_loro(
         drop(guard);
     }
 
+    if !replay {
+        mark_written_awaiting_purge(&mut *conn, p.block_id.as_str()).await?;
+    }
     projection::project_add_tag_to_sql(conn, p.block_id.as_str(), p.tag_id.as_str()).await?;
     tag_inheritance::propagate_tag_to_descendants(
         &mut *conn,
@@ -2550,6 +2563,9 @@ pub async fn apply_add_attachment_via_loro(
             "add_attachment",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
         );
+    }
+    if !replay {
+        mark_written_awaiting_purge(&mut *conn, p.block_id.as_str()).await?;
     }
     apply_add_attachment_tx(conn, p.clone(), created_at).await
 }
