@@ -483,44 +483,39 @@ impl LoroEngine {
         }
         self.doc.commit();
     }
-    /// Record that a space move put `block_id` in this doc at `at`. When two
-    /// devices move one page to different spaces before they meet, the copy
-    /// with the later time is the one both keep.
+    /// Record that a space move put `block_id` and every block under it in
+    /// this doc at `at`. When two devices move one page to different spaces
+    /// before they meet, the copy with the later time is the one both keep.
+    /// Each block carries the time itself, so one dragged to another page
+    /// afterwards still answers with the move that brought it.
     pub fn stamp_moved_at(&mut self, block_id: &str, at: i64) -> Result<(), AppError> {
-        self.get_block_map(block_id, "stamp moved_at")?
-            .insert(FIELD_MOVED_AT, LoroValue::from(at))
-            .map_err(|e| {
-                AppError::validation(format!("loro: stamp moved_at on {block_id}: {e}"))
-            })?;
+        let node = self.node_for(block_id).ok_or_else(|| {
+            AppError::validation(format!("loro: stamp moved_at: block {block_id} not found"))
+        })?;
+        for id in self.collect_subtree_block_ids(node) {
+            self.get_block_map(&id, "stamp moved_at")?
+                .insert(FIELD_MOVED_AT, LoroValue::from(at))
+                .map_err(|e| AppError::validation(format!("loro: stamp moved_at on {id}: {e}")))?;
+        }
         self.doc.commit();
         Ok(())
     }
-    /// Test seam: drop `block_id`'s move time, as a build that wrote none
-    /// leaves the node.
+    /// Test seam: drop the move time of `block_id` and every block under it,
+    /// as a build that wrote none leaves them.
     #[cfg(any(test, feature = "test-util"))]
     pub fn clear_moved_at(&mut self, block_id: &str) {
-        let meta = self.get_block_map(block_id, "clear moved_at").unwrap();
-        meta.delete(FIELD_MOVED_AT).unwrap();
+        for id in self.collect_subtree_block_ids(self.node_for(block_id).unwrap()) {
+            let meta = self.get_block_map(&id, "clear moved_at").unwrap();
+            meta.delete(FIELD_MOVED_AT).unwrap();
+        }
         self.doc.commit();
     }
-    /// When the move that put `block_id` in this doc happened: the stamp of
-    /// the nearest block at or above it that carries one, so a block answers
-    /// for the page it came with. `None` for a block the doc lacks and for
+    /// When the move that put `block_id` in this doc happened
+    /// ([`Self::stamp_moved_at`]). `None` for a block the doc lacks and for
     /// one no stamped move brought.
     pub fn moved_at(&self, block_id: &str) -> Option<i64> {
-        let tree = self.tree();
-        let mut node = self.node_for(block_id)?;
-        loop {
-            let stamp = tree
-                .get_meta(node)
-                .ok()
-                .and_then(|meta| read_i64(&meta, FIELD_MOVED_AT).ok());
-            match (stamp, tree.parent(node)) {
-                (Some(at), _) => return Some(at),
-                (None, Some(TreeParentId::Node(parent))) => node = parent,
-                (None, _) => return None,
-            }
-        }
+        let meta = self.tree().get_meta(self.node_for(block_id)?).ok()?;
+        read_i64(&meta, FIELD_MOVED_AT).ok()
     }
     /// Drop stale [`Self::pending_parent`] intents after the index was
     /// rebuilt from an import. An entry is stale once the child no longer
@@ -780,26 +775,36 @@ mod twin_and_move_time_tests {
     }
 
     #[test]
-    fn a_block_answers_with_the_move_time_of_the_page_above_it_7586() {
+    fn every_block_of_a_moved_page_carries_the_move_time_7586() {
         let mut e = LoroEngine::new();
         e.apply_create_block("P", "page", "Plan", None, 0).unwrap();
         e.apply_create_block("C", "content", "first", Some("P"), 0)
             .unwrap();
         e.apply_create_block("D", "content", "deeper", Some("C"), 0)
             .unwrap();
+        e.apply_create_block("Q", "page", "Other", None, 1).unwrap();
         assert_eq!(e.moved_at("D"), None, "no move brought the page");
         assert_eq!(e.moved_at("NOWHERE"), None, "a block the doc lacks");
 
         e.stamp_moved_at("P", 7).unwrap();
-        assert_eq!(e.moved_at("P"), Some(7));
-        assert_eq!(e.moved_at("D"), Some(7), "the page's time, two levels up");
+        for id in ["P", "C", "D"] {
+            assert_eq!(e.moved_at(id), Some(7), "{id}");
+        }
+        assert_eq!(e.moved_at("Q"), None, "a page that did not move");
+
+        // Dragged to another page, the block still answers with its move.
+        e.apply_move_block_to("C", Some("Q"), 0).unwrap();
+        assert_eq!(e.moved_at("D"), Some(7));
+        // Written under the page afterwards, a block came with no move.
+        e.apply_create_block("LATER", "content", "new", Some("P"), 0)
+            .unwrap();
+        assert_eq!(e.moved_at("LATER"), None);
 
         e.stamp_moved_at("C", 9).unwrap();
-        assert_eq!(e.moved_at("D"), Some(9), "the nearest stamp wins");
-        assert_eq!(e.moved_at("P"), Some(7));
-
+        assert_eq!((e.moved_at("C"), e.moved_at("D")), (Some(9), Some(9)));
+        assert_eq!(e.moved_at("P"), Some(7), "only the blocks under it");
         e.clear_moved_at("C");
-        assert_eq!(e.moved_at("D"), Some(7));
+        assert_eq!((e.moved_at("C"), e.moved_at("D")), (None, None));
         assert!(
             e.stamp_moved_at("NOWHERE", 1).is_err(),
             "a block the doc lacks takes no stamp"

@@ -357,6 +357,50 @@ async fn moved_to_two_spaces(later_on_a: bool) {
     b.mat.shutdown();
 }
 
+/// A block dragged out of the page after its move came with that move all
+/// the same: it stays in the doc the page ends in, under the page it was
+/// dragged to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_out_of_a_moved_page_stays_in_the_doc_its_page_ends_in_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
+    let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
+    let child = a.block(&page, "first").await;
+    // The later move goes to the space with the higher id, so the rule for
+    // copies without a time would keep the other one.
+    let other = a.page("Other", third.as_str()).await;
+    met(&a, &b, &spaces).await;
+
+    b.move_page(&page, SPACE_WORK_ULID).await;
+    a.move_page(&page, third.as_str()).await;
+    crate::commands::move_block_inner(&a.pool, a.id, &a.mat, child.clone(), Some(other.clone()), 0)
+        .await
+        .unwrap();
+    a.mat.flush_background().await.unwrap();
+    settle(&a, &b, &spaces).await;
+
+    for dev in [&a, &b] {
+        for block in [&page, &child] {
+            assert_eq!(
+                dev.holders(block),
+                vec![third.to_string()],
+                "{}: {block} is in the doc of the later move alone",
+                dev.id
+            );
+        }
+        assert_eq!(
+            dev.row(&child).await,
+            Some(("first".to_owned(), Some(third.to_string()))),
+            "{}: the dragged block's row",
+            dev.id
+        );
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+    a.mat.shutdown();
+    b.mat.shutdown();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_moved_to_two_spaces_ends_in_the_later_one_when_a_moved_last_7586() {
     moved_to_two_spaces(true).await;
