@@ -19,7 +19,7 @@ import { applyContentEdit } from '@/components/block-tree/use-block-slash-comman
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
-import { rescheduleTask } from '@/hooks/useBlockReschedule'
+import { rescheduleTask } from '@/hooks/task-dates'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { t } from '@/lib/i18n'
 import {
