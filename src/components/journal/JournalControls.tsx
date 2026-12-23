@@ -189,7 +189,7 @@ export function JournalControls(): React.ReactElement {
             <TabsTrigger
               key={m}
               value={m}
-              className="mb-0"
+              className="mb-0 focus-visible:-outline-offset-3"
               // The panel is JournalPage's, outside this tree, so the ids are ours.
               id={journalTabId(m)}
               aria-controls={journalPanelId(m)}

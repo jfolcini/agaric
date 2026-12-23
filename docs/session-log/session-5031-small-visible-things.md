@@ -13,3 +13,5 @@ Measured and left alone: the titles of Search, History and Pages are level with 
 Waiting for their files: the colour of selected text (`src/index.css`, #7593) and the phone's solid toolbar (#7609). The boxes' corners were done in #7633.
 
 Shown red on the old code: seven unit tests, and in the browser the mode's line and the month name.
+
+The review found two: the journal modes' focus ring was cut above and below once the tabs took the bar's height, so it is drawn inside them; and a disabled select answered the pointer. Each has a test.
