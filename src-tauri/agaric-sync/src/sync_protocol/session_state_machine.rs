@@ -1050,13 +1050,9 @@ impl SyncOrchestrator {
             ApplyOutcome::Imported {
                 changed_blocks,
                 changed_page_ids,
-                kept,
                 changed_property_defs,
                 ..
             } => {
-                if let Some(report) = loro_sync::local_text_kept_report(&kept) {
-                    self.emit(report);
-                }
                 self.absorb_imported_loro(&changed_blocks, changed_page_ids, changed_property_defs)
                     .await;
             }

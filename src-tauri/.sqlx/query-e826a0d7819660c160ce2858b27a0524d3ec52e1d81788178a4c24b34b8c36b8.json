@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT op_type AS \"op_type!: String\", payload AS \"payload!: String\" FROM op_log\n            WHERE block_id = ? AND op_type IN ('create_block', 'move_block')\n            ORDER BY created_at DESC, seq DESC, device_id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "op_type!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "op_type"
+          }
+        }
+      },
+      {
+        "name": "payload!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "payload"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e826a0d7819660c160ce2858b27a0524d3ec52e1d81788178a4c24b34b8c36b8"
+}

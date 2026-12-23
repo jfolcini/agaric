@@ -307,8 +307,6 @@ describe('the metadata row', () => {
     const row = block.lastElementChild as HTMLElement
     expect(row).toHaveClass('page-block-metadata')
     expect(row.contentEditable).toBe('false')
-    expect(row).toHaveAttribute('data-priority')
-    expect(row).toHaveAttribute('data-properties')
     expect(block.querySelector('.page-block-content')?.contains(badge)).toBe(false)
     expect(blockEl(container, B).querySelector(ROW)).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
@@ -337,11 +335,6 @@ describe('the metadata row', () => {
     const drawn = (id: string) => blockEl(container, id).querySelector(ROW)
     for (const id of [A, B, C, D, E, G]) expect(drawn(id)).not.toBeNull()
     expect(drawn(F)).toBeNull()
-    expect(drawn(A)).toHaveAttribute('data-priority')
-    expect(drawn(A)).not.toHaveAttribute('data-properties')
-    expect(drawn(D)).not.toHaveAttribute('data-properties')
-    expect(drawn(E)).toHaveAttribute('data-properties')
-    expect(drawn(E)).not.toHaveAttribute('data-priority')
   })
 
   it('draws a PDF highlight’s place, though its properties are the app’s own', async () => {
@@ -361,7 +354,6 @@ describe('the metadata row', () => {
     await waitFor(() =>
       expect(chip.textContent).toBe(t('pdfViewer.source', { filename: 'paper.pdf', page: 3 })),
     )
-    expect(blockEl(container, A).querySelector(ROW)).not.toHaveAttribute('data-properties')
   })
 
   it('the badge cycles the priority, the chips open the date picker, the +N pill the drawer', async () => {
@@ -448,7 +440,7 @@ describe('the metadata row', () => {
     expect(await findIn(block, '.due-date-chip')).toHaveClass('bg-alert-error')
 
     act(() => tasks.setBlock(A, { todo_state: 'DONE' }))
-    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-secondary'))
+    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-chip'))
   })
 
   it('a store that clears everything takes the row off', async () => {
@@ -533,7 +525,6 @@ describe('the controls mount as the block nears the viewport', () => {
     expect(box).toHaveAttribute('aria-label', t('block.taskComplete', { state: 'TODO' }))
     expect(box.childElementCount).toBe(0)
     expect(block.querySelector(ROW)?.childElementCount).toBe(0)
-    expect(block.querySelector(ROW)).toHaveAttribute('data-priority')
     expect(await axe(container)).toHaveNoViolations()
 
     report(block, false)

@@ -1,9 +1,11 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent } from '@testing-library/react'
 import { createElement } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { performActivePageUndo, performPageUndo, useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 
 // -- Hoisted mocks (vi.mock factories are hoisted above module scope) ---------
@@ -752,9 +754,50 @@ describe('error handling', () => {
   })
 })
 
+describe('pages and tags renamed with the page', () => {
+  it('reads their titles again, and not those of the page and its blocks', async () => {
+    const asked: unknown[] = []
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        batch_resolve: ({ ids }) => {
+          asked.push(ids)
+          return [{ id: 'PAGE_2', title: 'Health/Sleep', block_type: 'page', deleted: false }]
+        },
+      }),
+    )
+    const blocks = (...ids: string[]) => ({
+      getState: () => ({ blocksById: new Map(ids.map((id) => [id, { id }])) }),
+    })
+    // `GONE` is off the page once the step is undone, `BACK` on it only then.
+    mockGetPageStore.mockReturnValue(blocks('BACK'))
+    mockGetPageStore.mockReturnValueOnce(blocks('GONE'))
+    onTestFinished(() => void mockGetPageStore.mockReset())
+    mockUndo.mockResolvedValueOnce({
+      changeType: 'edit_block',
+      changeCount: 4,
+      blockIds: ['PAGE_1', 'GONE', 'BACK', 'PAGE_2'],
+    })
+
+    await performPageUndo('PAGE_1')
+
+    expect(asked).toEqual([['PAGE_2']])
+
+    // The page has been left: no store of it is mounted.
+    mockGetPageStore.mockReset().mockReturnValue(undefined)
+    mockUndo.mockResolvedValueOnce({
+      changeType: 'edit_block',
+      changeCount: 2,
+      blockIds: ['PAGE_1', 'PAGE_3'],
+    })
+    await performPageUndo('PAGE_1')
+    expect(asked).toEqual([['PAGE_2'], ['PAGE_3']])
+    expect(mockRenamePage).toHaveBeenCalledWith('PAGE_2', 'Health/Sleep')
+  })
+})
+
 describe('toast feedback', () => {
   it('shows a toast after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -788,7 +831,7 @@ describe('toast feedback', () => {
   })
 
   it('shows a toast after successful redo', async () => {
-    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -829,7 +872,7 @@ describe('toast feedback', () => {
     ['add_tag', 'Undid tag'],
     ['remove_tag', 'Undid tag'],
   ])('shows op-type-aware toast for undo of %s', async (changeType, expected) => {
-    mockUndo.mockResolvedValueOnce({ changeType, changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType, changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -852,7 +895,7 @@ describe('toast feedback', () => {
     ['move_block', 'Redid move'],
     ['set_property', 'Redid property change'],
   ])('shows op-type-aware toast for redo of %s', async (changeType, expected) => {
-    mockRedo.mockResolvedValueOnce({ changeType, changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType, changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -869,7 +912,7 @@ describe('toast feedback', () => {
   })
 
   it('falls back to "Undone" for unknown op type', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -886,7 +929,7 @@ describe('toast feedback', () => {
   })
 
   it('falls back to "Redone" for unknown op type', async () => {
-    mockRedo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -905,7 +948,7 @@ describe('toast feedback', () => {
 
 describe('refresh after undo/redo', () => {
   it('reloads block store after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -920,7 +963,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('updates nav store page title after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -976,7 +1019,7 @@ describe('refresh after undo/redo', () => {
     })
 
     await act(async () => {
-      settleUndo({ changeType: 'edit_block', changeCount: 1 })
+      settleUndo({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
       await Promise.resolve()
     })
 
@@ -1004,7 +1047,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('reloads block store after successful redo', async () => {
-    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Re-applied Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1050,7 +1093,7 @@ describe('refresh after undo/redo', () => {
   it('invalidates the picker name caches after an undo, even when the title refresh fails', async () => {
     const events: NameChange[] = []
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1090,7 +1133,7 @@ describe('refresh after undo/redo', () => {
   it('invalidates the picker name caches after a redo', async () => {
     const events: NameChange[] = []
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
-    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1131,7 +1174,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('handles getBlock failure gracefully (best-effort title refresh)', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1149,7 +1192,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('updates resolve cache after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1165,7 +1208,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('does not update resolve cache when getBlock fails', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1187,7 +1230,7 @@ describe('refresh after undo/redo', () => {
 // hears; a second `announce()` of the same event would say it twice.
 describe('screen reader feedback is the toast alone', () => {
   it('toasts a successful undo without a second "Undone" announcement', async () => {
-    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -1205,7 +1248,7 @@ describe('screen reader feedback is the toast alone', () => {
   })
 
   it('toasts a successful redo without a second "Redone" announcement', async () => {
-    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 

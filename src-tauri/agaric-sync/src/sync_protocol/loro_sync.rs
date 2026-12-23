@@ -163,8 +163,8 @@ pub enum ApplyOutcome {
         /// when the set is empty.
         changed_page_ids: Vec<String>,
         /// The Trash pages this import created for blocks its purge
-        /// would have taken; the caller reports them with
-        /// [`local_text_kept_report`].
+        /// would have taken. The sweep that ends the pull reports the ones
+        /// still holding a block ([`Swept::kept`]).
         kept: Vec<agaric_engine::loro::engine::KeptLocalText>,
         /// How many of the space's property definitions the import changed.
         /// No block id names one, so a count is all there is to hand on.
@@ -851,8 +851,10 @@ async fn restamp_kept_pages(
     Ok(())
 }
 
-/// The notice for the Trash pages an import created, `None` when it
-/// kept nothing.
+/// The notice for the Trash pages a pull left holding what this device
+/// wrote ([`Swept::kept`]), `None` when there is none. Sent at the end of
+/// the pull and not at the import that made a page: until then a block in
+/// one may still follow its page to another space.
 pub fn local_text_kept_report(
     kept: &[agaric_engine::loro::engine::KeptLocalText],
 ) -> Option<crate::sync_events::SyncEvent> {
@@ -1521,6 +1523,18 @@ async fn defer_doubled_blocks(
     defer_to_the_sweep(tx, &registry.held_by_several(&changed)).await
 }
 
+/// What this import leaves for the sweep beside the purged rows: the blocks
+/// under a Trash page it kept, and the changed blocks two docs hold.
+async fn defer_what_follows_a_move(
+    tx: &mut sqlx::SqliteConnection,
+    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    kept: &[agaric_engine::loro::engine::KeptLocalText],
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<(), AppError> {
+    record_kept_blocks(tx, engine, kept).await?;
+    defer_doubled_blocks(tx, engine.0, changed_blocks).await
+}
+
 /// Passes A, B and C over `changed_blocks` of `space_id`'s doc, in the order
 /// their FKs need. Returns Pass C's swept tombstones.
 async fn project_passes_abc(
@@ -1546,7 +1560,7 @@ async fn keep_latest_moves(
     device_id: &str,
     deferred: &[&str],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
-    use agaric_engine::apply::loro_apply::prune_subtree_from_space_doc;
+    use agaric_engine::apply::loro_apply::{prune_subtree_from_space_doc, seed_block_under};
     use agaric_engine::loro::registry::latest_move;
 
     let (registry, _) = engines;
@@ -1570,19 +1584,186 @@ async fn keep_latest_moves(
             .or_default()
             .push(agaric_core::ulid::BlockId::from_trusted(id));
     }
+    let mut under_losing: Vec<(String, &str)> = Vec::new();
+    for (id, space_id) in &losing {
+        let children = registry.with_engine(space_id, device_id, |engine| {
+            engine.children_ordered_block_ids(Some(id))
+        })??;
+        under_losing.extend(children.into_iter().map(|child| (child, *id)));
+    }
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id).await?;
         }
     }
+    let mut changed = reproject_rows(tx, registry, device_id, kept).await?;
+    // A block only a losing copy held: written or moved under it by a
+    // device that had not seen the later move. It goes with the kept copy.
+    for (block, parent) in under_losing {
+        let block = agaric_core::ulid::BlockId::from_trusted(&block);
+        if registry.spaces_containing(block.as_str()).is_empty()
+            && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
+        {
+            changed.push(block);
+        }
+    }
+    Ok(changed)
+}
+
+/// Write again, from each space's engine, the rows of the blocks listed
+/// under it. Returns those blocks.
+async fn reproject_rows(
+    tx: &mut sqlx::SqliteConnection,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    by_space: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>>,
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let mut changed = Vec::new();
-    for (space_id, ids) in kept {
+    for (space_id, ids) in by_space {
         let (states, _, _) = read_projection_states(registry, device_id, &space_id, &ids, &[])?;
         project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
         changed.extend(ids);
     }
     Ok(changed)
+}
+
+/// Record the blocks under each Trash page this import made (`kept`): when
+/// the purge that took their page was its move to another space, the sweep
+/// that ends the pull puts them back under it ([`carry_kept_blocks`]).
+async fn record_kept_blocks(
+    tx: &mut sqlx::SqliteConnection,
+    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    kept: &[agaric_engine::loro::engine::KeptLocalText],
+) -> Result<(), AppError> {
+    if kept.is_empty() {
+        return Ok(());
+    }
+    let blocks = registry.with_engine(space_id, device_id, |engine| {
+        let mut blocks = Vec::new();
+        for page in kept {
+            blocks.extend(engine.children_ordered_block_ids(Some(page.page_id.as_str()))?);
+        }
+        Ok::<_, AppError>(blocks)
+    })??;
+    let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
+    defer_to_the_sweep(tx, &blocks).await
+}
+
+/// What the end of a pull settled for pages that changed space.
+#[derive(Default)]
+struct Settled {
+    /// The blocks whose rows it rewrote.
+    changed: Vec<agaric_core::ulid::BlockId>,
+    /// The Trash pages it emptied and purged.
+    emptied: Vec<agaric_core::ulid::BlockId>,
+    /// The Trash pages that still hold what a purge would have taken.
+    staying: Vec<agaric_engine::loro::engine::KeptLocalText>,
+}
+
+/// Put each of `deferred` that a synced purge left in the Trash
+/// ([`record_kept_blocks`]) back under its page, when the page lives on in
+/// another space's doc: what this device wrote under a page follows it. A
+/// block whose page was purged for good stays, and its Trash page is named
+/// for the notice.
+async fn carry_kept_blocks(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    deferred: &[&str],
+) -> Result<Settled, AppError> {
+    use agaric_core::ulid::BlockId;
+    use agaric_engine::apply::loro_apply::{KeptBlock, carry_kept_block_to_its_page};
+
+    let mut settled = Settled::default();
+    let mut staying = std::collections::BTreeSet::new();
+    for id in deferred {
+        let holders = engines.0.spaces_containing(id);
+        let [from] = holders.as_slice() else {
+            continue;
+        };
+        let block = BlockId::from_trusted(id);
+        match carry_kept_block_to_its_page(&mut *tx, engines, device_id, &block, from).await? {
+            KeptBlock::NotKept => {}
+            KeptBlock::Stays(trash_page) => {
+                staying.insert(trash_page);
+            }
+            KeptBlock::Carried(trash_page) => {
+                settled.changed.push(block);
+                let emptied = trash_page.as_deref().map(BlockId::from_trusted);
+                settled.emptied.extend(emptied);
+            }
+        }
+    }
+    for page in staying {
+        let title = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", page)
+            .fetch_optional(&mut *tx)
+            .await?;
+        settled
+            .staying
+            .push(agaric_engine::loro::engine::KeptLocalText {
+                page_id: BlockId::from_trusted(&page),
+                title: title.flatten().unwrap_or_default(),
+            });
+    }
+    Ok(settled)
+}
+
+/// Seed each deferred block no engine holds that a device had moved under a
+/// block before the purge of that block arrived
+/// (`LoroEngine::moves_a_purge_never_saw`), when a doc holds that block
+/// now: the purge was its page moving to another space, and the block goes
+/// with it. Run before the sweep purges what no engine holds. Returns the
+/// blocks it seeded.
+async fn carry_unseen_moves(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    use agaric_core::ulid::BlockId;
+    use agaric_engine::apply::loro_apply::seed_block_under;
+
+    let deferred = sqlx::query_scalar!("SELECT block_id FROM sync_deferred_purges")
+        .fetch_all(&mut *tx)
+        .await?;
+    let unheld = deferred.iter().map(String::as_str);
+    let unheld = unheld.filter(|id| engines.0.spaces_containing(id).is_empty());
+    let mut carried = Vec::new();
+    for (id, under) in engines.0.moves_a_purge_never_saw(&unheld.collect()) {
+        let block = BlockId::from_trusted(&id);
+        if seed_block_under(&mut *tx, engines, device_id, &block, &under).await? {
+            carried.push(block);
+        }
+    }
+    Ok(carried)
+}
+
+/// Carry the text this device wrote in each of `purged` that the purging
+/// device never received (`LoroEngine::unseen_local_edits`) to the doc that
+/// holds the block now: its page moved to another space, and the text
+/// follows as an edit made there. A block no doc holds was purged for good,
+/// and its text with it. Returns the blocks whose rows it wrote.
+async fn carry_unseen_edits(
+    tx: &mut sqlx::SqliteConnection,
+    (registry, revert): agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    purged: &[&str],
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    let mut carried: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
+        std::collections::BTreeMap::new();
+    for (block_id, text) in registry.unseen_local_edits(&purged.iter().copied().collect()) {
+        for space_id in registry.spaces_containing(&block_id) {
+            registry
+                .for_space_recording(&space_id, device_id, revert)?
+                .engine_mut()
+                .apply_edit_via_diff_splice(&block_id, &text)?;
+            carried
+                .entry(space_id)
+                .or_default()
+                .push(agaric_core::ulid::BlockId::from_trusted(&block_id));
+        }
+    }
+    reproject_rows(tx, registry, device_id, carried).await
 }
 
 /// Which first `blocks` rows an import gives: only such a row can supply the
@@ -1690,7 +1871,9 @@ pub struct Swept {
     /// written here under a purged block while its rows waited for this
     /// sweep, and those two space docs held, written from the copy it kept.
     pub changed: Vec<agaric_core::ulid::BlockId>,
-    /// The Trash pages it made for the ones this device created there.
+    /// The Trash pages that hold what this device wrote and a purge would
+    /// have taken: those it made, and those an import of this pull made
+    /// whose blocks no moved page claimed.
     pub kept: Vec<agaric_engine::loro::engine::KeptLocalText>,
 }
 
@@ -1762,17 +1945,26 @@ async fn sweep_under_the_lock(
 ) -> Result<(Swept, Vec<String>), AppError> {
     use agaric_engine::loro::revert::{RevertLog, RevertScope};
 
+    // Dropped still armed on an error, which rewinds the engines with the
+    // transaction.
+    let log = RevertLog::new();
+    let engine_writes = RevertScope::arm_log(&log);
+    let mut changed = carry_unseen_moves(&mut tx, (registry, &log), device_id).await?;
     let deferred = sqlx::query!(
         r#"SELECT block_id, edited AS "edited: bool" FROM sync_deferred_purges ORDER BY block_id"#
     )
     .fetch_all(&mut **tx)
     .await?;
+    let deferred: Vec<(&str, bool)> = deferred
+        .iter()
+        .map(|row| (row.block_id.as_str(), row.edited))
+        .collect();
     let unheld_of = |edited: bool| -> Vec<&str> {
-        deferred
+        let ids = deferred
             .iter()
-            .filter(|row| row.edited == edited)
-            .map(|row| row.block_id.as_str())
-            .filter(|id| registry.spaces_containing(id).is_empty())
+            .filter(|row| row.1 == edited)
+            .map(|row| row.0);
+        ids.filter(|id| registry.spaces_containing(id).is_empty())
             .collect()
     };
     let (edited, unheld) = (unheld_of(true), unheld_of(false));
@@ -1795,35 +1987,22 @@ async fn sweep_under_the_lock(
     )
     .execute(&mut **tx)
     .await?;
-    // After the purge, so the seed reads no row it took. Dropped still armed
-    // on an error, which rewinds the engines with the transaction. A seed
-    // that fails here fails the whole sweep: the purge above is in this
-    // transaction, which can no longer keep one page back.
-    let log = RevertLog::new();
-    let engine_writes = RevertScope::arm_log(&log);
-    let mut kept = Vec::with_capacity(rescued.kept.len());
-    for (page, space_id) in rescued.kept {
-        super::deferred_keep::seed_kept_page(
-            &mut tx,
-            (registry, &log),
-            device_id,
-            &page,
-            &space_id,
-        )
-        .await?;
-        kept.push(page);
-    }
-    let mut changed = rescued.changed;
-    changed.retain(|id| !purging.contains(&id.as_str()));
-    let all: Vec<&str> = deferred.iter().map(|row| row.block_id.as_str()).collect();
-    changed.extend(keep_latest_moves(&mut tx, (registry, &log), device_id, &all).await?);
+    // After the purge, so the seed reads no row it took. A seed that fails
+    // here fails the whole sweep: the purge above is in this transaction,
+    // which can no longer keep one page back.
+    let kept = seed_kept_pages(&mut tx, (registry, &log), device_id, rescued.kept).await?;
+    let rescued = rescued.changed.into_iter();
+    changed.extend(rescued.filter(|id| !purging.contains(&id.as_str())));
+    let settled = carry_to_new_spaces(&mut tx, (registry, &log), device_id, &deferred).await?;
+    changed.extend(settled.changed);
     let swept = Swept {
         purged: purging
             .into_iter()
             .map(agaric_core::ulid::BlockId::from_trusted)
+            .chain(settled.emptied)
             .collect(),
         changed,
-        kept,
+        kept: with_pages_staying(kept, settled.staying),
     };
     // The rebuilds the caller fans out over the swept set, owed from the
     // commit on.
@@ -1835,6 +2014,55 @@ async fn sweep_under_the_lock(
     .await?;
     agaric_engine::loro::delta::commit_with_deltas(tx, registry, engine_writes.detach()).await?;
     Ok((swept, fts_referrers))
+}
+
+/// `kept` and the pages of `staying` it does not name already.
+fn with_pages_staying(
+    mut kept: Vec<agaric_engine::loro::engine::KeptLocalText>,
+    staying: Vec<agaric_engine::loro::engine::KeptLocalText>,
+) -> Vec<agaric_engine::loro::engine::KeptLocalText> {
+    for page in staying {
+        if kept.iter().all(|known| known.page_id != page.page_id) {
+            kept.push(page);
+        }
+    }
+    kept
+}
+
+/// Seed each Trash page the rescue made into its space's engine. Returns the
+/// pages.
+async fn seed_kept_pages(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    pages: Vec<(agaric_engine::loro::engine::KeptLocalText, SpaceId)>,
+) -> Result<Vec<agaric_engine::loro::engine::KeptLocalText>, AppError> {
+    let mut kept = Vec::with_capacity(pages.len());
+    for (page, space_id) in pages {
+        super::deferred_keep::seed_kept_page(&mut *tx, engines, device_id, &page, &space_id)
+            .await?;
+        kept.push(page);
+    }
+    Ok(kept)
+}
+
+/// What the sweep settles for pages that changed space: the copy moved last
+/// is kept ([`keep_latest_moves`]), and what this device wrote on a page
+/// before it knew of the move follows the page ([`carry_unseen_edits`],
+/// [`carry_kept_blocks`]).
+async fn carry_to_new_spaces(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    deferred: &[(&str, bool)],
+) -> Result<Settled, AppError> {
+    let all: Vec<&str> = deferred.iter().map(|(id, _)| *id).collect();
+    let mut changed = keep_latest_moves(tx, engines, device_id, &all).await?;
+    changed.extend(carry_unseen_edits(tx, engines, device_id, &all).await?);
+    let mut settled = carry_kept_blocks(tx, engines, device_id, &all).await?;
+    changed.append(&mut settled.changed);
+    settled.changed = changed;
+    Ok(settled)
 }
 
 /// The space's own block travels in its own doc, and its `is_space`
@@ -2970,7 +3198,7 @@ async fn import_and_project_saving(
 
     project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
 
-    defer_doubled_blocks(&mut tx, registry, &changed_blocks).await?;
+    defer_what_follows_a_move(&mut tx, engine, &kept, &changed_blocks).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
 

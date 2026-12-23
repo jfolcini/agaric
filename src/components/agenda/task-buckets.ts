@@ -4,7 +4,7 @@
  * that day on, sorted by the date that put it there, then priority.
  */
 
-import { RESCHEDULE_FIELDS, type RescheduleField } from '@/hooks/useBlockReschedule'
+import { type PlacedTask, RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
 import type { BlockRow } from '@/lib/bindings'
 import { priorityRank } from '@/lib/priority-levels'
 
@@ -110,12 +110,6 @@ export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
   }
   for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
   return days
-}
-
-/** A task in one of the week's lists, with the dates that put it there: a move changes those. */
-export interface PlacedTask {
-  task: BlockRow
-  fields: RescheduleField[]
 }
 
 interface WeekTasks {

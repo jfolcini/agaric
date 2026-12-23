@@ -113,6 +113,16 @@ export const block: Record<string, string> = {
   'taskRow.scheduled': '“{{text}}” is scheduled for {{day}}',
   'taskRow.noDueDate': '“{{text}}” has no due date',
   'taskRow.noScheduledDate': '“{{text}}” has no scheduled date',
+  // For a task, or several, dragged to another day or to the list *No date*.
+  'taskRow.noDate': '“{{text}}” has no date',
+  'taskRow.tasksDue_one': '{{count}} task is due {{day}}',
+  'taskRow.tasksDue_other': '{{count}} tasks are due {{day}}',
+  'taskRow.tasksScheduled_one': '{{count}} task is scheduled for {{day}}',
+  'taskRow.tasksScheduled_other': '{{count}} tasks are scheduled for {{day}}',
+  'taskRow.tasksMoved_one': '{{count}} task moved to {{day}}',
+  'taskRow.tasksMoved_other': '{{count}} tasks moved to {{day}}',
+  'taskRow.tasksNoDate_one': '{{count}} task has no date',
+  'taskRow.tasksNoDate_other': '{{count}} tasks have no date',
   'taskRow.priority': '“{{text}}” is priority {{priority}}',
   'taskRow.noPriority': '“{{text}}” has no priority',
   // Items of the menu a right-click on a task in a list opens.

@@ -6,6 +6,7 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { metaChipVariants } from '@/components/ui/meta-chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { priorityColor } from '@/lib/priority-color'
 import { cn } from '@/lib/utils'
@@ -39,7 +40,8 @@ export function PriorityBadge({
   const badge = (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-sm px-1.5 py-0.75 text-block-chip font-semibold leading-none max-sm:px-3',
+        metaChipVariants({ tone: 'coloured' }),
+        'font-semibold',
         priorityColor(priority),
       )}
     >

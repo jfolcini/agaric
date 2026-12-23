@@ -17,7 +17,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
-import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
+import { refreshTitles, renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -161,6 +161,49 @@ describe('renamePage fan-out', () => {
       expect(seen).toEqual([
         { kind: 'renamed', entity: 'page', id: PAGE, name: 'New', spaceId: SPACE },
       ])
+    })
+  })
+
+  describe('refreshTitles', () => {
+    const resolved = (id: string, title: string | null, block_type: string, deleted = false) =>
+      ({ id, title, block_type, deleted }) as never
+
+    it('reads the names of pages and tags again, and leaves the others', async () => {
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          record_page_open: () => null,
+          batch_resolve: () => [
+            resolved(PAGE, 'New', 'page'),
+            resolved('TAG', 'deep/work', 'tag'),
+            resolved('BLOCK', 'text', 'content'),
+            resolved('GONE', 'Gone', 'page', true),
+            resolved('BARE', null, 'page'),
+          ],
+        }),
+      )
+      useTabsStore.getState().navigateToPage(PAGE, 'Old')
+      useResolveStore.setState({ cache: new Map() })
+
+      await refreshTitles([PAGE, 'TAG', 'BLOCK', 'GONE', 'BARE'], SPACE)
+
+      expect(selectPageStack(useTabsStore.getState()).at(-1)?.title).toBe('New')
+      expect([...useResolveStore.getState().cache.values()].map((v) => v.title)).toEqual([
+        'New',
+        'deep/work',
+      ])
+    })
+
+    it('asks nothing without a space, and only logs a failed read', async () => {
+      const read = vi.fn(() => Promise.reject(new Error('gone')) as never)
+      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ batch_resolve: read }))
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined)
+
+      await refreshTitles([PAGE], null)
+      expect(read).not.toHaveBeenCalled()
+      await refreshTitles([PAGE], SPACE)
+      expect(read).toHaveBeenCalledOnce()
+      expect(warn).toHaveBeenCalledOnce()
+      warn.mockRestore()
     })
   })
 

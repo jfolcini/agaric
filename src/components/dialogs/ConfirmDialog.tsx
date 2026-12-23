@@ -44,6 +44,7 @@ import { useTranslation } from 'react-i18next'
 
 import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { cn } from '@/lib/utils'
 
@@ -71,7 +72,7 @@ export interface ConfirmDialogProps {
   confirmKey?: string
   /** i18n key for the cancel button label. Defaults to `'dialog.cancel'`. */
   cancelKey?: string
-  /** Values for i18n interpolation (passed to `t()`). */
+  /** Values for i18n interpolation of the title, the description and the confirm label. */
   values?: Record<string, string | number>
 
   // ─── Visual + behavior ────────────────────────────────────────────────
@@ -164,7 +165,7 @@ function useConfirmLabels({
     title: hasTitle ? resolvedTitleRaw : t('dialog.confirm'),
     description: descriptionKey ? tk(descriptionKey) : '',
     cancelLabel: cancelKey ? t(cancelKey) : t('dialog.cancel'),
-    actionLabel: confirmKey ? t(confirmKey) : t('dialog.confirm'),
+    actionLabel: confirmKey ? tk(confirmKey) : t('dialog.confirm'),
   }
 }
 
@@ -298,6 +299,7 @@ export function ConfirmDialog({
 
   const parts = useDialogOrSheet()
   const { Root, Content, Header, Title, Footer } = parts
+  const Body = parts.isMobile ? SheetBody : AlertDialogBody
 
   return (
     <Root open={open} onOpenChange={handleOpenChange}>
@@ -330,17 +332,8 @@ export function ConfirmDialog({
               where Radix Dialog's Description serves the same a11y role. */}
           <parts.Description className="empty:hidden">{description}</parts.Description>
         </Header>
-        {/*
-          PEND dialog-responsiveness-primitive-2026-05-13: when the caller
-          supplies extra body content beyond the title+description, route it
-          through AlertDialogBody on desktop so a tall body scrolls and the
-          footer stays visible. The mobile Sheet path keeps its native flow
-          since a sibling Sheet primitive (SheetBody) is being introduced
-          separately. AlertDialogs with no children (the common confirm-
-          dialog shape) remain unchanged.
-        */}
-        {children != null &&
-          (parts.isMobile ? children : <AlertDialogBody>{children}</AlertDialogBody>)}
+        {/* A tall body scrolls, so the footer stays in view. */}
+        {children != null && <Body>{children}</Body>}
         <Footer>
           {parts.isMobile ? (
             <>

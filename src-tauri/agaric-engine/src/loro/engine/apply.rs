@@ -1015,6 +1015,21 @@ impl LoroEngine {
         let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
         let aliases_root: LoroMap = self.doc.get_map(PAGE_ALIASES_ROOT);
         let attachments_root: LoroMap = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
+        // Deleting a block's key only hides its alias and attachment maps,
+        // and the next write under the key brings them back whole: a page
+        // that moves out of this doc and returns would get back what it held
+        // when it left. So the entries go first.
+        let now = agaric_store::db::now_ms();
+        for id in &purge_ids {
+            for entry in self.read_attachments(id)?.unwrap_or_default() {
+                if entry.deleted_at.is_none() {
+                    self.apply_delete_attachment(id, &entry.attachment_id, now)?;
+                }
+            }
+            for alias in self.read_page_aliases(id)?.unwrap_or_default() {
+                self.apply_remove_page_alias(id, &alias)?;
+            }
+        }
         for id in &purge_ids {
             if attachments_root.get(id).is_some() {
                 attachments_root.delete(id).map_err(|e| {

@@ -65,6 +65,9 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
+  When other pages stand under the old title (`Health/Sleep` under `Health`), a question shows what each would be called: *Rename 2 pages* renames them all, at every depth, and *Only this page* or Escape leaves them.
+  A page whose new title is taken keeps its name, and the question says so.
+  One `Ctrl+Z` on the renamed page puts all the titles back; past 200 pages, a second one does the rest.
 - **Bookmarks**: bookmarked pages appear in a separate flat list above the tree.
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
