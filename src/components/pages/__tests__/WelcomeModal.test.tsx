@@ -284,16 +284,22 @@ describe('WelcomeModal', () => {
 
     it('puts the focus in an editor that opened behind the welcome and never got it', async () => {
       renderOverPage()
-      const row = document.createElement('div')
-      row.innerHTML =
-        '<div data-testid="block-editor"><div contenteditable="true" tabindex="0"></div></div>'
-      document.body.append(row)
-      onTestFinished(() => row.remove())
+      const rows = document.createElement('div')
+      rows.innerHTML = ['OTHER', 'B1']
+        .map(
+          (id) =>
+            `<div data-testid="block-editor" data-block-id="${id}"><div contenteditable="true" tabindex="0"></div></div>`,
+        )
+        .join('')
+      document.body.append(rows)
+      onTestFinished(() => rows.remove())
       useBlockStore.setState({ focusedBlockId: 'B1' })
 
       await userEvent.setup().click(screen.getByRole('button', { name: 'Start writing' }))
 
-      await waitFor(() => expect(row.querySelector('[contenteditable]')).toHaveFocus())
+      await waitFor(() =>
+        expect(rows.querySelector('[data-block-id="B1"] [contenteditable]')).toHaveFocus(),
+      )
     })
 
     it('leaves it alone when no page on screen holds that block', async () => {
