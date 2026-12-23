@@ -97,9 +97,6 @@ export function useDebouncedContentCommit(params: {
     isFocusedRef.current = isFocused
   })
 
-  /** The baseline the last commit left, which one sent before its answer builds on. */
-  const committedRef = useRef<string | null>(null)
-
   // Extracted so both the debounce timer AND the export "flush now" bridge
   // share exactly one commit implementation.
   const commitNow = useCallback(async (): Promise<void> => {
@@ -127,11 +124,11 @@ export function useDebouncedContentCommit(params: {
     // block was loaded with it or not, so a block holding one commits on blur only.
     if (classifyUnmountFlush(re.originalMarkdown, md).kind !== 'edit') return
 
-    const base = re.storedMarkdown
+    const { mountCount } = re
     try {
       // The baseline stays the editor's own text after a rebased commit, so
       // each later commit is rebased from it too.
-      const ok = await edit(blockId, md, { baseText: base })
+      const ok = await edit(blockId, md, { baseText: re.storedMarkdown })
       // Rebase the delta baseline ONLY after a durable commit, and only if
       // the editor is still mounted on this block. On failure — or if the
       // block was blurred while the IPC was in flight — leave the baseline
@@ -139,11 +136,8 @@ export function useDebouncedContentCommit(params: {
       // lost); the worst case is a benign duplicate near-empty op.
       if (!ok) return
       const cur = rovingEditorRef.current
-      if (!cur || cur.activeBlockId !== blockId) return
-      // A command may have put its own text in the editor meanwhile, which is the baseline then.
-      if (cur.storedMarkdown !== base && cur.storedMarkdown !== committedRef.current) return
-      cur.markCommitted(md)
-      committedRef.current = md
+      // Nor when a command mounted its own text meanwhile, which is the baseline then.
+      if (cur?.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
     } catch (err) {
       logger.warn('editor', 'debounced content commit failed', { blockId }, err)
     }

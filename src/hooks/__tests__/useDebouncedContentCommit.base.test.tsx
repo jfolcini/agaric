@@ -17,7 +17,7 @@ import {
 type Props = Parameters<typeof useDebouncedContentCommit>[0]
 
 function makeHandle(stored: string, markdown: string) {
-  const state = { stored, markdown }
+  const state = { stored, markdown, mountCount: 1 }
   const handle = {
     activeBlockId: 'B1',
     getMarkdown: () => state.markdown,
@@ -26,6 +26,9 @@ function makeHandle(stored: string, markdown: string) {
     },
     get storedMarkdown() {
       return state.stored
+    },
+    get mountCount() {
+      return state.mountCount
     },
     markCommitted: (md: string) => {
       state.stored = md
@@ -86,9 +89,26 @@ describe('useDebouncedContentCommit base text (#6533)', () => {
 
     state.stored = '# stored one'
     state.markdown = '# stored one'
+    state.mountCount += 1
     await act(async () => answer.resolve(true))
 
     expect(handle.storedMarkdown).toBe('# stored one')
+  })
+
+  it('follows a commit answered after another save of the same typing moved the baseline', async () => {
+    const { handle, state } = makeHandle('', 'ab')
+    const answer = deferred<boolean>()
+    const commit = renderCommit(
+      handle,
+      vi.fn<Props['edit']>(() => answer.promise),
+    )
+    state.markdown = 'abc'
+    await commit()
+
+    handle.markCommitted('ab')
+    await act(async () => answer.resolve(true))
+
+    expect(handle.storedMarkdown).toBe('abc')
   })
 
   it('ends on the later of two commits sent before the first answered', async () => {

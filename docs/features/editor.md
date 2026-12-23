@@ -336,7 +336,7 @@ On Android *Read aloud* shows once the system's text-to-speech engine has a voic
 
 Typing is saved after a short pause, not only when you leave the block, so edits to the same block from two devices merge character by character instead of one overwriting the other; those saves undo as one `Ctrl+Z`.
 An edit, a slash command or *Turn into* in a block whose remote change you have not seen yet keeps that change, unless both touched the same text.
-The divider and the code block rewrite the whole block, so they replace it.
+The divider, the code block, and a quote or callout of several lines rewrite the block from its first line to its last, so they replace it.
 
 ### Instant block edits
 

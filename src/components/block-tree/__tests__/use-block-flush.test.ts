@@ -84,6 +84,7 @@ function makeHandle(blockId: string, content: string): RovingEditorHandle {
     markCommitted: vi.fn(),
     storedMarkdown: '',
     readAsTyped: vi.fn(),
+    mountCount: 0,
   }
 }
 

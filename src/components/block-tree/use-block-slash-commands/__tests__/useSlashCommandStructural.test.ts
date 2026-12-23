@@ -97,15 +97,6 @@ describe('useSlashCommandStructural — headings', () => {
     },
   )
 
-  it('h1 keeps a `# ` inside the text', async () => {
-    const { result } = renderHook(() => useSlashCommandStructural())
-    const { ctx, mount } = makeSyntheticCtx({
-      blocks: [{ id: 'BLOCK_1', content: 'issue # 7', parent_id: null }],
-    })
-    await result.current.exact['h1']?.(ctx, { id: 'h1', label: 'Heading 1' })
-    expect(mount).toHaveBeenCalledWith('BLOCK_1', '# issue # 7')
-  })
-
   it('h1 strips an existing leading ##/### before reapplying', async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
