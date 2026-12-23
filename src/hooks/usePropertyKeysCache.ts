@@ -1,13 +1,7 @@
 /**
  * usePropertyKeysCache — React adapter over the TanStack Query-backed cache
- * in `src/lib/property-keys-cache.ts`.
- *
- * Three components consume the property-key list to populate filter
- * pickers (`PropertyValuePicker`, `BacklinkFilterBuilder` inside
- * `LinkedReferences` / `UnlinkedReferences`). Rather than each firing its own
- * `useEffect([])` IPC on mount, the shared query collapses every consumer of
- * the same `spaceId` to a single in-flight fetch and shares the cached result
- * across mounts.
+ * in `src/lib/property-keys-cache.ts`: every property picker
+ * (`PropertyKeySelect`) of a `spaceId` shares one fetch and its result.
  *
  * The hook is a thin `useQuery` binding. It passes the
  * module-level `queryClient` singleton *explicitly* as the second argument so
@@ -43,11 +37,8 @@ const EMPTY: string[] = []
  * with the same `spaceId` reuse the cached array; different
  * `spaceId`s fetch independently. Returns the stable empty array
  * before the first fetch resolves, and while no space is active.
- *
- * `enabled: false` defers the fetch (a consumer whose keys are only needed once
- * the user interacts); keys already cached are still returned.
  */
-export function usePropertyKeysCache(spaceId: string | null, enabled = true): string[] {
+export function usePropertyKeysCache(spaceId: string | null): string[] {
   // Wire up the event → invalidate listener. Idempotent and process-lifetime.
   useEffect(() => {
     ensurePropertyKeysInvalidationListener()
@@ -57,7 +48,6 @@ export function usePropertyKeysCache(spaceId: string | null, enabled = true): st
     {
       ...propertyKeysQueryOptions(spaceId),
       staleTime: Number.POSITIVE_INFINITY,
-      enabled,
     },
     queryClient,
   )

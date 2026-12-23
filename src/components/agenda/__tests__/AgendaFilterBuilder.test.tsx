@@ -199,9 +199,9 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     const group = screen.getByRole('group', { name: /Status options/i })
-    expect(within(group).getByLabelText('TODO')).toBeInTheDocument()
-    expect(within(group).getByLabelText('DOING')).toBeInTheDocument()
-    expect(within(group).getByLabelText('DONE')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'TODO' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'DOING' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'DONE' })).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -235,9 +235,9 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.priority')))
 
     const group = screen.getByRole('group', { name: /Priority options/i })
-    expect(within(group).getByLabelText('1')).toBeInTheDocument()
-    expect(within(group).getByLabelText('2')).toBeInTheDocument()
-    expect(within(group).getByLabelText('3')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: '1' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: '2' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: '3' })).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -325,8 +325,8 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     // Check TODO and DOING
-    await user.click(screen.getByLabelText('TODO'))
-    await user.click(screen.getByLabelText('DOING'))
+    await user.click(screen.getByRole('checkbox', { name: 'TODO' }))
+    await user.click(screen.getByRole('checkbox', { name: 'DOING' }))
 
     // Apply
     await user.click(screen.getByRole('button', { name: 'Add' }))
@@ -355,7 +355,7 @@ describe('AgendaFilterBuilder', () => {
     expect(applyBtn).toBeDisabled()
 
     // Check a value
-    await user.click(screen.getByLabelText('TODO'))
+    await user.click(screen.getByRole('checkbox', { name: 'TODO' }))
     expect(applyBtn).not.toBeDisabled()
   })
 
@@ -391,12 +391,12 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.dueDate')))
 
     const group = screen.getByRole('group', { name: /Due date options/i })
-    expect(within(group).getByLabelText('Today')).toBeInTheDocument()
-    expect(within(group).getByLabelText('This week')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Overdue')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 7 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 14 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 30 days')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Today' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'This week' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Overdue' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 7 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 14 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 30 days' })).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -409,12 +409,12 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.scheduledDate')))
     const group = screen.getByRole('group', { name: /Scheduled date options/i })
-    expect(within(group).getByLabelText('Today')).toBeInTheDocument()
-    expect(within(group).getByLabelText('This week')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Overdue')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 7 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 14 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Next 30 days')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Today' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'This week' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Overdue' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 7 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 14 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Next 30 days' })).toBeInTheDocument()
   })
 
   it('completedDate dimension shows past-oriented choices', async () => {
@@ -425,10 +425,10 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.completedDate')))
 
     const group = screen.getByRole('group', { name: /Completed date options/i })
-    expect(within(group).getByLabelText('Today')).toBeInTheDocument()
-    expect(within(group).getByLabelText('This week')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Last 7 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Last 30 days')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Today' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'This week' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Last 7 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Last 30 days' })).toBeInTheDocument()
   })
 
   it('completedDate does not show Overdue or Next N days choices', async () => {
@@ -455,10 +455,10 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.createdDate')))
     const group = screen.getByRole('group', { name: /Created date options/i })
-    expect(within(group).getByLabelText('Today')).toBeInTheDocument()
-    expect(within(group).getByLabelText('This week')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Last 7 days')).toBeInTheDocument()
-    expect(within(group).getByLabelText('Last 30 days')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Today' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'This week' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Last 7 days' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'Last 30 days' })).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -490,10 +490,10 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     const group = screen.getByRole('group', { name: /Status options/i })
-    expect(within(group).getByLabelText('TODO')).toBeInTheDocument()
-    expect(within(group).getByLabelText('DOING')).toBeInTheDocument()
-    expect(within(group).getByLabelText('CANCELLED')).toBeInTheDocument()
-    expect(within(group).getByLabelText('DONE')).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'TODO' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'DOING' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'CANCELLED' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'DONE' })).toBeInTheDocument()
     // Legacy custom state should NOT appear — the cycle is now locked.
     expect(within(group).queryByLabelText('LEGACY')).not.toBeInTheDocument()
   })

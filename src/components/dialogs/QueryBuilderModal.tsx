@@ -249,7 +249,9 @@ export function QueryBuilderModal({
     let expr = ''
     if (queryType === 'tag') {
       if (!tagExpr.trim()) return ''
-      // The older text ends a name at its first space, so such a tag goes in by id.
+      // By name, `art` lists what is tagged `article` too. By id it would not, but nor
+      // would it list a block with the tag written inline, so only a name the older
+      // text cannot say (it ends at the first space) goes in by id.
       expr = /\s/.test(tagExpr.trim()) && tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr.trim()}`
     } else if (queryType === 'property') {
       if (!propertyKey.trim()) return ''

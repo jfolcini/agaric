@@ -478,8 +478,9 @@ describe('AddFilterPopover', () => {
       expect(screen.getByText('Due date')).toBeInTheDocument()
       expect(screen.getByText('Scheduled')).toBeInTheDocument()
       expect(screen.getByText('Created')).toBeInTheDocument()
-      // The shared facets are still offered alongside them.
-      expect(screen.getByText('Tag')).toBeInTheDocument()
+      // The shared facets are still offered alongside them, in a query's words.
+      await user.click(screen.getByText('Tag'))
+      expect(screen.getByText('Blocks with this tag.')).toBeInTheDocument()
     })
 
     it('emits a State primitive with the exact { values, is_null, exclude } shape', async () => {

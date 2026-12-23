@@ -98,8 +98,7 @@ export { TASK_STATES as TODO_STATE_VALUES } from '@/lib/task-states'
 
 /**
  * The block-type values offered by the Block type editor. Mirrors the
- * `b.block_type` vocabulary (content/page/tag/todo; see the backlink
- * `TypeFilterForm`). `todo` is included so the advanced query can filter the
+ * `b.block_type` vocabulary. `todo` is included so the advanced query can filter the
  * task rows specifically.
  */
 export const BLOCK_TYPE_VALUES: ReadonlyArray<string> = ['content', 'page', 'tag', 'todo']
