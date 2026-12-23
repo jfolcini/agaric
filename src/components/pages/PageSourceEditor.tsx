@@ -577,8 +577,7 @@ export function PageSourceEditor({
             <Button variant="outline" onClick={handleCancel} disabled={saving}>
               {t('action.cancel')}
             </Button>
-            <Button onClick={handleSave} disabled={saving || unchanged}>
-              {saving && <Spinner />}
+            <Button onClick={handleSave} loading={saving} disabled={unchanged}>
               {saveLabel}
             </Button>
           </>

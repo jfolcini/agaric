@@ -15,7 +15,6 @@ export const agenda: Record<string, string> = {
   // screen-reader labels. "→" separates a page title from the task in each row (keep an arrow
   // pointing in your reading direction). "Untitled" = name shown for a page with no title.
   // "Completed items" = screen-reader name of the panel; {{title}} = a page title.
-  'donePanel.loading': 'Loading...',
   'donePanel.loadMore': 'Load more',
   'donePanel.breadcrumbArrow': '\u2192',
   'donePanel.untitled': 'Untitled',
@@ -81,7 +80,6 @@ export const agenda: Record<string, string> = {
   // of the list of projected occurrences (upcoming dates of repeating tasks), the button text while
   // loading, and their screen-reader labels.
   'agenda.loadMore': 'Load more',
-  'agenda.loading': 'Loading...',
   // Translators: Name shown for a page that has no title.
   'agenda.untitled': 'Untitled',
   'agenda.loadingMore': 'Loading more tasks',
@@ -208,7 +206,6 @@ export const agenda: Record<string, string> = {
   // "→" separates a page title from the task in each row (keep an arrow pointing in your
   // reading direction). "Untitled" = name shown for a page with no title.
   'duePanel.loadMore': 'Load more',
-  'duePanel.loading': 'Loading...',
   'duePanel.loadingMore': 'Loading more agenda items',
   'duePanel.loadMoreLabel': 'Load more agenda items',
   'duePanel.loadAgendaFailed': 'Failed to load agenda',

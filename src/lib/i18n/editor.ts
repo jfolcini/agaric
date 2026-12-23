@@ -145,7 +145,6 @@ export const editor: Record<string, string> = {
   'meeting.summaryTextLabel': 'Summary text',
   'meeting.summaryFileLabel': 'Summary file',
   'meeting.create': 'Create meeting',
-  'meeting.creating': 'Creating…',
   // Translators: Toast after creating a meeting; {{title}} = the new page's name, like
   // "Meeting 2026-11-18".
   'meeting.created': 'Created "{{title}}"',

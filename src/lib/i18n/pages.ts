@@ -653,7 +653,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Create your first page',
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
-  'pageBrowser.loading': 'Loading...',
 
   // Translators: Pages view: confirmation dialog when deleting a page from the list (title, body,
   // confirm and cancel buttons), the related success toast, and the aria-label of a row's trash

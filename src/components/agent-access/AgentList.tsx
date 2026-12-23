@@ -133,7 +133,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
           icon={Bot}
           message={t('agentAccess.agents.empty')}
           description={t('agentAccess.agents.emptyDescription')}
-          action={<div className="mt-3">{addButton}</div>}
+          action={addButton}
         />
       ) : (
         <ul className="divide-y rounded-md border" aria-labelledby={headingId}>

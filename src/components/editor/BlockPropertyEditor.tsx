@@ -15,6 +15,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
+import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { unwrap } from '@/lib/app-error'
@@ -459,12 +460,12 @@ export function BlockPropertyEditor({
           data-testid="ref-picker"
           aria-label={t('block.refPickerLabel')}
         >
-          <input
+          <Input
+            size="sm"
             ref={(el) => {
               el?.focus()
             }}
             type="text"
-            className="rounded-sm border px-2 py-1 text-sm w-full"
             aria-label={t('block.searchPages')}
             placeholder={t('block.searchPages')}
             data-testid="ref-search-input"
@@ -522,12 +523,13 @@ export function BlockPropertyEditor({
           </ScrollArea>
         </fieldset>
       ) : (
-        <input
+        <Input
+          size="sm"
           ref={(el) => {
             el?.focus()
           }}
           type="text"
-          className="rounded-sm border px-2 py-1 text-sm w-32"
+          className="w-32"
           aria-label={t('block.editProperty')}
           // A datetime is edited as its local `YYYY-MM-DD HH:MM`.
           defaultValue={formatDatetimeForDisplay(editingProp.value)}
@@ -676,12 +678,13 @@ export function BlockPropertyEditor({
       role="dialog"
       aria-label={t('block.editProperty')}
     >
-      <input
+      <Input
+        size="sm"
         ref={(el) => {
           el?.focus()
         }}
         type="text"
-        className="rounded-sm border px-2 py-1 text-sm w-32"
+        className="w-32"
         aria-label={t('block.editProperty')}
         defaultValue={editingKey.oldKey}
         onBlur={(e) =>

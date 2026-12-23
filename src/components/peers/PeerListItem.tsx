@@ -28,7 +28,6 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Spinner } from '@/components/ui/spinner'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { unwrap } from '@/lib/app-error'
 import type { PeerRef } from '@/lib/bindings'
@@ -183,11 +182,11 @@ export function PeerListItem({
                   size="icon-sm"
                   className="device-rename-btn touch-target ml-auto shrink-0"
                   onClick={() => onRename(peer.peer_id)}
-                  disabled={renamingPeerId === peer.peer_id}
+                  loading={renamingPeerId === peer.peer_id}
                   tooltip={renameLabel}
                   ariaLabel={renameLabel}
                 >
-                  {renamingPeerId === peer.peer_id ? <Spinner /> : <Pencil />}
+                  <Pencil />
                 </IconButton>
               </div>
               {/* #4298: the id line is the SUBTITLE under a name, so it is shown
@@ -303,7 +302,7 @@ export function PeerListItem({
               >
                 <p className="text-xs font-medium">{t('device.editAddressTitle')}</p>
                 <Input
-                  className="h-7 text-xs"
+                  size="sm"
                   placeholder="192.168.1.100:5000"
                   value={addrInput}
                   onChange={(e) => {
@@ -372,12 +371,13 @@ export function PeerListItem({
             size="sm"
             className="device-sync-btn w-full @2xl:w-auto"
             onClick={() => onSyncNow(peer.peer_id)}
-            disabled={syncingPeerId === peer.peer_id || syncingAll}
+            loading={syncingPeerId === peer.peer_id}
+            disabled={syncingAll}
             aria-label={t('device.syncNowLabel', {
               name: displayName,
             })}
           >
-            {syncingPeerId === peer.peer_id ? <Spinner /> : <RefreshCw />}
+            <RefreshCw />
             {t('device.syncNowButton')}
           </Button>
           {sessionRunning && (
@@ -386,10 +386,10 @@ export function PeerListItem({
               size="sm"
               className="device-cancel-sync-btn w-full @2xl:w-auto"
               onClick={() => void handleCancelSync()}
-              disabled={cancelling}
+              loading={cancelling}
               aria-label={t('device.cancelSyncLabel')}
             >
-              {cancelling ? <Spinner /> : <X />}
+              <X />
               {t('device.cancelSyncButton')}
             </Button>
           )}

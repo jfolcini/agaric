@@ -1060,7 +1060,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Rebuilds page counts, links, tags, and the agenda from your notes and reports any row that disagrees. It only reads your notes, and can take a while on a large vault.',
   'integrity.runButton': 'Run check',
-  'integrity.running': 'Checking…',
   'integrity.resultLabel': 'Integrity check result',
   'integrity.runFailed': 'Integrity check failed',
 
@@ -1210,7 +1209,6 @@ export const common: Record<string, string> = {
   // Translators: integrity check: button that rebuilds the out-of-date caches, its label while
   // running, and its toasts.
   'integrity.rebuildButton': 'Rebuild caches',
-  'integrity.rebuilding': 'Rebuilding…',
   'integrity.rebuilt': 'Caches rebuilt',
   'integrity.rebuildFailed': 'Could not rebuild the caches',
 

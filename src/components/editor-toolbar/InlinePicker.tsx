@@ -105,7 +105,7 @@ export function PickerFilterInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel}
-      className="mb-1 h-8"
+      className="mb-1"
       onKeyDown={onKeyDown}
     />
   )

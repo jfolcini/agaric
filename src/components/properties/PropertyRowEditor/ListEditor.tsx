@@ -217,7 +217,8 @@ function AddTypedItem({
   }
   return (
     <Input
-      className="h-7 min-w-24 flex-1 text-xs"
+      size="sm"
+      className="min-w-24 flex-1"
       type={number ? 'number' : 'text'}
       value={draft}
       placeholder={t('property.addListItemPlaceholder')}
@@ -256,7 +257,7 @@ function AddDateItem({
   return (
     <div className="min-w-24 flex-1">
       <Input
-        className="h-7 text-xs"
+        size="sm"
         type="text"
         value={dateInput}
         placeholder={t('property.datePlaceholder')}
@@ -289,7 +290,7 @@ function AddSelectItem({
   const left = parseSelectOptions(def).filter((opt) => !items.includes(opt))
   return (
     <Select value="" onValueChange={(opt) => void onAdd(opt)} disabled={left.length === 0}>
-      <SelectTrigger className="h-7 min-w-24 flex-1 text-xs" aria-label={ariaLabel}>
+      <SelectTrigger size="sm" className="min-w-24 flex-1" aria-label={ariaLabel}>
         <SelectValue placeholder={t('property.addListItemPlaceholder')} />
       </SelectTrigger>
       <SelectContent>

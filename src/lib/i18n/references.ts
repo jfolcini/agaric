@@ -15,7 +15,6 @@ export const references: Record<string, string> = {
   // Translators: Incoming links and Outgoing links lists: "Load more" button under the list;
   // "Loading..." replaces its text while the next batch loads.
   'references.loadMore': 'Load more',
-  'references.loading': 'Loading...',
 
   // Translators: Incoming links error messages (toast or inline error card): the list itself, the
   // property keys offered by the filter form, the tags offered by the filter form.
@@ -187,7 +186,6 @@ export const references: Record<string, string> = {
   // "Loading..." on the button while the next batch loads.
   'unlinkedRefs.loadMore': 'Load more',
   'unlinkedRefs.loading': 'Loading\u2026',
-  'unlinkedRefs.loadingDots': 'Loading...',
 
   // Translators: Incoming mentions errors: loadFailed is the open list's inline alert, or a toast
   // while the section is collapsed; linkFailed is a toast after "Link it" fails.
