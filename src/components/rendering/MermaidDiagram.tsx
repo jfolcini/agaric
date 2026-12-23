@@ -116,7 +116,6 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   const [loading, setLoading] = useState(true)
   const uniqueId = useId()
   const renderId = `mermaid-${uniqueId.replace(/:/g, '-')}`
-  const cancelledRef = useRef(false)
   const scrollRootRef = useRef<HTMLDivElement>(null)
   const diagramRef = useRef<HTMLDivElement>(null)
   const expandedSvg = useMemo(() => (svg ? viewerSvg(svg, renderId) : ''), [svg, renderId])
@@ -132,7 +131,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   }, [svg])
 
   useEffect(() => {
-    cancelledRef.current = false
+    let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- starts an async `mermaid.render` for the current code and theme; `loading` tracks that promise, cleared by its resolve/reject handlers; see #4407
     setLoading(true)
     setSvg(null)
@@ -144,20 +143,20 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
     mermaid
       .render(renderId, code)
       .then(({ svg: rendered }) => {
-        if (!cancelledRef.current) {
+        if (!cancelled) {
           setSvg(rendered)
           setLoading(false)
         }
       })
       .catch((err: unknown) => {
-        if (!cancelledRef.current) {
+        if (!cancelled) {
           setError(formatErrorForDisplay(err))
           setLoading(false)
         }
       })
 
     return () => {
-      cancelledRef.current = true
+      cancelled = true
     }
   }, [code, renderId, theme, isDark])
 

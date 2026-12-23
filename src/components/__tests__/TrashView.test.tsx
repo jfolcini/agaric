@@ -2310,8 +2310,14 @@ describe('TrashView', () => {
     const user = userEvent.setup()
     _resetGraphStructureEventsForTest()
     let restoreCalls = 0
+    const leftOver = {
+      items: [makeBlock({ id: 'F0', content: 'left over', deleted_at: 1736899200000 })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    }
     stubInvoke({
-      list_trash: listTrashWithUnloadedTail,
+      list_trash: (args) => (restoreCalls === 0 ? listTrashWithUnloadedTail(args) : leftOver),
       batch_resolve: (args) =>
         ((args['ids'] as string[] | undefined) ?? [])
           .filter((id) => id === 'B1')
@@ -2344,6 +2350,9 @@ describe('TrashView', () => {
     // What the failure path used to skip.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
     await waitFor(() => expect(useResolveStore.getState().resolveStatus('B1')).toBe('active'))
+    // The list shows what is still in the Trash.
+    expect(await screen.findByText('left over')).toBeInTheDocument()
+    expect(screen.queryByText('item 1')).not.toBeInTheDocument()
   })
 
   it('relabeled batch buttons say Restore Selected / Purge Selected', async () => {
