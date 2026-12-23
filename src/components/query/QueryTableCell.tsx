@@ -74,12 +74,14 @@ function CellEditor({
   def,
   listDef,
   inCell,
+  isDate,
   onClose,
 }: Omit<QueryTableCellProps, 'display' | 'onEditing'> & {
   /** The definition its list editor works under, or `null` for one value. */
   listDef: PropertyDefinition | null
   /** Laid over the cell, not in a popover, which closes itself. */
   inCell: boolean
+  isDate: boolean
   onClose: (restoreFocus: boolean) => void
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -124,7 +126,6 @@ function CellEditor({
   const { valueType } = bag
   const { open: pickerOpen, handleOpen: openPicker } = bag.refPicker
   const multiple = listDef !== null
-  const isDate = !multiple && valueType === 'date'
 
   // A ref's picker loads its pages and opens; a select opens by itself; the
   // other controls take the focus the cell's button had, a list's its add
@@ -266,6 +267,7 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
       {...props}
       listDef={listDef}
       inCell={inCell}
+      isDate={isDate}
       onClose={(restoreFocus) => {
         refocus.current = restoreFocus
         setOpen(false)

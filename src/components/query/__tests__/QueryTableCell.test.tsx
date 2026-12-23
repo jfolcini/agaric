@@ -168,7 +168,8 @@ describe('a query table cell against the mock backend', () => {
         name: t('queryResult.cell.set', { column: due }),
       }),
     )
-    expect(await screen.findByRole('textbox')).toHaveFocus()
+    const editor = await screen.findByRole('dialog', { name: due })
+    expect(within(editor).getByRole('textbox')).toHaveFocus()
     expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
     await user.keyboard('someday{Enter}')
     expect(screen.getByText(t('property.dateParseError'))).toBeInTheDocument()
@@ -363,6 +364,8 @@ describe('a query table cell against the mock backend', () => {
       const { popover } = await openLent(user)
       fireEvent.change(within(popover).getByLabelText(/time/i), { target: { value: '23:45' } })
       await user.click(within(popover).getByLabelText(/time/i))
+      await user.keyboard('{ArrowUp}')
+      expect(popover).toBeInTheDocument()
       await user.click(screen.getByRole('columnheader', { name: /Lent/ }))
 
       expect(await editCell('Lent', before.replace(/\d\d:\d\d/, '23:45'))).toBeInTheDocument()
