@@ -27,11 +27,14 @@ const [TASK, DONE_STEP, NOTE, DATED_STEP] = [
   'order glass for the greenhouse',
 ] as const
 
-/** The local day `offset` days from today, as a row's date chip shows it. */
+/** The local day `offset` days from today, as a row's date chip shows it: by its weekday up to six days on. */
 function chipDay(offset: number): string {
   const day = new Date()
   day.setDate(day.getDate() + offset)
-  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return day.toLocaleDateString(
+    'en-US',
+    offset > 6 ? { month: 'short', day: 'numeric' } : { weekday: 'long' },
+  )
 }
 
 test('the next occurrence has the steps, open and moved, and one undo takes them back @editor @journal', async ({
