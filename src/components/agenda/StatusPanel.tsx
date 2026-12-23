@@ -345,20 +345,19 @@ export function StatusPanel(): React.ReactElement {
                 }
               />
             </dl>
-
-            {hasErrors && (
-              <Alert
-                tone="error"
-                className="status-panel-errors mt-4"
-                title={errorSummaryText({ fgErrors, bgErrors }, t)}
-              >
-                {bgErrors > 0 && t('status.cacheStaleHint')}
-              </Alert>
-            )}
-
-            <BoundedStalenessNotice status={status} />
           </div>
         )}
+
+        {hasErrors && (
+          <Alert
+            tone="error"
+            className="status-panel-errors mt-4"
+            title={errorSummaryText({ fgErrors, bgErrors }, t)}
+          >
+            {bgErrors > 0 && t('status.cacheStaleHint')}
+          </Alert>
+        )}
+        {status && <BoundedStalenessNotice status={status} />}
 
         <ExportRefusedNotice className="mt-4" />
       </CardContent>
