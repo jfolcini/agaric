@@ -67,6 +67,7 @@ const NON_NOTE_WRITES: ReadonlySet<string> = new Set<string>([
   'fetch_issue_statuses',
   'start_sync',
   'notify_task',
+  'hand_over_reminders',
   'flush_all_drafts',
   'record_page_open',
 ])

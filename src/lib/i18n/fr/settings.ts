@@ -145,6 +145,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Me rappeler les tâches arrivées à échéance',
   'notifications.enableDescription':
     'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, à l’heure de rappel ci-dessous, tant qu’Agaric est ouvert ou réduit. Les rappels sont propres à chaque appareil.',
+  'notifications.enableDescriptionAndroid':
+    'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, vers l’heure de rappel ci-dessous, même quand Agaric est fermé. Android peut remettre un rappel jusqu’à une heure en retard, et plus tard encore en économie d’énergie. Les modifications faites sur un autre appareil comptent une fois Agaric ouvert ici. Les rappels sont propres à chaque appareil.',
   'notifications.stopOnClose': 'Les rappels s’arrêtent quand vous fermez Agaric.',
   'notifications.keepRunning': 'Continuer à fonctionner',
   'notifications.reminderTimeLabel': 'Heure du rappel',

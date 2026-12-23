@@ -130,7 +130,7 @@
 | Agenda | Not in core; Tasks queries, or a Base over one-task-per-file notes | Journal Agenda mode with stackable filter dimensions, Due and Done panels (`docs/features/journal-and-agenda.md`) | Better vs core |
 | Interop with the Tasks plugin | N/A | Tasks' emoji date, priority, recurrence and done fields are read on import, paste, an *Edit as Markdown* save and MCP writes, and written on export, page copy, *Edit as Markdown*, the mirror and MCP page reads (`docs/features/import-export.md`, #6344) | Done |
 | Custom statuses | The community Tasks plugin's custom statuses (**unverified**) | A fixed set (`TASK_STATES` in `src/lib/task-states.ts`); no WAITING | Partial |
-| Reminders | Not in core | Desktop and Android, while the app runs, on `due_date`, off by default (`src-tauri/src/reminders.rs`, #4806); on Android a high-importance channel shows a banner (#7305). Nothing with the app closed | Better vs core |
+| Reminders | Not in core | Desktop while the app runs, Android also with it closed, on `due_date`, off by default (`src-tauri/src/reminders.rs`, #4806, #7613); on Android a high-importance channel shows a banner (#7305) | Better vs core |
 | Time tracking | Plugins | None (#6745) | Gap |
 
 ## 9. Daily Notes and Journal

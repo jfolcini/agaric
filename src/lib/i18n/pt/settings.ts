@@ -146,6 +146,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Lembrar-me das tarefas que vencem',
   'notifications.enableDescription':
     'Cada tarefa aberta é anunciada uma vez na data de vencimento, no horário do lembrete abaixo, enquanto o Agaric estiver aberto ou minimizado. Os lembretes são por dispositivo.',
+  'notifications.enableDescriptionAndroid':
+    'Cada tarefa aberta é anunciada uma vez na data de vencimento, por volta do horário do lembrete abaixo, mesmo com o Agaric fechado. O Android pode entregar um lembrete com até uma hora de atraso, e mais tarde com a economia de bateria. Alterações feitas em outro dispositivo contam depois que o Agaric for aberto aqui. Os lembretes são por dispositivo.',
   'notifications.stopOnClose': 'Os lembretes param quando você fecha o Agaric.',
   'notifications.keepRunning': 'Continuar em execução',
   'notifications.reminderTimeLabel': 'Horário do lembrete',
