@@ -238,7 +238,7 @@ describe('a task dragged to a day', () => {
       putUnderPointer(screen.getByText('Saturday'))
       await act(async () => {
         fireEvent.touchMove(on, at(10, 90))
-        fireEvent.pointerMove(on, { clientX: 10, clientY: 90 })
+        fireEvent.pointerMove(on, { isPrimary: true, clientX: 10, clientY: 90 })
       })
     }
 
@@ -247,6 +247,17 @@ describe('a task dragged to a day', () => {
       await holdAndCarry(row())
       expect(screen.getByTestId('task-drag-card')).toBeInTheDocument()
       expect(zone(NEXT)).toHaveAttribute('data-drop-over')
+      await act(async () => fireEvent.touchEnd(row()))
+      expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
+    })
+
+    it('goes where the finger that holds it is, whatever a second one is on', async () => {
+      renderDays()
+      await holdAndCarry(row())
+      putUnderPointer(screen.getByText('No date'))
+      await act(async () => fireEvent.pointerMove(document, { isPrimary: false, clientX: 200 }))
+      expect(zone(NEXT)).toHaveAttribute('data-drop-over')
+      putUnderPointer(screen.getByText('Saturday'))
       await act(async () => fireEvent.touchEnd(row()))
       expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
     })

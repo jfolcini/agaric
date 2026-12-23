@@ -78,7 +78,7 @@ function makeContainer(rect: Partial<DOMRect> = {}) {
 }
 
 function firePointerMove(clientY: number) {
-  const event = new PointerEvent('pointermove', { clientY })
+  const event = new PointerEvent('pointermove', { isPrimary: true, clientY })
   document.dispatchEvent(event)
 }
 
@@ -232,14 +232,18 @@ describe('useAutoScrollOnDrag', () => {
 
     // 20px from the right edge, at a y inside the top zone.
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 780, clientY: 110 }))
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { isPrimary: true, clientX: 780, clientY: 110 }),
+      )
     })
     act(() => flushRAF(1))
     expect(container.scrollLeft).toBe(300 + (30 / SCROLL_ZONE) * MAX_SPEED)
 
     // 10px from the left edge.
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 110 }))
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { isPrimary: true, clientX: 10, clientY: 110 }),
+      )
     })
     act(() => flushRAF(1))
     expect(container.scrollLeft).toBe(
@@ -489,7 +493,7 @@ describe('useAutoScrollUnderPointer', () => {
     if (on && behind) document.elementsFromPoint = () => [on, behind]
     const { unmount } = renderHook(() => useAutoScrollUnderPointer(true))
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY }))
+      document.dispatchEvent(new PointerEvent('pointermove', { isPrimary: true, clientX, clientY }))
       flushRAF()
     })
     unmount()
@@ -500,6 +504,17 @@ describe('useAutoScrollUnderPointer', () => {
     const page = area(300, inner)
     hold(inner, 400, 600)
     expect([inner.scrollTop, page.scrollTop]).toEqual([MAX_SPEED, 0])
+  })
+
+  it('does not follow a second finger', () => {
+    const page = area(300)
+    putUnderPointer(page)
+    renderHook(() => useAutoScrollUnderPointer(true))
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 600 }))
+      flushRAF()
+    })
+    expect(page.scrollTop).toBe(0)
   })
 
   it('scrolls the area around one that is at its end', () => {

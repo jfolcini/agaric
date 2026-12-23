@@ -72,7 +72,8 @@ function usePickedItem(): [pick: (item: TargetMenuItem) => void, run: () => void
 
 /**
  * Props that hold back an element's `contextmenu` while a finger is on it, and
- * send it one when the finger lets go of a hold where it was.
+ * send it one when the finger lets go of a hold where it was. The hold is the
+ * element's on a link in it too, whose own menu holds the same page.
  */
 function useMenuOnRelease() {
   const el = useRef<Element | null>(null)
@@ -86,25 +87,26 @@ function useMenuOnRelease() {
       sending.current = false
     },
   })
+  // Not in a sheet or a popover of the element's own, which React bubbles here.
+  const isInside = (e: React.SyntheticEvent) => e.currentTarget.contains(e.target as Node)
+  /** Nor on the checkbox, whose hold opens a menu of its own. */
+  const isHeld = (e: React.SyntheticEvent) =>
+    isInside(e) && !(e.target as Element).closest('.task-marker')
   return {
     onTouchStart: (e: React.TouchEvent) => {
       el.current = e.currentTarget
-      const target = e.target as Element
-      // Not a touch in a sheet of the element's own, nor the hold of the checkbox, which has a menu.
-      if (e.currentTarget.contains(target) && !target.closest('.task-marker')) {
-        press.handleTouchStart(e)
-      }
+      if (isHeld(e)) press.handleTouchStart(e)
     },
     onTouchMove: press.handleTouchMove,
     onTouchEnd: press.handleTouchEnd,
     onTouchCancel: press.handleTouchCancel,
-    onContextMenu: (e: React.MouseEvent) => {
+    onContextMenuCapture: (e: React.MouseEvent) => {
       el.current = e.currentTarget
-      if (!sending.current && e.currentTarget.contains(e.target as Node)) press.handleContextMenu(e)
+      if (!sending.current && isHeld(e)) press.handleContextMenu(e)
     },
     // Radix counts a hold of its own from here.
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType === 'touch') e.preventDefault()
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      if (e.pointerType === 'touch' && isInside(e)) e.preventDefault()
     },
   }
 }

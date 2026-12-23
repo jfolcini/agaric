@@ -53,7 +53,8 @@ function useScrollFrames(active: boolean, scroll: (pointer: Point) => void): voi
     pointer.current = null
 
     const handlePointerMove = (e: PointerEvent) => {
-      pointer.current = { x: e.clientX, y: e.clientY }
+      // Not a second finger.
+      if (e.isPrimary) pointer.current = { x: e.clientX, y: e.clientY }
     }
 
     document.addEventListener('pointermove', handlePointerMove)

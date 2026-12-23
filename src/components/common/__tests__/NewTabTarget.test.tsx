@@ -410,6 +410,48 @@ describe('NewTabTarget', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })
 
+      it('opens the row’s for a hold on a link in it, and not the link’s', () => {
+        window.innerWidth = 1280
+        render(
+          <NewTabTarget
+            pageId="TARGET"
+            title="Target page"
+            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          >
+            <div>
+              <NewTabTarget pageId="LINK" title="Link">
+                <button type="button">Link</button>
+              </NewTabTarget>
+            </div>
+          </NewTabTarget>,
+        )
+        const link = screen.getByRole('button', { name: 'Link' })
+        fireEvent.pointerDown(link, { pointerType: 'touch' })
+        fireEvent.touchStart(link, at)
+        pass()
+        fireEvent.contextMenu(link)
+        act(() => void vi.advanceTimersByTime(1000))
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        fireEvent.touchEnd(link, { touches: [] })
+        expect(within(screen.getByRole('menu')).getByText('Tomorrow')).toBeInTheDocument()
+      })
+
+      it('leaves a press outside the row, in a popover it opened, to that', () => {
+        window.innerWidth = 500
+        render(
+          <NewTabTarget
+            pageId="TARGET"
+            title="Target page"
+            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          >
+            <div>{createPortal(<input aria-label="Date" />, document.body)}</div>
+          </NewTabTarget>,
+        )
+        const field = screen.getByRole('textbox', { name: 'Date' })
+        // Prevented, a tap would not focus it.
+        expect(fireEvent.pointerDown(field, { pointerType: 'touch' })).toBe(true)
+      })
+
       it('leaves the hold of a checkbox in it to that', () => {
         window.innerWidth = 500
         render(
@@ -419,13 +461,19 @@ describe('NewTabTarget', () => {
             items={[{ label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>
-              <button type="button" className="task-marker" aria-label="Task" />
+              <button
+                type="button"
+                className="task-marker"
+                aria-label="Task"
+                onContextMenu={(e) => e.preventDefault()}
+              />
             </div>
           </NewTabTarget>,
         )
         const checkbox = screen.getByRole('button', { name: 'Task' })
         fireEvent.touchStart(checkbox, at)
         pass()
+        fireEvent.contextMenu(checkbox)
         fireEvent.touchEnd(checkbox, { touches: [] })
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })

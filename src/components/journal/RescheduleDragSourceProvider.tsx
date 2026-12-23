@@ -13,6 +13,7 @@ import {
   DndContext,
   DragOverlay,
   type DragStartEvent,
+  type Modifier,
   useSensors,
 } from '@dnd-kit/core'
 import { getEventCoordinates } from '@dnd-kit/utilities'
@@ -37,6 +38,9 @@ interface Lifted {
   left: number
   top: number
 }
+
+/** Between the card and the window's right edge, in px. */
+const EDGE_GAP = 8
 
 /** The button is still down after Escape: letting it go over the row would count as a click on it. */
 function skipReleaseClick() {
@@ -67,6 +71,12 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
     onDragOver: () => undefined,
     onDragEnd: () => undefined,
     onDragCancel: () => t('dnd.cancelled', { block: nameOf(lifted?.placed) }),
+  }
+
+  const insideWindow: Modifier = ({ transform, overlayNodeRect, windowRect }) => {
+    if (!lifted || !overlayNodeRect || !windowRect) return transform
+    const farthest = windowRect.width - EDGE_GAP - overlayNodeRect.width - lifted.left
+    return { ...transform, x: Math.min(transform.x, farthest) }
   }
 
   return (
@@ -100,6 +110,7 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
         {/* No drop animation: it would fly back to the row while the task leaves it. */}
         <DragOverlay
           dropAnimation={null}
+          modifiers={[insideWindow]}
           className="pointer-events-none"
           // At the pointer, not at the start of the row, which is far wider than the card.
           style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
