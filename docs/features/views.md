@@ -279,6 +279,9 @@ The view that opens when you navigate to a single page.
 Not a sidebar entry — reached by clicking a page chip, the title in a list, a deep link, or by creating a new page.
 
 - **Editable title** in the page header — rich rendering of inline `[[links]]` survives.
+  The title and what is under it scroll away with the text.
+  Until you are back at them the top bar has the page's icon and name (the last part of a path; the whole of it on hover), its bookmark and its ⋮, which then also has *Blocks* and *Page*; a click on the name goes back to the top.
+  A canvas scrolls inside its own frame, so its title stays unless the window is too low for both.
 - **Icon**: one emoji before the title, set with the page menu's *Set icon…* and changed by a click on it or with *Change icon…*; *Remove icon* takes it away.
   It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages and the page headings of grouped results.
   It is not part of the name, so sorting, search and links do not see it, and like a bookmark it syncs to your other devices.

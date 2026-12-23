@@ -16,9 +16,8 @@
  *    via context when the outlet element resolves.
  *  - ViewHeaderOutletSlot renders the host div that becomes the portal
  *    target. It sits between App.tsx's fixed <header> and the <ScrollArea>;
- *    on a touch phone a second slot inside the scroller takes over, so the
- *    header scrolls away with the content. A narrow mouse window
- *    keeps the outer slot.
+ *    on a touch phone, and for an open page everywhere, a second slot inside
+ *    the scroller takes over, so the header scrolls away with the content.
  *  - useViewHeaderOutlet returns the outlet DOM element (or null). When the
  *    hook is used outside a provider, it returns `undefined` so consumers can
  *    fall back to inline rendering (useful for tests and isolated renders).
@@ -36,6 +35,7 @@ import { createPortal } from 'react-dom'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
+import { useNavigationStore } from '@/stores/navigation'
 
 interface ViewHeaderOutletContextValue {
   readonly outlet: HTMLElement | null
@@ -73,16 +73,33 @@ export function ViewHeaderOutletProvider({
   )
 }
 
+/** A touch phone, whose top bar and view headers differ from everywhere else. */
+export function useOnPhone(): boolean {
+  const isTouch = useIsTouch()
+  return usePhoneLayout() && isTouch
+}
+
 interface ViewHeaderOutletSlotProps {
-  /** Extra classes merged onto the outlet host element. */
-  readonly className?: string
   /**
-   * This slot sits inside the scroll container and serves on a touch phone;
-   * the default slot serves everywhere else. Each renders nothing where the
-   * other serves.
+   * This slot sits inside the scroll container and serves an open page, and every view on a
+   * touch phone; the default slot serves everything else. Each renders nothing where the other
+   * serves.
    */
   readonly insideScroller?: boolean
 }
+
+/** The hairline is the header's own (each is a centred column), so it runs the column's width. */
+const COLUMN_HEADER =
+  'pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2'
+
+/**
+ * The negative margins cancel the viewport's padding so the header spans the pane as it does
+ * outside. A header holding the view's search field (`data-sticky-search`) keeps it at the top;
+ * sticky offsets count from inside that padding, hence the negative `top`. That one row is 44 px
+ * high with 36 px controls, so it needs little padding of its own.
+ */
+const PHONE_HEADER =
+  '-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 bg-background px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5'
 
 /**
  * The outlet host element. Renders a div whose ref registers itself with the
@@ -94,12 +111,11 @@ interface ViewHeaderOutletSlotProps {
  * picture (`DayPicture`), which hangs from its top.
  */
 export function ViewHeaderOutletSlot({
-  className,
   insideScroller = false,
 }: ViewHeaderOutletSlotProps): React.ReactElement | null {
   const ctx = useContext(ViewHeaderOutletContext)
-  const isTouch = useIsTouch()
-  const phoneLayout = usePhoneLayout()
+  const onPhone = useOnPhone()
+  const onPage = useNavigationStore((s) => s.currentView === 'page-editor')
   // If the slot is used outside a provider we silently render an empty host —
   // the consumer warnings will surface the real problem (a <ViewHeader> with
   // no outlet).
@@ -113,7 +129,7 @@ export function ViewHeaderOutletSlot({
     },
     [setOutlet],
   )
-  if (insideScroller !== (isTouch && phoneLayout)) return null
+  if (insideScroller !== (onPhone || onPage)) return null
   return (
     <div
       ref={refCallback}
@@ -121,8 +137,12 @@ export function ViewHeaderOutletSlot({
       data-testid="view-header-outlet"
       className={cn(
         'shrink-0 empty:hidden',
-        insideScroller ? 'bg-background' : 'relative',
-        className,
+        onPhone ? PHONE_HEADER : COLUMN_HEADER,
+        // Spans the pane, over the viewport's padding, with the pane's gap under it.
+        !onPhone &&
+          (insideScroller
+            ? '-mx-(--pane-gutter) -mt-(--pane-gutter) mb-(--pane-gutter)'
+            : 'relative'),
       )}
     />
   )
@@ -141,8 +161,8 @@ export function useViewHeaderOutlet(): HTMLElement | null | undefined {
 }
 
 /**
- * Room in App's top bar, from the menu button to the bar's own controls, for a
- * phone view that names itself there (`HeaderBar`), or after the journal's own for
+ * Room in App's top bar, from the menu button or Forward to the bar's own controls, for
+ * an open page's or a Settings section's part (`HeaderBar`), or after the journal's own for
  * its day's. While it holds something the bar hides the view's label, and while that
  * is a Back (`data-bar-back`) the menu button too.
  */
@@ -157,7 +177,7 @@ export function HeaderBarSlot({ className }: { readonly className?: string }): R
   )
 }
 
-/** Puts `children` in the top bar; inline without a provider. The caller keeps it to phones. */
+/** Puts `children` in the top bar; inline without a provider. */
 export function HeaderBar({ children }: { readonly children: React.ReactNode }): React.ReactNode {
   const ctx = useContext(ViewHeaderOutletContext)
   if (ctx === undefined) return children
