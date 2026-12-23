@@ -292,8 +292,8 @@ async fn undo_of_a_create_takes_what_this_device_put_under_the_block_7586() {
     for dev in [&a, &b] {
         assert_eq!(
             dev.children(&page).await,
-            ids(&[&dragged_by_b, &theirs]),
-            "{}: what B put there is left",
+            ids(&[&theirs, &dragged_by_b]),
+            "{}: what B put there is left, in reading order",
             dev.id
         );
         assert_eq!(

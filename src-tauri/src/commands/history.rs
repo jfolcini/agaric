@@ -1196,7 +1196,7 @@ async fn is_a_create_or_its_redo(tx: &mut CommandTx, op: &OpRef) -> Result<bool,
 
 /// Before an undo takes back the create of `block_id`: the blocks under it
 /// that this device did not put there move out to its place among its
-/// siblings, in their order, so the delete's cascade takes only what this
+/// siblings, in reading order, so the delete's cascade takes only what this
 /// device made (`merge_blocks_inner` moves a merged block's children out the
 /// same way). A block is this device's when its newest local create or move
 /// names the parent it has now, a reorder under that parent included; what
@@ -1221,7 +1221,8 @@ async fn move_out_what_other_devices_placed(
     };
     let housekeeping = Actor::Housekeeping.origin_tag();
     // The walk starts at the block itself, which is this device's, and goes
-    // down only through this device's blocks.
+    // down only through this device's blocks. Its ORDER BY makes it
+    // depth-first, so the rows come out in reading order.
     let placed_by_others = sqlx::query_scalar!(
         r#"WITH RECURSIVE below(id, ours, depth, position) AS (
                SELECT CAST(?1 AS TEXT), 1, 0, 0
@@ -1237,8 +1238,9 @@ async fn move_out_what_other_devices_placed(
                       below.depth + 1, b.position
                  FROM blocks b JOIN below ON b.parent_id = below.id
                 WHERE below.ours AND b.deleted_at IS NULL AND below.depth < 100
+                ORDER BY 3 DESC, 4, 1
            )
-           SELECT id AS "id!: String" FROM below WHERE NOT ours ORDER BY depth, position, id"#,
+           SELECT id AS "id!: String" FROM below WHERE NOT ours"#,
         block_id,
         housekeeping,
     )
