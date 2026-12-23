@@ -1,4 +1,4 @@
-# Session 5183 — a shortcut that starts the app waits for the welcome
+# Session 5195 — a shortcut that starts the app waits for the welcome
 
 Follow-up to #7665, by the maintainer's decision: a shortcut behind the Android icon that *starts* the app before the welcome is answered waits until the welcome is closed, then does what it was asked. A shortcut into the running app still closes the welcome for that start.
 
