@@ -2,7 +2,7 @@
 
 Part of #7646, the first of three PRs on `release.yml`. `publish-release` now runs in the `release-publish` environment: the maintainer installs the draft on a device or two and approves. #3076 had removed that wait because a draft made the updater's address return 404; `releases/latest` ignores drafts, so it no longer does.
 
-After the approval, right before publishing, the job runs `gh attestation verify` on every asset, naming the workflow and the tag. The files that are never attested are a list, so an unknown file fails. Published releases are immutable since 2026-12-22: every job that uploads to the release is in `publish-release`'s `needs`, and no other workflow writes to one.
+After the approval, right before publishing, the job runs `gh attestation verify` on every asset, naming the workflow, the tag and the commit (a moved tag lets a newer run replace the files of a draft that waits). The files that are never attested are a list, so an unknown file fails. Published releases are immutable since 2026-12-22: every job that uploads to the release is in `publish-release`'s `needs`, and no other workflow writes to one.
 
 Also here:
 
@@ -12,7 +12,7 @@ Also here:
 
 Each script was cut out of the workflow with a YAML parser and run:
 
-- **Draft check, on the published 1.0.12:** all 26 attested assets verify, the 19 others are skipped. Red on an unknown file, a changed file, a draft with no attested file, and the wrong tag.
+- **Draft check, on the published 1.0.12:** all 26 attested assets verify, the 19 others are skipped. Red on an unknown file, a changed file, a draft with no attested file, the wrong tag, and the wrong commit.
 - **Smoke:** the 1.0.12 AppImage passes on the first attempt. A stub that logs the first lines and then hangs passes the old script and fails the new one.
 - **Recipe:** substituted by the step's own code and run as printed, it passes.
 
