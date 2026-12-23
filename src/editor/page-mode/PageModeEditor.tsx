@@ -88,6 +88,7 @@ import {
 } from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
+import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
@@ -149,6 +150,7 @@ import { useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useLast } from '@/hooks/useLast'
 import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
@@ -575,6 +577,7 @@ function PageModeDocument({
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
   const [drawerKey, setDrawerKey] = useState<string>()
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
+  const lastHistoryBlockId = useLast(historyBlockId)
   // The blocks *Move to page…* asks a page for, while its window is open.
   const [movingIds, setMovingIds] = useState<string[] | null>(null)
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
@@ -1437,19 +1440,17 @@ function PageModeDocument({
           />
         </Suspense>
       )}
-      {historyBlockId !== null && (
-        <Suspense fallback={null}>
-          <BlockHistorySheet
-            blockId={historyBlockId}
-            open
-            onOpenChange={(open) => {
-              if (open) return
-              setHistoryBlockId(null)
-              actions.current.propertiesEdited()
-            }}
-          />
-        </Suspense>
-      )}
+      <LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
+        <BlockHistorySheet
+          blockId={lastHistoryBlockId}
+          open={historyBlockId !== null}
+          onOpenChange={(open) => {
+            if (open) return
+            setHistoryBlockId(null)
+            actions.current.propertiesEdited()
+          }}
+        />
+      </LazyOverlay>
       {slash.dialogs}
     </>
   )

@@ -31,10 +31,10 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import type React from 'react'
-import { type ComponentProps, lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
-import type { MoveToPageDialog } from '@/components/block-tree/MoveToPageDialog'
+import type { MoveToPageRequest } from '@/components/block-tree/MoveToPageDialog'
 import type { UseBlockDatePickerReturn } from '@/components/block-tree/use-block-date-picker'
 import {
   isSlashCommandOffered,
@@ -159,7 +159,7 @@ export interface PageSlashCommandsOptions {
   /** Ask which page a block goes to. */
   openMoveToPage: (id: string) => void
   /** What *Move to page…* asks with while it is open. */
-  moveToPage: ComponentProps<typeof MoveToPageDialog> | null
+  moveToPage: MoveToPageRequest | null
 }
 
 export interface PageSlashCommands {
