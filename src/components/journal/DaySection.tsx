@@ -206,9 +206,7 @@ function DaySectionInner({
   const isClickable = mode !== 'daily'
 
   // Part A — page-delete flow (confirm dialog → IPC → success
-  // toast with Undo). The journal uses higher-stakes copy
-  // ("Delete the note for {{date}}?") because a daily note is a
-  // distinguished entry, not just another page.
+  // toast with Undo).
   const {
     requestDelete,
     deletingId,
@@ -219,19 +217,13 @@ function DaySectionInner({
 
   const handleRequestDayDelete = useCallback(
     (pageId: string) => {
-      // `dateStr` is the canonical journal page title/cache identity. Keep
-      // the friendly `displayDate` confined to dialog interpolation so a cold
+      // `dateStr` is the canonical journal page title/cache identity, so a cold
       // resolve cache cannot persist presentation copy as the page title.
       requestDelete(pageId, entry.dateStr, {
-        confirmCopy: {
-          titleKey: 'journal.deleteDayTitle',
-          descriptionKey: 'journal.deleteDayDescription',
-          values: { date: entry.displayDate },
-        },
         onDeleted: () => onPageDeleted?.(entry.dateStr),
       })
     },
-    [entry.dateStr, entry.displayDate, onPageDeleted, requestDelete],
+    [entry.dateStr, onPageDeleted, requestDelete],
   )
 
   // Lazy-mount the BlockTree only when (a) the caller opted in via

@@ -326,12 +326,6 @@ describe('interpolation', () => {
     expect(result).toBe('Links from My Page')
   })
 
-  it('interpolates {{name}} in pageBrowser.deleteDescription', () => {
-    const result = i18n.t('pageBrowser.deleteDescription', { name: 'Test Page' })
-    expect(result).toContain('Test Page')
-    expect(result).not.toContain('{{')
-  })
-
   it('interpolates {{error}} in pageBrowser.createFailed', () => {
     const result = i18n.t('pageBrowser.createFailed', { error: 'duplicate name' })
     expect(result).toBe('Failed to create page: duplicate name')

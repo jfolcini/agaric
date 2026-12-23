@@ -10,12 +10,15 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 
 interface TrashPurgeDialogProps {
   blockId: string | null
+  /** What the item is called: its page title, or its text in plain words. */
+  name: string
   onOpenChange: (open: boolean) => void
   onConfirm: (blockId: string) => void
 }
 
 export function TrashPurgeDialog({
   blockId,
+  name,
   onOpenChange,
   onConfirm,
 }: TrashPurgeDialogProps): React.ReactElement {
@@ -25,8 +28,8 @@ export function TrashPurgeDialog({
       onOpenChange={onOpenChange}
       titleKey="trash.permanentlyDeleteTitle"
       descriptionKey="trash.permanentlyDeleteDescription"
-      cancelKey="trash.noButton"
-      confirmKey="trash.yesDeleteButton"
+      confirmKey="trash.deleteForGood"
+      values={{ name }}
       variant="destructive"
       onConfirm={() => {
         if (blockId) onConfirm(blockId)

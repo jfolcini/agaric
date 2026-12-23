@@ -125,7 +125,7 @@ test.describe('Tags view follows the active space (#5257) @pages @spaces', () =>
     const row = tagRow(page, 'idea')
     await row.hover()
     await row.getByRole('button', { name: 'Delete tag' }).click()
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete tag', exact: true }).click()
     await expect(page.getByTestId('tag-item-idea')).toHaveCount(0)
 
     await expect

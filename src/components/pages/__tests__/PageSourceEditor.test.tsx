@@ -776,11 +776,11 @@ describe('PageSourceEditor emptying the page', () => {
     expect(onClose).not.toHaveBeenCalled()
 
     await user.click(saveButton())
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: t('pageSource.deleteAll'),
-      }),
-    )
+    const deleteAll = within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: t('pageSource.deleteAll'),
+    })
+    expect(deleteAll).not.toHaveClass('bg-destructive')
+    await user.click(deleteAll)
 
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce()

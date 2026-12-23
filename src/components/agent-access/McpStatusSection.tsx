@@ -1,6 +1,6 @@
 /**
  * McpStatusSection — the MCP socket's switch, and while it is on, its path
- * and connections with a confirmed Disconnect all.
+ * and connections with Disconnect all, which asks nothing: agents reconnect at once.
  *
  * Everything below the switch renders only while it is on: a socket path
  * and a connection count describe a server that is not running when it is
@@ -16,10 +16,8 @@
 
 import { Copy } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -42,7 +40,6 @@ export function McpStatusSection({
   onDisconnect,
 }: McpStatusSectionProps): React.ReactElement {
   const { t } = useTranslation()
-  const [confirmOpen, setConfirmOpen] = useState<boolean>(false)
 
   const enabled = status?.enabled ?? false
   const socketPath = status?.socket_path ?? ''
@@ -113,7 +110,7 @@ export function McpStatusSection({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setConfirmOpen(true)}
+                onClick={onDisconnect}
                 aria-label={t('agentAccess.killSwitchButton')}
               >
                 {t('agentAccess.killSwitchButton')}
@@ -122,21 +119,6 @@ export function McpStatusSection({
           </div>
         </>
       )}
-
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={(open) => {
-          if (!open) setConfirmOpen(false)
-        }}
-        titleKey="agentAccess.confirmDisconnectTitle"
-        descriptionKey="agentAccess.confirmDisconnectDescription"
-        confirmKey="agentAccess.confirmDisconnectAction"
-        variant="destructive"
-        onConfirm={() => {
-          setConfirmOpen(false)
-          onDisconnect()
-        }}
-      />
     </>
   )
 }

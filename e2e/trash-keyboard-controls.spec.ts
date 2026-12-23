@@ -26,8 +26,8 @@ test.describe('Space presses the focused control in the Trash view @pages', () =
   })
 
   for (const [button, title] of [
-    ['Restore all', 'Restore all items?'],
-    ['Empty trash', 'Empty trash?'],
+    ['Restore all', 'Restore everything in the Trash?'],
+    ['Empty Trash', 'Empty the Trash?'],
   ] as const) {
     test(`Space on ${button} opens its confirm and selects no row`, async ({ page }) => {
       await page.getByRole('button', { name: button, exact: true }).focus()
@@ -99,8 +99,8 @@ test.describe('Trash batch chords @pages', () => {
   test('Shift+Delete asks, then purges the selected rows for good', async ({ page }) => {
     await page.keyboard.press('Shift+Delete')
     const dialog = activeAlertDialog(page)
-    await expect(dialog.getByText('Permanently delete 2 items?')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await expect(dialog.getByText('Delete 2 items for good?')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click()
     await expect(page.getByTestId('trash-item')).toHaveCount(0)
 
     await openPage(page, 'Projects')

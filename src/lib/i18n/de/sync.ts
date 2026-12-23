@@ -6,11 +6,9 @@
 
 export const sync: Record<string, string> = {
   'device.thisDevice': 'Dieses Gerät',
-  'device.unpairConfirmTitle': 'Gerät entkoppeln?',
+  'device.unpairConfirmTitle': '„{{deviceName}}“ entkoppeln?',
   'device.unpairConfirmDescription':
-    'Dadurch wird die Kopplung entfernt. Deine Notizen und der Synchronisierungsverlauf bleiben auf diesem Gerät. Du kannst später erneut koppeln, um die Synchronisierung fortzusetzen.',
-  'device.unpairConfirmAction': 'Ja, entkoppeln',
-  'device.pairedDevice': 'das gekoppelte Gerät',
+    'Es wird nicht mehr synchronisiert. Deine Notizen bleiben auf beiden Geräten.',
   'pairing.cancelFailed': 'Die Kopplung konnte nicht abgebrochen werden',
   'pairing.mutationTimedOut': 'das Gerät reagiert nicht mehr',
   'pairing.startFailed': 'Die Kopplung konnte nicht gestartet werden: {{message}}',
@@ -65,10 +63,9 @@ export const sync: Record<string, string> = {
   'pairing.cancelButton': 'Abbrechen',
   'pairing.pairButton': 'Koppeln',
   'pairing.pairedDevicesTitle': 'Gekoppelte Geräte',
-  'pairing.confirmCloseTitle': 'Kopplung abbrechen?',
-  'pairing.confirmCloseDescription':
-    'Die Kopplung läuft. Wenn du diesen Dialog schließt, wird der Handshake abgebrochen und das andere Gerät muss von vorn beginnen.',
-  'pairing.confirmCloseAction': 'Kopplung abbrechen',
+  'pairing.confirmCloseTitle': 'Kopplung beenden?',
+  'pairing.confirmCloseDescription': 'Für einen neuen Versuch brauchst du einen neuen Code.',
+  'pairing.confirmCloseAction': 'Beenden',
   'pairing.confirmCloseKeep': 'Weiter koppeln',
   'pairing.srCountdownMinutes_one': 'Sitzung läuft in {{count}} Minute ab',
   'pairing.srCountdownMinutes_other': 'Sitzung läuft in {{count}} Minuten ab',

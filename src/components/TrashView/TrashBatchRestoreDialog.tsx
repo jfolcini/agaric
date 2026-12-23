@@ -27,8 +27,7 @@ export function TrashBatchRestoreDialog({
       open={open}
       onOpenChange={onOpenChange}
       titleKey="trash.batchRestoreConfirmTitle"
-      descriptionKey="trash.batchRestoreConfirmDescription"
-      cancelKey="trash.noButton"
+      descriptionKey="trash.restoreDescription"
       confirmKey="trash.restoreButton"
       values={{ count: selectedCount }}
       onConfirm={onConfirm}

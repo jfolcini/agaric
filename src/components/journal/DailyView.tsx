@@ -5,6 +5,7 @@
 import type React from 'react'
 import { useState } from 'react'
 
+import { DayPicture } from '@/components/journal/DayPicture'
 import { DaySection } from '@/components/journal/DaySection'
 import type { DayEntry } from '@/lib/date-utils'
 import type { JournalTemplatePreviewBlock } from '@/lib/template-utils'
@@ -12,6 +13,8 @@ import { cn } from '@/lib/utils'
 
 interface DailyViewProps {
   entry: DayEntry
+  /** The tasks stand in a column beside the notes. */
+  tasksBeside?: boolean | undefined
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
   onAddBlock: (dateStr: string) => Promise<boolean>
   onPageDeleted?: ((dateStr: string) => void) | undefined
@@ -21,6 +24,7 @@ interface DailyViewProps {
 
 export function DailyView({
   entry,
+  tasksBeside = false,
   onNavigateToPage,
   onAddBlock,
   onPageDeleted,
@@ -35,7 +39,7 @@ export function DailyView({
   return (
     <div
       key={entry.dateStr}
-      className={cn('space-y-4', mountDay === null && 'animate-in fade-in-0 duration-normal')}
+      className={cn('relative', mountDay === null && 'animate-in fade-in-0 duration-normal')}
     >
       <DaySection
         entry={entry}
@@ -46,6 +50,11 @@ export function DailyView({
         onAddBlock={onAddBlock}
         onPageDeleted={onPageDeleted}
         templatePreview={templatePreview}
+      />
+      <DayPicture
+        date={entry.dateStr}
+        previewsTemplate={entry.pageId == null && templatePreview != null}
+        tasksBeside={tasksBeside}
       />
     </div>
   )

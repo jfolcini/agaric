@@ -250,10 +250,6 @@ export const settings: Record<string, string> = {
   'agentAccess.killSwitchButton': 'Desconectar todas',
   'agentAccess.disconnectSuccess': 'Se han desconectado todas las sesiones activas',
   'agentAccess.disconnectFailed': 'No se han podido desconectar las sesiones',
-  'agentAccess.confirmDisconnectTitle': '¿Desconectar todas las sesiones?',
-  'agentAccess.confirmDisconnectDescription':
-    'Se desconectarán todos los agentes conectados ahora mismo. Pueden volver a conectarse justo después.',
-  'agentAccess.confirmDisconnectAction': 'Desconectar todas',
   'agentAccess.undoAgentOp.ariaLabel': 'Deshacer esta acción del agente',
   'agentAccess.undoAgentOp.tooltip': 'Deshacer esta acción del agente',
   'agentAccess.undoAgentOp.buttonText': 'Deshacer',
@@ -267,11 +263,8 @@ export const settings: Record<string, string> = {
     'Revertir esta sesión del agente ({{count}} acción)',
   'agentAccess.revertSession.buttonAriaLabel_other':
     'Revertir esta sesión del agente ({{count}} acciones)',
-  'agentAccess.revertSession.confirmTitle': '¿Revertir la sesión?',
-  'agentAccess.revertSession.confirmDescription_one':
-    'Se deshará {{count}} acción del agente en esta sesión. ¿Continuar?',
-  'agentAccess.revertSession.confirmDescription_other':
-    'Se desharán {{count}} acciones del agente en esta sesión. ¿Continuar?',
+  'agentAccess.revertSession.confirmTitle_one': '¿Revertir {{count}} acción de esta sesión?',
+  'agentAccess.revertSession.confirmTitle_other': '¿Revertir {{count}} acciones de esta sesión?',
   'agentAccess.revertSession.confirmAction': 'Revertir sesión',
   'agentAccess.revertSession.success_one': 'Sesión revertida ({{count}} acción)',
   'agentAccess.revertSession.success_other': 'Sesión revertida ({{count}} acciones)',

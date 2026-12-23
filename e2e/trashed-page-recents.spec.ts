@@ -27,7 +27,9 @@ test.describe('a trashed page in the recents (#5243) @pages', () => {
       .locator('[data-page-item]:has-text("Getting Started")')
       .getByRole('button', { name: 'Delete page' })
       .click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(grid.getByText('Getting Started', { exact: true })).toHaveCount(0)
 
     const recents = page.getByTestId('quick-access-bar')

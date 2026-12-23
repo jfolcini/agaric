@@ -5,36 +5,40 @@
  */
 
 import type React from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import type { PeerRef } from '@/lib/bindings'
+import { peerDisplayNameOrId } from '@/lib/peer-display-name'
 
 interface UnpairConfirmDialogProps {
-  open: boolean
+  /** The peer asked about; the dialog is open while there is one. */
+  peerId: string | null
+  peers: readonly PeerRef[]
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
-  deviceName?: string | null
   className?: string
 }
 
 export function UnpairConfirmDialog({
-  open,
+  peerId,
+  peers,
   onOpenChange,
   onConfirm,
-  deviceName,
   className,
 }: UnpairConfirmDialogProps): React.ReactElement {
-  const { t } = useTranslation()
   return (
     <ConfirmDialog
-      open={open}
+      open={!!peerId}
       onOpenChange={onOpenChange}
       titleKey="device.unpairConfirmTitle"
       descriptionKey="device.unpairConfirmDescription"
-      cancelKey="action.cancel"
-      confirmKey="device.unpairConfirmAction"
-      values={{ deviceName: deviceName ?? t('device.pairedDevice') }}
-      variant="destructive"
+      confirmKey="device.unpairButton"
+      values={{
+        deviceName: peerDisplayNameOrId(
+          peers.find((p) => p.peer_id === peerId),
+          peerId ?? '',
+        ),
+      }}
       onConfirm={onConfirm}
       className={className}
     />

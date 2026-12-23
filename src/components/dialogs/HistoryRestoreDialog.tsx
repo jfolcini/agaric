@@ -76,12 +76,10 @@ export function HistoryRestoreDialog({
       onOpenChange={onOpenChange}
       titleKey="history.restoreToTitle"
       descriptionKey="history.restoreToDescription"
-      cancelKey="history.cancelButton"
       confirmKey="history.restoreButton"
       values={{
         timestamp: restoreTarget ? formatTimestamp(restoreTarget.created_at, 'full') : '',
       }}
-      variant="destructive"
       onConfirm={handleAction}
       loading={restoring}
     />

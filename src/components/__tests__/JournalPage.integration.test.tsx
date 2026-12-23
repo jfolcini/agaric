@@ -349,7 +349,7 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
       await user.click(await screen.findByRole('menuitem', { name: t('journal.dayMoveToTrash') }))
     }
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: t('pageHeader.deletePage') }))
+    await user.click(within(dialog).getByRole('button', { name: t('action.moveToTrash') }))
     // The mock sends no change feed: once the delete commits, send the `names`
     // event a delete's feed carries, which drops the journal's page map.
     await waitFor(async () => {

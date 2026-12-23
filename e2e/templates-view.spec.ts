@@ -139,8 +139,8 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
 
   await remove.click()
   const dialog = activeAlertDialog(page)
-  await expect(dialog).toContainText(`Remove template status from "${name}"?`)
-  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(dialog).toContainText(`Stop using “${name}” as a template?`)
+  await dialog.getByRole('button', { name: 'Stop using', exact: true }).click()
   await expect(page.getByText(`Removed template status from ${name}`)).toBeVisible()
   await expect(templateRow(page, name)).toHaveCount(0)
 

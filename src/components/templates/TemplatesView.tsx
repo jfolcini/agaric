@@ -400,6 +400,7 @@ export function TemplatesView(): React.ReactElement {
         }}
         titleKey="templates.removeConfirmTitle"
         descriptionKey="templates.removeConfirmDesc"
+        confirmKey="templates.removeConfirmAction"
         values={{ name: pendingRemoval?.name ?? '' }}
         onConfirm={() => {
           if (pendingRemoval) {

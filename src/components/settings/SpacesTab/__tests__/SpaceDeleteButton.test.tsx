@@ -215,7 +215,7 @@ describe('SpaceDeleteButton', () => {
       await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' })),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: t('action.delete') }))
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith(
@@ -342,7 +342,7 @@ describe('SpaceDeleteButton', () => {
     )
 
     await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
-    await user.click(await screen.findByRole('button', { name: t('action.delete') }))
+    await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => {
       expect(onRefresh).toHaveBeenCalledTimes(1)
@@ -376,9 +376,9 @@ describe('SpaceDeleteButton', () => {
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    const confirm = screen.getByRole('button', { name: t('action.delete') })
+    const confirm = screen.getByRole('button', { name: t('space.deleteSpaceLabel') })
     expect(confirm).toHaveClass('bg-destructive')
-    expect(screen.getByRole('button', { name: t('space.cancelLabel') })).toHaveFocus()
+    expect(screen.getByRole('button', { name: t('dialog.cancel') })).toHaveFocus()
 
     await user.click(confirm)
     await waitFor(() => {
@@ -404,7 +404,7 @@ describe('SpaceDeleteButton', () => {
     await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
-    await user.click(screen.getByRole('button', { name: t('space.cancelLabel') }))
+    await user.click(screen.getByRole('button', { name: t('dialog.cancel') }))
 
     await waitFor(() => {
       expect(
@@ -432,7 +432,7 @@ describe('SpaceDeleteButton', () => {
 
     await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
-    await user.click(screen.getByRole('button', { name: t('action.delete') }))
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.deleteFailed'))
@@ -473,7 +473,7 @@ describe('SpaceDeleteButton', () => {
     await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Personal' }))
 
-    const confirm = screen.getByRole('button', { name: t('action.delete') })
+    const confirm = screen.getByRole('button', { name: t('space.deleteSpaceLabel') })
     await user.click(confirm)
     // Second click while the first IPC is still in flight — must be a no-op.
     await user.click(confirm)

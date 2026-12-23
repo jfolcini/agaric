@@ -857,8 +857,8 @@ test.describe('CRUD + grooming @pages', () => {
     // Confirm dialog appears.
     const dialog = activeAlertDialog(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Delete page?')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog.getByText(/^Move “.+” to the Trash\?$/)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Move to Trash', exact: true }).click()
 
     // The row is gone (the core delete behaviour) and the remaining list is
     // exactly the other five pages.

@@ -138,6 +138,7 @@ function PageBrowserSettledEmptyState({
   return (
     <EmptyState
       icon={FileText}
+      picture="pages"
       message={
         journalPagesHidden ? t('pageBrowser.noPagesOutsideJournal') : t('pageBrowser.noPages')
       }

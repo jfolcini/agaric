@@ -449,11 +449,10 @@ export function PropertyDefinitionsList(): React.ReactElement {
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
         }}
-        titleKey="propertiesView.deleteConfirm"
+        titleKey="property.deleteConfirm"
         descriptionKey="propertiesView.deleteDesc"
-        cancelKey="action.cancel"
-        confirmKey="action.delete"
-        variant="destructive"
+        confirmKey="property.delete"
+        values={{ name: formatPropertyName(deleteTarget ?? '') }}
         onConfirm={handleConfirmDelete}
       />
     </div>

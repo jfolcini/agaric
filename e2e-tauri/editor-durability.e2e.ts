@@ -477,7 +477,7 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
     const compact = $(CARD).$('button=Compact now')
     await compact.waitForClickable({ timeout: ACTION_TIMEOUT })
     await compact.click()
-    await confirmDialog('Compact')
+    await confirmDialog('Remove')
     await waitForToast(`Compacted ${eligible} operation`)
     // The log is empty, so the cursor must be too.
     expect(cursorAndFrontier()).toEqual({ cursor: 0, frontier: 0 })

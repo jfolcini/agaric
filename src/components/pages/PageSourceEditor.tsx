@@ -589,7 +589,6 @@ export function PageSourceEditor({
         titleKey="pageSource.deleteAllTitle"
         descriptionKey="pageSource.deleteAllBody"
         confirmKey="pageSource.deleteAll"
-        variant="destructive"
         onConfirm={() => {
           void submit(opened.base.source, false)
         }}

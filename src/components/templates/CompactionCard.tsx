@@ -121,7 +121,6 @@ export function CompactionCard(): React.ReactElement {
                 onOpenChange={setConfirmOpen}
                 titleKey="compaction.confirmTitle"
                 descriptionKey="compaction.confirmDescription"
-                cancelKey="compaction.cancel"
                 confirmKey="compaction.compactButton"
                 values={{ count: status.eligible_ops, days: status.retention_days }}
                 variant="destructive"

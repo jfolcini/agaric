@@ -77,7 +77,7 @@ test.describe('Enter and Space press the focused control in the History view @pa
     await expect(selectedRows(page)).toHaveCount(1)
 
     await page.keyboard.press('Enter')
-    await expect(activeAlertDialog(page).getByText('Revert 1 operation?')).toBeVisible()
+    await expect(activeAlertDialog(page).getByText('Revert 1 change?')).toBeVisible()
   })
 
   test('Space on a row’s Reset to this point opens its confirm and selects no row', async ({
@@ -86,7 +86,7 @@ test.describe('Enter and Space press the focused control in the History view @pa
     await openHistory(page, 3)
     await historyRow(page, 1).getByRole('button', { name: 'Reset to this point' }).focus()
     await page.keyboard.press('Space')
-    await expect(activeAlertDialog(page).getByText(/^Restore to .+\?$/)).toBeVisible()
+    await expect(activeAlertDialog(page).getByText(/^Go back to .+\?$/)).toBeVisible()
     await expect(selectedRows(page)).toHaveCount(0)
   })
 
@@ -106,6 +106,6 @@ test.describe('Enter and Space press the focused control in the History view @pa
     await historyRow(page, 1).click()
     await expect(historyRow(page, 1)).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(activeAlertDialog(page).getByText('Revert 1 operation?')).toBeVisible()
+    await expect(activeAlertDialog(page).getByText('Revert 1 change?')).toBeVisible()
   })
 })
