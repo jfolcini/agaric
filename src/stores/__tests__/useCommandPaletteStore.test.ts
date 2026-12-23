@@ -48,7 +48,7 @@ describe('useCommandPaletteStore — open / close', () => {
     expect(useCommandPaletteStore.getState().mode).toBe('search')
   })
 
-  it('close() clears the query, mode, and captured focus reference', () => {
+  it('keeps what it shows while it closes', () => {
     const input = document.createElement('input')
     document.body.append(input)
     input.focus()
@@ -57,9 +57,9 @@ describe('useCommandPaletteStore — open / close', () => {
     useCommandPaletteStore.getState().setMode('commands')
     useCommandPaletteStore.getState().close()
     expect(useCommandPaletteStore.getState().open).toBe(false)
-    expect(useCommandPaletteStore.getState().query).toBe('')
-    expect(useCommandPaletteStore.getState().mode).toBe('search')
-    expect(useCommandPaletteStore.getState().previousFocusedElement).toBeNull()
+    expect(useCommandPaletteStore.getState().mode).toBe('commands')
+    expect(useCommandPaletteStore.getState().queryByMode.search).toBe('something')
+    expect(useCommandPaletteStore.getState().previousFocusedElement).toBe(input)
     input.remove()
   })
 
@@ -131,11 +131,12 @@ describe('useCommandPaletteStore — per-mode persistent query (Phase 6)', () =>
     expect(useCommandPaletteStore.getState().queryByMode.commands).toBe('alpha')
   })
 
-  it('close() resets queryByMode to all-empty', () => {
+  it('opens with queryByMode all-empty, also while the last one is leaving', () => {
     useCommandPaletteStore.getState().setQuery('alpha')
     useCommandPaletteStore.getState().setMode('commands')
     useCommandPaletteStore.getState().setQuery('open')
     useCommandPaletteStore.getState().close()
+    useCommandPaletteStore.getState().open$()
     const state = useCommandPaletteStore.getState()
     expect(state.queryByMode.search).toBe('')
     expect(state.queryByMode.commands).toBe('')
