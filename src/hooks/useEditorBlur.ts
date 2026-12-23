@@ -72,6 +72,7 @@ export function useEditorBlur(params: {
     | 'unmount'
     | 'editor'
     | 'markCommitted'
+    | 'mountCount'
     | 'readAsTyped'
   >
   blockId: string
@@ -184,6 +185,7 @@ export function useEditorBlur(params: {
           if (alreadyWritten) {
             earlyPersistOutcome = prior.outcome
           } else {
+            const { mountCount } = rovingEditorRef.current
             const outcome = edit(blockId, content, { baseText: '' })
             earlyPersistOutcome = outcome
             const written = { doc: rovingEditorRef.current.editor?.state.doc, outcome }
@@ -198,9 +200,9 @@ export function useEditorBlur(params: {
               // The block now holds `content`: a commit sent from the older
               // baseline would be replayed on it, and the text written twice.
               // Still read as typed, so the leave folds what was typed. Not
-              // once the block was left or a newer commit moved the baseline.
+              // once the block was left or other text was mounted.
               const re = rovingEditorRef.current
-              if (ok === true && re.activeBlockId === blockId && re.storedMarkdown === '') {
+              if (ok === true && re.activeBlockId === blockId && re.mountCount === mountCount) {
                 re.markCommitted(content)
                 re.readAsTyped(loaded)
               }

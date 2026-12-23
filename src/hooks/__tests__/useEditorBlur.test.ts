@@ -131,6 +131,7 @@ function makeRovingEditor(
     getMarkdown: overrides.getMarkdown ?? vi.fn<() => string | null>(() => null),
     unmount: overrides.unmount ?? vi.fn<() => string | null>(() => null),
     editor: overrides.editor ?? null,
+    mountCount: 0,
     markCommitted: overrides.markCommitted ?? vi.fn<(markdown: string) => void>(),
     readAsTyped: overrides.readAsTyped ?? vi.fn<(untyped: string) => void>(),
   }
@@ -825,15 +826,27 @@ describe('useEditorBlur', () => {
         expect(roving.storedMarkdown).toBe('')
       })
 
-      it('leaves a baseline a newer commit moved meanwhile', async () => {
+      it('follows an idle save sent before it and answered meanwhile', async () => {
         const { roving, blur } = blurIntoPicker(() => Promise.resolve(true))
 
         blur()
-        roving.markCommitted('typed text and more')
+        roving.markCommitted('typed')
         await act(async () => {})
 
-        expect(roving.storedMarkdown).toBe('typed text and more')
-        expect(roving.originalMarkdown).toBe('typed text and more')
+        expect(roving.storedMarkdown).toBe('typed text')
+        expect(roving.originalMarkdown).toBe('')
+      })
+
+      it('leaves the baseline of text a command mounted meanwhile', async () => {
+        const { roving, blur } = blurIntoPicker(() => Promise.resolve(true))
+
+        blur()
+        roving.markCommitted('# typed text')
+        roving.mountCount += 1
+        await act(async () => {})
+
+        expect(roving.storedMarkdown).toBe('# typed text')
+        expect(roving.originalMarkdown).toBe('# typed text')
       })
 
       it('leaves the baseline of another block the editor moved to meanwhile', async () => {
