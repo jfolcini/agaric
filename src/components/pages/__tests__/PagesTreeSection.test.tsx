@@ -158,7 +158,7 @@ describe('PagesTreeSection', () => {
     // Leading whitespace survives as `?` rather than being trimmed away.
     expect(mockedListPagesWithMetadata).toHaveBeenCalledWith(
       expect.objectContaining({
-        filters: [{ type: 'PathGlob', pattern: '?Notes???2026?/*', exclude: false }],
+        filters: [{ type: 'PathGlob', pattern: '?Notes? ?2026?/*', exclude: false }],
       }),
       null,
       LIST_PAGES_WITH_METADATA_MAX,
