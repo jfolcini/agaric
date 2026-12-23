@@ -237,6 +237,6 @@ test.describe('Keyboard-only UI on a phone with no keyboard (#7040) @mobile @set
   test('Search names its filter syntax with no key to press', async ({ page }) => {
     await navigateMobile(page, 'Search')
     const hint = page.locator('#search-filter-hint')
-    await expect(hint).toHaveText('Filter with tag:#name or path:Journal/*, or use Add filter.')
+    await expect(hint).toHaveText('Filter with tag:#name or path:2026-01-*, or use Add filter.')
   })
 })

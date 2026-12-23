@@ -52,8 +52,7 @@ async function openFromPages(page: Page, title: string): Promise<void> {
 
 /**
  * Go back to Pages, once the view change has dispatched its IPC (the window title).
- * The backend settles first: it announces a new block only after its rebuild, and
- * an event that lands on the open list fetches it a second time.
+ * A write's `blocks:changed` lands first: after the list's fetch it would start another.
  */
 async function returnToPages(page: Page): Promise<void> {
   await settleBackend(page)

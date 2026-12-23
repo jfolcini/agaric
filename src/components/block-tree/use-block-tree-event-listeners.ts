@@ -57,6 +57,7 @@ import { notify } from '@/lib/notify'
 import { type BlockCommandHandler, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 /** Known callout variants (mirrors `CALLOUT_CONFIG` in RichContentRenderer). */
 const CALLOUT_TYPES = new Set(['info', 'warning', 'tip', 'error', 'note'])
@@ -209,7 +210,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       const raw = (detail as { type?: string } | undefined)?.type
       const type = raw && CALLOUT_TYPES.has(raw) ? raw : 'info'
       const ctx = buildCtx(blockId)
-      void (async () => {
+      void holdUndoWhile(rootParentId, async () => {
         // Strip any existing block marker first so re-applying a callout
         // (e.g. changing an existing callout's type via the Turn-into contextual
         // picker) REPLACES the marker rather than nesting `> [!X] > [!Y] …`.
@@ -226,7 +227,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
           logger.error('BlockTree', 'setListStyle (callout) failed', { blockId }, err)
           notify.error(t('slash.calloutFailed'))
         }
-      })()
+      })
     }
 
     // Turn-into menu: convert the focused block to `detail.type`
@@ -240,7 +241,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       const type = (detail as { type?: BlockTypeToken } | undefined)?.type
       if (!type) return
       const ctx = buildCtx(blockId)
-      void (async () => {
+      void holdUndoWhile(rootParentId, async () => {
         const newContent = convertBlockContent(readCurrentContent(ctx), type)
         if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) return
         const style = listStyleForBlockType(type)
@@ -252,7 +253,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
           return
         }
         if (style !== 'none') await clearTaskStates(pageStore, [blockId])
-      })()
+      })
     }
 
     // The editor's undo took back a change that left the block's list

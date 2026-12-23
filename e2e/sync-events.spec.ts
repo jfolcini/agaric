@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test'
 
-import { emitMockEvent, expect, navigateToView, openSettingsTab, syncButton, test } from './helpers'
+import {
+  emitMockEvent,
+  expect,
+  ipc,
+  navigateToView,
+  openSettingsTab,
+  pairOnePeer,
+  syncButton,
+  test,
+} from './helpers'
 
 /**
  * E2E — `sync:complete` / `sync:error` Tauri events.
@@ -73,26 +82,12 @@ test.describe('background sync events (#2683, #6870) @sync', () => {
   })
 })
 
-/**
- * Pair one device in the mock and return its id: `confirm_pairing` arms a
- * reveal, and the peer appears on the third `list_peer_refs` read after it.
- */
+/** Pair one device in the mock and return its id. */
 async function pairOneDevice(page: Page): Promise<string> {
-  const peerId = await page.evaluate(async () => {
-    const invoke = (
-      window as unknown as {
-        __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-      }
-    ).__TAURI_INTERNALS__.invoke
-    await invoke('confirm_pairing', { passphrase: 'alpha bravo charlie delta' })
-    let peers: Array<{ peer_id: string }> = []
-    for (let read = 0; read < 3; read++) {
-      peers = (await invoke('list_peer_refs')) as Array<{ peer_id: string }>
-    }
-    return peers[0]?.peer_id
-  })
-  expect(peerId, 'the mock paired a device').toBeTruthy()
-  return peerId as string
+  await pairOnePeer(page)
+  const [peer] = await ipc<Array<{ peer_id: string }>>(page, 'list_peer_refs', undefined)
+  expect(peer, 'the mock paired a device').toBeTruthy()
+  return peer?.peer_id as string
 }
 
 // What the sync status says when sync stops or waits, on the device

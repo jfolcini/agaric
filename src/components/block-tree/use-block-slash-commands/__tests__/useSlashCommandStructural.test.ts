@@ -62,9 +62,10 @@ beforeEach(() => {
   // `edit_block` (the applyContentEdit backbone) resolves a `WithOps`
   // envelope; give it a wire-faithful default so the undo-ref capture path is
   // exercised instead of tripping on an `undefined` response.
-  mockedInvoke.mockImplementation(async (cmd: string) => {
+  mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
     if (cmd === 'edit_block') {
-      return { id: 'BLOCK_1', content: '', op_refs: [{ device_id: 'dev1', seq: 3 }] }
+      const { toText } = args as { toText: string }
+      return { id: 'BLOCK_1', content: toText, op_refs: [{ device_id: 'dev1', seq: 3 }] }
     }
     return undefined
   })
@@ -90,7 +91,7 @@ describe('useSlashCommandStructural — headings', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'BLOCK_1',
         toText: expected,
-        baseText: null,
+        baseText: 'plain text',
       })
       expect(mount).toHaveBeenCalledWith('BLOCK_1', expected)
     },
@@ -110,7 +111,7 @@ describe('useSlashCommandStructural — headings', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '# already-h3',
-      baseText: null,
+      baseText: '### already-h3',
     })
   })
 
@@ -140,7 +141,7 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '> [!INFO] note-text',
-      baseText: null,
+      baseText: 'note-text',
     })
   })
 
@@ -163,7 +164,7 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: expected,
-      baseText: null,
+      baseText: 'careful',
     })
   })
 
@@ -234,7 +235,7 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '## hello',
-      baseText: null,
+      baseText: 'hello',
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith('blockTree.clearListStyleFailed')
@@ -250,7 +251,7 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '> [!INFO] hello',
-      baseText: null,
+      baseText: 'hello',
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith('slash.calloutFailed')
@@ -466,7 +467,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     await result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
 
     expect(mount).toHaveBeenLastCalledWith('BLOCK_1', 'serialized')
-    await vi.waitFor(() => expect(written).toEqual(['## serialized', 'serialized']))
+    await vi.waitFor(() => expect(written).toEqual(['serialized', '## serialized', 'serialized']))
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('serialized')
   })
 
@@ -519,14 +520,14 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     })
 
     const running = result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
-    await vi.waitFor(() => expect(written).toEqual(['## serialized']))
+    await vi.waitFor(() => expect(written).toEqual(['serialized', '## serialized']))
     ctx.rovingEditor.activeBlockId = null
     const left = pageStore.getState().edit('BLOCK_1', '## serialized!')
     refuse()
     await Promise.all([running, left])
     await pageStore.getState().whenEditsSettle('BLOCK_1')
 
-    expect(written).toEqual(['## serialized', '## serialized!'])
+    expect(written).toEqual(['serialized', '## serialized', '## serialized!'])
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## serialized!')
   })
 
@@ -537,7 +538,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '---',
-      baseText: null,
+      baseText: 'hello',
     })
   })
 })
@@ -661,7 +662,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: expected,
-      baseText: null,
+      baseText: 'hello world',
     })
   })
 
@@ -674,7 +675,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '```\nhello world\n```',
-      baseText: null,
+      baseText: 'hello world',
     })
   })
 
@@ -701,7 +702,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: 'a heading',
-      baseText: null,
+      baseText: '### a heading',
     })
   })
 
@@ -714,7 +715,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '> a thought',
-      baseText: null,
+      baseText: 'a thought',
     })
   })
 
@@ -727,7 +728,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: '> [!INFO] important',
-      baseText: null,
+      baseText: 'important',
     })
   })
 
@@ -743,7 +744,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: 'first',
-      baseText: null,
+      baseText: 'first',
     })
     expect(mockedSetListStyle).toHaveBeenCalledWith('BLOCK_1', 'ordered')
   })
@@ -757,7 +758,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
       toText: 'first',
-      baseText: null,
+      baseText: 'first',
     })
     expect(mockedSetListStyle).toHaveBeenCalledWith('BLOCK_1', 'bullet')
   })

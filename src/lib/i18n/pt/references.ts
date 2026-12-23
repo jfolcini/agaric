@@ -282,7 +282,7 @@ export const references: Record<string, string> = {
     'as palavras entre parênteses devem ser todas as palavras da consulta',
   'searchQuery.notBeforeFilter': 'NOT não pode negar um filtro; use a forma not- dele',
   'searchQuery.emptyGroup': 'parênteses vazios',
-  'search.filterSyntaxIntro': 'Filtre com tag:#name ou path:Journal/*, ou use Adicionar filtro.',
+  'search.filterSyntaxIntro': 'Filtre com tag:#name ou path:2026-01-*, ou use Adicionar filtro.',
   'search.filterHelpKey': 'Pressione ? para ver a ajuda.',
   'search.searchTags': 'Pesquisar etiquetas...',
   'search.searchPages': 'Pesquisar páginas...',

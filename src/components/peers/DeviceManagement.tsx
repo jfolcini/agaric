@@ -55,12 +55,18 @@ import { useSyncStore } from '@/stores/sync'
 
 // The backend keeps one progress channel per peer, the last one registered, so
 // a press that passed none would silence that peer's row for its session.
-function startSyncReportingProgress(peerId: string) {
-  return startSync(
+// `in_progress` says that the peer's own session runs, so the press started none:
+// `start_sync` answers it, or the channel tells it once the queued dial finds out.
+async function startSyncReportingProgress(peerId: string, onBusy?: () => void) {
+  const { state } = await startSync(
     peerId,
-    (update) => useSyncStore.getState().recordPeerProgress(peerId, update),
+    (update) => {
+      useSyncStore.getState().recordPeerProgress(peerId, update)
+      if (update.kind === 'sync' && update.state === 'in_progress') onBusy?.()
+    },
     true,
   )
+  if (state === 'in_progress') onBusy?.()
 }
 
 export function DeviceManagement(): React.ReactElement {
@@ -177,11 +183,16 @@ export function DeviceManagement(): React.ReactElement {
   )
 
   const handleSyncNow = useCallback(
-    async (peerId: string) => {
+    async (peer: PeerRef) => {
+      const peerId = peer.peer_id
       setSyncingPeerId(peerId)
       try {
         await executeSyncWithTimeout(async () => {
-          await startSyncReportingProgress(peerId)
+          await startSyncReportingProgress(peerId, () =>
+            notify.info(t('sync.alreadySyncing', { name: peerDisplayName(peer) }), {
+              id: `sync-peer-busy:${peerId}`,
+            }),
+          )
         })
         await loadData()
       } catch (err) {
@@ -203,6 +214,8 @@ export function DeviceManagement(): React.ReactElement {
       setSyncingPeerId(peer.peer_id)
       try {
         await executeSyncWithTimeout(async () => {
+          // Silent about a busy device: the first call wakes a round with every device,
+          // so a later one can be busy because of this very press.
           await startSyncReportingProgress(peer.peer_id)
         })
       } catch (err) {
@@ -389,7 +402,7 @@ export function DeviceManagement(): React.ReactElement {
                           syncingPeerId={syncingPeerId}
                           syncingAll={syncingAll}
                           renamingPeerId={renamingPeerId}
-                          onSyncNow={(peerId) => void handleSyncNow(peerId)}
+                          onSyncNow={() => void handleSyncNow(peer)}
                           onUnpair={(peerId) => setUnpairPeerId(peerId)}
                           onRename={(peerId) => setRenamePeerId(peerId)}
                           onAddressUpdated={() => void loadData()}
