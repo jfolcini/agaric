@@ -150,7 +150,8 @@ async function main() {
   )
   type('tomorrow')
   key(KEYCODE_ENTER)
-  await waitFor('the task got no due date', starting(DUE))
+  // The date's name starts with the word on it, as in `Tomorrow, Due …`.
+  await waitFor('the task got no due date', (nodes) => nodes.find((n) => n.label.includes(DUE)))
   key(KEYCODE_ESCAPE)
 
   await leave()
