@@ -5,6 +5,7 @@ import {
   navigateToView,
   openAddFilter,
   openMobileSidebar,
+  openPageInNewTab,
   openSettingsTab,
 } from '../helpers'
 import {
@@ -74,10 +75,8 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
       async () => {
         await page.getByRole('button', { name: 'Expand sidebar' }).click()
         await goToPage(page, layout, 'Reading list')
-        await page.keyboard.press('Control+t')
-        await goToPage(page, layout, ROADMAP)
-        await page.keyboard.press('Control+t')
-        await goToPage(page, layout, 'Projects')
+        await openPageInNewTab(page, ROADMAP)
+        await openPageInNewTab(page, 'Projects')
       },
       { crop: page.getByRole('tablist', { name: 'Editor tabs' }) },
     )
@@ -94,6 +93,8 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
       () => page.getByTestId('command-palette-input').fill('>'),
       dialog,
     )
+    await dismiss(page, layout)
+    await shot('command-palette-new-tab', () => page.keyboard.press('Control+t'), dialog)
     await dismiss(page, layout)
   }
 

@@ -74,6 +74,15 @@ beforeEach(() => {
 // ── resolveBlockTitle ──────────────────────────────────────────────────
 
 describe('resolveBlockTitle', () => {
+  it('names the references in a cached title', () => {
+    const page = '01KP36KDG2ABCDEFGHJKMNPQRS'
+    useResolveStore.getState().set(page, 'My Page', false)
+    useResolveStore.getState().set('BLOCK_A', `See \uE000${page}\uE001`, false)
+
+    const { result } = renderHook(() => useRichContentCallbacks())
+    expect(result.current.resolveBlockTitle('BLOCK_A')).toBe('See My Page')
+  })
+
   it('returns cached title when the block is in the store', () => {
     useResolveStore.getState().set('BLOCK_A', 'My Page', false)
 

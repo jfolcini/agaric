@@ -75,6 +75,7 @@ function RowDateChipInner({
 }: RowDateChipProps): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const focusReturning = useRef(false)
 
   const chipButton = (
     <DateChip
@@ -84,6 +85,11 @@ function RowDateChipInner({
       className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
+      // The focus its editor hands back would open the chip's tooltip, over the title.
+      onFocus={(e) => {
+        if (focusReturning.current) e.preventDefault()
+        focusReturning.current = false
+      }}
     />
   )
 
@@ -95,6 +101,9 @@ function RowDateChipInner({
           align="start"
           className="w-64 max-w-[calc(100vw-2rem)]"
           data-testid={`${kind}-date-popover`}
+          onCloseAutoFocus={() => {
+            focusReturning.current = true
+          }}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >

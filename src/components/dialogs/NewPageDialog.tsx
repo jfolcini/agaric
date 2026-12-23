@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 
 import { matchPages, type PageMatches, type PageRow } from '@/components/block-tree/page-matcher'
 import { EmptyState } from '@/components/common/EmptyState'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -231,6 +232,8 @@ export function NewPageDialog({
     let cursorBlockId: string | undefined
     let firstBlockId: string | undefined
     if (page.isNew && template) {
+      // The lines belong to the visit that opening the page would only start after them.
+      useUndoStore.getState().beginVisit(page.id)
       try {
         ;[firstBlockId] = await insertTemplateBlocks(template.id, page.id, spaceId, {
           pageTitle: page.title,
@@ -304,14 +307,14 @@ export function NewPageDialog({
               </p>
             )}
             {existing && (
-              <output className="block rounded-md border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground">
+              <Alert tone="warning">
                 {existing.alias
                   ? t('newPageDialog.aliasExists', {
                       alias: existing.alias,
                       title: untitledOr(existing.title),
                     })
                   : t('newPageDialog.exists', { title: untitledOr(existing.title) })}
-              </output>
+              </Alert>
             )}
             {templates.length > 0 && (
               <div className="flex items-center gap-3">

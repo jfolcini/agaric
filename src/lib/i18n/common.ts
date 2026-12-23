@@ -102,10 +102,6 @@ export const common: Record<string, string> = {
   'nav.back': 'Back',
   'nav.forward': 'Forward',
 
-  // Translators: tooltip of the "New Page" button when the Sidebar is shrunk to icons; keep the
-  // keyboard shortcut "(Ctrl+N)" as is.
-  'sidebar.newPageTooltip': 'New page (Ctrl+N)',
-
   // Translators: Sidebar footer sync button: label and tooltip when the device has no network
   // ("Offline", adjective), its default tooltip, and its tooltip while a sync runs.
   'sidebar.offline': 'Offline',
@@ -145,7 +141,7 @@ export const common: Record<string, string> = {
   // (typed fields) differently, so their values are removed; {{space}} = target space name.
   'spaceMove.lossTitle': 'Move and remove properties?',
   'spaceMove.lossDescription':
-    '{{space}} does not define these properties the same way, so the move removes their values. Undo puts them back.',
+    '{{space}} does not define these properties the same way, so the move removes their values. A page’s history can put them back.',
   'spaceMove.lossConfirm': 'Move and remove',
   // Translators: note in that dialog when the list changed after the user confirmed.
   'spaceMove.lossChanged': 'Something changed since you confirmed. Check the list again.',
@@ -556,10 +552,9 @@ export const common: Record<string, string> = {
   'tabs.close': 'Close tab',
   'tabs.closeTab': 'Close tab: {{label}}',
 
-  // Translators: opening a page in a new editor tab: error toast when the shortcut is used with no
-  // page open, a menu item (block menu, right-click on a page link), and an Announcer message
-  // (spoken by the screen reader) when it opens; {{title}} = the page title.
-  'tabs.openInNewTabEmpty': 'No page to open in a new tab',
+  // Translators: opening a page in a new editor tab: a menu item (block menu, right-click on a page
+  // link), and an Announcer message (spoken by the screen reader) when it opens; {{title}} = the
+  // page title.
   'tabs.openInNewTab': 'Open in new tab',
   'tabs.openedInBackground': 'Opened {{title}} in a new tab',
 
@@ -805,9 +800,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Update an existing page?',
   'data.importMergeTitle_other': 'Update {{count}} existing pages?',
   'data.importMergeDescription_one':
-    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. Undo on the page reverts the update.',
+    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. The page’s history can take the update back.',
   'data.importMergeDescription_other':
-    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. Undo on a page reverts its update.',
+    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. A page’s history can take its update back.',
   'data.importMergeConfirm': 'Update and import',
   // Translators: line heading each space's list of pages when several spaces are restored;
   // {{name}} = a space name.
@@ -906,13 +901,13 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Data, "Markdown mirror" card (Agaric keeps a .md file of every page in
   // a folder the user picks): title, description, the folder row and its buttons. The "Not on this
-  // device yet" text replaces the card on phones. "Undo on that page" is the page's own Undo (its
-  // menu or Ctrl+Z there). The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
+  // device yet" text replaces the card on phones. A page's history opens from its
+  // menu. The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
   // The Markdown mirror: one `.md` file per page in a folder this
   // device writes to. A file edited elsewhere is read back into its page.
   'data.mirrorTitle': 'Markdown mirror',
   'data.mirrorDesc':
-    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, and Undo on that page reverts it. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
+    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, whose history can take the change back. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
   'data.mirrorFolderLabel': 'Mirror folder',
   'data.mirrorUnsupported':
     'Not on this device yet: the mirror runs in the desktop app only. Turn it on on your computer; notes written here reach its folder by sync.',

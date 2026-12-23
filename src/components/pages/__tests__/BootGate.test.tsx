@@ -24,8 +24,8 @@ import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 
-// Mock lucide-react icons so we don't pull in the full icon library in tests.
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertCircle: (props: { className?: string }) => (
     <svg data-testid="alert-circle-icon" className={props.className} />
   ),

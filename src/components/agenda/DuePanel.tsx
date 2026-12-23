@@ -407,6 +407,7 @@ export function DuePanel({
         firstFlatIndex={flatItems.length - listedProjected.length}
         focusedIndex={focusedIndex}
         onNavigateToPage={onNavigateToPage}
+        headingDate={date === todayStr ? todayStr : undefined}
       />
       <LoadMoreButton
         hasMore={hasMore && showsToday}

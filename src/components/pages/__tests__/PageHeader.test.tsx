@@ -87,7 +87,8 @@ const DELETE_BLOCK_OK = {
 let pageStore: StoreApi<PageBlockState>
 
 // Mock lucide-react
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertTriangle: () => <svg data-testid="alert-triangle-icon" />,
   ArrowLeft: () => <svg data-testid="arrow-left-icon" />,
   BookTemplate: () => <svg data-testid="book-template-icon" />,
@@ -146,14 +147,27 @@ vi.mock('@/lib/announcer', () => ({
 }))
 
 // Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
-// that exposes a button firing `onSelect`, so the page-title emoji-insert
-// handler can be driven deterministically.
+// of a button that picks and one that tells of the close, so the page-title
+// emoji-insert handler can be driven deterministically.
 vi.mock('@/components/EmojiPicker', () => ({
-  EmojiPickerDialog: ({ open, onSelect }: { open: boolean; onSelect: (char: string) => void }) =>
+  EmojiPickerDialog: ({
+    open,
+    onSelect,
+    onClosed,
+  }: {
+    open: boolean
+    onSelect: (char: string) => void
+    onClosed: () => void
+  }) =>
     open ? (
-      <button type="button" data-testid="mock-emoji-pick" onClick={() => onSelect('\u{1F680}')}>
-        pick
-      </button>
+      <>
+        <button type="button" data-testid="mock-emoji-pick" onClick={() => onSelect('\u{1F680}')}>
+          pick
+        </button>
+        <button type="button" data-testid="mock-emoji-closed" onClick={onClosed}>
+          closed
+        </button>
+      </>
     ) : null,
 }))
 
@@ -383,6 +397,35 @@ describe('PageHeader title editing', () => {
         baseText: null,
       })
     })
+  })
+
+  it('puts the caret behind a picked emoji in the title, where typing goes on', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
+    const titleEl = screen.getByRole('textbox', { name: /page title/i })
+    titleEl.focus()
+    window.getSelection()?.collapse(titleEl.firstChild, 2)
+
+    await choosePageAction(user, /insert emoji/i)
+    await user.click(screen.getByTestId('mock-emoji-pick'))
+    await user.click(screen.getByTestId('mock-emoji-closed'))
+
+    expect(titleEl).toHaveFocus()
+    const caret = window.getSelection()
+    expect(caret?.anchorNode).toBe(titleEl.firstChild)
+    expect(caret?.anchorOffset).toBe('No\u{1F680}'.length)
+  })
+
+  it('leaves the title alone when the picker closes without a pick', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
+
+    await choosePageAction(user, /insert emoji/i)
+    await user.click(screen.getByTestId('mock-emoji-closed'))
+
+    expect(screen.getByRole('textbox', { name: /page title/i })).not.toHaveFocus()
   })
 
   it('reverts empty title on blur', async () => {
@@ -1666,6 +1709,7 @@ describe('PageHeader page-level undo/redo', () => {
       return null
     })
 
+    useUndoStore.getState().beginVisit('PAGE_1')
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     await choosePageAction(user, /undo last page action/i)
@@ -1676,12 +1720,39 @@ describe('PageHeader page-level undo/redo', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('undo_page_group', {
         pageId: 'PAGE_1',
-        depth: 0,
+        since: expect.any(Number),
         windowMs: expect.any(Number),
       })
     })
     await waitFor(() => {
       expect(queryClient.getQueryState(keys)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it('says when nothing is left to undo from this visit, as Ctrl+Z does (#7599)', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        get_properties: () => [],
+        get_page_aliases: () => [],
+        list_property_defs: () => emptyPage,
+        list_tags_for_block: () => [],
+        list_inherited_tags_for_block: () => [],
+        list_all_tags_in_space: () => [],
+        query_by_property: () => emptyPage,
+        undo_page_group: () => [],
+      }),
+    )
+    useUndoStore.getState().beginVisit('PAGE_1')
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+
+    await choosePageAction(user, /undo last page action/i)
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith(
+        'Nothing left to undo from this visit.',
+        expect.objectContaining({ id: 'undo-nothing-left' }),
+      )
     })
   })
 })
@@ -2115,13 +2186,14 @@ describe('PageHeader error paths', () => {
       return null
     })
 
+    useUndoStore.getState().beginVisit('PAGE_1')
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
     await choosePageAction(user, /undo last page action/i)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('undo_page_group', {
         pageId: 'PAGE_1',
-        depth: 0,
+        since: expect.any(Number),
         windowMs: expect.any(Number),
       })
     })

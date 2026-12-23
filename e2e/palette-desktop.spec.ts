@@ -19,6 +19,7 @@ import {
   expectViewLoaded,
   navigateToView,
   openPage,
+  openPageInNewTab,
   pageTitle,
   readClipboard,
   runPaletteCommand,
@@ -233,9 +234,7 @@ test.describe('palette commands @search @pages @journal', () => {
   test('Reopen closed tab brings back the tab Ctrl+W closed', async ({ page }) => {
     const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
     await openPage(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
-    await navigateToView(page, 'Pages')
-    await page.getByRole('grid').getByText('Quick Notes', { exact: true }).click()
+    await openPageInNewTab(page, 'Quick Notes')
     await expect(tabs).toHaveText(['Getting Started', 'Quick Notes'])
 
     await page.keyboard.press('Control+w')

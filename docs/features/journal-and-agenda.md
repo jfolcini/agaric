@@ -135,7 +135,7 @@ A chip says how near its day is: *9d ago*, *Yesterday*, *Today*, *Tomorrow*, a w
 Its tooltip has the full date.
 A finished task shows the day itself once it is past.
 
-Today's page does not repeat today's date: a block's chip for today shows only while you edit the block, and a row under *Today* leaves it out, with a calendar button to change it.
+Today's page does not repeat today's date: a block's chip for today shows only while you edit the block or reach its row with the keyboard, and a row under *Today* leaves it out, with a calendar button to change it.
 In the Week view a task leaves out the day it is listed under, from today on.
 
 ## Inline date editing

@@ -61,7 +61,7 @@ describe('FeatureErrorBoundary', () => {
     )
 
     // Should show error alert
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveClass('bg-alert-error', 'text-alert-error-foreground')
     // Should show the error message
     expect(screen.getByText('Boom!')).toBeInTheDocument()
     // Child should NOT be rendered

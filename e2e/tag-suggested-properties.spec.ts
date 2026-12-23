@@ -131,6 +131,8 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await page.keyboard.type('978')
     await page.keyboard.press('Tab')
     await expect(sheet.getByTestId('suggested-property-isbn')).toHaveCount(0)
+    // No offered field is left, so the focus goes on to what follows them.
+    await expect(sheet.getByRole('button', { name: 'Add property', exact: true })).toBeFocused()
     await sheet.getByRole('button', { name: 'Close', exact: true }).click()
 
     await reopenPage(page, 'Projects')

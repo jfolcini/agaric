@@ -491,6 +491,7 @@ export const references: Record<string, string> = {
   'palette.noResults':
     'Aucune correspondance pour “{{query}}”. Essayez la recherche étendue ci-dessous.',
   'palette.footerHintOpen': 'ouvrir',
+  'palette.footerHintOpenNewTab': 'ouvrir dans un nouvel onglet',
   'palette.footerHintNewTab': 'nouvel onglet',
   'palette.footerHintClose': 'fermer',
   'palette.searching': 'Recherche…',

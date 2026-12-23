@@ -98,15 +98,15 @@ beforeEach(() => {
 
 /** Mounts the New page dialog the way App does: on `openNewPageDialog`. */
 function DialogHost() {
-  const { newPageTitle, setNewPageTitle } = useAppDialogs()
-  if (newPageTitle === null) return null
+  const { newPage, setNewPage } = useAppDialogs()
+  if (newPage === null) return null
   return (
     <NewPageDialog
       open
       onOpenChange={(open) => {
-        if (!open) setNewPageTitle(null)
+        if (!open) setNewPage(null)
       }}
-      initialTitle={newPageTitle}
+      initialTitle={newPage.title}
       onOpenPage={() => {}}
     />
   )
