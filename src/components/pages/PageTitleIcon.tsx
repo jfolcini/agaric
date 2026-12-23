@@ -31,7 +31,7 @@ export function PageTitleIcon({
               aria-label={t('pageHeader.changeIcon')}
               aria-haspopup="dialog"
               // On the first line of a longer title, whose line height it has.
-              className="shrink-0 cursor-pointer self-start rounded-md text-3xl leading-tight focus-ring-visible touch-hit-area"
+              className="shrink-0 cursor-pointer self-start rounded-md text-title leading-tight focus-ring-visible touch-hit-area"
               onClick={() => onPickerOpenChange(true)}
             >
               {icon}

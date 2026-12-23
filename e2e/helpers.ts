@@ -1085,12 +1085,13 @@ export async function openPage(page: Page, title: string) {
 }
 
 /**
- * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look;
- * `spore-light` and `spore-dark` are Light and Dark in the Spore print look.
+ * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look, or
+ * Light or Dark in another look, as `spore-light` or `fly-agaric-dark`.
  */
 export function storeTheme(theme: string) {
-  localStorage.setItem('agaric:look', theme.startsWith('spore-') ? 'spore' : 'plain')
-  localStorage.setItem('theme-preference', theme.replace('spore-', ''))
+  const [, look = 'plain', shade = theme] = /^(spore|fly-agaric|foxfire)-(.*)$/.exec(theme) ?? []
+  localStorage.setItem('agaric:look', look)
+  localStorage.setItem('theme-preference', shade)
 }
 
 /** `Ctrl+T`: pick `title` in the page search it opens, which brings the page up in a new tab. */

@@ -26,7 +26,8 @@ function subscribePlainOnly(callback: () => void): () => void {
 const isPlainOnly = () => window.matchMedia(PLAIN_ONLY).matches
 
 function resolveLook(picked: LookPreference, plainOnly: boolean): Look {
-  return picked === 'plain' || plainOnly ? 'plain' : 'spore'
+  if (plainOnly) return 'plain'
+  return picked === 'default' ? 'spore' : picked
 }
 
 /** The look as Light and Dark show it now, read outside React. */

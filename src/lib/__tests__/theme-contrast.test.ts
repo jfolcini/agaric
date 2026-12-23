@@ -253,22 +253,52 @@ describe('documented CSS contrast guarantees hold in src/index.css (#1684)', () 
 // `.dark` for the dark themes (`useTheme` sets both classes), then `:root`.
 // ─────────────────────────────────────────────────────────────────────────
 
-const THEMES = [
+interface Theme {
+  theme: string
+  selector: string
+  dark: boolean
+  /** The hue of a look's links, blue in Spore print, violet and teal in the others. */
+  linkHue?: number
+  /** The block that sets tokens anew for what stands on its sidebar. */
+  sidebar?: string
+  /** The look's own block, under that one (`on`). */
+  under?: string
+}
+
+const BASE_THEMES: readonly Theme[] = [
   { theme: 'Light', selector: ':root', dark: false },
   { theme: 'Dark', selector: '.dark', dark: true },
   { theme: 'Solarized Light', selector: '.theme-solarized-light', dark: false },
   { theme: 'Solarized Dark', selector: '.theme-solarized-dark', dark: true },
   { theme: 'Dracula', selector: '.theme-dracula', dark: true },
   { theme: 'One Dark Pro', selector: '.theme-one-dark-pro', dark: true },
-  {
-    theme: 'Spore print Light',
-    selector: ":is(:root, .theme-light):where([data-look='spore']:not(.dark))",
-    dark: false,
-  },
-  { theme: 'Spore print Dark', selector: ".dark:where([data-look='spore'])", dark: true },
-] as const
+]
 
-type Theme = (typeof THEMES)[number]
+const RED_SIDEBAR = ":where([data-look='fly-agaric']) [data-sidebar='sidebar']"
+
+/** Light and Dark in each look but Plain, which is `BASE_THEMES`'. */
+const LOOK_THEMES: readonly Theme[] = [
+  { name: 'Spore print', look: 'spore', lightLink: 252, darkLink: 252 },
+  { name: 'Fly agaric', look: 'fly-agaric', lightLink: 300, darkLink: 300, sidebar: RED_SIDEBAR },
+  { name: 'Foxfire', look: 'foxfire', lightLink: 195, darkLink: 185 },
+].flatMap(({ name, look, lightLink, darkLink, ...surface }) => [
+  {
+    theme: `${name} Light`,
+    selector: `:is(:root, .theme-light):where([data-look='${look}']:not(.dark))`,
+    dark: false,
+    linkHue: lightLink,
+    ...surface,
+  },
+  {
+    theme: `${name} Dark`,
+    selector: `.dark:where([data-look='${look}'])`,
+    dark: true,
+    linkHue: darkLink,
+    ...surface,
+  },
+])
+
+const THEMES = [...BASE_THEMES, ...LOOK_THEMES]
 
 const HIGH_CONTRAST_ROOT = highContrastBody(':root')
 const HIGH_CONTRAST_LIGHT = highContrastBody(':root:not(.dark)')
@@ -284,11 +314,19 @@ function cascade(theme: Theme, highContrast: boolean): string[] {
     : [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_LIGHT, HIGH_CONTRAST_ROOT]
   return [
     ...(highContrast ? highContrastLayers : []),
-    themeBlock(theme.selector),
+    // More contrast shows Plain.
+    ...(highContrast && theme.linkHue !== undefined ? [] : [themeBlock(theme.selector)]),
+    ...(theme.under ? [themeBlock(theme.under)] : []),
     ...(theme.dark ? [themeBlock('.dark')] : []),
     themeBlock(':root'),
     themeBlock(FOLLOWERS),
   ]
+}
+
+/** `theme` as it is on `bg`: the sidebar's tokens where a look gives it its own. */
+function on(bg: string, theme: Theme, highContrast: boolean): Theme {
+  if (highContrast || theme.sidebar === undefined || !bg.startsWith('sidebar')) return theme
+  return { ...theme, selector: theme.sidebar, under: theme.selector }
 }
 
 /** A wash (`--chip`) is taken over `ground`, the page unless the caller says. */
@@ -514,11 +552,7 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
   })
 
   it.each(CASES)('$label — $pair', ({ theme, highContrast, fg, bg, min }) => {
-    const ratio = contrastRatio(
-      resolveToken(theme, highContrast, fg),
-      resolveToken(theme, highContrast, bg),
-    )
-    expect(ratio).toBeGreaterThanOrEqual(min)
+    expect(tokenRatio(theme, highContrast, fg, bg)).toBeGreaterThanOrEqual(min)
   })
 })
 
@@ -605,7 +639,8 @@ const THEME_CASES = [false, true].flatMap((highContrast) =>
 
 /** WCAG ratio of two tokens as `theme` resolves them. */
 function tokenRatio(theme: Theme, highContrast: boolean, fg: string, bg: string): number {
-  return contrastRatio(resolveToken(theme, highContrast, fg), resolveToken(theme, highContrast, bg))
+  const there = on(bg, theme, highContrast)
+  return contrastRatio(resolveToken(there, highContrast, fg), resolveToken(there, highContrast, bg))
 }
 
 /** The tokens `dueDateColor` paints a date due today with (`bg-x text-x-foreground`). */
@@ -625,9 +660,12 @@ describe('text and surfaces keep their order in every theme', () => {
 
   it.each(
     THEMES.flatMap((theme) =>
-      ['foreground', 'muted-foreground', ...TAG_COLOR_PRESETS.map(({ value }) => value)].map(
-        (token) => ({ theme, token, label: theme.theme }),
-      ),
+      [
+        'foreground',
+        'muted-foreground',
+        // A look has no colours of its own for these, and more contrast shows Plain's page.
+        ...(theme.linkHue === undefined ? TAG_COLOR_PRESETS.map(({ value }) => value) : []),
+      ].map((token) => ({ theme, token, label: theme.theme })),
     ),
   )('$label — more contrast never lowers --$token on the page', ({ theme, token }) => {
     expect(tokenRatio(theme, true, token, 'background')).toBeGreaterThanOrEqual(
@@ -939,7 +977,7 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
   })
 
   it('Dark — a popover sits above the card it opens over', () => {
-    const dark = THEMES[1]
+    const dark = { theme: 'Dark', selector: '.dark', dark: true }
     const [popover] = resolveToken(dark, false, 'popover')
     const [card] = resolveToken(dark, false, 'card')
     expect(popover - card).toBeGreaterThanOrEqual(MIN_SURFACE_STEP)
@@ -1011,8 +1049,7 @@ const DEFAULT_LOOK_CASES = [
 
 describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
   it.each(ICON_CASES)('$label — --icon on --$bg', ({ theme, bg }) => {
-    const ratio = contrastRatio(resolveToken(theme, false, 'icon'), resolveToken(theme, false, bg))
-    expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
+    expect(tokenRatio(theme, false, 'icon', bg)).toBeGreaterThanOrEqual(NON_TEXT)
   })
 
   it.each(DEFAULT_LOOK_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
@@ -1048,11 +1085,7 @@ describe('code gains contrast when the system asks for more (#7602)', () => {
 
 describe('the space switcher has an outline in the sidebar (#7602)', () => {
   it.each(THEME_CASES)('$label', ({ theme, highContrast }) => {
-    const ratio = contrastRatio(
-      resolveToken(theme, highContrast, 'input'),
-      resolveToken(theme, highContrast, 'sidebar'),
-    )
-    expect(ratio).toBeGreaterThanOrEqual(1.18)
+    expect(tokenRatio(theme, highContrast, 'input', 'sidebar')).toBeGreaterThanOrEqual(1.18)
   })
 })
 
@@ -1083,13 +1116,13 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
 // `--block-ref-foreground` (`--color-link`), on whatever the note's text sits
 // on: the page, a card, a popover's preview, a table's header, the sidebar, a
 // hovered row, a callout, and a canvas card in a colour. Light and Dark's pair;
-// every theme takes theirs under more contrast, and its own otherwise. Spore
-// print's own is below, with what else it promises.
+// every theme takes theirs under more contrast, and its own otherwise. The looks'
+// own are below, with what else they promise.
 // ─────────────────────────────────────────────────────────────────────────
 
 const LINK_CASES = [
   ...DEFAULT_LOOK_CASES,
-  ...THEMES.slice(2, -2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
+  ...BASE_THEMES.slice(2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
 ]
 
 describe('blue-green links read on every ground (#7593)', () => {
@@ -1142,6 +1175,7 @@ const ACCENT_CASES = THEMES.flatMap((theme) =>
 function accentToken(theme: Theme, seed: string, token: string): Oklch {
   if (token === 'accent-seed') return resolveToken(theme, false, seed)
   const rules = [
+    ...(theme.under ? [themeBlock(theme.selector)] : []),
     ...(theme.selector === '.theme-one-dark-pro'
       ? [themeBlock('.theme-one-dark-pro:where([data-accent])')]
       : []),
@@ -1188,7 +1222,9 @@ function distance(a: Oklch, b: Oklch): number {
 describe('every accent reads in every theme (#7593)', () => {
   it.each(ACCENT_CASES)('$label — text, icons and rings', ({ theme, seed }) => {
     const unreadable = ACCENT_PAIRS.flatMap(([fg, bg, min]) => {
-      const ratio = contrastRatio(accentToken(theme, seed, fg), accentToken(theme, seed, bg))
+      if (theme.sidebar && fg === 'block-ref-foreground' && bg.startsWith('sidebar')) return []
+      const there = on(bg, theme, false)
+      const ratio = contrastRatio(accentToken(there, seed, fg), accentToken(there, seed, bg))
       return ratio < min ? [`${fg} on ${bg} ${ratio.toFixed(2)}`] : []
     })
     expect(unreadable).toEqual([])
@@ -1298,11 +1334,7 @@ describe('every foreground token clears WCAG on its background in every theme (#
   })
 
   it.each(ALL_PAIR_CASES)('$label — $pair', ({ theme, highContrast, fg, bg, min }) => {
-    const ratio = contrastRatio(
-      resolveToken(theme, highContrast, fg),
-      resolveToken(theme, highContrast, bg),
-    )
-    expect(ratio).toBeGreaterThanOrEqual(min)
+    expect(tokenRatio(theme, highContrast, fg, bg)).toBeGreaterThanOrEqual(min)
   })
 })
 
@@ -1360,22 +1392,22 @@ describe('a canvas card in a colour keeps its text and its edge readable in ever
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// What only Spore print promises: blue links on every ground a note's text sits
-// on, and fills that do not vanish on the cream page, where Light's own pale
-// ones are as light as the page.
+// What the looks promise: links of their own hue on every ground a note's text sits
+// on, and fills that do not vanish on the page, where Light's own pale ones are as
+// light as it is.
 // ─────────────────────────────────────────────────────────────────────────
 
-const SPORE_CASES = THEMES.slice(-2).map((theme) => ({ theme, label: theme.theme }))
-
-describe('Spore print keeps its links and its pale fills apart from the page (#7594)', () => {
-  it.each(SPORE_CASES)('$label — links are blue and read on every ground', ({ theme }) => {
+describe('a look keeps its links and its pale fills apart from the page (#7594, #7791)', () => {
+  it.each(LOOK_THEMES)('$theme — links have their hue and read on every ground', (theme) => {
     const link = resolveToken(theme, false, 'block-ref-foreground')
-    expect(hueGap(link[2], 252)).toBeLessThanOrEqual(5)
+    expect(hueGap(link[2], theme.linkHue ?? Number.NaN)).toBeLessThanOrEqual(5)
     const card = resolveToken(theme, false, 'card')
     const grounds = [
-      ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', ...CALLOUTS].map(
+      ...['background', 'card', 'popover', 'muted', 'accent', ...CALLOUTS].map(
         (bg) => [bg, resolveToken(theme, false, bg)] as const,
       ),
+      // No link stands on a sidebar with tokens of its own.
+      ...(theme.sidebar ? [] : [['sidebar', resolveToken(theme, false, 'sidebar')] as const]),
       ...TAG_COLOR_PRESETS.map(({ name }) => {
         const accent = resolveToken(theme, false, `accent-${name}`)
         return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
@@ -1388,16 +1420,41 @@ describe('Spore print keeps its links and its pale fills apart from the page (#7
     expect(unreadable).toEqual([])
   })
 
-  it.each(['date-scheduled', 'date-property'])(
-    'Light — --%s stands off the page as far as a plain chip',
-    (fill) => {
-      const { theme } = SPORE_CASES[0] ?? {}
-      if (!theme) throw new Error('no Spore print case')
-      expect(tokenRatio(theme, false, fill, 'background')).toBeGreaterThanOrEqual(
-        tokenRatio(theme, false, 'muted', 'background'),
-      )
-    },
-  )
+  it.each(
+    LOOK_THEMES.filter(({ dark }) => !dark).flatMap((theme) =>
+      ['date-scheduled', 'date-property'].map((fill) => ({ theme, fill, label: theme.theme })),
+    ),
+  )('$label — --$fill stands off the page as far as a plain chip', ({ theme, fill }) => {
+    expect(tokenRatio(theme, false, fill, 'background')).toBeGreaterThanOrEqual(
+      tokenRatio(theme, false, 'muted', 'background'),
+    )
+  })
+})
+
+describe('a sidebar with tokens of its own keeps its fields and marks readable (#7791)', () => {
+  it.each(
+    LOOK_THEMES.filter(({ sidebar }) => sidebar !== undefined).flatMap((theme) =>
+      [
+        ['foreground', 'sidebar', AA_NORMAL],
+        ['muted-foreground', 'sidebar', AA_NORMAL],
+        ['destructive', 'sidebar', AA_NORMAL],
+        ['sync-idle', 'sidebar', NON_TEXT],
+        ['sync-active', 'sidebar', NON_TEXT],
+        // The space switcher and *New page*, which fill with the page's own ground.
+        ['foreground', 'background', AA_NORMAL],
+        ['muted-foreground', 'background', AA_NORMAL],
+        ['icon', 'background', NON_TEXT],
+        ['ring', 'background', NON_TEXT],
+      ].map(([fg, bg, min]) => ({ theme, fg, bg, min, label: theme.theme })),
+    ),
+  )('$label — --$fg on --$bg', ({ theme, fg, bg, min }) => {
+    const there = on('sidebar', theme, false)
+    const ratio = contrastRatio(
+      resolveToken(there, false, String(fg)),
+      resolveToken(there, false, String(bg)),
+    )
+    expect(ratio).toBeGreaterThanOrEqual(Number(min))
+  })
 })
 
 // Three places paint the default look's ground before the look is on the page.

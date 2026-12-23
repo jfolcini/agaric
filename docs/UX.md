@@ -52,11 +52,12 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
-  Light and Dark come in two looks, Spore print (the default) and Plain, so judge a colour in both.
+  Light and Dark come in four looks, Spore print (the default), Plain, Fly agaric and Foxfire, so judge a colour in each.
+  Fly agaric's sidebar is dark red in light too: `src/index.css` gives what stands on it tokens of its own, so use the same tokens there as anywhere.
   A priority is `<Badge tone="priority">`, a due date a `DateChip`, a task's state its checkbox.
   A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
-  Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
+  A page's and a day's title use `text-title`, which takes face, size and weight from the look; other headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
   The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface* and, until one is picked, the look.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.

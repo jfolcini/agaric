@@ -31,7 +31,7 @@ export function JournalHeader({
       {...header}
       large
       // Below `md` it is out of the flow; a phone on its side shows it, with no outlet under it.
-      className={cn('journal-page-header [&_h1]:font-note', phoneLayout && 'mb-4')}
+      className={cn('journal-page-header', phoneLayout && 'mb-4')}
     />
   )
   // The phone's top bar names the date, so a title with no menu shows nothing

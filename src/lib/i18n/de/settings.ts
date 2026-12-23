@@ -102,6 +102,10 @@ export const settings: Record<string, string> = {
   'settings.lookPlainHelp': 'Tinte auf Papier',
   'settings.lookSpore': 'Sporenabdruck',
   'settings.lookSporeHelp': 'Creme, eine Buchschrift',
+  'settings.lookFlyAgaric': 'Fliegenpilz',
+  'settings.lookFlyAgaricHelp': 'Roter Hut, große Titel',
+  'settings.lookFoxfire': 'Leuchtpilz',
+  'settings.lookFoxfireHelp': 'Waldgrün, sanftes Licht',
   'settings.accentLabel': 'Akzentfarbe',
   'settings.accentHelp':
     'Schaltflächen, Symbole, Links und ausgewählte Zeilen. Verlangt dein System mehr Kontrast, gelten die Farben des Designs.',
@@ -405,7 +409,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
-  'settings.search.look': 'Pilz Creme Papier Bild Stil Look',
+  'settings.search.look': 'Pilz Creme Papier Bild Stil Look Rot Grün Wald',
   'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',

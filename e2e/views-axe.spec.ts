@@ -18,7 +18,16 @@ import {
 
 const VIEWS = Object.keys(VIEW_HEADING) as TopLevelView[]
 
-for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
+for (const theme of [
+  'light',
+  'dark',
+  'spore-light',
+  'spore-dark',
+  'fly-agaric-light',
+  'fly-agaric-dark',
+  'foxfire-light',
+  'foxfire-dark',
+] as const) {
   for (const view of VIEWS) {
     test(`the ${view} view has no axe violations in the ${theme} theme @pages @settings @journal @search @graph @editor`, async ({
       page,

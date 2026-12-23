@@ -45,7 +45,7 @@ const tabsTriggerVariants = cva(
         underline:
           '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground data-[state=active]:border-tab-indicator data-[state=active]:font-medium data-[state=active]:text-foreground forced-colors:data-[state=inactive]:mb-px forced-colors:data-[state=inactive]:border-b-0',
         vertical:
-          'w-full justify-start rounded-md px-3 py-1.5 text-left data-[state=inactive]:hover:bg-sidebar-accent/50 data-[state=inactive]:hover:text-sidebar-accent-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:font-medium data-[state=active]:text-sidebar-accent-foreground',
+          'w-full justify-start rounded-md px-3 py-1.5 text-left data-[state=inactive]:hover:bg-accent/50 data-[state=inactive]:hover:text-accent-foreground data-[state=active]:bg-accent data-[state=active]:font-medium data-[state=active]:text-accent-foreground',
       },
     },
     defaultVariants: { variant: 'underline' },

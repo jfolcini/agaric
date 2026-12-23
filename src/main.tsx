@@ -14,6 +14,8 @@ import '@fontsource-variable/literata/wght.css'
 import '@fontsource-variable/literata/wght-italic.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
+// The titles of the Fly agaric look, in both its axes too.
+import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
@@ -104,9 +106,10 @@ window.addEventListener('dragover', (event) => {
   event.dataTransfer.dropEffect = 'none'
 })
 
-/** Have the note typeface at hand, or the first notes are set in another face and swap. */
-async function loadNoteFace(): Promise<void> {
-  const face = getComputedStyle(document.documentElement).getPropertyValue('--font-note')
+/** Have the notes' and titles' typefaces at hand, or the first ones are set in another and swap. */
+async function loadNoteFaces(): Promise<void> {
+  const style = getComputedStyle(document.documentElement)
+  const face = `${style.getPropertyValue('--font-title')}, ${style.getPropertyValue('--font-note')}`
   try {
     await document.fonts?.load(`1rem ${face}`)
   } catch (err) {
@@ -191,7 +194,7 @@ async function main() {
   // every consumer's graph, including the vitest setup's.
   await Promise.all([
     setLocale(resolveLocale(readPreference(PREFERENCES.language))),
-    loadNoteFace(),
+    loadNoteFaces(),
   ])
 
   // Links read the integrations list from the cache, so it loads once here.

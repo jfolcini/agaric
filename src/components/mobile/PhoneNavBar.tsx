@@ -130,7 +130,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
         onClick={() => setQuickCaptureOpen(true)}
         className={CELL}
       >
-        {/* Brand red: one of the two marks that wear it. */}
+        {/* The brand colour: one of the two marks that wear it. */}
         <span
           className={cn(
             'flex items-center justify-center rounded-full bg-brand text-brand-foreground group-active:bg-brand/80 group-focus-visible:ring-3 group-focus-visible:ring-ring',

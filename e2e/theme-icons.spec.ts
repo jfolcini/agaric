@@ -13,6 +13,8 @@ const INK_THEMES = ['light', 'dark'] as const
 const PALETTE_THEMES = [
   'spore-light',
   'spore-dark',
+  'foxfire-light',
+  'foxfire-dark',
   'solarized-light',
   'solarized-dark',
   'dracula',
