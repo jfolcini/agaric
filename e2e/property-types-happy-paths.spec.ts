@@ -16,6 +16,7 @@ import {
   openPagePropertiesFromMenu,
   openSettingsTab,
   reopenPage,
+  seedLinksTo,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -119,6 +120,8 @@ test.describe('Number property @editor @pages', () => {
       { content: `Estimate twelve on [[${GETTING_STARTED}]]` },
       { content: `Estimate nine on [[${GETTING_STARTED}]]` },
     ])
+    // With the seed's one, enough for the sort to show.
+    await seedLinksTo(page, GETTING_STARTED, 3)
     await ipc(page, 'set_property', { blockId: twelve, key: 'estimate', value: { value_num: 12 } })
     await ipc(page, 'set_property', { blockId: nine, key: 'estimate', value: { value_num: 9 } })
 

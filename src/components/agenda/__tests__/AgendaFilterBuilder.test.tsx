@@ -1,19 +1,6 @@
 /**
- * Tests for AgendaFilterBuilder component.
- *
- * Validates:
- *  1. Renders empty state with "+ Add filter" button
- *  2. Shows filter chip when filter is provided
- *  3. Chip shows dimension label and values
- *  4. X button removes filter
- *  5. "Filters combined with AND" label appears with 2+ filters
- *  6. Add filter dropdown shows all dimension options
- *  7. Selecting Status dimension shows TODO/DOING/DONE checkboxes
- *  8. A11y audit passes
- *  9. Selecting Priority dimension shows 1/2/3 checkboxes
- * 10. Tag dimension shows the shared tag search
- * 11. Already-used dimensions are disabled in the picker
- * 12. Apply button is disabled until values are selected
+ * Tests for AgendaFilterBuilder: the chips, and the agenda's rows and forms in
+ * the shared *Add filter* menu.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -28,6 +15,7 @@ import {
   mockInvokeCommands,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { propertyHandlers } from '@/__tests__/helpers/properties'
 import type {
   AgendaFilter,
   AgendaFilterBuilderProps,
@@ -43,7 +31,7 @@ import { useSpaceStore } from '@/stores/space'
 const mockedInvoke = vi.mocked(invoke)
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  mockedInvoke.mockImplementation(mockInvokeCommands(handlers))
+  mockedInvoke.mockImplementation(mockInvokeCommands({ ...propertyHandlers({}), ...handlers }))
 }
 
 /**
@@ -82,7 +70,7 @@ describe('AgendaFilterBuilder', () => {
   it('draws its funnel inside the Add filter button, with no standalone icon', () => {
     const { container } = renderBuilder()
 
-    const addButton = screen.getByRole('button', { name: t('agendaFilter.addFilter') })
+    const addButton = screen.getByRole('button', { name: 'Add filter' })
     expect(addButton.querySelectorAll('svg')).toHaveLength(1)
     for (const icon of container.querySelectorAll('svg')) {
       expect(icon.closest('button')).not.toBeNull()
@@ -94,7 +82,7 @@ describe('AgendaFilterBuilder', () => {
   // -----------------------------------------------------------------------
   it('renders empty state with "+ Add filter" button', () => {
     renderBuilder()
-    expect(screen.getByRole('button', { name: /Add filter/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
     // No chips should be visible
     expect(screen.queryByLabelText(/Applied filters/)).not.toBeInTheDocument()
   })
@@ -166,106 +154,38 @@ describe('AgendaFilterBuilder', () => {
   // -----------------------------------------------------------------------
   // 6. Add filter dropdown shows all dimension options
   // -----------------------------------------------------------------------
-  it('add filter popover shows all dimension options', async () => {
+  it('offers a row for each of the eight filters', async () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
 
-    // Outer container moved from <ul> to <div> when grouping
-    // landed; query by accessible name instead of role.
-    const picker = screen.getByLabelText(t('agendaFilter.filterDimensions'))
-    expect(within(picker).getByText(t('agendaFilter.status'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.priority'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.dueDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.createdDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.tag'))).toBeInTheDocument()
-  })
-
-  // -----------------------------------------------------------------------
-  // Dimension picker is visually grouped into 3 categories
-  // -----------------------------------------------------------------------
-  it('dimension picker renders all 3 group headings', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-
-    const picker = screen.getByLabelText(t('agendaFilter.filterDimensions'))
-    expect(within(picker).getByText(t('agendaFilter.group.taskMetadata'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.group.dates'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.group.organisation'))).toBeInTheDocument()
-  })
-
-  it('dimension picker still surfaces all 8 dimensions after grouping', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-
-    const picker = screen.getByLabelText(t('agendaFilter.filterDimensions'))
-    expect(within(picker).getByText(t('agendaFilter.status'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.priority'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.dueDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.scheduledDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.completedDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.createdDate'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.tag'))).toBeInTheDocument()
-    expect(within(picker).getByText(t('agendaFilter.property'))).toBeInTheDocument()
-  })
-
-  it('dimensions appear under the correct group heading', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-
-    // Each group heading is rendered as a <p> sibling that precedes the
-    // <ul> of dimension items inside the same wrapping <div>. Resolve the
-    // wrapper from the heading and assert the expected dimensions live in
-    // its list.
-    const expectations: Array<[string, string[]]> = [
-      [
-        t('agendaFilter.group.taskMetadata'),
-        [t('agendaFilter.status'), t('agendaFilter.priority')],
-      ],
-      [
-        t('agendaFilter.group.dates'),
-        [
-          t('agendaFilter.dueDate'),
-          t('agendaFilter.scheduledDate'),
-          t('agendaFilter.completedDate'),
-          t('agendaFilter.createdDate'),
-        ],
-      ],
-      [t('agendaFilter.group.organisation'), [t('agendaFilter.tag'), t('agendaFilter.property')]],
-    ]
-
-    for (const [heading, expectedLabels] of expectations) {
-      const headingEl = screen.getByText(heading)
-      const groupWrapper = headingEl.parentElement as HTMLElement
-      expect(groupWrapper).not.toBeNull()
-      for (const label of expectedLabels) {
-        expect(within(groupWrapper).getByText(label)).toBeInTheDocument()
-      }
-    }
+    const menu = await screen.findByRole('dialog', { name: 'Add filter' })
+    const rows = within(menu).getAllByRole('button')
+    expect(rows.map((row) => row.querySelector('span')?.textContent)).toEqual([
+      'Status',
+      'Priority',
+      'Due date',
+      'Scheduled date',
+      'Completed date',
+      'Created date',
+      'Tag',
+      'Property',
+    ])
   })
 
   // -----------------------------------------------------------------------
   // Each dimension item shows its description as visible text
   // -----------------------------------------------------------------------
-  it('shows each dimension description under its label, keeping the label as its name', async () => {
+  it("says what a filter is about above its form: a due date is not the day it's scheduled", async () => {
     const user = userEvent.setup()
-    const { container } = renderBuilder()
+    renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
+    await user.click(screen.getByText(t('agendaFilter.dueDate')))
 
-    // The dueDate description explains the contrast with scheduledDate, which
-    // is the whole point of the discoverability fix.
-    const dueDateBtn = screen.getByRole('button', { name: t('agendaFilter.dueDate') })
-    expect(dueDateBtn).toHaveTextContent(t('filter.dimension.dueDate.description'))
-    expect(dueDateBtn).toHaveAccessibleDescription(t('filter.dimension.dueDate.description'))
-    expect(await axe(container)).toHaveNoViolations()
+    expect(screen.getByText(t('filter.dimension.dueDate.description'))).toBeInTheDocument()
+    expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations()
   })
 
   // -----------------------------------------------------------------------
@@ -275,7 +195,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     const group = screen.getByRole('group', { name: /Status options/i })
@@ -311,7 +231,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.priority')))
 
     const group = screen.getByRole('group', { name: /Priority options/i })
@@ -327,7 +247,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
 
     expect(screen.getByRole('combobox', { name: t('search.searchTags') })).toBeInTheDocument()
@@ -347,7 +267,7 @@ describe('AgendaFilterBuilder', () => {
     const onFiltersChange = vi.fn()
     renderBuilder({ onFiltersChange })
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
 
     await user.type(screen.getByRole('combobox'), 'wor')
@@ -365,7 +285,7 @@ describe('AgendaFilterBuilder', () => {
     // The pick is the agenda's value: a name, marked in the list.
     expect(screen.getByRole('option', { name: 'work' })).toHaveAttribute('aria-checked', 'true')
 
-    await user.click(screen.getByRole('button', { name: /Apply filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     // Added filters carry a frontend-only `_addId` React-key stamp.
     expect(onFiltersChange).toHaveBeenCalledWith([
@@ -381,7 +301,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'status', values: ['TODO'] }]
     renderBuilder({ filters })
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
 
     const statusBtn = screen.getByText(t('agendaFilter.status')).closest('button')
     expect(statusBtn).toBeDisabled()
@@ -399,7 +319,7 @@ describe('AgendaFilterBuilder', () => {
     renderBuilder({ onFiltersChange })
 
     // Open the add filter popover
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
 
     // Pick the Status dimension
     await user.click(screen.getByText(t('agendaFilter.status')))
@@ -409,7 +329,7 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByLabelText('DOING'))
 
     // Apply
-    await user.click(screen.getByRole('button', { name: /Apply filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     // Added filters carry a frontend-only `_addId` React-key stamp.
     expect(onFiltersChange).toHaveBeenCalledWith([
@@ -428,33 +348,15 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.status')))
 
-    const applyBtn = screen.getByRole('button', { name: /Apply filter/i })
+    const applyBtn = screen.getByRole('button', { name: 'Add' })
     expect(applyBtn).toBeDisabled()
 
     // Check a value
     await user.click(screen.getByLabelText('TODO'))
     expect(applyBtn).not.toBeDisabled()
-  })
-
-  // -----------------------------------------------------------------------
-  // 13b. Disabled apply button surfaces visual feedback via Button
-  //     primitive's `disabled:` Tailwind modifiers.
-  // -----------------------------------------------------------------------
-  it('apply button shows disabled visual styling (opacity + cursor)', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-    await user.click(screen.getByText(t('agendaFilter.status')))
-
-    const applyBtn = screen.getByRole('button', { name: /Apply filter/i })
-    expect(applyBtn).toBeDisabled()
-    // Button primitive bakes these in — they are the visual cue users see.
-    expect(applyBtn.className).toContain('disabled:opacity-50')
-    expect(applyBtn.className).toContain('disabled:cursor-not-allowed')
   })
 
   // -----------------------------------------------------------------------
@@ -485,7 +387,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.dueDate')))
 
     const group = screen.getByRole('group', { name: /Due date options/i })
@@ -504,7 +406,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.scheduledDate')))
     const group = screen.getByRole('group', { name: /Scheduled date options/i })
     expect(within(group).getByLabelText('Today')).toBeInTheDocument()
@@ -515,24 +417,11 @@ describe('AgendaFilterBuilder', () => {
     expect(within(group).getByLabelText('Next 30 days')).toBeInTheDocument()
   })
 
-  // -----------------------------------------------------------------------
-  // 18. completedDate dimension appears in picker and shows past-oriented choices
-  // -----------------------------------------------------------------------
-  it('completedDate dimension appears in the add filter picker', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-
-    const picker = screen.getByLabelText(t('agendaFilter.filterDimensions'))
-    expect(within(picker).getByText(t('agendaFilter.completedDate'))).toBeInTheDocument()
-  })
-
   it('completedDate dimension shows past-oriented choices', async () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.completedDate')))
 
     const group = screen.getByRole('group', { name: /Completed date options/i })
@@ -546,7 +435,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.completedDate')))
 
     const group = screen.getByRole('group', { name: /Completed date options/i })
@@ -563,7 +452,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.createdDate')))
     const group = screen.getByRole('group', { name: /Created date options/i })
     expect(within(group).getByLabelText('Today')).toBeInTheDocument()
@@ -597,7 +486,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     const group = screen.getByRole('group', { name: /Status options/i })
@@ -610,17 +499,6 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // 21. Property dimension shows in add filter popover
-  // -----------------------------------------------------------------------
-  it('property dimension shows in add filter popover', async () => {
-    const user = userEvent.setup()
-    renderBuilder()
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
-    const picker = screen.getByLabelText(t('agendaFilter.filterDimensions'))
-    expect(within(picker).getByText(t('agendaFilter.property'))).toBeInTheDocument()
-  })
-
-  // -----------------------------------------------------------------------
   // 22. Selecting Property dimension shows key picker and value input
   // -----------------------------------------------------------------------
   it('selecting Property dimension shows key picker and value input', async () => {
@@ -629,7 +507,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.property')))
 
     expect(screen.getByLabelText(t('agendaFilter.propertyKey'))).toBeInTheDocument()
@@ -644,7 +522,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'property', values: ['project:alpha'] }]
     renderBuilder({ filters })
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
 
     const propertyBtn = screen.getByText(t('agendaFilter.property')).closest('button')
     expect(propertyBtn).not.toBeDisabled()
@@ -922,7 +800,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
 
     const combobox = screen.getByRole('combobox')
@@ -939,7 +817,7 @@ describe('AgendaFilterBuilder', () => {
     // No results on error: the empty state, and nothing to apply.
     expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Apply filter/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 
   // -----------------------------------------------------------------------
@@ -977,7 +855,7 @@ describe('AgendaFilterBuilder', () => {
     const user = userEvent.setup()
     renderBuilder()
 
-    await user.click(screen.getByRole('button', { name: /Add filter/i }))
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.property')))
 
     // Wait for the rejected promise to settle and the picker to render
@@ -987,12 +865,6 @@ describe('AgendaFilterBuilder', () => {
       })
     })
 
-    // The property key select should render but with no real keys — only the placeholder
-    const select = screen.getByLabelText(t('agendaFilter.propertyKey'))
-    expect(select).toBeInTheDocument()
-    const options = within(select).queryAllByRole('option')
-    // Only the placeholder "__none__" option should be present, no real keys
-    expect(options).toHaveLength(1)
-    expect(options[0]).toHaveValue('__none__')
+    expect(screen.getByLabelText(t('agendaFilter.propertyKey'))).toBeDisabled()
   })
 })

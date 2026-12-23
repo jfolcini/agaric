@@ -411,7 +411,6 @@ for `react/refs --` for the current set):
   through a render prop: `src/editor/use-roving-editor.ts`,
   `src/components/editor/BlockContextMenu.tsx`,
   `src/components/AdvancedQuery/HasParentMatchingEditor.tsx`,
-  `src/components/PageBrowser/AddFilterPopover.tsx`,
   `src/components/editor/useLazyRovingEditor.ts`.
 - **A ref chosen deliberately so a value does not force a re-render**:
   `src/components/journal/DaySection.tsx`'s measured placeholder height.

@@ -25,6 +25,7 @@ import type React from 'react'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -236,9 +237,8 @@ export function QueryControlsBar({
     onAggregatesChange(aggregates.map((a, i) => (i === index ? { ...a, op: value as AggOp } : a)))
   }
   const setAggTarget = (index: number, value: string): void => {
-    // Selecting "Property" seeds an empty key (the key input
-    // below fills it in); the key itself is edited via `setAggTargetKey`, not
-    // by re-selecting this dropdown.
+    // Selecting "Property" seeds an empty key, which the property picker beside
+    // it fills in (`setAggTargetKey`).
     const target: AggregateSpec['target'] =
       value === NONE
         ? null
@@ -247,9 +247,6 @@ export function QueryControlsBar({
           : { type: 'Column', name: value as AggregateColumn }
     onAggregatesChange(aggregates.map((a, i) => (i === index ? { ...a, target } : a)))
   }
-  // The property-key input's own onChange, kept separate from
-  // `setAggTarget` (which only fires on a dropdown selection): typing in the
-  // key box must not re-select the dropdown option, just update `key`.
   const setAggTargetKey = (index: number, key: string): void => {
     onAggregatesChange(
       aggregates.map((a, i) =>
@@ -361,12 +358,10 @@ export function QueryControlsBar({
           </SelectContent>
         </Select>
         {groupKey?.type === 'Property' && (
-          <Input
-            size="sm"
+          <PropertyKeySelect
             className="w-40"
             value={groupKey.key}
-            onChange={(e) => setGroupPropertyKey(e.target.value)}
-            placeholder={t('advancedQuery.group.propertyKeyPlaceholder')}
+            onChange={setGroupPropertyKey}
             aria-label={t('advancedQuery.group.propertyKeyLabel')}
             data-testid="advanced-query-group-property-key"
           />
@@ -489,13 +484,11 @@ export function QueryControlsBar({
                 </SelectContent>
               </Select>
               {spec.target?.type === 'Property' && (
-                <Input
+                <PropertyKeySelect
                   // Below `sm` the key takes a line of its own, under the two pickers.
-                  size="sm"
-                  className="w-28 max-sm:order-last max-sm:w-full"
+                  className="w-40 max-sm:order-last max-sm:w-full"
                   value={spec.target.key}
-                  onChange={(e) => setAggTargetKey(index, e.target.value)}
-                  placeholder={t('advancedQuery.aggregate.propertyKeyPlaceholder')}
+                  onChange={(key) => setAggTargetKey(index, key)}
                   aria-label={t('advancedQuery.aggregate.propertyKeyLabel')}
                 />
               )}

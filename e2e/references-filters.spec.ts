@@ -14,11 +14,11 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activePopover,
   chooseSelectOption,
   expect,
   ipc,
   openPage,
+  pickFilterRow,
   reopenPage,
   seedSearchBlocks,
   test,
@@ -26,12 +26,12 @@ import {
 } from './helpers'
 
 // `SEED_IDS` in src/lib/tauri-mock/seed.ts. Quick Notes' seeded block already
-// links to Getting Started, so the panel lists five references.
+// links to Getting Started, so the panel lists six references, the least that brings its filters.
 const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 const MEETINGS = SEED_IDS.PAGE_MEETINGS
 const TAG_WORK = SEED_IDS.TAG_WORK
 
-/** Tasks on Projects (A, B, C) and Meetings (D), each linking to Getting Started. */
+/** Tasks on Projects (A, B, C, E) and Meetings (D), each linking to Getting Started. */
 async function seedTasks(page: Page): Promise<void> {
   const link = `[[${GETTING_STARTED}]]`
   await seedSearchBlocks(page, [
@@ -39,14 +39,13 @@ async function seedTasks(page: Page): Promise<void> {
     { content: `Filter task B on ${link}`, todo: 'TODO', priority: '2' },
     { content: `Filter task C on ${link}`, todo: 'DONE', priority: '1' },
     { content: `Filter task D on ${link}`, todo: 'TODO', priority: '1', parentId: MEETINGS },
+    { content: `Filter task E on ${link}`, todo: 'DONE', priority: '3' },
   ])
 }
 
-async function addFilter(page: Page, references: Locator, category: string, value: string) {
-  await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-  await chooseSelectOption(page, 'Filter category', category)
-  await chooseSelectOption(page, `${category} value`, value)
-  await references.getByRole('button', { name: 'Apply filter' }).click()
+async function addFilter(page: Page, references: Locator, filter: string, value: string) {
+  const form = await pickFilterRow(page, filter, references)
+  await form.getByRole('button', { name: value, exact: true }).click()
 }
 
 /** Add filter › Source page, `op` and the page titled `title`. */
@@ -56,14 +55,9 @@ async function addSourcePage(
   op: 'is' | 'is not',
   title: string,
 ): Promise<void> {
-  await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-  await chooseSelectOption(page, 'Filter category', 'Source page')
-  await chooseSelectOption(page, 'Comparison operator', op)
-  await references.getByTestId('source-page-picker').click()
-  await activePopover(page)
-    .getByRole('button', { name: new RegExp(`^${title}`) })
-    .click()
-  await references.getByRole('button', { name: 'Apply filter' }).click()
+  const form = await pickFilterRow(page, 'Source page', references)
+  await form.getByRole('radio', { name: op, exact: true }).click()
+  await form.getByRole('button', { name: new RegExp(`^${title}`) }).click()
 }
 
 test.describe('References filters @pages @search', () => {
@@ -76,26 +70,26 @@ test.describe('References filters @pages @search', () => {
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
     // Groups sort by page title: Meetings, Projects, Quick Notes.
-    const rows = references.getByText(/Filter task [A-D]|complement the/)
+    const rows = references.getByText(/Filter task [A-E]|complement the/)
     const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
-    await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /complement/])
+    await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /task E/, /complement/])
 
     await addFilter(page, references, 'Status', 'TODO')
     await expect(rows).toHaveText([/task D/, /task A/, /task B/])
-    await expect(showing).toHaveText('Showing 3 of 5 backlinks')
+    await expect(showing).toHaveText('Showing 3 of 6 backlinks')
 
     await addSourcePage(page, references, 'is not', 'Meetings')
     await expect(rows).toHaveText([/task A/, /task B/])
-    await expect(showing).toHaveText('Showing 2 of 5 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
 
-    await addFilter(page, references, 'Priority', 'High [1]')
+    await addFilter(page, references, 'Priority', '1')
     await expect(rows).toHaveText([/task A/])
-    await expect(showing).toHaveText('Showing 1 of 5 backlinks')
+    await expect(showing).toHaveText('Showing 1 of 6 backlinks')
 
     // Clear all drops the source-page pill with the rest.
     await references.getByRole('button', { name: 'Clear all', exact: true }).click()
     await expect(references.locator('[data-slot="filter-pill"]')).toHaveCount(0)
-    await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /complement/])
+    await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /task E/, /complement/])
     await expect(showing).toHaveCount(0)
   })
 
@@ -104,14 +98,14 @@ test.describe('References filters @pages @search', () => {
   }) => {
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
-    const rows = references.getByText(/Filter task [A-D]|complement the/)
+    const rows = references.getByText(/Filter task [A-E]|complement the/)
     const pills = references.locator('[data-slot="filter-pill"]')
-    const everyRow = [/task D/, /task A/, /task B/, /task C/, /complement/]
+    const everyRow = [/task D/, /task A/, /task B/, /task C/, /task E/, /complement/]
     await expect(rows).toHaveText(everyRow)
 
     await addSourcePage(page, references, 'is', 'Projects')
     await expect(pills).toHaveText(['source page is Projects'])
-    await expect(rows).toHaveText([/task A/, /task B/, /task C/])
+    await expect(rows).toHaveText([/task A/, /task B/, /task C/, /task E/])
 
     // The same page with "is not" flips its pill rather than adding a second.
     await addSourcePage(page, references, 'is not', 'Projects')
@@ -141,36 +135,33 @@ test.describe('References tag and property filters @pages @search', () => {
       { content: `Tagged E on ${link}`, tagIds: [TAG_WORK], props: { context: 'office' } },
       { content: `Tagged F on ${link}`, tagIds: [TAG_WORK] },
       { content: `Untagged G on ${link}`, props: { context: 'office' } },
+      { content: `Untagged H on ${link}` },
+      { content: `Untagged I on ${link}` },
     ])
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
-    const rows = references.getByText(/(Tagged|Untagged) [E-G] on|complement the/)
+    const rows = references.getByText(/(Tagged|Untagged) [E-I] on|complement the/)
     const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
-    await expect(rows).toHaveText([/E on/, /F on/, /G on/, /complement/])
+    await expect(rows).toHaveText([/E on/, /F on/, /G on/, /H on/, /I on/, /complement/])
     // A block in edit mode would take the first click on Add filter.
     await expect(page.getByTestId('block-editor')).toHaveCount(0)
 
-    await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-    await chooseSelectOption(page, 'Filter category', 'Has tag')
-    await references.getByTestId('tag-search-popover').click()
-    await activePopover(page).getByRole('option', { name: 'work', exact: true }).click()
-    await expect(references.getByTestId('tag-search-popover')).toHaveText('work')
-    await references.getByRole('button', { name: 'Apply filter' }).click()
+    const tags = await pickFilterRow(page, 'Has tag', references)
+    await tags.getByRole('option', { name: 'work', exact: true }).click()
     await expect(rows).toHaveText([/E on/, /F on/])
-    await expect(showing).toHaveText('Showing 2 of 4 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
 
-    await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-    await chooseSelectOption(page, 'Filter category', 'Property')
+    const property = await pickFilterRow(page, 'Property', references)
     await chooseSelectOption(page, 'Property key', 'context')
-    await references.getByRole('textbox', { name: 'Property value' }).fill('office')
-    await references.getByRole('button', { name: 'Apply filter' }).click()
+    await property.getByRole('textbox', { name: 'Value' }).fill('office')
+    await property.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(rows).toHaveText([/E on/])
-    await expect(showing).toHaveText('Showing 1 of 4 backlinks')
+    await expect(showing).toHaveText('Showing 1 of 6 backlinks')
 
     // Without the tag pill the property filter alone admits G.
     await references.getByRole('button', { name: /^Remove filter has tag/ }).click()
     await expect(rows).toHaveText([/E on/, /G on/])
-    await expect(showing).toHaveText('Showing 2 of 4 backlinks')
+    await expect(showing).toHaveText('Showing 2 of 6 backlinks')
   })
 })
 
@@ -188,6 +179,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     doneHigh: { content: 'Ref done-high', todo: 'DONE', priority: '1' },
     // A state but no priority, so Status none and Priority none differ.
     todoBare: { content: 'Ref todo-bare', todo: 'TODO' },
+    doneBare: { content: 'Ref done-bare', todo: 'DONE' },
     plain: { content: 'Ref plain +1' },
   }
   type Source = keyof typeof SOURCES
@@ -216,7 +208,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     const clearFilters = async () => {
       await references.getByRole('button', { name: 'Clear all', exact: true }).click()
       await expect(showing).toHaveCount(0)
-      await expect(rows).toHaveCount(5)
+      await expect(rows).toHaveCount(6)
     }
     const expectListed = async (sources: Source[], count: string) => {
       await expect(showing).toHaveText(count)
@@ -224,26 +216,25 @@ test.describe('References none and short Contains filters (#5736) @pages @search
         sources.map((s) => new RegExp(SOURCES[s].content.replace('+', '\\+'))),
       )
     }
-    await expect(rows).toHaveCount(5)
+    await expect(rows).toHaveCount(6)
 
     await addFilter(page, references, 'Status', 'None')
-    await expectListed(['plain'], 'Showing 1 of 5 backlinks')
+    await expectListed(['plain'], 'Showing 1 of 6 backlinks')
     await clearFilters()
     await addFilter(page, references, 'Priority', 'None')
-    await expectListed(['todoBare', 'plain'], 'Showing 2 of 5 backlinks')
+    await expectListed(['todoBare', 'doneBare', 'plain'], 'Showing 3 of 6 backlinks')
     await clearFilters()
 
     const addContains = async (text: string) => {
-      await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-      await chooseSelectOption(page, 'Filter category', 'Contains')
-      await references.getByLabel('Contains text').fill(text)
-      await references.getByRole('button', { name: 'Apply filter' }).click()
+      const form = await pickFilterRow(page, 'Contains', references)
+      await form.getByLabel('Contains text').fill(text)
+      await form.getByRole('button', { name: 'Add', exact: true }).click()
     }
     await addContains('+1')
-    await expectListed(['todoHigh', 'plain'], 'Showing 2 of 5 backlinks')
+    await expectListed(['todoHigh', 'plain'], 'Showing 2 of 6 backlinks')
     await clearFilters()
     await addContains('+1 todo')
-    await expectListed(['todoHigh'], 'Showing 1 of 5 backlinks')
+    await expectListed(['todoHigh'], 'Showing 1 of 6 backlinks')
   })
 })
 
@@ -272,36 +263,37 @@ test.describe(
       })
       await seedSearchBlocks(
         page,
-        ['one', 'two', 'three'].map((n) => ({ content: `Created ${n} [[${target}]]` })),
+        ['one', 'two', 'three', 'four', 'five', 'six'].map((n) => ({
+          content: `Created ${n} [[${target}]]`,
+        })),
       )
       await openPage(page, 'Created target')
       const references = page.getByTestId('linked-references')
       const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
       const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
-      await expect(rows).toHaveCount(3)
+      await expect(rows).toHaveCount(6)
 
       const addCreated = async (after: string | null, before: string | null) => {
-        await references.getByRole('button', { name: 'Add filter', exact: true }).click()
-        await chooseSelectOption(page, 'Filter category', 'Created date')
-        if (after !== null) await references.getByLabel('Date after').fill(after)
-        if (before !== null) await references.getByLabel('Date before').fill(before)
-        await references.getByRole('button', { name: 'Apply filter' }).click()
+        const form = await pickFilterRow(page, 'Created date', references)
+        if (after !== null) await form.getByLabel('Created after').fill(after)
+        if (before !== null) await form.getByLabel('Created before').fill(before)
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       }
       const clearFilters = async () => {
         await references.getByRole('button', { name: 'Clear all', exact: true }).click()
         await expect(showing).toHaveCount(0)
-        await expect(rows).toHaveCount(3)
+        await expect(rows).toHaveCount(6)
       }
 
       await addCreated(utcDay(-2), utcDay(2))
-      await expect(showing).toHaveText('Showing 3 of 3 backlinks')
-      await expect(rows).toHaveCount(3)
+      await expect(showing).toHaveText('Showing 6 of 6 backlinks')
+      await expect(rows).toHaveCount(6)
       await clearFilters()
       await addCreated(null, utcDay(-2))
-      await expect(showing).toHaveText('Showing 0 of 3 backlinks')
+      await expect(showing).toHaveText('Showing 0 of 6 backlinks')
       await clearFilters()
       await addCreated(utcDay(2), null)
-      await expect(showing).toHaveText('Showing 0 of 3 backlinks')
+      await expect(showing).toHaveText('Showing 0 of 6 backlinks')
     })
   },
 )

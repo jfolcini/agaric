@@ -1,14 +1,18 @@
+import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { propertyHandlers } from '@/__tests__/helpers/properties'
 import type { QueryControlsBarProps } from '@/components/AdvancedQuery/QueryControlsBar'
 import { QueryControlsBar } from '@/components/AdvancedQuery/QueryControlsBar'
 import type { AggregateSpec, GroupSpec, SortKey } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { useSpaceStore } from '@/stores/space'
 
 const noop = (): void => {}
 
@@ -27,6 +31,13 @@ const baseProps: QueryControlsBarProps = {
 }
 
 describe('QueryControlsBar', () => {
+  beforeEach(() => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands(propertyHandlers({ estimate: 'number', status: 'text' })),
+    )
+  })
+
   it('re-syncs the full-text input when the committed prop changes (e.g. a space switch)', () => {
     const { rerender } = render(<QueryControlsBar {...baseProps} fulltext="hello" />)
     const input = screen.getByTestId('advanced-query-fulltext') as HTMLInputElement
@@ -168,7 +179,7 @@ describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () =>
     ).not.toBeInTheDocument()
   })
 
-  it('selecting Property reveals a key input; typing emits { type: "Property", key }', async () => {
+  it('selecting Property reveals the list of properties; picking one emits { type: "Property", key }', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)
@@ -182,12 +193,13 @@ describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () =>
       { op: 'sum', target: { type: 'Property', key: '' } },
     ])
 
-    const keyInput = within(row).getByLabelText(t('advancedQuery.aggregate.propertyKeyLabel'))
-    await user.type(keyInput, 'estimate')
+    const keySelect = within(row).getByLabelText(t('advancedQuery.aggregate.propertyKeyLabel'))
+    await within(row).findByRole('option', { name: 'estimate' })
+    await user.selectOptions(keySelect, 'estimate')
     expect(onChange).toHaveBeenLastCalledWith([
       { op: 'sum', target: { type: 'Property', key: 'estimate' } },
     ])
-    expect(keyInput).toHaveValue('estimate')
+    expect(keySelect).toHaveValue('estimate')
   })
 
   it('switching back to a Column target hides the key input again', async () => {
@@ -251,7 +263,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     expect(screen.queryByTestId('advanced-query-group-date')).not.toBeInTheDocument()
   })
 
-  it('picking Property reveals a key input; typing emits { type: "Property", key }', async () => {
+  it('picking Property reveals the list of properties; picking one emits { type: "Property", key }', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)
@@ -259,10 +271,11 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     await user.selectOptions(groupSelect(), 'Property')
     expect(onChange).toHaveBeenLastCalledWith({ key: { type: 'Property', key: '' } })
 
-    const keyInput = screen.getByLabelText('Property key to group by')
-    await user.type(keyInput, 'status')
+    const keySelect = screen.getByLabelText('Property key to group by')
+    await screen.findByRole('option', { name: 'status' })
+    await user.selectOptions(keySelect, 'status')
     expect(onChange).toHaveBeenLastCalledWith({ key: { type: 'Property', key: 'status' } })
-    expect(keyInput).toHaveValue('status')
+    expect(keySelect).toHaveValue('status')
     expect(groupSelect().value).toBe('__property__')
   })
 

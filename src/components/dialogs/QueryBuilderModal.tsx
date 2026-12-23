@@ -16,11 +16,12 @@ import type React from 'react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
+import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
-import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label, labelVariants } from '@/components/ui/label'
 import {
@@ -37,7 +38,6 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { FilterPrimitive } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
 import {
   encodeInlineQueryPayload,
   decodeInlineQueryPayload,
@@ -70,6 +70,9 @@ import { useSpaceStore } from '@/stores/space'
 const FilterGroup = lazy(() =>
   import('@/components/AdvancedQuery/FilterGroup').then((m) => ({ default: m.FilterGroup })),
 )
+
+/** A task's own fields, which this query text reads under these names (`inline-query-resolve.ts`). */
+const COLUMN_KEYS = ['todo_state', 'priority', 'due_date', 'scheduled_date']
 
 /** Total number of leaf (condition) nodes in a builder tree. */
 function countLeaves(node: BuilderNode): number {
@@ -136,6 +139,8 @@ export function QueryBuilderModal({
   const [mode, setMode] = useState<'simple' | 'advanced'>('simple')
   const [queryType, setQueryType] = useState<QueryType>('tag')
   const [tagExpr, setTagExpr] = useState('')
+  // The picked tag; an opened block's `expr:` may be the start of several names.
+  const [tagId, setTagId] = useState('')
   const [propertyKey, setPropertyKey] = useState('')
   const [propertyValue, setPropertyValue] = useState('')
   const [propertyOperator, setPropertyOperator] = useState('eq')
@@ -144,7 +149,6 @@ export function QueryBuilderModal({
     backlinkTarget ? s.resolveTitle(backlinkTarget) : '',
   )
   const [showAsTable, setShowAsTable] = useState(false)
-  const [knownPropertyKeys, setKnownPropertyKeys] = useState<string[]>([])
   // A search-syntax text the builder has no leaf for (a relative date, free
   // text): saving the form would overwrite it, so it stays editable as text.
   const [textOnly, setTextOnly] = useState(false)
@@ -171,30 +175,7 @@ export function QueryBuilderModal({
     setBuilderRoot((root) => toggleNegateInTree(root, path))
   const advancedLeafCount = countLeaves(builderRoot)
 
-  // ---- Load known property definitions for datalist autocomplete + validation ----
-  // `listPropertyDefs` is paginated; the modal is single-page-by-design —
-  // datalist suggestions only need the first page worth of keys. The active
-  // space's definitions.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  useEffect(() => {
-    if (!open || spaceId === null) return
-    let cancelled = false
-    commands
-      .listPropertyDefs(spaceId, null, null)
-      .then(unwrap)
-      .then(({ items: defs }) => {
-        if (!cancelled) {
-          setKnownPropertyKeys(defs.map((d) => d.key).filter((key) => !isInternalPropertyKey(key)))
-        }
-      })
-      .catch((err) => {
-        logger.warn('QueryBuilderModal', 'failed to load property definitions', undefined, err)
-        if (!cancelled) setKnownPropertyKeys([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, spaceId])
 
   // ---- Parse initial expression (for editing existing queries) ----
   useEffect(() => {
@@ -268,7 +249,8 @@ export function QueryBuilderModal({
     let expr = ''
     if (queryType === 'tag') {
       if (!tagExpr.trim()) return ''
-      expr = `type:tag expr:${tagExpr.trim()}`
+      // The older text ends a name at its first space, so such a tag goes in by id.
+      expr = /\s/.test(tagExpr.trim()) && tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr.trim()}`
     } else if (queryType === 'property') {
       if (!propertyKey.trim()) return ''
       expr = `type:property key:${propertyKey.trim()}`
@@ -290,6 +272,7 @@ export function QueryBuilderModal({
     builderRoot,
     queryType,
     tagExpr,
+    tagId,
     propertyKey,
     propertyValue,
     propertyOperator,
@@ -339,19 +322,6 @@ export function QueryBuilderModal({
     backlinkTitle,
     t,
   ])
-
-  // ---- Property-key validation ----
-  // Warn when the user enters a key that is not a known property definition.
-  // This is a soft warning — submission is not blocked because the property
-  // may be defined later or via another device. When `knownPropertyKeys` is
-  // empty (e.g. listPropertyDefs failed) we suppress the warning to avoid a
-  // false-positive on every key.
-  const propertyKeyTrimmed = propertyKey.trim()
-  const propertyKeyUnknown =
-    queryType === 'property' &&
-    propertyKeyTrimmed !== '' &&
-    knownPropertyKeys.length > 0 &&
-    !knownPropertyKeys.includes(propertyKeyTrimmed)
 
   const isValid = expression !== '' && !textOnly
   const isEditing = !!initialExpression
@@ -414,47 +384,32 @@ export function QueryBuilderModal({
 
                   {/* ---- Tag Query Form ---- */}
                   {queryType === 'tag' && (
-                    <div className="space-y-2">
-                      <Label htmlFor="qb-tag-prefix">{t('queryBuilder.tagPrefix')}</Label>
-                      <Input
-                        id="qb-tag-prefix"
-                        value={tagExpr}
-                        onChange={(e) => setTagExpr(e.target.value)}
-                        placeholder={t('queryBuilder.tagPrefixPlaceholder')}
-                      />
-                    </div>
+                    <fieldset className="space-y-2">
+                      <legend className={labelVariants()}>{t('queryBuilder.type.tag')}</legend>
+                      <div className="rounded-md border">
+                        <TagSearchList
+                          autoFocus={false}
+                          isSelected={(tag) => tag.name === tagExpr}
+                          onSelect={(tag) => {
+                            setTagExpr(tag.name)
+                            setTagId(tag.tag_id)
+                          }}
+                        />
+                      </div>
+                    </fieldset>
                   )}
 
                   {/* ---- Property Query Form ---- */}
                   {queryType === 'property' && (
                     <div className="space-y-2">
                       <Label htmlFor="qb-prop-key">{t('queryBuilder.propertyKey')}</Label>
-                      <div>
-                        <Input
-                          id="qb-prop-key"
-                          value={propertyKey}
-                          onChange={(e) => setPropertyKey(e.target.value)}
-                          placeholder={t('queryBuilder.propertyKeyPlaceholder')}
-                          list="qb-prop-key-list"
-                          aria-autocomplete="list"
-                          aria-controls="qb-prop-key-list"
-                          aria-invalid={propertyKeyUnknown}
-                          aria-describedby={propertyKeyUnknown ? 'qb-prop-key-warning' : undefined}
-                        />
-                        <datalist id="qb-prop-key-list" data-testid="qb-prop-key-list">
-                          {knownPropertyKeys.map((k) => (
-                            <option key={k} value={k}>
-                              {k}
-                            </option>
-                          ))}
-                        </datalist>
-                        {propertyKeyUnknown && (
-                          // Its text follows every key typed, so it waits its turn.
-                          <FieldError id="qb-prop-key-warning" role={undefined} aria-live="polite">
-                            {t('queryBuilder.propertyKeyUnknown', { key: propertyKeyTrimmed })}
-                          </FieldError>
-                        )}
-                      </div>
+                      <PropertyKeySelect
+                        id="qb-prop-key"
+                        size="default"
+                        extraKeys={COLUMN_KEYS}
+                        value={propertyKey}
+                        onChange={setPropertyKey}
+                      />
 
                       <Label htmlFor="qb-prop-operator">{t('queryBuilder.propertyOperator')}</Label>
                       <Select value={propertyOperator} onValueChange={setPropertyOperator}>

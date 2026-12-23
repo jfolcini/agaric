@@ -212,11 +212,10 @@ async function expand(user: ReturnType<typeof userEvent.setup>) {
 
 /** Drive the REAL BacklinkFilterBuilder to apply a BlockType filter. */
 async function applyBlockTypeFilter(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: /Add filter/i }))
-  // The add-filter row is lazy.
-  await user.selectOptions(await screen.findByLabelText('Filter category'), 'type')
-  await user.selectOptions(screen.getByLabelText('Block type value'), 'page')
-  await user.click(screen.getByRole('button', { name: /Apply filter/i }))
+  await user.click(await screen.findByRole('button', { name: 'Add filter' }))
+  await user.click(screen.getByRole('button', { name: /^Block type/ }))
+  // The form is lazy.
+  await user.click(await screen.findByRole('button', { name: 'Page' }))
 }
 
 afterEach(() => {
@@ -491,7 +490,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
 describe('UnlinkedReferences — the sort loads property definitions on first touch', () => {
   it('expanding the panel lists no property definitions until the sort is opened', async () => {
     const user = userEvent.setup()
-    mockedListUnlinked.mockResolvedValue(makeResponse({ ids: ['B1'], total: 1, filtered: 1 }))
+    mockedListUnlinked.mockResolvedValue(makeResponse({ ids: ['B1'], total: 6, filtered: 6 }))
 
     renderPanel()
     await expand(user)

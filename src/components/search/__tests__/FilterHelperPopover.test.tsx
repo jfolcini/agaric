@@ -7,7 +7,7 @@
  *  - axe audit on the menu and tag-picker states.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -34,6 +34,11 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       ...actual.commands,
       listTagsByPrefix: (...args: unknown[]) =>
         mockedListTags(...args).then((data: unknown) => ({ status: 'ok', data })),
+      listPropertyKeys: async () => ({ status: 'ok', data: ['area'] }),
+      listPropertyDefs: async () => ({
+        status: 'ok',
+        data: { items: [], next_cursor: null, has_more: false, total_count: null },
+      }),
     },
   }
 })
@@ -86,22 +91,11 @@ describe('FilterHelperPopover — i18n', () => {
   it('renders the trigger and menu category labels via t()', async () => {
     const user = userEvent.setup()
     renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     expect(screen.getByText(t('search.filterCategory.tag'))).toBeInTheDocument()
     expect(screen.getByText(t('search.filterCategory.pathInclude'))).toBeInTheDocument()
     expect(screen.getByText(t('search.filterCategory.pathExclude'))).toBeInTheDocument()
     expect(screen.getByText(t('search.filterCategoryTip'))).toBeInTheDocument()
-  })
-
-  it('lists the categories as plain buttons, not a menu without arrow-key support', async () => {
-    const user = userEvent.setup()
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    const dialog = await screen.findByRole('dialog', { name: t('search.addFilter') })
-    expect(within(dialog).queryByRole('menu')).toBeNull()
-    expect(
-      within(dialog).getByRole('button', { name: /^Page path \(include\)/ }),
-    ).toBeInTheDocument()
   })
 
   it('renders the trigger as the compact "Add filter" button the other filter bars use', () => {
@@ -116,23 +110,6 @@ describe('FilterHelperPopover — i18n', () => {
     expect(icons[0]).toHaveClass('lucide-funnel')
     expect(icons[0]).toHaveAttribute('aria-hidden', 'true')
   })
-
-  it('renders the tag-picker "Back" button via t()', async () => {
-    const user = userEvent.setup()
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    expect(screen.getByRole('button', { name: t('search.filterHelper.back') })).toBeInTheDocument()
-  })
-
-  it('renders the path form "Back" + "Add" buttons via t()', async () => {
-    const user = userEvent.setup()
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.pathInclude')))
-    expect(screen.getByRole('button', { name: t('search.filterHelper.back') })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('search.filterHelper.add') })).toBeInTheDocument()
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -144,7 +121,7 @@ describe('FilterHelperPopover — tag picker', () => {
     const user = userEvent.setup()
     mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha'), tag('TAG_2', 'alps')])
     renderPopover({ onAddTag })
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.tag')))
     await screen.findByRole('option', { name: 'alpha' })
     return { user, onAddTag }
@@ -175,39 +152,36 @@ describe('FilterHelperPopover — tag picker', () => {
 // ---------------------------------------------------------------------------
 
 describe('FilterHelperPopover — path filters', () => {
-  it('include form calls onAddPathInclude with the trimmed glob', async () => {
+  it('include form calls onAddPathInclude with the trimmed pattern', async () => {
     const user = userEvent.setup()
     const { onAddPathInclude } = renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.pathInclude')))
-    await user.type(screen.getByLabelText(t('search.filterCategory.pathInclude')), '  Journal/*  ')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.type(screen.getByLabelText(t('pageBrowser.filter.facetPath')), '  Journal/*  ')
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddPathInclude).toHaveBeenCalledWith('Journal/*')
   })
 
   it('exclude form calls onAddPathExclude', async () => {
     const user = userEvent.setup()
     const { onAddPathExclude } = renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.pathExclude')))
-    await user.type(screen.getByLabelText(t('search.filterCategory.pathExclude')), 'Archive/**')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.type(screen.getByLabelText(t('pageBrowser.filter.facetPath')), 'Archive/**')
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddPathExclude).toHaveBeenCalledWith('Archive/**')
   })
 
-  it('#718 — a glob with spaces is submitted verbatim and survives the query round-trip', async () => {
+  it('#718 — a pattern with spaces is submitted verbatim and survives the query round-trip', async () => {
     const user = userEvent.setup()
     const { onAddPathInclude } = renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.pathInclude')))
-    await user.type(
-      screen.getByLabelText(t('search.filterCategory.pathInclude')),
-      'Meeting Notes/*',
-    )
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.type(screen.getByLabelText(t('pageBrowser.filter.facetPath')), 'Meeting Notes/*')
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddPathInclude).toHaveBeenCalledWith('Meeting Notes/*')
 
-    // SearchPanel builds the token from this raw glob and re-serialises the
+    // SearchPanel builds the token from this raw pattern and re-serialises the
     // query — the serialiser must quote the value so the re-parsed query
     // yields the same single chip, not `path:Meeting` + free text.
     const token: FilterToken = {
@@ -222,7 +196,7 @@ describe('FilterHelperPopover — path filters', () => {
     expect(round.freeText).toBe('')
   })
 
-  it('#718 review — a glob containing a literal `"` is rejected (no round-trip without escapes)', async () => {
+  it('#718 review — a pattern containing a literal `"` is rejected (no round-trip without escapes)', async () => {
     // `My "Q" Notes/*` would serialise to `path:"My "Q" Notes/*"`, which the
     // tokeniser closes at the `" ` boundary inside the value — the query
     // fragments into chip `My "Q` + free text on re-parse. The DSL has no
@@ -230,11 +204,11 @@ describe('FilterHelperPopover — path filters', () => {
     // #152 rule).
     const user = userEvent.setup()
     const { onAddPathInclude } = renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.pathInclude')))
-    await user.type(screen.getByLabelText(t('search.filterCategory.pathInclude')), 'My "Q" Notes/*')
+    await user.type(screen.getByLabelText(t('pageBrowser.filter.facetPath')), 'My "Q" Notes/*')
     expect(screen.getByRole('alert')).toHaveTextContent(t('search.filterHelper.pathValueInvalid'))
-    const addButton = screen.getByRole('button', { name: t('search.filterHelper.add') })
+    const addButton = screen.getByRole('button', { name: t('filters.add') })
     expect(addButton).toBeDisabled()
     await user.click(addButton)
     expect(onAddPathInclude).not.toHaveBeenCalled()
@@ -251,7 +225,7 @@ async function openCategory(categoryKey: string): Promise<{
 }> {
   const user = userEvent.setup()
   const { onAddFilter } = renderPopover()
-  await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+  await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
   await user.click(screen.getByText(t(categoryKey)))
   return { user, onAddFilter }
 }
@@ -263,7 +237,7 @@ describe('FilterHelperPopover — state filter', () => {
       screen.getByLabelText(t('search.filterHelper.stateValueLabel')),
       'TODO',
     )
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({ kind: 'state', value: 'TODO', span: [0, 0] })
     expect(tokenSource(onAddFilter.mock.calls[0]?.[0] as FilterToken)).toBe('state:TODO')
   })
@@ -275,29 +249,16 @@ describe('FilterHelperPopover — state filter', () => {
       'DONE',
     )
     await user.click(screen.getByRole('radio', { name: t('search.filterHelper.exclude') }))
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({ kind: 'notState', value: 'DONE', span: [0, 0] })
     expect(tokenSource(onAddFilter.mock.calls[0]?.[0] as FilterToken)).toBe('not-state:DONE')
   })
 
   it('closes the popover after adding', async () => {
     const { user } = await openCategory('search.filterCategory.state')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     await waitFor(() => {
       expect(screen.queryByTestId('state-filter-form')).not.toBeInTheDocument()
-    })
-  })
-
-  it('moves focus to the state value control on open', async () => {
-    await openCategory('search.filterCategory.state')
-    // Focus must land on the form's primary control (not orphaned on
-    // document.body when the clicked menu item unmounts), matching the
-    // tag/path pattern.
-    await waitFor(() => {
-      expect(document.activeElement).toHaveAttribute(
-        'aria-label',
-        t('search.filterHelper.stateValueLabel'),
-      )
     })
   })
 
@@ -319,7 +280,7 @@ describe('FilterHelperPopover — priority filter', () => {
       screen.getByLabelText(t('search.filterHelper.priorityValueLabel')),
       '2',
     )
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({ kind: 'priority', value: '2', span: [0, 0] })
     expect(tokenSource(onAddFilter.mock.calls[0]?.[0] as FilterToken)).toBe('priority:2')
   })
@@ -331,7 +292,7 @@ describe('FilterHelperPopover — priority filter', () => {
       'none',
     )
     await user.click(screen.getByRole('radio', { name: t('search.filterHelper.exclude') }))
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'notPriority',
       value: 'none',
@@ -358,7 +319,7 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
       screen.getByLabelText(t('search.filterHelper.dateBucketLabel')),
       'today',
     )
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'due',
       value: { kind: 'named', name: 'today' },
@@ -374,7 +335,7 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateOpLabel')), '>=')
     const dateInput = screen.getByLabelText(t('search.filterHelper.dateValueLabel'))
     await user.type(dateInput, '2026-01-01')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'scheduled',
       value: { kind: 'op', op: '>=', date: '2026-01-01' },
@@ -390,24 +351,14 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
     const { user, onAddFilter } = await openCategory('search.filterCategory.lastEdited')
     expect(screen.getByText(t('search.filterCategory.lastEdited'))).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateShapeLabel')), 'days')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(tokenSource(onAddFilter.mock.calls[0]?.[0] as FilterToken)).toBe('edited:7d')
   })
 
   it('disables Add in op mode until a date is entered', async () => {
     const { user } = await openCategory('search.filterCategory.due')
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateShapeLabel')), 'op')
-    expect(screen.getByRole('button', { name: t('search.filterHelper.add') })).toBeDisabled()
-  })
-
-  it('moves focus to the date-shape control on open', async () => {
-    await openCategory('search.filterCategory.due')
-    await waitFor(() => {
-      expect(document.activeElement).toHaveAttribute(
-        'aria-label',
-        t('search.filterHelper.dateShapeLabel'),
-      )
-    })
+    expect(screen.getByRole('button', { name: t('filters.add') })).toBeDisabled()
   })
 
   it('has no axe violations', async () => {
@@ -424,9 +375,10 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
 describe('FilterHelperPopover — property filter', () => {
   it('emits a `prop` token with key + value', async () => {
     const { user, onAddFilter } = await openCategory('search.filterCategory.prop')
-    await user.type(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
+    await screen.findByRole('option', { name: 'area' })
+    await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'prop',
       key: 'area',
@@ -439,9 +391,10 @@ describe('FilterHelperPopover — property filter', () => {
   it('emits a `notProp` token when exclude is toggled', async () => {
     const { user, onAddFilter } = await openCategory('search.filterCategory.prop')
     await user.click(screen.getByRole('radio', { name: t('search.filterHelper.exclude') }))
-    await user.type(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
+    await screen.findByRole('option', { name: 'area' })
+    await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')
-    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'notProp',
       key: 'area',
@@ -453,9 +406,10 @@ describe('FilterHelperPopover — property filter', () => {
 
   it('keeps Add disabled until both key and value are filled', async () => {
     const { user } = await openCategory('search.filterCategory.prop')
-    const add = screen.getByRole('button', { name: t('search.filterHelper.add') })
+    const add = screen.getByRole('button', { name: t('filters.add') })
     expect(add).toBeDisabled()
-    await user.type(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
+    await screen.findByRole('option', { name: 'area' })
+    await user.selectOptions(screen.getByLabelText(t('search.filterHelper.propKeyLabel')), 'area')
     expect(add).toBeDisabled()
     await user.type(screen.getByLabelText(t('search.filterHelper.propValueLabel')), 'x')
     expect(add).toBeEnabled()
@@ -473,23 +427,6 @@ describe('FilterHelperPopover — property filter', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Container padding
-// ---------------------------------------------------------------------------
-
-describe('FilterHelperPopover — container padding', () => {
-  it('uses the tight menu padding for the category list and form padding once a form opens', async () => {
-    const user = userEvent.setup()
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    const content = await screen.findByRole('dialog', { name: t('search.addFilter') })
-    expect(content).toHaveClass('p-1')
-
-    await user.click(screen.getByText(t('search.filterCategory.pathInclude')))
-    expect(content).toHaveClass('p-3')
-  })
-})
-
-// ---------------------------------------------------------------------------
 // axe audits
 // ---------------------------------------------------------------------------
 
@@ -497,7 +434,7 @@ describe('FilterHelperPopover — a11y', () => {
   it('has no axe violations in the category menu', async () => {
     const user = userEvent.setup()
     renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await screen.findByRole('button', { name: /^Page path \(include\)/ })
     await waitFor(
       async () => {
@@ -511,7 +448,7 @@ describe('FilterHelperPopover — a11y', () => {
     const user = userEvent.setup()
     mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha'), tag('TAG_2', 'beta')])
     renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.tag')))
     await screen.findByRole('option', { name: 'alpha' })
     await waitFor(

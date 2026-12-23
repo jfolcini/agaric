@@ -1,7 +1,7 @@
 /**
  * E2E — menu / popover / dropdown open → item → Escape → focus-restore flows.
  *
- * These five non-touch surfaces have unit coverage but no end-to-end proof
+ * These non-touch surfaces have unit coverage but no end-to-end proof
  * that, in the real app shell, the trigger opens the overlay, an item inside
  * fires, and dismissal (Escape / outside-click / select) both closes the
  * overlay AND restores focus to the trigger. We assert on rendered DOM only —
@@ -10,24 +10,23 @@
  *
  * Surfaces covered:
  *   1. TabBar tab switcher               (src/components/layout/TabBar.tsx)
- *   2. Source page picker (Add filter)   (src/components/backlink-filter/categories/SourcePageFilterForm.tsx)
- *   3. FilterHelperPopover (Add filter)  (src/components/search/FilterHelperPopover.tsx)
+ *   2. The Add filter menu               (src/components/filters/AddFilterMenu.tsx)
+ *   3. Add filter in Search              (src/components/search/FilterHelperPopover.tsx)
  *   4. JournalCalendarDropdown           (src/components/journal/JournalCalendarDropdown.tsx)
- *   5. HasTagFilterForm tag picker       (src/components/backlink-filter/categories/HasTagFilterForm.tsx)
  *
  * Harness: the established `./helpers` exports (`waitForBoot`, `openPage`,
  * `openSearchView`, `activePopover`) — no bespoke scaffolding.
  */
 
-import type { Page } from '@playwright/test'
-
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activePopover,
-  chooseSelectOption,
   expect,
+  openAddFilter,
   openPage,
   openPageInNewTab,
   openSearchView,
+  pickFilterRow,
+  seedLinksTo,
   test,
   waitForBoot,
 } from './helpers'
@@ -67,124 +66,66 @@ test.describe('TabBar tab switcher (#1171 surface 1) @pages', () => {
 })
 
 // ===========================================================================
-// 2. Source page picker (linked references › Add filter › Source page)
+// 2. The Add filter menu: a row with a form, the way back, and Escape
 // ===========================================================================
-//
-// SourcePageFilterForm (src/components/backlink-filter/categories/
-// SourcePageFilterForm.tsx) mounts in the add-filter row when the Source page
-// category is picked. Its picker button opens a popover listing the pages the
-// references come from. Seed data: "Quick Notes" QN_1 contains
-// [[PAGE_GETTING_STARTED]], so "Getting Started" lists Quick Notes. The picker
-// sits inside the add-filter form, whose Escape cancels the row: an Escape that
-// closes the list must leave the row and its picker in place.
 
-/** Open Add filter on Getting Started's references and pick the Source page category. */
-async function openSourcePagePicker(page: Page) {
-  await waitForBoot(page)
-  await openPage(page, 'Getting Started')
-  const refs = page.getByTestId('linked-references')
-  await refs.getByRole('button', { name: 'Add filter', exact: true }).click()
-  await chooseSelectOption(page, 'Filter category', 'Source page')
-  return refs.getByTestId('source-page-picker')
-}
-
-test.describe('Source page picker (#1171 surface 2) @pages @search', () => {
-  test('open → pick a page → Escape closes the list and restores focus to its trigger', async ({
+test.describe('The Add filter menu (#7603) @pages @search', () => {
+  test('a row opens its form, the arrow leads back to that row, and Escape restores the button', async ({
     page,
   }) => {
-    const trigger = await openSourcePagePicker(page)
-    await expect(trigger).toHaveText('Select page')
-    await trigger.click()
+    await waitForBoot(page)
+    await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
+    await openPage(page, 'Getting Started')
+    const refs = page.getByTestId('linked-references')
+    const trigger = refs.getByRole('button', { name: 'Add filter', exact: true })
 
-    const popover = activePopover(page)
-    await expect(popover.getByPlaceholder('Search pages...')).toBeVisible()
+    const pop = await pickFilterRow(page, 'Source page', refs)
+    await expect(pop.getByRole('heading', { name: 'Source page' })).toBeVisible()
+    const back = pop.getByRole('button', { name: 'Back to all filters' })
+    await expect(back).toBeFocused()
+    await back.press('Enter')
+    await expect(pop.getByRole('button', { name: /^Source page/ })).toBeFocused()
 
-    // Picking a row closes the list and names the page on the trigger.
-    await popover.getByRole('button', { name: /^Quick Notes/ }).click()
-    await expect(activePopover(page)).toHaveCount(0)
-    await expect(trigger).toHaveText('Quick Notes')
-
-    await trigger.click()
-    await expect(activePopover(page)).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(activePopover(page)).toHaveCount(0)
+    await expect(pop).toHaveCount(0)
     await expect(trigger).toBeFocused()
-  })
 
-  test('outside-click closes the Source page list', async ({ page }) => {
-    const trigger = await openSourcePagePicker(page)
-    await trigger.click()
-    await expect(activePopover(page)).toBeVisible()
-
-    // Click the page title (well outside the popover) → Radix outside-click
-    // dismissal.
-    await page.locator('[aria-label="Page title"]').click()
-    await expect(activePopover(page)).toHaveCount(0)
+    // It opens on the menu again, and a page picked in the form closes it.
+    await pickFilterRow(page, 'Source page', refs)
+    await pop.getByRole('button', { name: /^Quick Notes/ }).click()
+    await expect(pop).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await expect(refs.getByRole('group', { name: /source page is Quick Notes/ })).toBeVisible()
   })
 })
 
 // ===========================================================================
-// 3. FilterHelperPopover — search panel "Add filter"
+// 3. Add filter in Search
 // ===========================================================================
-//
-// FilterHelperPopover (src/components/search/FilterHelperPopover.tsx) anchors
-// the "Add filter" button (data-testid="add-filter-button", line 239) in the
-// SearchPanel. Clicking it opens the category menu (data-testid
-// "filter-helper-menu", line 250); picking "Tag" swaps the content in place to
-// the tag value form (data-testid "filter-helper-tag", line 291); selecting an
-// option applies the filter and closes the popover (handleTagSelect, lines
-// 173-176).
 
-test.describe('FilterHelperPopover +Filter (#1171 surface 3) @search', () => {
+test.describe('Add filter in Search (#1171 surface 3) @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
 
-  test('open menu → pick Tag dimension → value form → apply closes the popover', async ({
-    page,
-  }) => {
-    await page.getByTestId('add-filter-button').click()
-
-    // Main category menu.
-    const helperMenu = page.getByTestId('filter-helper-menu')
-    await expect(helperMenu).toBeVisible()
-
-    // Pick the "Tag" dimension → the in-place tag value form replaces the menu.
-    await helperMenu.getByText('Tag', { exact: true }).click()
-    const tagForm = page.getByTestId('filter-helper-tag')
-    await expect(tagForm).toBeVisible()
-    await expect(helperMenu).toHaveCount(0)
-
-    // The tag listbox is an ARIA combobox/listbox; seed tags come from
-    // list_tags_by_prefix. Applying #work routes through onAddTag and closes
-    // the popover (FilterHelperPopover.tsx lines 173-176).
-    await tagForm.getByRole('option', { name: 'work', exact: true }).click()
-    await expect(page.getByTestId('filter-helper-tag')).toHaveCount(0)
-
-    // The applied filter surfaces as a chip and is reflected in the query.
+  test('picking a tag in its form adds the token and closes the menu', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Tag')
+    await pop.getByRole('option', { name: 'work', exact: true }).click()
+    await expect(pop).toHaveCount(0)
     await expect(page.getByTestId('filter-chip-bar')).toContainText('tag:#work')
   })
 
-  test('Escape inside the tag form closes the FilterHelperPopover', async ({ page }) => {
-    await page.getByTestId('add-filter-button').click()
-    await page.getByTestId('filter-helper-menu').getByText('Tag', { exact: true }).click()
-    const tagInput = page.getByTestId('filter-helper-tag').getByRole('combobox')
-    await expect(tagInput).toBeVisible()
-
-    // The tag combobox handles Escape → handleOpenChange(false) (lines
-    // 198-201), closing the whole popover.
-    await tagInput.press('Escape')
-    await expect(page.getByTestId('filter-helper-tag')).toHaveCount(0)
-    await expect(page.getByTestId('filter-helper-menu')).toHaveCount(0)
+  test('Escape in the tag form closes the menu', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Tag')
+    await pop.getByRole('combobox').press('Escape')
+    await expect(pop).toHaveCount(0)
+    await expect(page.getByTestId('add-filter-button')).toBeFocused()
   })
 
-  test('outside-click closes the FilterHelperPopover', async ({ page }) => {
-    await page.getByTestId('add-filter-button').click()
-    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
-
-    // Click the search input (outside the Radix popover) → dismissal.
+  test('a press outside closes the menu', async ({ page }) => {
+    const pop = await openAddFilter(page)
     await page.getByPlaceholder('Search blocks...').click()
-    await expect(page.getByTestId('filter-helper-menu')).toHaveCount(0)
+    await expect(pop).toHaveCount(0)
   })
 })
 
@@ -273,100 +214,5 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     await page.getByRole('button', { name: 'Previous day' }).click()
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
     await expect(dateDisplay).not.toHaveText(before ?? '')
-  })
-})
-
-// ===========================================================================
-// 5. HasTagFilterForm tag picker (backlink "Has tag" filter)
-// ===========================================================================
-//
-// The backlink BacklinkFilterBuilder (LinkedReferences.tsx lines 356-366)
-// exposes an "Add filter" button (backlink.addFilterLabel = "Add filter",
-// BacklinkFilterBuilder.tsx lines 202-211). It reveals AddFilterRow, whose
-// category Select offers "Has tag" (AddFilterRow.tsx line 251), mounting
-// HasTagFilterForm. That form's trigger (data-testid="tag-search-popover")
-// opens a Radix popover around the shared TagSearchList, a cmdk list of the
-// seed tags; selecting one closes the popover.
-
-test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', () => {
-  test('Has tag filter → tag picker opens → select a tag → Escape closes', async ({ page }) => {
-    await waitForBoot(page)
-    await openPage(page, 'Getting Started')
-
-    const refs = page.getByTestId('linked-references')
-    await expect(refs).toBeVisible()
-
-    // Reveal the AddFilterRow inside the backlink filter builder. This "Add
-    // filter" button is scoped to the linked-references panel (distinct from
-    // the pages-view "Add filter").
-    await refs.getByRole('button', { name: 'Add filter', exact: true }).click()
-
-    // Pick the "Has tag" category from the Select. The trigger is labelled
-    // "Filter category" (backlink.filterCategoryLabel, references.ts:109).
-    await refs.getByRole('combobox', { name: 'Filter category' }).click()
-    await page.getByRole('option', { name: 'Has tag' }).click()
-
-    // HasTagFilterForm mounts its trigger button (data-testid
-    // "tag-search-popover").
-    const tagTrigger = page.getByTestId('tag-search-popover')
-    await expect(tagTrigger).toBeVisible()
-    await tagTrigger.click()
-
-    // The popover (MenuPopoverContent → data-slot="popover-content") hosts the
-    // cmdk Command list seeded with work/personal/idea tags.
-    const popover = activePopover(page)
-    await expect(popover).toBeVisible()
-    await expect(popover.getByPlaceholder('Search tags...')).toBeVisible()
-
-    // Selecting a tag closes the popover and relabels the trigger.
-    await popover.getByRole('option', { name: 'work' }).click()
-    await expect(activePopover(page)).toHaveCount(0)
-    await expect(page.getByTestId('tag-search-popover')).toHaveText('work')
-
-    // Re-open and confirm Escape dismisses the Radix popover.
-    await page.getByTestId('tag-search-popover').click()
-    await expect(activePopover(page)).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(activePopover(page)).toHaveCount(0)
-  })
-
-  // The Select returns focus to its trigger one timer after its list
-  // unmounts. The timer is held here until the picker is open, the order a
-  // stalled main thread produces by chance.
-  test('the tag picker stays open when the category Select refocuses late', async ({ page }) => {
-    await waitForBoot(page)
-    await openPage(page, 'Getting Started')
-
-    const refs = page.getByTestId('linked-references')
-    await refs.getByRole('button', { name: 'Add filter', exact: true }).click()
-    await refs.getByRole('combobox', { name: 'Filter category' }).click()
-
-    await page.evaluate(() => {
-      const w = window as unknown as { __held: Array<() => void>; setTimeout: unknown }
-      const realSetTimeout = window.setTimeout.bind(window)
-      w.__held = []
-      w.setTimeout = (fn: () => void, ms?: number, ...rest: unknown[]) => {
-        if (ms) return realSetTimeout(fn, ms, ...rest)
-        w.__held.push(fn)
-        return 0
-      }
-    })
-    await page.getByRole('option', { name: 'Has tag' }).click()
-
-    await page.getByTestId('tag-search-popover').click()
-    const popover = activePopover(page)
-    await expect(popover.getByPlaceholder('Search tags...')).toBeFocused()
-
-    const released = await page.evaluate(() => {
-      const w = window as unknown as { __held: Array<() => void> }
-      const held = w.__held.splice(0)
-      for (const fn of held) fn()
-      return held.length
-    })
-    expect(released).toBeGreaterThan(0)
-
-    await expect(popover.getByPlaceholder('Search tags...')).toBeFocused()
-    await popover.getByRole('option', { name: 'work' }).click()
-    await expect(page.getByTestId('tag-search-popover')).toHaveText('work')
   })
 })

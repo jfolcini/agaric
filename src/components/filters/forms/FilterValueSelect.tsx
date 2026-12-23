@@ -1,28 +1,4 @@
-/**
- * FilterValueSelect — shared single-select control over a per-category
- * value vocabulary, consumed by BOTH filter surfaces:
- *   - search builder forms (`components/search/filter-forms/`)
- *   - backlink category forms (`components/backlink-filter/categories/`)
- *
- * The State/Status and Priority forms on each surface had
- * byte-for-byte-duplicated `<Select>` scaffolding that differed ONLY in
- * the option vocabulary, the aria-label, and (search-only) the focus
- * trigger ref. This component parametrizes exactly those points so each
- * surface keeps its OWN behavior:
- *
- *   - Search State      passes the shared `useStateFilterOptions()` vocab
- *   - Backlink Status   passes the SAME `useStateFilterOptions()` vocab
- *   - Search Priority   passes `PRIORITY_LEVELS` + `none`
- *   - Backlink Priority passes the SAME `PRIORITY_LEVELS` + `none`
- *                       (with translated labels)
- *
- * State/Status are unified: both source the one
- * canonical set from `components/filters/forms/stateVocabulary.ts`, so the
- * value set can't drift. Priority is unified too: both
- * surfaces read `PRIORITY_LEVELS` plus the `none` sentinel. This
- * control is vocabulary-agnostic — it just renders whatever `options` a
- * caller passes; `label` may differ from `value`, so options carry both.
- */
+/** FilterValueSelect — one value of a filter's fixed set, in Search's forms. */
 
 import type React from 'react'
 
@@ -42,19 +18,11 @@ export interface FilterValueOption {
 }
 
 export interface FilterValueSelectProps {
-  /** Per-surface vocabulary. Each caller passes its OWN set (not unified). */
   options: readonly FilterValueOption[]
   value: string
   onValueChange: (value: string) => void
   /** Accessible label for the trigger. */
   ariaLabel: string
-  /**
-   * Optional ref to the trigger button. The search forms use this to move
-   * focus into the sub-form on open; the backlink forms omit it.
-   */
-  triggerRef?: React.Ref<HTMLButtonElement>
-  /** Optional extra classes for the trigger (backlink uses compact sizing). */
-  triggerClassName?: string
 }
 
 export function FilterValueSelect({
@@ -62,12 +30,10 @@ export function FilterValueSelect({
   value,
   onValueChange,
   ariaLabel,
-  triggerRef,
-  triggerClassName,
 }: FilterValueSelectProps): React.ReactElement {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger ref={triggerRef} size="sm" className={triggerClassName} aria-label={ariaLabel}>
+      <SelectTrigger size="sm" aria-label={ariaLabel}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

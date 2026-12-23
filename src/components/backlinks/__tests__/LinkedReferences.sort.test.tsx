@@ -65,6 +65,8 @@ beforeEach(async () => {
   await seedNote('A', '2026-03-01')
   await seedNote('B', '2026-01-01')
   await seedNote('C', null)
+  // The sort shows from six references up.
+  for (const filler of ['X', 'Y', 'Z']) await seedNote(filler, null)
 })
 
 function renderPanel() {

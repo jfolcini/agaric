@@ -11,7 +11,6 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
-  activeSheet,
   attachFile,
   expect,
   expect44,
@@ -25,6 +24,8 @@ import {
   openSearchSheet,
   openSettingsTab,
   pageTitle,
+  pickFilterRow,
+  seedLinksTo,
   test,
   waitForBoot,
   withTouch,
@@ -133,11 +134,9 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     await waitForBoot(page)
     await navigateToView(page, 'Advanced query')
     const root = page.getByRole('group', { name: 'Filter', exact: true })
-    await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-    const pop = activeSheet(page)
-    await pop.getByRole('button', { name: /^State/ }).click()
+    const pop = await pickFilterRow(page, 'State', root)
     await pop.getByRole('checkbox', { name: 'DONE', exact: true }).click()
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     const leaf = root.getByTestId('filter-group-leaf')
     await expect(leaf).toHaveCount(1)
     await expect44(leaf.getByRole('button', { name: 'NOT', exact: true }), 'leaf NOT')
@@ -157,6 +156,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
 
   test("References' sort toggle is as tall as its field picker", async ({ page }) => {
     await waitForBoot(page)
+    await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
     await openPageMobile(page, 'Getting Started')
     const sort = page
       .getByTestId('linked-references')

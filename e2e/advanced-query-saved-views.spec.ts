@@ -13,12 +13,12 @@ import type { Locator, Page } from '@playwright/test'
 
 import { openQueryForm } from './domain'
 import {
-  activePopover,
   activeSuggestionList,
   expect,
   focusBlock,
   navigateToView,
   openPage,
+  pickFilterRow,
   switchToSpace,
   test,
   waitForBoot,
@@ -60,9 +60,7 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
 }) => {
   await navigateToView(page, 'Advanced query')
   const root = page.getByRole('group', { name: 'Filter', exact: true })
-  await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Tag/ }).click()
+  const pop = await pickFilterRow(page, 'Tag', root)
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await expect(tagLeaf(page)).toBeVisible()
   await expect(resultRows(page)).toHaveText(WORK_ROWS)

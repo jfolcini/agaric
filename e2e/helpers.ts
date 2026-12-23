@@ -557,7 +557,7 @@ export async function expectNoHorizontalOverflow(
 // React may keep the DOM node around for a commit or two (e.g. during the
 // unmount animation), and the next test can briefly see both the stale and
 // the fresh portal container at the same time. Root-level queries like
-// `page.getByRole('button', { name: 'Apply' })` then either:
+// `page.getByRole('button', { name: 'Add' })` then either:
 //   - match two elements → `toBeVisible()` throws "resolved to N elements"
 //   - match the stale one first → the assertion hits the wrong subtree.
 //
@@ -589,7 +589,7 @@ export function activePopover(page: Page): Locator {
 }
 
 /**
- * Open the Pages-view "Add filter" popover (a bottom sheet on a phone)
+ * Open the *Add filter* menu in `scope` (a popover, a bottom sheet on a phone)
  * and return its content locator, guaranteeing it is visible before the caller
  * interacts with it.
  *
@@ -601,8 +601,8 @@ export function activePopover(page: Page): Locator {
  * The re-click fires solely on the not-opened path, so it can't toggle an
  * already-open popover shut.
  */
-export async function openAddFilter(page: Page): Promise<Locator> {
-  const trigger = page.getByRole('button', { name: 'Add filter' })
+export async function openAddFilter(page: Page, scope: Page | Locator = page): Promise<Locator> {
+  const trigger = scope.getByRole('button', { name: 'Add filter', exact: true })
   const pop = activePopover(page).or(activeSheet(page))
   await trigger.click()
   try {
@@ -611,6 +611,17 @@ export async function openAddFilter(page: Page): Promise<Locator> {
     await trigger.click()
     await expect(pop).toBeVisible({ timeout: 10000 })
   }
+  return pop
+}
+
+/** Press the row `filter` of the *Add filter* menu in `scope`, and return the popover it is in. */
+export async function pickFilterRow(
+  page: Page,
+  filter: string,
+  scope: Page | Locator = page,
+): Promise<Locator> {
+  const pop = await openAddFilter(page, scope)
+  await pop.getByTestId('add-filter-menu').getByText(filter, { exact: true }).click()
   return pop
 }
 
@@ -1297,6 +1308,14 @@ export async function seedSearchBlocks(page: Page, seeds: SearchSeed[]): Promise
   )
   await settleBackend(page)
   return created
+}
+
+/** `count` blocks on Projects linking to `target`; the References' filter controls start at six. */
+export async function seedLinksTo(page: Page, target: string, count: number): Promise<void> {
+  await seedSearchBlocks(
+    page,
+    Array.from({ length: count }, (_, i) => ({ content: `Link ${i + 1} to [[${target}]]` })),
+  )
 }
 
 /** Type `query` into the Search view and submit it. */
@@ -2056,7 +2075,7 @@ export async function chooseSelectOption(
   combobox: string,
   option: string,
 ): Promise<void> {
-  const trigger = page.getByRole('combobox', { name: combobox })
+  const trigger = page.getByRole('combobox', { name: combobox, exact: true })
   await trigger.click()
   // Enter, not a click. In a list long enough to scroll, Radix mounts and unmounts its scroll
   // buttons as the list moves, so the options shift between a click's press and its release and

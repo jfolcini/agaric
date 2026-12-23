@@ -1,4 +1,6 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+
+import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import {
   activeAlertDialog,
@@ -10,9 +12,11 @@ import {
   openAddFilter,
   openSettingsTab,
   pairOnePeer,
+  pickFilterRow,
+  seedLinksTo,
   touchLongPress,
 } from '../helpers'
-import { dismiss, journalMode, type Scene, SETTINGS_TABS } from './app'
+import { dismiss, goToPage, journalMode, type Scene, SETTINGS_TABS } from './app'
 import { seedShowcase } from './seed'
 import { answerWith } from './states'
 
@@ -42,7 +46,8 @@ async function answerSearch(page: Page, text: string, blockType: string): Promis
 }
 
 /** What opens over the journal, the lists and the settings, by itself on a desktop. */
-export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
+export async function listMenus(scene: Scene): Promise<void> {
+  const { page, layout, shot } = scene
   await seedShowcase(page)
   const dialog = { crop: activeDialog(page) }
   const popover = { crop: activePopover(page), around: 40 }
@@ -160,7 +165,7 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
   await shot(
     'search-edited-form',
     async () => {
-      await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
+      await page.getByTestId('add-filter-menu').getByText('Last edited', { exact: true }).click()
       await chooseSelectOption(page, 'Date filter shape', 'Number of days')
       await page.getByRole('spinbutton', { name: 'Number of days' }).fill('0')
     },
@@ -250,5 +255,36 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
       },
       dialog,
     )
+    await dismiss(page, layout)
   }
+  await filterMenus(scene)
+}
+
+/** Each view's own *Add filter* menu, and one form of each kind. */
+async function filterMenus({ page, layout, shot }: Scene): Promise<void> {
+  const popover = { crop: activePopover(page), around: 40 }
+  const shotForm = async (name: string, filter: string, scope: Page | Locator = page) => {
+    await shot(name, () => pickFilterRow(page, filter, scope), popover)
+    await dismiss(page, layout)
+  }
+  const shotMenu = async (name: string, scope: Page | Locator = page) => {
+    await shot(name, () => openAddFilter(page, scope), popover)
+    await dismiss(page, layout)
+  }
+  await navigateToView(page, 'Pages')
+  await shotMenu('pages-add-filter')
+  await shotForm('filter-form-path', 'Page path')
+  await shotForm('filter-form-property', 'Has property')
+  await navigateToView(page, 'Graph')
+  await shotMenu('graph-add-filter')
+  await shotForm('filter-form-values', 'Status')
+  await shotForm('filter-form-tag', 'Tag')
+  await navigateToView(page, 'Advanced query')
+  await shotMenu('query-add-filter')
+  await shotForm('filter-form-date', 'Due date')
+  await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
+  await goToPage(page, layout, 'Getting Started')
+  const references = page.getByTestId('linked-references')
+  await shotMenu('references-add-filter', references)
+  await shotForm('filter-form-source-page', 'Source page', references)
 }

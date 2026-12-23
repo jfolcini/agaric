@@ -174,8 +174,6 @@ describe('key existence', () => {
 
     // Agenda Filter
     'agendaFilter.status',
-    'agendaFilter.addFilter',
-    'agendaFilter.apply',
 
     // History
     'history.title',

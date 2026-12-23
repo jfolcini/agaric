@@ -256,8 +256,9 @@ describe('OutgoingLinks (#6749)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('narrows to block references with the kind toggle, and keeps the section on an empty kind', async () => {
+  it('narrows six links to block references with the kind toggle, and keeps the section on an empty kind', async () => {
     const user = userEvent.setup()
+    answer(() => page(Array.from({ length: 6 }, (_, i) => row({ source_id: `SRC_${i}` }))))
     renderSection()
     await expand(user)
     answer(() => page([]))
@@ -265,6 +266,15 @@ describe('OutgoingLinks (#6749)', () => {
     await waitFor(() => expect(listCalls().at(-1)?.[1]).toMatchObject({ kind: 'block_ref' }))
     expect(await screen.findByText(t('outgoingLinks.empty'))).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: t('references.kindBlockRefs') })).toBeChecked()
+  })
+
+  it('has no kind toggle for five links', async () => {
+    const user = userEvent.setup()
+    answer(() => page(Array.from({ length: 5 }, (_, i) => row({ source_id: `SRC_${i}` }))))
+    renderSection()
+    await expand(user)
+    expect(await screen.findAllByText('see the plan')).toHaveLength(5)
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
   })
 
   it('shows the section, uncounted, and the error in it when the read fails', async () => {

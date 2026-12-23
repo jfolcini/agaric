@@ -1,13 +1,7 @@
 /**
- * Phase 4 — AddFilterPopover tests.
- *
- * This suite exercises the REAL component: the Radix Popover is NOT
- * mocked here (it was in the original Phase-4 test). We open the popover by
- * clicking the trigger and assert against the portalled content, so the
- * focus-restore-on-close, reset-on-onOpenChange(false), the predicate emit
- * paths (Eq/Ne/Exists/NotExists), the path-exclude toggle, and the
- * Apply-disabled-when-required-input-empty / autoFocus + Enter
- * behaviour are all covered end-to-end.
+ * The *Add filter* menu of Pages and of a Query group: which filters each
+ * offers, and the primitive every row and form hands over. The menu itself
+ * (rows, back arrow, focus) is `filters/__tests__/AddFilterMenu.test.tsx`.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -18,6 +12,7 @@ import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { FilterGroup } from '@/components/AdvancedQuery/FilterGroup'
 import {
   HasParentMatchingEditor,
@@ -37,67 +32,33 @@ const mockedInvoke = vi.mocked(invoke)
 // nor `FilterGroup`, to keep the import graph acyclic. Production (FilterGroup)
 // injects this exact closure; mirror it here so the has-parent tests exercise the
 // same nested-builder UX they always did.
-const renderHasParentEditor = (props: {
-  onApply: HasParentMatchingEditorProps['onApply']
-  onBack: HasParentMatchingEditorProps['onBack']
-}) => <HasParentMatchingEditor {...props} renderBuilder={(b) => <FilterGroup {...b} />} />
+const renderHasParentEditor = (props: { onApply: HasParentMatchingEditorProps['onApply'] }) => (
+  <HasParentMatchingEditor {...props} renderBuilder={(b) => <FilterGroup {...b} />} />
+)
 
 /** Opens the popover via its trigger and resolves once the dialog is mounted. */
 async function openPopover(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   const trigger = screen.getByRole('button', { name: 'Add filter' })
   await user.click(trigger)
-  await screen.findByRole('dialog', { name: 'Add a filter' })
+  await screen.findByRole('dialog', { name: 'Add filter' })
   return trigger
 }
 
+/** Picks a property from the list, once the space's properties are read. */
+async function pickKey(user: ReturnType<typeof userEvent.setup>, key: string): Promise<void> {
+  await screen.findByRole('option', { name: key })
+  await user.selectOptions(screen.getByLabelText('Property key'), key)
+}
+
+/** The space's properties, by name and type. */
+function mockProperties(types: Record<string, string>): void {
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands(propertyHandlers(types)))
+}
+
 describe('AddFilterPopover', () => {
-  it('renders both filter category groups when opened', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-    expect(screen.getByText('Filters')).toBeInTheDocument()
-    expect(screen.getByText('Pages')).toBeInTheDocument()
-  })
-
-  it('exposes role="dialog" on the popover content (matches aria-haspopup)', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-    expect(screen.getByRole('dialog', { name: 'Add a filter' })).toBeInTheDocument()
-  })
-
-  it('renders the muted helper descriptions for the pages-only facets', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-    expect(
-      screen.getByText('Fully isolated — no inbound links and no outbound links.'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('A titled page with no content blocks.')).toBeInTheDocument()
-    expect(
-      screen.getByText('Nothing links to this page (it may still link out).'),
-    ).toBeInTheDocument()
-  })
-
-  // The value-bearing facets (Tag / Page path / Has property /
-  // Last-edited / Priority) carry short descriptions too, not just the three
-  // boolean facets.
-  it('renders the helper descriptions for the value-bearing facets', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-    expect(screen.getByText('Pages carrying the tag you pick.')).toBeInTheDocument()
-    expect(screen.getByText('Pages whose path matches a glob pattern.')).toBeInTheDocument()
-    expect(screen.getByText('Pages with a property matching a condition.')).toBeInTheDocument()
-    expect(screen.getByText('Pages edited within the chosen window.')).toBeInTheDocument()
-    expect(screen.getByText('Pages set to a priority level.')).toBeInTheDocument()
-  })
-
-  it('renders the "Last edited" group label before the bucket buttons', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-    expect(screen.getByText('Last edited')).toBeInTheDocument()
+  beforeEach(() => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
+    mockProperties({ status: 'text' })
   })
 
   it('adds a boolean Pages primitive immediately on click', async () => {
@@ -106,7 +67,7 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
-    await user.click(screen.getByText('Orphan'))
+    await user.click(screen.getByText('No links in or out'))
     expect(onAddFilter).toHaveBeenCalledWith({ type: 'Orphan' })
   })
 
@@ -116,7 +77,6 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
-    expect(screen.getByText('Hide pages titled with a date (YYYY-MM-DD).')).toBeInTheDocument()
     await user.click(screen.getByText('Exclude journal pages'))
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'PathGlob',
@@ -138,6 +98,7 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
+    await user.click(screen.getByText('Last edited'))
     await user.click(screen.getByText('Edited this week'))
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'LastEdited',
@@ -151,6 +112,7 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
+    await user.click(screen.getByText('Last edited'))
     await user.click(screen.getByText('Edited long ago'))
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'LastEdited',
@@ -166,6 +128,7 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
     await openPopover(user)
 
+    await user.click(screen.getByText('Priority'))
     for (const level of PRIORITY_LEVELS) {
       expect(screen.getByRole('button', { name: level })).toBeInTheDocument()
     }
@@ -179,6 +142,7 @@ describe('AddFilterPopover', () => {
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
+    await user.click(screen.getByText('Priority'))
     await user.click(screen.getByRole('button', { name: '1' }))
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'Priority',
@@ -247,8 +211,8 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Page path'))
-    await user.type(screen.getByLabelText('e.g. Projects/*'), 'Projects/*')
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.type(screen.getByLabelText('Page path'), 'Projects/*')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'PathGlob',
@@ -265,9 +229,9 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Page path'))
-    await user.type(screen.getByLabelText('e.g. Projects/*'), 'Projects/*')
+    await user.type(screen.getByLabelText('Page path'), 'Projects/*')
     await user.click(screen.getByRole('checkbox', { name: 'Exclude matching pages' }))
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'PathGlob',
@@ -278,27 +242,29 @@ describe('AddFilterPopover', () => {
 
   // An unclosed `[` is refused here with the Search parser's rule, not only
   // once the backend rejects the applied chip.
-  it('shows a malformed glob inline and refuses to apply it', async () => {
+  it('shows a malformed pattern inline and refuses to apply it', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
     await openPopover(user)
 
     await user.click(screen.getByText('Page path'))
-    const input = screen.getByLabelText('e.g. Projects/*')
+    const input = screen.getByLabelText('Page path')
     // `[[` is user-event's escape for a literal `[`.
-    await user.type(input, 'Projects/[[ab')
+    expect(input).not.toHaveAttribute('aria-invalid')
+    await user.type(input, ' Projects/[[ab')
 
-    expect(screen.getByRole('alert')).toHaveTextContent('unbalanced bracket')
+    expect(screen.getByRole('alert')).toHaveTextContent('That page name pattern is not valid.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(input).toHaveAccessibleDescription('That page name pattern is not valid.')
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
     await user.type(input, '{Enter}')
     expect(onAddFilter).not.toHaveBeenCalled()
     expect(await axe(document.body)).toHaveNoViolations()
 
     await user.type(input, ']')
     expect(screen.queryByRole('alert')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'PathGlob',
       pattern: 'Projects/[ab]',
@@ -314,9 +280,9 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
+    await pickKey(user, 'status')
     await user.type(screen.getByLabelText('Value'), 'done')
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'HasProperty',
@@ -333,10 +299,10 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
+    await pickKey(user, 'status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'Ne')
     await user.type(screen.getByLabelText('Value'), 'done')
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'HasProperty',
@@ -354,12 +320,12 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
+    await pickKey(user, 'status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'Exists')
     // Value input is gone for Exists.
     expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
     // Apply is enabled on the key alone.
-    const apply = screen.getByRole('button', { name: 'Apply' })
+    const apply = screen.getByRole('button', { name: 'Add' })
     expect(apply).toBeEnabled()
     await user.click(apply)
 
@@ -378,10 +344,10 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
+    await pickKey(user, 'status')
     await user.selectOptions(screen.getByLabelText('Comparison'), 'NotExists')
     expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'HasProperty',
@@ -406,43 +372,6 @@ describe('AddFilterPopover', () => {
     expect(screen.getByText('Many filters can slow the view.')).toBeInTheDocument()
   })
 
-  // --- focus-restore on close ---
-  it('restores focus to the trigger when the popover is dismissed via Escape', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    const trigger = await openPopover(user)
-
-    await user.keyboard('{Escape}')
-    expect(trigger).toHaveFocus()
-  })
-
-  it('restores focus to the trigger after a filter is added (close path)', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    const trigger = await openPopover(user)
-
-    await user.click(screen.getByText('Orphan'))
-    expect(trigger).toHaveFocus()
-  })
-
-  // --- reset on onOpenChange(false) (close discards editor state) ---
-  it('resets the inline editor to the category menu when reopened after close', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    const trigger = await openPopover(user)
-
-    await user.click(screen.getByText('Page path'))
-    await user.type(screen.getByLabelText('e.g. Projects/*'), 'Projects/*')
-
-    // Close (onOpenChange(false)) then reopen — the editor + value must reset.
-    await user.keyboard('{Escape}')
-    await user.click(trigger)
-    await screen.findByRole('dialog', { name: 'Add a filter' })
-
-    expect(screen.queryByLabelText('e.g. Projects/*')).not.toBeInTheDocument()
-    expect(screen.getByText('Filters')).toBeInTheDocument()
-  })
-
   // --- Apply disabled while the required input is empty ---
   it('disables Apply while the path input is empty and enables it once filled', async () => {
     const user = userEvent.setup()
@@ -450,13 +379,11 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Page path'))
-    const apply = screen.getByRole('button', { name: 'Apply' })
+    const apply = screen.getByRole('button', { name: 'Add' })
     expect(apply).toBeDisabled()
-    expect(apply).toHaveAttribute('aria-disabled', 'true')
 
-    await user.type(screen.getByLabelText('e.g. Projects/*'), 'Projects/*')
+    await user.type(screen.getByLabelText('Page path'), 'Projects/*')
     expect(apply).toBeEnabled()
-    expect(apply).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('does not emit on Enter while the path input is empty', async () => {
@@ -466,7 +393,7 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Page path'))
-    const input = screen.getByLabelText('e.g. Projects/*')
+    const input = screen.getByLabelText('Page path')
     input.focus()
     await user.keyboard('{Enter}')
     expect(onAddFilter).not.toHaveBeenCalled()
@@ -478,13 +405,12 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    const apply = screen.getByRole('button', { name: 'Apply' })
+    const apply = screen.getByRole('button', { name: 'Add' })
     // Value alone (no key) keeps Apply disabled — key is always required.
     await user.type(screen.getByLabelText('Value'), 'done')
     expect(apply).toBeDisabled()
-    expect(apply).toHaveAttribute('aria-disabled', 'true')
 
-    await user.type(screen.getByLabelText('Property key'), 'status')
+    await pickKey(user, 'status')
     expect(apply).toBeEnabled()
   })
 
@@ -495,22 +421,12 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
-    const apply = screen.getByRole('button', { name: 'Apply' })
+    await pickKey(user, 'status')
+    const apply = screen.getByRole('button', { name: 'Add' })
     // Default op is Eq → value still required.
     expect(apply).toBeDisabled()
     await user.type(screen.getByLabelText('Value'), 'done')
     expect(apply).toBeEnabled()
-  })
-
-  // --- HasProperty editor autoFocus + Enter-to-apply ---
-  it('autofocuses the property key input when the editor opens', async () => {
-    const user = userEvent.setup()
-    render(<AddFilterPopover onAddFilter={vi.fn()} />)
-    await openPopover(user)
-
-    await user.click(screen.getByText('Has property'))
-    expect(screen.getByLabelText('Property key')).toHaveFocus()
   })
 
   it('applies the property filter on Enter from the value input', async () => {
@@ -520,27 +436,14 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Has property'))
-    await user.type(screen.getByLabelText('Property key'), 'status')
-    await user.type(screen.getByLabelText('Value'), 'done{Enter}')
+    await pickKey(user, 'status')
+    await user.type(screen.getByLabelText('Value'), ' done {Enter}')
 
     expect(onAddFilter).toHaveBeenCalledWith({
       type: 'HasProperty',
       key: 'status',
       predicate: { type: 'Eq', value: { type: 'Text', value: 'done' } },
     })
-  })
-
-  it('does not emit on Enter in the property editor while the key is empty', async () => {
-    const user = userEvent.setup()
-    const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
-    render(<AddFilterPopover onAddFilter={onAddFilter} />)
-    await openPopover(user)
-
-    await user.click(screen.getByText('Has property'))
-    const keyInput = screen.getByLabelText('Property key')
-    keyInput.focus()
-    await user.keyboard('{Enter}')
-    expect(onAddFilter).not.toHaveBeenCalled()
   })
 
   it('has no a11y violations with the popover open', async () => {
@@ -559,7 +462,6 @@ describe('AddFilterPopover', () => {
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} />)
       await openPopover(user)
-      expect(screen.queryByText('Advanced')).not.toBeInTheDocument()
       expect(screen.queryByText('State')).not.toBeInTheDocument()
       expect(screen.queryByText('Block type')).not.toBeInTheDocument()
       expect(screen.queryByText('Due date')).not.toBeInTheDocument()
@@ -571,7 +473,6 @@ describe('AddFilterPopover', () => {
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} showAdvancedFacets />)
       await openPopover(user)
-      expect(screen.getByText('Advanced')).toBeInTheDocument()
       expect(screen.getByText('State')).toBeInTheDocument()
       expect(screen.getByText('Block type')).toBeInTheDocument()
       expect(screen.getByText('Due date')).toBeInTheDocument()
@@ -591,7 +492,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByRole('checkbox', { name: 'TODO' }))
       await user.click(screen.getByRole('checkbox', { name: 'DOING' }))
       await user.click(screen.getByRole('checkbox', { name: 'Exclude matching blocks' }))
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'State',
@@ -609,7 +510,7 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('State'))
       await user.click(screen.getByRole('checkbox', { name: 'No state (unset)' }))
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'State',
@@ -625,7 +526,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('State'))
-      const apply = screen.getByRole('button', { name: 'Apply' })
+      const apply = screen.getByRole('button', { name: 'Add' })
       expect(apply).toBeDisabled()
       await user.click(screen.getByRole('checkbox', { name: 'TODO' }))
       expect(apply).toBeEnabled()
@@ -640,7 +541,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Block type'))
       await user.click(screen.getByRole('checkbox', { name: 'Content' }))
       await user.click(screen.getByRole('checkbox', { name: 'Page' }))
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'BlockType',
@@ -658,7 +559,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Due date'))
       // Default op is OnOrBefore; supply the single date.
       await user.type(screen.getByLabelText('Date'), '2026-04-01')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'DueDate',
@@ -675,7 +576,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Due date'))
       await user.selectOptions(screen.getByLabelText('Condition'), 'IsNull')
       expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'DueDate',
@@ -693,7 +594,7 @@ describe('AddFilterPopover', () => {
       await user.selectOptions(screen.getByLabelText('Condition'), 'Between')
       await user.type(screen.getByLabelText('From date'), '2026-01-01')
       await user.type(screen.getByLabelText('To date'), '2026-03-31')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'Scheduled',
@@ -707,7 +608,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Due date'))
-      const apply = screen.getByRole('button', { name: 'Apply' })
+      const apply = screen.getByRole('button', { name: 'Add' })
       expect(apply).toBeDisabled()
       await user.type(screen.getByLabelText('Date'), '2026-04-01')
       expect(apply).toBeEnabled()
@@ -721,7 +622,7 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('Created'))
       await user.type(screen.getByLabelText('Created after'), '2026-01-01')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'Created',
@@ -739,7 +640,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Created'))
       await user.type(screen.getByLabelText('Created after'), '2026-01-01')
       await user.type(screen.getByLabelText('Created before'), '2026-06-01')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'Created',
@@ -754,7 +655,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Created'))
-      const apply = screen.getByRole('button', { name: 'Apply' })
+      const apply = screen.getByRole('button', { name: 'Add' })
       expect(apply).toBeDisabled()
       await user.type(screen.getByLabelText('Created before'), '2026-06-01')
       expect(apply).toBeEnabled()
@@ -768,7 +669,7 @@ describe('AddFilterPopover', () => {
       for (const facet of ['State', 'Block type', 'Due date', 'Created']) {
         await user.click(screen.getByText(facet))
         expect(await axe(document.body)).toHaveNoViolations()
-        await user.click(screen.getByRole('button', { name: 'Back' }))
+        await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
       }
     })
   })
@@ -778,38 +679,17 @@ describe('AddFilterPopover', () => {
   // (via `listPropertyDefs`); the Pages browser keeps only its four
   // operators of that set. ───────────────────────────────────────────────────
   describe('tiered property-predicate exposure (#4553 Phase 1)', () => {
-    function mockPropertyDef(key: string, valueType: string) {
-      vi.mocked(invoke).mockImplementation(
-        mockInvokeCommands({
-          list_property_defs: () => ({
-            items: [
-              {
-                key,
-                value_type: valueType,
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
-        }),
-      )
-    }
-
     // AC1 — a `number`-declared key offers exactly Eq/Ne/Lt/Lte/Gt/Gte/
     // Exists/NotExists, and the emitted primitive carries `PropertyValue::Num`.
     it('AC1 — offers all 8 ordered-comparison ops for a number-declared key and emits Num', async () => {
-      mockPropertyDef('estimate', 'number')
+      mockProperties({ estimate: 'number' })
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
       render(<AddFilterPopover onAddFilter={onAddFilter} showAdvancedFacets />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'estimate')
+      await pickKey(user, 'estimate')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -821,7 +701,7 @@ describe('AddFilterPopover', () => {
       const valueInput = screen.getByLabelText('Value') as HTMLInputElement
       expect(valueInput).toHaveAttribute('type', 'number')
       await user.type(valueInput, '3')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
@@ -834,14 +714,15 @@ describe('AddFilterPopover', () => {
     // StartsWith/Exists/NotExists; ordered comparisons are absent from the DOM
     // (not merely unselected — the <option> itself is not rendered).
     it('AC2 — offers exactly 6 ops (no ordered comparisons) for text/select/undeclared', async () => {
-      mockPropertyDef('status', 'select')
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands(propertyHandlers({ status: 'select' }, ['loose'])),
+      )
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} showAdvancedFacets />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      const keyInput = screen.getByLabelText('Property key')
-      await user.type(keyInput, 'status')
+      await pickKey(user, 'status')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       const expectedOps = ['Eq', 'Ne', 'Contains', 'StartsWith', 'Exists', 'NotExists']
@@ -853,9 +734,8 @@ describe('AddFilterPopover', () => {
       expect(select.querySelector('option[value="Lte"]')).toBeNull()
       expect(select.querySelector('option[value="Gte"]')).toBeNull()
 
-      // An undeclared key (no registry entry at all) behaves identically.
-      await user.clear(keyInput)
-      await user.type(keyInput, 'totallyUnknownKey')
+      // A name only blocks hold, with no definition, behaves identically.
+      await pickKey(user, 'loose')
       await waitFor(() => {
         expect(Array.from(select.options).map((o) => o.value)).toEqual(expectedOps)
       })
@@ -864,14 +744,14 @@ describe('AddFilterPopover', () => {
     // AC3 — a `date`-declared key gets a native date value control, and emits
     // `PropertyValue::Date`.
     it('AC3 — date-declared key gets a date value input and emits Date', async () => {
-      mockPropertyDef('deadline', 'date')
+      mockProperties({ deadline: 'date' })
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
       render(<AddFilterPopover onAddFilter={onAddFilter} showAdvancedFacets />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'deadline')
+      await pickKey(user, 'deadline')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toContain('Lte'))
@@ -880,7 +760,7 @@ describe('AddFilterPopover', () => {
       const valueInput = screen.getByLabelText('Value') as HTMLInputElement
       expect(valueInput).toHaveAttribute('type', 'date')
       await user.type(valueInput, '2026-03-01')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
@@ -897,20 +777,7 @@ describe('AddFilterPopover', () => {
       useResolveStore.setState({ cache: new Map(), version: 0 })
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
-          list_property_defs: () => ({
-            items: [
-              {
-                key: 'owner',
-                value_type: 'ref',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
+          ...propertyHandlers({ owner: 'ref' }),
           list_all_pages_in_space: () => [makePageHeading({ id: 'PAGE_A', content: 'Roadmap' })],
         }),
       )
@@ -920,7 +787,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'owner')
+      await pickKey(user, 'owner')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -940,7 +807,7 @@ describe('AddFilterPopover', () => {
       // The "you picked this" readout appears once a page is chosen.
       expect(screen.getByTestId('page-ref-selected')).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
@@ -960,27 +827,7 @@ describe('AddFilterPopover', () => {
     it('reconciles a now-invalid operator to Eq when the key changes tier', async () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
-          list_property_defs: () => ({
-            items: [
-              {
-                key: 'status',
-                value_type: 'text',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-              {
-                key: 'estimate',
-                value_type: 'number',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
+          ...propertyHandlers({ status: 'text', estimate: 'number' }),
         }),
       )
       const user = userEvent.setup()
@@ -989,8 +836,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      const keyInput = screen.getByLabelText('Property key')
-      await user.type(keyInput, 'status')
+      await pickKey(user, 'status')
 
       // Pick a Text-ONLY operator.
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
@@ -1002,8 +848,7 @@ describe('AddFilterPopover', () => {
 
       // Now retype the key as a `number`-declared one. `Contains` is not in the
       // Num tier, so it must not survive.
-      await user.clear(keyInput)
-      await user.type(keyInput, 'estimate')
+      await pickKey(user, 'estimate')
       await waitFor(() => {
         expect(Array.from(select.options).map((o) => o.value)).toEqual([
           'Eq',
@@ -1025,7 +870,7 @@ describe('AddFilterPopover', () => {
       // over the Num variant the new key's tier selects. (Asserting only the
       // <select> would pass even if `buildPredicate` read the stale operator.)
       await user.type(screen.getByLabelText('Value'), '3')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
         key: 'estimate',
@@ -1052,27 +897,7 @@ describe('AddFilterPopover', () => {
     it('clears the operand when the key changes tier (#4571)', async () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
-          list_property_defs: () => ({
-            items: [
-              {
-                key: 'estimate',
-                value_type: 'number',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-              {
-                key: 'deadline',
-                value_type: 'date',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
+          ...propertyHandlers({ estimate: 'number', deadline: 'date' }),
         }),
       )
       const user = userEvent.setup()
@@ -1080,26 +905,24 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      const keyInput = screen.getByLabelText('Property key')
-      await user.type(keyInput, 'estimate')
+      await pickKey(user, 'estimate')
 
       // A DECLARED number key: numeric value control, and a complete operand.
       await waitFor(() => {
         expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'number')
       })
       await user.type(screen.getByLabelText('Value'), '3')
-      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 
       // Retype it as a DECLARED date key — another tier, another control.
-      await user.clear(keyInput)
-      await user.type(keyInput, 'deadline')
+      await pickKey(user, 'deadline')
       await waitFor(() => {
         expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'date')
       })
       expect(screen.getByLabelText('Value')).toHaveValue('')
       // The operand really is gone, not merely unrenderable: Apply is gated on
       // a non-blank value for a value-bearing operator.
-      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
     })
 
     // A `boolean`-declared key is existence-only, see
@@ -1109,14 +932,14 @@ describe('AddFilterPopover', () => {
     // pre-#4571 `: 'Eq'` landing spot would leave the <select> pointing at an
     // <option> that does not render.
     it('offers a boolean-declared key existence only, and emits Exists (#4571)', async () => {
-      mockPropertyDef('archived', 'boolean')
+      mockProperties({ archived: 'boolean' })
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
       render(<AddFilterPopover onAddFilter={onAddFilter} showAdvancedFacets />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'archived')
+      await pickKey(user, 'archived')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -1126,7 +949,7 @@ describe('AddFilterPopover', () => {
       // A nullary operator takes no operand, so there is no value control at all.
       expect(screen.queryByLabelText('Value')).toBeNull()
 
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
         key: 'archived',
@@ -1140,14 +963,14 @@ describe('AddFilterPopover', () => {
     // there, so **is** never matched and **is not** always did.
     it('AC7 — the Pages browser keeps four operators and emits the declared type', async () => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
-      mockPropertyDef('estimate', 'number')
+      mockProperties({ estimate: 'number' })
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
       render(<AddFilterPopover onAddFilter={onAddFilter} />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'estimate')
+      await pickKey(user, 'estimate')
 
       await waitFor(() => {
         expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'number')
@@ -1160,7 +983,7 @@ describe('AddFilterPopover', () => {
         'NotExists',
       ])
       await user.type(screen.getByLabelText('Value'), '3')
-      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
@@ -1171,13 +994,13 @@ describe('AddFilterPopover', () => {
 
     it('AC7 — the Pages browser offers a boolean-declared key existence only', async () => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
-      mockPropertyDef('archived', 'boolean')
+      mockProperties({ archived: 'boolean' })
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'archived')
+      await pickKey(user, 'archived')
 
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       await waitFor(() => {
@@ -1188,7 +1011,7 @@ describe('AddFilterPopover', () => {
     // AC8 — vitest-axe over the widened editor: empty, populated, and the
     // Ref picker's error (load-rejected) state.
     it('AC8 — no a11y violations in the widened property editor (empty + populated)', async () => {
-      mockPropertyDef('estimate', 'number')
+      mockProperties({ estimate: 'number' })
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} showAdvancedFacets />)
       await openPopover(user)
@@ -1197,7 +1020,7 @@ describe('AddFilterPopover', () => {
       // Empty state: key untyped, default Eq/Text.
       expect(await axe(document.body)).toHaveNoViolations()
 
-      await user.type(screen.getByLabelText('Property key'), 'estimate')
+      await pickKey(user, 'estimate')
       await waitFor(() => {
         const select = screen.getByLabelText('Comparison') as HTMLSelectElement
         expect(Array.from(select.options).map((o) => o.value)).toContain('Lt')
@@ -1213,20 +1036,7 @@ describe('AddFilterPopover', () => {
       useResolveStore.setState({ cache: new Map(), version: 0 })
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
-          list_property_defs: () => ({
-            items: [
-              {
-                key: 'owner',
-                value_type: 'ref',
-                options: null,
-                created_at: '2026-01-01T00:00:00Z',
-                builtin: false,
-              },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
+          ...propertyHandlers({ owner: 'ref' }),
           list_all_pages_in_space: () => Promise.reject(new Error('backend down')),
         }),
       )
@@ -1235,7 +1045,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
-      await user.type(screen.getByLabelText('Property key'), 'owner')
+      await pickKey(user, 'owner')
       // The rejected load recovers to the picker's empty state without crashing.
       await screen.findByText('No matching pages')
       expect(await axe(document.body)).toHaveNoViolations()
@@ -1366,14 +1176,14 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Has parent matching'))
       const editor = await screen.findByTestId('has-parent-matching-editor')
       // Apply is gated until the matcher has at least one condition.
-      expect(within(editor).getByRole('button', { name: 'Apply' })).toBeDisabled()
+      expect(within(editor).getByRole('button', { name: 'Add' })).toBeDisabled()
 
       // Add a Tag leaf into the nested mini-builder (its own Add-filter popover).
       await user.click(within(editor).getByRole('button', { name: 'Add filter' }))
       // The inner popover is a SECOND dialog (the mini-builder's own AddFilter);
       // scope to the most-recently-opened one.
       const dialogs = await waitFor(() => {
-        const all = screen.getAllByRole('dialog', { name: 'Add a filter' })
+        const all = screen.getAllByRole('dialog', { name: 'Add filter' })
         if (all.length < 2) throw new Error('inner popover not yet open')
         return all
       })
@@ -1385,13 +1195,13 @@ describe('AddFilterPopover', () => {
       await waitFor(() =>
         expect(
           within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-            name: 'Apply',
+            name: 'Add',
           }),
         ).toBeEnabled(),
       )
       await user.click(
         within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-          name: 'Apply',
+          name: 'Add',
         }),
       )
 
@@ -1417,7 +1227,7 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('Has parent matching'))
       const editor = await screen.findByTestId('has-parent-matching-editor')
-      expect(within(editor).getByRole('button', { name: 'Apply' })).toBeDisabled()
+      expect(within(editor).getByRole('button', { name: 'Add' })).toBeDisabled()
       expect(within(editor).getByTestId('has-parent-empty-hint')).toBeInTheDocument()
     })
 
@@ -1435,7 +1245,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Links to'))
       await screen.findByText('Roadmap')
       expect(await axe(document.body)).toHaveNoViolations()
-      await user.click(screen.getByRole('button', { name: 'Back' }))
+      await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
 
       await user.click(screen.getByText('Has parent matching'))
       await screen.findByTestId('has-parent-matching-editor')

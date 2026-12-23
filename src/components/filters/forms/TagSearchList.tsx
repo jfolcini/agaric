@@ -31,9 +31,12 @@ import { useSpaceStore } from '@/stores/space'
 export function TagSearchList({
   onSelect,
   isSelected,
+  autoFocus = true,
 }: {
   onSelect: (tag: TagCacheRow) => void
   isSelected?: (tag: TagCacheRow) => boolean
+  /** Off where the list is one field of a form that has the focus elsewhere. */
+  autoFocus?: boolean
 }): React.ReactElement {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
@@ -87,7 +90,7 @@ export function TagSearchList({
         placeholder={t('search.searchTags')}
         aria-label={t('search.searchTags')}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list mounts only once the user opened a tag filter, so the search box is where they are about to type
-        autoFocus
+        autoFocus={autoFocus}
       />
       <CommandList aria-busy={loading}>
         {matching.length === 0 && loading && (

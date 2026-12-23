@@ -753,4 +753,22 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Se ha cancelado el arrastre de {{block}}.',
   'dnd.screenReaderInstructions':
     'Para levantar un bloque, pulsa la barra espaciadora o Enter. Mientras lo arrastras, usa las flechas para moverlo arriba, abajo o cambiar su nivel de sangría. Vuelve a pulsar la barra espaciadora o Enter para soltar el bloque en su nueva posición, o pulsa Escape para cancelar.',
+
+  'filters.addFilter': 'Añadir filtro',
+  'filters.add': 'Añadir',
+  'filters.back': 'Volver a todos los filtros',
+  'filters.pickProperty': 'Elige una propiedad',
+  'filters.noProperties': 'Aún no hay propiedades',
+  'filters.pathPlaceholder': 'p. ej., Trabajo/*',
+  'filters.example.tag': '#trabajo',
+  'filters.example.tagPrefix': 'trabajo/',
+  'filters.example.path': 'Trabajo/*',
+  'filters.example.property': 'estado = hecho',
+  'filters.example.text': 'reunión',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'esta semana',
+  'filters.example.dateNear': 'hoy',
+  'filters.example.dateBefore': 'antes de una fecha',
+  'filters.example.dateAfter': 'después de una fecha',
+  'filters.example.page': 'una página',
 }

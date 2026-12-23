@@ -17,6 +17,8 @@ import {
   openPage,
   openPageMobile,
   openPageProperties,
+  pickFilterRow,
+  seedLinksTo,
   test,
   waitForBoot,
 } from './helpers'
@@ -61,6 +63,13 @@ async function expectTrailingAtEnd(bar: Locator, trailing: Locator): Promise<voi
   if (!end || !row || !box) throw new Error('no box')
   expect(Math.abs(end.x + end.width - (box.x + box.width))).toBeLessThanOrEqual(1)
   expect(box.y + box.height / 2).toBeGreaterThanOrEqual(row.y)
+}
+
+/** Getting Started's references, enough of them for the filter controls. */
+async function openReferences(page: Page, phone: boolean): Promise<Locator> {
+  await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
+  await (phone ? openPageMobile : openPage)(page, 'Getting Started')
+  return page.getByTestId('linked-references')
 }
 
 interface View {
@@ -109,14 +118,10 @@ const VIEWS: View[] = [
   {
     name: 'References',
     open: async (page, phone) => {
-      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
-      const references = page.getByTestId('linked-references')
-      const addFilter = references.getByRole('button', { name: 'Add filter', exact: true })
-      await addFilter.scrollIntoViewIfNeeded()
-      await addFilter.click()
-      await chooseSelectOption(page, 'Filter category', 'Contains')
-      await references.getByLabel('Contains text').fill('started')
-      await references.getByRole('button', { name: 'Apply filter' }).click()
+      const references = await openReferences(page, phone)
+      const form = await pickFilterRow(page, 'Contains', references)
+      await form.getByLabel('Contains text').fill('link')
+      await form.getByRole('button', { name: 'Add', exact: true }).click()
       return references.locator('.backlink-filter-builder')
     },
     trailing: (bar) => bar.getByRole('group', { name: 'Sort references' }),
@@ -145,8 +150,7 @@ for (const phone of [false, true]) {
     test('References: Add filter alone starts the actions row; the header line holds only its toggle', async ({
       page,
     }) => {
-      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
-      const references = page.getByTestId('linked-references')
+      const references = await openReferences(page, phone)
       const actions = references.locator('[data-slot="filter-bar-actions"]')
       await actions.scrollIntoViewIfNeeded()
       await expect(actions.locator(':scope > button')).toHaveText(['Add filter'])
@@ -168,8 +172,7 @@ for (const phone of [false, true]) {
     test("References: each control takes the taps on its own face, not a neighbour's hit area", async ({
       page,
     }) => {
-      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
-      const references = page.getByTestId('linked-references')
+      const references = await openReferences(page, phone)
       const controls = [
         references.locator('button.linked-references-header'),
         ...(await references.getByRole('radio').all()),
@@ -206,16 +209,20 @@ for (const phone of [false, true]) {
 
     const height = phone ? 36 : 28
 
-    test('References: a filter’s field is as high as the select beside it', async ({ page }) => {
-      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
-      const references = page.getByTestId('linked-references')
-      const addFilter = references.getByRole('button', { name: 'Add filter', exact: true })
-      await addFilter.scrollIntoViewIfNeeded()
-      await addFilter.click()
-      await chooseSelectOption(page, 'Filter category', 'Contains')
-      const field = await references.getByLabel('Contains text').boundingBox()
-      const select = await references.getByLabel('Filter category').boundingBox()
-      expect([field?.height, select?.height]).toEqual([height, height])
+    test('References: a filter form’s field is as high as the selects above it', async ({
+      page,
+    }) => {
+      const references = await openReferences(page, phone)
+      const form = await pickFilterRow(page, 'Property', references)
+      await chooseSelectOption(page, 'Property key', 'context')
+      for (const field of [
+        form.getByLabel('Property key'),
+        form.getByLabel('Comparison'),
+        form.getByLabel('Value'),
+      ]) {
+        // The popover zooms in, so the first reading can be short.
+        await expect.poll(async () => (await field.boundingBox())?.height).toBe(height)
+      }
     })
 
     test('Page properties: every value’s field is small with a mouse and a button high on touch', async ({

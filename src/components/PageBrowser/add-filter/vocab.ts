@@ -1,28 +1,9 @@
 /**
- * AddFilterPopover — shared vocabulary, predicate-op tables and editor types.
- *
- * Extracted from `AddFilterPopover.tsx` so the main popover, the menu
- * and the editor sub-components can all share these consts WITHOUT importing
- * back from `AddFilterPopover.tsx` (which would close an import cycle the
- * `frontend import cycles (zero)` hook forbids).
+ * The vocabulary and predicate-op tables of the *Add filter* forms, in a leaf
+ * module so the menu and the forms share them without an import cycle.
  */
 
 import type { DatePredicate, PropertyPredicate, PropertyValue } from '@/lib/bindings'
-
-/** Which inline value-editor is open inside the popover (null = category menu). */
-export type EditorKey =
-  | 'tag'
-  | 'path'
-  | 'property'
-  | 'state'
-  | 'blockType'
-  | 'due'
-  | 'scheduled'
-  | 'created'
-  | 'linksTo'
-  | 'linkedFrom'
-  | 'hasParent'
-  | null
 
 /** The ten predicate kinds `PropertyPredicate` defines (was 4). */
 export type PropertyOpKind = PropertyPredicate['type']

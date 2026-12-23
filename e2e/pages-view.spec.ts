@@ -4,11 +4,13 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activePopover,
+  chooseSelectOption,
   createPageFromPagesView,
   expect,
   ipc,
   navigateToView,
   openAddFilter,
+  pickFilterRow,
   runAxe,
   seedBulkPages,
   seedFacetPage,
@@ -131,27 +133,31 @@ function countChip(page: Page): Locator {
   return page.getByTestId('page-browser-count')
 }
 
-/**
- * Add a boolean Pages facet whose menu item appends a description to its
- * accessible name (so `exact: true` no longer matches). Anchors on the label.
- */
-async function addBooleanFacet(page: Page, label: 'Orphan' | 'Stub' | 'No inbound links') {
-  await openAddFilter(page)
-  await activePopover(page)
-    .getByRole('button', { name: new RegExp(`^${label}`) })
-    .click()
+/** Add a filter whose row applies at once. */
+async function addBooleanFacet(
+  page: Page,
+  label: 'No links in or out' | 'Empty page' | 'No inbound links',
+) {
+  await pickFilterRow(page, label)
 }
 
 /** Open the path editor, fill a pattern, optionally tick Exclude, and apply. */
 async function addPathFilter(page: Page, pattern: string, exclude = false) {
-  await openAddFilter(page)
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Page path/ }).click()
-  await pop.getByPlaceholder('e.g. Projects/*').fill(pattern)
+  const pop = await pickFilterRow(page, 'Page path')
+  await pop.getByLabel('Page path').fill(pattern)
   if (exclude) {
     await pop.getByRole('checkbox', { name: 'Exclude matching pages' }).click()
   }
-  await pop.getByRole('button', { name: 'Apply' }).click()
+  await pop.getByRole('button', { name: 'Add', exact: true }).click()
+}
+
+/** Set the property `area: work` on "Meeting Notes Template" and no other page. */
+async function setAreaOnTemplatePage(page: Page) {
+  await ipc(page, 'set_property', {
+    blockId: SEED_IDS.PAGE_TMPL_MEETING,
+    key: 'area',
+    value: { value_text: 'work' },
+  })
 }
 
 /** Open the has-property editor, choose an op, and apply. */
@@ -161,15 +167,13 @@ async function addPropertyFilter(
   op: 'is' | 'is not' | 'exists' | "doesn't exist",
   value?: string,
 ) {
-  await openAddFilter(page)
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Has property/ }).click()
-  await pop.getByPlaceholder('Property key').fill(key)
-  await pop.getByRole('combobox', { name: 'Comparison' }).selectOption({ label: op })
+  const pop = await pickFilterRow(page, 'Has property')
+  await chooseSelectOption(page, 'Property key', key)
+  await chooseSelectOption(page, 'Comparison', op)
   if (value !== undefined) {
     await pop.getByPlaceholder('Value', { exact: true }).fill(value)
   }
-  await pop.getByRole('button', { name: 'Apply' }).click()
+  await pop.getByRole('button', { name: 'Add', exact: true }).click()
 }
 
 async function selectSort(page: Page, optionName: string) {
@@ -231,11 +235,11 @@ test.describe('browser offline event @pages', () => {
 // 1. Each facet narrows
 // ===========================================================================
 test.describe('facet narrowing (each facet does the thing) @pages', () => {
-  test('Orphan narrows to fully-isolated pages', async ({ page }) => {
+  test('No links in or out narrows to fully-isolated pages', async ({ page }) => {
     await bootPages(page)
     await expect(grid(page).getByText('Getting Started', { exact: true })).toBeVisible()
 
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     // Getting Started ⇄ Quick Notes cross-link → both drop; the four
     // link-free pages remain.
     await expect(grid(page).getByText('Getting Started', { exact: true })).toHaveCount(0)
@@ -245,7 +249,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await expect(countChip(page)).toHaveText('4 matching pages')
   })
 
-  test('No-inbound-links narrows (and keeps outbound-only pages distinct from Orphan)', async ({
+  test('No-inbound-links narrows (and keeps outbound-only pages distinct from No links in or out)', async ({
     page,
   }) => {
     await bootPages(page)
@@ -257,9 +261,9 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await expect(countChip(page)).toHaveText('4 matching pages')
   })
 
-  test('Stub narrows to zero (every seed page has children)', async ({ page }) => {
+  test('Empty page narrows to zero (every seed page has children)', async ({ page }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'Stub')
+    await addBooleanFacet(page, 'Empty page')
     // All seed pages carry child blocks → empties the list (no-match state).
     await expect(page.getByText('No matching pages')).toBeVisible()
     await expect(grid(page)).toHaveCount(0)
@@ -267,9 +271,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
 
   test('Tag narrows to the tagged page', async ({ page }) => {
     await bootPages(page, { facetFixture: true })
-    await openAddFilter(page)
-    const pop = activePopover(page)
-    await pop.getByRole('button', { name: /^Tag/ }).click()
+    const pop = await pickFilterRow(page, 'Tag')
     // The facet is a name-searching picker that emits the tag's id.
     await pop.getByRole('option', { name: 'work', exact: true }).click()
 
@@ -280,8 +282,8 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
 
   test('Priority narrows to the prioritised page', async ({ page }) => {
     await bootPages(page, { facetFixture: true })
-    await openAddFilter(page)
-    await activePopover(page).getByRole('button', { name: '1', exact: true }).click()
+    const pop = await pickFilterRow(page, 'Priority')
+    await pop.getByRole('button', { name: '1', exact: true }).click()
 
     await expect(pageTitleLocator(page)).toHaveText(['Facet Fixture'])
     await expect(countChip(page)).toHaveText('1 matching page')
@@ -319,21 +321,21 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
   })
 
   test("Has-property: exists / is value / is-not / doesn't-exist", async ({ page }) => {
-    // `template` is set (= "true") only on "Meeting Notes Template".
     await bootPages(page)
+    await setAreaOnTemplatePage(page)
 
     // exists → only the template page.
-    await addPropertyFilter(page, 'template', 'exists')
+    await addPropertyFilter(page, 'area', 'exists')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
     await page.getByRole('button', { name: /^Remove filter has:/ }).click()
 
-    // is value (template = true) → still only the template page.
-    await addPropertyFilter(page, 'template', 'is', 'true')
+    // is value (area = work) → still only the template page.
+    await addPropertyFilter(page, 'area', 'is', 'work')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
     await page.getByRole('button', { name: /^Remove filter/ }).click()
 
-    // is-not (template ≠ true) → the other five pages (absent counts as ≠).
-    await addPropertyFilter(page, 'template', 'is not', 'true')
+    // is-not (area ≠ work) → the other five pages (absent counts as ≠).
+    await addPropertyFilter(page, 'area', 'is not', 'work')
     await expect.poll(() => visibleTitles(page)).not.toContain('Meeting Notes Template')
     const titles = await visibleTitles(page)
     expect(titles).toContain('Projects')
@@ -350,7 +352,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await expect.poll(() => visibleTitles(page)).toContain('Meeting Notes Template')
 
     // doesn't-exist → the five pages without the key.
-    await addPropertyFilter(page, 'template', "doesn't exist")
+    await addPropertyFilter(page, 'area', "doesn't exist")
     await expect.poll(() => visibleTitles(page)).not.toContain('Meeting Notes Template')
     await expect(countChip(page)).toHaveText('5 matching pages')
   })
@@ -365,8 +367,8 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
       await bootPages(page, { extraPages: 5 })
 
       for (const bucket of ['Edited today', 'Edited this week', 'Edited this month']) {
-        await openAddFilter(page)
-        await activePopover(page).getByRole('button', { name: bucket }).click()
+        const form = await pickFilterRow(page, 'Last edited')
+        await form.getByRole('button', { name: bucket }).click()
         // Only the recent bulk pages match these rolling windows.
         await expect(grid(page).getByText('Bulk Page 001', { exact: true })).toBeVisible()
         await expect(grid(page).getByText('Getting Started', { exact: true })).toHaveCount(0)
@@ -376,8 +378,8 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
       }
 
       // Long-ago → the six canonical (old) pages, none of the recent bulk pages.
-      await openAddFilter(page)
-      await activePopover(page).getByRole('button', { name: 'Edited long ago' }).click()
+      const form = await pickFilterRow(page, 'Last edited')
+      await form.getByRole('button', { name: 'Edited long ago' }).click()
       await expect(grid(page).getByText('Getting Started', { exact: true })).toBeVisible()
       await expect(grid(page).getByText('Bulk Page 001', { exact: true })).toHaveCount(0)
       await expect(countChip(page)).toHaveText('6 matching pages')
@@ -393,7 +395,7 @@ test.describe('compound filters (AND-compose / widen / soft-cap) @pages', () => 
     await bootPages(page)
     // Orphan (4 pages) ∧ path "Meet" (2 pages) → only "Meeting Notes
     // Template" and "Meetings" are BOTH orphan AND path-matching.
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await expect(countChip(page)).toHaveText('4 matching pages')
     await addPathFilter(page, 'Meet')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template', 'Meetings'])
@@ -401,23 +403,26 @@ test.describe('compound filters (AND-compose / widen / soft-cap) @pages', () => 
 
     // Remove the path chip → widen back to the four orphan pages.
     await page.getByRole('button', { name: /^Remove filter path:/ }).click()
-    await expect(page.getByRole('group', { name: 'Filter: Orphan' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: No links in or out' })).toBeVisible()
     await expect(countChip(page)).toHaveText('4 matching pages')
   })
 
-  test("three chips compose (Orphan ∧ not-path ∧ doesn't-have template)", async ({ page }) => {
+  test("three chips compose (No links in or out ∧ not-path ∧ doesn't-have area)", async ({
+    page,
+  }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'Orphan') // 4 orphan pages
+    await setAreaOnTemplatePage(page)
+    await addBooleanFacet(page, 'No links in or out') // 4 orphan pages
     await addPathFilter(page, 'Meet', true) // drop the two meeting pages → 2
-    await addPropertyFilter(page, 'template', "doesn't exist") // template page already gone
-    // Orphan ∧ not-Meet → Projects + the daily page; both lack `template`.
+    await addPropertyFilter(page, 'area', "doesn't exist") // template page already gone
+    // Orphan ∧ not-Meet → Projects + the daily page; both lack `area`.
     // `toContain('Projects')` would hold before any chip is applied (Projects
     // is a seed page, an orphan, AND in the final set) and pins nothing;
     // `not.toContain('Meetings')` is false in the unfiltered/Orphan-only
     // states (Meetings is a seed page and an orphan) and only turns true once
     // the not-path chip has actually excluded it, so it genuinely barriers —
     // but only through THAT (second) chip. The third chip (doesn't-exist
-    // template) makes no further difference to this page set: the template
+    // area) makes no further difference to this page set: the template
     // page was already excluded by the Orphan facet before it was even
     // added, so "chip 2 landed" and "chip 3 landed" are indistinguishable by
     // page identity in this fixture, and no visibleTitles-based poll can
@@ -455,7 +460,7 @@ test.describe('zero-result state @pages', () => {
     page,
   }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'Stub')
+    await addBooleanFacet(page, 'Empty page')
 
     // The "No matching pages" status shows — NOT the empty-space
     // "No pages yet / Create your first page" affordance.
@@ -468,7 +473,7 @@ test.describe('zero-result state @pages', () => {
     await expect(page.getByRole('button', { name: 'Add filter' })).toBeVisible()
 
     // Removing the chip restores the full list.
-    await page.getByRole('button', { name: 'Remove filter Stub' }).click()
+    await page.getByRole('button', { name: 'Remove filter Empty page' }).click()
     await expect(grid(page).getByText('Getting Started', { exact: true })).toBeVisible()
   })
 })
@@ -479,7 +484,7 @@ test.describe('zero-result state @pages', () => {
 test.describe('clear-all @pages', () => {
   test('clear-all removes every chip and restores the full list', async ({ page }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await addPathFilter(page, 'Meet')
     await expect(page.getByRole('group')).toHaveCount(2)
 
@@ -505,7 +510,7 @@ test.describe('count chip @pages', () => {
     await expect(countChip(page)).toHaveText('6 pages')
 
     // (c) chips → the filtered total ("N matching pages").
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await expect(countChip(page)).toHaveText('4 matching pages')
 
     // (b) free-text over the chip-filtered set → "X of Y matching" where Y is
@@ -534,7 +539,7 @@ test.describe('search box @pages', () => {
 
     // Orthogonal axes: chip filters server-side (orphans), text narrows the
     // loaded set client-side.
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await search.fill('Project')
     await expect(pageTitleLocator(page)).toHaveText(['Projects'])
     // A title outside the orphan set never reappears via text.
@@ -823,23 +828,24 @@ test.describe('CRUD + grooming @pages', () => {
 
   test('create with chips active: a non-matching new page does NOT appear', async ({ page }) => {
     await bootPages(page)
+    await setAreaOnTemplatePage(page)
     // Filter to orphan pages, then create a page whose title links out (so it
     // is NOT an orphan). The list shows only what the server's filtered query
     // returns, so a non-matching new page is correctly absent.
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await expect(countChip(page)).toHaveText('4 matching pages')
 
     // A freshly-created page is itself an orphan (no links), so to prove the
     // "only appears if it matches" rule we instead create under the OPPOSITE
-    // filter: filter to "has template", which the new page won't have.
-    await page.getByRole('button', { name: 'Remove filter Orphan' }).click()
-    await addPropertyFilter(page, 'template', 'exists')
+    // filter: filter to "has area", which the new page won't have.
+    await page.getByRole('button', { name: 'Remove filter No links in or out' }).click()
+    await addPropertyFilter(page, 'area', 'exists')
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
 
     await createPageFromPagesView(page, 'No Template Page')
     await openPagesView(page)
-    // The has-template chip survives the navigation round-trip; the new page
-    // lacks `template` so it must not be in the filtered result.
+    // The has-area chip survives the navigation round-trip; the new page
+    // lacks `area` so it must not be in the filtered result.
     await expect(page.getByRole('group', { name: /^Filter: has:/ })).toBeVisible()
     await expect(grid(page).getByText('No Template Page', { exact: true })).toHaveCount(0)
     await expect(pageTitleLocator(page)).toHaveText(['Meeting Notes Template'])
@@ -1193,12 +1199,12 @@ test.describe('a11y + keyboard @pages', () => {
     }
 
     // Filtered (non-empty) state.
-    await addBooleanFacet(page, 'Orphan')
+    await addBooleanFacet(page, 'No links in or out')
     await expect(countChip(page)).toHaveText('4 matching pages')
     expect(await structuralViolations()).toEqual([])
 
     // Zero-result state — the grid role is dropped for the status region.
-    await addBooleanFacet(page, 'Stub')
+    await addBooleanFacet(page, 'Empty page')
     await expect(page.getByText('No matching pages')).toBeVisible()
     expect(await structuralViolations()).toEqual([])
 

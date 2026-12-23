@@ -756,4 +756,22 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Ziehen von {{block}} abgebrochen.',
   'dnd.screenReaderInstructions':
     'Um einen Block aufzunehmen, drücke die Leertaste oder Enter. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder Enter, um den Block an seiner neuen Position abzulegen, oder drücke Escape zum Abbrechen.',
+
+  'filters.addFilter': 'Filter hinzufügen',
+  'filters.add': 'Hinzufügen',
+  'filters.back': 'Zurück zu allen Filtern',
+  'filters.pickProperty': 'Eigenschaft auswählen',
+  'filters.noProperties': 'Noch keine Eigenschaften',
+  'filters.pathPlaceholder': 'z. B. Arbeit/*',
+  'filters.example.tag': '#arbeit',
+  'filters.example.tagPrefix': 'arbeit/',
+  'filters.example.path': 'Arbeit/*',
+  'filters.example.property': 'status = fertig',
+  'filters.example.text': 'besprechung',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'diese Woche',
+  'filters.example.dateNear': 'heute',
+  'filters.example.dateBefore': 'vor einem Datum',
+  'filters.example.dateAfter': 'nach einem Datum',
+  'filters.example.page': 'eine Seite',
 }

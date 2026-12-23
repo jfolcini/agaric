@@ -1030,43 +1030,31 @@ export const pages: Record<string, string> = {
   // Translators: Filter chips of the Pages view and Advanced Query: the "Add filter" button and its
   // popover (aria-label, warning when many filters are set), the screen-reader names of the chip
   // list and of each chip and its remove (x) button. {{label}} = a chip's text, like "tag: work".
-  'pageBrowser.filter.addFilter': 'Add filter',
-  'pageBrowser.filter.addFilterDialogLabel': 'Add a filter',
   'pageBrowser.filter.appliedFiltersLabel': 'Active filters',
   'pageBrowser.filter.filterGroup': 'Filter: {{label}}',
   'pageBrowser.filter.removeFilter': 'Remove filter {{label}}',
   'pageBrowser.filter.aboutFilter': 'About the {{label}} filter',
   'pageBrowser.filter.manyFiltersWarning': 'Many filters can slow the view.',
 
-  // Translators: Two section headings in the Add filter popover.
-  'pageBrowser.filter.sharedGroup': 'Filters',
-  'pageBrowser.filter.pagesGroup': 'Pages',
-
-  // Translators: Add filter popover: the kinds of filter (menu items). Orphan = a page with no
-  // links to or from it; Stub = a page with a title but no content. The last four are also the text
-  // of their chip once added.
+  // Translators: Add filter menu: the kinds of filter (its rows). "Empty page" = a page with a title
+  // but no content. The last four are also the text of their chip once added.
   'pageBrowser.filter.facetTag': 'Tag',
   'pageBrowser.filter.facetPath': 'Page path',
   'pageBrowser.filter.facetHasProperty': 'Has property',
   'pageBrowser.filter.facetPriority': 'Priority',
-  'pageBrowser.filter.facetOrphan': 'Orphan',
-  'pageBrowser.filter.facetStub': 'Stub',
+  'pageBrowser.filter.facetOrphan': 'No links in or out',
+  'pageBrowser.filter.facetStub': 'Empty page',
   'pageBrowser.filter.facetHasNoInboundLinks': 'No inbound links',
   'pageBrowser.filter.facetExcludeJournalPages': 'Exclude journal pages',
 
-  // Translators: Add filter popover, "Last edited" section: buttons for how recently a page was
+  // Translators: Add filter popover, "Last edited": choices for how recently a page was
   // edited; also the text of the chip once added.
   'pageBrowser.filter.lastEdited.today': 'Edited today',
   'pageBrowser.filter.lastEdited.thisWeek': 'Edited this week',
   'pageBrowser.filter.lastEdited.thisMonth': 'Edited this month',
   'pageBrowser.filter.lastEdited.older': 'Edited long ago',
 
-  // Translators: Filter editors in the Add filter popover: Apply / Back buttons (Back returns to
-  // the list of filters) and input placeholders. In "e.g. Projects/*", "Projects/*" is a sample
-  // path pattern where * matches anything; the word may be translated, keep the "/*".
-  'pageBrowser.filter.apply': 'Apply',
-  'pageBrowser.filter.back': 'Back',
-  'pageBrowser.filter.pathPlaceholder': 'e.g. Projects/*',
+  // Translators: "Has property" filter form: the fields' labels.
   'pageBrowser.filter.propertyKeyPlaceholder': 'Property key',
   'pageBrowser.filter.propertyValuePlaceholder': 'Value',
 
@@ -1145,43 +1133,28 @@ export const pages: Record<string, string> = {
   // Translators: Error toast when a filter is rejected and not applied.
   'pageBrowser.filter.invalidFilter': 'That filter is invalid and was not applied.',
 
-  // Tightened so Orphan and "No inbound links" read as clearly
-  // distinct: Orphan is fully isolated (no links either way), whereas "No
-  // inbound links" is the looser inbound-only sibling (the page may still link
-  // out). Stub is about content, not links.
-  // Translators: Add filter popover: one-line description under each kind of filter (Orphan / Stub
-  // / No inbound links also show it as the chip's tooltip). Keep YYYY-MM-DD as is. "Last edited" is
-  // a section heading in the popover.
-  'pageBrowser.filter.facetOrphanDesc': 'Fully isolated — no inbound links and no outbound links.',
+  // Translators: the explanation behind the ⓘ of three filter chips: "No links in or out", "Empty
+  // page" and "No inbound links", where the page may still link out itself.
+  'pageBrowser.filter.facetOrphanDesc': 'Nothing links to this page, and it links to nothing.',
   'pageBrowser.filter.facetStubDesc': 'A titled page with no content blocks.',
   'pageBrowser.filter.facetHasNoInboundLinksDesc':
     'Nothing links to this page (it may still link out).',
-  'pageBrowser.filter.facetExcludeJournalPagesDesc': 'Hide pages titled with a date (YYYY-MM-DD).',
-  // Short descriptions for the value-bearing facets so they read
-  // as clearly as the boolean ones in the Add-Filter popover.
-  'pageBrowser.filter.facetTagDesc': 'Pages carrying the tag you pick.',
-  'pageBrowser.filter.facetPathDesc': 'Pages whose path matches a glob pattern.',
-  'pageBrowser.filter.facetHasPropertyDesc': 'Pages with a property matching a condition.',
-  'pageBrowser.filter.facetLastEditedDesc': 'Pages edited within the chosen window.',
-  'pageBrowser.filter.facetPriorityDesc': 'Pages set to a priority level.',
+  // Translators: Add filter menu: one line above a filter's form, saying what it finds. The path
+  // and property ones are read for pages and for blocks, so they name neither. "Last edited" is a
+  // row of the menu.
+  'pageBrowser.filter.facetTagDesc': 'Pages with this tag.',
+  'pageBrowser.filter.facetTagBlocksDesc': 'Blocks with this tag.',
+  'pageBrowser.filter.facetPathDesc': 'Compares the path of the page. * stands for any text.',
+  'pageBrowser.filter.facetHasPropertyDesc': 'Compares the value of a property.',
   'pageBrowser.filter.lastEditedGroup': 'Last edited',
 
-  // Advanced-query-only facet group: State / Block type / Due date /
-  // Scheduled / Created. Gated to the Advanced Query surface (`showAdvancedFacets`).
-  // Translators: Add filter popover, Advanced Query only: the "Advanced" section of filters and
-  // their descriptions. State = a task state like TODO or DONE; a parent is the block a block is
+  // Translators: Add filter menu, Query only: more rows, and the line above some of their forms. State = a task state like TODO or DONE; a parent is the block a block is
   // nested under.
-  'pageBrowser.filter.advancedGroup': 'Advanced',
   'pageBrowser.filter.facetState': 'State',
-  'pageBrowser.filter.facetStateDesc': 'Blocks whose todo state matches.',
   'pageBrowser.filter.facetBlockType': 'Block type',
-  'pageBrowser.filter.facetBlockTypeDesc': 'Blocks of the chosen type(s).',
   'pageBrowser.filter.facetDueDate': 'Due date',
-  'pageBrowser.filter.facetDueDateDesc': 'Blocks whose due date matches.',
   'pageBrowser.filter.facetScheduled': 'Scheduled',
-  'pageBrowser.filter.facetScheduledDesc': 'Blocks whose scheduled date matches.',
   'pageBrowser.filter.facetCreated': 'Created',
-  'pageBrowser.filter.facetCreatedDesc': 'Blocks created in a date range.',
   // Relational facets (links-to / linked-from / has-parent-matching).
   'pageBrowser.filter.facetLinksTo': 'Links to',
   'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outbound link to a page.',
@@ -1191,16 +1164,11 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Blocks whose parent satisfies a nested filter.',
 
   // Relational editor labels.
-  // Translators: Advanced filter editors: headings of the page picker for "Links to" /
-  // "Linked from", search placeholders and empty states of the page and tag pickers, and the
-  // "Has parent matching" editor (label, hint, and the message shown while it has no condition).
-  'pageBrowser.filter.linkTargetLabel': 'Target page',
-  'pageBrowser.filter.linkSourceLabel': 'Source page',
+  // Translators: Query's filter forms: search placeholders and empty states of the page and tag pickers, and the
+  // message "Has parent matching" shows while it has no condition.
   'pageBrowser.filter.linkPickPage': 'Pick a page…',
   'pageBrowser.filter.linkSearchPages': 'Search pages',
   'pageBrowser.filter.linkNoPages': 'No matching pages',
-  'pageBrowser.filter.hasParentMatchingLabel': 'Parent matcher',
-  'pageBrowser.filter.hasParentMatchingHint': 'Build the filter the parent block must satisfy.',
   'pageBrowser.filter.hasParentMatchingEmpty': 'Add at least one condition for the parent matcher.',
 
   // Relational chip summaries.

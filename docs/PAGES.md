@@ -9,36 +9,34 @@ For search across the content of pages, see [Search](SEARCH.md).
 
 ## Overview
 
-You add a chip from the **Add filter** popover, and each chip narrows the list.
+You add a chip from the **Add filter** menu, and each chip narrows the list.
 Every page shown satisfies every chip.
 
-The popover has two groups:
-
-- **Filters**: Tag, Page path, Has property, Last edited and Priority.
-  Tag, Has property and Priority test the page itself (its own tags, properties and priority), not the blocks on it.
-- **Pages**: Orphan, Stub, No inbound links and Exclude journal pages.
+The menu has a row per filter, with an example of what it takes at its end.
+*No links in or out*, *Empty page*, *No inbound links* and *Exclude journal pages* add their chip at once; the others turn into a small form with an arrow back to the menu.
+*Tag*, *Has property* and *Priority* test the page itself (its own tags, properties and priority), not the blocks on it.
 
 Your chips are kept per space on this device.
 
-## Filter facets
+## Filters
 
-Each facet adds one chip, labelled as in the popover.
+Each filter adds one chip.
 
-### Pages-only facets
+### Filters only Pages has
 
 | Chip label | What it matches | Example |
 |---|---|---|
-| **Orphan** | A page with **no inbound and no outbound links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
-| **Stub** | A named page with **no content blocks** under its title. | Find the placeholders you created and never filled in. |
-| **No inbound links** | A page **nothing links to**; its own outbound links don't count. The looser sibling of Orphan. | Find pages not yet woven into your link graph. |
+| **No links in or out** | A page with **no inbound and no outbound links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
+| **Empty page** | A named page with **no content blocks** under its title. | Find the placeholders you created and never filled in. |
+| **No inbound links** | A page **nothing links to**; its own outbound links don't count. The looser sibling of *No links in or out*. | Find pages not yet woven into your link graph. |
 | **Exclude journal pages** | Hides every page titled exactly `YYYY-MM-DD` (so `2026-10-08 notes` stays). **On by default** in a space with no saved chips; remove it like any chip and the removal is remembered. *Reveal in Pages view* on a journal page removes it. | Keep the daily pages from burying the pages you curate. |
 
-The ⓘ beside an Orphan, Stub or No inbound links chip explains it.
+The ⓘ beside one of the first three chips explains it.
 
 - **"Inbound" counts links to the page or any block on it.** A page is not "No inbound links" if a block inside it is referenced from elsewhere, even when nothing links to the title.
   This matches the inbound count on each row and the *Most linked* sort.
   Links from within the page itself do not count.
-- **Orphan implies No inbound links**, so adding both is the same as Orphan alone.
+- *No links in or out* implies *No inbound links*, so adding both is the same as the first alone.
 
 ### Last-edited buckets
 
@@ -51,24 +49,24 @@ The buckets count back from now, not from the start of the week or month, using 
 | **Edited this month** | Edited in the last 30 days. |
 | **Edited long ago** | Not edited in the last 30 days. |
 
-### Shared facets
+### Shared filters
 
 | Chip label | What it matches | Example |
 |---|---|---|
 | **Tag** | Pages carrying the tag, or a tag nested under it (`projects` also matches `projects/web`). Pick the tag from the space's tag list. Several Tag chips AND together. | Picking `urgent` returns every page tagged urgent; the chip reads `tag: urgent`. |
-| **Page path** | Pages whose title matches a glob, with the same syntax as Search's `path:` ([Glob matching](SEARCH.md#glob-matching)). A word with no wildcard matches anywhere in the title. Tick **Exclude** for pages that do *not* match. | `Projects/*` matches every title starting with `Projects/`; with **Exclude**, everything outside it. |
-| **Has property** | Pages by a property key: **exists** / **doesn't exist** test the key alone; **is** / **is not** compare a value of the property's type: a number for a number property, a date for a date property, a page you pick for a page property. **is not** also keeps pages that do not have the property. A yes/no property offers only **exists** / **doesn't exist**. | Key `status` + **is** + `draft` matches pages whose `status` is draft. |
+| **Page path** | Pages whose title matches a pattern, with the same syntax as Search's `path:` ([Glob matching](SEARCH.md#glob-matching)). A word with no wildcard matches anywhere in the title. Tick **Exclude** for pages that do *not* match. | `Projects/*` matches every title starting with `Projects/`; with **Exclude**, everything outside it. |
+| **Has property** | Pages by a property, picked from the space's list: **exists** / **doesn't exist** test the key alone; **is** / **is not** compare a value of the property's type: a number for a number property, a date for a date property, a page you pick for a page property. **is not** also keeps pages that do not have the property. A yes/no property offers only **exists** / **doesn't exist**. | `status` + **is** + `draft` matches pages whose `status` is draft. |
 | **Priority** | Pages with the priority `1`, `2` or `3`. | **Priority** `1` returns the top-priority pages. |
 
 ## Worked example
 
-**Stale, unconnected pages:** add *Orphan* (under Pages) and *Edited long ago* (under Filters).
+**Stale, unconnected pages:** add *No links in or out*, then *Last edited* › *Edited long ago*.
 Remove either chip to widen the list.
 
 ## Combining filters
 
 - **Chips AND together.** There is no OR between chips; to widen the list, remove a chip.
-- **Chips, sort and the search box combine.** You can apply *Orphan*, sort by *Most linked*, and type in the search box at once.
+- **Chips, sort and the search box combine.** You can apply *No links in or out*, sort by *Most linked*, and type in the search box at once.
 - **Many chips** make the view slower; past a handful, Add filter says so, but you can keep adding.
 - **Remove a chip** with its `×`, or all of them with **Clear all**.
 

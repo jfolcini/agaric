@@ -254,15 +254,10 @@ export const references: Record<string, string> = {
   'graph.local.depthOption_other': '{{count}} hops',
   'graph.local.depthGroupLabel': 'Neighborhood depth',
 
-  // Translators: Graph view filter bar: "Add filter" button (also the bar's screen-reader name) and
-  // its popover, the "Filters" label at the start of the bar, a chip shown when no filter is set,
-  // and the popover's buttons and dimension dropdown.
-  'graph.filter.addFilter': 'Add filter',
-  'graph.filter.addFilterPopoverLabel': 'Add a graph filter',
+  // Translators: Graph view filter bar: its screen-reader name, and the button that removes every
+  // filter.
+  'graph.filter.legend': 'Graph filters',
   'graph.filter.clearAll': 'Clear all',
-  'graph.filter.apply': 'Apply',
-  'graph.filter.cancel': 'Cancel',
-  'graph.filter.selectDimension': 'Select a dimension',
 
   // Translators: Graph filter bar: live announcement of the number of filters ({{count}}), and
   // notices at the end of the bar: {{filtered}} of {{total}} pages shown; {{shown}} of {{total}}
@@ -281,12 +276,10 @@ export const references: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'Backlink counts are unavailable while the graph is truncated.',
 
-  // Translators: Graph filter types: options of the dimension dropdown, legends of their forms and
+  // Translators: Graph filter types: rows of the "Add filter" menu, legends of their forms and
   // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "Status: TODO,
   // DONE", "Has due date: Yes"); Yes/No are those values.
   'graph.filter.tag': 'Tag',
-  'graph.filter.tagPlural': 'Tags',
-  'graph.filter.tagNoTags': 'No tags available',
   'graph.filter.status': 'Status',
   'graph.filter.priority': 'Priority',
   'graph.filter.hasDueDate': 'Has due date',
@@ -398,28 +391,9 @@ export const references: Record<string, string> = {
   'tags.pageTitleTaken':
     'A tag and its notes page are renamed together, and another page or tag already has that name. Rename or delete it first.',
 
-  // Translators: References panel › Add filter row: error toasts when a filter cannot be applied.
-  // {{key}} = the property key typed. "after"/"before" are the two date fields; YYYY-MM-DD is the
-  // required date format (ISO).
-  'backlink.searchTextRequired': 'Search text is required',
-  'backlink.propertyKeyRequired': 'Property key is required',
-  'backlink.propertyNotFound': 'No blocks have property "{{key}}"',
-  'backlink.invalidNumber': 'Invalid number',
-  'backlink.dateValueRequired': 'Date value is required',
-  'backlink.dateRangeRequired': 'At least one date boundary is required',
-  'backlink.invalidDateAfter': 'Invalid date format for "after" (expected YYYY-MM-DD)',
-  'backlink.invalidDateBefore': 'Invalid date format for "before" (expected YYYY-MM-DD)',
-  'backlink.tagRequired': 'Tag is required',
-  'backlink.tagPrefixRequired': 'Tag prefix is required',
-  'backlink.sourcePageRequired': 'Source page is required',
-
-  // Translators: References panel filter bar: "Add filter" button (also the add row's aria-label),
-  // the category dropdown's aria-label and placeholder, then its options. "Source page" = the page
-  // a reference is written on; "Block Type" = page, text block or tag; "Contains" = text search;
-  // "Tag Prefix" = tags starting with some text.
-  'backlink.addFilterLabel': 'Add filter',
-  'backlink.filterCategoryLabel': 'Filter category',
-  'backlink.selectFilter': 'Select filter...',
+  // Translators: References panel, "Add filter" menu: its rows. "Source page" = the page a
+  // reference is written on; "Block type" = page, text block or tag; "Contains" = text search;
+  // "Tag prefix" = tags starting with some text.
   'backlink.sourcePageOption': 'Source page',
   'backlink.typeOption': 'Block type',
   'backlink.statusOption': 'Status',
@@ -427,29 +401,15 @@ export const references: Record<string, string> = {
   'backlink.containsOption': 'Contains',
   'backlink.propertyOption': 'Property',
   'backlink.createdDateOption': 'Created date',
-  'backlink.propertyIsSetOption': 'Property is set',
-  'backlink.propertyIsEmptyOption': 'Property is empty',
   'backlink.hasTagOption': 'Has tag',
   'backlink.tagPrefixOption': 'Tag prefix',
 
-  // Translators: Add filter row, Block Type form: dropdown aria-label and options; "Content" = an
-  // ordinary text block (not a page or a tag).
-  'backlink.blockTypeValueLabel': 'Block type value',
-  'backlink.contentType': 'Content',
-  'backlink.pageType': 'Page',
-  'backlink.tagType': 'Tag',
-
-  // Translators: Add filter row, Status form: dropdown aria-label and task-state options.
-  // TODO/DOING/DONE are task keywords written in blocks (normally left in English).
-  'backlink.statusValueLabel': 'Status value',
+  // Translators: task states as the References panel names them. TODO/DOING/DONE are task keywords
+  // written in blocks (normally left in English).
   'backlink.todoStatus': 'TODO',
   'backlink.doingStatus': 'DOING',
   'backlink.doneStatus': 'DONE',
 
-  // The SINGLE canonical task-state vocabulary,
-  // shared by the search "State" builder form and the backlink "Status"
-  // category form (see components/filters/forms/stateVocabulary.ts). One
-  // label set so the two surfaces can never drift.
   // Translators: Task-state choices in the References panel Status filter and in Search › Add
   // filter › State. TODO… are the task keywords written in blocks (normally left in English);
   // "None" = no task state (also "no priority" in the Priority filter).
@@ -459,61 +419,24 @@ export const references: Record<string, string> = {
   'filterState.cancelled': 'CANCELLED',
   'filterState.none': 'None',
 
-  // Translators: Add filter row, Priority form: dropdown aria-label and options; the number in
-  // brackets is the priority level, keep it.
-  'backlink.priorityValueLabel': 'Priority value',
-  'backlink.highPriority': 'High [1]',
-  'backlink.mediumPriority': 'Medium [2]',
-  'backlink.lowPriority': 'Low [3]',
-
-  // Translators: Add filter row, Contains form: text input placeholder and aria-label.
+  // Translators: References panel › Add filter › Contains: text input placeholder and aria-label.
   'backlink.searchTextPlaceholder': 'Search text...',
   'backlink.containsTextLabel': 'Contains text',
 
-  // Translators: Add filter row, property forms: aria-labels and placeholders. "key" and "value"
-  // are lowercase placeholders inside inputs; the type options set how the value is compared (as
-  // text, number or date). "Comparison operator" also labels the Source page form's is / is not.
-  'backlink.propertyKeyLabel': 'Property key',
-  'backlink.keyPlaceholder': 'key',
-  'backlink.comparisonOpLabel': 'Comparison operator',
-  'backlink.propertyTypeLabel': 'Property type',
-  'backlink.textType': 'Text',
-  'backlink.numberType': 'Number',
-  'backlink.dateType': 'Date',
-  'backlink.valuePlaceholder': 'value',
-
-  // Translators: Add filter row, Source page form: the two operator choices (lowercase, read
-  // "Source page is / is not <page>"; "is not" hides the references written on that page), and the
-  // page button's text before a page is chosen.
+  // Translators: References panel › Add filter › Source page: the two choices (lowercase, read
+  // "Source page is / is not <page>"; "is not" hides the references written on that page).
   'backlink.sourcePageIs': 'is',
   'backlink.sourcePageIsNot': 'is not',
-  'backlink.selectSourcePage': 'Select page',
 
-  // Translators: Add filter row, Created Date form: aria-labels of the two date inputs; "to" is the
-  // short lowercase word between them.
-  'backlink.dateAfterLabel': 'Date after',
-  'backlink.dateTo': 'to',
-  'backlink.dateBeforeLabel': 'Date before',
-
-  // Translators: Add filter row, tag forms: field labels (screen-reader).
+  // Translators: References panel › Add filter: tag field labels (screen-reader).
   'backlink.tagLabel': 'Tag',
   'backlink.tagPrefixLabel': 'Tag prefix',
-
-  // Translators: Add filter row: Apply and Cancel buttons; the *Label keys are their screen-reader
-  // labels.
-  'backlink.applyFilterLabel': 'Apply filter',
-  'backlink.applyButton': 'Apply',
-  'backlink.cancelAddingFilterLabel': 'Cancel adding filter',
-  'backlink.cancelButton': 'Cancel',
 
   // Translators: References panel: toast when the same filter is added twice.
   'backlink.filterAlreadyApplied': 'Filter already applied',
 
-  // Translators: Add filter row form controls: property value aria-label, Tag Prefix placeholder,
-  // and the Has Tag picker (search placeholder, empty result, button text before a tag is chosen).
-  'backlink.propertyValueLabel': 'Property value',
+  // Translators: References panel › Add filter › Tag prefix: the field's placeholder.
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
-  'backlink.selectTag': 'Select tag',
 
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
@@ -595,7 +518,6 @@ export const references: Record<string, string> = {
   // Translators: Search view: "Add filter" button beside the input and its popover. The categories
   // are menu items, each shown beside example syntax (tag:#name, path:Journal/*, …), and headings
   // of their forms. In the tip, `tag:` and `path:` are syntax: keep them and the backticks.
-  'search.addFilter': 'Add filter',
   'search.filterCategory.tag': 'Tag',
   'search.filterCategory.pathInclude': 'Page path (include)',
   'search.filterCategory.pathExclude': 'Page path (exclude)',
@@ -675,9 +597,6 @@ export const references: Record<string, string> = {
   // Translators: Search › Add filter popover forms: "Back" returns to the category menu, "Add" adds
   // the filter; the tag list's screen-reader name; an example page-path pattern as placeholder
   // (keep it exactly as written: it matches the path: examples in the search help).
-  'search.filterHelper.back': 'Back',
-  'search.filterHelper.add': 'Add',
-  'search.filterHelper.pathPlaceholder': '2026-01-*',
 
   // Structural filter builder form strings.
   // Translators: Search › Add filter forms (State, Priority, Due/Scheduled date, Property).
@@ -700,18 +619,16 @@ export const references: Record<string, string> = {
   'search.filterHelper.daysInvalid': 'Enter a whole number of days, from 1',
   'search.filterHelper.propKeyLabel': 'Property key',
   // Translators: Example property key in an empty input; may be localized.
-  'search.filterHelper.propKeyPlaceholder': 'area',
   'search.filterHelper.propValueLabel': 'Property value',
   'search.filterHelper.propValuePlaceholder': 'value',
   // Round-trip guards: the forms reject keys/values
   // they can't serialise back unambiguously. Values are quoted, so
   // spaces are fine in VALUES; a literal `"` still has no escape syntax.
-  // Translators: Inline validation errors; = and quotes are literal characters. "Glob" = a
+  // Translators: Inline validation errors; = and quotes are literal characters. "Page path" = a
   // page-name pattern with * wildcards.
-  'search.filterHelper.propKeyInvalid': "Key can't contain spaces, = or quotes",
   'search.filterHelper.propValueInvalid': "Value can't contain quotes",
-  // Same rule for the path-glob form (globs quote like prop values).
-  'search.filterHelper.pathValueInvalid': "Glob can't contain quotes",
+  // Same rule for the page path form (a path quotes like a property value).
+  'search.filterHelper.pathValueInvalid': "A page path can't contain quotes",
 
   // Translators: Search › Add filter: page picker empty result.
   'search.noPagesFound': 'No pages found',

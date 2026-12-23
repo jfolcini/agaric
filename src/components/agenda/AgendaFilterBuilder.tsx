@@ -2,17 +2,21 @@
  * AgendaFilterBuilder -- pill-based filter builder for the agenda view.
  *
  * Controlled component: parent owns `filters` state.
- * Renders active filters as removable chips and provides a `t('agendaFilter.addFilter')`
- * popover flow: pick a dimension, then pick values via checkboxes or a
+ * Renders active filters as removable chips and the *Add filter* menu
+ * (`AddFilterMenu`): a dimension, then its values via checkboxes or a
  * search.  Chips are editable via click (opens an inline popover).
  */
 
-import { Filter } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import type { LucideIcon } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
+import { FILTER_ICONS } from '@/components/filters/filter-icons'
 import { FilterBar } from '@/components/filters/FilterBar'
+import { FilterForm } from '@/components/filters/forms/FilterForm'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { ChoiceValuePicker } from '@/components/properties/ChoiceValuePicker'
 import { PropertyValuePicker } from '@/components/properties/PropertyValuePicker'
@@ -20,11 +24,10 @@ import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import {
+  ALL_DIMENSIONS,
   type AgendaFilter,
   type AgendaFilterDimension,
-  DIMENSION_GROUPS,
   DIMENSION_OPTIONS,
   dimensionLabel,
 } from '@/lib/filter-dimension-metadata'
@@ -96,7 +99,7 @@ export type { AgendaFilter } from '@/lib/filter-dimension-metadata'
  * Filter augmented with a frontend-only `_addId` React key.
  *
  * Two `property` filters are a supported state (`property` is exempt from
- * the dimension dedup in AddFilterPopover), so `key={filter.dimension}`
+ * the dimension dedup in the menu), so `key={filter.dimension}`
  * produced duplicate React keys and index-based edit/remove could target
  * the wrong chip after a re-render. Same pattern as `FilterPillRow`'s
  * `_addId` stamp: the marker rides along on the filter object
@@ -166,136 +169,59 @@ function ValuePicker({ dimension, selected, onChange }: ValuePickerProps): React
 }
 
 // ---------------------------------------------------------------------------
-// AddFilterPopover -- dimension selector then value picker
+// Add filter
 // ---------------------------------------------------------------------------
 
-interface AddFilterPopoverProps {
-  existingDimensions: Set<AgendaFilterDimension>
-  onAdd: (filter: AgendaFilter) => void
+/** Values picked for one dimension, added together. */
+function ValuesForDimension({
+  dimension,
+  onAdd,
+}: {
+  dimension: AgendaFilterDimension
+  onAdd: (values: string[]) => void
+}): React.ReactElement {
+  const [values, setValues] = useState<string[]>([])
+  return (
+    <FilterForm canAdd={values.length > 0} onAdd={() => onAdd(values)}>
+      <ValuePicker dimension={dimension} selected={values} onChange={setValues} />
+    </FilterForm>
+  )
 }
 
-function AddFilterPopover({
-  existingDimensions,
-  onAdd,
-}: AddFilterPopoverProps): React.ReactElement {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [step, setStep] = useState<'pick-dimension' | 'pick-values'>('pick-dimension')
-  const [dimension, setDimension] = useState<AgendaFilterDimension | null>(null)
-  const [values, setValues] = useState<string[]>([])
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const descIdBase = useId()
+const ROWS: Record<AgendaFilterDimension, { icon: LucideIcon; exampleKey: string }> = {
+  status: { icon: FILTER_ICONS.state, exampleKey: 'filterState.todo' },
+  priority: { icon: FILTER_ICONS.priority, exampleKey: 'filters.example.priority' },
+  dueDate: { icon: FILTER_ICONS.due, exampleKey: 'filters.example.dateNear' },
+  scheduledDate: { icon: FILTER_ICONS.scheduled, exampleKey: 'filters.example.dateNear' },
+  completedDate: { icon: FILTER_ICONS.completed, exampleKey: 'filters.example.lastEdited' },
+  createdDate: { icon: FILTER_ICONS.created, exampleKey: 'filters.example.lastEdited' },
+  tag: { icon: FILTER_ICONS.tag, exampleKey: 'filters.example.tag' },
+  property: { icon: FILTER_ICONS.property, exampleKey: 'filters.example.property' },
+}
 
-  const reset = useCallback(() => {
-    setStep('pick-dimension')
-    setDimension(null)
-    setValues([])
-  }, [])
-
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      setOpen(next)
-      if (!next) reset()
-    },
-    [reset],
-  )
-
-  const handleSelectDimension = useCallback((dim: AgendaFilterDimension) => {
-    setDimension(dim)
-    setValues([])
-    setStep('pick-values')
-  }, [])
-
-  const handleApply = useCallback(() => {
-    if (!dimension || values.length === 0) return
-    onAdd({ dimension, values })
-    setOpen(false)
-    reset()
-  }, [dimension, values, onAdd, reset])
-
-  return (
-    <Popover open={open} onOpenChange={handleOpenChange} sheetTitle={t('agendaFilter.addFilter')}>
-      <PopoverTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="outline"
-          size="xs"
-          aria-label={t('agendaFilter.addFilter')}
-        >
-          <Filter className="h-3 w-3" />
-          {t('agendaFilter.addFilter')}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 max-w-[calc(100vw-2rem)]">
-        {step === 'pick-dimension' && (
-          // Each dimension item shows its description under its label so the
-          // distinction between visually-similar dimensions (dueDate vs
-          // scheduledDate, completedDate vs createdDate) is readable
-          // without opening the dimension and trying its values.
-          //
-          // Visually group the 8 dimensions under
-          // `t('agendaFilter.group.taskMetadata')` /
-          // `t('agendaFilter.group.dates')` /
-          // `t('agendaFilter.group.organisation')` headings so users can scan by family
-          // before reading individual labels. Group definitions live in
-          // DIMENSION_GROUPS (filter-dimension-metadata.ts).
-          //
-          // `min-w-0` resets the fieldset's UA `min-inline-size: min-content`.
-          <fieldset
-            className="flex min-w-0 flex-col gap-2"
-            aria-label={t('agendaFilter.filterDimensions')}
-          >
-            {DIMENSION_GROUPS.map((group) => (
-              <div key={group.labelKey}>
-                <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">
-                  {t(group.labelKey)}
-                </p>
-                <ul className="flex flex-col gap-0.5 list-none m-0 p-0">
-                  {group.dimensions.map((dim) => {
-                    const alreadyUsed = dim !== 'property' && existingDimensions.has(dim)
-                    return (
-                      <li key={dim}>
-                        <PopoverMenuItem
-                          className="flex-col items-start gap-0"
-                          disabled={alreadyUsed}
-                          aria-label={dimensionLabel(dim)}
-                          aria-describedby={`${descIdBase}-${dim}`}
-                          onClick={() => handleSelectDimension(dim)}
-                        >
-                          <span className="block">{dimensionLabel(dim)}</span>
-                          <span
-                            id={`${descIdBase}-${dim}`}
-                            className="block text-xs text-muted-foreground"
-                          >
-                            {t(`filter.dimension.${dim}.description`)}
-                          </span>
-                        </PopoverMenuItem>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
-          </fieldset>
-        )}
-
-        {step === 'pick-values' && dimension && (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium">{dimensionLabel(dimension)}</p>
-            <ValuePicker dimension={dimension} selected={values} onChange={setValues} />
-            <Button
-              size="xs"
-              disabled={values.length === 0}
-              onClick={handleApply}
-              aria-label={t('agendaFilter.applyFilter')}
-            >
-              {t('agendaFilter.apply')}
-            </Button>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
+/** One filter per dimension, so a used one is off; properties are told apart by their key. */
+function agendaFilterItems(
+  t: TFunction,
+  used: ReadonlySet<AgendaFilterDimension>,
+  onAdd: (filter: AgendaFilter) => void,
+): AddFilterItem[] {
+  return ALL_DIMENSIONS.map((dimension) => ({
+    key: dimension,
+    icon: ROWS[dimension].icon,
+    label: dimensionLabel(dimension),
+    example: t(ROWS[dimension].exampleKey),
+    description: t(`filter.dimension.${dimension}.description`),
+    disabled: dimension !== 'property' && used.has(dimension),
+    form: (close) => (
+      <ValuesForDimension
+        dimension={dimension}
+        onAdd={(values) => {
+          onAdd({ dimension, values })
+          close()
+        }}
+      />
+    ),
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +280,7 @@ export function AgendaFilterBuilder({
   trailing,
 }: AgendaFilterBuilderProps): React.ReactElement {
   const { t } = useTranslation()
-  const existingDimensions = new Set(filters.map((f) => f.dimension))
+  const usedDimensions = new Set(filters.map((f) => f.dimension))
 
   // Property keys that carry a bare is-set chip. A same-key *valued*
   // chip is then subsumed by that is-set chip (OR-within-dimension) and has
@@ -477,7 +403,7 @@ export function AgendaFilterBuilder({
             )}
           </>
         }
-        addFilter={<AddFilterPopover existingDimensions={existingDimensions} onAdd={handleAdd} />}
+        addFilter={<AddFilterMenu items={agendaFilterItems(t, usedDimensions, handleAdd)} />}
         onClearAll={() => onFiltersChange([])}
         trailing={trailing}
       />

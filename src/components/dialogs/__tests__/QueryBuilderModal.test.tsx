@@ -1,27 +1,4 @@
-/**
- * Tests for QueryBuilderModal.
- *
- * Validates:
- *  - Renders 3 query type buttons
- *  - Tag form shown by default
- *  - Switching to property shows property fields
- *  - Switching to backlinks shows the target page picker
- *  - Generates tag expression
- *  - Generates property expression with operator
- *  - Generates backlinks expression from the picked page's id
- *  - "table:true" appended when checkbox checked
- *  - Insert button disabled when required fields empty
- *  - Insert button calls onSave with expression
- *  - Parses initialExpression to populate form (tag)
- *  - Parses initialExpression to populate form (property with operator)
- *  - Expression preview shows generated syntax
- *  - Parses initialExpression to populate form (backlinks, shown by title)
- *  - Parses initialExpression with table:true flag
- *  - Parses initialExpression with gte operator and value
- *  - Parses initialExpression with property key only (no value or operator)
- *  - Disables Insert button when property key is empty
- *  - a11y audit
- */
+/** Tests for QueryBuilderModal: the query text each form writes, and reads back. */
 
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -30,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { QueryBuilderModal } from '@/components/dialogs/QueryBuilderModal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
@@ -51,6 +30,17 @@ const mockedUseIsMobile = vi.mocked(useIsMobile)
 
 const ROADMAP_ID = '01HZ00000000000000ROADMAP0'
 
+type User = ReturnType<typeof userEvent.setup>
+
+async function pickTag(user: User, name: string): Promise<void> {
+  await user.click(await screen.findByRole('option', { name }))
+}
+
+async function pickKey(user: User, key: string): Promise<void> {
+  await screen.findByRole('option', { name: key })
+  await user.selectOptions(screen.getByLabelText(/property key/i), key)
+}
+
 describe('QueryBuilderModal', () => {
   const defaultProps = {
     open: true,
@@ -71,14 +61,19 @@ describe('QueryBuilderModal', () => {
     })
     // Default to the desktop path so existing test bodies keep their semantics.
     mockedUseIsMobile.mockReturnValue(false)
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      // `list_property_defs` returns a paginated PageResponse envelope.
-      if (cmd === 'list_property_defs')
-        return { items: [], next_cursor: null, has_more: false, total_count: null }
-      if (cmd === 'list_all_pages_in_space')
-        return [makePageHeading({ id: ROADMAP_ID, content: 'Roadmap' })]
-      return null
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        ...propertyHandlers({ effort: 'number', status: 'text' }),
+        list_all_pages_in_space: () => [makePageHeading({ id: ROADMAP_ID, content: 'Roadmap' })],
+        list_tags_by_prefix: () =>
+          ['work', 'project', 'deep work'].map((name) => ({
+            tag_id: `TAG_${name}`,
+            name,
+            usage_count: 1,
+            updated_at: '',
+          })),
+      }),
+    )
   })
 
   it('renders with 3 query type buttons', () => {
@@ -101,8 +96,7 @@ describe('QueryBuilderModal', () => {
     // Tag is selected by default
     expect(screen.getByRole('radio', { name: /^Tag$/i })).toHaveAttribute('aria-checked', 'true')
 
-    // Tag prefix input should be visible
-    expect(screen.getByLabelText(/tag prefix/i)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tag' })).toBeInTheDocument()
   })
 
   it('switches to property and shows property fields', async () => {
@@ -235,10 +229,23 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'work')
+    await pickTag(user, 'work')
 
     const preview = screen.getByTestId('expression-preview')
     expect(preview).toHaveTextContent('type:tag expr:work')
+  })
+
+  // The text ends a name at its first space, and `expr:deep` is every tag that starts so.
+  it('names a tag with a space by its id', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<QueryBuilderModal {...defaultProps} onSave={onSave} />)
+
+    await pickTag(user, 'deep work')
+    expect(screen.getByTestId('readable-preview')).toHaveTextContent('Pages tagged with deep work')
+    await user.click(screen.getByRole('button', { name: /insert query/i }))
+
+    expect(onSave.mock.calls).toEqual([['#[TAG_deep work]']])
   })
 
   it('generates property expression with operator', async () => {
@@ -247,7 +254,7 @@ describe('QueryBuilderModal', () => {
 
     await user.click(screen.getByRole('radio', { name: /^Property$/i }))
 
-    await user.type(screen.getByLabelText(/property key/i), 'priority')
+    await pickKey(user, 'priority')
     await user.type(screen.getByLabelText(/^value$/i), '1')
 
     // Default operator is eq, which is omitted
@@ -276,7 +283,7 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'work')
+    await pickTag(user, 'work')
     await user.click(screen.getByLabelText(/show results as table/i))
 
     const preview = screen.getByTestId('expression-preview')
@@ -303,7 +310,7 @@ describe('QueryBuilderModal', () => {
       expect(checkbox).toHaveAttribute('aria-checked', 'false')
 
       // Drive a tag query so the preview reflects the flag.
-      await user.type(screen.getByLabelText(/tag prefix/i), 'work')
+      await pickTag(user, 'work')
 
       await user.click(checkbox)
       expect(checkbox).toHaveAttribute('aria-checked', 'true')
@@ -339,18 +346,21 @@ describe('QueryBuilderModal', () => {
     const onSave = vi.fn()
     render(<QueryBuilderModal {...defaultProps} onSave={onSave} />)
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'project')
+    await pickTag(user, 'project')
     await user.click(screen.getByRole('button', { name: /insert query/i }))
 
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onSave).toHaveBeenCalledWith('type:tag expr:project')
   })
 
-  it('parses initialExpression to populate form (tag)', () => {
+  it('marks the tag of the block it opens', async () => {
     render(<QueryBuilderModal {...defaultProps} initialExpression="type:tag expr:work" />)
 
     expect(screen.getByRole('radio', { name: /^Tag$/i })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByLabelText(/tag prefix/i)).toHaveValue('work')
+    expect(await screen.findByRole('option', { name: 'work' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
 
     const preview = screen.getByTestId('expression-preview')
     expect(preview).toHaveTextContent('type:tag expr:work')
@@ -382,12 +392,12 @@ describe('QueryBuilderModal', () => {
     // Preview should not be visible when expression is empty
     expect(screen.queryByTestId('expression-preview')).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'test')
+    await pickTag(user, 'project')
 
-    // Preview should appear after typing
+    // Preview should appear once a tag is picked
     const preview = screen.getByTestId('expression-preview')
     expect(preview).toBeInTheDocument()
-    expect(preview).toHaveTextContent('type:tag expr:test')
+    expect(preview).toHaveTextContent('type:tag expr:project')
   })
 
   it('parses initialExpression to populate form (backlinks, shown by title)', () => {
@@ -456,7 +466,7 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'project')
+    await pickTag(user, 'project')
 
     const readable = screen.getByTestId('readable-preview')
     expect(readable).toHaveTextContent('Pages tagged with project')
@@ -467,7 +477,7 @@ describe('QueryBuilderModal', () => {
     render(<QueryBuilderModal {...defaultProps} />)
 
     await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-    await user.type(screen.getByLabelText(/property key/i), 'priority')
+    await pickKey(user, 'priority')
     await user.type(screen.getByLabelText(/^value$/i), 'high')
     await user.selectOptions(screen.getByRole('combobox', { name: /operator/i }), 'lte')
 
@@ -490,7 +500,7 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.type(screen.getByLabelText(/tag prefix/i), 'work')
+    await pickTag(user, 'work')
 
     // Not present until the toggle flips on
     expect(screen.queryByText('Display as a table.')).not.toBeInTheDocument()
@@ -532,237 +542,22 @@ describe('QueryBuilderModal', () => {
     })
   })
 
-  // -----------------------------------------------------------------------
-  // Property-key validation against listPropertyDefs()
-  // -----------------------------------------------------------------------
-  describe('property-key validation', () => {
-    it('populates the datalist with known property definitions', async () => {
-      // Paginated `list_property_defs` envelope.
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') {
-          return {
-            items: [
-              { key: 'priority', value_type: 'number', options: null, created_at: '2026-01-01' },
-              { key: 'status', value_type: 'text', options: null, created_at: '2026-01-01' },
-            ],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }
-        }
-        return null
-      })
+  it('offers the properties of the space and the fields of a task as keys', async () => {
+    const user = userEvent.setup()
+    render(<QueryBuilderModal {...defaultProps} />)
 
-      const user = userEvent.setup()
-      render(<QueryBuilderModal {...defaultProps} />)
+    await user.click(screen.getByRole('radio', { name: /^Property$/i }))
+    await screen.findByRole('option', { name: 'effort' })
 
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      // Datalist exists with 2 options
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        const options = datalist.querySelectorAll('option')
-        expect(options.length).toBe(2)
-        expect((options[0] as HTMLOptionElement).value).toBe('priority')
-        expect((options[1] as HTMLOptionElement).value).toBe('status')
-      })
-
-      // Input is wired to the datalist
-      const keyInput = screen.getByLabelText(/property key/i) as HTMLInputElement
-      expect(keyInput.getAttribute('list')).toBe('qb-prop-key-list')
-      // Input also exposes ARIA autocomplete semantics for the datalist
-      expect(keyInput.getAttribute('aria-autocomplete')).toBe('list')
-      expect(keyInput.getAttribute('aria-controls')).toBe('qb-prop-key-list')
-    })
-
-    it('shows inline warning when entered key is not a known definition', async () => {
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') {
-          return {
-            items: [{ key: 'priority', value_type: 'number', options: null, created_at: 'x' }],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }
-        }
-        return null
-      })
-
-      const user = userEvent.setup()
-      render(<QueryBuilderModal {...defaultProps} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      // Wait for definitions to load before typing
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        expect(datalist.querySelectorAll('option').length).toBe(1)
-      })
-
-      const keyInput = screen.getByLabelText(/property key/i) as HTMLInputElement
-      await user.type(keyInput, 'unknown_key')
-
-      // Warning is announced (aria-live=polite) and input is marked invalid
-      const warning = screen.getByText(/not yet defined/i)
-      expect(warning).toBeInTheDocument()
-      expect(warning.getAttribute('aria-live')).toBe('polite')
-      expect(warning.getAttribute('role')).not.toBe('status')
-      expect(keyInput).toHaveAttribute('aria-invalid', 'true')
-      expect(keyInput).toHaveAccessibleDescription(warning.textContent ?? '')
-    })
-
-    it('does NOT show warning for a known property key', async () => {
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') {
-          return {
-            items: [{ key: 'priority', value_type: 'number', options: null, created_at: 'x' }],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }
-        }
-        return null
-      })
-
-      const user = userEvent.setup()
-      render(<QueryBuilderModal {...defaultProps} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        expect(datalist.querySelectorAll('option').length).toBe(1)
-      })
-
-      const keyInput = screen.getByLabelText(/property key/i) as HTMLInputElement
-      await user.type(keyInput, 'priority')
-
-      expect(screen.queryByText(/not yet defined/i)).not.toBeInTheDocument()
-      expect(keyInput).toHaveAttribute('aria-invalid', 'false')
-    })
-
-    it('suppresses warning when listPropertyDefs() returns empty (loader fail-safe)', async () => {
-      // beforeEach already returns [] for list_property_defs
-      const user = userEvent.setup()
-      render(<QueryBuilderModal {...defaultProps} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      const keyInput = screen.getByLabelText(/property key/i) as HTMLInputElement
-      await user.type(keyInput, 'anything')
-
-      // No warning when there are zero known keys (avoids false positive)
-      expect(screen.queryByText(/not yet defined/i)).not.toBeInTheDocument()
-      expect(keyInput).toHaveAttribute('aria-invalid', 'false')
-    })
-
-    it('still allows submission of an unknown key (soft warning, not blocking)', async () => {
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') {
-          return {
-            items: [{ key: 'priority', value_type: 'number', options: null, created_at: 'x' }],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }
-        }
-        return null
-      })
-
-      const user = userEvent.setup()
-      const onSave = vi.fn()
-      render(<QueryBuilderModal {...defaultProps} onSave={onSave} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        expect(datalist.querySelectorAll('option').length).toBe(1)
-      })
-
-      await user.type(screen.getByLabelText(/property key/i), 'future_key')
-
-      // The Insert button stays enabled despite the warning
-      const insertBtn = screen.getByRole('button', { name: /insert query/i })
-      expect(insertBtn).not.toBeDisabled()
-
-      await user.click(insertBtn)
-      expect(onSave).toHaveBeenCalledWith('type:property key:future_key')
-    })
-
-    // IPC error-path (AGENTS.md § Testing › Conventions / check-ipc-error-path.mjs). When the
-    // mount-effect `listPropertyDefs()` rejects, the component SILENTLY
-    // handles the failure: it logs a warning and falls back to an empty
-    // `knownPropertyKeys` list (no toast, no banner). The observable
-    // Contract is the fail-safe documented at with zero known
-    // keys the modal renders fine, the datalist is empty, and NO
-    // "not yet defined" warning fires even for an arbitrary key (avoiding
-    // a false positive on every key). We assert it reaches that safe state
-    // and never crashes.
-    it('falls back safely (empty datalist, no warning) when listPropertyDefs rejects', async () => {
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') return Promise.reject(new Error('boom'))
-        return null
-      })
-
-      const user = userEvent.setup()
-      render(<QueryBuilderModal {...defaultProps} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      // Datalist stays empty (the rejected load left knownPropertyKeys = []).
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        expect(datalist.querySelectorAll('option').length).toBe(0)
-      })
-
-      // Typing any key produces NO validation warning (fail-safe: zero known
-      // keys suppresses the unknown-key warning) and never crashes the modal.
-      const keyInput = screen.getByLabelText(/property key/i) as HTMLInputElement
-      await user.type(keyInput, 'anything')
-      expect(screen.queryByText(/not yet defined/i)).not.toBeInTheDocument()
-      expect(keyInput).toHaveAttribute('aria-invalid', 'false')
-      expect(keyInput).toHaveValue('anything')
-    })
-
-    it('does NOT call list_property_defs while modal is closed', async () => {
-      render(<QueryBuilderModal {...defaultProps} open={false} />)
-      // Allow any pending microtasks to settle
-      await waitFor(() => {
-        const calls = mockedInvoke.mock.calls.filter((c) => c[0] === 'list_property_defs')
-        expect(calls.length).toBe(0)
-      })
-    })
-
-    it('warning region has no a11y violations', async () => {
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_property_defs') {
-          return {
-            items: [{ key: 'priority', value_type: 'number', options: null, created_at: 'x' }],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }
-        }
-        return null
-      })
-
-      const user = userEvent.setup()
-      const { container } = render(<QueryBuilderModal {...defaultProps} />)
-
-      await user.click(screen.getByRole('radio', { name: /^Property$/i }))
-
-      await waitFor(() => {
-        const datalist = screen.getByTestId('qb-prop-key-list')
-        expect(datalist.querySelectorAll('option').length).toBe(1)
-      })
-
-      await user.type(screen.getByLabelText(/property key/i), 'unknown_key')
-      expect(screen.getByText(/not yet defined/i)).toBeInTheDocument()
-
-      const results = await axe(container)
-      expect(results).toHaveNoViolations()
-    })
+    const keys = screen.getByLabelText(/property key/i) as HTMLSelectElement
+    expect([...keys.options].map((o) => o.value).filter((v) => v !== '')).toEqual([
+      'todo_state',
+      'priority',
+      'due_date',
+      'scheduled_date',
+      'effort',
+      'status',
+    ])
   })
 
   describe('advanced (nested-builder) mode', () => {
@@ -989,7 +784,7 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} />)
 
       expect(screen.getByRole('radiogroup', { name: /query type/i })).toBeInTheDocument()
-      expect(screen.getByLabelText(/tag prefix/i)).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Tag' })).toBeInTheDocument()
     })
 
     it('renders the query builder form on the desktop Dialog path', () => {
@@ -997,7 +792,7 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} />)
 
       expect(screen.getByRole('radiogroup', { name: /query type/i })).toBeInTheDocument()
-      expect(screen.getByLabelText(/tag prefix/i)).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Tag' })).toBeInTheDocument()
     })
 
     // This modal passes no className at all, so before the primitive

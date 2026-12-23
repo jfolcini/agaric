@@ -11,7 +11,7 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   'dateChip.placeholder',
   'property.datePlaceholder',
   // Literal examples, notation, and names.
-  'search.filterHelper.pathPlaceholder',
+  'filters.example.priority',
   'linkEdit.urlPlaceholder',
   'advancedQuery.aggregate.contributingCount',
   'agentAccess.agents.namePlaceholder',

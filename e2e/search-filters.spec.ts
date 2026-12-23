@@ -14,8 +14,9 @@ import {
   ipc,
   navigateToView,
   openSearchView,
-  type SearchSeed,
+  pickFilterRow,
   searchResultIds,
+  type SearchSeed,
   seedSearchBlocks,
   submitSearch,
   test,
@@ -32,16 +33,13 @@ test.describe('Filter helper popover @search', () => {
 
   test('opens the category menu', async ({ page }) => {
     await page.getByTestId('add-filter-button').click()
-    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
+    await expect(page.getByTestId('add-filter-menu')).toBeVisible()
     await expect(page.getByText('Page path (include)')).toBeVisible()
     await expect(page.getByText('Page path (exclude)')).toBeVisible()
   })
 
   test('adds a tag filter via the tag picker → chip', async ({ page }) => {
-    await page.getByTestId('add-filter-button').click()
-    await page.getByText('Tag', { exact: true }).click()
-    const tagPicker = page.getByTestId('filter-helper-tag')
-    await expect(tagPicker).toBeVisible()
+    const tagPicker = await pickFilterRow(page, 'Tag')
     // Seed tags (work / personal / idea) come from `list_tags_by_prefix`.
     // The tag items are `role="option"` (combobox/listbox a11y), not buttons.
     await tagPicker.getByRole('option', { name: 'work', exact: true }).click()
@@ -51,22 +49,16 @@ test.describe('Filter helper popover @search', () => {
   })
 
   test('adds a path:include filter via the text form → chip', async ({ page }) => {
-    await page.getByTestId('add-filter-button').click()
-    await page.getByText('Page path (include)').click()
-    const form = page.getByTestId('path-filter-input')
-    await expect(form).toBeVisible()
+    const form = await pickFilterRow(page, 'Page path (include)')
     await form.getByRole('textbox').fill('Journal/2026-*')
-    await form.getByRole('button', { name: 'Add' }).click()
+    await form.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page.getByTestId('filter-chip-bar')).toContainText('path:Journal/2026-*')
   })
 
   test('adds a not-path:exclude filter via the text form → chip', async ({ page }) => {
-    await page.getByTestId('add-filter-button').click()
-    await page.getByText('Page path (exclude)').click()
-    const form = page.getByTestId('path-filter-input')
-    await expect(form).toBeVisible()
+    const form = await pickFilterRow(page, 'Page path (exclude)')
     await form.getByRole('textbox').fill('Archive/**')
-    await form.getByRole('button', { name: 'Add' }).click()
+    await form.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page.getByTestId('filter-chip-bar')).toContainText('not-path:Archive/**')
   })
 })
@@ -281,12 +273,6 @@ test.describe('Structured DSL filters narrow the results @search', () => {
 // The Add filter forms build the token the typed DSL gives
 // ===========================================================================
 
-/** Open Add filter and pick `category` from its menu. */
-async function openFilterForm(page: Page, category: string) {
-  await page.getByTestId('add-filter-button').click()
-  await page.getByTestId('filter-helper-menu').getByText(category, { exact: true }).click()
-}
-
 /** Pick `option` from the Select labelled `label` inside the open Add filter popover. */
 async function pickInForm(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label, exact: true }).click()
@@ -313,7 +299,7 @@ async function expectFormKeeps(
   const kept = ids.slice(0, keep.length).toSorted()
   await page.getByRole('combobox', { name: 'Search blocks' }).fill(mark)
   await build()
-  await expect(page.getByTestId('filter-helper-menu')).toBeHidden()
+  await expect(page.getByTestId('add-filter-menu')).toBeHidden()
   await expect(page.getByTestId('filter-chip-bar')).toContainText(chip)
   await expect.poll(() => searchResultIds(page)).toEqual(kept)
   await expectSearchListed(page, `${chip} ${mark}`, kept)
@@ -327,12 +313,12 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
   test('State: Back returns to the menu, and Exclude DONE narrows like not-state:DONE', async ({
     page,
   }) => {
-    await openFilterForm(page, 'State')
+    await pickFilterRow(page, 'State')
     const form = page.getByTestId('state-filter-form')
     await expect(form).toBeVisible()
-    await form.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Back to all filters' }).click()
     await expect(form).toBeHidden()
-    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
+    await expect(page.getByTestId('add-filter-menu')).toBeVisible()
     await page.keyboard.press('Escape')
 
     await expectFormKeeps(
@@ -344,10 +330,10 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
         drop: [{ todo: 'DONE' }],
       },
       async () => {
-        await openFilterForm(page, 'State')
+        await pickFilterRow(page, 'State')
         await form.getByRole('radio', { name: 'Exclude' }).click()
         await pickInForm(page, 'State value', 'DONE')
-        await form.getByRole('button', { name: 'Add' }).click()
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )
   })
@@ -363,9 +349,9 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
         drop: [{ priority: '1' }, {}],
       },
       async () => {
-        await openFilterForm(page, 'Priority')
+        await pickFilterRow(page, 'Priority')
         await pickInForm(page, 'Priority value', '2')
-        await form.getByRole('button', { name: 'Add' }).click()
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )
   })
@@ -374,21 +360,21 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
     page,
   }) => {
     const form = page.getByTestId('date-filter-form')
-    await openFilterForm(page, 'Due date')
-    await form.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
+    await pickFilterRow(page, 'Due date')
+    await page.getByRole('button', { name: 'Back to all filters' }).click()
+    await expect(page.getByTestId('add-filter-menu')).toBeVisible()
     await page.keyboard.press('Escape')
 
     await expectFormKeeps(
       page,
       { mark: 'bilby', chip: 'due:yesterday', keep: [{ due: -1 }], drop: [{ due: 0 }, {}] },
       async () => {
-        await openFilterForm(page, 'Due date')
+        await pickFilterRow(page, 'Due date')
         await pickInForm(page, 'Date filter shape', 'Comparison')
         await expect(form.getByRole('combobox', { name: 'Comparison operator' })).toBeVisible()
         await pickInForm(page, 'Date filter shape', 'Named range')
         await pickInForm(page, 'Named date range', 'yesterday')
-        await form.getByRole('button', { name: 'Add' }).click()
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )
 
@@ -401,11 +387,11 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
         drop: [{ scheduled: '2026-01-01' }, {}],
       },
       async () => {
-        await openFilterForm(page, 'Scheduled date')
+        await pickFilterRow(page, 'Scheduled date')
         await pickInForm(page, 'Date filter shape', 'Comparison')
         await pickInForm(page, 'Comparison operator', '<')
         await form.getByLabel('Date', { exact: true }).fill('2026-01-01')
-        await form.getByRole('button', { name: 'Add' }).click()
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )
   })
@@ -421,10 +407,10 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
         drop: [{ props: { project: 'beta' } }, {}],
       },
       async () => {
-        await openFilterForm(page, 'Property')
-        await form.getByRole('textbox', { name: 'Property key' }).fill('project')
+        await pickFilterRow(page, 'Property')
+        await pickInForm(page, 'Property key', 'project')
         await form.getByRole('textbox', { name: 'Property value' }).fill('alpha')
-        await form.getByRole('button', { name: 'Add' }).click()
+        await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )
   })
