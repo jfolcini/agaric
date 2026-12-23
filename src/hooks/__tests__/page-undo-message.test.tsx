@@ -82,8 +82,14 @@ const drawn = () =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-const undo = () => act(() => performPageUndo(PAGE))
-const redo = () => act(() => performPageRedo(PAGE))
+/** Until its message is drawn: happy-dom's frames can run first, and dismissing one not drawn yet does nothing. */
+const step = async (perform: typeof performPageUndo) => {
+  const done = await act(() => perform(PAGE))
+  await drawn()
+  return done
+}
+const undo = () => step(performPageUndo)
+const redo = () => step(performPageRedo)
 const press = async (name: string) =>
   await userEvent.click(within(messages()[0] as HTMLElement).getByRole('button', { name }))
 
