@@ -17,7 +17,7 @@
 export const CLOSE_ALL_OVERLAYS_EVENT = 'agaric:closeAllOverlays'
 
 /**
- * A suggestion list, dialog, menu or popover that takes Escape before the view does. The block
+ * A suggestion list, dialog, menu, popover or link preview that takes Escape before the view does. The block
  * menu is there only while open and has no `data-state`; nor has a peek, which counts while the
  * keyboard opened it and it holds the focus (`data-editor-portal`).
  */
@@ -27,6 +27,7 @@ const OPEN_POPUP_SELECTOR = [
   '[role="dialog"][data-editor-portal]:not([data-state])',
   '[role="menu"]:not([data-state="closed"])',
   '[data-radix-popper-content-wrapper]',
+  '[role="tooltip"]',
 ].join(', ')
 
 export function isPopupOpen(): boolean {

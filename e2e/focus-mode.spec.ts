@@ -13,7 +13,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { seedPage } from './page-mode'
+import { SCOPE, seedPage } from './page-mode'
 
 /**
  * Focus mode (#7600): the title, its tags and the notes, with everything around them hidden. What
@@ -43,6 +43,13 @@ const textBar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting', 
 async function enter(page: Page): Promise<void> {
   await page.keyboard.press('F11')
   await expect(exitButton(page)).toBeVisible()
+}
+
+/** Not halfway through the toast's fade, where its text has too little contrast. */
+async function axeOnceDrawn(page: Page): Promise<string[]> {
+  await expect(toast(page)).toBeVisible()
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  return axeViolations(page)
 }
 
 async function expectOff(page: Page): Promise<void> {
@@ -102,7 +109,7 @@ test.describe('Focus mode @editor @pages', () => {
     await expect(row(page, GS_1)).toBeVisible()
     await expectCentred(page.locator('.page-header'))
     await expect(toast(page)).toHaveCSS('opacity', '1')
-    expect(await axeViolations(page)).toEqual([])
+    expect(await axeOnceDrawn(page)).toEqual([])
     expect(new Set(await tabStops(page))).toEqual(new Set(['notes']))
 
     await page.keyboard.press('F11')
@@ -188,6 +195,62 @@ test.describe('Focus mode @editor @pages', () => {
     await expectOff(page)
   })
 
+  test("Escape on a property's values, a link's preview and a drag ends only that", async ({
+    page,
+  }) => {
+    await openPage(page, 'Meetings')
+    await enter(page)
+    await page.locator('.property-chip-value', { hasText: 'alpha' }).first().click()
+    const values = page.getByTestId('select-options-dropdown')
+    await expect(values).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(values).toHaveCount(0)
+    await expect(exitButton(page)).toBeVisible()
+    await page.keyboard.press('F11')
+
+    const { ids } = await seedPage(page, 'Outline', [
+      [0, 'See [the guide](https://example.com/guide)'],
+      [0, 'Second'],
+    ])
+    await openPage(page, 'Outline')
+    await enter(page)
+    await page.getByTestId('external-link').first().hover()
+    const preview = page.getByTestId('link-preview-tooltip')
+    await expect(preview).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(preview).toHaveCount(0)
+    await expect(exitButton(page)).toBeVisible()
+
+    const second = row(page, ids[1] ?? '')
+    await second.hover()
+    await second.getByTestId('drag-handle').hover()
+    await page.mouse.down()
+    await page.mouse.move(400, 500, { steps: 5 })
+    await expect(page.getByTestId('sortable-block-overlay')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('sortable-block-overlay')).toHaveCount(0)
+    await expect(exitButton(page)).toBeVisible()
+    await page.mouse.up()
+    await page.keyboard.press('Escape')
+    await expectOff(page)
+  })
+
+  test("a tag's page keeps its notes and hides its lists", async ({ page }) => {
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-idea').click()
+    const search = page.getByRole('button', { name: 'Search everything under #idea' })
+    const fields = page.getByText('Fields and bulk edit')
+    await expect(search).toBeVisible()
+    await expect(fields).toBeVisible()
+    await page.getByRole('button', { name: 'Add notes about this tag', exact: true }).click()
+    await expect(editor(page)).toBeFocused()
+    await enter(page)
+    await page.keyboard.type('What an idea is')
+    await expect(page.getByTestId('tag-notes')).toContainText('What an idea is')
+    await expect(search).toBeHidden()
+    await expect(fields).toBeHidden()
+  })
+
   test('find in page floats over the notes, and Escape closes it first', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await enter(page)
@@ -210,7 +273,7 @@ test.describe('Focus mode @editor @pages', () => {
     await enter(page)
     await expect(sidePane(page)).toBeVisible()
     await expect(sidebar(page)).toBeHidden()
-    expect(await axeViolations(page)).toEqual([])
+    expect(await axeOnceDrawn(page)).toEqual([])
     await sidePane(page).getByRole('separator', { name: 'Resize side pane' }).focus()
     await page.keyboard.press('Escape')
     await expect(sidePane(page)).toHaveCount(0)
@@ -286,11 +349,7 @@ test.describe('Focus mode @editor @pages', () => {
     // As in WebKit, which has no scroll anchoring to do it.
     await page.addStyleTag({ content: '#main-content { overflow-anchor: none !important; }' })
     const target = row(page, id)
-    await expect(async () => {
-      await target.scrollIntoViewIfNeeded()
-      await target.evaluate((el) => el.scrollIntoView({ block: 'start' }))
-      expect(Math.abs((await fromTop(target)) - 0)).toBeLessThan(60)
-    }).toPass()
+    await scrollToTop(target)
     const before = await fromTop(target)
     // Focus mode's wider pane sets each block on fewer lines.
     await enter(page)
@@ -364,6 +423,22 @@ function fromTop(target: Locator): Promise<number> {
   )
 }
 
+/** Scroll the row to the top, its first line half gone: the place Focus mode keeps is this row. */
+async function scrollToTop(target: Locator): Promise<void> {
+  await expect(async () => {
+    await target.evaluate((el) => {
+      const box = document.getElementById('main-content')
+      if (box)
+        box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top + 12
+    })
+    // Rows that come near are drawn a frame later, and may be taller than their placeholders.
+    await target.evaluate(async () => {
+      for (let i = 0; i < 5; i++) await new Promise((next) => requestAnimationFrame(next))
+    })
+    expect(Math.abs((await fromTop(target)) + 12)).toBeLessThan(2)
+  }).toPass()
+}
+
 test.describe('Focus mode in the journal @journal', () => {
   test('Day, Week and Stream: the notes without their tasks; Month turns it off', async ({
     page,
@@ -407,6 +482,44 @@ test.describe('Focus mode in the journal @journal', () => {
     await page.keyboard.press('F11')
     await expect(page.getByText(/Focus mode works on a page/)).toBeVisible()
     await expect(topBar(page)).toBeVisible()
+  })
+
+  test('the place in the text stays in Stream', async ({ page }) => {
+    await waitForBoot(page)
+    const words = 'a line of words that wraps to a different height in a wider column '
+    const ids = await page.evaluate(
+      async ({ parentId, scope, text }) => {
+        const w = window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (cmd: string, args: object) => Promise<{ id: string }> }
+        }
+        const made: string[] = []
+        for (let i = 0; i < 40; i++) {
+          const block = await w.__TAURI_INTERNALS__.invoke('create_block', {
+            blockType: 'content',
+            content: `${i} ${text}`,
+            parentId,
+            index: null,
+            scope,
+          })
+          made.push(block.id)
+        }
+        return made
+      },
+      { parentId: SEED_IDS.PAGE_DAILY, scope: SCOPE, text: words.repeat(6) },
+    )
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Stream view' }).click()
+    await page.setViewportSize({ width: 900, height: 700 })
+    // As in WebKit, which has no scroll anchoring to do it.
+    await page.addStyleTag({ content: '#main-content { overflow-anchor: none !important; }' })
+    const target = row(page, ids[25] ?? '')
+    await scrollToTop(target)
+    const before = await fromTop(target)
+    await enter(page)
+    await expect.poll(async () => Math.abs((await fromTop(target)) - before)).toBeLessThan(4)
+    await page.keyboard.press('F11')
+    await expectOff(page)
+    await expect.poll(async () => Math.abs((await fromTop(target)) - before)).toBeLessThan(4)
   })
 })
 

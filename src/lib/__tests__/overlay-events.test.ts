@@ -17,6 +17,7 @@ describe('isPopupOpen', () => {
     ['the block menu', '<div role="menu"></div>', true],
     ['a menu on its way out', '<div role="menu" data-state="closed"></div>', false],
     ['a popover', '<div data-radix-popper-content-wrapper=""></div>', true],
+    ['a link preview', '<div role="tooltip"></div>', true],
   ])('%s', (_, html, open) => {
     document.body.innerHTML = html
     expect(isPopupOpen()).toBe(open)

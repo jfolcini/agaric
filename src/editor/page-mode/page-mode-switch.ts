@@ -26,10 +26,10 @@ export interface PageModeOpening {
   place: ScrollPlace | null
 }
 
-/** Each mode's rows of the page, a page view's or the journal day's: page mode's blocks, block mode's tree rows. */
+/** Each mode's rows of the notes, a page's or a journal day's: page mode's blocks, block mode's tree rows. */
 const ROWS = {
-  page: '.page-editor [data-page-block-id], .journal-day-page [data-page-block-id]',
-  blocks: '.page-editor li[data-block-id], .journal-day-page li[data-block-id]',
+  page: '#main-content [data-page-block-id]:not([data-slot="below-notes"] *)',
+  blocks: '#main-content li[data-block-id]:not([data-slot="below-notes"] *)',
 } as const
 
 function rowId(row: Element): string | null {

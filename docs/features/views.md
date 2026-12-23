@@ -316,7 +316,7 @@ On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.m
 
 *Focus mode* in the palette, or `F11`, leaves only a page's title, tags and notes, in the middle of the window.
 In the journal it works on Day, Week and Stream.
-The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
+The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details, a tag's lists) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
 An open side pane stays, find in page floats over the notes, and the place in the text and the caret stay where they were.
 
 `F11` again, also while you type, *Exit Focus mode* at the top right, or `Escape` once nothing nearer takes it ([keyboard.md](keyboard.md#global-navigation)) leave it, and so does `Ctrl+B`.
