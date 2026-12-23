@@ -30,7 +30,7 @@
  *   "Meetings" — MTG_1/MTG_2 carry custom `context` / `project` properties.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -49,6 +49,15 @@ import {
 } from './helpers'
 
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
+
+/** A button's inset line and fill, read once nothing on the page moves: the fill fades. */
+async function settledLook(button: Locator): Promise<string> {
+  await button.page().waitForFunction(() => document.getAnimations().length === 0)
+  return await button.evaluate((el) => {
+    const { boxShadow, backgroundColor } = getComputedStyle(el)
+    return `${boxShadow} ${backgroundColor}`
+  })
+}
 
 /** Press `name` in the toolbar's More, where the rarer inserts are. */
 async function pressInMore(page: Page, name: string): Promise<void> {
@@ -107,6 +116,37 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
       )
     expect(text.left).toBeGreaterThanOrEqual(button.left + 4)
     expect(text.right).toBeLessThanOrEqual(button.right - 4)
+  })
+
+  test('Bold that is on keeps its look under the pointer, and a hovered Italic does not take it', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    const toolbar = page.getByTestId('formatting-toolbar')
+    await toolbar.getByRole('button', { name: 'Format', exact: true }).click()
+    const bold = page.getByRole('button', { name: 'Bold', exact: true })
+    const italic = page.getByRole('button', { name: 'Italic', exact: true })
+    await bold.click()
+    await expect(bold).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(0, 0)
+    const atRest = await settledLook(bold)
+    await bold.hover()
+    expect(await settledLook(bold)).toBe(atRest)
+    await italic.hover()
+    expect(await settledLook(italic)).not.toBe(atRest)
+  })
+
+  test('a set bookmark is a filled icon without a box, and answers the pointer', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Bookmark this page', exact: true }).click()
+    const bookmark = page.locator('[data-page-quick-actions] button[aria-pressed="true"]')
+    await expect(bookmark).toHaveCount(1)
+    await page.mouse.move(0, 0)
+    const atRest = await settledLook(bookmark)
+    expect(atRest).toMatch(/ rgba\(0, 0, 0, 0\)$/)
+    await bookmark.hover()
+    expect(await settledLook(bookmark)).not.toBe(atRest)
   })
 
   test('Set due date in the Date menu opens the date picker, which gives the caret back', async ({

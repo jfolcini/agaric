@@ -9,4 +9,4 @@ PR 7 of the design-system sweep (#7602): `aria-pressed` on a `Button` or an `Ico
 - The priority button is as wide as its dot and "P1"; the square cut both, which the line round a button that is on made plain.
 - The bookmark keeps its filled icon and takes no box: it stands in every row of the page list.
 
-Shown red on the old code: three tests of `Button`, two of the image's toolbar, and in the browser the toggle that is on, under the pointer.
+Shown red on the old code: three tests of `Button`, two of the image's toolbar, and in the browser *Bold* that is on beside a hovered *Italic*, which looked the same.
