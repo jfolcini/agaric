@@ -153,10 +153,8 @@ impl LoroEngine {
         let (mut metas, mut texts) = (HashMap::new(), HashMap::new());
         let mut from = loro::Counter::MAX;
         for (block_id, old) in before {
-            if old.peer != own || self.index.get(block_id).is_none_or(|now| now == old) {
-                continue;
-            }
-            let Ok(meta) = tree.get_meta(*old) else {
+            let replaced = self.index.get(block_id).is_some_and(|now| now != old);
+            let (true, true, Ok(meta)) = (old.peer == own, replaced, tree.get_meta(*old)) else {
                 continue;
             };
             let Some(Ok(text)) = meta
@@ -170,7 +168,7 @@ impl LoroEngine {
             from = from.min(old.counter);
         }
         let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        if texts.is_empty() || written <= from {
+        if texts.is_empty() {
             return;
         }
         let (mut moved, mut carried) = (HashSet::<&str>::new(), BTreeMap::new());
