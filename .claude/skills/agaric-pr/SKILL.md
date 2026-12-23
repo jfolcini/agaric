@@ -69,7 +69,7 @@ Open it ready for review, never as a draft, even where a cloud session's own def
 
 `agaric-reviewer` usually reviews within a couple of minutes of the PR opening; it skips a Markdown-only diff. Read it then, body and inline comments (`gh api repos/jfolcini/agaric/pulls/<n>/reviews`, `…/pulls/<n>/comments`): fix its notes and push once, while the first CI run is still young. One such round per PR. Of a note that lands after that window, a concrete failure gets a fix commit before the merge, and anything else goes on the pending-notes issue #7338 as one line, `- [ ] #<PR> <path> — <note> (<date>)`.
 
-After each push that answers the bot, add the `re-review` label (`gh api repos/jfolcini/agaric/issues/<n>/labels -f 'labels[]=re-review'`): a push alone does not re-run the review. Add it only once the PR shows the new head (`gh api repos/jfolcini/agaric/pulls/<n> --jq .head.sha`) and that head's CI run exists (`gh api 'repos/jfolcini/agaric/actions/workflows/ci.yml/runs?head_sha=<head>' --jq .total_count`): added before GitHub registers the push, it starts no review.
+After each push that answers the bot, add the `re-review` label (`gh api repos/jfolcini/agaric/issues/<n>/labels -f 'labels[]=re-review'`): a push cancels a running review and starts none. If the label is still on the PR, remove it first (`gh api -X DELETE repos/jfolcini/agaric/issues/<n>/labels/re-review`), because adding it again does nothing. Add it only once the PR shows the new head (`gh api repos/jfolcini/agaric/pulls/<n> --jq .head.sha`) and that head's CI run exists (`gh api 'repos/jfolcini/agaric/actions/workflows/ci.yml/runs?head_sha=<head>' --jq .total_count`): added before GitHub registers the push, its review is cancelled by the push.
 
 ## Merge
 

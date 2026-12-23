@@ -1,9 +1,9 @@
 name: Claude Code Review
 
 # No required context comes from here, but its approval is the one the `main`
-# ruleset requires: a skipped (Markdown-only), cancelled or timed-out run
-# leaves the PR mergeable only through the admin bypass. A push cancels a
-# running review and starts none; adding the `re-review` label does (#5923).
+# ruleset requires. A push cancels a running review and starts none; adding the
+# `re-review` label does (#5923), also after a cancelled or timed-out run. A
+# Markdown-only PR is skipped and merges through the admin bypass.
 #
 # The secrets live in the `review` environment, which only `main` may use, so a
 # workflow changed on another branch cannot read them. A `pull_request` run
@@ -184,7 +184,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      issues: read
       checks: write # publish the `claude-review findings` check run (#3702)
     env:
       REPO: ${{ github.repository }}
@@ -246,17 +245,15 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          # Which identity's comments count as findings; empty when the review
-          # failed, in which case the summariser infers it.
+          # Whose review counts; empty when the review failed, and then any bot's
+          # review of this commit does.
           REVIEWER_LOGIN: ${{ steps.app-token.outputs.app-slug }}
         run: |
           set -uo pipefail
           rm -f check-run.json findings.md
           gh api "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" > reviews.json || echo '[]' > reviews.json
-          gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" > comments.json || echo '[]' > comments.json
           node scripts/summarize-review-findings.mjs \
             --reviews reviews.json \
-            --comments comments.json \
             --head-sha "$HEAD_SHA" \
             --reviewer-login "$REVIEWER_LOGIN" \
             --check-payload check-run.json \
