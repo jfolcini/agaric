@@ -21,8 +21,8 @@ inputs:
     default: 'true'
   system-deps:
     description: >-
-      Install the apt half of the Rust half. Off for a job that compiles only
-      in the container of scripts/in-jammy.sh, which brings its own.
+      Install the apt packages the Rust build links against. Off for a job that
+      compiles only in the container of scripts/in-jammy.sh, which has its own.
     required: false
     default: 'true'
 
