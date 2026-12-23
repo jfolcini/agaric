@@ -170,6 +170,7 @@ afterEach(() => {
 
 // No page has an icon unless a suite gives it one: every row that names a page reads the space's
 // icons, and a suite about such rows is not about them. A suite that is sets these defaults to {}.
+// The key is spelled out: importing `page-icons` here loads the IPC modules before their mocks.
 queryClient.setQueryDefaults(['pageIcons'], { initialData: new Map() })
 
 // Defensive cleanup for `window.visualViewport`. jsdom does not provide this

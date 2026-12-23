@@ -562,6 +562,17 @@ describe('what a restore’s reread saves', () => {
     expect(calls).toEqual([`restore ${C}`, `move ${C}`])
   })
 
+  it('deletes again a parent deleted elsewhere that the restore brought back', async () => {
+    const doc = docOf([[C, 0, 'c']])
+    const state = createSaveState(PAGE, [], doc)
+    state.deletedAt.set(C, 7)
+    const { api, calls } = stubApi([peer, { id: C, parent_id: D, content: 'c' }])
+
+    await savePage(doc, state, { ...api, liveRows: () => Promise.resolve([]) })
+
+    expect(calls).toEqual([`restore ${C}`, `move ${C}`, `delete ${D}`])
+  })
+
   it('leaves the saved state of a block it did not restore as it was', async () => {
     const doc = docOf([
       [A, 0, 'a'],

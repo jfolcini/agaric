@@ -695,6 +695,39 @@ describe('structure', () => {
       [C, 1, 'child'],
     ])
   })
+
+  it('takes a restored block out of the new block a peer moved it into, and leaves that block', async () => {
+    const X = blockId(8)
+    const Y = blockId(9)
+    const { ed, backend, save } = open([
+      [A, 0, 'foo'],
+      [B, 0, 'bar'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace')
+    await save()
+    // The peer moved B before the delete reached it: B is deleted where it sits now.
+    const deleted = backend.blocks.get(B)
+    if (!deleted) throw new Error('the backend holds no B')
+    const { deletedAt } = deleted
+    await backend.create(X, PAGE, 1, 'peer')
+    deleted.deletedAt = null
+    await backend.move(B, X, 0)
+    deleted.deletedAt = deletedAt
+    await backend.create(Y, X, 0, 'under it')
+
+    backend.reset()
+    ed.commands.undo()
+    await save()
+
+    expect(backend.calls).toEqual([`restore ${B}`, 'tree', `move ${B}`, `edit ${A}`])
+    expect(backend.live()).toEqual([
+      [A, 0, 'foo'],
+      [B, 0, 'bar'],
+      [X, 0, 'peer'],
+      [Y, 1, 'under it'],
+    ])
+  })
 })
 
 describe('batches', () => {

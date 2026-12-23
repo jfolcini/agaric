@@ -485,18 +485,19 @@ export function createReducers({
       }
     },
 
-    sendText: async (blockId, content) => {
-      // Its base is only for the save after it, should this one fail.
-      const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
+    sendText: async (blockId, content, baseText) => {
+      const save = queueSave(blockId, baseText)
       const held = heldBlocks.get(blockId)
       const release = holdLoads()
       set((state) => withFields(state, blockId, { content }))
-      let { before: saved } = save.startFrom(save.earlier && (await save.earlier))
+      const { base, before } = save.startFrom(save.earlier && (await save.earlier))
+      let saved = before
       try {
         if (held) await held
-        const resp = await commands.editBlock(blockId, content, null).then(unwrap)
+        const resp = await commands.editBlock(blockId, content, base).then(unwrap)
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
+        adoptWrittenText(save, blockId, content, resp.content)
         return resp
       } finally {
         release()
@@ -629,7 +630,7 @@ export function createReducers({
     // Resolves `true` only when the plan fully committed (a noop included).
     // The blur path's draft discard keeps the crash-recovery draft on `false`,
     // so a failed write must never resolve `true`.
-    splitBlock: async (blockId: string, markdown: string): Promise<boolean> => {
+    splitBlock: async (blockId, markdown, { baseText } = {}) => {
       // A re-entrant duplicate persisted nothing; `false` is the safe answer.
       if (splitInProgress.has(blockId)) return false
       splitInProgress.add(blockId)
@@ -639,7 +640,14 @@ export function createReducers({
         const plan = planSplit(markdown)
         if (plan.kind === 'noop') return true
         if (plan.kind === 'edit-only') {
-          return await get().edit(blockId, plan.content)
+          return await get().edit(blockId, plan.content, { baseText })
+        }
+        // Queued before the creates: a save that answers during them moves the base.
+        const save = queueSave(blockId, baseText)
+        const editBlock = async (content: string): Promise<boolean> => {
+          const { base, before } = save.startFrom(save.earlier && (await save.earlier))
+          save.settle(before)
+          return await get().edit(blockId, content, { baseText: base ?? undefined })
         }
         // Create the after-parts before shortening the original: a `[[link]]`
         // to another space is accepted only while a live block of this page
@@ -648,7 +656,7 @@ export function createReducers({
         const createdIds: string[] = []
         const keepWhole = async (): Promise<false> => {
           for (const id of createdIds) await get().remove(id)
-          await get().edit(blockId, markdown)
+          await editBlock(markdown)
           return false
         }
         let lastId = blockId
@@ -659,7 +667,7 @@ export function createReducers({
           createdIds.push(newId)
           lastId = newId
         }
-        if (!(await get().edit(blockId, plan.first))) return await keepWhole()
+        if (!(await editBlock(plan.first))) return await keepWhole()
         return true
       } finally {
         recorded()

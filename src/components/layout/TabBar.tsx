@@ -113,7 +113,7 @@ function TabSwitcher({ onActivate, ...listProps }: TabSwitcherListProps): React.
 
 interface SortableTabProps {
   id: string
-  pageId: string
+  pageId: string | undefined
   isActive: boolean
   state: 'inactive' | 'editing' | 'elsewhere'
   fullPath: string
@@ -176,7 +176,7 @@ function SortableTab({
         if (!isDragging && !e.defaultPrevented) onKeyDown(e)
       }}
     >
-      <PageIcon pageId={pageId} />
+      {pageId && <PageIcon pageId={pageId} />}
       <TruncatedText text={fullPath}>{label}</TruncatedText>
       <span
         data-tab-close=""
@@ -334,7 +334,7 @@ export function TabBar(): React.ReactElement | null {
                   <SortableTab
                     key={tab.id}
                     id={tab.id}
-                    pageId={tab.pageStack.at(-1)?.pageId ?? ''}
+                    pageId={tab.pageStack.at(-1)?.pageId}
                     isActive={i === activeTabIndex}
                     state={tabState(i)}
                     fullPath={fullPath}
