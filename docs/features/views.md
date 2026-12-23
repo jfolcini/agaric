@@ -30,6 +30,7 @@ Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in t
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a phone, or a tablet with no keyboard, the header's search button opens one sheet with *This page* and *All pages* segments ([Mobile](../SEARCH.md#mobile)).
+  On Android, *Search* behind [Agaric's icon](agent-access.md#what-you-can-do) opens it on *All pages*.
 
 ## Pages
 

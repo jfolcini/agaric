@@ -602,9 +602,9 @@ function App() {
   // CLI argument BEFORE the React listener registers).  No-op outside
   // Tauri.
   useDeepLinkRouter()
-  // Text shared from another Android app; after `useAppDialogs`, whose
-  // listener opens Quick Capture.
-  useAndroidShareTarget()
+  // Text from another Android app and the shortcuts behind the app's icon;
+  // after `useAppDialogs`, whose listener opens Quick Capture.
+  useAndroidShareTarget(setQuickCaptureOpen)
 
   // ── App-level keyboard shortcuts ────────────────
   // All five in-app keydown listeners (journal, global, space,

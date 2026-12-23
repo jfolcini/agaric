@@ -54,6 +54,41 @@ function savedFiles(page: Page): Promise<SavedFile[]> {
   )
 }
 
+interface Pending {
+  text?: string
+  action?: string
+}
+
+/**
+ * Binds `AgaricShareBridge` as `MainActivity` does, holding what started the
+ * app; taking a pending value clears it.
+ */
+async function bindShareBridge(page: Page, started: Pending = {}): Promise<void> {
+  await page.addInitScript((pending: Pending) => {
+    const take = (key: keyof Pending): string | null => {
+      const value = pending[key] ?? null
+      delete pending[key]
+      return value
+    }
+    Object.assign(window, {
+      __pending: pending,
+      AgaricShareBridge: {
+        takePendingText: () => take('text'),
+        takePendingAction: () => take('action'),
+        setShortcutLabels: () => {},
+      },
+    })
+  }, started)
+}
+
+/** Android resumes a running app after handing it the intent. */
+async function comeBackWith(page: Page, pending: Pending): Promise<void> {
+  await page.evaluate((value) => {
+    Object.assign((window as unknown as { __pending: Pending }).__pending, value)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, pending)
+}
+
 test.describe('Android phone @mobile @settings @markdown @journal', () => {
   test('Export this space saves the ZIP to Downloads and says so (#6546)', async ({ page }) => {
     await waitForBoot(page)
@@ -72,25 +107,10 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await expect(page.getByText('Export complete')).toHaveCount(0)
   })
 
-  // The app as Android shows it: `MainActivity` binds `AgaricShareBridge` to the
-  // webview, and taking the pending text clears it.
   test('text shared from another app opens Quick Capture; only Capture saves it (#6555)', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      const scope = window as unknown as {
-        __sharedText: string | null
-        AgaricShareBridge: { takePendingText: () => string | null }
-      }
-      scope.__sharedText = 'Shared on launch'
-      scope.AgaricShareBridge = {
-        takePendingText: () => {
-          const text = scope.__sharedText
-          scope.__sharedText = null
-          return text
-        },
-      }
-    })
+    await bindShareBridge(page, { text: 'Shared on launch' })
     const field = page.getByRole('textbox', { name: 'Quick capture content' })
     const dialog = page.getByTestId('quick-capture-dialog')
     const reopenJournal = async (): Promise<void> => {
@@ -108,10 +128,7 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
 
     // A share into the running app: Android resumes the activity after the intent.
     // It lands below the text that Escape left unsaved.
-    await page.evaluate(() => {
-      ;(window as unknown as { __sharedText: string | null }).__sharedText = 'Shared while open'
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
+    await comeBackWith(page, { text: 'Shared while open' })
     await expect(field).toHaveValue('Shared on launch\nShared while open')
     await dialog.getByRole('button', { name: 'Capture', exact: true }).click()
     await expect(page.getByText("Captured to today's journal")).toBeVisible()
@@ -121,6 +138,69 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
         .getByTestId('sortable-block')
         .filter({ hasText: /Shared on launch\s*Shared while open/ }),
     ).toHaveCount(1)
+  })
+
+  test("the icon's shortcuts open over the page being edited, and its text is kept (#7613)", async ({
+    page,
+  }) => {
+    await bindShareBridge(page)
+    await waitForBoot(page)
+    await openPageMobile(page, 'Quick Notes')
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed before the shortcut')
+    const typed = page
+      .getByTestId('sortable-block')
+      .filter({ hasText: 'typed before the shortcut' })
+    const capture = page.getByTestId('quick-capture-dialog')
+    const search = page.getByTestId('search-sheet')
+
+    await comeBackWith(page, { action: 'capture' })
+    const field = page.getByRole('textbox', { name: 'Quick capture content' })
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('')
+    await page.keyboard.press('Escape')
+    await expect(capture).toBeHidden()
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
+    await expect(typed).toHaveCount(1)
+
+    // Each of the rest finds the sheet the one before left open, and closes it.
+    await comeBackWith(page, { action: 'capture' })
+    await expect(field).toBeFocused()
+    await comeBackWith(page, { action: 'search' })
+    await expect(capture).toBeHidden()
+    await expect(page.getByTestId('search-sheet-segment-all-pages')).toHaveAttribute(
+      'data-state',
+      'on',
+    )
+    await expect(page.getByTestId('command-palette-input')).toBeFocused()
+
+    await comeBackWith(page, { action: 'today' })
+    await expect(search).toHaveCount(0)
+    await expect(pageTitle(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
+
+    await openPageMobile(page, 'Quick Notes')
+    await expect(typed).toHaveCount(1)
+  })
+
+  test('Today opens the Day view when it starts an app left on Pages, in the Week view (#7613)', async ({
+    page,
+  }) => {
+    const view = page.getByRole('button', { name: /^Journal view mode:/ })
+    await waitForBoot(page)
+    await view.click()
+    await page
+      .getByRole('list', { name: 'Journal view mode' })
+      .getByRole('button', { name: 'Week' })
+      .click()
+    await expect(view).toHaveText('Week')
+    await navigateMobile(page, 'Pages')
+
+    await bindShareBridge(page, { action: 'today' })
+    await waitForBoot(page)
+
+    await expect(view).toHaveText('Day')
   })
 
   // No other app on the phone can reach the agent socket.

@@ -16,6 +16,9 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
 - **Open Agaric from another app** via the `agaric://` deep-link scheme.
 - **Capture from another app** into [Quick Capture](journal-and-agenda.md#quick-capture) with an `agaric://capture?text=…` link from a bookmarklet, a launcher or a script (see [deep links](#agaric-deep-links)).
   On Android, Agaric is in the share sheet for text: sharing a link or a paragraph from another app opens Quick Capture holding it, and nothing is saved until you press *Capture* (images and files are not accepted).
+  Selecting text in another app offers *Agaric* in the menu beside *Copy*, which does the same.
+- **Hold Agaric's icon on Android** for *New note* (Quick Capture), *Today* (the journal's Day view) and *Search* (the search sheet on *All pages*); drag one out to keep it on the home screen.
+  They are there once Agaric has been opened, named in its language, and open over the page you left.
 
 ## How agents connect
 

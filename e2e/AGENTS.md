@@ -95,7 +95,7 @@ test('edits a block', async ({ page }) => {
 - Select with `data-testid` / `data-slot`, not CSS classes.
 - `installIpcRecorder` / `getInvokeCalls` / `clearInvokeCalls` assert on IPC traffic. The recorder sees only calls made after boot; counting boot IPC wraps the assignment instead (`boot-ipc-counts.spec.ts`).
 - `fullyParallel` is on; a spec whose tests share global state sets `test.describe.configure({ mode: 'serial' })`.
-- Changing a shared control's visibility, a label, a selector or seed data, or removing a behaviour: grep `e2e/` (including `helpers.ts`), `e2e-tauri/` and `scripts/` (`android-e2e-safe-area.mjs`, `android-e2e-persist.mjs`) in the same PR, and run the specs it hits. A spec may assert the bug itself; re-premise it rather than keep the bug.
+- Changing a shared control's visibility, a label, a selector or seed data, or removing a behaviour: grep `e2e/` (including `helpers.ts`), `e2e-tauri/` and `scripts/` (`android-e2e-safe-area.mjs`, `android-e2e-persist.mjs`, `android-e2e-entry-points.mjs`) in the same PR, and run the specs it hits. A spec may assert the bug itself; re-premise it rather than keep the bug.
 - Touch is `detectTouch()` (a coarse pointer with touch points) and phone surfaces are `usePhoneLayout()` (a window under 768 px, or a touch screen under 500 px tall), so a mobile spec sets the whole device (`devices['iPhone 13']`, as `mobile-editor.spec.ts` does). A landscape phone also sets `screen`: the viewport alone leaves a desktop-height screen (`phone-bottom-sheets.spec.ts`).
 - Focus on a hidden element, Escape-listener order, CSS specificity and forced-colors are invisible to the vitest DOM; reproduce them here, and assert focus with `toBeFocused()`.
 
