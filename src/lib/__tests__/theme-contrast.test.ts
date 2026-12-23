@@ -415,8 +415,13 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
     bg: 'sidebar-accent',
     min: AA_NORMAL,
   },
-  // Muted text on the surfaces it sits on, and the tokens `.hljs-*` paint a code
-  // block's comments, keywords, built-ins, names and sections with on `bg-muted`.
+  ...['keyword', 'string', 'number', 'title', 'type'].map((part) => ({
+    pair: `code, a ${part}`,
+    fg: `syntax-${part}`,
+    bg: 'muted',
+    min: AA_NORMAL,
+  })),
+  // Muted text on the surfaces it sits on.
   { pair: 'muted text / code comment', fg: 'muted-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'muted text on hover', fg: 'muted-foreground', bg: 'accent', min: AA_NORMAL },
   { pair: 'muted text on secondary', fg: 'muted-foreground', bg: 'secondary', min: AA_NORMAL },
@@ -1008,6 +1013,28 @@ describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
 
   it.each(DEFAULT_LOOK_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
     expect(resolveDeclaration(theme, highContrast, 'icon')).toBe('currentColor')
+  })
+})
+
+describe('an imported theme brings its own colours for code (#7602)', () => {
+  it.each([
+    '.theme-solarized-light',
+    '.theme-solarized-dark',
+    '.theme-dracula',
+    '.theme-one-dark-pro',
+  ])('%s', (selector) => {
+    const own = [...themeBlock(selector).matchAll(/--syntax-(\w+): oklch/g)].map((m) => m[1])
+    expect(own).toEqual(['keyword', 'string', 'number', 'title', 'type'])
+  })
+})
+
+describe('the space switcher has an outline in the sidebar (#7602)', () => {
+  it.each(THEME_CASES)('$label', ({ theme, highContrast }) => {
+    const ratio = contrastRatio(
+      resolveToken(theme, highContrast, 'input'),
+      resolveToken(theme, highContrast, 'sidebar'),
+    )
+    expect(ratio).toBeGreaterThanOrEqual(1.18)
   })
 })
 
