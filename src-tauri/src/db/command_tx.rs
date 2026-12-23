@@ -727,16 +727,11 @@ impl CommandTx {
             .expect("CommandTx inner transaction taken twice — finalizer called more than once")
     }
 
-    /// Number of op records currently queued for post-commit dispatch.
-    ///
-    /// Useful in tests that want to assert exactly how many cache
-    /// rebuilds a command will schedule. Counts both
-    /// [`enqueue_background`](Self::enqueue_background) and
-    /// [`enqueue_edit_background`](Self::enqueue_edit_background)
-    /// entries.
+    /// Number of op records queued so far, dispatched or not: the ops one
+    /// undo of this command reverts.
     #[must_use]
     pub fn pending_len(&self) -> usize {
-        self.pending.len()
+        self.pending.len() + self.undispatched.len()
     }
 }
 
