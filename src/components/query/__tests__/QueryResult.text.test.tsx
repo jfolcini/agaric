@@ -32,8 +32,8 @@ describe('QueryResult in the search syntax', () => {
   it('runs the text and shows its tokens as the search box chips them', async () => {
     const { container } = render(<QueryResult expression="tag:#work state:TODO" />)
 
-    expect(await screen.findByRole('option', { name: /Ship v2\.0 release/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('option')).toHaveLength(1)
+    expect(await screen.findByRole('listitem', { name: /Ship v2\.0 release/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
     expect(within(header()).getByText('tag:#work')).toBeInTheDocument()
     expect(within(header()).getByText('state:TODO')).toBeInTheDocument()
     expect(header()).toHaveTextContent(t('query.resultCount', { count: 1 }))
@@ -47,7 +47,7 @@ describe('QueryResult in the search syntax', () => {
 
     // Priority 3 ("Write documentation"), or TODO and either work ("Ship v2.0
     // release") or priority 2 ("Design new dashboard").
-    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
     expect(header()).toHaveTextContent(
       /priority:3\s*OR\s*state:TODO\s*\(tag:#work\s*OR\s*priority:2\)/,
     )
@@ -58,7 +58,7 @@ describe('QueryResult in the search syntax', () => {
     useResolveStore.getState().batchSet([{ id: SEED_IDS.TAG_WORK, title: 'work', deleted: false }])
     render(<QueryResult expression={`#[${SEED_IDS.TAG_WORK}]`} />)
 
-    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
     expect(within(header()).getByText('tag:#work')).toBeInTheDocument()
   })
 
@@ -80,7 +80,7 @@ describe('QueryResult in the search syntax', () => {
         }),
       ].join('; '),
     )
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     expect(mockedInvoke.mock.calls.map(([cmd]) => cmd)).not.toContain('run_advanced_query')
     expect(await axe(container)).toHaveNoViolations()
   })

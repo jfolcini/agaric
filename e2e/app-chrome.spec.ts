@@ -136,7 +136,9 @@ for (const layout of HEADER_LAYOUTS) {
           const b = await box(button)
           centres.push(b.y + b.h / 2)
         }
-        expect(centres.length, `${view} header buttons`).toBeGreaterThan(1)
+        // A phone's Pages header has the drawer's button alone.
+        const least = layout.name === 'phone' && view === 'Pages' ? 1 : 2
+        expect(centres.length, `${view} header buttons`).toBeGreaterThanOrEqual(least)
         expect(Math.max(...centres) - Math.min(...centres), `${view} spread`).toBeLessThanOrEqual(1)
         await page.screenshot({
           path: test.info().outputPath(`header-${view}.png`),

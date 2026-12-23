@@ -33,11 +33,24 @@ export function invalidRepeatRuleMessage(err: unknown): UiCopy | null {
  */
 export class TaskStateKept extends Error {}
 
+/** Say when a task just completed names another it waits for. Advisory: a failure is only logged. */
+async function warnIfBlocked(blockId: string): Promise<void> {
+  try {
+    const row = unwrap(await commands.getProperty(blockId, 'blocked_by'))
+    if (row?.value_ref != null) {
+      notify.warning(i18n.t('dependency.dependencyWarning'), { id: 'dependency-warning' })
+    }
+  } catch (err) {
+    logger.warn('repeat-utils', 'dependency check failed', { blockId }, err)
+  }
+}
+
 /**
  * `set_todo_state`, unwrapped. Cancelling a repeating task first asks what
  * becomes of its series, unless it was cancelled already or `ask` is off: typed
  * Markdown ends it. A repeating task that should have a next occurrence but has
- * neither a due nor a scheduled date makes none, and a toast says why.
+ * neither a due nor a scheduled date makes none, and a toast says why; so does one
+ * for a task completed before the one it waits for.
  */
 export async function setTodoState(
   blockId: string,
@@ -53,6 +66,7 @@ export async function setTodoState(
   if (asks && answer === null) throw new TaskStateKept()
   const set = unwrap(await commands.setTodoState(blockId, state, answer === 'skip_occurrence'))
   if (set.repeat_needs_date === true) notify.warning(i18n.t('repeat.needsDate'))
+  if (state === 'DONE') void warnIfBlocked(blockId)
   return set
 }
 

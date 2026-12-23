@@ -206,9 +206,7 @@ test.describe('Trash — Restore all / Empty Trash @pages', () => {
     await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
 
     await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
-    await expect(
-      page.getByText('Trash emptied (3 items permanently deleted)', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('Trash emptied', { exact: true })).toBeVisible()
 
     const calls = await getInvokeCalls(page, 'purge_blocks_by_ids')
     expect(calls.length).toBeGreaterThanOrEqual(1)

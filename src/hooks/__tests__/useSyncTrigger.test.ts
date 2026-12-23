@@ -506,11 +506,7 @@ describe('useSyncTrigger', () => {
         send(terminal('in_progress'))
       })
       // The answer ends this press and says nothing about the sync that is running.
-      expect(useSyncStore.getState()).toMatchObject({
-        state: 'syncing',
-        opsReceived: 5,
-        opsSent: 2,
-      })
+      expect(useSyncStore.getState()).toMatchObject({ state: 'syncing' })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0)
       })

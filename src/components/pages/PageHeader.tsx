@@ -56,6 +56,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 export interface PageHeaderProps {
   pageId: string
@@ -327,6 +328,12 @@ export function PageHeader({
   const handleKebabOpenOutline = useCallback(() => {
     setOutlineOpen(true)
     setKebabOpen(false)
+  }, [])
+
+  // On a phone the find field is in the search sheet. A keyboard has its key for it.
+  const handleKebabFindInPage = useCallback(() => {
+    setKebabOpen(false)
+    useSearchSheetStore.getState().open$('in-page')
   }, [])
 
   const handleKebabShowInGraph = useCallback(() => {
@@ -670,6 +677,7 @@ export function PageHeader({
               onRedo={handlePageRedo}
               onOpenHistory={handleKebabOpenHistory}
               onOpenOutline={handleKebabOpenOutline}
+              onFindInPage={onPhone ? handleKebabFindInPage : undefined}
               onShowInGraph={handleKebabShowInGraph}
               onInsertEmoji={handleKebabInsertEmoji}
               onKebabOpenChange={setKebabOpen}

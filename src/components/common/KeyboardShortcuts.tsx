@@ -2,7 +2,8 @@
  * KeyboardShortcuts — help panel showing all available keyboard shortcuts (UX #9).
  *
  * Triggered by pressing `?` globally (when not editing a block) or via
- * a sidebar button. A right-side Sheet, or a bottom sheet on a phone.
+ * a sidebar button. A right-side Sheet, or a bottom sheet on a phone. Where no
+ * keyboard has shown itself it is the writing guide: the syntax alone.
  */
 
 import { ChevronRight, Keyboard, Settings as SettingsIcon } from 'lucide-react'
@@ -22,12 +23,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { getCurrentShortcuts, getShortcutKeys } from '@/lib/keyboard-config'
 import { shortcutMatches } from '@/lib/keyboard-config/filter'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
+import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
 
 interface ShortcutDef {
@@ -64,12 +68,12 @@ function buildShortcutGroups(): { category: string; shortcuts: ShortcutDef[] }[]
 }
 
 // The "Essential" group. A small, hand-curated set of the
-// five core triggers a new user needs first. Rendered above the full
+// triggers a new user needs first. Rendered above the full
 // per-category shortcut list (which is generated from the keyboard-config
 // catalog) so it is the first thing seen in the help sheet. It reads as a
 // quick-start cheat sheet.
 //
-// Chord entries (undo, search) carry a `shortcutId` so their keys
+// Chord entries carry a `shortcutId` so their keys
 // resolve live from the keybinding registry (`getShortcutKeys`), keeping the
 // cheat sheet in sync with user rebinds — exactly like the catalog list below
 // and like `CommandsModeBody`/`BlockContextMenu`. The platform mod key (⌘ vs
@@ -85,6 +89,10 @@ interface EssentialEntry {
 }
 
 const ESSENTIAL_ENTRIES: EssentialEntry[] = [
+  { shortcutId: 'saveBlock', description: 'keyboard.essential.newLine' },
+  { shortcutId: 'indentBlockTab', description: 'keyboard.essential.indent' },
+  { shortcutId: 'cycleTaskState', description: 'keyboard.essential.task' },
+  { shortcutId: 'paletteOpen', description: 'keyboard.essential.find' },
   { shortcutId: 'undoLastPageOp', description: 'keyboard.essential.undo' },
   { keys: '/', description: 'keyboard.essential.slash' },
   { keys: '[[', description: 'keyboard.essential.link' },
@@ -156,9 +164,11 @@ export function KeyboardShortcuts({
   const filterRef = useRef<HTMLInputElement>(null)
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
+  const keyboardHints = useKeyboardHints()
 
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
+  const returnFocus = useReturnFocus(open)
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- rebuild from localStorage when sheet opens
   const shortcutGroups = useMemo(() => buildShortcutGroups(), [open])
@@ -211,27 +221,35 @@ export function KeyboardShortcuts({
       <SheetContent
         side={phoneLayout ? 'bottom' : 'right'}
         className={phoneLayout ? undefined : 'sm:max-w-lg'}
+        // `/help` opens it from a line, which keeps its editor and gets the caret back.
+        data-editor-portal=""
+        onCloseAutoFocus={returnFocus}
         // The filter takes focus with no ring: the user did not put it there.
         onOpenAutoFocus={(e) => {
+          if (!filterRef.current) return
           e.preventDefault()
-          filterRef.current?.focus({ focusVisible: false })
+          filterRef.current.focus({ focusVisible: false })
         }}
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Keyboard className="h-5 w-5" />
-            {t('shortcuts.title')}
+            {keyboardHints && <Keyboard className="h-5 w-5" />}
+            {t(keyboardHints ? 'shortcuts.title' : 'help.guideTitle')}
           </SheetTitle>
-          <SheetDescription>{t('keyboard.sheetDescription')}</SheetDescription>
-          <Input
-            ref={filterRef}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder={t('keyboard.filterPlaceholder')}
-            aria-label={t('keyboard.filterLabel')}
-            className="mt-2"
-            data-testid="shortcuts-filter"
-          />
+          <SheetDescription>
+            {t(keyboardHints ? 'keyboard.sheetDescription' : 'help.guideDescription')}
+          </SheetDescription>
+          {keyboardHints && (
+            <Input
+              ref={filterRef}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t('keyboard.filterPlaceholder')}
+              aria-label={t('keyboard.filterLabel')}
+              className="mt-2"
+              data-testid="shortcuts-filter"
+            />
+          )}
         </SheetHeader>
         <SheetBody data-testid="shortcuts-table">
           {/* #3501 — every `<table>` below MUST keep `table-fixed`. Radix's
@@ -264,10 +282,12 @@ export function KeyboardShortcuts({
               text. `KeyboardShortcuts.test.tsx` asserts both classes are
               present on all four tables so this invariant is enforced in
               CI (not just this e2e file, which stays local-only). */}
-          {/* "Essential" group: the five core triggers a new
+          {keyboardHints && (
+            <>
+              {/* "Essential" group: the triggers a new
               user needs first, surfaced above the full catalog-driven list. */}
-          <table className="w-full table-fixed text-sm" data-testid="essential-table">
-            {/* `<col>` widths (not `th` widths) because `table-layout: fixed`
+              <table className="w-full table-fixed text-sm" data-testid="essential-table">
+                {/* `<col>` widths (not `th` widths) because `table-layout: fixed`
                 sizes columns from the FIRST row of the table — this table's
                 first row is the colSpan=2 section title, which spans both
                 columns and so carries no per-column width info. A `<col>`
@@ -277,98 +297,103 @@ export function KeyboardShortcuts({
                 header-with-widths row isn't literally row one. Half the
                 width from `sm` up keeps a chord like `Ctrl + Shift + Arrow
                 Right` on one line. */}
-            <colgroup>
-              <col className="w-1/3 sm:w-1/2" />
-              <col className="w-2/3 sm:w-1/2" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th
-                  colSpan={2}
-                  className="pb-1 text-left text-xs font-medium text-muted-foreground"
-                  data-testid="essential-section-title"
-                >
-                  {t('keyboard.category.essential')}
-                </th>
-              </tr>
-              <tr className="border-b">
-                <th className="pb-2 text-left font-semibold text-foreground">
-                  {t('keyboard.shortcutHeader')}
-                </th>
-                <th className="pb-2 text-left font-semibold text-foreground">
-                  {t('keyboard.actionHeader')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {ESSENTIAL_ENTRIES.map((entry) => (
-                <tr key={entry.description} className="border-b last:border-0">
-                  <td className="py-3 pr-4">
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      <Kbd keys={essentialKeys(entry)} size="md" />
-                    </span>
-                  </td>
-                  <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="w-full table-fixed text-sm mt-6" data-testid="shortcuts-list-table">
-            {/* Same columns as `essential-table`, whose header row it shares. */}
-            <colgroup>
-              <col className="w-1/3 sm:w-1/2" />
-              <col className="w-2/3 sm:w-1/2" />
-            </colgroup>
-            <tbody>
-              {filteredGroups.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="py-6 text-center text-sm text-muted-foreground"
-                    data-testid="shortcuts-filter-empty"
-                  >
-                    {t('keyboard.filterEmpty')}
-                  </td>
-                </tr>
-              )}
-              {filteredGroups.map((group) => (
-                <React.Fragment key={group.category}>
+                <colgroup>
+                  <col className="w-1/3 sm:w-1/2" />
+                  <col className="w-2/3 sm:w-1/2" />
+                </colgroup>
+                <thead>
                   <tr>
-                    <td
+                    <th
                       colSpan={2}
-                      className="sticky top-0 z-10 bg-popover pt-4 pb-1 text-xs font-medium text-muted-foreground"
+                      className="pb-1 text-left text-xs font-medium text-muted-foreground"
+                      data-testid="essential-section-title"
                     >
-                      {t(group.category)}
-                    </td>
+                      {t('keyboard.category.essential')}
+                    </th>
                   </tr>
-                  {group.shortcuts.map((shortcut) => (
-                    <tr
-                      key={`${shortcut.keys}-${shortcut.condition ?? ''}`}
-                      className="border-b last:border-0"
-                    >
+                  <tr className="border-b">
+                    <th className="pb-2 text-left font-semibold text-foreground">
+                      {t('keyboard.shortcutHeader')}
+                    </th>
+                    <th className="pb-2 text-left font-semibold text-foreground">
+                      {t('keyboard.actionHeader')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ESSENTIAL_ENTRIES.map((entry) => (
+                    <tr key={entry.description} className="border-b last:border-0">
                       <td className="py-3 pr-4">
                         <span className="inline-flex flex-wrap items-center gap-1">
-                          <Kbd keys={shortcut.keys} size="md" />
-                          {shortcut.condition && (
-                            <small className="text-xs text-muted-foreground font-normal">
-                              {t(shortcut.condition)}
-                            </small>
-                          )}
-                          {shortcut.isCustom && (
-                            <Badge tone="secondary" className="ml-1 text-xs">
-                              {t('keyboard.settings.customized')}
-                            </Badge>
-                          )}
+                          <Kbd keys={essentialKeys(entry)} size="md" />
                         </span>
                       </td>
-                      <td className="py-3 text-muted-foreground">{t(shortcut.description)}</td>
+                      <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
                     </tr>
                   ))}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-          <table className="w-full table-fixed text-sm mt-6" data-testid="syntax-table">
+                </tbody>
+              </table>
+              <table className="w-full table-fixed text-sm mt-6" data-testid="shortcuts-list-table">
+                {/* Same columns as `essential-table`, whose header row it shares. */}
+                <colgroup>
+                  <col className="w-1/3 sm:w-1/2" />
+                  <col className="w-2/3 sm:w-1/2" />
+                </colgroup>
+                <tbody>
+                  {filteredGroups.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={2}
+                        className="py-6 text-center text-sm text-muted-foreground"
+                        data-testid="shortcuts-filter-empty"
+                      >
+                        {t('keyboard.filterEmpty')}
+                      </td>
+                    </tr>
+                  )}
+                  {filteredGroups.map((group) => (
+                    <React.Fragment key={group.category}>
+                      <tr>
+                        <td
+                          colSpan={2}
+                          className="sticky top-0 z-10 bg-popover pt-4 pb-1 text-xs font-medium text-muted-foreground"
+                        >
+                          {t(group.category)}
+                        </td>
+                      </tr>
+                      {group.shortcuts.map((shortcut) => (
+                        <tr
+                          key={`${shortcut.keys}-${shortcut.condition ?? ''}`}
+                          className="border-b last:border-0"
+                        >
+                          <td className="py-3 pr-4">
+                            <span className="inline-flex flex-wrap items-center gap-1">
+                              <Kbd keys={shortcut.keys} size="md" />
+                              {shortcut.condition && (
+                                <small className="text-xs text-muted-foreground font-normal">
+                                  {t(shortcut.condition)}
+                                </small>
+                              )}
+                              {shortcut.isCustom && (
+                                <Badge tone="secondary" className="ml-1 text-xs">
+                                  {t('keyboard.settings.customized')}
+                                </Badge>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-3 text-muted-foreground">{t(shortcut.description)}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          <table
+            className={cn('w-full table-fixed text-sm', keyboardHints && 'mt-6')}
+            data-testid="syntax-table"
+          >
             {/* See `essential-table`'s colgroup comment above. */}
             <colgroup>
               <col className="w-1/3" />
@@ -401,78 +426,82 @@ export function KeyboardShortcuts({
               Listed so power users discover the scheme without grepping
               the codebase. Hosts must mirror `parse_deep_link` in
               `src-tauri/src/deeplink/mod.rs`. */}
-          <table className="w-full table-fixed text-sm mt-6" data-testid="deep-links-table">
-            {/* See `essential-table`'s colgroup comment above — this table
+          {keyboardHints && (
+            <table className="w-full table-fixed text-sm mt-6" data-testid="deep-links-table">
+              {/* See `essential-table`'s colgroup comment above — this table
                 also opens with colSpan=2 title/description rows, so `<col>`
                 is required (not just preferred) here too. */}
-            <colgroup>
-              <col className="w-1/3" />
-              <col className="w-2/3" />
-            </colgroup>
-            <thead>
-              <tr className="border-b">
-                <th
-                  colSpan={2}
-                  className="pb-1 text-left font-semibold text-foreground"
-                  data-testid="deep-links-section-title"
-                >
-                  {t('keyboard.section.deepLinks')}
-                </th>
-              </tr>
-              <tr>
-                <td colSpan={2} className="pb-2 text-xs text-muted-foreground">
-                  {t('keyboard.deepLinks.description')}
-                </td>
-              </tr>
-              <tr className="border-b">
-                <th className="pb-2 text-left font-semibold text-foreground">
-                  {t('keyboard.deepLinks.pathHeader')}
-                </th>
-                <th className="pb-2 text-left font-semibold text-foreground">
-                  {t('keyboard.deepLinks.actionHeader')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {DEEP_LINK_ENTRIES.map((entry) => (
-                <tr key={entry.path} className="border-b last:border-0">
-                  <td className="py-3 pr-4">
-                    <code className="break-all rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
-                      {entry.path}
-                    </code>
-                  </td>
-                  <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
+              <colgroup>
+                <col className="w-1/3" />
+                <col className="w-2/3" />
+              </colgroup>
+              <thead>
+                <tr className="border-b">
+                  <th
+                    colSpan={2}
+                    className="pb-1 text-left font-semibold text-foreground"
+                    data-testid="deep-links-section-title"
+                  >
+                    {t('keyboard.section.deepLinks')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+                <tr>
+                  <td colSpan={2} className="pb-2 text-xs text-muted-foreground">
+                    {t('keyboard.deepLinks.description')}
+                  </td>
+                </tr>
+                <tr className="border-b">
+                  <th className="pb-2 text-left font-semibold text-foreground">
+                    {t('keyboard.deepLinks.pathHeader')}
+                  </th>
+                  <th className="pb-2 text-left font-semibold text-foreground">
+                    {t('keyboard.deepLinks.actionHeader')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {DEEP_LINK_ENTRIES.map((entry) => (
+                  <tr key={entry.path} className="border-b last:border-0">
+                    <td className="py-3 pr-4">
+                      <code className="break-all rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
+                        {entry.path}
+                      </code>
+                    </td>
+                    <td className="py-3 text-muted-foreground">{t(entry.description)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </SheetBody>
         {/*  sub-fix 7: footer link into Settings → Keyboard so users
             discover that shortcuts are customisable. */}
-        <SheetFooter className="border-t pt-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setOpen(false)
-              // A write failure (storage disabled, private mode etc.) is
-              // logged and swallowed by writePreference.
-              writePreference(PREFERENCES.settingsActiveTab, 'keyboard')
-              // ALSO write the store handoff slot SettingsView subscribes
-              // to while mounted. The localStorage write above only lands on a
-              // fresh mount; when Settings is already the current view it is
-              // ignored, so without this the Keyboard tab never opens. Mirrors
-              // the deep-link router / the welcome modal's actions.
-              useNavigationStore.getState().setPendingSettingsTab('keyboard')
-              useNavigationStore.getState().setView('settings')
-            }}
-            data-testid="keyboard-customize-button"
-          >
-            <SettingsIcon className="h-4 w-4" />
-            {t('keyboard.customizeButton')}
-            <ChevronRight className="ml-auto" aria-hidden="true" />
-          </Button>
-        </SheetFooter>
+        {keyboardHints && (
+          <SheetFooter className="border-t pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setOpen(false)
+                // A write failure (storage disabled, private mode etc.) is
+                // logged and swallowed by writePreference.
+                writePreference(PREFERENCES.settingsActiveTab, 'keyboard')
+                // ALSO write the store handoff slot SettingsView subscribes
+                // to while mounted. The localStorage write above only lands on a
+                // fresh mount; when Settings is already the current view it is
+                // ignored, so without this the Keyboard tab never opens. Mirrors
+                // the deep-link router / the welcome modal's actions.
+                useNavigationStore.getState().setPendingSettingsTab('keyboard')
+                useNavigationStore.getState().setView('settings')
+              }}
+              data-testid="keyboard-customize-button"
+            >
+              <SettingsIcon className="h-4 w-4" />
+              {t('keyboard.customizeButton')}
+              <ChevronRight className="ml-auto" aria-hidden="true" />
+            </Button>
+          </SheetFooter>
+        )}
       </SheetContent>
     </Sheet>
   )

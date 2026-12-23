@@ -1,7 +1,12 @@
 {
-  "description": "The Trash and its count leave out a deleted block with no text, children, files or properties (#7604): S2 is empty and gone from both, S3 is empty but holds a property, S4 is empty but holds the child S5, S6 has text. `includeEmpty`, which only Empty Trash passes, lists S2 again.",
+  "description": "The Trash and its count leave out a deleted block with no text, children, files, properties or tags (#7604): S2 is empty and gone from both, S3 is empty but holds a property, S4 is empty but holds the child S5, S6 has text, S7 is empty but has the tag S8. `includeEmpty`, which only Empty Trash passes, lists S2 again.",
   "expected": {
-    "block_tags": [],
+    "block_tags": [
+      {
+        "block_id": "B7",
+        "tag_id": "B8"
+      }
+    ],
     "blocks": [
       {
         "block_type": "page",
@@ -80,14 +85,46 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "garden",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 5,
+      "count": 7,
       "ops": [
         {
           "key": "template",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "delete_block"
         },
         {
           "op_type": "delete_block"
@@ -120,6 +157,7 @@
       "has_more": false,
       "name": "trash_without_the_empty_block",
       "rows": [
+        "B7#parent_id=B1#page_id=B1#position=5#deleted_at=DELETED",
         "B6#parent_id=B1#page_id=B1#position=4#deleted_at=DELETED",
         "B4#parent_id=B1#page_id=B1#position=3#deleted_at=DELETED",
         "B3#parent_id=B1#page_id=B1#position=2#deleted_at=DELETED"
@@ -132,6 +170,7 @@
       "has_more": false,
       "name": "empty_trash_sees_it",
       "rows": [
+        "B7#parent_id=B1#page_id=B1#position=5#deleted_at=DELETED",
         "B6#parent_id=B1#page_id=B1#position=4#deleted_at=DELETED",
         "B4#parent_id=B1#page_id=B1#position=3#deleted_at=DELETED",
         "B3#parent_id=B1#page_id=B1#position=2#deleted_at=DELETED",
@@ -144,7 +183,7 @@
       "error": null,
       "has_more": null,
       "name": "count_without_the_empty_blocks",
-      "rows": ["count_trash#value=3"],
+      "rows": ["count_trash#value=4"],
       "total_count": null
     }
   ],
@@ -159,6 +198,13 @@
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "tagId": "S8"
+      },
+      "command": "add_tag"
     },
     {
       "args": {
@@ -181,6 +227,12 @@
     {
       "args": {
         "blockId": "S6"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S7"
       },
       "command": "delete_block"
     }
@@ -216,7 +268,7 @@
         }
       },
       "command": "count_trash",
-      "comment": "S3, S4 and S6; S5 is empty itself, so it is no more counted than S2.",
+      "comment": "S3, S4, S6 and S7; S5 is empty itself, so it is no more counted than S2.",
       "name": "count_without_the_empty_blocks"
     }
   ],
@@ -263,6 +315,20 @@
         "id": "S6",
         "parent_id": "S1",
         "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "",
+        "id": "S7",
+        "parent_id": "S1",
+        "position": 5
+      },
+      {
+        "block_type": "tag",
+        "content": "garden",
+        "id": "S8",
+        "parent_id": null,
+        "position": 2
       }
     ],
     "properties": [],

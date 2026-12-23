@@ -5057,6 +5057,36 @@ mod tests {
         mat.shutdown();
     }
 
+    /// A lone `purge_block` is not later than itself, so the purge gate
+    /// leaves it to be re-applied.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_reenqueues_lone_purge_block_not_self_superseded() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t0 = agaric_store::db::now_ms() - 60_000;
+        insert_sweep_op(
+            &pool,
+            "dev-lonepurge",
+            1,
+            "purge_block",
+            r#"{"block_id":"BLKLONEPURGE"}"#,
+            "BLKLONEPURGE",
+            t0,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "dev-lonepurge", 1).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 1,
+            "a lone purge_block (no later purge of the block) must be re-enqueued: \
+             the purge gate is strict"
+        );
+        mat.shutdown();
+    }
+
     const FWD_SPACE: &str = "01HZ0000000000000000000FS1";
     const FWD_BLOCK: &str = "01HZ0000000000000000000FB1";
     const FWD_DEV: &str = "dev-forward";
@@ -5309,6 +5339,52 @@ mod tests {
         mat.shutdown();
     }
 
+    /// The mirror: a stale `remove_tag` superseded by a LATER `add_tag` on
+    /// the same `(block_id, tag_id)`. Re-applying it would take off the tag
+    /// the user put back.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_retires_stale_remove_tag_superseded_by_later_add_tag() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t0 = agaric_store::db::now_ms() - 60_000;
+        insert_sweep_op(
+            &pool,
+            "dev-tagmirror",
+            1,
+            "remove_tag",
+            r#"{"block_id":"BLKTAGMIRROR","tag_id":"TAGMIRROR"}"#,
+            "BLKTAGMIRROR",
+            t0,
+        )
+        .await;
+        insert_sweep_op(
+            &pool,
+            "dev-tagmirror",
+            2,
+            "add_tag",
+            r#"{"block_id":"BLKTAGMIRROR","tag_id":"TAGMIRROR"}"#,
+            "BLKTAGMIRROR",
+            t0 + 1000,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "dev-tagmirror", 1).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 0,
+            "a stale remove_tag superseded by a later add_tag on the same tag must \
+             NOT be re-enqueued: the re-added tag would disappear"
+        );
+        assert_eq!(
+            pending_count(&pool).await.unwrap(),
+            0,
+            "the tag-superseded row must be RETIRED"
+        );
+        mat.shutdown();
+    }
+
     /// A later tag op on a DIFFERENT `tag_id`
     /// writes a different membership slot and must NOT retire this op —
     /// otherwise removing tag B would silently drop a pending add of tag A.
@@ -5533,6 +5609,74 @@ mod tests {
         assert_eq!(
             remaining, 0,
             "the ancestor-purge-superseded row must be retired (#2212)"
+        );
+        mat.shutdown();
+    }
+
+    /// The purged block is the swept block's great-grandparent, so the
+    /// lineage walk has to keep climbing past the parent and the grandparent
+    /// to find the purge.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_retires_apply_op_superseded_by_purge_of_a_distant_ancestor() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t0 = agaric_store::db::now_ms() - 60_000;
+        // ROOT → MID → PARENT → LEAF, each created under the one before.
+        for (seq, block, parent) in [
+            (1, "ROOTDISTANT", "null"),
+            (2, "MIDDISTANT", r#""ROOTDISTANT""#),
+            (3, "PARENTDISTANT", r#""MIDDISTANT""#),
+            (4, "LEAFDISTANT", r#""PARENTDISTANT""#),
+        ] {
+            let payload = format!(
+                r#"{{"block_id":"{block}","block_type":"content","content":"x","parent_id":{parent},"position":1}}"#
+            );
+            insert_sweep_op(
+                &pool,
+                "dev-distant",
+                seq,
+                "create_block",
+                &payload,
+                block,
+                t0,
+            )
+            .await;
+        }
+        // The failed-then-persisted edit of the LEAF (the swept op).
+        insert_sweep_op(
+            &pool,
+            "dev-distant",
+            5,
+            "edit_block",
+            r#"{"block_id":"LEAFDISTANT","to_text":"edited leaf"}"#,
+            "LEAFDISTANT",
+            t0,
+        )
+        .await;
+        // The LATER purge of the ROOT, whose cascade removed the leaf.
+        insert_sweep_op(
+            &pool,
+            "dev-distant",
+            6,
+            "purge_block",
+            r#"{"block_id":"ROOTDISTANT"}"#,
+            "ROOTDISTANT",
+            t0 + 2000,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "dev-distant", 5).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 0,
+            "an op under a purged great-grandparent must NOT be re-enqueued"
+        );
+        assert_eq!(
+            pending_count(&pool).await.unwrap(),
+            0,
+            "the ancestor-purge-superseded row must be retired"
         );
         mat.shutdown();
     }
@@ -6168,6 +6312,190 @@ mod tests {
             todo_state.as_deref(),
             Some("DONE"),
             "#4402: the canonical winner's value must survive the sweep"
+        );
+        mat.shutdown();
+    }
+
+    /// The tag gate's own copy of the order: the swept `add_tag` wins the
+    /// collision on `seq`, so the `remove_tag` from the larger device id does
+    /// not supersede it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_reenqueues_tag_op_that_wins_canonical_order_on_seq() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t = agaric_store::db::now_ms() - 60_000;
+        // The swept op: smaller device id, HIGHER seq → canonical WINNER.
+        insert_sweep_op(
+            &pool,
+            "aaa-tagwin",
+            100,
+            "add_tag",
+            r#"{"block_id":"BLKTAGWIN","tag_id":"TAGWIN"}"#,
+            "BLKTAGWIN",
+            t,
+        )
+        .await;
+        // The competitor: larger device id, LOWER seq → canonical LOSER.
+        insert_sweep_op(
+            &pool,
+            "zzz-tagwin",
+            5,
+            "remove_tag",
+            r#"{"block_id":"BLKTAGWIN","tag_id":"TAGWIN"}"#,
+            "BLKTAGWIN",
+            t,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "aaa-tagwin", 100).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 1,
+            "the swept add_tag wins the canonical (created_at, seq, device_id) order \
+             (seq 100 > 5), so it must be re-enqueued. A (created_at, device_id, seq) \
+             gate ranks `zzz` above `aaa` and drops it"
+        );
+        mat.shutdown();
+    }
+
+    /// The swept `add_tag` loses the collision on `seq`, so the `remove_tag`
+    /// from the smaller device id supersedes it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_retires_tag_op_that_loses_canonical_order_on_seq() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t = agaric_store::db::now_ms() - 60_000;
+        // The competitor: smaller device id, HIGHER seq → canonical WINNER.
+        insert_sweep_op(
+            &pool,
+            "aaa-taglose",
+            100,
+            "remove_tag",
+            r#"{"block_id":"BLKTAGLOSE","tag_id":"TAGLOSE"}"#,
+            "BLKTAGLOSE",
+            t,
+        )
+        .await;
+        // The swept op: larger device id, LOWER seq → canonical LOSER.
+        insert_sweep_op(
+            &pool,
+            "zzz-taglose",
+            5,
+            "add_tag",
+            r#"{"block_id":"BLKTAGLOSE","tag_id":"TAGLOSE"}"#,
+            "BLKTAGLOSE",
+            t,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "zzz-taglose", 5).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 0,
+            "the swept add_tag loses the canonical (created_at, seq, device_id) order \
+             (seq 5 < 100), so it must NOT be re-enqueued. A (created_at, device_id, \
+             seq) gate ranks `zzz` above `aaa` and puts the removed tag back"
+        );
+        assert_eq!(
+            pending_count(&pool).await.unwrap(),
+            0,
+            "the canonically-superseded row must be RETIRED"
+        );
+        mat.shutdown();
+    }
+
+    /// The position gate's own copy of the order: the swept `move_block` wins
+    /// the collision on `seq`, so the move from the larger device id does not
+    /// supersede it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_reenqueues_move_that_wins_canonical_order_on_seq() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t = agaric_store::db::now_ms() - 60_000;
+        // The swept op: smaller device id, HIGHER seq → canonical WINNER.
+        insert_sweep_op(
+            &pool,
+            "aaa-movewin",
+            100,
+            "move_block",
+            r#"{"block_id":"BLKMOVEWIN","new_parent_id":null,"new_position":1,"new_index":0}"#,
+            "BLKMOVEWIN",
+            t,
+        )
+        .await;
+        // The competitor: larger device id, LOWER seq → canonical LOSER.
+        insert_sweep_op(
+            &pool,
+            "zzz-movewin",
+            5,
+            "move_block",
+            r#"{"block_id":"BLKMOVEWIN","new_parent_id":null,"new_position":2,"new_index":1}"#,
+            "BLKMOVEWIN",
+            t,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "aaa-movewin", 100).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 1,
+            "the swept move wins the canonical (created_at, seq, device_id) order \
+             (seq 100 > 5), so it must be re-enqueued. A (created_at, device_id, seq) \
+             gate ranks `zzz` above `aaa` and drops it"
+        );
+        mat.shutdown();
+    }
+
+    /// The swept `move_block` loses the collision on `seq`, so the move from
+    /// the smaller device id supersedes it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_retires_move_that_loses_canonical_order_on_seq() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+
+        let t = agaric_store::db::now_ms() - 60_000;
+        // The competitor: smaller device id, HIGHER seq → canonical WINNER.
+        insert_sweep_op(
+            &pool,
+            "aaa-movelose",
+            100,
+            "move_block",
+            r#"{"block_id":"BLKMOVELOSE","new_parent_id":null,"new_position":1,"new_index":0}"#,
+            "BLKMOVELOSE",
+            t,
+        )
+        .await;
+        // The swept op: larger device id, LOWER seq → canonical LOSER.
+        insert_sweep_op(
+            &pool,
+            "zzz-movelose",
+            5,
+            "move_block",
+            r#"{"block_id":"BLKMOVELOSE","new_parent_id":null,"new_position":2,"new_index":1}"#,
+            "BLKMOVELOSE",
+            t,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, "zzz-movelose", 5).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(
+            n, 0,
+            "the swept move loses the canonical (created_at, seq, device_id) order \
+             (seq 5 < 100), so it must NOT be re-enqueued. A (created_at, device_id, \
+             seq) gate ranks `zzz` above `aaa` and moves the block back"
+        );
+        assert_eq!(
+            pending_count(&pool).await.unwrap(),
+            0,
+            "the canonically-superseded row must be RETIRED"
         );
         mat.shutdown();
     }

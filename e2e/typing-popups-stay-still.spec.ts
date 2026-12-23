@@ -1,7 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, navigateMobile, openPage, test, waitForBoot } from './helpers'
+import { expect, ipc, openPage, openSearchSheet, test, waitForBoot } from './helpers'
 
 /**
  * A popup the user types into keeps its input where it opened while the
@@ -121,8 +121,7 @@ test.describe('Typing into the mobile search sheet keeps its input still @search
 
   test('the all-pages input stays put as results narrow', async ({ page }) => {
     await waitForBoot(page)
-    await navigateMobile(page, 'Pages')
-    await page.getByTestId('search-sheet-trigger').click()
+    await openSearchSheet(page)
     const input = page.getByTestId('command-palette-input')
     await expect(input).toBeFocused()
     await settled(page.getByTestId('search-sheet'))

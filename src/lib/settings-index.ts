@@ -32,6 +32,8 @@ export interface SettingEntry {
   readonly keywordsKey?: string
   /** A phone or tablet has no such row. */
   readonly desktopOnly?: true
+  /** A row that has another name where no keyboard has shown itself (`useKeyboardHints`). */
+  readonly keyboardHints?: boolean
 }
 
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
@@ -75,6 +77,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     labelKey: 'settings.fontSizeLabel',
     keywordsKey: 'settings.search.fontSize',
   },
+  { tab: 'appearance', labelKey: 'settings.lookLabel', keywordsKey: 'settings.search.look' },
   {
     tab: 'appearance',
     labelKey: 'settings.accentLabel',
@@ -217,6 +220,18 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { tab: 'data', labelKey: 'data.snapshotLabel', keywordsKey: 'settings.search.snapshot' },
 
   { tab: 'help', labelKey: 'settings.tabHelp' },
+  {
+    tab: 'help',
+    labelKey: 'help.referenceTitle',
+    keywordsKey: 'settings.search.reference',
+    keyboardHints: true,
+  },
+  {
+    tab: 'help',
+    labelKey: 'help.guideTitle',
+    keywordsKey: 'settings.search.reference',
+    keyboardHints: false,
+  },
   { tab: 'help', labelKey: 'help.reportBugTitle', keywordsKey: 'settings.search.reportBug' },
   { tab: 'help', labelKey: 'settings.debugMode.label' },
   {

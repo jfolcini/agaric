@@ -36,6 +36,7 @@ import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
 import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { clearTaskStates } from '@/stores/page-blocks'
 
 /**
@@ -230,6 +231,9 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         // chosen native emoji at the caret (same active-editor insertContent
         // path the command palette uses for `[[Page]]` links).
         emoji: (ctx) => ctx.openEmojiPicker(),
+        help: () => {
+          window.dispatchEvent(new CustomEvent(SHOW_SHORTCUTS_EVENT))
+        },
         callout: (ctx) => handleCallout(ctx, 'info'),
         turn: openFamily,
         'numbered-list': (ctx) => handleListStyle(ctx, 'ordered', 'slash.numberedListFailed'),

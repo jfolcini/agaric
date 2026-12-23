@@ -39,6 +39,7 @@ import {
   deleteBlockViaContextMenu,
   navigateToView,
   openMobileSidebar,
+  openSearchSheet,
   openSettingsTab,
   touchLongPress,
   waitForBoot,
@@ -276,8 +277,7 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
     await shot('drawer', () => openMobileSidebar(page))
     await shot('search-sheet-all-pages', async () => {
       await closeDrawer(page)
-      await page.getByTestId('search-sheet-trigger').click()
-      await page.getByTestId('search-sheet-segment-all-pages').click()
+      await openSearchSheet(page)
       await page.getByTestId('command-palette-input').fill('ro')
     })
   } else {
@@ -335,6 +335,8 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
   const captured = 'Call the dentist tomorrow'
   if (layout === 'phone') {
     await shot('quick-capture-typed', async () => {
+      // The slash menu closes on a tap elsewhere, here the header's middle.
+      await page.touchscreen.tap(200, 28)
       await navigateToView(page, 'Journal')
       await openCapture(page, layout, captured)
     })

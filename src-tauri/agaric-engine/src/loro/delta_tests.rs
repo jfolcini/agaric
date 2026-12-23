@@ -519,6 +519,10 @@ async fn a_failed_commit_leaves_the_marker_for_the_next_commit_to_clear_6525() {
     let failed = create_in_a_transaction(&pool, &state, SPACE_B, "NEVER_COMMITTED").await;
     assert!(failed.is_err(), "the marker cannot be cleared");
     assert!(
+        !holds(&state, SPACE_B, "NEVER_COMMITTED"),
+        "the failed commit rewound its engine write"
+    );
+    assert!(
         boots_from_saved_rows(&pool).await.unwrap(),
         "the failed commit left the marker"
     );

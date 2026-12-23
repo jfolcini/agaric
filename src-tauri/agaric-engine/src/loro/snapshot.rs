@@ -2002,6 +2002,48 @@ mod tests {
         materializer.shutdown();
     }
 
+    /// A pass reads the rewind count before it collects any engine. A
+    /// transaction that rolls back as the engines are collected has then
+    /// rewound an engine since that read: the export holds its write, and
+    /// the pass writes nothing.
+    #[tokio::test]
+    async fn a_write_rolled_back_as_the_engines_are_collected_stops_the_pass() {
+        let (pool, _dir) = fresh_pool().await;
+        let state = crate::loro::shared::LoroState::new();
+        let space_a = SpaceId::from_trusted(SPACE_A);
+
+        let pass = save_pass(&pool, &state.registry, || async {
+            let scope = crate::loro::revert::RevertScope::arm(&state);
+            state
+                .registry
+                .for_space_recording(&space_a, "device-1", &state.revert)
+                .expect("engine")
+                .engine_mut()
+                .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
+                .expect("create");
+            let exported = state.registry.snapshot_dirty_engines();
+            scope.detach().revert();
+            exported
+        })
+        .await;
+
+        assert_eq!(
+            pass,
+            SavePass {
+                saved: 0,
+                persisted_through: None,
+            },
+            "the pass commits nothing"
+        );
+        assert!(
+            load_snapshot(&pool, &space_a)
+                .await
+                .expect("load")
+                .is_none(),
+            "no row holds the write that was rolled back"
+        );
+    }
+
     /// A tick with nothing to compact still moves the apply cursor to
     /// the op-log head once the queue has drained, so the next boot does not
     /// fan out again the index work that ran.

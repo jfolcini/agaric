@@ -1,6 +1,6 @@
 /**
- * The words the app never shows (docs/UX.md): a dialog's buttons are *Cancel*
- * and the title's verb, never *Yes* or *No*, and no text names the engine.
+ * The words the app never shows: a dialog's buttons are *Cancel* and the
+ * title's verb, never *Yes* or *No* (docs/UX.md), and no text names the engine.
  */
 
 import { describe, expect, it } from 'vitest'

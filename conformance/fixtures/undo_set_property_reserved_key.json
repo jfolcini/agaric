@@ -1,0 +1,229 @@
+{
+  "description": "An undo of `set_property` on a key the block's row holds as a column (`priority`, `due_date`, `scheduled_date`) gives the block the value it held, as `undo_property_batch` pins for the batch command: the value is in the row, not in a property row.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Column undo",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "deleted_at": null,
+        "due_date": "2026-01-10",
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": "3",
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "none",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 8,
+      "ops": [
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_priority"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"priority\"]"],
+      "name": "hold_a_priority",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"due_date\"]"],
+      "name": "hold_a_due_date",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"priority\"]"],
+      "name": "set_priority",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"due_date\"]"],
+      "name": "set_due_date",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"scheduled_date\"]"],
+      "name": "set_scheduled_date",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_three",
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
+    }
+  ],
+  "name": "undo_set_property_reserved_key",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "priority",
+        "value": {
+          "value_text": "3"
+        }
+      },
+      "command": "set_property",
+      "comment": "O1 — S2's prior priority.",
+      "name": "hold_a_priority",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "due_date",
+        "value": {
+          "value_date": "2026-01-10"
+        }
+      },
+      "command": "set_property",
+      "comment": "O2 — S2's prior due date.",
+      "name": "hold_a_due_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "priority",
+        "value": {
+          "value_text": "1"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3 (prior 3).",
+      "name": "set_priority",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "due_date",
+        "value": {
+          "value_date": "2026-02-20"
+        }
+      },
+      "command": "set_property",
+      "comment": "O4 (prior 2026-01-10).",
+      "name": "set_due_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "scheduled_date",
+        "value": {
+          "value_date": "2026-03-01"
+        }
+      },
+      "command": "set_property",
+      "comment": "O5 — S3 had none, and it goes back to none.",
+      "name": "set_scheduled_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O5", "O4", "O3"]
+      },
+      "command": "undo_ops",
+      "comment": "Newest first: S2 is back at priority 3, due 2026-01-10, and S3 has no scheduled date.",
+      "name": "undo_the_three",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Column undo",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "none",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

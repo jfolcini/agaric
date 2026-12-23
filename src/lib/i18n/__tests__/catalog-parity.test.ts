@@ -226,8 +226,7 @@ describe('i18n catalog parity — missing keys (#2946)', () => {
 // ── Plural forms for {{count}}-interpolating keys ───────────────
 
 /**
- * `trash.emptyTrashPartial` (and siblings `trash.allPurged`,
- * `trash.allRestored`, …) interpolated `{{count}}` with no `_one`/`_other`
+ * `trash.emptyTrashPartial` (and siblings such as `trash.allRestored`) interpolated `{{count}}` with no `_one`/`_other`
  * plural forms, so a count of 1 rendered the "_other"-shaped English text
  * verbatim ("Removed 1 items…") while the `announce.*` equivalent — which
  * DID carry plural forms — rendered correctly ("Removed 1 item…") for the
@@ -374,8 +373,8 @@ describe('i18n catalog — plural forms for {{count}}-interpolating keys (#3860,
   const catalog = i18n.getResourceBundle('en', 'translation') as Record<string, string>
 
   it('scan sanity: recognizes the explicit _one/_other pair', () => {
-    expect(catalog['trash.allPurged_one']).toBeDefined()
-    expect(catalog['trash.allPurged_other']).toBeDefined()
+    expect(catalog['trash.allRestored_one']).toBeDefined()
+    expect(catalog['trash.allRestored_other']).toBeDefined()
   })
 
   it('every {{count}}-interpolating key has plural forms, outside the not-yet-fixed/exempt lists', () => {

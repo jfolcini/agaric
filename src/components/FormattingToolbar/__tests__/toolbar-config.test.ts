@@ -2,7 +2,7 @@
  * Tests for toolbar-config — exported constants and factory functions.
  *
  * Validates:
- *  - Constants (toolbarActiveClass, CODE_LANGUAGES, LANG_SHORT) have expected values
+ *  - Constants (CODE_LANGUAGES, LANG_SHORT) have expected values
  *  - Factory functions return arrays with the correct length and shape
  *  - Each ToolbarButtonConfig has required fields (icon, label, tip, action)
  *  - Editor-dependent factories call editor chain methods when actions are invoked
@@ -22,7 +22,6 @@ import {
   createTaskButtons,
   LANG_SHORT,
   MARK_TOGGLE_SHORTCUT_IDS,
-  toolbarActiveClass,
 } from '@/components/FormattingToolbar/toolbar-config'
 
 // `dispatchBlockCommand` no longer broadcasts a legacy document
@@ -81,12 +80,6 @@ function assertValidConfig(btn: ToolbarButtonConfig): void {
 }
 
 // ── Constants ───────────────────────────────────────────────────────────
-
-describe('toolbarActiveClass', () => {
-  it('contains bg-accent', () => {
-    expect(toolbarActiveClass).toContain('bg-accent')
-  })
-})
 
 describe('CODE_LANGUAGES', () => {
   it('contains 17 languages', () => {

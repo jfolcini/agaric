@@ -469,7 +469,7 @@ function parseStringArray(raw: string): string[] {
 }
 
 /**
- * `agaric-gesture-coachmark-seen` — first-run mobile gesture coach-mark
+ * `agaric-gesture-coachmark-seen` — the two gestures a phone teaches once were
  * dismissed (`src/lib/gesture-coachmark.ts`). Legacy format: presence of
  * ANY value means "seen" (always written as the literal string `'true'`,
  * but the original reader was `!!raw`).
@@ -1043,8 +1043,27 @@ const LANGUAGE_PREFERENCE: PreferenceDefinition<LanguagePreference> = {
   serialize: identity,
 }
 
-/** Note typefaces to pick (`src/hooks/useNoteFont.ts`); `default` until one is picked. */
-export const NOTE_FONTS = ['default', 'literata', 'hyperlegible', 'system'] as const
+/** The looks (`LOOKS`, `src/lib/looks.ts`). */
+export type Look = 'plain' | 'spore'
+
+/** What is stored (`src/hooks/useLook.ts`): `default` until a look is picked. */
+export type LookPreference = 'default' | Look
+
+/** `agaric:look` — device-scoped bare-string look; `default` as `agaric:note-font`'s is. */
+const LOOK_PREFERENCE: PreferenceDefinition<LookPreference> = {
+  key: 'agaric:look',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'default',
+  parse: (raw) => {
+    if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
+    throw new Error(`invalid look: ${raw}`)
+  },
+  serialize: identity,
+}
+
+/** Note typefaces to pick (`src/hooks/useNoteFont.ts`); `default`, the look's, until one is picked. */
+export const NOTE_FONTS = ['default', 'inter', 'literata', 'hyperlegible', 'system'] as const
 
 export type NoteFont = (typeof NOTE_FONTS)[number]
 
@@ -1701,6 +1720,7 @@ export const PREFERENCES = {
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
+  look: LOOK_PREFERENCE,
   noteFont: NOTE_FONT_PREFERENCE,
   accent: ACCENT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,

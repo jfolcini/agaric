@@ -622,7 +622,7 @@ export const references: Record<string, string> = {
   'search.help.regex.inlineFlags':
     'As flags embutidas <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> são suportadas.',
   'search.help.regex.bypassesFts':
-    'Um padrão é <strong>mais lento</strong> porque lê todos os blocos. Um filtro ao lado ajuda, e também dizer onde fica a ocorrência: <mono>^foo</mono> (no começo), <mono>bar$</mono> (no fim), <mono>\\bword\\b</mono> (uma palavra isolada).',
+    'Um padrão é <strong>mais lento</strong> e só procura nos blocos mais recentes que passam pelos filtros, então um filtro ajuda. Também ajuda dizer onde fica a ocorrência: <mono>^foo</mono> (no começo), <mono>bar$</mono> (no fim), <mono>\\bword\\b</mono> (uma palavra isolada).',
   'search.help.regex.seeAlso':
     'Tudo sobre isso: <lnk>sintaxe de regex do Rust</lnk>. A localização na página (<mono>Ctrl+F</mono>) lê os padrões como o JavaScript, então alguns só funcionam em um dos dois lugares.',
   'search.help.regex.seeAlsoLinkLabel': 'Documentação da sintaxe de regex do Rust',

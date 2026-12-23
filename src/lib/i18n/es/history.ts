@@ -110,8 +110,7 @@ export const history: Record<string, string> = {
   'trash.restoreDescription': 'Cada elemento vuelve a su sitio.',
   'trash.allRestored_one': '{{count}} elemento restaurado',
   'trash.allRestored_other': '{{count}} elementos restaurados',
-  'trash.allPurged_one': 'Papelera vaciada ({{count}} elemento eliminado definitivamente)',
-  'trash.allPurged_other': 'Papelera vaciada ({{count}} elementos eliminados definitivamente)',
+  'trash.allPurged': 'Papelera vaciada',
   'trash.emptyTrashFailed': 'No se ha podido vaciar la papelera',
   'trash.emptyTrashPartial_one':
     'Se ha eliminado {{count}} elemento antes de que un error interrumpiera el vaciado de la papelera',

@@ -196,8 +196,7 @@ export const history: Record<string, string> = {
   // done.
   'trash.allRestored_one': '{{count}} item restored',
   'trash.allRestored_other': '{{count}} items restored',
-  'trash.allPurged_one': 'Trash emptied ({{count}} item permanently deleted)',
-  'trash.allPurged_other': 'Trash emptied ({{count}} items permanently deleted)',
+  'trash.allPurged': 'Trash emptied',
   'trash.emptyTrashFailed': 'Failed to empty trash',
   // Surfaces PARTIAL progress from `PartialPurgeError`: earlier
   // chunks already committed before a later chunk failed, so this is

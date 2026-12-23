@@ -69,8 +69,8 @@ export const errors: Record<string, string> = {
   // Translators: Names of parts of the window, inserted as {{section}} at the start of
   // error.sectionCrashed ("{{section}} encountered an error"). Nouns, title case as a name.
   // "Quick access" = the strip of recent pages; "Search sheet" = the phone search panel;
-  // "Gesture coach-mark" = a one-time hint teaching a swipe gesture; "Quick capture button" =
-  // the floating "+" button; "Notifications" = the pop-up messages (toasts).
+  // "Gesture coach-mark" = a one-time hint teaching a swipe gesture; "Bottom bar" =
+  // a phone's bar with Journal, Agenda, Capture, Pages and Search; "Notifications" = the pop-up messages (toasts).
   // Localized section names for FeatureErrorBoundary fallbacks. View
   // sections reuse the `sidebar.*` labels; the App-shell boundaries below have
   // no sidebar entry, so they get dedicated `errorBoundary.section.*` keys.
@@ -85,7 +85,7 @@ export const errors: Record<string, string> = {
   'errorBoundary.section.welcome': 'Welcome',
   'errorBoundary.section.gestureCoachMark': 'Gesture coach-mark',
   'errorBoundary.section.bugReport': 'Bug report',
-  'errorBoundary.section.quickCaptureButton': 'Quick capture button',
+  'errorBoundary.section.bottomBar': 'Bottom bar',
   'errorBoundary.section.quickCapture': 'Quick capture',
   'errorBoundary.section.newPage': 'New page',
   'errorBoundary.section.newMeeting': 'New meeting',

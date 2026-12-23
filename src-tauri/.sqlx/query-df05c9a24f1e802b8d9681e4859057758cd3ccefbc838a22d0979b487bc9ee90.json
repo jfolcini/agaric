@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) FROM blocks b\n           WHERE b.deleted_at IS NOT NULL\n             AND b.space_id = ?1\n             AND (TRIM(COALESCE(b.content, '')) <> ''\n                  OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL\n                  OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)\n                  OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)\n                  OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)\n                  OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id))",
+  "describe": {
+    "columns": [
+      {
+        "name": "COUNT(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "df05c9a24f1e802b8d9681e4859057758cd3ccefbc838a22d0979b487bc9ee90"
+}

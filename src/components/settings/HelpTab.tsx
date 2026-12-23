@@ -1,5 +1,5 @@
 /**
- * HelpTab — the app and its version, Report a bug, Debug mode, the welcome tour, and Updates.
+ * HelpTab — the app and its version, the reference, Report a bug, Debug mode, the welcome tour, and Updates.
  *
  * Debug mode sits under Report a bug because its own copy says to turn it on
  * when reporting a problem.
@@ -37,10 +37,12 @@ import { ShowWelcomeTourRow } from '@/components/settings/ShowWelcomeTourRow'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { SettingRow } from '@/components/ui/setting-row'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { checkForUpdatesNow, useSelfUpdateDisabled, useUpdateStatus } from '@/hooks/useUpdateCheck'
 import { RELEASES_URL } from '@/lib/config'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { openUrl } from '@/lib/open-url'
+import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { isMobilePlatform } from '@/lib/platform'
 import type { UpdateStatusValue } from '@/lib/preferences'
 
@@ -76,6 +78,8 @@ function updateStatusLabel(status: UpdateStatusValue, checking: boolean, t: TFun
 
 export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement {
   const { t } = useTranslation()
+  const keyboardHints = useKeyboardHints()
+  const reference = t(keyboardHints ? 'help.referenceTitle' : 'help.guideTitle')
   const [checking, setChecking] = useState(false)
   const updateStatus = useUpdateStatus()
   const selfUpdateDisabled = useSelfUpdateDisabled()
@@ -112,6 +116,19 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
       <Card>
         <CardContent className="space-y-6">
           <AboutHeader />
+          <SettingRow
+            label={reference}
+            description={t(keyboardHints ? 'help.referenceDescription' : 'help.guideDescription')}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('help.referenceButtonLabel', { name: reference })}
+              onClick={() => window.dispatchEvent(new CustomEvent(SHOW_SHORTCUTS_EVENT))}
+            >
+              {t('help.referenceButton')}
+            </Button>
+          </SettingRow>
           <SettingRow label={t('help.reportBugTitle')} description={t('help.reportBugDescription')}>
             <Button
               variant="outline"

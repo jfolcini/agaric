@@ -666,13 +666,11 @@ export const pages: Record<string, string> = {
   'pageBrowser.noMatches': 'No matching pages',
   'pageBrowser.createPageNamed': 'Create page \u201C{{name}}\u201D',
 
-  // Translators: New page dialog: title, description, the title input's aria-label and placeholder
+  // Translators: New page dialog: title, the title input's aria-label and placeholder
   // ("Untitled", shown greyed out). "Start from" labels a list, chosen from below the title: "Empty
   // page", then the user's templates by name. {{path}} = the parent namespace the page is created
   // in, like "Projects/Work".
   'newPageDialog.title': 'New page',
-  'newPageDialog.description':
-    'Pages with a similar name are listed below, so you can open one instead.',
   'newPageDialog.inputLabel': 'New page title',
   'newPageDialog.placeholder': 'Untitled',
   'newPageDialog.startFrom': 'Start from',
@@ -684,8 +682,7 @@ export const pages: Record<string, string> = {
   // "alias: {{alias}}" is small text under a similar page (keep it short). "Open" is a verb (button
   // on each similar page; {{title}} is in its aria-label); "Open it" opens the existing page
   // instead of creating one.
-  'newPageDialog.similarHeading': 'Similar pages',
-  'newPageDialog.noSimilar': 'No similar pages',
+  'newPageDialog.similarHeading': 'Similar pages: open one instead?',
   'newPageDialog.exists': 'A page named \u201C{{title}}\u201D already exists.',
   'newPageDialog.aliasExists': '\u201C{{alias}}\u201D is an alias of \u201C{{title}}\u201D.',
   'newPageDialog.aliasOf': 'alias: {{alias}}',

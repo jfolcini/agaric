@@ -110,8 +110,7 @@ export const history: Record<string, string> = {
   'trash.restoreDescription': 'Jedes Element kommt an seinen ursprünglichen Ort zurück.',
   'trash.allRestored_one': '{{count}} Element wiederhergestellt',
   'trash.allRestored_other': '{{count}} Elemente wiederhergestellt',
-  'trash.allPurged_one': 'Papierkorb geleert ({{count}} Element endgültig gelöscht)',
-  'trash.allPurged_other': 'Papierkorb geleert ({{count}} Elemente endgültig gelöscht)',
+  'trash.allPurged': 'Papierkorb geleert',
   'trash.emptyTrashFailed': 'Der Papierkorb konnte nicht geleert werden',
   'trash.emptyTrashPartial_one':
     '{{count}} Element entfernt, bevor ein Fehler das Leeren des Papierkorbs unterbrochen hat',

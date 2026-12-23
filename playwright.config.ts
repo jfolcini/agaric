@@ -237,6 +237,7 @@ const REAL_BACKEND_SPECS = [
   'task-repeat-lines.spec.ts',
   'task-repeat-needs-date.spec.ts',
   'task-repeat-toggle-race.spec.ts',
+  'task-rows-undo.spec.ts',
   'template-keeps-fields-6530.spec.ts',
   'templates-view.spec.ts',
   'templates.spec.ts',

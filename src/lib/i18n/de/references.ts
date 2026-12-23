@@ -630,7 +630,7 @@ export const references: Record<string, string> = {
   'search.help.regex.inlineFlags':
     'Inline-Flags <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> werden unterstützt.',
   'search.help.regex.bypassesFts':
-    'Ein Muster ist <strong>langsamer</strong>, weil es jeden Block liest. Ein Filter daneben hilft, ebenso die Stelle des Treffers: <mono>^foo</mono> (am Anfang), <mono>bar$</mono> (am Ende), <mono>\\bword\\b</mono> (ein Wort für sich).',
+    'Ein Muster ist <strong>langsamer</strong> und durchsucht nur die neuesten Blöcke, die zu den Filtern daneben passen; ein Filter hilft also. Ebenso hilft die Stelle des Treffers: <mono>^foo</mono> (am Anfang), <mono>bar$</mono> (am Ende), <mono>\\bword\\b</mono> (ein Wort für sich).',
   'search.help.regex.seeAlso':
     'Alles dazu: <lnk>Rust-Regex-Syntax</lnk>. Die Suche auf der Seite (<mono>Ctrl+F</mono>) liest Muster wie JavaScript, daher funktionieren manche nur an einer der beiden Stellen.',
   'search.help.regex.seeAlsoLinkLabel': 'Dokumentation der Rust-Regex-Syntax',

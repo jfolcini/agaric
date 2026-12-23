@@ -62,7 +62,7 @@ test.describe('capture deep link (#6555) @journal @boot', () => {
       .getByTestId('sortable-block')
       .filter({ has: page.getByText('Call the dentist', { exact: true }) })
     await expect(row).toHaveCount(1)
-    await expect(row.getByTestId('task-marker')).toHaveAccessibleName('To do')
+    await expect(row.getByTestId('task-marker')).toHaveAccessibleName('Call the dentist To do')
   })
 
   test('a link that launches the app opens Quick Capture once it has booted', async ({ page }) => {

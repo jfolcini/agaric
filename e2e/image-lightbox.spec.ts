@@ -268,7 +268,7 @@ test.describe('An image attachment’s size and caption @attachments @pages', ()
     await attachFile(page, BLOCK_GS_1, 'photo.png', 'image/png', PNG_120)
     await openPage(page, 'Getting Started')
     const image = page.getByRole('group', { name: 'Toggle resize toolbar' })
-    const sizes = page.getByRole('toolbar', { name: 'Image size' })
+    const sizes = page.getByRole('radiogroup', { name: 'Image size' })
     await expect(image).toBeVisible({ timeout: 10_000 })
 
     await image.focus()
@@ -285,16 +285,13 @@ test.describe('An image attachment’s size and caption @attachments @pages', ()
       ['Full (100%)', 100],
     ] as const) {
       await image.focus()
-      await sizes.getByRole('button', { name: size }).click()
+      await sizes.getByRole('radio', { name: size }).click()
       await expect(image).toHaveCSS('max-width', `${width}%`)
 
       await reopenPage(page, 'Getting Started')
       await expect(image).toHaveCSS('max-width', `${width}%`)
       await image.focus()
-      await expect(sizes.getByRole('button', { name: size })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      await expect(sizes.getByRole('radio', { name: size })).toBeChecked()
     }
 
     const caption = image.getByRole('textbox', { name: 'Image caption' })

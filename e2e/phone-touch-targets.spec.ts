@@ -22,6 +22,7 @@ import {
   openMobileSidebar,
   openPage,
   openPageMobile,
+  openSearchSheet,
   openSettingsTab,
   pageTitle,
   test,
@@ -50,16 +51,14 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     const newPage = sheet.getByRole('button', { name: 'New page', exact: true })
     const rows = [
       newPage,
-      ...['Journal', 'Agenda', 'Pages', 'Search', 'Tags'].map((name) =>
-        sheet.getByRole('button', { name, exact: true }),
-      ),
+      sheet.getByRole('button', { name: 'Tags', exact: true }),
       sheet.getByTestId('sidebar-bookmarks-toggle'),
     ]
     for (const row of rows) await expect44(row, (await row.textContent()) ?? 'drawer row')
 
     const gutter = await left(sheet.getByRole('button', { name: 'Switch space', exact: true }))
     expect(await left(newPage), 'New page').toBe(gutter)
-    for (const name of ['Journal', 'Tags', 'Sync']) {
+    for (const name of ['Tags', 'Sync']) {
       expect(await left(sheet.getByRole('button', { name, exact: true })), name).toBe(gutter)
     }
   })
@@ -73,19 +72,15 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
         const { width, height } = icon.getBoundingClientRect()
         return `${width}x${height}`
       })
-    const search = page.getByTestId('search-sheet-trigger')
     const pageActions = page.getByRole('button', { name: 'Page actions', exact: true })
-    await expect44(search, 'search (icon-xs)')
     await expect44(pageActions, 'page actions (icon-sm)')
-    expect(await glyph(search)).toBe('20x20')
     expect(await glyph(pageActions)).toBe('20x20')
   })
 
   // The search sheet's palette mode chip, a ghost `Button` now, not a bare chip.
   test("the palette's mode chip", async ({ page }) => {
     await waitForBoot(page)
-    await page.getByTestId('search-sheet-trigger').click()
-    await page.getByTestId('search-sheet-segment-all-pages').click()
+    await openSearchSheet(page)
     await expect44(page.getByTestId('palette-mode-chip'), 'palette mode chip')
   })
 
@@ -190,7 +185,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
       .first()
       .getByRole('button', { name: /^Journal view mode/ })
       .click()
-    await page.getByRole('button', { name: 'Agenda', exact: true }).click()
+    await activePopover(page).getByRole('button', { name: 'Agenda', exact: true }).click()
     // The agenda opens on its default status filter.
     const chip = page
       .getByTestId('agenda-filter-builder')

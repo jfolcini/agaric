@@ -25,7 +25,7 @@
  *    no-op (matches the disabled-button semantics).
  *
  * The global shortcut opens it on desktop, and its description names that
- * key combination. The floating quick-capture button opens it on a
+ * key combination. The button in the bottom bar opens it on a
  * touch phone, which registers no global shortcut, so there and wherever no
  * keyboard has shown itself the description has a wording that names no key.
  * An `agaric://capture?text=…` link opens it holding the link's text;

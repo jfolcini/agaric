@@ -5,6 +5,10 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
+A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
+Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today; on an open page a second tap on *Pages* opens the list.
+The bar hides while you type, gives its place to the actions of a selection, and on a phone on its side slides away as you scroll down.
+On a touch tablet *Quick capture* is a row beside *New page* in the sidebar.
 Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
 History opens from the *Edit history* button in the Trash, or for one page from its menu.
 Every view is space-scoped — switching the active space refreshes what each shows.
@@ -19,7 +23,7 @@ On a phone the header bar names the view.
 
 ## Search
 
-Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in the open page, and `Ctrl+K` the palette.
+Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in the open page, and `Ctrl+K` the palette.
 [../SEARCH.md](../SEARCH.md) is the full reference.
 
 - Full-text search over every block in the active space as you type (Enter searches at once), matching the text as the editor shows it; one- and two-letter terms work too ([Short terms](../SEARCH.md#short-terms)).
@@ -28,7 +32,7 @@ Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in t
 - With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
-- On a phone, or a tablet with no keyboard, the header's search button opens one sheet with *This page* and *All pages* segments ([Mobile](../SEARCH.md#mobile)).
+- On a touch device one sheet has *This page* and *All pages* segments: a phone opens it from the bottom bar, a tablet with no keyboard from the header ([Mobile](../SEARCH.md#mobile)).
   On Android, *Search* behind [Agaric's icon](agent-access.md#what-you-can-do) opens it on *All pages*.
 
 ## Pages
@@ -89,9 +93,11 @@ A dedicated builder for queries too complex for the search box.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
 - **Controls bar**: full-text term, sort, group-by (tag, page, state, block type, priority, a property key, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
-  A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its checkbox.
+  A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.
+  Tab goes from a row to its checkbox; the arrow keys move between rows and Enter opens one.
 - **Board**: with the results grouped by state or by a select property that holds one value, *View › Board* lays them out as columns, wider than the list column: one per task state or per option, in the options' order, then the blocks with no value, then (when there are any) the ones whose value is not an option.
   A column shows its count and the summaries, loads more on its own, and keeps the query's sort; Tab moves between columns, the arrow keys within one, and Enter opens the card's page.
+  A task card's checkbox, one `Shift+Tab` before the card, ticks it or sets any state.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
   The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
@@ -108,7 +114,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together, and the message after it says where it went and offers to open it.
-- **An empty block** (no text, children, files or properties) is not listed or counted; *Empty Trash* removes it with the rest.
+- **An empty block** (no text, children, files, properties or tags) is not listed or counted; *Empty Trash* removes it with the rest.
 - **Search** the trash with a text field.
 - **Restore** or **Delete for good** a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
   Every delete asks first, and so does restoring more than five items at once.
@@ -192,7 +198,6 @@ On desktop the tabs sit in a vertical rail, bucketed into four groups, which sta
 A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
 *Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
-No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and one sentence on what changes for you on the left and the control on the right (stacked on a phone); an ⓘ holds what more there is to know.
 A setting that does nothing on this device is not shown.
 
@@ -203,10 +208,10 @@ A setting that does nothing on this device is not shown.
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, note typeface, zoom (desktop), animations, tooltip delay (desktop) and custom CSS (see [appearance.md](appearance.md)).
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay (desktop) and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks* (desktop), external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover (desktop).
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
-  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised; also a test notification, and on a phone the system's permission.
+  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also a test notification, and on a phone the system's permission.
   - **Spaces** — create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
   - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
@@ -222,7 +227,7 @@ A setting that does nothing on this device is not shown.
   - **Sync & devices** — once a device is paired, a status card (state, last sync, paired devices) that shows status only; then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import, export, the Markdown mirror (desktop), and the daily snapshot (see [import-export.md](import-export.md)).
 - **Help**
-  - **About** — the version with a copy button, *Report a bug*, debug mode, show the welcome again, update check.
+  - **About** — the version with a copy button; *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
@@ -318,7 +323,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
-On the first launch on a phone, or a tablet with no keyboard, a card also explains the block gestures (swipe, hold) and the capture button, once.
+On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.
 
 ## Explanations and button names
 

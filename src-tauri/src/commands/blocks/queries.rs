@@ -659,7 +659,7 @@ pub async fn first_child_for_blocks(
 /// blocks.
 ///
 /// Leaves out the blocks `pagination::list_trash` leaves out: no text,
-/// children, files or properties.
+/// children, files, properties or tags.
 ///
 /// Returns the raw row count — descendants of a deleted root are
 /// counted individually. The badge only needs a non-zero / count
@@ -679,7 +679,8 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
                   OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
                   OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
                   OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
-                  OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id))"#,
+                  OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
+                  OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id))"#,
         space_id,
     )
     .fetch_one(pool)

@@ -1,5 +1,5 @@
 /**
- * Tests for AppearanceTab's theme and typeface cards, its tooltip-delay,
+ * Tests for AppearanceTab's theme, look and typeface cards, its tooltip-delay,
  * note-text-size and interface-zoom Selects, and the custom CSS stylesheet.
  *
  * What picking a theme, a text size or an animation speed does is covered
@@ -13,7 +13,7 @@
 
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { AppearanceTab } from '@/components/settings/AppearanceTab'
@@ -24,6 +24,7 @@ import { PREFERENCES, readPreference } from '@/lib/preferences'
 const KEY = 'agaric-tooltip-delay'
 
 afterEach(async () => {
+  vi.unstubAllGlobals()
   await act(async () => {
     await i18n.changeLanguage('en')
   })
@@ -32,6 +33,7 @@ afterEach(async () => {
   document.documentElement.style.removeProperty('--motion-scale')
   document.documentElement.removeAttribute('data-motion')
   document.documentElement.removeAttribute('data-note-font')
+  document.documentElement.removeAttribute('data-look')
   document.documentElement.removeAttribute('class')
   document.getElementById(CUSTOM_CSS_ELEMENT_ID)?.remove()
 })
@@ -136,7 +138,7 @@ describe('AppearanceTab — note typeface cards (#7593)', () => {
     expect(localStorage.getItem(FONT_KEY)).toBe('default')
   })
 
-  it('saves a picked typeface, and picking Inter stores the default again', async () => {
+  it('saves a picked typeface, Inter included', async () => {
     const user = userEvent.setup()
     render(<AppearanceTab />)
 
@@ -150,8 +152,97 @@ describe('AppearanceTab — note typeface cards (#7593)', () => {
     expect(localStorage.getItem(FONT_KEY)).toBe('literata')
 
     await user.click(card('Inter'))
-    expect(localStorage.getItem(FONT_KEY)).toBe('default')
-    expect(document.documentElement).not.toHaveAttribute('data-note-font')
+    expect(localStorage.getItem(FONT_KEY)).toBe('inter')
+    expect(document.documentElement).toHaveAttribute('data-note-font', 'inter')
+  })
+})
+
+describe('AppearanceTab — look cards (#7594)', () => {
+  const LOOK_KEY = 'agaric:look'
+  const card = (name: string) => cardIn(t('settings.lookLabel'), name)
+  const typeface = (name: string) => cardIn(t('settings.noteFontLabel'), name)
+  const group = () => screen.getByRole('radiogroup', { name: t('settings.lookLabel') })
+
+  it('offers Plain and Spore print, each with a line about it, Plain unpicked', () => {
+    render(<AppearanceTab />)
+    expectCards(t('settings.lookLabel'), ['Plain', 'Spore print'])
+    const face = (name: string) => card(name).querySelector('[data-look]')
+    expect(face('Plain')).toHaveClass('font-sans')
+    expect(face('Spore print')).toHaveClass('font-literata')
+    expect(group()).toHaveAccessibleDescription(t('settings.lookHelp'))
+    expect(card('Plain')).toHaveAccessibleDescription('Ink on paper')
+    expect(card('Spore print')).toHaveAccessibleDescription('Cream, a book face')
+    expect(card('Plain')).toBeChecked()
+    expect(localStorage.getItem(LOOK_KEY)).toBe('default')
+  })
+
+  it('applies and saves a pick, and Plain again', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceTab />)
+
+    await user.click(card('Spore print'))
+    expect(card('Spore print')).toBeChecked()
+    expect(localStorage.getItem(LOOK_KEY)).toBe('spore')
+    expect(document.documentElement).toHaveAttribute('data-look', 'spore')
+
+    // Radix reports pressing the chosen card again as no choice.
+    await user.click(card('Spore print'))
+    expect(localStorage.getItem(LOOK_KEY)).toBe('spore')
+
+    await user.click(card('Plain'))
+    expect(card('Plain')).toBeChecked()
+    expect(localStorage.getItem(LOOK_KEY)).toBe('plain')
+    expect(document.documentElement).toHaveAttribute('data-look', 'plain')
+  })
+
+  it('chooses the typeface the look brings, until one is picked', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceTab />)
+    await user.click(card('Spore print'))
+    expect(typeface('Literata')).toBeChecked()
+
+    await user.click(typeface('Inter'))
+    expect(typeface('Inter')).toBeChecked()
+    await user.click(card('Plain'))
+    await user.click(card('Spore print'))
+    expect(typeface('Inter')).toBeChecked()
+  })
+
+  it('cannot be picked while another theme is on, and says which themes it works with', () => {
+    localStorage.setItem(LOOK_KEY, 'spore')
+    localStorage.setItem('theme-preference', 'dracula')
+    render(<AppearanceTab />)
+    expect(card('Plain')).toBeDisabled()
+    expect(card('Spore print')).toBeDisabled()
+    expect(group()).toHaveAccessibleDescription('Looks work with Light, Dark and System.')
+    // Dracula has no look, so its typeface is Inter.
+    expect(typeface('Inter')).toBeChecked()
+  })
+
+  it('cannot be picked under more contrast or forced colours, and says why', () => {
+    localStorage.setItem(LOOK_KEY, 'spore')
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: query.includes('prefers-contrast') }),
+    )
+    render(<AppearanceTab />)
+    expect(card('Plain')).toBeDisabled()
+    expect(card('Spore print')).toBeDisabled()
+    expect(card('Spore print')).toBeChecked()
+    expect(group()).toHaveAccessibleDescription(t('settings.lookPlainOnly'))
+  })
+
+  it('draws the Light, Dark and System cards in the look, and no other', () => {
+    localStorage.setItem(LOOK_KEY, 'spore')
+    render(<AppearanceTab />)
+    const looks = (name: string) =>
+      [
+        ...cardIn(t('settings.themeLabel'), name).querySelectorAll('[data-slot="theme-preview"]'),
+      ].map((el) => el.getAttribute('data-look'))
+    expect(looks('Light')).toEqual(['spore'])
+    expect(looks('Dark')).toEqual(['spore'])
+    expect(looks('System')).toEqual(['spore', 'spore'])
+    expect(looks('Solarized Light')).toEqual([null])
+    expect(looks('Dracula')).toEqual([null])
   })
 })
 

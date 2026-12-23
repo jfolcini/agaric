@@ -919,7 +919,7 @@ describe('TrashView', () => {
     navigateToPage.mockRestore()
   })
 
-  it('a block whose page is in the Trash too is restored with nothing to open', async () => {
+  it('a block whose page is in the Trash too is restored to that page, which comes back with it', async () => {
     const user = userEvent.setup()
     const row = makeBlock({ id: 'B1', content: 'Seeds', page_id: 'P1', deleted_at: 1 })
     stubInvoke({
@@ -934,7 +934,10 @@ describe('TrashView', () => {
     await user.click(screen.getByTestId('trash-restore-btn'))
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledExactlyOnceWith(t('trash.blockRestored'), undefined),
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+        'Restored to Garden',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Open' }) }),
+      ),
     )
   })
 
@@ -1997,7 +2000,9 @@ describe('TrashView', () => {
     })
   })
 
-  it('shows success toast with count after empty trash', async () => {
+  // The backend's count takes in the empty blocks the Trash does not list: a
+  // number other than the dialog's would read as data loss.
+  it('says the Trash was emptied, not how many rows went', async () => {
     const user = userEvent.setup()
     stubInvoke({
       list_trash: () => ({
@@ -2018,35 +2023,7 @@ describe('TrashView', () => {
     await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Trash emptied (5 items permanently deleted)')
-    })
-  })
-
-  // `trash.allPurged` interpolated {{count}} with no _one/_other
-  // plural forms, so N=1 rendered the "_other"-shaped English text verbatim
-  // ("Trash emptied (1 items...)"). Pins the singular wording explicitly.
-  it('shows singular success toast when empty trash affects exactly 1 item', async () => {
-    const user = userEvent.setup()
-    stubInvoke({
-      list_trash: () => ({
-        items: [makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-      batch_resolve: () => [],
-      purge_blocks_by_ids: () => ({ affected_count: 1 }),
-      trash_descendant_counts: () => ({}),
-    })
-
-    render(<TrashView />)
-
-    await screen.findByText('item 1')
-    await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Trash emptied (1 item permanently deleted)')
+      expect(toast.success).toHaveBeenCalledWith('Trash emptied')
     })
   })
 
@@ -2116,8 +2093,7 @@ describe('TrashView', () => {
     expect(screen.queryByText('item 1')).not.toBeInTheDocument()
   })
 
-  // `trash.emptyTrashPartial` had the same missing-plural defect as
-  // `trash.allPurged`; pins the singular wording for a 1-item partial purge.
+  // Pins the singular wording for a 1-item partial purge.
   // Mirrors the multi-chunk shape of the test above (two
   // `purge_blocks_by_ids` chunks) but has the FIRST (successful) chunk
   // report `affected_count: 1` so the partial-progress toast renders the
@@ -2359,7 +2335,7 @@ describe('TrashView', () => {
     })
   })
 
-  // `trash.allRestored` had the same missing-plural defect; pins the
+  // Pins the
   // singular wording for a 1-item restore-all.
   it('shows singular success toast when restore all affects exactly 1 item', async () => {
     const user = userEvent.setup()
@@ -2877,7 +2853,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Trash emptied (5 items permanently deleted)')
+      expect(toast.success).toHaveBeenCalledWith('Trash emptied')
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })

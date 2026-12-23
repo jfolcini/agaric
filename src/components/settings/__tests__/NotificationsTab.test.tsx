@@ -32,13 +32,18 @@ import { logger } from '@/lib/logger'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 import { queryClient } from '@/lib/query-client'
 
-const { mockIsMobile } = vi.hoisted(() => ({ mockIsMobile: vi.fn(() => false) }))
-vi.mock('@/lib/platform', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/platform')>()),
-  isMobilePlatform: mockIsMobile,
-}))
 vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
+}))
+
+const { mockIsAndroid, mockIsMobile } = vi.hoisted(() => ({
+  mockIsAndroid: vi.fn(() => false),
+  mockIsMobile: vi.fn(() => false),
+}))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isAndroid: mockIsAndroid,
+  isMobilePlatform: mockIsMobile,
 }))
 
 interface Settings {
@@ -143,6 +148,27 @@ describe('NotificationsTab', () => {
     expect(input).toBe(screen.getByTestId('notifications-reminder-time'))
     expect(input).toHaveAccessibleDescription(t('notifications.reminderTimeDescription'))
   })
+
+  it.each([
+    ['desktop', false, /while Agaric runs on this device/],
+    ['Android', true, /even while Agaric is closed/],
+  ])(
+    'says on %s when a reminder comes, and how late Android may be behind its ⓘ',
+    async (_name, android, text) => {
+      mockIsAndroid.mockReturnValue(android)
+      const user = userEvent.setup()
+      render(<NotificationsTab />)
+      expect(await screen.findByRole('switch')).toHaveAccessibleDescription(text)
+      const more = screen.queryByRole('button', { name: /Remind me about due tasks/ })
+      if (android) {
+        await user.click(more as HTMLElement)
+        expect(await screen.findByText(/up to an hour late/)).toBeVisible()
+      } else {
+        expect(more).toBeNull()
+      }
+      mockIsAndroid.mockReturnValue(false)
+    },
+  )
 
   it('titles the permission section with an h2, since its label controls nothing', async () => {
     await renderLoaded()

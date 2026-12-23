@@ -109,8 +109,7 @@ export const history: Record<string, string> = {
   'trash.restoreDescription': 'Cada item volta para onde estava.',
   'trash.allRestored_one': '{{count}} item restaurado',
   'trash.allRestored_other': '{{count}} itens restaurados',
-  'trash.allPurged_one': 'Lixeira esvaziada ({{count}} item excluído permanentemente)',
-  'trash.allPurged_other': 'Lixeira esvaziada ({{count}} itens excluídos permanentemente)',
+  'trash.allPurged': 'Lixeira esvaziada',
   'trash.emptyTrashFailed': 'Não foi possível esvaziar a lixeira',
   'trash.emptyTrashPartial_one':
     '{{count}} item removido antes que um erro interrompesse o esvaziamento da lixeira',

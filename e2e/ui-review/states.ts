@@ -4,6 +4,7 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import {
   emitMockEvent,
+  focusBlock,
   keepSyncChannels,
   navigateToView,
   openMobileSidebar,
@@ -238,8 +239,11 @@ export async function firstRun({ page, layout, shot }: Scene): Promise<void> {
   })
   if (layout === 'desktop') return
   await shot('coach-mark', async () => {
-    // The next start explains the gestures.
+    // Leaving the first line written explains the gestures. No key is pressed: a phone has none.
     await page.reload()
-    await expect(page.getByRole('dialog', { name: 'Touch gestures' })).toBeVisible()
+    const line = await focusBlock(page, 0)
+    await page.keyboard.insertText('Buy milk')
+    await line.blur()
+    await expect(page.getByRole('dialog', { name: 'Two gestures worth knowing' })).toBeVisible()
   })
 }

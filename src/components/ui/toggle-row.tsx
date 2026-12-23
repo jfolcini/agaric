@@ -18,7 +18,7 @@ export interface ToggleRowProps {
   /** Muted helper paragraph rendered below the label. */
   description?: string
   /** What more there is to know, behind an ⓘ beside the label. */
-  info?: string
+  info?: string | undefined
   /** Current toggle state. */
   checked: boolean
   /** Called with the next state when the user toggles the Switch. */

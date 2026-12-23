@@ -41,8 +41,6 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     error: null as string | null,
     peers: [] as Array<{ peer_id?: string; peerId?: string }>,
     lastSyncedAt: null as string | null,
-    opsReceived: 0,
-    opsSent: 0,
     exportRefusedSpaces: [] as string[],
   },
 }))
@@ -113,8 +111,6 @@ beforeEach(() => {
   mockSyncStoreState.error = null
   mockSyncStoreState.peers = []
   mockSyncStoreState.lastSyncedAt = null
-  mockSyncStoreState.opsReceived = 0
-  mockSyncStoreState.opsSent = 0
   mockSyncStoreState.exportRefusedSpaces = []
   useSpaceStore.setState({ availableSpaces: [] })
 })
@@ -165,6 +161,15 @@ describe('StatusPanel', () => {
       render(<StatusPanel />)
       await screen.findByRole('button', { name: `Expand ${t('status.details')}` })
       expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
+    })
+
+    it('says beside an alert that changes may not reach other devices', async () => {
+      stubInvoke({ get_status: () => ({ ...quiet, bg_errors: 1, sql_only_fallback_count: 3 }) })
+      render(<StatusPanel />)
+      expect(await screen.findByTestId('status-sentence')).toHaveTextContent(
+        '3 changes may not reach your other devices. Run the check.',
+      )
+      expect(screen.getByRole('alert')).toBeInTheDocument()
     })
   })
 

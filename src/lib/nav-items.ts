@@ -5,11 +5,11 @@
  * (`useAppSpaceLifecycle`, `useViewChangeAnnouncer`) can read it without
  * importing `components/` (lib-layering guard).
  *
- * The sidebar lists the daily surfaces (`SIDEBAR_NAV_ITEMS`) and, at
- * the foot of its list, the views a day needs less often
- * (`SIDEBAR_LOWER_NAV_ITEMS`) above its footer's Sync and
- * Settings. The other views are opened from the Pages header (Templates,
- * Advanced query) or the Trash (Edit history); `NAV_ITEMS` carries every view, for
+ * The sidebar lists the daily surfaces (`SIDEBAR_NAV_ITEMS`; a touch phone has
+ * all but Tags in its bottom bar, `PhoneNavBar`) and, at the foot of its list,
+ * the views a day needs less often (`SIDEBAR_LOWER_NAV_ITEMS`) above its
+ * footer's Sync and Settings. The other views are opened from the Pages header
+ * (Templates, Advanced query) or the Trash (Edit history); `NAV_ITEMS` carries every view, for
  * those buttons and for the header label, window title and view-change
  * announcement.
  */
@@ -64,11 +64,29 @@ const GraphIcon = withHiddenPart(Network, 'circle', {
   stroke: 'none',
 })
 
+export const JOURNAL_NAV_ITEM: NavItem = {
+  id: 'journal',
+  icon: JournalIcon,
+  labelKey: 'sidebar.journal',
+}
+
+export const PAGES_NAV_ITEM: NavItem = {
+  id: 'pages',
+  icon: FileText,
+  labelKey: 'sidebar.pages',
+}
+
+export const SEARCH_NAV_ITEM: NavItem = {
+  id: 'search',
+  icon: Search,
+  labelKey: 'sidebar.search',
+}
+
 /** The sidebar's main list. `page-editor` is navigated to programmatically. */
 export const SIDEBAR_NAV_ITEMS: NavItem[] = [
-  { id: 'journal', icon: JournalIcon, labelKey: 'sidebar.journal' },
-  { id: 'pages', icon: FileText, labelKey: 'sidebar.pages' },
-  { id: 'search', icon: Search, labelKey: 'sidebar.search' },
+  JOURNAL_NAV_ITEM,
+  PAGES_NAV_ITEM,
+  SEARCH_NAV_ITEM,
   { id: 'tags', icon: Tag, labelKey: 'sidebar.tags' },
 ]
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
@@ -135,52 +135,38 @@ describe('ImageResizeToolbar', () => {
     },
   )
 
-  it('active preset uses secondary variant', () => {
-    renderToolbar({ currentWidth: '50' })
+  it('checks the current width and the current alignment, each in its own named group', () => {
+    const { rerender } = renderToolbar({ currentWidth: '25', currentAlignment: 'right' })
+    const checked = (group: string) =>
+      within(screen.getByRole('radiogroup', { name: t(group) }))
+        .getAllByRole('radio', { checked: true })
+        .map((radio) => radio.getAttribute('aria-label'))
 
-    // The active button (50%) should be distinguishable — it gets variant="secondary"
-    const btn50 = screen.getByTestId('image-resize-50')
-    const btn25 = screen.getByTestId('image-resize-25')
-    // We can't easily check the variant prop, but we can check they're both rendered
-    expect(btn50).toBeInTheDocument()
-    expect(btn25).toBeInTheDocument()
-  })
-
-  it('preset matching currentWidth has aria-pressed="true"; others "false"', () => {
-    renderToolbar({ currentWidth: '50' })
-
-    expect(screen.getByTestId('image-resize-25')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('image-resize-50')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('image-resize-75')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('image-resize-100')).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('aria-pressed updates when currentWidth changes', () => {
-    const { rerender } = renderToolbar({ currentWidth: '25' })
-
-    expect(screen.getByTestId('image-resize-25')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('image-resize-100')).toHaveAttribute('aria-pressed', 'false')
+    expect(checked('imageResize.toolbar')).toEqual([t('imageResize.small')])
+    expect(checked('imageAlign.toolbar')).toEqual([t('imageAlign.right')])
 
     rerender(
       <ImageResizeToolbar
         blockId="B1"
         currentWidth="100"
         onWidthChange={vi.fn()}
-        currentAlignment={DEFAULT_IMAGE_ALIGNMENT}
+        currentAlignment="left"
         onAlignmentChange={vi.fn()}
       />,
     )
-
-    expect(screen.getByTestId('image-resize-25')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('image-resize-100')).toHaveAttribute('aria-pressed', 'true')
+    expect(checked('imageResize.toolbar')).toEqual([t('imageResize.full')])
+    expect(checked('imageAlign.toolbar')).toEqual([t('imageAlign.left')])
   })
 
-  it('has role="toolbar" with aria-label', () => {
-    renderToolbar()
+  it('pressing the current width again saves nothing', async () => {
+    const user = userEvent.setup()
+    const onWidthChange = vi.fn()
+    mockedSetProperty.mockClear()
+    renderToolbar({ currentWidth: '50', onWidthChange })
 
-    const toolbar = screen.getByTestId('image-resize-toolbar')
-    expect(toolbar).toHaveAttribute('role', 'toolbar')
-    expect(toolbar).toHaveAttribute('aria-label')
+    await user.click(screen.getByTestId('image-resize-50'))
+    expect(onWidthChange).not.toHaveBeenCalled()
+    expect(mockedSetProperty).not.toHaveBeenCalled()
   })
 
   it('exports IMAGE_WIDTH_PRESETS with 4 entries', () => {
@@ -201,14 +187,6 @@ describe('ImageResizeToolbar', () => {
   it('exports IMAGE_ALIGNMENTS with left/center/right and a center default', () => {
     expect(IMAGE_ALIGNMENTS.map((a) => a.value)).toEqual(['left', 'center', 'right'])
     expect(DEFAULT_IMAGE_ALIGNMENT).toBe('center')
-  })
-
-  it('the active alignment has aria-pressed="true"; others "false"', () => {
-    renderToolbar({ currentAlignment: 'right' })
-
-    expect(screen.getByTestId('image-align-left')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('image-align-center')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('image-align-right')).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('clicking an alignment fires onAlignmentChange and persists image_alignment', async () => {
@@ -260,105 +238,6 @@ describe('ImageResizeToolbar', () => {
 
     const results = await axe(container)
     expect(results).toHaveNoViolations()
-  })
-
-  // ---- #1724: WAI-ARIA toolbar roving-tabindex model ----
-  describe('roving tabindex (WAI-ARIA toolbar pattern)', () => {
-    /** All seven toolbar buttons in DOM order (4 width presets + 3 alignments). */
-    const TEST_IDS = [
-      'image-resize-25',
-      'image-resize-50',
-      'image-resize-75',
-      'image-resize-100',
-      'image-align-left',
-      'image-align-center',
-      'image-align-right',
-    ]
-    const first = () => screen.getByTestId('image-resize-25')
-    const last = () => screen.getByTestId('image-align-right')
-    const allButtons = () => TEST_IDS.map((id) => screen.getByTestId(id))
-
-    it('exposes exactly ONE tab stop (first button tabindex 0, rest -1)', () => {
-      renderToolbar()
-      const buttons = allButtons()
-      expect(first()).toHaveAttribute('tabindex', '0')
-      for (const btn of buttons.slice(1)) {
-        expect(btn).toHaveAttribute('tabindex', '-1')
-      }
-      const zeroStops = buttons.filter((b) => b.getAttribute('tabindex') === '0')
-      expect(zeroStops).toHaveLength(1)
-    })
-
-    it('ArrowRight moves focus + the tab stop to the next button', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-      const b0 = screen.getByTestId('image-resize-25')
-      const b1 = screen.getByTestId('image-resize-50')
-
-      b0.focus()
-      await user.keyboard('{ArrowRight}')
-
-      expect(b1).toHaveFocus()
-      expect(b1).toHaveAttribute('tabindex', '0')
-      expect(b0).toHaveAttribute('tabindex', '-1')
-    })
-
-    it('ArrowLeft moves focus to the previous button', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-      const b1 = screen.getByTestId('image-resize-50')
-      const b2 = screen.getByTestId('image-resize-75')
-
-      b2.focus()
-      await user.keyboard('{ArrowLeft}')
-
-      expect(b1).toHaveFocus()
-      expect(b1).toHaveAttribute('tabindex', '0')
-    })
-
-    it('ArrowRight wraps from the last button to the first', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-
-      last().focus()
-      await user.keyboard('{ArrowRight}')
-
-      expect(first()).toHaveFocus()
-    })
-
-    it('ArrowLeft wraps from the first button to the last', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-
-      first().focus()
-      await user.keyboard('{ArrowLeft}')
-
-      expect(last()).toHaveFocus()
-    })
-
-    it('Home / End jump to the first / last button', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-
-      screen.getByTestId('image-resize-100').focus()
-      await user.keyboard('{End}')
-      expect(last()).toHaveFocus()
-
-      await user.keyboard('{Home}')
-      expect(first()).toHaveFocus()
-    })
-
-    it('focusing a button (e.g. via click) moves the single tab stop to it', async () => {
-      const user = userEvent.setup()
-      renderToolbar()
-      const target = screen.getByTestId('image-align-left')
-
-      await user.click(target)
-
-      expect(target).toHaveAttribute('tabindex', '0')
-      const zeroStops = allButtons().filter((b) => b.getAttribute('tabindex') === '0')
-      expect(zeroStops).toHaveLength(1)
-    })
   })
 
   // ---- #294 item 6: drag-to-resize snapping ----

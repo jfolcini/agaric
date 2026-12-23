@@ -1,7 +1,8 @@
 /**
  * One task, one checkbox: the Due panel, the Agenda and a query row
  * draw a task's state with the block's own checkbox, and the Agenda's ticks
- * it as a block's does.
+ * it as a block's does. What a tick writes and takes back, in every list:
+ * `task-rows-undo.spec.ts`.
  */
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -52,7 +53,7 @@ test('a TODO task shows the block checkbox in a block, the Due panel, the Agenda
   await page.keyboard.type('{{query type:tag expr:work}}', { delay: 20 })
   await saveBlock(page)
   const queryRow = page.getByTestId('query-result-item').filter({ hasText: TASK })
-  await expect(queryRow.locator('[data-testid="task-checkbox-todo"]')).toHaveCount(1)
+  await expect(queryRow.locator(todoBox)).toHaveCount(1)
 })
 
 test('the Agenda checkbox ticks the task like a block @journal @editor', async ({ page }) => {

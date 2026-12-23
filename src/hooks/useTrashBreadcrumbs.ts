@@ -84,8 +84,7 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): {
   const getPageTitle = useCallback(
     (block: BlockRow): string | null => {
       if (block.page_id === null || block.page_id === block.id) return null
-      const page = pageMap.get(block.page_id)
-      return page && !page.deleted ? page.title : null
+      return pageMap.get(block.page_id)?.title ?? null
     },
     [pageMap],
   )

@@ -121,6 +121,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.properties': 'Propriétés',
   'slashCommand.categories.templates': 'Modèles',
   'slashCommand.categories.queries': 'Requêtes',
+  'slashCommand.categories.help': 'Aide',
   'slashCommand.categories.repeat': 'Répétition',
   'slashCommand.categories.repeat.cadence': 'Répétition — fréquence',
   'slashCommand.categories.repeat.anchoring': 'Répétition — point de départ',
@@ -164,6 +165,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.meeting':
     'Créer une page de réunion avec son enregistrement, sa transcription et son résumé, liée depuis ce bloc.',
   'slashCommand.description.emoji': 'Choisir un emoji à insérer.',
+  'slashCommand.description.help': 'Afficher les raccourcis et la syntaxe.',
   'slashCommand.description.priorityHigh': 'Définir une priorité haute.',
   'slashCommand.description.priorityMedium': 'Définir une priorité moyenne.',
   'slashCommand.description.priorityLow': 'Définir une priorité basse.',
@@ -220,8 +222,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnNumberedList': 'Transformer le bloc en élément de liste numérotée.',
   'slashCommand.description.turnBulletList': 'Transformer le bloc en élément de liste à puces.',
   'slashCommand.description.turnCallout': 'Transformer le bloc en encadré d’information.',
-  'editor.emptyBlockPlaceholder':
-    'Saisissez / pour les commandes, [[ pour lier, @ pour étiqueter, {{ pour une requête · Shift+Enter pour un saut de ligne',
+  'editor.emptyBlockPlaceholder': 'Tapez / pour les commandes, [[ pour lier, @ pour étiqueter',
+  'editor.emptyBlockPlaceholderTouch': 'Tapez / pour en voir plus',
   'block.swipe.releaseToDelete': 'Relâchez pour supprimer',
   'block.swipe.deleted': 'Bloc supprimé',
   'editor.unknownNodeType':

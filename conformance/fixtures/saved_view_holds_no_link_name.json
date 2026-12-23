@@ -1,0 +1,283 @@
+{
+  "description": "A saved view holds no name (#6544), so a `[[Title]]` or a reference value does not resolve to one: `snapshot_page_link_matches` leaves out a page carrying `saved_view`. S3 `Weekly review` and S5 `Only view` are views; S4 is an ordinary page titled `Weekly review` with a higher id than S3, so a resolver that counts the view names S3.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Weekly review",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Weekly review",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Only view",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "see [[000000000000000000000000S4]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 5,
+      "ops": [
+        {
+          "key": "saved_view",
+          "op_type": "set_property"
+        },
+        {
+          "key": "saved_view",
+          "op_type": "set_property"
+        },
+        {
+          "key": "reviewer",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "listStyle",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B6",
+        "source_page_id": "B1",
+        "target_id": "B4"
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "reviewer",
+        "value": "B4",
+        "value_type": "Ref"
+      },
+      {
+        "block_id": "B3",
+        "key": "saved_view",
+        "value": "v1:eyJraW5kIjoicGFnZXMiLCJzb3J0IjoiYWxwaGFiZXRpY2FsIiwiZmlsdGVycyI6W119",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "saved_view",
+        "value": "v1:eyJraW5kIjoicGFnZXMiLCJzb3J0IjoiYWxwaGFiZXRpY2FsIiwiZmlsdGVycyI6W119",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "listStyle",
+        "value": "bullet",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"reviewer\"]"],
+      "name": "ref_skips_the_view",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "ref_to_a_view_title_rejects",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_links_the_page_not_the_view",
+      "returns": [
+        "B6#block_type=content#content=see [[000000000000000000000000S4]]#parent_id=B1#position=2"
+      ]
+    }
+  ],
+  "name": "saved_view_holds_no_link_name",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "saved_view",
+        "value": {
+          "value_text": "v1:eyJraW5kIjoicGFnZXMiLCJzb3J0IjoiYWxwaGFiZXRpY2FsIiwiZmlsdGVycyI6W119"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "saved_view",
+        "value": {
+          "value_text": "v1:eyJraW5kIjoicGFnZXMiLCJzb3J0IjoiYWxwaGFiZXRpY2FsIiwiZmlsdGVycyI6W119"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "reviewer",
+        "value": {
+          "value_text": "[[Weekly review]]"
+        }
+      },
+      "command": "set_property",
+      "comment": "The ordinary page S4, not the view S3.",
+      "name": "ref_skips_the_view",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "owner",
+        "value": {
+          "value_text": "Only view"
+        }
+      },
+      "command": "set_property",
+      "comment": "Only a view is titled so: no page holds the name.",
+      "expect_error": "validation",
+      "name": "ref_to_a_view_title_rejects",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S2",
+        "input": {
+          "kind": "text",
+          "text": "- see [[Weekly review]]\n"
+        }
+      },
+      "command": "paste_blocks",
+      "comment": "The pasted link names S4.",
+      "name": "paste_links_the_page_not_the_view",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "card",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Weekly review",
+        "id": "S3",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Weekly review",
+        "id": "S4",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "Only view",
+        "id": "S5",
+        "parent_id": null,
+        "position": 4
+      }
+    ],
+    "properties": [],
+    "property_defs": [
+      {
+        "key": "owner",
+        "options": null,
+        "value_type": "ref"
+      },
+      {
+        "key": "reviewer",
+        "options": null,
+        "value_type": "ref"
+      }
+    ],
+    "tags": []
+  }
+}

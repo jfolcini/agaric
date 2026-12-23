@@ -92,6 +92,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mittel',
   'settings.fontSizeLarge': 'Groß',
   'settings.makeItYours': 'Dein Stil',
+  'settings.lookLabel': 'Aussehen',
+  'settings.lookHelp':
+    'Farben, Schrift und ein Bild neben jedem Journaltag. Hell oder dunkel folgt dem Design.',
+  'settings.lookPlainOnly':
+    'Das Aussehen ist aus, solange dein System mehr Kontrast oder eigene Farben verlangt.',
+  'settings.lookUnavailable': 'Das Aussehen gilt für Hell, Dunkel und Systemstandard.',
+  'settings.lookPlain': 'Schlicht',
+  'settings.lookPlainHelp': 'Tinte auf Papier',
+  'settings.lookSpore': 'Sporenabdruck',
+  'settings.lookSporeHelp': 'Creme, eine Buchschrift',
   'settings.accentLabel': 'Akzentfarbe',
   'settings.accentHelp':
     'Schaltflächen, Symbole, Links und ausgewählte Zeilen. Verlangt dein System mehr Kontrast, gelten die Farben des Designs.',
@@ -150,6 +160,10 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'An fällige Aufgaben erinnern',
   'notifications.enableDescription':
     'Meldet jede offene Aufgabe einmal, am Tag ihrer Fälligkeit, solange Agaric auf diesem Gerät läuft.',
+  'notifications.enableDescriptionAndroid':
+    'Meldet jede offene Aufgabe einmal, am Tag ihrer Fälligkeit, auch wenn Agaric geschlossen ist.',
+  'notifications.enableInfoAndroid':
+    'Android kann eine Erinnerung bis zu einer Stunde später zustellen, im Energiesparmodus auch später. Änderungen von einem anderen Gerät zählen, sobald Agaric hier geöffnet wurde.',
   'notifications.stopOnClose': 'Erinnerungen enden, wenn du Agaric schließt.',
   'notifications.keepRunning': 'Weiterlaufen lassen',
   'notifications.reminderTimeLabel': 'Erinnerungszeit',
@@ -391,6 +405,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.look': 'Pilz Creme Papier Bild Stil Look',
   'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
@@ -416,6 +431,8 @@ export const settings: Record<string, string> = {
   'settings.search.mirrorFolder':
     'Spiegel Markdown Dateien Änderungen zurücklesen einlesen fragen Anhänge kopieren',
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
+  'settings.search.reference':
+    'Hilfe Tasten Tastatur Markdown Formatierung Anleitung Handbuch Spickzettel',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
   'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',

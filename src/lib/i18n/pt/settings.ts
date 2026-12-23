@@ -92,6 +92,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Médio',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'Do seu jeito',
+  'settings.lookLabel': 'Visual',
+  'settings.lookHelp':
+    'Cores, letra e uma imagem ao lado de cada dia do diário. Claro ou escuro segue o tema.',
+  'settings.lookPlainOnly':
+    'Os visuais ficam desligados enquanto o seu sistema pedir mais contraste ou cores próprias.',
+  'settings.lookUnavailable': 'Os visuais funcionam com Claro, Escuro e Sistema.',
+  'settings.lookPlain': 'Simples',
+  'settings.lookPlainHelp': 'Tinta sobre papel',
+  'settings.lookSpore': 'Esporada',
+  'settings.lookSporeHelp': 'Creme, letra de livro',
   'settings.accentLabel': 'Cor de destaque',
   'settings.accentHelp':
     'Botões, ícones, links e linhas selecionadas. Se o sistema pedir mais contraste, são usadas as cores do tema.',
@@ -150,6 +160,10 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Lembrar-me das tarefas que vencem',
   'notifications.enableDescription':
     'Anuncia cada tarefa aberta uma vez, no dia em que ela vence, enquanto o Agaric roda neste dispositivo.',
+  'notifications.enableDescriptionAndroid':
+    'Anuncia cada tarefa aberta uma vez, no dia em que ela vence, mesmo com o Agaric fechado.',
+  'notifications.enableInfoAndroid':
+    'O Android pode entregar um lembrete com até uma hora de atraso, e mais tarde com a economia de bateria. Alterações feitas em outro dispositivo contam depois que o Agaric for aberto aqui.',
   'notifications.stopOnClose': 'Os lembretes param quando você fecha o Agaric.',
   'notifications.keepRunning': 'Continuar em execução',
   'notifications.reminderTimeLabel': 'Horário do lembrete',
@@ -388,6 +402,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendário primeiro dia domingo segunda',
   'settings.search.theme': 'escuro claro noite modo cores',
   'settings.search.fontSize': 'fonte letra maior menor',
+  'settings.search.look': 'cogumelo creme papel imagem estilo aparência',
   'settings.search.accent': 'destaque botões links',
   'settings.search.noteFont': 'letra serifa tipografia',
   'settings.search.zoom': 'escala tamanho maior menor',
@@ -412,6 +427,7 @@ export const settings: Record<string, string> = {
   'settings.search.mirrorFolder':
     'espelho markdown arquivos ler alterações de volta perguntar copiar anexos',
   'settings.search.snapshot': 'backup cópia de segurança restaurar',
+  'settings.search.reference': 'ajuda teclas teclado markdown formatação guia manual cola',
   'settings.search.reportBug': 'feedback problema erro falha',
   'settings.search.welcomeTour': 'ajuda introdução tutorial tour',
   'settings.search.updates': 'versão nova',
