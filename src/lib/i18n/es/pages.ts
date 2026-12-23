@@ -46,7 +46,6 @@ export const pages: Record<string, string> = {
   'journal.monthlyCalendarLabel': 'Calendario mensual',
   'journal.loadCountsFailed': 'No se han podido cargar los recuentos del calendario',
   'journal.loadCalendarFailed': 'No se ha podido cargar el calendario',
-  'journal.rescheduled': 'Tarea reprogramada para {{date}}',
   'journal.rescheduleFailed': 'No se ha podido reprogramar la tarea',
   'journal.goToDailyView': 'Ir a la vista diaria de {{date}}',
   'journal.agendaCountBadge_one': '{{count}} elemento ({{label}}), haz clic para verlo',
