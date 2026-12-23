@@ -1386,9 +1386,9 @@ export const propertiesHandlers = {
         // in `DESIRED_AGENDA_SQL`. Only those two column sources are modelled
         // here. `DESIRED_AGENDA_SQL` also derives `property:<key>` (from any
         // `block_properties.value_date` that is a day, never a datetime) and
-        // `tag:<tag_id>`, and both outrank the
-        // columns — so a block carrying a custom date property on the same day
-        // as its `due_date` is `property:<key>` on the backend and
+        // `tag:<tag_id>`, which this leaves out. A task counts by its due or
+        // scheduled date before either, but a line that is no task and has
+        // both that day is `property:<key>` on the backend and
         // `column:due_date` here.
         const source =
           b['due_date'] === dateStr

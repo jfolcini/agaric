@@ -1,5 +1,5 @@
 {
-  "description": "#3830 — the READ differential over the three KEYED COUNT commands, the last group whose waivers all read 'returns a keyed count map, not the canonical block-id rows the query projection binds'. `count_trash` answered that for a BARE scalar (`count_trash#value=<n>`); the generalisation is one token per map entry, `<key>#count=<n>`, with the nested `date -> source -> count` map spelled `<date>-><source>#count=<n>` (`count_map_tokens` / `countMapTokens`). The seed exists to make the counts DISCRIMINATE: three delete cohorts of different depths for `trash_descendant_counts` (one of them a root whose only child was tombstoned by an earlier op, so it has no descendant in its OWN cohort), and six dated blocks for `count_agenda_batch_by_source`, one of them due and scheduled on the same day so the `(date, block_id)` precedence rule is visible, and two of them finished or cancelled tasks, which are not counted. The dates arrive through OPS rather than the seed because `agenda_cache` is materialized: `set_due_date` / `set_scheduled_date` enqueue `RebuildAgendaCache`, a seed insert would not. `count_backlinks_batch`, the third command of the group, is driven by `query_backlinks.json` instead — that fixture's link set already discriminates.",
+  "description": "#3830 — the READ differential over the three KEYED COUNT commands, the last group whose waivers all read 'returns a keyed count map, not the canonical block-id rows the query projection binds'. `count_trash` answered that for a BARE scalar (`count_trash#value=<n>`); the generalisation is one token per map entry, `<key>#count=<n>`, with the nested `date -> source -> count` map spelled `<date>-><source>#count=<n>` (`count_map_tokens` / `countMapTokens`). The seed exists to make the counts DISCRIMINATE: three delete cohorts of different depths for `trash_descendant_counts` (one of them a root whose only child was tombstoned by an earlier op, so it has no descendant in its OWN cohort), and seven dated blocks for `count_agenda_batch_by_source`, one of them due and scheduled on the same day so the `(date, block_id)` precedence rule is visible, one a task whose property has its due date too, and two of them finished or cancelled tasks, which are not counted. The dates arrive through OPS rather than the seed because `agenda_cache` is materialized: `set_due_date` / `set_scheduled_date` enqueue `RebuildAgendaCache`, a seed insert would not. `count_backlinks_batch`, the third command of the group, is driven by `query_backlinks.json` instead — that fixture's link set already discriminates.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -184,12 +184,28 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "task with a property of its due date",
+        "deleted_at": null,
+        "due_date": "2026-07-02",
+        "id": "B15",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 10,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
       }
     ],
     "op_log_digest": {
-      "count": 13,
+      "count": 17,
       "ops": [
         {
+          "op_type": "set_property_def"
+        },
+        {
           "op_type": "set_due_date"
         },
         {
@@ -215,6 +231,16 @@
         },
         {
           "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "deadline",
+          "op_type": "set_property"
         },
         {
           "op_type": "delete_block"
@@ -231,8 +257,23 @@
       ]
     },
     "page_links": [],
-    "properties": []
+    "properties": [
+      {
+        "block_id": "B15",
+        "key": "deadline",
+        "value": "2026-07-02",
+        "value_type": "Date"
+      }
+    ]
   },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_deadline",
+      "returns": ["deadline#value_type=date#options=null#builtin=false"]
+    }
+  ],
   "expected_queries": [
     {
       "cursor": null,
@@ -250,7 +291,7 @@
       "rows": [
         "2026-07-01->column:due_date#count=2",
         "2026-07-01->column:scheduled_date#count=1",
-        "2026-07-02->column:due_date#count=1"
+        "2026-07-02->column:due_date#count=2"
       ],
       "total_count": null
     },
@@ -265,6 +306,18 @@
   ],
   "name": "query_keyed_counts",
   "ops": [
+    {
+      "args": {
+        "key": "deadline",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "comment": "Undeclared, S15's date would be kept as text, which is no agenda date.",
+      "name": "declare_deadline",
+      "via": "command"
+    },
     {
       "args": {
         "blockId": "S9",
@@ -330,6 +383,30 @@
     },
     {
       "args": {
+        "blockId": "S15",
+        "date": "2026-07-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S15",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "S15",
+        "key": "deadline",
+        "value": {
+          "value_date": "2026-07-02"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
         "blockId": "S6"
       },
       "command": "delete_block"
@@ -371,7 +448,7 @@
         }
       },
       "command": "count_agenda_batch_by_source",
-      "comment": "The nested map, one token per (date, source). 2026-07-01 holds TWO `column:due_date` rows (S9, S10) and ONE `column:scheduled_date` (S11) — differing counts under one key. 2026-07-02 holds ONE: S12 is both due and scheduled that day, and `agenda_cache`'s PK is `(date, block_id)`, so `DESIRED_AGENDA_SQL`'s priority order keeps the higher-precedence `column:due_date` row and drops the scheduled one — a mock that counts the two columns independently answers a second source here. The finished S13, due 2026-07-01, does not count, and 2026-07-03, whose only row is the cancelled S14, is absent: a date with nothing to count is omitted, not carried as an empty map.",
+      "comment": "The nested map, one token per (date, source). 2026-07-01 holds TWO `column:due_date` rows (S9, S10) and ONE `column:scheduled_date` (S11) — differing counts under one key. 2026-07-02 holds TWO: S12 is both due and scheduled that day, and `agenda_cache`'s PK is `(date, block_id)`, so `DESIRED_AGENDA_SQL`'s priority order keeps the higher-precedence `column:due_date` row and drops the scheduled one — a mock that counts the two columns independently answers a second source here. S15, a task due that day with a date property of it, is `property:deadline` in the cache and still counts as due, the date the views list it by. The finished S13, due 2026-07-01, does not count, and 2026-07-03, whose only row is the cancelled S14, is absent: a date with nothing to count is omitted, not carried as an empty map.",
       "name": "agenda_counts_by_date_and_source"
     },
     {
@@ -487,6 +564,13 @@
         "id": "S14",
         "parent_id": "S1",
         "position": 9
+      },
+      {
+        "block_type": "content",
+        "content": "task with a property of its due date",
+        "id": "S15",
+        "parent_id": "S1",
+        "position": 10
       }
     ],
     "properties": [],

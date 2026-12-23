@@ -87,7 +87,7 @@ const aboveText = (page: Page): Promise<number> =>
   main(page).evaluate((el) => {
     const pane = el.parentElement as HTMLElement
     const foot = document.querySelector('[data-slot="app-header"]')?.getBoundingClientRect().bottom
-    return Math.round(pane.getBoundingClientRect().top - (foot ?? 0))
+    return pane.getBoundingClientRect().top - (foot ?? 0)
   })
 
 for (const [width, height] of [
@@ -323,6 +323,9 @@ test('Add tag from the bar opens on the screen @pages', async ({ page }) => {
 test('the formatting bar sticks right under the top bar @pages @editor', async ({ page }) => {
   await openLong(page)
   await wheel(page, 500)
+  // The text is 1/64 px off until the row of recent pages is quite away, and Playwright does
+  // not click what moves: it scrolls it elsewhere, so near the top that the bar does not stick.
+  await expect.poll(() => aboveText(page)).toBe(0)
   await page.getByText('line 18', { exact: true }).click()
   const toolbar = page.locator('.formatting-toolbar')
   await expect(toolbar).toBeVisible()
