@@ -128,7 +128,7 @@ export const agenda: Record<string, string> = {
   // The placeholder lists examples of what can be typed; the date parser understands only these
   // English words, so keep "today" and "Apr" in English. "Clear" = remove the date (verb).
   'dateChip.editDate': 'Edit date',
-  'dateChip.placeholder': 'today, +3d, Apr 15',
+  'dateChip.placeholder': 'today, fri, 3d, Apr 15',
   'dateChip.inputLabel': 'Type a date',
   'dateChip.today': 'Today',
   'dateChip.tomorrow': 'Tomorrow',
@@ -227,10 +227,9 @@ export const agenda: Record<string, string> = {
   'datePicker.pressEnter': 'press Enter to apply',
 
   // Translators: Title of the date-picker dialog for a block's due date (deadline) or scheduled
-  // date (planned start), and its button that removes the date.
+  // date (planned start).
   'datePicker.dueTitle': 'Due date',
   'datePicker.scheduledTitle': 'Scheduled date',
-  'datePicker.clearDate': 'Clear date',
 
   // Translators: A Journal day that has no blocks yet: screen-reader-only text and the "+" button
   // that adds the first block (screen-reader label and tooltip); {{date}} = the day's title, a

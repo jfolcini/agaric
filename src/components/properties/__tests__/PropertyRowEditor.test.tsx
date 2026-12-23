@@ -5,7 +5,7 @@
  *  - Renders property label (formatted) and value
  *  - Text input: renders with correct type, saves on blur
  *  - Number input: renders with type="number"
- *  - Date input: renders with type="date"
+ *  - Date: shows the day and saves the one picked in the date editor
  *  - Select input: renders dropdown with options, saves on change
  *  - Select "none" option clears value
  *  - Edit options popover: add, remove, save
@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow, makePageHeading, withOps } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import type {
   BlockRow,
@@ -29,6 +30,7 @@ import type {
   PropertyRow,
   WithOps,
 } from '@/lib/bindings'
+import { dayFromToday, formatCompactDate } from '@/lib/date-utils'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -45,6 +47,8 @@ vi.mock('lucide-react', () => ({
   CalendarPlus: () => <svg data-testid="calendar-plus-icon" />,
   Check: () => <svg data-testid="check-icon" />,
   CheckCircle2: () => <svg data-testid="check-circle2-icon" />,
+  ChevronLeft: () => <svg />,
+  ChevronRight: () => <svg />,
   Clock: () => <svg data-testid="clock-icon" />,
   FileSearch: () => <svg data-testid="file-search-icon" />,
   Loader2: ({ className }: { className?: string }) => (
@@ -169,24 +173,6 @@ describe('PropertyRowEditor rendering', () => {
     ) as HTMLInputElement
     expect(input.type).toBe('number')
     expect(input.value).toBe('42')
-  })
-
-  it('renders date input with type="text" for NL support', () => {
-    render(
-      <PropertyRowEditor
-        blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '2026-06-15' })}
-        def={makeDef('due', 'date')}
-        onSave={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'due' }),
-    ) as HTMLInputElement
-    expect(input.type).toBe('text')
-    expect(input.value).toBe('2026-06-15')
   })
 
   it('renders select dropdown with options', () => {
@@ -353,114 +339,26 @@ describe('PropertyRowEditor editing', () => {
   })
 })
 
-describe('PropertyRowEditor NL date input', () => {
-  it('parses NL date "tomorrow" on blur and calls onSave with YYYY-MM-DD', async () => {
+describe('PropertyRowEditor date', () => {
+  it('shows its date and saves the day typed in the date editor', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
     render(
       <PropertyRowEditor
         blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '' })}
+        prop={makeProp('due', { value_date: '2026-06-15' })}
         def={makeDef('due', 'date')}
         onSave={onSave}
         onDelete={vi.fn()}
       />,
     )
 
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
-    await user.click(input)
-    await user.type(input, 'tomorrow')
-    await user.tab()
-
-    expect(onSave).toHaveBeenCalledTimes(1)
-    const savedValue = onSave.mock.calls[0]?.[0]
-    expect(savedValue).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
-
-  it('accepts ISO date as-is without NL parsing', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    render(
-      <PropertyRowEditor
-        blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '' })}
-        def={makeDef('due', 'date')}
-        onSave={onSave}
-        onDelete={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
-    await user.click(input)
-    await user.type(input, '2025-04-15')
-    await user.tab()
-
-    expect(onSave).toHaveBeenCalledWith('2025-04-15')
-  })
-
-  it('shows preview text while typing NL date (after debounce)', async () => {
-    const user = userEvent.setup()
-    render(
-      <PropertyRowEditor
-        blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '' })}
-        def={makeDef('due', 'date')}
-        onSave={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
-    await user.click(input)
-    await user.type(input, 'today')
-
-    // useDateInput debounces NL parsing 300ms — wait for the preview to appear.
-    await waitFor(
-      () => {
-        const preview = input.parentElement?.querySelector('.text-muted-foreground')
-        expect(preview).toBeInTheDocument()
-        expect(preview?.textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      },
-      { timeout: 2000 },
-    )
-  })
-
-  it('does not call onSave for invalid NL date input', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    render(
-      <PropertyRowEditor
-        blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '' })}
-        def={makeDef('due', 'date')}
-        onSave={onSave}
-        onDelete={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
-    await user.click(input)
-    await user.type(input, 'not a date')
-    await user.tab()
-
-    expect(onSave).not.toHaveBeenCalled()
-  })
-
-  it('shows placeholder for date input', () => {
-    render(
-      <PropertyRowEditor
-        blockId="BLOCK_1"
-        prop={makeProp('due', { value_date: '' })}
-        def={makeDef('due', 'date')}
-        onSave={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'due' }),
-    ) as HTMLInputElement
-    expect(input.placeholder).toBe(t('property.datePlaceholder'))
+    const button = screen.getByRole('button', {
+      name: t('pageProperty.valueLabel', { key: 'due' }),
+    })
+    expect(button).toHaveTextContent(formatCompactDate('2026-06-15'))
+    await typeDate(user, button, 'tom')
+    expect(onSave.mock.calls).toEqual([[dayFromToday(1)]])
   })
 })
 
@@ -492,9 +390,8 @@ describe('PropertyRowEditor datetime input', () => {
         onDelete={vi.fn()}
       />,
     )
-    expect(dateInput()).toHaveValue('')
-    await user.type(dateInput(), '2026-11-14')
-    await user.tab()
+    expect(dateInput()).toHaveTextContent(t('taskRow.menuPickDate'))
+    await typeDate(user, dateInput(), '2026-11-14')
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.change(timeInput(), { target: { value: '09:30' } })
     fireEvent.blur(timeInput())
@@ -514,7 +411,7 @@ describe('PropertyRowEditor datetime input', () => {
         onDelete={vi.fn()}
       />,
     )
-    expect(dateInput()).toHaveValue('')
+    expect(dateInput()).toHaveTextContent(t('taskRow.menuPickDate'))
     expect(timeInput()).toHaveValue('')
   })
 
@@ -530,9 +427,8 @@ describe('PropertyRowEditor datetime input', () => {
         onDelete={vi.fn()}
       />,
     )
-    expect(dateInput()).toHaveValue('2026-11-14')
+    expect(dateInput()).toHaveTextContent(formatCompactDate('2026-11-14'))
     expect(timeInput()).toHaveValue('09:30')
-    fireEvent.blur(dateInput())
     fireEvent.blur(timeInput())
     // Positive control: an edit to the same field does save.
     expect(onSave).not.toHaveBeenCalled()
@@ -1699,7 +1595,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     expect(mark('author', 'true')).toBeInTheDocument()
   })
 
-  it("writes nothing when a date key's text is blurred untouched", async () => {
+  it("shows a date key's text as it is, and writes nothing when its editor is left", async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
     render(
@@ -1711,10 +1607,12 @@ describe("PropertyRowEditor values that don't fit", () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' })))
-    await user.tab()
-
-    // Positive control: 'parses NL date "tomorrow" on blur…' above saves the same text once typed.
+    const button = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
+    expect(button).toHaveTextContent('tomorrow')
+    await user.click(button)
+    await screen.findByRole('textbox')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
     expect(onSave).not.toHaveBeenCalled()
     expect(mark('due', 'tomorrow')).toBeInTheDocument()
   })

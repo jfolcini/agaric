@@ -113,7 +113,9 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
     await expect(page.getByText('call.ogg')).toBeVisible()
     const properties = await openPageProperties(page)
     await expect(properties.getByText('Meeting Date', { exact: true })).toBeVisible()
-    await expect(page.getByLabel('meeting_date value')).toHaveValue(day)
+    await expect(page.getByRole('button', { name: 'meeting_date value' })).toHaveText(
+      new Date(`${day}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    )
     await closePageProperties(page)
     await expect(page.getByRole('button', { name: 'Remove tag meeting' })).toBeVisible()
 

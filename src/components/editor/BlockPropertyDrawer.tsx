@@ -417,6 +417,7 @@ export function BlockPropertyDrawer({
                     ) : (
                       <ValueField
                         prop={prop}
+                        isDate={propType === 'date'}
                         unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
                         isDraft={draftKeys.has(prop.key)}
                         onSave={(v) => void handleSaveField(prop.key, v, propType)}
@@ -458,15 +459,17 @@ export function BlockPropertyDrawer({
 
 interface ValueFieldProps {
   prop: PropertyRow
+  isDate: boolean
   unfit: boolean
   isDraft: boolean
   onSave: (value: string) => void
   onRemove: (() => void) | undefined
 }
 
-/** A property's value as text; a ref shows its target's title, a list its items' text. */
+/** A property's value as text, or the date editor's; a ref shows its target's title, a list its items' text. */
 function ValueField({
   prop,
+  isDate,
   unfit,
   isDraft,
   onSave,
@@ -491,6 +494,7 @@ function ValueField({
       icon={Icon}
       label={Icon ? formatPropertyName(prop.key) : prop.key}
       value={value}
+      {...(isDate && { inputType: 'date' })}
       unfit={unfit}
       ariaLabel={t('property.valueLabel', { key: prop.key })}
       testId={`property-value-input-${prop.key}`}

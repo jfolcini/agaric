@@ -7,7 +7,7 @@
  * Part of.
  *
  * The returned object is intentionally grouped by sub-feature
- * (`textState`, `dateState`, `selectOptionsState`, `refPickerState`) so each
+ * (`textState`, `selectOptionsState`, `refPickerState`) so each
  * typed editor only depends on its relevant slice.
  */
 
@@ -19,7 +19,6 @@ import {
   parseSelectOptions,
   readCurrentValue,
 } from '@/components/properties/PropertyRowEditor/shared'
-import { useDateInput } from '@/hooks/useDateInput'
 import { type SelectOptionsEditorState, useSelectOptionsDraft } from '@/hooks/useSelectOptionsDraft'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
@@ -60,13 +59,6 @@ export interface TextLikeEditorState {
   handleBlur: () => void
 }
 
-export interface DateEditorState {
-  dateInput: string
-  datePreview: string | null
-  handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void
-  handleBlur: () => void
-}
-
 export interface SelectEditorState {
   localValue: string
   options: string[]
@@ -89,7 +81,6 @@ export interface UsePropertyRowEditorReturn {
   valueType: string
   currentValue: string
   textLike: TextLikeEditorState
-  date: DateEditorState
   select: SelectEditorState
   selectOptions: SelectOptionsEditorState
   refPicker: RefPickerEditorState
@@ -98,7 +89,7 @@ export interface UsePropertyRowEditorReturn {
 /**
  * Build the shared state bag for a single PropertyRowEditor.
  *
- * All sub-state (text/date/select-options/ref-picker) lives here so the
+ * All sub-state (text/select-options/ref-picker) lives here so the
  * orchestrator + typed editors can stay focused on rendering.
  */
 export function usePropertyRowEditor({
@@ -124,43 +115,15 @@ export function usePropertyRowEditor({
     setLocalValue(currentValue)
   }, [currentValue])
 
-  // Date input hook — always called, values used only for date type
-  const dateSave = useCallback(
-    (isoDate: string) => {
-      if (isoDate !== currentValue) onSave(isoDate)
-    },
-    [currentValue, onSave],
-  )
-  const {
-    dateInput,
-    datePreview,
-    handleChange: handleDateChange,
-    handleBlur: handleDateBlur,
-  } = useDateInput({
-    initialValue: currentValue,
-    onSave: valueType === 'date' ? dateSave : undefined,
-  })
-
   const handleBlur = useCallback(() => {
-    if (valueType === 'date') {
-      // Parsing an untouched value that doesn't fit would rewrite it, "next friday" into a date.
-      if (dateInput.trim() !== currentValue) handleDateBlur()
-      return
-    }
     if (forceSaveOnBlur || localValue !== currentValue) {
       onSave(localValue)
     }
-  }, [localValue, currentValue, onSave, valueType, handleDateBlur, dateInput, forceSaveOnBlur])
+  }, [localValue, currentValue, onSave, forceSaveOnBlur])
 
   const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (valueType === 'date') {
-        handleDateChange(e)
-      } else {
-        setLocalValue(e.target.value)
-      }
-    },
-    [valueType, handleDateChange],
+    (e: React.ChangeEvent<HTMLInputElement>) => setLocalValue(e.target.value),
+    [],
   )
 
   const handleSelectChange = useCallback(
@@ -343,12 +306,6 @@ export function usePropertyRowEditor({
     valueType,
     currentValue,
     textLike: { localValue, handleChange, handleBlur },
-    date: {
-      dateInput,
-      datePreview,
-      handleChange,
-      handleBlur,
-    },
     select: { localValue, options, handleSelectChange },
     selectOptions,
     refPicker: {

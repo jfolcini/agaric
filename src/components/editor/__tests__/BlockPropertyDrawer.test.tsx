@@ -48,6 +48,7 @@ const mockedReportIpcError = vi.mocked(reportIpcError)
 // (see src/__tests__/mocks/ui-select.tsx).
 
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import {
   type CommandReturns,
   deferred,
@@ -319,7 +320,7 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect(screen.getByText('Due')).toBeInTheDocument()
     })
-    const dateInput = screen.getByDisplayValue(formatCompactDate('2026-06-15'))
+    const dateInput = screen.getByText(formatCompactDate('2026-06-15'))
     expect(dateInput).toBeInTheDocument()
   })
 
@@ -349,7 +350,7 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect(screen.getByText('Scheduled')).toBeInTheDocument()
     })
-    const dateInput = screen.getByDisplayValue(formatCompactDate('2026-07-01'))
+    const dateInput = screen.getByText(formatCompactDate('2026-07-01'))
     expect(dateInput).toBeInTheDocument()
   })
 
@@ -457,7 +458,7 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect(screen.getByText('Due')).toBeInTheDocument()
     })
-    expect(screen.getByDisplayValue(formatCompactDate('2026-08-20'))).toBeInTheDocument()
+    expect(screen.getByText(formatCompactDate('2026-08-20'))).toBeInTheDocument()
   })
 
   it('property value inputs have accessible labels', async () => {
@@ -978,10 +979,8 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('Due')).toBeInTheDocument()
     })
 
-    const dateInput = screen.getByDisplayValue(formatCompactDate('2026-06-15'))
-    await user.clear(dateInput)
-    await user.type(dateInput, '2026-12-25')
-    await user.tab() // triggers onBlur → handleSaveBuiltinDate
+    const dateInput = screen.getByRole('button', { name: 'Due value' })
+    await typeDate(user, dateInput, '2026-12-25')
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to save property')
@@ -1241,7 +1240,7 @@ describe('BlockPropertyDrawer', () => {
       const { unmount } = renderWithProvider(
         <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />,
       )
-      expect(await dateInput()).toHaveValue('2026-11-14')
+      expect(await dateInput()).toHaveTextContent(formatCompactDate('2026-11-14'))
       expect(await timeInput()).toHaveValue('09:30')
       const sheet = document.querySelector('[data-slot="sheet-content"]') as HTMLElement
       expect(await axe(sheet)).toHaveNoViolations()
@@ -1265,8 +1264,7 @@ describe('BlockPropertyDrawer', () => {
       )
       renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-      fireEvent.change(await dateInput(), { target: { value: '2026-11-20' } })
-      fireEvent.blur(await dateInput())
+      await typeDate(userEvent.setup(), await dateInput(), '2026-11-20')
 
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalledWith(t('property.saveFailed'))
@@ -1772,25 +1770,14 @@ describe('PropertyField', () => {
 
   // The stored value may have changed under the open field; writing the shown one back would
   // overwrite it.
-  it.each([
-    { inputType: 'text', value: 'active' },
-    { inputType: 'date', value: '2026-06-15' },
-  ])('writes nothing when an untouched $inputType field is left', async ({ inputType, value }) => {
+  it('writes nothing when an untouched field is left', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
-    render(
-      <PropertyField
-        label="Name"
-        value={value}
-        inputType={inputType}
-        ariaLabel="Name value"
-        onSave={onSave}
-      />,
-    )
+    render(<PropertyField label="Name" value="active" ariaLabel="Name value" onSave={onSave} />)
 
     const input = screen.getByLabelText('Name value')
     await user.click(input)
-    expect(input).toHaveValue(value)
+    expect(input).toHaveValue('active')
     await user.tab()
     expect(onSave).not.toHaveBeenCalled()
 
@@ -1806,18 +1793,11 @@ describe('PropertyField', () => {
       from: string,
       to: string,
       before: (input: HTMLElement, user: ReturnType<typeof userEvent.setup>) => Promise<void>,
-      inputType = 'text',
     ) {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const field = (value: string) => (
-        <PropertyField
-          label="Name"
-          value={value}
-          inputType={inputType}
-          ariaLabel="Name value"
-          onSave={onSave}
-        />
+        <PropertyField label="Name" value={value} ariaLabel="Name value" onSave={onSave} />
       )
       const { rerender } = render(field(from))
       const input = screen.getByLabelText('Name value')
@@ -1826,17 +1806,11 @@ describe('PropertyField', () => {
       return { user, onSave, input }
     }
 
-    it.each([
-      { inputType: 'text', from: 'old', to: 'synced' },
-      { inputType: 'date', from: '2026-06-15', to: '2026-06-20' },
-    ])('an untouched $inputType field shows it and writes nothing', async (row) => {
-      const { user, onSave, input } = await mountThenChange(
-        row.from,
-        row.to,
-        async (el, u) => u.click(el),
-        row.inputType,
+    it('an untouched field shows it and writes nothing', async () => {
+      const { user, onSave, input } = await mountThenChange('old', 'synced', async (el, u) =>
+        u.click(el),
       )
-      expect(input).toHaveValue(row.to)
+      expect(input).toHaveValue('synced')
       await user.tab()
       await user.click(input)
       await user.tab()
@@ -1917,59 +1891,6 @@ describe('PropertyField', () => {
     )
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  it('renders a text input for NL date support when inputType is "date"', () => {
-    render(
-      <PropertyField
-        label="Due"
-        value="2026-06-15"
-        inputType="date"
-        ariaLabel="Due value"
-        onSave={vi.fn()}
-      />,
-    )
-
-    const input = screen.getByLabelText('Due value')
-    expect(input).toHaveAttribute('type', 'text')
-    // At rest the date reads as the chips do; focus shows the ISO date to edit.
-    expect(input).toHaveValue(formatCompactDate('2026-06-15'))
-    fireEvent.focus(input)
-    expect(input).toHaveValue('2026-06-15')
-  })
-
-  it('shows "Parsing…" indicator while NL date is being debounced', async () => {
-    const user = userEvent.setup()
-    render(
-      <PropertyField
-        label="Due"
-        value=""
-        inputType="date"
-        ariaLabel="Due value"
-        onSave={vi.fn()}
-      />,
-    )
-
-    // Hidden by default — no parse in flight on initial render.
-    expect(screen.queryByText('Parsing…')).not.toBeInTheDocument()
-
-    // Typing a non-ISO value triggers the 300ms NL parse debounce; the
-    // hook flips isParsing=true while the timer is pending.
-    const input = screen.getByLabelText('Due value')
-    await user.click(input)
-    await user.type(input, 'tomorrow')
-
-    // Indicator visible during the debounce window.
-    expect(screen.getByText('Parsing…')).toBeInTheDocument()
-
-    // After the debounce fires, isParsing flips back to false and the
-    // indicator is removed.
-    await waitFor(
-      () => {
-        expect(screen.queryByText('Parsing…')).not.toBeInTheDocument()
-      },
-      { timeout: 2000 },
-    )
   })
 
   it('renders a text input by default', () => {

@@ -7,12 +7,12 @@
  * added or removed item one write of the whole list.
  *
  * Opening moves nothing in the table: a field lies over the cell, which keeps
- * its value underneath for its size, and an editor larger than a cell (a list,
- * a date with a time) is a popover.
+ * its value underneath for its size, and an editor larger than a cell (a date,
+ * with or without a time, a list) is a popover.
  */
 
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EditorSlot, listDefinition } from '@/components/properties/PropertyRowEditor'
@@ -27,6 +27,11 @@ import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isUnfit, valueForm } from '@/lib/property-fit'
 import { cn } from '@/lib/utils'
 
+// Lazy: react-day-picker loads when a date cell first opens, not with every query table.
+const DateEditor = lazy(() =>
+  import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
+)
+
 /**
  * A value keeps its column wide enough for it, so a date stays on one line
  * beside a long text, up to the width at which a long value wraps instead.
@@ -37,8 +42,7 @@ export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
  * An editor laid over its cell (`relative` on the `td`): the control takes the
  * cell's box and the value's place in it, and its ring stays inside, where the
  * table's scroll box cannot clip it. A number's arrows would cover the digits of
- * a narrow column. A date's preview goes above, over the row before it or the
- * headings.
+ * a narrow column.
  */
 const IN_CELL_CLASS = cn(
   'absolute inset-0 flex items-center bg-background',
@@ -48,7 +52,6 @@ const IN_CELL_CLASS = cn(
   '[&>button]:overflow-hidden [&>button>svg]:hidden',
   '[&>input::-webkit-inner-spin-button]:appearance-none',
   '[&>div]:px-3',
-  '[&>p]:absolute [&>p]:bottom-full [&>p]:left-0 [&>p]:z-10 [&>p]:rounded-sm [&>p]:border [&>p]:bg-popover [&>p]:px-2 [&>p]:py-0.5 [&>p]:whitespace-nowrap',
 )
 
 export interface QueryTableCellProps {
@@ -121,6 +124,7 @@ function CellEditor({
   const { valueType } = bag
   const { open: pickerOpen, handleOpen: openPicker } = bag.refPicker
   const multiple = listDef !== null
+  const isDate = !multiple && valueType === 'date'
 
   // A ref's picker loads its pages and opens; a select opens by itself; the
   // other controls take the focus the cell's button had, a list's its add
@@ -156,9 +160,17 @@ function CellEditor({
         // key press would then press that button and open the cell again.
         if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) e.preventDefault()
         if (e.key === 'Escape') e.stopPropagation()
-        // Escape closes the editor; Enter, which a date with a time has written
-        // by now, closes that one, while a list stays open for its next item.
-        else if (e.key !== 'Enter' || inCell || multiple) return
+        // Escape closes the editor; Enter in the time of a date with a time, which
+        // has written it by now, closes that one. A list stays open for its next
+        // item, a date for text that reads as none, and a button takes its press.
+        else if (
+          e.key !== 'Enter' ||
+          inCell ||
+          multiple ||
+          isDate ||
+          e.target instanceof HTMLButtonElement
+        )
+          return
         // From a list's page picker or options, Escape closes those alone.
         if (!inCell && !(e.target instanceof Node && e.currentTarget.contains(e.target))) return
         settled.current = true
@@ -189,6 +201,22 @@ function CellEditor({
           hasCreateNewPage={false}
           onWritten={(refs) => recordBlockWrite(block, refs, done)}
         />
+      ) : isDate ? (
+        <DateEditor
+          value={current}
+          onPick={(day) => {
+            commit(day)
+            onClose(true)
+          }}
+          onClear={
+            current === ''
+              ? undefined
+              : () => {
+                  commit('')
+                  onClose(true)
+                }
+          }
+        />
       ) : (
         <EditorSlot
           bag={bag}
@@ -218,7 +246,8 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
   const listDef = listDefinition(prop, def)
-  const inCell = listDef === null && def?.value_type !== 'datetime'
+  const isDate = listDef === null && def?.value_type === 'date'
+  const inCell = listDef === null && !isDate && def?.value_type !== 'datetime'
 
   useEffect(() => {
     if (open || !refocus.current) return
@@ -278,9 +307,12 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
   return (
     <Popover open={open} onOpenChange={setOpen} sheetTitle={label}>
       <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent align="start" aria-label={label}>
-        {editor}
-      </PopoverContent>
+      {/* Outside the content so the popover's shell and the editor appear together. */}
+      <Suspense fallback={null}>
+        <PopoverContent align="start" className={isDate ? 'w-auto' : undefined} aria-label={label}>
+          {editor}
+        </PopoverContent>
+      </Suspense>
     </Popover>
   )
 }

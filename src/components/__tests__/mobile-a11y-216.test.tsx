@@ -90,18 +90,24 @@ describe('#216 A — keyboard-aware due-date chip (BlockListItem)', () => {
     )
   }
 
-  it('renders the editor in a Popover off a phone', () => {
+  it('renders the editor in a Popover off a phone', async () => {
     renderChip()
     fireEvent.click(screen.getByLabelText(DUE_CHIP))
-    expect(screen.getByTestId('due-date-popover')).toHaveAttribute('data-slot', 'popover-content')
+    expect(await screen.findByTestId('due-date-popover')).toHaveAttribute(
+      'data-slot',
+      'popover-content',
+    )
     expect(screen.getByTestId('date-chip-editor-stub')).toBeInTheDocument()
   })
 
-  it('renders the editor in a bottom Sheet on a phone', () => {
+  it('renders the editor in a bottom Sheet on a phone', async () => {
     mockUsePhoneLayout.mockReturnValue(true)
     renderChip()
     fireEvent.click(screen.getByLabelText(DUE_CHIP))
-    expect(screen.getByTestId('due-date-popover')).toHaveAttribute('data-slot', 'sheet-content')
+    expect(await screen.findByTestId('due-date-popover')).toHaveAttribute(
+      'data-slot',
+      'sheet-content',
+    )
     expect(screen.getByTestId('date-chip-editor-stub')).toBeInTheDocument()
   })
 })

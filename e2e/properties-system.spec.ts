@@ -822,10 +822,9 @@ test.describe('Property definitions made and edited in Settings @settings @edito
       await activePopover(page).getByRole('button', { name, exact: true }).click()
     }
     await add('Launch date')
-    const date = page.getByRole('textbox', { name: 'launch value', exact: true })
-    await expect(date).toHaveAttribute('placeholder', 'today, +3d, Apr 15, 2025-04-15')
-    await date.fill('2026-11-14')
-    await date.press('Enter')
+    await page.getByRole('button', { name: 'launch value', exact: true }).click()
+    await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill('2026-11-14')
+    await page.keyboard.press('Enter')
     await expect
       .poll(async () => (await heldValue(page, QUICK_NOTES, 'launch'))?.value_date)
       .toBe('2026-11-14')

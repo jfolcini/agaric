@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import {
   type CommandReturns,
   mockInvokeCommands,
@@ -29,7 +30,7 @@ import {
   getBlockPropertyInvalidationKey,
   recordBlockPropertyChange,
 } from '@/lib/block-property-events'
-import { getTodayString } from '@/lib/date-utils'
+import { formatCompactDate, getTodayString } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -60,6 +61,7 @@ vi.mock('lucide-react', () => ({
   CheckCircle2: () => <svg data-testid="check-circle2-icon" />,
   ChevronDown: () => <svg data-testid="chevron-down" />,
   ChevronRight: () => <svg data-testid="chevron-right" />,
+  ChevronLeft: () => <svg />,
   Clock: () => <svg data-testid="clock-icon" />,
   FileSearch: () => <svg data-testid="file-search-icon" />,
   Loader2: ({ className }: { className?: string }) => (
@@ -357,18 +359,14 @@ describe('PagePropertyTable property display', () => {
     })
   })
 
-  it('date property renders as date input', async () => {
+  it('date property shows its day', async () => {
     setupMock([makeProp('due', { value_date: '2026-06-15' })], [makeDef('due', 'date')])
 
     render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
 
-    await waitFor(() => {
-      const input = screen.getByLabelText(
-        t('pageProperty.valueLabel', { key: 'due' }),
-      ) as HTMLInputElement
-      expect(input.type).toBe('text')
-      expect(input.value).toBe('2026-06-15')
-    })
+    expect(
+      await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'due' }) }),
+    ).toHaveTextContent(formatCompactDate('2026-06-15'))
   })
 
   it('select property renders as dropdown with options', async () => {
@@ -2519,11 +2517,11 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
     await user.click(await screen.findByText('When'))
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
 
-    await user.type(addItem(), '2026-03-01{Enter}')
+    await typeDate(user, addItem(), '2026-03-01')
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.get('when')?.['value_list']).toEqual(['2026-03-01'])
     })
-    await user.type(addItem(), '2026-04-01{Enter}')
+    await typeDate(user, addItem(), '2026-04-01')
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.get('when')?.['value_list']).toEqual([
         '2026-03-01',

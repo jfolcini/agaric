@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable, type TableColumn } from '@/components/query/QueryResultTable'
@@ -167,11 +168,21 @@ describe('a query table cell against the mock backend', () => {
         name: t('queryResult.cell.set', { column: due }),
       }),
     )
-    expect(screen.getByRole('textbox').closest('td')).toHaveTextContent('—')
+    expect(await screen.findByRole('textbox')).toHaveFocus()
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
+    await user.keyboard('someday{Enter}')
+    expect(screen.getByText(t('property.dateParseError'))).toBeInTheDocument()
+    await user.clear(screen.getByRole('textbox'))
     await user.keyboard('2026-12-01{Enter}')
 
-    expect(await editCell(due, '2026-12-01')).toBeInTheDocument()
+    const cell = await editCell(due, '2026-12-01')
+    expect(cell).toHaveFocus()
     expect(writes()).toEqual(['set_property'])
+
+    await user.click(cell)
+    await user.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
+    await waitFor(() => expect(writes()).toEqual(['set_property', 'delete_property']))
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('writes the page a ref cell picks, and shows its title', async () => {
@@ -342,26 +353,30 @@ describe('a query table cell against the mock backend', () => {
       render(<QueryResult expression={`${QUERY} columns:lent`} />)
       await user.click(await editCell('Lent', before))
       const popover = screen.getByRole('dialog', { name: 'Lent' })
-      const date = within(popover).getByRole('textbox')
+      const date = within(popover).getByRole('button')
       expect(date).toHaveFocus()
-      await user.clear(date)
-      await user.keyboard('2099-01-20')
-      return popover
+      return { popover, date }
     }
 
     it('is written by a press outside', async () => {
       const user = userEvent.setup()
-      await openLent(user)
+      const { popover } = await openLent(user)
+      fireEvent.change(within(popover).getByLabelText(/time/i), { target: { value: '23:45' } })
+      await user.click(within(popover).getByLabelText(/time/i))
       await user.click(screen.getByRole('columnheader', { name: /Lent/ }))
 
-      expect(await editCell('Lent', before.replace('01-15', '01-20'))).toBeInTheDocument()
+      expect(await editCell('Lent', before.replace(/\d\d:\d\d/, '23:45'))).toBeInTheDocument()
       expect(writes()).toEqual(['set_property'])
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(popover).not.toBeInTheDocument()
     })
 
     it('stays open from the date to the time, and Enter writes and closes it', async () => {
       const user = userEvent.setup()
-      const popover = await openLent(user)
+      const { popover, date } = await openLent(user)
+      // From the keyboard: Enter on the date's button opens its editor, not the cell again.
+      await user.keyboard('{Enter}')
+      await user.type(await screen.findByRole('textbox'), '2099-01-20{Enter}')
+      await waitFor(() => expect(date).toHaveFocus())
       await user.tab()
       const day = before.replace('01-15', '01-20')
       expect(await editCell('Lent', day)).toBeInTheDocument()
@@ -378,7 +393,9 @@ describe('a query table cell against the mock backend', () => {
 
     it('closes on Enter when the date was written on the way and the time is right', async () => {
       const user = userEvent.setup()
-      const popover = await openLent(user)
+      const { popover, date } = await openLent(user)
+      await typeDate(user, date, '2099-01-20')
+      await waitFor(() => expect(date).toHaveFocus())
       await user.tab()
       const day = before.replace('01-15', '01-20')
       expect(await editCell('Lent', day)).toBeInTheDocument()
@@ -391,7 +408,7 @@ describe('a query table cell against the mock backend', () => {
 
     it('keeps its value on Escape', async () => {
       const user = userEvent.setup()
-      const popover = await openLent(user)
+      const { popover } = await openLent(user)
       await user.keyboard('{Escape}')
 
       await waitFor(() => expect(popover).not.toBeInTheDocument())
