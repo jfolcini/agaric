@@ -1,0 +1,227 @@
+/**
+ * WeekColumns — the week in seven columns, one a day: the first words of the
+ * day's notes and its open tasks, own and from other pages; at the side what is
+ * overdue from before the week and what has no date, to drag onto a day.
+ * Nothing here edits text: opening the day does.
+ */
+
+import { format } from 'date-fns'
+import { Plus } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { PlacedTask } from '@/components/agenda/task-buckets'
+import { DayTaskList } from '@/components/journal/DayTaskList'
+import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
+import { IconButton } from '@/components/ui/icon-button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { SectionHeading } from '@/components/ui/section-heading'
+import { useFirstBlocks } from '@/hooks/useFirstBlocks'
+import type { NavigateToPageFn } from '@/lib/block-events'
+import { getDateLocale } from '@/lib/date-locale'
+import type { DayEntry } from '@/lib/date-utils'
+import { firstLineText } from '@/lib/first-line-text'
+import { hasFindText } from '@/lib/in-page-find/block-text'
+import { cn } from '@/lib/utils'
+import { useJournalStore } from '@/stores/journal'
+import { useResolveStore } from '@/stores/resolve'
+
+interface TaskListsProps {
+  titles: Map<string, string>
+  onNavigateToPage?: NavigateToPageFn | undefined
+}
+
+interface WeekColumnsProps extends TaskListsProps {
+  entries: DayEntry[]
+  today: string
+  byDay: Map<string, PlacedTask[]>
+  overdue: PlacedTask[]
+  noDate: PlacedTask[]
+  /** The tasks are read: none here means none exist. */
+  tasksRead: boolean
+  /** Adds an empty block to the day, creating its page if needed; false when it added none. */
+  onAddBlock: (dateStr: string) => Promise<boolean>
+}
+
+function DayColumn({
+  entry: { date, dateStr, displayDate, pageId },
+  today,
+  words,
+  tasks,
+  onAddBlock,
+  ...lists
+}: TaskListsProps & {
+  entry: DayEntry
+  today: string
+  words: string
+  tasks: PlacedTask[]
+  onAddBlock: (dateStr: string) => Promise<boolean>
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const navigateToDate = useJournalStore((s) => s.navigateToDate)
+  const openDay = () => navigateToDate(date, 'daily')
+  const isToday = dateStr === today
+  return (
+    <RescheduleDropZone
+      dateStr={dateStr}
+      className={cn('flex min-w-0 rounded-none ring-inset', isToday && 'bg-accent/30')}
+    >
+      <section
+        id={`journal-${dateStr}`}
+        aria-label={displayDate}
+        className="flex min-w-0 flex-1 flex-col gap-2 px-3 py-2"
+      >
+        <h2 className="-mx-1">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
+            aria-label={t('journal.goToDailyView', { date: displayDate })}
+            aria-current={isToday ? 'date' : undefined}
+            onClick={openDay}
+          >
+            <span className="text-muted-foreground">
+              {format(date, 'EEE', { locale: getDateLocale() })}
+            </span>
+            <span
+              className={cn(
+                'inline-flex size-7 shrink-0 items-center justify-center rounded-full font-medium',
+                isToday &&
+                  // The border is what forced colours draw of the disc.
+                  'border border-transparent bg-foreground font-semibold text-background',
+              )}
+            >
+              {date.getDate()}
+            </span>
+          </button>
+        </h2>
+        {words && (
+          <button
+            type="button"
+            // The day's heading above is the tab stop that opens it.
+            tabIndex={-1}
+            className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-block-sm text-muted-foreground wrap-anywhere hover:text-foreground coarse:min-h-(--touch-target) focus-ring-visible"
+            onClick={openDay}
+          >
+            {words}
+          </button>
+        )}
+        {tasks.length > 0 && (
+          <DayTaskList
+            tasks={tasks}
+            label={t('journal.dayTasks', { date: displayDate })}
+            // On a day gone by the chip says that the task is late.
+            headingDate={dateStr >= today ? dateStr : undefined}
+            headingPageId={pageId}
+            {...lists}
+          />
+        )}
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          className="mt-auto -ml-2 text-muted-foreground"
+          ariaLabel={t('agenda.day.addBlock')}
+          tooltip={t('agenda.day.addBlock')}
+          onClick={() =>
+            void onAddBlock(dateStr).then((added) => {
+              if (added) openDay()
+            })
+          }
+        >
+          <Plus />
+        </IconButton>
+      </section>
+    </RescheduleDropZone>
+  )
+}
+
+function SideList({
+  heading,
+  className,
+  tasks,
+  ...lists
+}: TaskListsProps & {
+  heading: string
+  className?: string
+  tasks: PlacedTask[]
+}): React.ReactElement | null {
+  if (tasks.length === 0) return null
+  return (
+    <section aria-label={heading}>
+      <SectionHeading
+        level={2}
+        size="sub"
+        count={tasks.length}
+        className={cn('mb-1 text-muted-foreground', className)}
+      >
+        {heading}
+      </SectionHeading>
+      <DayTaskList tasks={tasks} label={heading} {...lists} />
+    </section>
+  )
+}
+
+export function WeekColumns({
+  entries,
+  today,
+  byDay,
+  overdue,
+  noDate,
+  tasksRead,
+  onAddBlock,
+  ...lists
+}: WeekColumnsProps): React.ReactElement {
+  const { t } = useTranslation()
+  const firstBlocks = useFirstBlocks(entries.flatMap((e) => e.pageId ?? []))
+  const resolveTitle = useResolveStore((s) => s.resolveTitle)
+  // `resolveTitle` reads a cache that changes under it.
+  useResolveStore((s) => s.version)
+  return (
+    <div data-week-columns="" className="flex flex-1 gap-6">
+      <div
+        // A narrower indent than the notes' leaves a title more of its column.
+        className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-hidden rounded-lg border border-border"
+      >
+        {entries.map((entry) => {
+          const tasks = byDay.get(entry.dateStr) ?? []
+          const first = entry.pageId ? firstBlocks[entry.pageId] : undefined
+          const listed = tasks.some(({ task }) => task.id === first?.id)
+          const words =
+            first?.content && !listed && hasFindText(first.content)
+              ? firstLineText(first.content, { title: resolveTitle, tagName: resolveTitle })
+              : ''
+          return (
+            <DayColumn
+              key={entry.dateStr}
+              entry={entry}
+              today={today}
+              words={words}
+              tasks={tasks}
+              onAddBlock={onAddBlock}
+              {...lists}
+            />
+          )
+        })}
+      </div>
+      {/* Not on the scroll area itself: it sets its own `position`. */}
+      <div data-testid="week-side" className="sticky top-0 w-60 shrink-0 self-start">
+        <ScrollArea
+          // The rows' tint and focus ring reach 12 px past their text (`DayTaskList`).
+          className="-mx-3 max-h-[calc(var(--pane-height)-2*var(--pane-gutter))]"
+          viewportClassName="px-3 [&>div]:space-y-6"
+        >
+          <SideList
+            heading={t('duePanel.tabOverdue')}
+            className="text-alert-error-foreground"
+            tasks={overdue}
+            {...lists}
+          />
+          <SideList heading={t('duePanel.tabNoDate')} tasks={noDate} {...lists} />
+          {/* The side stays in a week with neither, so the columns keep their width. */}
+          {tasksRead && overdue.length + noDate.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t('duePanel.emptyTab')}</p>
+          )}
+        </ScrollArea>
+      </div>
+    </div>
+  )
+}

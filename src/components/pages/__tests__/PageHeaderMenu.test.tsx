@@ -90,14 +90,6 @@ beforeEach(() => {
 })
 
 describe('PageHeaderMenu rendering', () => {
-  it('Delete page is not red: the Trash keeps the page', () => {
-    renderMenu({ kebabOpen: true })
-
-    expect(screen.getByRole('menuitem', { name: /Delete page/ })).not.toHaveClass(
-      'text-destructive',
-    )
-  })
-
   it('shows only the page-actions trigger at rest', () => {
     renderMenu()
 
@@ -596,6 +588,35 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
       },
       { timeout: 5000 },
     )
+  })
+})
+
+describe('PageHeaderMenu delete button danger zone', () => {
+  it('wraps the delete button in a destructive-tinted container', () => {
+    renderMenu({ kebabOpen: true })
+
+    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    expect(deleteButton).toBeTruthy()
+
+    const wrapper = deleteButton?.parentElement
+    expect(wrapper?.className).toContain('bg-destructive/5')
+  })
+
+  it('uses destructive hover background (not bg-accent)', () => {
+    renderMenu({ kebabOpen: true })
+
+    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    expect(deleteButton?.className).toContain('hover:bg-destructive/10')
+    expect(deleteButton?.className).not.toContain('hover:bg-accent')
+  })
+
+  // A half-alpha ring falls under the 3:1 non-text minimum.
+  it('keeps the opaque focus ring, with no half-alpha ring colour over it', () => {
+    renderMenu({ kebabOpen: true })
+
+    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    expect(deleteButton).toHaveClass('focus-ring-visible')
+    expect(deleteButton?.className).not.toMatch(/ring-[a-z-]+\/\d+/)
   })
 })
 

@@ -170,6 +170,13 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Supprimer l’étiquette',
   'tagList.empty':
     'Aucune étiquette pour l’instant. Créez-en une ci-dessus pour organiser vos blocs.',
+  'taggedItems.title': 'Titre',
+  'taggedItems.alsoTagged': 'Aussi étiquetés {{n}}',
+  'taggedItems.new': 'Nouvelle',
+  'taggedItems.newPage': 'Nouvelle page avec #{{name}}',
+  'taggedItems.pageTagged': '{{title}} existait déjà et a maintenant #{{name}}',
+  'taggedItems.pageHadTag': '{{title}} a déjà #{{name}}',
+  'taggedItems.tagFailed': '{{title}} n’a pas reçu #{{name}}. La page existe sans l’étiquette.',
   'taggedItems.pages': 'Pages',
   'taggedItems.blocks': 'Blocs',
   'taggedItems.blocksIn': 'Blocs dans {{title}}',

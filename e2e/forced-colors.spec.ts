@@ -201,3 +201,22 @@ test('a priority badge takes no outline @editor', async ({ page }) => {
   await expect(badge).toBeVisible()
   expect((await seen(badge)).outline).toBe('-')
 })
+
+test('the week and the month mark today’s number @journal', async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 900 })
+  const number = (day: Locator) => day.getByText(/^\d+$/).first()
+
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  const heads = page.locator('[data-week-columns] h2')
+  const current = page.locator('[aria-current="date"]')
+  await expectApart(
+    number(heads.filter({ has: current })),
+    number(heads.filter({ hasNot: current }).first()),
+  )
+
+  await page.getByRole('tab', { name: 'Monthly view' }).click()
+  const today = new Date().toLocaleDateString('en-CA')
+  const other = `${today.slice(0, 8)}${today.endsWith('15') ? '16' : '15'}`
+  const cell = (iso: string) => page.locator(`[data-date="${iso}"]`)
+  await expectApart(number(cell(today)), number(cell(other)))
+})

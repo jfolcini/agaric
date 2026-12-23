@@ -585,7 +585,7 @@ export function TrashView(): React.ReactElement {
                 {t('trash.restoreAllHeaderButton')}
               </PopoverMenuItem>
               <PopoverMenuItem
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive"
+                tone="destructive"
                 onClick={() => {
                   setMoreMenuOpen(false)
                   setConfirmEmptyTrash(true)

@@ -11,7 +11,7 @@
  * `useSavedPagesViews`, passed in as props.
  */
 
-import { Bookmark, Check, Save, Trash2 } from 'lucide-react'
+import { Bookmark, Save, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,7 @@ import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
@@ -102,7 +103,7 @@ export function SavedViewsDropdown({
               return (
                 <li key={view.id} className="flex items-center gap-0.5">
                   <PopoverMenuItem
-                    active={isActive}
+                    checked={isActive}
                     aria-current={isActive ? 'true' : undefined}
                     className="flex-1 min-w-0"
                     onClick={() => {
@@ -111,11 +112,6 @@ export function SavedViewsDropdown({
                     }}
                     aria-label={t('pageBrowser.savedViews.apply', { name: view.name })}
                   >
-                    {isActive ? (
-                      <Check aria-hidden="true" />
-                    ) : (
-                      <span className="size-4 shrink-0 coarse:size-5" aria-hidden="true" />
-                    )}
                     <span className="truncate">{view.name}</span>
                   </PopoverMenuItem>
                   <Button
@@ -136,7 +132,7 @@ export function SavedViewsDropdown({
       )}
       {canSaveCurrentView && (
         <>
-          <hr className="my-1 h-px bg-border border-none" />
+          <Separator className="my-1" />
           <PopoverMenuItem
             onClick={() => {
               setOpen(false)
@@ -151,7 +147,7 @@ export function SavedViewsDropdown({
       )}
       {children != null && (
         <>
-          <hr className="my-1 h-px bg-border border-none" />
+          <Separator className="my-1" />
           {children(() => setOpen(false))}
         </>
       )}

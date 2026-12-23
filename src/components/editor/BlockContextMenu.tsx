@@ -52,6 +52,7 @@ import { useReadAloudRow } from '@/components/editor/block-context-menu/read-alo
 import type { BlockContextMenuProps, MenuItem } from '@/components/editor/block-context-menu/types'
 import { CALLOUT_CONFIG, CALLOUT_TYPES } from '@/components/RichContentRenderer/context'
 import { MenuSheet } from '@/components/ui/menu-sheet'
+import { Separator } from '@/components/ui/separator'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -172,6 +173,7 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
           : t('contextMenu.delete'),
       icon: <Trash2 />,
       action: deleteAction,
+      tone: 'destructive',
       // Surface the delete binding. It's positional
       // (`deleteBlock`: Backspace on an empty block), so the hint carries the
       // "(when empty)" condition rather than implying Backspace always deletes.
@@ -1243,7 +1245,7 @@ export function BlockContextMenu({
         return (
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- menu-item group inside a custom menu; <fieldset>/<optgroup> etc. would inject form/list semantics that conflict with the menu role
           <div key={group[0]?.label ?? `group-${groupIdx}`} role="group">
-            {groupIdx > 0 && <hr className="my-1 h-px border-0 bg-border" />}
+            {groupIdx > 0 && <Separator className="my-1" />}
             {flatItems.map(renderItem)}
             {indentedItems.length > 0 && (
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- nested menu-item subgroup; see above

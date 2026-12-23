@@ -33,9 +33,8 @@ import { useTranslation } from 'react-i18next'
 
 import { shortcutHint } from '@/components/editor/block-context-menu/hints'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
-import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import {
   moveTableColumnTo,
@@ -45,7 +44,6 @@ import {
   tableCaret,
 } from '@/editor/table-edit'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { cn } from '@/lib/utils'
 
 /** Which operations a menu shows: a handle's row or column, or all of them. */
 export type TableOpsScope = 'row' | 'column' | 'table'
@@ -199,28 +197,22 @@ export function TableOpsSelector({
         return (
           <div key={op.id} className="contents">
             {i === firstDestructiveIndex && <Separator className="my-1" />}
-            <Button
-              variant="ghost"
-              size="sm"
+            <PopoverMenuItem
               role="menuitem"
               disabled={!enabled}
-              className={cn(
-                toolbarMenuRowClass,
-                'gap-2',
-                op.destructive && 'text-destructive hover:text-destructive',
-              )}
+              tone={op.destructive ? 'destructive' : 'default'}
               data-testid={`table-op-${op.id}`}
               {...toolbarPressHandlers(() => {
                 if (at !== null) op.run(editor, at)
                 onClose()
               })}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon />
               {t(op.labelKey)}
               {op.shortcutId !== undefined && keyboardHints && (
                 <Kbd keys={shortcutHint(op.shortcutId)} tone="muted" className="ml-auto" />
               )}
-            </Button>
+            </PopoverMenuItem>
           </div>
         )
       })}

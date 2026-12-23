@@ -144,6 +144,7 @@ function DayActionsMenu({
           {onDeleteRequest && (
             <PopoverMenuItem
               role="menuitem"
+              tone="destructive"
               onClick={() => {
                 setOpen(false)
                 onDeleteRequest()
@@ -309,7 +310,7 @@ export function DayPageEditor({
                   <button
                     type="button"
                     role="menuitem"
-                    className={menuRowVariants()}
+                    className={cn(menuRowVariants({ tone: 'destructive' }))}
                     onClick={() => closeMenuThen(onDeleteRequest)}
                   >
                     <Trash2 aria-hidden="true" />

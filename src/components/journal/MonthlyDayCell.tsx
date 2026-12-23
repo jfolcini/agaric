@@ -220,7 +220,9 @@ export function MonthlyDayCell({
             // The whole cell is the tap target, so the marker needs no 44 px size of
             // its own; at 44 px it overflowed a phone-width cell.
             'inline-flex items-center justify-center text-sm font-medium size-7 shrink-0 rounded-full',
-            isToday && 'bg-foreground text-background font-semibold',
+            isToday &&
+              // The border is what forced colours draw of the disc.
+              'border border-transparent bg-foreground text-background font-semibold',
           )}
         >
           {dayNumber}

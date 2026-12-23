@@ -43,7 +43,7 @@ export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
 const IN_CELL_CLASS = cn(
   'absolute inset-0 flex items-center bg-background',
   '[&>:is(input,button)]:h-full [&>:is(input,button)]:rounded-none [&>:is(input,button)]:px-[11px]',
-  '[&>:is(input,button)]:text-xs [&>:is(input,button)]:shadow-none',
+  '[&>:is(input,button)]:text-[length:inherit] [&>:is(input,button)]:shadow-none',
   '[&>:is(input,button)]:focus-visible:-outline-offset-3',
   '[&>button]:overflow-hidden [&>button>svg]:hidden',
   '[&>input::-webkit-inner-spin-button]:appearance-none',
@@ -60,6 +60,8 @@ export interface QueryTableCellProps {
   def: PropertyDefinition | undefined
   /** The value as the table shows it; empty when the block holds none. */
   display: string
+  /** Told when the cell's editor opens and when it is gone. Stable. */
+  onEditing?: ((editing: boolean) => void) | undefined
 }
 
 function CellEditor({
@@ -70,7 +72,7 @@ function CellEditor({
   listDef,
   inCell,
   onClose,
-}: Omit<QueryTableCellProps, 'display'> & {
+}: Omit<QueryTableCellProps, 'display' | 'onEditing'> & {
   /** The definition its list editor works under, or `null` for one value. */
   listDef: PropertyDefinition | null
   /** Laid over the cell, not in a popover, which closes itself. */
@@ -203,7 +205,7 @@ function CellEditor({
 }
 
 export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
-  const { label, prop, def } = props
+  const { label, prop, def, onEditing } = props
   const { t } = useTranslation()
   const refItems =
     def?.value_type === 'ref'
@@ -223,6 +225,12 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
     refocus.current = false
     buttonRef.current?.focus()
   }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    onEditing?.(true)
+    return () => onEditing?.(false)
+  }, [open, onEditing])
 
   const editor = (
     <CellEditor

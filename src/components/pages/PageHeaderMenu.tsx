@@ -42,6 +42,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { EditMode } from '@/lib/preferences'
+import { cn } from '@/lib/utils'
 
 /** A space shown in the "Move to space" sub-menu. */
 export interface MoveTargetSpace {
@@ -734,10 +735,20 @@ export function PageHeaderMenu({
       </button>
       {exportOpen && exportRows}
       {separator}
-      <button type="button" className={row} onClick={onDeleteRequest} {...menuItemProps('delete')}>
-        <Trash2 />
-        {t('pageHeader.deletePage')}
-      </button>
+      <div className="rounded-md bg-destructive/5 p-0.5">
+        <button
+          type="button"
+          className={cn(
+            row,
+            'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive',
+          )}
+          onClick={onDeleteRequest}
+          {...menuItemProps('delete')}
+        >
+          <Trash2 />
+          {t('pageHeader.deletePage')}
+        </button>
+      </div>
     </>
   )
 

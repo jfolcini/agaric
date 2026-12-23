@@ -681,7 +681,7 @@ describe('SuggestionList', () => {
     const { container } = render(<SuggestionList items={items} command={command} />)
 
     // A rule between groups (2 for 3 groups), drawn only: a separator is no child of a listbox.
-    expect(container.querySelectorAll('hr')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-slot="separator"]')).toHaveLength(2)
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
   })
 

@@ -37,17 +37,17 @@ export function Menu(): ReactElement {
           <PopoverMenuItem data-force="focus focus-visible">
             <Copy /> Focused
           </PopoverMenuItem>
-          <PopoverMenuItem active>
-            <Copy /> Current
-          </PopoverMenuItem>
           <PopoverMenuItem>
             <Copy /> Turn into <MenuRowChevron expanded={false} />
+          </PopoverMenuItem>
+          <PopoverMenuItem checked>
+            <Copy /> Checked
           </PopoverMenuItem>
           <PopoverMenuItem disabled>
             <Copy /> Not now
           </PopoverMenuItem>
           <Separator className="my-1" />
-          <PopoverMenuItem className="text-destructive">
+          <PopoverMenuItem tone="destructive">
             <Trash2 /> Delete
           </PopoverMenuItem>
         </MenuPopoverContent>

@@ -506,14 +506,16 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
-  it('#217 A1 — Delete is the last item, never the first, and not red: the Trash keeps the block', () => {
+  it('#217 A1 — destructive Delete is the last item, never the first', () => {
     renderMenu()
     const items = screen.getAllByRole('menuitem')
     expect(items.length).toBeGreaterThan(1)
     // Delete sits at the bottom so it can't be mis-clicked / Enter-activated
     // on open; the first item is a non-destructive action.
     expect(items.at(-1)).toHaveTextContent(t('contextMenu.delete'))
-    expect(items.at(-1)).not.toHaveClass('text-destructive')
+    // Only the red hover: beside the plain one, the order of the CSS would decide.
+    expect(items.at(-1)).toHaveClass('hover:bg-destructive/10')
+    expect(items.at(-1)).not.toHaveClass('hover:bg-accent')
     expect(items[0]).not.toHaveTextContent(t('contextMenu.delete'))
   })
 
@@ -674,7 +676,7 @@ describe('BlockContextMenu', () => {
   it('renders separators between groups', () => {
     renderMenu()
 
-    const separators = screen.getAllByRole('separator')
+    const separators = document.querySelectorAll('[data-slot="separator"]')
     // The link group is now always present ("Copy block reference"),
     // so the default menu has 5 groups (link · tasks · move/arrange · view ·
     // delete) → 4 separators.
@@ -913,7 +915,7 @@ describe('BlockContextMenu', () => {
   it('renders 5 separators when History group is present', () => {
     renderMenu({ onShowHistory: vi.fn() })
 
-    const separators = screen.getAllByRole('separator')
+    const separators = document.querySelectorAll('[data-slot="separator"]')
     // Link group always present + History group: 6 groups → 5 separators.
     expect(separators.length).toBe(5)
   })
