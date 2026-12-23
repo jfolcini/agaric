@@ -6,14 +6,16 @@
  */
 
 import {
+  type DateWrite,
   fieldsToMove,
   type PlacedTask,
   RESCHEDULE_FIELDS,
   rescheduleTask,
   type TaskDates,
-  writeDates,
   type RescheduleField,
-} from '@/hooks/useBlockReschedule'
+  writeDates,
+  type WrittenDates,
+} from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
@@ -99,12 +101,13 @@ async function undoWrite(
 
 /**
  * After a write of `block` that appended `refs`: put it on the page's undo
- * stack, re-read the queries, and say `message` in a toast that offers Undo.
+ * stack, re-read the queries, and `say` the message in a toast that offers Undo.
  */
 export function recordBlockWrite(
   block: Pick<BlockRow, 'page_id'>,
   refs: OpRef[],
-  message: string,
+  message: UiCopy,
+  say: typeof notify | typeof notify.error = notify,
 ): void {
   const pageId = block.page_id
   let entry: UndoStackEntry | undefined
@@ -114,7 +117,7 @@ export function recordBlockWrite(
     reloadChangedPageStores([pageId], { reanchorUndo: false })
   }
   refetchQueries()
-  notify(message, {
+  say(message, {
     // A write that appended nothing has nothing to take back.
     ...(refs.length > 0 && {
       action: {
@@ -162,6 +165,9 @@ export async function writeBlockValue(
 /** The task a list row or a card shows. */
 export type RowTask = Pick<BlockRow, 'id' | 'page_id' | 'content' | 'todo_state'>
 
+/** A task to date, and what its toast calls it. */
+type DatedTask = Pick<BlockRow, 'id' | 'page_id' | 'content'>
+
 /** What a toast calls `task`: its first line. */
 const nameOf = (task: Pick<BlockRow, 'content'>): string =>
   shownText(task.content ?? '') || t('common.empty')
@@ -176,9 +182,43 @@ function taskStateMessage(task: RowTask, state: TodoState): UiCopy {
 function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): UiCopy {
   const text = nameOf(task)
   const { due_date: due, scheduled_date: scheduled } = dates
+  if (due && scheduled) return t('taskRow.moved', { text, day: dayInSentence(due) })
   if (due) return t('taskRow.due', { text, day: dayInSentence(due) })
   if (scheduled) return t('taskRow.scheduled', { text, day: dayInSentence(scheduled) })
   return due === null ? t('taskRow.noDueDate', { text }) : t('taskRow.noScheduledDate', { text })
+}
+
+/** The due date is written first, so the one refused after it is the scheduled date. */
+function scheduledRefusedMessage(tasks: readonly DatedTask[], { ids }: DateWrite): UiCopy {
+  const [only, ...more] = tasks.filter((task) => ids.includes(task.id))
+  if (only && more.length === 0) return t('taskRow.scheduledFailed', { text: nameOf(only) })
+  return t('taskRow.tasksScheduledFailed', { count: ids.length })
+}
+
+/**
+ * Run `write`, of the dates of `tasks`, all of one page, as one undoable change.
+ * With one date in and the other refused, the toast says which did not change,
+ * and its Undo takes back the one that did. Whether any was written.
+ */
+async function undoableDates(
+  tasks: readonly DatedTask[],
+  write: () => Promise<WrittenDates>,
+  done: () => UiCopy,
+): Promise<boolean> {
+  const [first] = tasks
+  if (!first) return false
+  let written: WrittenDates
+  try {
+    written = await write()
+  } catch (err) {
+    logger.warn('block-value-write', 'writing dates failed', { blockId: first.id }, err)
+    notify.error(t('journal.rescheduleFailed'))
+    return false
+  }
+  const { refs, refused } = written
+  if (refused) recordBlockWrite(first, refs, scheduledRefusedMessage(tasks, refused), notify.error)
+  else recordBlockWrite(first, refs, done())
+  return true
 }
 
 let lastWrite: Promise<void> = Promise.resolve()
@@ -230,14 +270,12 @@ export function cycleRowTaskPriority(task: RowTask): Promise<void> {
 }
 
 /** Write `dates` on a task outside its page. Whether they were written. */
-export function setRowTaskDates(
-  task: Pick<BlockRow, 'id' | 'page_id' | 'content'>,
-  dates: TaskDates,
-): Promise<boolean> {
-  return undoableWrite(task, () => rescheduleTask(task, dates), {
-    done: () => taskDatesMessage(task, dates),
-    failed: t('journal.rescheduleFailed'),
-  })
+export function setRowTaskDates(task: DatedTask, dates: TaskDates): Promise<boolean> {
+  return undoableDates(
+    [task],
+    () => rescheduleTask(task, dates),
+    () => taskDatesMessage(task, dates),
+  )
 }
 
 /**
@@ -287,7 +325,7 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> 
   return refs.length > 0
 }
 
-/** `moved` is the date that moved of every task, or `null` where not one did of all. */
+/** `moved` is the one date that moved, and of every task; `null` where that is not so. */
 function movedMessage(
   tasks: readonly PlacedTask[],
   to: string | null,
@@ -296,7 +334,10 @@ function movedMessage(
   const [first] = tasks
   if (first && tasks.length === 1) {
     if (to === null) return t('taskRow.noDate', { text: nameOf(first.task) })
-    return taskDatesMessage(first.task, { [moved ?? 'due_date']: to })
+    return taskDatesMessage(
+      first.task,
+      moved === null ? { due_date: to, scheduled_date: to } : { [moved]: to },
+    )
   }
   const count = tasks.length
   if (to === null) return t('taskRow.tasksNoDate', { count })
@@ -320,15 +361,12 @@ export async function moveTasks(lifted: readonly PlacedTask[], day: string): Pro
       fieldsToMove(placed, to).includes(field) ? [placed.task.id] : [],
     ),
   })).filter(({ ids }) => ids.length > 0)
-  const [first] = lifted
-  if (!first || moves.length === 0) return
-  await undoableWrite(first.task, () => writeDates(moves), {
-    done: () =>
-      movedMessage(
-        lifted,
-        to,
-        moves.find(({ ids }) => ids.length === lifted.length)?.field ?? null,
-      ),
-    failed: t('journal.rescheduleFailed'),
-  })
+  if (moves.length === 0) return
+  const [move, other] = moves
+  const moved = move && !other && move.ids.length === lifted.length ? move.field : null
+  await undoableDates(
+    lifted.map(({ task }) => task),
+    () => writeDates(moves),
+    () => movedMessage(lifted, to, moved),
+  )
 }

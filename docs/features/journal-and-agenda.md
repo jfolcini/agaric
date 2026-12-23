@@ -82,7 +82,7 @@ A row is dragged from anywhere on it, a task in the notes by its grip, which ins
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
 Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
 `Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing.
-A toast names the task and its new date, and offers *Undo*.
+A toast names the task and its new date, and offers *Undo*. When a drop changes both dates and the scheduled one cannot be saved, it says so, and its *Undo* takes back the due date.
 
 ## Tasks panel (Day view)
 

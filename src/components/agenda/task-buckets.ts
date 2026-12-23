@@ -4,11 +4,7 @@
  * that day on, sorted by the date that put it there, then priority.
  */
 
-import {
-  type PlacedTask,
-  RESCHEDULE_FIELDS,
-  type RescheduleField,
-} from '@/hooks/useBlockReschedule'
+import { type PlacedTask, RESCHEDULE_FIELDS, type RescheduleField } from '@/hooks/task-dates'
 import type { BlockRow } from '@/lib/bindings'
 import { priorityRank } from '@/lib/priority-levels'
 import { isClosedTaskState } from '@/lib/task-states'

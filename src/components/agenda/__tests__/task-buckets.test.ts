@@ -11,7 +11,7 @@ import {
   tasksByDay,
   weekTasks,
 } from '@/components/agenda/task-buckets'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import type { PlacedTask } from '@/hooks/task-dates'
 import type { BlockRow } from '@/lib/bindings'
 
 const TODAY = '2026-11-25'

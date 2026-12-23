@@ -36,10 +36,11 @@ import {
 } from '@/hooks/block-value-write'
 import {
   movedDates,
+  movedFields,
   type PlacedTask,
   RESCHEDULE_FIELDS,
   type RescheduleField,
-} from '@/hooks/useBlockReschedule'
+} from '@/hooks/task-dates'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
@@ -510,7 +511,7 @@ function BlockListItemInner({
       pageTitle={pageTitle}
       task={task}
       priority={priority}
-      movesDue={'due_date' in movedDates(dates, '', fields)}
+      movesDue={movedFields(dates, fields).includes('due_date')}
       moveTo={moveTo}
       onPickDate={() => {
         focusRowOnClose.current = true

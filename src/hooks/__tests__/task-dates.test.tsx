@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { fieldsToMove, movedDates, rescheduleTask } from '@/hooks/useBlockReschedule'
+import { fieldsToMove, movedDates, rescheduleTask } from '@/hooks/task-dates'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -85,10 +85,12 @@ describe('rescheduleTask', () => {
   it('writes only the dates it is given, and returns the ops of each', async () => {
     await expect(
       rescheduleTask(TASK, { due_date: '2026-04-15', scheduled_date: null }),
-    ).resolves.toEqual([
-      { device_id: 'dev', seq: 1 },
-      { device_id: 'dev', seq: 2 },
-    ])
+    ).resolves.toEqual({
+      refs: [
+        { device_id: 'dev', seq: 1 },
+        { device_id: 'dev', seq: 2 },
+      ],
+    })
     await rescheduleTask(TASK, { scheduled_date: '2026-04-16' })
     expect(mockedInvoke.mock.calls.map(([, args]) => args)).toEqual([
       { blockIds: ['BLOCK_1'], key: 'due_date', value: '2026-04-15' },

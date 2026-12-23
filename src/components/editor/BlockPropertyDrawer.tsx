@@ -30,8 +30,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { rescheduleTask } from '@/hooks/task-dates'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
-import { rescheduleTask } from '@/hooks/useBlockReschedule'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'

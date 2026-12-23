@@ -21,7 +21,7 @@ export type TaskDates = Partial<Record<RescheduleField, string | null>>
  */
 export function movedFields(
   task: { [F in RescheduleField]?: BlockRow[F] | undefined },
-  fields: readonly RescheduleField[],
+  fields: readonly RescheduleField[] = [],
 ): readonly RescheduleField[] {
   if (fields.length > 0) return fields
   return [task.scheduled_date && !task.due_date ? 'scheduled_date' : 'due_date']
@@ -47,7 +47,7 @@ export function fieldsToMove({ task, fields }: PlacedTask, to: string | null): R
 export function movedDates(
   task: { [F in RescheduleField]?: BlockRow[F] | undefined },
   date: string,
-  fields: readonly RescheduleField[] = [],
+  fields?: readonly RescheduleField[],
 ): TaskDates {
   return Object.fromEntries(movedFields(task, fields).map((field) => [field, date]))
 }
@@ -81,29 +81,40 @@ export interface DateWrite {
   date: string | null
 }
 
+/** The ops of the dates written, and the write that was refused after another went in. */
+export interface WrittenDates {
+  refs: OpRef[]
+  refused?: DateWrite
+}
+
 /**
- * Write tasks' dates, and into every mounted page that shows them. Returns the
- * writes' ops, which `recordBlockWrite` makes undoable. Throws when none was written.
+ * Write tasks' dates, and into every mounted page that shows them. Throws when
+ * none was written.
  */
-export async function writeDates(writes: readonly DateWrite[]): Promise<OpRef[]> {
+export async function writeDates(writes: readonly DateWrite[]): Promise<WrittenDates> {
   const refs: OpRef[] = []
-  for (const { ids, field, date } of writes) {
+  let refused: DateWrite | undefined
+  for (const write of writes) {
+    const { ids, field, date } = write
     try {
       const set = unwrap(await commands.setPropertyBatch(ids, field, date).finally(holdPageLoads()))
       if (set.updated === 0) throw new Error(`no block ${ids.join()} to date`)
       refs.push(...set.op_refs)
       patchOwningPageStores(ids, { [field]: date })
     } catch (err) {
-      // The due date is written: its ops go back, so it can still be undone.
       if (refs.length === 0) throw err
-      logger.warn('useBlockReschedule', 'the second date was not written', { ids }, err)
+      logger.warn('task-dates', 'the second date was not written', { ids }, err)
+      refused = write
     }
   }
-  return refs
+  return { refs, ...(refused && { refused }) }
 }
 
 /** `writeDates` for one task. */
-export function rescheduleTask(task: Pick<BlockRow, 'id'>, dates: TaskDates): Promise<OpRef[]> {
+export function rescheduleTask(
+  task: Pick<BlockRow, 'id'>,
+  dates: TaskDates,
+): Promise<WrittenDates> {
   return writeDates(
     RESCHEDULE_FIELDS.flatMap((field) => {
       const date = dates[field]
