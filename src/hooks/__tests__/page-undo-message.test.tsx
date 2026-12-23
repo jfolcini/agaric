@@ -76,14 +76,21 @@ async function expectMessage(text: string): Promise<HTMLElement> {
   return messages()[0] as HTMLElement
 }
 
-/** Sonner draws a message on the next timer turn. */
+/** Sonner draws a message on the next timer turn, and loses a dismissal that comes before. */
 const drawn = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-const undo = () => act(() => performPageUndo(PAGE))
-const redo = () => act(() => performPageRedo(PAGE))
+const undo = async () => {
+  const undone = await act(() => performPageUndo(PAGE))
+  await drawn()
+  return undone
+}
+const redo = async () => {
+  await act(() => performPageRedo(PAGE))
+  await drawn()
+}
 const press = async (name: string) =>
   await userEvent.click(within(messages()[0] as HTMLElement).getByRole('button', { name }))
 
