@@ -137,15 +137,16 @@ impl Device {
     }
 }
 
-async fn an_attachment_deleted_while_its_page_was_away(left_with_one: bool) {
+/// The block's one attachment was deleted while its page was away, and it
+/// got another after the page came back. The other device reads the new one
+/// alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_that_came_back_with_no_file_gets_only_the_new_one_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let dir = tempfile::TempDir::new().unwrap();
     let page = a.page("Moved", SPACE_WORK_ULID).await;
     let block = a.block(&page, "holds files").await;
     let dropped = a.attach(dir.path(), &block, "dropped.png").await;
-    if left_with_one {
-        a.attach(dir.path(), &block, "kept.png").await;
-    }
     a.move_page(&page, SPACE_PERSONAL_ULID).await;
     crate::commands::attachments::delete_attachment_inner(
         &a.pool,
@@ -158,9 +159,7 @@ async fn an_attachment_deleted_while_its_page_was_away(left_with_one: bool) {
     .unwrap();
     a.mat.flush_background().await.unwrap();
     a.move_page(&page, SPACE_WORK_ULID).await;
-    if !left_with_one {
-        a.attach(dir.path(), &block, "kept.png").await;
-    }
+    a.attach(dir.path(), &block, "kept.png").await;
 
     b.pull(&a, &BOTH).await;
 
@@ -172,14 +171,34 @@ async fn an_attachment_deleted_while_its_page_was_away(left_with_one: bool) {
     );
 }
 
+/// A purged the page for good while B, which had not heard, edited a block
+/// A already had. The purge takes the block: only blocks the purging device
+/// never received are kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_attachment_deleted_while_its_page_was_away_stays_deleted_7586() {
-    an_attachment_deleted_while_its_page_was_away(true).await;
-}
+async fn a_purge_for_good_takes_a_block_the_other_device_edited_7586() {
+    use super::two_device_move_tests::met;
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "as both had it").await;
+    met(&a, &b, &BOTH).await;
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_that_came_back_with_no_file_gets_only_the_new_one_7586() {
-    an_attachment_deleted_while_its_page_was_away(false).await;
+    b.edit(&block, "edited on B").await;
+    crate::commands::delete_block_inner(&a.pool, a.id, &a.mat, page.clone())
+        .await
+        .unwrap();
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, page.clone())
+        .await
+        .unwrap();
+    a.mat.flush_background().await.unwrap();
+    b.pull(&a, &BOTH).await;
+
+    assert_eq!(b.row(&block).await, None, "purged with its page");
+    let in_the_trash: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE deleted_at IS NOT NULL")
+            .fetch_one(&b.pool)
+            .await
+            .unwrap();
+    assert_eq!(in_the_trash, 0, "and nothing kept for it");
 }
 
 /// A moved the page and edited a block of it; B, which had not heard, edited

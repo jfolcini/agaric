@@ -1524,17 +1524,14 @@ async fn defer_doubled_blocks(
 }
 
 /// What this import leaves for the sweep beside the purged rows: the blocks
-/// under a Trash page it kept, the purged blocks whose text here the purge
-/// never saw, and the changed blocks two docs hold.
+/// under a Trash page it kept, and the changed blocks two docs hold.
 async fn defer_what_follows_a_move(
     tx: &mut sqlx::SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
     kept: &[agaric_engine::loro::engine::KeptLocalText],
-    purged_blocks: &[agaric_core::ulid::BlockId],
     changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
     record_kept_blocks(tx, engine, kept).await?;
-    mark_unseen_edits(tx, engine, purged_blocks).await?;
     defer_doubled_blocks(tx, engine.0, changed_blocks).await
 }
 
@@ -1741,56 +1738,20 @@ async fn carry_unseen_moves(
     Ok(carried)
 }
 
-/// Mark the blocks this import purged that hold text this device wrote and
-/// the purging device never received
-/// (`LoroEngine::unseen_local_edits`), as an edit made while the purge
-/// waits is marked. The sweep that ends the pull carries the text to the doc
-/// the block's page moved to (`carry_unseen_edits`), or keeps it in the
-/// Trash when no doc holds the block.
-async fn mark_unseen_edits(
-    tx: &mut sqlx::SqliteConnection,
-    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
-    purged_blocks: &[agaric_core::ulid::BlockId],
-) -> Result<(), AppError> {
-    if purged_blocks.is_empty() {
-        return Ok(());
-    }
-    let purged = purged_blocks
-        .iter()
-        .map(agaric_core::ulid::BlockId::as_str)
-        .collect();
-    let unseen = registry.with_engine(space_id, device_id, |engine| {
-        engine.unseen_local_edits(&purged)
-    })?;
-    if unseen.is_empty() {
-        return Ok(());
-    }
-    let ids: Vec<&str> = unseen.iter().map(|(id, _)| id.as_str()).collect();
-    let ids_json = serde_json::to_string(&ids)?;
-    sqlx::query!(
-        "INSERT INTO sync_deferred_purges (block_id, edited) \
-         SELECT id, 1 FROM blocks WHERE id IN (SELECT value FROM json_each(?)) \
-         ON CONFLICT (block_id) DO UPDATE SET edited = 1",
-        ids_json,
-    )
-    .execute(&mut *tx)
-    .await?;
-    Ok(())
-}
-
-/// Carry the text of each of `marked` ([`mark_unseen_edits`]) to the doc
-/// that holds the block now: its page moved to another space on a device
-/// that had not received the text, and the text follows as an edit made
-/// there. Returns the blocks whose rows it wrote.
+/// Carry the text this device wrote in each of `purged` that the purging
+/// device never received (`LoroEngine::unseen_local_edits`) to the doc that
+/// holds the block now: its page moved to another space, and the text
+/// follows as an edit made there. A block no doc holds was purged for good,
+/// and its text with it. Returns the blocks whose rows it wrote.
 async fn carry_unseen_edits(
     tx: &mut sqlx::SqliteConnection,
     (registry, revert): agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
-    marked: &[&str],
+    purged: &[&str],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let mut carried: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
-    for (block_id, text) in registry.unseen_local_edits(&marked.iter().copied().collect()) {
+    for (block_id, text) in registry.unseen_local_edits(&purged.iter().copied().collect()) {
         for space_id in registry.spaces_containing(&block_id) {
             registry
                 .for_space_recording(&space_id, device_id, revert)?
@@ -2096,12 +2057,8 @@ async fn carry_to_new_spaces(
     deferred: &[(&str, bool)],
 ) -> Result<Settled, AppError> {
     let all: Vec<&str> = deferred.iter().map(|(id, _)| *id).collect();
-    let marked: Vec<&str> = deferred
-        .iter()
-        .filter_map(|(id, edited)| edited.then_some(*id))
-        .collect();
     let mut changed = keep_latest_moves(tx, engines, device_id, &all).await?;
-    changed.extend(carry_unseen_edits(tx, engines, device_id, &marked).await?);
+    changed.extend(carry_unseen_edits(tx, engines, device_id, &all).await?);
     let mut settled = carry_kept_blocks(tx, engines, device_id, &all).await?;
     changed.append(&mut settled.changed);
     settled.changed = changed;
@@ -3241,7 +3198,7 @@ async fn import_and_project_saving(
 
     project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
 
-    defer_what_follows_a_move(&mut tx, engine, &kept, &purged_blocks, &changed_blocks).await?;
+    defer_what_follows_a_move(&mut tx, engine, &kept, &changed_blocks).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
 

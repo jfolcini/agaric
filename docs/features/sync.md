@@ -98,6 +98,8 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Where both devices edited one block, the text from the device that did not move the page is the one kept.
   A property, a tag or a task state you set on the page in that time, and a new order of its blocks, are not carried (#7586).
   Neither is what you write on the page between a sync that was cut off after it brought the move and the next one that completes.
+  A block you dragged under a block you had just added to the page is lost, as it was before (#7586).
+  A page the other device moved away and back before the two synced counts as a page that never moved: your edit to a block it already had is dropped, and a block you added goes to the Trash under a page with the same title, with the toast.
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.

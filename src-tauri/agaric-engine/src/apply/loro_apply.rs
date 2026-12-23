@@ -591,6 +591,11 @@ pub async fn carry_kept_block_to_its_page(
     let Some(parent) = latest_recorded_parent(conn, block).await? else {
         return Ok(KeptBlock::Stays(trash_page));
     };
+    // The op log names that page as its parent: the user trashed the page,
+    // and no purge put the block there.
+    if parent == trash_page {
+        return Ok(KeptBlock::NotKept);
+    }
     let Some(to) = registry
         .spaces_containing(&parent)
         .into_iter()

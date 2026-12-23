@@ -1187,6 +1187,31 @@ async fn carry_kept(
 /// A block written here under a page another device moved waits under a
 /// Trash page in the old doc; the carry puts it under the page in the new
 /// one and removes the Trash page it emptied.
+/// The user trashed the page: its block sits under a deleted page, where the
+/// op log put it, and is no text a purge left behind.
+#[tokio::test]
+async fn a_block_on_a_page_the_user_trashed_is_not_kept_text_7586() {
+    let (pool, _dir, state) = page_with_child_in_s1().await;
+    apply(
+        &pool,
+        &state,
+        create_op(KEPT, "content", Some(PAGE_ID), "written here"),
+    )
+    .await;
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_delete_block(PAGE_ID, "5")
+        .expect("trash the page");
+
+    assert_eq!(
+        carry_kept(&pool, &state).await,
+        crate::apply::loro_apply::KeptBlock::NotKept
+    );
+}
+
 #[tokio::test]
 async fn a_block_kept_from_a_purge_is_carried_to_the_doc_its_page_moved_to_7586() {
     use crate::apply::loro_apply::KeptBlock;
