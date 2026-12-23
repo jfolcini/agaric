@@ -2419,6 +2419,39 @@ describe('SortableBlock due date chip', () => {
     expect(container.querySelector('.scheduled-chip')).toHaveTextContent('Today')
   })
 
+  it("the keyboard in a row brings back today's chip, and keeps it while the date picker is open (#7590)", async () => {
+    const user = userEvent.setup()
+    const today = getTodayString()
+    const { container } = render(
+      <>
+        <RestingDayContext value={today}>
+          <SortableBlock
+            blockId="BLOCK_1"
+            content="hello"
+            isFocused={false}
+            rovingEditor={makeRovingEditor()}
+            todoState="TODO"
+            dueDate={today}
+          />
+        </RestingDayContext>
+        <div data-editor-portal="">
+          <button type="button">In the picker</button>
+        </div>
+        <button type="button">Elsewhere</button>
+      </>,
+    )
+    const chip = () => container.querySelector('.due-date-chip')
+    const marker = screen.getByTestId('task-marker')
+    while (document.activeElement !== marker) await user.tab()
+    expect(chip()).toHaveTextContent('Today')
+
+    act(() => screen.getByRole('button', { name: 'In the picker' }).focus())
+    expect(chip()).toBeInTheDocument()
+    act(() => marker.focus())
+    act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus())
+    expect(chip()).toBeNull()
+  })
+
   it('formats another year’s date as "Mon DD, YYYY"', () => {
     render(
       <SortableBlock
