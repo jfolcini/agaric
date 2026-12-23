@@ -20,7 +20,6 @@ import {
  */
 
 const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
-const BLOCK_QN_1 = SEED_IDS.BLOCK_QN_1
 
 interface MockWindow extends Window {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> }
@@ -37,6 +36,10 @@ const listCalls = async (page: Page): Promise<number> =>
   (await getInvokeCalls(page, 'list_pages_with_metadata')).filter(
     (args) => 'sort' in (args['filter'] as object),
   ).length
+
+/** How many blocks the row says its page has. */
+const blockCount = (row: Locator): Locator =>
+  row.locator('[data-metadata-children] > [aria-hidden="true"]')
 
 /** Open `title` from the Pages list and wait for its blocks. */
 async function openFromPages(page: Page, title: string): Promise<void> {
@@ -80,25 +83,25 @@ test('returning to Pages after only reading sends no list call @pages', async ({
   expect(await listCalls(page)).toBe(0)
 })
 
-test('returning to Pages after setting a TODO shows the new badge @pages @editor', async ({
+test('returning to Pages after adding a block shows its new count @pages @editor', async ({
   page,
 }) => {
   await waitForBoot(page)
   await installIpcRecorder(page)
   await navigateToView(page, 'Pages')
   const row = page.locator(`#page-row-${QUICK_NOTES}`)
-  await expect(row.locator('[data-metadata-children]')).toBeVisible()
-  await expect(row.locator('[data-page-flag]')).toHaveCount(0)
+  await expect(blockCount(row)).toHaveText('2')
   await openFromPages(page, 'Quick Notes')
 
   await focusBlock(page, 0)
-  await page.keyboard.press('Control+Enter')
-  const firstBlock = page.locator('[data-testid="sortable-block"]').first()
-  await expect(firstBlock.locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('One more')
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('block-static').getByText('One more')).toBeVisible()
   await returnToPages(page)
 
-  await expect(row.locator('[data-page-flag="todos"]')).toBeVisible()
+  await expect(blockCount(row)).toHaveText('3')
   expect(await listCalls(page)).toBe(1)
 })
 
@@ -107,16 +110,22 @@ test('returning to Pages after a synced edit shows it @pages', async ({ page }) 
   await installIpcRecorder(page)
   await navigateToView(page, 'Pages')
   const row = page.locator(`#page-row-${QUICK_NOTES}`)
-  await expect(row.locator('[data-metadata-children]')).toBeVisible()
-  await expect(row.locator('[data-page-flag]')).toHaveCount(0)
+  await expect(blockCount(row)).toHaveText('2')
   await openFromPages(page, 'Quick Notes')
 
   // A peer's write, straight to the backend. The mock answers it with the change
   // feed's event too; `useSyncEvents.test.ts` pins the `sync:complete` path.
   await page.evaluate(
-    async ({ blockId, pageId }) => {
+    async ({ spaceId, pageId }) => {
       const w = window as unknown as MockWindow
-      await w.__TAURI_INTERNALS__.invoke('set_todo_state', { blockId, state: 'TODO' })
+      await w.__TAURI_INTERNALS__.invoke('create_block', {
+        blockType: 'content',
+        content: 'From the other device',
+        parentId: pageId,
+        index: null,
+        scope: { kind: 'active', space_id: spaceId },
+        blockId: null,
+      })
       await w.__emitMockEvent?.('sync:complete', {
         type: 'complete',
         remote_device_id: 'device-b',
@@ -126,10 +135,10 @@ test('returning to Pages after a synced edit shows it @pages', async ({ page }) 
         changed_page_ids: [pageId],
       })
     },
-    { blockId: BLOCK_QN_1, pageId: QUICK_NOTES },
+    { spaceId: SEED_IDS.SPACE_PERSONAL, pageId: QUICK_NOTES },
   )
   await returnToPages(page)
 
-  await expect(row.locator('[data-page-flag="todos"]')).toBeVisible()
+  await expect(blockCount(row)).toHaveText('3')
   expect(await listCalls(page)).toBe(1)
 })

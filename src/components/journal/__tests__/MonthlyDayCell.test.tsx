@@ -4,13 +4,13 @@
  * Validates:
  *  1. Renders date number
  *  2. Shows today highlight (an ink disc)
- *  3. Adjacent month cell dims its content (not the cell) and has pointer-events-none
+ *  3. Adjacent month cell dims its content (not the cell) and takes a dropped task
  *  4. Calls onNavigateToDate on click for current month
  *  5. Does NOT call onNavigateToDate for adjacent month
  *  6. Keyboard: Enter/Space triggers navigation
  *  7. Shows count dots when counts > 0
  *  8. Has aria-label with full date
- *  9. Has tabIndex 0 for current month, -1 for adjacent
+ *  9. Has tabIndex 0 for current month, none for adjacent
  *  10. Marks a day that has a journal page
  *  11. In a wide cell: the first words, two tasks, and the dots of what is not written
  *  12. axe audit
@@ -22,6 +22,7 @@ import { es } from 'date-fns/locale/es'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { MonthlyDayCell, type MonthTask } from '@/components/journal/MonthlyDayCell'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
@@ -86,14 +87,16 @@ describe('MonthlyDayCell', () => {
     expect(dateSpan).toHaveTextContent('15')
   })
 
-  it('adjacent month cell dims its content, keeps its background, and has pointer-events-none', () => {
+  it('adjacent month cell dims its content, keeps its background, and takes a dropped task', () => {
     render(<MonthlyDayCell {...defaultProps} isCurrentMonth={false} />)
     const cell = screen.getByRole('gridcell')
     // Dimming the cell itself lets the grid's `bg-border` show through as a grey slab.
     expect(cell).not.toHaveClass('opacity-40')
     expect(cell).toHaveClass('[&>*]:opacity-40')
     expect(cell).toHaveClass('bg-background')
-    expect(cell).toHaveClass('pointer-events-none')
+    expect(cell).toHaveAttribute('data-drop-date', '2025-01-15')
+    // It would hide the cell from the pointer that carries a task.
+    expect(cell).not.toHaveClass('pointer-events-none')
   })
 
   it('current month cell does not dim its content', () => {
@@ -121,10 +124,7 @@ describe('MonthlyDayCell', () => {
       />,
     )
 
-    // pointer-events-none prevents actual clicks, but we test the handler logic
-    const cell = screen.getByRole('gridcell')
-    // Force fire click even though pointer-events-none
-    await user.click(cell)
+    await user.click(screen.getByRole('gridcell'))
     expect(onNavigateToDate).not.toHaveBeenCalled()
   })
 
@@ -340,10 +340,13 @@ describe('MonthlyDayCell', () => {
   describe('a wide cell writes out the day (#7592)', () => {
     const written = { ...defaultProps, entry: makeEntry('2025-01-15', 'PAGE_15') }
     const note = { id: 'NOTE', text: 'Walked to the lake' }
+    const placed = (n: number, state = 'TODO') => ({
+      task: makeBlock({ id: `T${n}`, todo_state: state, due_date: '2025-01-15' }),
+      fields: ['due_date' as const],
+    })
     const task = (n: number, over: Partial<MonthTask> = {}): MonthTask => ({
-      id: `T${n}`,
+      placed: placed(n),
       text: `Task ${n}`,
-      state: 'TODO',
       late: false,
       ...over,
     })
@@ -471,7 +474,7 @@ describe('MonthlyDayCell', () => {
           {...defaultProps}
           detail={{
             firstBlock: undefined,
-            tasks: [task(1), task(2, { state: 'DOING' })],
+            tasks: [task(1), task(2, { placed: placed(2, 'DOING') })],
             otherCounts: {},
           }}
         />,
@@ -513,7 +516,7 @@ describe('MonthlyDayCell', () => {
           detail={{ firstBlock: note, tasks: [task(1)], otherCounts: {} }}
         />,
       )
-      expect(cell()).toHaveClass('[&>*]:opacity-40', 'pointer-events-none')
+      expect(cell()).toHaveClass('[&>*]:opacity-40')
       expect(cell()).toHaveTextContent(/^15Walked to the lakeTask 1$/)
     })
 
@@ -544,10 +547,10 @@ describe('MonthlyDayCell', () => {
     expect(cell).toHaveAttribute('tabindex', '0')
   })
 
-  it('has tabIndex -1 for adjacent month', () => {
+  it('takes no focus for adjacent month, by a press neither', () => {
     render(<MonthlyDayCell {...defaultProps} isCurrentMonth={false} />)
     const cell = screen.getByRole('gridcell')
-    expect(cell).toHaveAttribute('tabindex', '-1')
+    expect(cell).not.toHaveAttribute('tabindex')
   })
 
   // The cell itself keeps a >=44px coarse-pointer floor. #7040: the floor
@@ -571,9 +574,9 @@ describe('MonthlyDayCell', () => {
     expect(screen.getByRole('gridcell')).toHaveAttribute('tabindex', '0')
   })
 
-  it('adjacent-month cell stays -1 even when a roving tabIndex is supplied', () => {
+  it('adjacent-month cell takes no focus even when a roving tabIndex is supplied', () => {
     render(<MonthlyDayCell {...defaultProps} isCurrentMonth={false} tabIndex={0} />)
-    expect(screen.getByRole('gridcell')).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('gridcell')).not.toHaveAttribute('tabindex')
   })
 
   it('has no a11y violations', async () => {

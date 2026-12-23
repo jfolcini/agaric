@@ -311,7 +311,7 @@ export const references: Record<string, string> = {
   // Translators: Tags view (and tag pickers) error and success toasts. "deep-work" is an example
   // tag name: it may be localized but must stay hyphenated, without spaces. renameFailed is
   // followed by ": " and a technical error.
-  'tags.loadFailed': 'Failed to load tags',
+  'tags.loadFailed': "Couldn't load your tags",
   'tags.nameTooLong': 'Tag name must be under 100 characters',
   'tags.duplicateName': 'A tag with that name already exists.',
   'tags.nameHasWhitespace': "A tag name can't contain spaces. Use - instead, as in deep-work.",

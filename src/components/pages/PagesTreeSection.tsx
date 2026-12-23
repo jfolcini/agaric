@@ -250,8 +250,6 @@ export function PagesTreeSection({
               depth={0}
               onNavigate={onNavigateToPage}
               onCreateUnder={(path) => openNewPageDialog(`${path}/`)}
-              filterText=""
-              forceExpand={false}
             />
           ))}
         </div>

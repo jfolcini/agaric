@@ -361,8 +361,7 @@ export function AgendaResults({
           width: '100%',
         }}
         content={block.content}
-        // Metadata primitives — rendered by `BlockListItem`'s internal
-        // `RowMetadata` sub-component (memoed) so a parent re-render
+        // Metadata primitives — rendered by the memoed `TaskRowMarks` so a parent re-render
         // without prop changes does NOT allocate fresh React elements per row.
         taskState={block.todo_state}
         priority={block.priority}

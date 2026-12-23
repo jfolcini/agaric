@@ -4,9 +4,8 @@
  * IPC runs through the in-memory tauri mock, so a mutation is asserted on
  * what `list_spaces` returns afterwards, not on the call that made it.
  *
- * Coverage: render, open-on-launch choice (persisted, used by the next
- * launch, reset when its space is deleted), create, rename, recolour,
- * delete (disabled while not empty, on the last space), IPC rejections, the
+ * Coverage: render, create, rename, recolour, delete (disabled while not
+ * empty, on the last space; resets *Open on launch*), IPC rejections, the
  * per-visit emptiness probe, and axe in the default, create-form and
  * delete-confirm states.
  */
@@ -42,7 +41,6 @@ const mockedInvoke = vi.mocked(invoke)
 
 const PERSONAL = SEED_IDS.SPACE_PERSONAL
 const WORK = SEED_IDS.SPACE_WORK
-const LAST_USED = '__last_used__'
 
 const nonEmptyPage = {
   items: [{ id: 'PG_1', block_type: 'page', content: 'a page', parent_id: null }],
@@ -95,90 +93,24 @@ async function settleProbes(): Promise<void> {
 }
 
 describe('SpacesTab', () => {
-  it('renders the explanation, the open-on-launch choice and one row per space', async () => {
+  it('renders the explanation and one row per space', async () => {
     render(<SpacesTab />)
 
     expect(screen.getByText(t('settings.spaces.description'))).toBeInTheDocument()
-    const launch = screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') })
-    expect(launch).toHaveValue(LAST_USED)
-    expect(
-      within(launch)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual([t('settings.spaces.lastUsed'), 'Personal', 'Work'])
     expect(renameInputs().map((input) => input.value)).toEqual(['Personal', 'Work'])
     await settleProbes()
   })
 
-  describe('open on launch', () => {
-    it('stores the chosen space for this device without switching to it now', async () => {
-      const user = userEvent.setup()
-      render(<SpacesTab />)
+  it('deleting the space Agaric opens in makes it open in the last one used', async () => {
+    const user = userEvent.setup()
+    writePreference(PREFERENCES.defaultSpace, WORK)
+    render(<SpacesTab />)
+    await settleProbes()
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') }),
-        WORK,
-      )
+    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
-      expect(readPreference(PREFERENCES.defaultSpace)).toBe(WORK)
-      expect(useSpaceStore.getState().currentSpaceId).toBe(PERSONAL)
-      await settleProbes()
-    })
-
-    it('is what the next launch opens, over the space last used', async () => {
-      const user = userEvent.setup()
-      const { unmount } = render(<SpacesTab />)
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') }),
-        WORK,
-      )
-      await settleProbes()
-      unmount()
-
-      // A relaunch: the store starts unready on the persisted space.
-      useSpaceStore.setState({ currentSpaceId: PERSONAL, availableSpaces: [], isReady: false })
-      await useSpaceStore.getState().refreshAvailableSpaces()
-
-      expect(useSpaceStore.getState().currentSpaceId).toBe(WORK)
-      render(<SpacesTab />)
-      expect(
-        screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') }),
-      ).toHaveValue(WORK)
-      await settleProbes()
-    })
-
-    it('goes back to Last used when chosen', async () => {
-      const user = userEvent.setup()
-      writePreference(PREFERENCES.defaultSpace, WORK)
-      render(<SpacesTab />)
-      const launch = screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') })
-      expect(launch).toHaveValue(WORK)
-
-      await user.selectOptions(launch, LAST_USED)
-
-      expect(readPreference(PREFERENCES.defaultSpace)).toBeNull()
-      expect(launch).toHaveValue(LAST_USED)
-      await settleProbes()
-    })
-
-    it('goes back to Last used when its space is deleted', async () => {
-      const user = userEvent.setup()
-      writePreference(PREFERENCES.defaultSpace, WORK)
-      render(<SpacesTab />)
-      await settleProbes()
-
-      await user.click(
-        within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-      )
-      await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
-
-      await waitFor(() => {
-        expect(
-          screen.getByRole('combobox', { name: t('settings.spaces.openOnLaunchLabel') }),
-        ).toHaveValue(LAST_USED)
-      })
-      expect(readPreference(PREFERENCES.defaultSpace)).toBeNull()
-    })
+    await waitFor(() => expect(readPreference(PREFERENCES.defaultSpace)).toBeNull())
   })
 
   it('creates a space that the re-queried list carries, accent included', async () => {

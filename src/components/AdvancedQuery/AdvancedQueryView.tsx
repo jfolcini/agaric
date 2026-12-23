@@ -17,20 +17,15 @@
  *     has one (`boardColumns`); each column runs its own query, so the view's
  *     own is off.
  *
- * Saved views: `SavedViews` (mounted below) lists and loads them, and
- * `handleSaveView`'s dialog saves the serialized spec (`serializeQuerySpec`,
- * `src/stores/advancedQuery.ts`) as a view page of the space
- * (`src/lib/saved-views.ts`).
- *
  * Results first: above the results sits a one-line summary of the
- * query (`querySummary`) and an *Edit query* button that folds the builder,
- * controls and saved views away under it. The form starts open only for an
- * empty query; loading a saved view folds it.
+ * query (`querySummary`), the `SavedViews` menu and an *Edit query* button that
+ * folds the builder and controls away under it. The form starts open only for
+ * an empty query; loading a saved view folds it.
  */
 
 import { SearchX } from 'lucide-react'
 import type React from 'react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
@@ -47,7 +42,6 @@ import { QueryControlsBar } from '@/components/AdvancedQuery/QueryControlsBar'
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
-import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -57,10 +51,6 @@ import { listCardVariants } from '@/components/ui/list-item'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { AggregateSpec, FilterPrimitive, GroupSpec, SortKey } from '@/lib/bindings'
-import { isDateFormattedPage } from '@/lib/date-utils'
-import { notify } from '@/lib/notify'
-import { reportIpcError } from '@/lib/report-ipc-error'
-import { saveView } from '@/lib/saved-views'
 import { cn } from '@/lib/utils'
 import {
   type BuilderPath,
@@ -159,40 +149,13 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   // A query that has run opens on its results, its form folded under the summary.
   const [formOpen, setFormOpen] = useState(() => isEmptyQuery(builder, controls))
   const formId = useId()
-  const editRef = useRef<HTMLButtonElement>(null)
   const summary = useResolveStore((s) =>
     querySummary(builder, controls, t, (primitive) =>
       builderLeafLabel(primitive, t, s.resolveTitle),
     ),
   )
 
-  // Saved views: "Save view" prompts for a name and saves the current
-  // spec in this space.
-  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
-
-  const handleSaveView = (name: string): void => {
-    // No active space means no space to save the view in.
-    if (currentSpaceId == null) {
-      notify.error(t('advancedQuery.savedViews.saveError'))
-      return
-    }
-    saveView(currentSpaceId, name, { kind: 'query', spec: serializeQuerySpec(builder, controls) })
-      .then((saved) => {
-        // The new row shows the save; only a refusal needs saying.
-        if (!saved)
-          notify.error(
-            t(
-              isDateFormattedPage(name)
-                ? 'advancedQuery.savedViews.nameIsDate'
-                : 'advancedQuery.savedViews.nameTaken',
-              { name },
-            ),
-          )
-      })
-      .catch((err: unknown) => {
-        reportIpcError('AdvancedQueryView', 'advancedQuery.savedViews.saveError', err, t, { name })
-      })
-  }
+  const spec = useMemo(() => serializeQuerySpec(builder, controls), [builder, controls])
 
   const openPage = (pageId: string): void => onNavigate?.(pageId, pageTitles.get(pageId))
 
@@ -214,21 +177,23 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
           the list column's width beside a board. */}
       <div className="advanced-query-builder mx-auto flex w-full max-w-list flex-col gap-3">
         <FeaturePageHeader title={t('sidebar.query')} />
-        <div className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-sm" data-testid="advanced-query-summary">
+        {/* The buttons take a line of their own where the summary has no room beside them. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-48 flex-1 truncate text-sm" data-testid="advanced-query-summary">
             {summary}
           </p>
-          <Button
-            ref={editRef}
-            variant="outline"
-            size="sm"
-            aria-expanded={formOpen}
-            aria-controls={formId}
-            onClick={() => setFormOpen((open) => !open)}
-          >
-            <ChevronToggle isExpanded={formOpen} size="md" />
-            {t('advancedQuery.form.edit')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SavedViews spaceKey={spaceKey} spec={spec} onLoad={() => setFormOpen(false)} />
+            <Button
+              variant="outline"
+              aria-expanded={formOpen}
+              aria-controls={formId}
+              onClick={() => setFormOpen((open) => !open)}
+            >
+              <ChevronToggle isExpanded={formOpen} size="md" />
+              {t('advancedQuery.form.edit')}
+            </Button>
+          </div>
         </div>
         {/* Hidden, not unmounted: the full-text box commits its term on a
             debounce that an unmount would cancel. */}
@@ -266,39 +231,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             onViewChange={handleViewChange}
             boardAvailable={columns != null}
           />
-
-          {/* #1460 saved-views: save the current query + browse saved views. */}
-          <div className="advanced-query-saved flex flex-col gap-2">
-            <div>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => setSaveDialogOpen(true)}
-                aria-label={t('advancedQuery.savedViews.saveTitle')}
-              >
-                {t('advancedQuery.savedViews.save')}
-              </Button>
-            </div>
-            <SavedViews
-              spaceKey={spaceKey}
-              onLoad={() => {
-                setFormOpen(false)
-                // The Load button folds away with the form; keep focus on the page.
-                editRef.current?.focus()
-              }}
-            />
-          </div>
         </div>
-
-        <RenameDialog
-          open={saveDialogOpen}
-          onOpenChange={setSaveDialogOpen}
-          onConfirm={handleSaveView}
-          currentName=""
-          title={t('advancedQuery.savedViews.save')}
-          description={t('advancedQuery.savedViews.namePrompt')}
-          ariaLabel={t('advancedQuery.savedViews.namePrompt')}
-        />
       </div>
 
       {board != null && (

@@ -38,6 +38,7 @@ vi.mock('lucide-react', async (importOriginal) => ({
 }))
 
 import { BootGate } from '@/components/pages/BootGate'
+import { t } from '@/lib/i18n'
 import { useBootStore } from '@/stores/boot'
 
 /** No-op boot function to prevent the useEffect from transitioning state. */
@@ -48,7 +49,7 @@ const realBoot = useBootStore.getState().boot
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useBootStore.setState({ state: 'booting', error: null })
+  useBootStore.setState({ state: 'booting', error: null, advice: null })
   // The real `boot()` awaits the space store's
   // `refreshAvailableSpaces()`, i.e. a `list_spaces` IPC. Only the
   // mount-and-transition test below runs the real `boot()` (the rest swap
@@ -173,7 +174,7 @@ describe('BootGate', () => {
     )
 
     const failure = await screen.findByRole('alert')
-    expect(failure).toHaveTextContent('Failed to start')
+    expect(failure).toHaveTextContent(t('boot.failedToStart'))
     expect(failure).toHaveTextContent(
       "This vault's database is at version 47. The vault was not changed.",
     )
@@ -181,7 +182,8 @@ describe('BootGate', () => {
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
   })
 
-  it('shows error state with message', () => {
+  it('says what to do, and keeps the message under Show details', async () => {
+    const user = userEvent.setup()
     // Replace boot with a no-op so state stays 'error'.
     useBootStore.setState({ state: 'error', error: 'DB connection failed', boot: noopBoot })
 
@@ -191,11 +193,33 @@ describe('BootGate', () => {
       </BootGate>,
     )
 
-    expect(screen.getByText('Failed to start')).toBeInTheDocument()
-    expect(screen.getByText('DB connection failed')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t('boot.failedToStart') })).toBeInTheDocument()
+    expect(screen.getByText(t('boot.failedToStartHint'))).toBeInTheDocument()
+    expect(screen.queryByText(/DB connection failed/)).not.toBeInTheDocument()
     expect(screen.getByTestId('alert-circle-icon')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument()
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('boot-show-details'))
+    expect(screen.getByText(/DB connection failed/)).toBeInTheDocument()
+  })
+
+  it('shows the advice the failure brings instead of the general one', () => {
+    useBootStore.setState({
+      state: 'error',
+      error: t('boot.spacesLoadFailed'),
+      advice: t('boot.spacesLoadFailed'),
+      boot: noopBoot,
+    })
+
+    render(
+      <BootGate>
+        <p>App content</p>
+      </BootGate>,
+    )
+
+    expect(screen.getByText(t('boot.spacesLoadFailed'))).toBeInTheDocument()
+    expect(screen.queryByText(t('boot.failedToStartHint'))).not.toBeInTheDocument()
   })
 
   it('retry button calls boot() again', async () => {
@@ -234,7 +258,7 @@ describe('BootGate', () => {
     // No loading or error indicators
     expect(screen.queryByTestId('loader-icon')).not.toBeInTheDocument()
     expect(screen.queryByTestId('alert-circle-icon')).not.toBeInTheDocument()
-    expect(screen.queryByText('Failed to start')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('boot.failedToStart'))).not.toBeInTheDocument()
   })
 
   it('has no a11y violations (ready state)', async () => {

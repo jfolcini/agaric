@@ -1,6 +1,7 @@
 import { devices, type Locator } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { selectPageByHold } from './domain'
 import {
   activePopover,
   expect,
@@ -8,7 +9,6 @@ import {
   navigateToView,
   openPageMobile,
   test,
-  touchLongPress,
   waitForBoot,
 } from './helpers'
 
@@ -35,7 +35,7 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
     userAgent: iPhone13.userAgent,
   })
 
-  test('a Pages row shows a 20-character title whole, and a long press selects it', async ({
+  test('a Pages row shows a 20-character title whole, and Select in its menu ticks it', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -52,11 +52,11 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
     expect(clipped, 'the title is truncated').toBe(false)
     await expect(row.getByRole('checkbox')).toBeHidden()
 
-    await touchLongPress(page, `#page-row-${id} .page-browser-item-title`)
+    await selectPageByHold(page, 'Quarterly plan draft')
     await expect(row).toHaveAttribute('data-selected', 'true')
     await expect(page.locator('[data-page-item]').getByRole('checkbox').first()).toBeVisible()
     await expect(row.getByRole('checkbox')).toBeChecked()
-    // The hold is no tap: the Pages view stays, and its toolbar holds the row actions.
+    // The Pages view stays, and its toolbar holds the row actions.
     await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
     await expect(page.getByTestId('page-batch-bookmark-btn')).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('page-batch-trash-btn')).toBeInViewport({ ratio: 1 })

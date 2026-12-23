@@ -1,7 +1,7 @@
 /**
  * PageBrowserRowRenderer — renders a single row inside the `PageBrowser`
  * virtualizer. Dispatches on `row.kind` to one of the three internal
- * sub-renderers (header / page / tree-page). All state is passed in as
+ * sub-renderers (header / page / folder). All state is passed in as
  * props — this sibling is presentational and stateless.
  *
  * Extracted from `PageBrowser.tsx`.
@@ -13,14 +13,16 @@ import type React from 'react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { TargetMenuItem } from '@/components/common/NewTabTarget'
+import { virtualRowStyle } from '@/components/PageBrowser/folder-parts'
+import { FolderRow } from '@/components/PageBrowser/FolderRow'
 import { PageRow } from '@/components/PageBrowser/PageRow'
-import { PageTreeItem } from '@/components/pages/PageTreeItem'
+import type { PageRowMenuPage } from '@/components/PageBrowser/usePageRowMenu'
 import { listHeaderVariants } from '@/components/ui/list-item'
-import type { PageBrowserRow } from '@/hooks/usePageBrowserGrouping'
+import { type PageBrowserRow, pageBrowserRowKey } from '@/hooks/usePageBrowserGrouping'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import type { PageWithMetadataRow } from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { cn } from '@/lib/utils'
 
 export interface PageBrowserRowRendererProps {
   virtualRow: VirtualItem
@@ -31,44 +33,40 @@ export interface PageBrowserRowRendererProps {
   filterText: string
   isFiltering: boolean
   aliasMatchId: string | null
-  deletingId: string | null
   isStarred: (pageId: string) => boolean
   toggleStar: (pageId: string) => void
   onPageSelect: ((pageId: string, title?: string) => void) | undefined
-  onCreateUnder: (namespacePath: string) => void
-  onDeleteRequest: (target: { id: string; name: string } | null) => void
+  /** How many pages each folder holds, by its path; empty until known. */
+  folderCounts: ReadonlyMap<string, number>
+  onToggleFolder: (path: string) => void
+  onCreateUnder: (path: string) => void
+  /** What a page row's menu offers beside *Open in new tab*. */
+  menuItems: (page: PageRowMenuPage) => TargetMenuItem[]
   /**
    * #81 / batch multi-select. `selectedIds` carries the ids of
    * every page currently in the selection; `onToggleMultiSelect` flips
-   * one row. Threaded to the leaf page rows so each renders its
-   * selection checkbox. Tree-page and header rows ignore these (the
-   * CORE scope selects flat page rows only).
+   * one row. Header and folder rows ignore these.
    */
   selectedIds: ReadonlySet<string>
-  onToggleMultiSelect: (pageId: string, e: React.MouseEvent) => void
+  onToggleMultiSelect: (pageId: string, rowId: string, e?: React.MouseEvent) => void
   /**
    * Shared viewport-intersection observer (mobile/no-hover
-   * prefetch fallback). Threaded down to `<PageRow>` leaf rows only;
-   * header/tree-page rows ignore it.
+   * prefetch fallback). Header and folder rows ignore it.
    */
   viewport: ViewportObserver
 }
 
-const rowStyle = (start: number): React.CSSProperties => ({
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  width: '100%',
-  transform: `translateY(${start}px)`,
-})
+/** The DOM id of a row, which the grid's `aria-activedescendant` names. */
+export const pageBrowserRowId = (row: PageBrowserRow): string =>
+  `page-row-${pageBrowserRowKey(row)}`
 
 export function PageBrowserRowRenderer(
   props: PageBrowserRowRendererProps,
 ): React.ReactElement | null {
   const { row } = props
   if (row.kind === 'header') return <HeaderRow {...props} row={row} />
-  if (row.kind === 'tree-page') return <TreePageRow {...props} row={row} />
-  // Leaf `page` rows render via `<PageRow>`, which reads its metadata
+  if (row.kind === 'folder') return <PureFolderRow {...props} row={row} />
+  // `page` rows render via `<PageRow>`, which reads its metadata
   // via a cast through `PageWithMetadataRow` (the IPC payload is a
   // structural superset).
   return <FlatPageRow {...props} row={row} />
@@ -105,7 +103,7 @@ function HeaderRow({
       // The row above already draws the section break (`list-row`); a top
       // border here would stack a second line on it.
       className={listHeaderVariants({ className: 'page-browser-section' })}
-      style={rowStyle(virtualRow.start)}
+      style={virtualRowStyle(virtualRow.start)}
     >
       <div
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-grid cell inside role="row"; a real <td> needs a <table> and breaks the flex layout
@@ -129,70 +127,39 @@ function HeaderRow({
   )
 }
 
-interface TreePageRowProps extends PageBrowserRowRendererProps {
-  row: Extract<PageBrowserRow, { kind: 'tree-page' }>
+interface PureFolderRowProps extends PageBrowserRowRendererProps {
+  row: Extract<PageBrowserRow, { kind: 'folder' }>
 }
 
-function TreePageRow({
+function PureFolderRow({
   virtualRow,
   row,
   measureElement,
   focusedIndex,
   filterText,
   isFiltering,
-  onPageSelect,
+  folderCounts,
+  onToggleFolder,
   onCreateUnder,
-  onDeleteRequest,
-}: TreePageRowProps): React.ReactElement {
-  const { node, pageIndex, depth } = row
-  // Tree-page rows wrap a recursive `PageTreeItem` whose own
-  // Buttons handle activation/expand. Under the page-list
-  // viewport is `role="grid"`, so each tree-page wrapper is a
-  // `role="row"` containing a single `role="gridcell"` that hosts
-  // the recursive button tree. For keyboard-nav visibility we apply
-  // a focus ring on the wrapper when the row is the focused page
-  // index — `aria-selected` is intentionally omitted because the
-  // wrapper isn't a single selectable option.
+}: PureFolderRowProps): React.ReactElement {
+  const { path, expanded } = row.folder
   return (
-    <div
-      key={virtualRow.key}
-      // Stable id so the grid container's `aria-activedescendant`
-      // can point at this row when keyboard nav lands on it, keyed off
-      // `nodeKey ?? fullPath`, since duplicate-title sibling
-      // nodes share a `fullPath` and two rows answering to one DOM id
-      // make `aria-activedescendant` ambiguous. `PageBrowser.tsx` builds
-      // the same string; keep the two in step.
-      //
-      // The `nodeKey` arm is a GUARD, not a live path: `tree-page` rows
-      // are top-level roots only, and `buildMultiPageBranch` turns a
-      // childless root with a `pageId` — which every duplicate sibling
-      // is — into a flat `page` row keyed by the page id instead. It
-      // becomes live the moment a duplicate node can carry children.
-      id={`page-row-${node.nodeKey ?? node.fullPath}`}
-      data-index={virtualRow.index}
-      ref={measureElement}
-      data-page-tree-row
-      data-page-index={pageIndex}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-grid row inside role="grid"; a real <tr> needs a <table> and breaks the flex/grid layout
-      role="row"
-      className={cn('list-row', focusedIndex === pageIndex && 'list-cursor')}
-      style={rowStyle(virtualRow.start)}
-    >
-      {/* #7040 D2 — a flat row's title starts at the row's padding, so the
-          tree steps in by that padding alone. */}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell focus is delegated to inner button controls; CSS-grid cell would break as a <td> without a <table> */}
-      <div role="gridcell" className="pl-3">
-        <PageTreeItem
-          node={node}
-          depth={depth}
-          onNavigate={(pageId, title) => onPageSelect?.(pageId, title)}
-          onCreateUnder={onCreateUnder}
-          filterText={filterText.trim()}
-          forceExpand={isFiltering}
-          onDelete={(id, name) => onDeleteRequest({ id, name })}
-        />
-      </div>
-    </div>
+    <FolderRow
+      rowId={pageBrowserRowId(row)}
+      virtualRowIndex={virtualRow.index}
+      virtualRowStart={virtualRow.start}
+      measureElement={measureElement}
+      focused={focusedIndex === row.pageIndex}
+      name={row.name}
+      path={path}
+      depth={row.depth}
+      expanded={expanded}
+      count={folderCounts.get(path)}
+      foldDisabled={isFiltering}
+      filterText={filterText.trim()}
+      onToggleFolder={onToggleFolder}
+      onCreateUnder={onCreateUnder}
+    />
   )
 }
 
@@ -205,8 +172,7 @@ function TreePageRow({
  * to it) but the underlying payload is actually a `PageWithMetadataRow`
  * (from `listPagesWithMetadata`). The two share the `id` / `content`
  * columns by structural overlap, and the metadata
- * fields (`lastModifiedAt`, `inboundLinkCount`, `childBlockCount`,
- * `flags`) live alongside on the same row object — we read them through
+ * fields (`lastModifiedAt`, `inboundLinkCount`, `childBlockCount`) live alongside on the same row object — we read them through
  * a typed cast and fall back to safe zero defaults when the cast misses.
  */
 interface FlatPageRowProps extends PageBrowserRowRendererProps {
@@ -219,12 +185,14 @@ function FlatPageRow({
   measureElement,
   focusedIndex,
   filterText,
+  isFiltering,
   aliasMatchId,
-  deletingId,
+  folderCounts,
   isStarred,
   toggleStar,
   onPageSelect,
-  onDeleteRequest,
+  onToggleFolder,
+  menuItems,
   selectedIds,
   onToggleMultiSelect,
   viewport,
@@ -243,10 +211,6 @@ function FlatPageRow({
   const lastModifiedAt = meta.lastModifiedAt ?? null
   const inboundLinkCount = meta.inboundLinkCount ?? 0
   const childBlockCount = meta.childBlockCount ?? 0
-  const hasTags = meta.flags?.hasTags ?? false
-  const hasTodo = meta.flags?.hasTodo ?? false
-  const hasScheduled = meta.flags?.hasScheduled ?? false
-  const hasDue = meta.flags?.hasDue ?? false
 
   // Stabilise the bridging callback so `React.memo`'s
   // shallow compare on `<PageRow>` hits across parent re-renders.
@@ -264,8 +228,14 @@ function FlatPageRow({
   return (
     <PageRow
       pageId={page.id}
+      rowId={pageBrowserRowId(row)}
       title={page.content}
       filterText={trimmedFilter}
+      name={row.name}
+      depth={row.depth}
+      expanded={row.folder?.expanded}
+      folderCount={row.folder && folderCounts.get(row.folder.path)}
+      foldDisabled={isFiltering}
       virtualRowIndex={virtualRow.index}
       virtualRowStart={virtualRow.start}
       measureElement={measureElement}
@@ -273,21 +243,17 @@ function FlatPageRow({
       focusedIndex={focusedIndex}
       starred={isStarred(page.id)}
       showAliasBadge={showAliasBadge}
-      deleting={deletingId === page.id}
       lastModifiedAt={lastModifiedAt}
       inboundLinkCount={inboundLinkCount}
       childBlockCount={childBlockCount}
-      hasTags={hasTags}
-      hasTodo={hasTodo}
-      hasScheduled={hasScheduled}
-      hasDue={hasDue}
       duplicateTitle={row.duplicateTitle ?? false}
       multiSelected={selectedIds.has(page.id)}
       selectionActive={selectedIds.size > 0}
       onToggleMultiSelect={onToggleMultiSelect}
       onSelect={handleSelect}
       onToggleStar={toggleStar}
-      onDeleteRequest={onDeleteRequest}
+      onToggleFolder={onToggleFolder}
+      menuItems={menuItems}
       viewport={viewport}
     />
   )

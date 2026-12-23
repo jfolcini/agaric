@@ -1,17 +1,17 @@
 /**
- * SavedViewsDropdown — list/apply/delete UI for named Pages-view snapshots.
- * Slotted into `PageBrowserHeader`'s search/sort row,
- * next to the sort `Select`; on a phone it is that row's ⋮ menu instead, a
- * bottom-sheet list (`MenuSheet`) as the page ⋮ is.
+ * SavedViewsDropdown — the *Saved views* menu of the Pages view and of
+ * Advanced Query: list, apply, delete and save. In the Pages header it stands
+ * next to the sort `Select`; on a phone it is that row's ⋮ menu instead. The
+ * menu is a bottom-sheet list (`MenuSheet`) on a phone, as the page ⋮ is.
  *
  * Pure presentational + its own transient popover/dialog-open state (mirrors
  * `PageHeaderMenu`'s `moveSubmenuOpen` — it's idiomatic in this codebase for
  * a menu-shaped component to own its own open state rather than lifting it).
- * All persisted state (the views list, save/delete) lives in the parent via
- * `useSavedPagesViews`, passed in as props.
+ * All persisted state (the views list, save/delete) lives in the parent,
+ * passed in as props.
  */
 
-import { Bookmark, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Bookmark, MoreHorizontal, Save, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,14 +26,23 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import type { SavedPagesView } from '@/lib/saved-pages-views'
 
-export interface SavedViewsDropdownProps {
-  views: SavedPagesView[]
-  /** The saved view matching the current tuple, or `null` if none matches. */
-  activeView: SavedPagesView | null
-  onApply: (view: SavedPagesView) => void
-  onDelete: (view: SavedPagesView) => void
+interface NamedView {
+  id: string
+  name: string
+}
+
+export interface SavedViewsDropdownProps<V extends NamedView> {
+  views: V[]
+  /** The saved view the list or query on screen matches, or `null` if none does. */
+  activeView: V | null
+  onApply: (view: V) => void
+  onDelete: (view: V) => void
+  /**
+   * Rows for what else a view can do. With them a view has a ⋯ in place of its
+   * bin, which turns the menu into that view's own: these rows, then *Delete*.
+   */
+  renderViewActions?: ((view: V, close: () => void) => React.ReactNode) | undefined
   /** Fires once the user confirms a name in the save dialog. */
   onSaveCurrentView: (name: string) => void
   /**
@@ -47,20 +56,29 @@ export interface SavedViewsDropdownProps {
   children?: ((close: () => void) => React.ReactNode) | undefined
 }
 
-export function SavedViewsDropdown({
+export function SavedViewsDropdown<V extends NamedView>({
   views,
   activeView,
   onApply,
   onDelete,
+  renderViewActions,
   onSaveCurrentView,
   canSaveCurrentView = true,
   trigger,
   children,
-}: SavedViewsDropdownProps): React.ReactElement {
+}: SavedViewsDropdownProps<V>): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState<{ view: string | null; from: string | null }>(LIST)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const phoneLayout = usePhoneLayout()
+  const actionsView = views.find((view) => view.id === shown.view)
+
+  const handleOpenChange = (next: boolean): void => {
+    setOpen(next)
+    if (next) setShown(LIST)
+  }
+  const close = (): void => setOpen(false)
 
   const triggerButton = trigger ?? (
     <Button
@@ -84,7 +102,36 @@ export function SavedViewsDropdown({
     </Button>
   )
   const menuLabel = trigger ? t('pageBrowser.moreMenu') : t('pageBrowser.savedViews.trigger')
-  const rows = (
+  const actionsMenu = actionsView != null && renderViewActions != null && (
+    <>
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          // No tooltip: it would open with the focus this takes.
+          aria-label={t('pageBrowser.savedViews.back')}
+          onClick={() => setShown({ view: null, from: actionsView.id })}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the ⋯ just pressed is gone, so the focus would fall to the page
+          autoFocus
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+        <h3 className="truncate text-sm font-medium">{actionsView.name}</h3>
+      </div>
+      {renderViewActions(actionsView, close)}
+      <PopoverMenuItem
+        onClick={() => {
+          onDelete(actionsView)
+          close()
+        }}
+      >
+        <Trash2 aria-hidden="true" />
+        {t('action.delete')}
+      </PopoverMenuItem>
+    </>
+  )
+  const rows = actionsMenu || (
     <>
       {trigger != null && (
         <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
@@ -114,16 +161,31 @@ export function SavedViewsDropdown({
                   >
                     <span className="truncate">{view.name}</span>
                   </PopoverMenuItem>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="shrink-0 text-muted-foreground hover:text-destructive"
-                    aria-label={t('pageBrowser.savedViews.delete', { name: view.name })}
-                    onClick={() => onDelete(view)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  {renderViewActions ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="shrink-0 text-muted-foreground"
+                      aria-label={t('pageBrowser.savedViews.actions', { name: view.name })}
+                      onClick={() => setShown({ view: view.id, from: null })}
+                      // oxlint-disable-next-line jsx-a11y/no-autofocus -- back from a view's own menu, on the ⋯ that opened it
+                      autoFocus={view.id === shown.from}
+                    >
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="shrink-0 text-muted-foreground hover:text-destructive"
+                      aria-label={t('pageBrowser.savedViews.delete', { name: view.name })}
+                      onClick={() => onDelete(view)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </li>
               )
             })}
@@ -148,7 +210,7 @@ export function SavedViewsDropdown({
       {children != null && (
         <>
           <Separator className="my-1" />
-          {children(() => setOpen(false))}
+          {children(close)}
         </>
       )}
     </>
@@ -159,7 +221,7 @@ export function SavedViewsDropdown({
       {phoneLayout ? (
         <MenuSheet
           open={open}
-          onOpenChange={setOpen}
+          onOpenChange={handleOpenChange}
           title={menuLabel}
           trigger={<SheetTrigger asChild>{triggerButton}</SheetTrigger>}
           data-testid="saved-views-menu"
@@ -167,7 +229,7 @@ export function SavedViewsDropdown({
           {rows}
         </MenuSheet>
       ) : (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={handleOpenChange}>
           <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
           <MenuPopoverContent align="end" data-testid="saved-views-menu" aria-label={menuLabel}>
             {rows}
@@ -182,3 +244,5 @@ export function SavedViewsDropdown({
     </>
   )
 }
+
+const LIST = { view: null, from: null }

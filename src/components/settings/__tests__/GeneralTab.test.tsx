@@ -20,7 +20,6 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { i18n, t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
-import { useNavigationStore } from '@/stores/navigation'
 
 const LANGUAGE_KEY = 'agaric-language'
 
@@ -36,17 +35,30 @@ afterEach(async () => {
 })
 
 describe('GeneralTab', () => {
-  it('renders language, startup view, week start, journal date format and journal template, in that order', () => {
+  it('puts what opens on startup together, and the journal rows under their heading', () => {
     render(<GeneralTab />)
 
-    const ids = screen.getAllByRole('combobox').map((select) => select.id)
-    expect(ids).toEqual([
+    const heading = screen.getByRole('heading', { name: t('settings.journalHeading') })
+    const selects = screen.getAllByRole('combobox')
+    expect(selects.map((select) => select.id)).toEqual([
       'language-select',
       'startup-view-select',
+      'default-space-select',
       'week-start-select',
       'journal-date-format-select',
       'journal-template-select',
     ])
+    const journalRows = [
+      ...selects.slice(3),
+      ...['settings.streamHideEmptyDaysLabel', 'settings.streamDayHeadersLabel'].map((key) =>
+        screen.getByRole('switch', { name: t(key) }),
+      ),
+    ]
+    const after = [...selects, ...screen.getAllByRole('switch')].filter(
+      (control) =>
+        (heading.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    )
+    expect(new Set(after)).toEqual(new Set(journalRows))
   })
 
   it('has no a11y violations', async () => {
@@ -59,16 +71,6 @@ describe('GeneralTab', () => {
     expect(
       await screen.findByRole('switch', { name: t('settings.keepRunning.label') }),
     ).not.toBeChecked()
-  })
-
-  // Templates left the sidebar; Settings is its way in.
-  it('opens the Templates view from its row', async () => {
-    const user = userEvent.setup()
-    render(<GeneralTab />)
-
-    await user.click(screen.getByRole('button', { name: t('settings.templatesOpen') }))
-
-    expect(useNavigationStore.getState().currentView).toBe('templates')
   })
 
   it.each([

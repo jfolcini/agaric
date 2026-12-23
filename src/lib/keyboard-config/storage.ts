@@ -301,8 +301,9 @@ interface ChordBucket {
   bindings: ShortcutBinding[]
 }
 
-export function findConflicts(): Array<{ ids: string[]; keys: string; category: string }> {
-  const current = getCurrentShortcuts()
+export function findConflicts(
+  current: ShortcutBinding[] = getCurrentShortcuts(),
+): Array<{ ids: string[]; keys: string; category: string }> {
   // Group by exact (keys, category, condition) triple. A missing condition is
   // treated as a wildcard sentinel — wildcards fire unconditionally and so
   // conflict with every other binding on the same (keys, category) pair.

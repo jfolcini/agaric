@@ -28,6 +28,7 @@ import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { getCurrentShortcuts, getShortcutKeys } from '@/lib/keyboard-config'
+import { shortcutMatches } from '@/lib/keyboard-config/filter'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
@@ -176,15 +177,11 @@ export function KeyboardShortcuts({
   // Filter visible shortcuts by description, key text, or category.
   const filteredGroups = useMemo(() => {
     if (!filter.trim()) return shortcutGroups
-    const needle = filter.toLowerCase()
     return shortcutGroups
       .map((group) => ({
         category: group.category,
-        shortcuts: group.shortcuts.filter(
-          (s) =>
-            t(s.description).toLowerCase().includes(needle) ||
-            s.keys.toLowerCase().includes(needle) ||
-            t(group.category).toLowerCase().includes(needle),
+        shortcuts: group.shortcuts.filter((s) =>
+          shortcutMatches({ ...s, category: group.category }, filter, t),
         ),
       }))
       .filter((group) => group.shortcuts.length > 0)

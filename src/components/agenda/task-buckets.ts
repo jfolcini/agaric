@@ -11,6 +11,7 @@ import {
 } from '@/hooks/useBlockReschedule'
 import type { BlockRow } from '@/lib/bindings'
 import { priorityRank } from '@/lib/priority-levels'
+import { isClosedTaskState } from '@/lib/task-states'
 
 export const TASK_BUCKETS = ['overdue', 'today', 'thisWeek', 'later', 'noDate'] as const
 export type TaskBucket = (typeof TASK_BUCKETS)[number]
@@ -127,7 +128,7 @@ export function placedInPanel(
 export function placedInAgenda(task: BlockRow, today: string): PlacedTask | undefined {
   if (task.todo_state === null) return undefined
   const date = task.due_date || task.scheduled_date
-  const late = task.todo_state !== 'DONE' && isOverdue(task, today)
+  const late = !isClosedTaskState(task.todo_state) && isOverdue(task, today)
   return {
     task,
     fields: late
@@ -153,6 +154,12 @@ export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
   for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
   return days
 }
+
+/** A task on a calendar's `day`. */
+export const placedOn = (task: BlockRow, day: string): PlacedTask => ({
+  task,
+  fields: RESCHEDULE_FIELDS.filter((field) => task[field] === day),
+})
 
 interface WeekTasks {
   /** By priority. A task due on one day and scheduled on another is on both. */

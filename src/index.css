@@ -13,9 +13,13 @@
 /* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
 @custom-variant tasks-beside (&:where([data-tasks-beside] *));
 
-/* A task row takes two lines: on a narrow window, beside the day's notes, and in the week's columns. */
+/* A task row takes two lines: on a narrow window, in a list the side pane leaves little room
+ * (`@container/task-list`), beside the day's notes, and in the week's columns. */
 @custom-variant two-line {
   @media (width < 40rem) {
+    @slot;
+  }
+  @container task-list (width < 30rem) {
     @slot;
   }
   &:where([data-tasks-beside] *, [data-week-columns] *) {
@@ -3409,6 +3413,24 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ── A task ticked by hand ─────────────────────────────────────
+ * The box fills while its check is drawn. The check's path runs right to left,
+ * so its dash comes in from past its end, as `icon-draw`'s others do. */
+.task-ticked .task-checkbox-done {
+  animation: task-fill var(--duration-fast) var(--ease-out);
+  path {
+    stroke-dasharray: 23 25;
+    stroke-dashoffset: -24;
+    animation: icon-draw var(--duration-normal) var(--ease-out) forwards;
+  }
+}
+
+@keyframes task-fill {
+  from {
+    background-color: transparent;
   }
 }
 

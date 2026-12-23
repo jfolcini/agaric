@@ -70,7 +70,6 @@ function makeRow(id: string, content: string): PageWithMetadataRow {
     lastModifiedAt: null,
     inboundLinkCount: 0,
     childBlockCount: 0,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   } as unknown as PageWithMetadataRow
 }
 

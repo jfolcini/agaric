@@ -27,6 +27,7 @@ import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { type FilterToken, parse, type SearchQueryAST, tokenize } from '@/lib/search-query'
+import { isOrWord } from '@/lib/search-query/classify-word'
 import {
   canonical,
   compileFilterTree,
@@ -371,22 +372,38 @@ function exprWords(expr: FilterExpr): string | null {
   for (const child of expr.children) {
     const words = exprWords(child)
     if (words === null) return null
-    parts.push(expr.type === 'And' && child.type === 'Or' ? `(${words})` : words)
+    const joinsOr = expr.type === 'And' && child.type === 'Or' && child.children.length > 1
+    parts.push(joinsOr ? `(${words})` : words)
   }
   return parts.join(expr.type === 'And' ? ' ' : ' OR ')
 }
 
+/** `words`, then the conditions of `filter`, each in parentheses where its `OR` would take in the other. */
+function textWithWords(words: string, filter: FilterExpr): string | null {
+  if (filter.type === 'And' && filter.children.length === 0) return words
+  const conditionWords = exprWords({ type: 'And', children: [filter] })
+  if (conditionWords === null) return null
+  return `${tokenize(words, true).some(isOrWord) ? `(${words})` : words} ${conditionWords}`
+}
+
 /**
- * The search-syntax text the builder saves for `filter`, or `null` when only a
- * `v2:` payload holds it. The words are written node by node and kept only when
- * the block would read them back as the same tree of the same leaves, so a
- * filter the syntax cannot say (a `Not`, a value the reader would retype, text
- * the older reader would claim) is never saved as a text that means something
- * else. A tag is its chip, which follows a rename as the payload's id does.
+ * The search-syntax text of `filter` and the full-text words beside it, or
+ * `null` when the syntax cannot hold them: a `v2:` payload then holds the
+ * filter, and nothing holds the words. The conditions are written node by node
+ * and the text kept only when the block would read back the same words and the
+ * same tree of the same leaves, so what the syntax cannot say (a `Not`, a value
+ * the reader would retype, a word that reads as a filter, text the older reader
+ * would claim) is never saved as a text that means something else. A tag is its
+ * chip, which follows a rename as the payload's id does.
  */
-export function filterToQueryText(filter: FilterExpr): string | null {
-  const text = exprWords(filter)
+export function filterToQueryText(filter: FilterExpr, fulltext = ''): string | null {
+  const words = fulltext.trim()
+  const text = words === '' ? exprWords(filter) : textWithWords(words, filter)
   if (text === null || isLegacyQueryText(text)) return null
   const read = compileQueryTextWithTags(text, [])
-  return read.ok && normalisedTree(read.filter) === normalisedTree(filter) ? text : null
+  return read.ok &&
+    read.fulltext === words &&
+    normalisedTree(read.filter) === normalisedTree(filter)
+    ? text
+    : null
 }

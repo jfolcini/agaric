@@ -1,20 +1,15 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { folderToggle, pageRow, selectPageByHold } from './domain'
 import { createPageFromPagesView, expect, navigateToView, test, waitForBoot } from './helpers'
 
 /**
- * Geometry guard for the `Pages` list's two row shapes.
+ * Geometry guard for the rows of the `Pages` list.
  *
- * The list interleaves flat top-level page rows (`PageRow`) with
- * namespace subtrees (`PageTreeItem`). A subtree whose inset differs from
- * the flat rows' starts left or right of them, which inverts the
- * hierarchy on screen: every flat page listed after a namespace root
- * looks like a child of that root. Reported against 0.10.0 on a vault
- * where a top-level `Nico` page read as `workstations/management/Nico`.
- *
- * A flat row's title starts at its padding, so `TreePageRow`
- * insets the tree by that padding alone. These assertions are the pin on
- * both sides — they redden if either side's inset changes alone.
+ * A folder that starts left or right of the top-level pages inverts the
+ * hierarchy on screen: every page listed after it looks like one in it.
+ * Reported against 0.10.0 on a vault where a top-level `Nico` page read as
+ * `workstations/management/Nico`.
  *
  * jsdom has no layout engine, so this cannot live in a vitest file.
  */
@@ -55,10 +50,8 @@ test.describe('Pages view — namespace indentation @pages', () => {
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
     // Where a flat row's content begins: its button covers the row's padding too.
     const flatTitle = flatRow.locator('.page-browser-item-title')
-    const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
-    const nestedTitle = page.locator(
-      `[data-page-tree-row] span[data-page-title="${NAMESPACED_PAGE}"]`,
-    )
+    const namespaceRoot = folderToggle(page, 'work').locator('svg')
+    const nestedTitle = pageRow(page, NAMESPACED_PAGE).locator('.page-browser-item-title')
 
     await expect(flatTitle).toBeVisible()
     await expect(namespaceRoot).toBeVisible()
@@ -80,11 +73,8 @@ test.describe('Pages view — namespace indentation @pages', () => {
 
 const iPhone13 = devices['iPhone 13']
 
-/**
- * One namespace level's step in `PageTreeItem` plus the leaf's own inset and
- * its page icon, which a flat row's title has no counterpart for.
- */
-const MAX_ONE_LEVEL_INSET_PX = 56
+/** A step per folder (`rowInset`). */
+const ONE_LEVEL_INSET_PX = 16
 
 test.describe('Pages view — namespace indentation on a phone @pages @mobile', () => {
   test.use({
@@ -108,10 +98,8 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
 
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
     const flatTitle = flatRow.locator('.page-browser-item-title')
-    const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
-    const nestedTitle = page.locator(
-      `[data-page-tree-row] span[data-page-title="${NAMESPACED_PAGE}"]`,
-    )
+    const namespaceRoot = folderToggle(page, 'work').locator('svg')
+    const nestedTitle = pageRow(page, NAMESPACED_PAGE).locator('.page-browser-item-title')
 
     await expect(flatTitle).toBeVisible()
     await expect(namespaceRoot).toBeVisible()
@@ -122,8 +110,7 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
     ).toBeLessThanOrEqual(1)
 
     const nestedInset = (await leftEdge(nestedTitle)) - (await leftEdge(flatTitle))
-    expect(nestedInset).toBeGreaterThan(0)
-    expect(nestedInset).toBeLessThanOrEqual(MAX_ONE_LEVEL_INSET_PX)
+    expect(nestedInset).toBe(ONE_LEVEL_INSET_PX)
   })
 
   // In selection mode the phone row shows its checkbox again, after the
@@ -137,13 +124,10 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
 
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
     const flatTitle = flatRow.locator('.page-browser-item-title')
-    const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
+    const namespaceRoot = folderToggle(page, 'work').locator('svg')
     await expect(flatTitle).toBeVisible()
 
-    // A long press is the phone's way into selection mode.
-    await flatRow.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 })
-    await expect(flatRow).toHaveAttribute('data-selected', 'true')
-    await flatRow.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true, button: 0 })
+    await selectPageByHold(page, FLAT_PAGE)
     await expect(flatRow.getByRole('checkbox')).toBeVisible()
 
     expect(

@@ -81,6 +81,11 @@ const WORK = { id: SEED_IDS.SPACE_WORK, name: 'Work', accent_color: null }
 
 type User = ReturnType<typeof userEvent.setup>
 
+/** Open the folded list of built-in properties. */
+async function unfoldBuiltins(user: User): Promise<void> {
+  await user.click(await screen.findByTestId('properties-builtin-toggle'))
+}
+
 /** Open `key`'s property sheet from its row. */
 async function openSheet(user: User, key: string): Promise<HTMLElement> {
   await user.click(
@@ -630,6 +635,7 @@ describe('PropertyDefinitionsList', () => {
     )
 
     render(<PropertyDefinitionsList />)
+    await unfoldBuiltins(userEvent.setup())
 
     expect(await screen.findByText('Priority')).toBeInTheDocument()
     for (const key of ['priority', 'repeat']) {
@@ -649,6 +655,29 @@ describe('PropertyDefinitionsList', () => {
     ).toBeInTheDocument()
   })
 
+  it("folds the built-in ones under the space's own, and a search finds both", async () => {
+    const user = userEvent.setup()
+    stubDefs(pageOf([makeBuiltinDef('priority', 'select', '["1"]'), makePropDef('print-run')]))
+    const names = () => screen.getAllByRole('listitem').map((row) => row.textContent)
+
+    render(<PropertyDefinitionsList />)
+
+    expect(await screen.findByText('Print Run')).toBeInTheDocument()
+    expect(names()).toHaveLength(1)
+    await user.click(screen.getByTestId('properties-builtin-toggle'))
+    expect(names()).toEqual([
+      expect.stringContaining('Print Run'),
+      expect.stringContaining('Priority'),
+    ])
+    await user.click(screen.getByTestId('properties-builtin-toggle'))
+    expect(names()).toHaveLength(1)
+
+    await user.type(screen.getByRole('textbox', { name: t('propertiesView.search') }), 'pri')
+
+    expect(names()).toHaveLength(2)
+    expect(screen.queryByTestId('properties-builtin-toggle')).not.toBeInTheDocument()
+  })
+
   it('has no a11y violations with built-ins locked', async () => {
     stubDefs(
       pageOf([
@@ -659,6 +688,7 @@ describe('PropertyDefinitionsList', () => {
     )
 
     const { container } = render(<PropertyDefinitionsList />)
+    await unfoldBuiltins(userEvent.setup())
 
     await screen.findByTestId('builtin-lock-priority')
     await waitFor(async () => {
@@ -729,7 +759,7 @@ describe('PropertyDefinitionsList', () => {
 
       const { container } = render(<PropertyDefinitionsList />)
 
-      await screen.findByText('Todo State')
+      await unfoldBuiltins(user)
       await user.click(screen.getByRole('button', { name: t('propertiesView.taskCycleHelpLabel') }))
       expect(
         await screen.findByRole('dialog', { name: t('propertiesView.taskCycleHelpLabel') }),
@@ -747,6 +777,7 @@ describe('PropertyDefinitionsList', () => {
       )
 
       render(<PropertyDefinitionsList />)
+      await unfoldBuiltins(userEvent.setup())
 
       await screen.findByText('Priority')
       expect(screen.queryByTestId('todo-state-cycle-help')).not.toBeInTheDocument()
@@ -913,6 +944,7 @@ describe('PropertyDefinitionsList', () => {
       const user = userEvent.setup()
       stubDefs(pageOf([makePropDef('project'), makeBuiltinDef('priority', 'select', '["1"]')]))
       render(<PropertyDefinitionsList />)
+      await unfoldBuiltins(user)
       await screen.findByText('Priority')
       // A built-in opens no sheet at all.
       expect(

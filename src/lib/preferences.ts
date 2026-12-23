@@ -1223,8 +1223,6 @@ export interface UpdateStatusValue {
   currentVersion?: string | undefined
   /** The newer version offered by the updater — set only when `status === 'available'`. */
   availableVersion?: string | undefined
-  /** Failure message captured on `status === 'error'` (never swallowed). */
-  error?: string | undefined
   /** ISO timestamp of the last COMPLETED check attempt (success or failure). */
   lastCheckedAt?: string | undefined
 }
@@ -1267,7 +1265,6 @@ const UPDATE_STATUS_PREFERENCE: PreferenceDefinition<UpdateStatusValue> = {
     const result: UpdateStatusValue = { status: status as UpdateCheckStatus }
     if (typeof p['currentVersion'] === 'string') result.currentVersion = p['currentVersion']
     if (typeof p['availableVersion'] === 'string') result.availableVersion = p['availableVersion']
-    if (typeof p['error'] === 'string') result.error = p['error']
     if (typeof p['lastCheckedAt'] === 'string') result.lastCheckedAt = p['lastCheckedAt']
     return result
   },
@@ -1335,6 +1332,19 @@ const MEETING_TEMPLATE_PREFERENCE: PreferenceDefinition<string> = {
   defaultValue: '',
   parse: (raw) => raw,
   serialize: (value) => value,
+}
+
+/**
+ * `agaric:pages-folded:<spaceId>` — the folders the user folded in the Pages
+ * view, by path (`Projects/Work`).
+ */
+const PAGES_FOLDED_PREFERENCE: PreferenceDefinition<string[]> = {
+  key: 'agaric:pages-folded',
+  scope: 'space',
+  version: 1,
+  defaultValue: [] as string[],
+  parse: parseStringArray,
+  serialize: jsonSerialize<string[]>,
 }
 
 /** The graph's local mode and its hop depth. */
@@ -1785,6 +1795,7 @@ export const PREFERENCES = {
   blockCollapseLegacy: BLOCK_COLLAPSE_LEGACY_PREFERENCE,
   pathHistory: PATH_HISTORY_PREFERENCE,
   meetingTemplate: MEETING_TEMPLATE_PREFERENCE,
+  pagesFolded: PAGES_FOLDED_PREFERENCE,
   graphLocal: GRAPH_LOCAL_PREFERENCE,
   recentSearches: RECENT_SEARCHES_PREFERENCE,
   recentCommandsPalette: RECENT_COMMANDS_PALETTE_PREFERENCE,
