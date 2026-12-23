@@ -1,15 +1,16 @@
 # Session 5020 — the frontend tests the code review missed
 
-The second half of #7588's frontend part, after session 5012: the missing tests and three tooling items. Each gap was checked by breaking the guarded line and seeing whether any test went red.
+The second half of #7588's frontend part, after session 5012: the missing tests and two tooling fixes. Each gap was checked by breaking the guarded line and seeing whether any test went red.
 
 Tests added, each red with the line it covers broken:
 
 - `property-change-dispatch.test.ts`: a `listen()` that rejects is tried again by the next caller. Without the reset, `listen` is called once.
 - `useStreamDates.test.ts`: the growth after a failed one also fetches the days that one missed. Recording the failed window as loaded skips them.
-- `TrashView.test.tsx`: a restore-all that fails part way reads the list again. Without the reload the restored row stays.
+- `TrashView.test.tsx`: a restore-all, and an empty Trash, that fails part way reads the list again. Without the reload the row that left stays.
+- `import-away.test.tsx`: an adoption after a cancelled one imports. Without the reset of the cancel flag the second stops before its first note. The flag also leaked between tests, so the runner's test reset now clears it.
 - `TagSearchList.test.tsx`: the test for an older answer arriving last passed without its guard, because the older answer was a superset that the typed text filtered to the same rows. It now lacks one, as a capped answer does.
 
-Already covered, seen red the same way: a peer's change that arrives after a save (`late` in `page-mode.property.test.ts`, #7562), a second finger while a drag or menu holds the touch (`SortableBlock.test.tsx`), adopting after a cancelled import (`import-away.test.tsx`), bare inline nodes in pasted HTML (`html-to-blocks.test.ts`), and a swipe that starts revealed (`use-block-swipe-actions.test.ts`).
+Already covered, seen red the same way: a peer's change that arrives after a save (`late` in `page-mode.property.test.ts`, #7562), a second finger while a drag or menu holds the touch (`SortableBlock.test.tsx`), bare inline nodes in pasted HTML (`html-to-blocks.test.ts`), and a swipe that starts revealed (`use-block-swipe-actions.test.ts`).
 
 Tooling:
 
