@@ -308,8 +308,9 @@ function movedMessage(
 }
 
 /**
- * Give dragged tasks, all of one page, the `data-drop-date` they were let go on.
- * It is one change: one Undo takes all of them back.
+ * Give dragged tasks the `data-drop-date` they were let go on. A list row lifts
+ * one task and a note's grip its own tree's selection, so they are of one page,
+ * and one Undo there takes all of them back.
  */
 export async function moveTasks(lifted: readonly PlacedTask[], day: string): Promise<void> {
   const to = day === NO_DATE ? null : day

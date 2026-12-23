@@ -119,9 +119,14 @@ function showMessage(
   dismissMessage()
   // A toast of its own: one updated in place keeps its spot behind newer toasts and
   // what is left of its time, and goes with the old one if that is on its way out.
-  const id = notify(message, { duration: 5000, action: { label, onClick } })
   const stopWatching = useUndoStore.subscribe(() => {
     if (!stands()) dismissMessage()
+  })
+  const id = notify(message, {
+    duration: 5000,
+    action: { label, onClick },
+    onAutoClose: stopWatching,
+    onDismiss: stopWatching,
   })
   dismissMessage = () => {
     stopWatching()

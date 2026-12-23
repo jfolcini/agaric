@@ -228,10 +228,6 @@ export function IntegrityCheckSection({
     },
     [t],
   )
-  const handleCopy = useCallback(async () => {
-    if (report === null) return
-    await copy(report)
-  }, [report, copy])
   const busy = running || rebuilding
   const rebuildable =
     report !== null && groupByKind(report).some((group) => group.kind === 'rebuildable')
@@ -285,7 +281,7 @@ export function IntegrityCheckSection({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  void handleCopy()
+                  void copy(report)
                 }}
                 data-testid="integrity-copy-button"
               >

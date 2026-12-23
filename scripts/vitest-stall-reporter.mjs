@@ -32,6 +32,13 @@ export default class StallReporter {
     console.error(`\nStill running after ${STALLED_AFTER_MS / 60_000} minutes. Open files:`)
     for (const [path, state] of this.#open) console.error(`  ${path}: ${state}`)
     // STAT and TIME tell a worker that spins from one that waits.
-    console.error(execFileSync('ps', ['-Ao', 'pid,ppid,stat,time,rss,comm'], { encoding: 'utf8' }))
+    try {
+      console.error(
+        execFileSync('ps', ['-Ao', 'pid,ppid,stat,time,rss,comm'], { encoding: 'utf8' }),
+      )
+    } catch (error) {
+      // Thrown from the timer, it would end the run.
+      console.error(`No process list: ${String(error)}`)
+    }
   }
 }

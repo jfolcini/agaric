@@ -84,4 +84,4 @@ function Alert({
   )
 }
 
-export { Alert, ALERT_ICONS, alertVariants }
+export { Alert, alertVariants }
