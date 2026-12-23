@@ -5072,4 +5072,139 @@ mod tests {
             "the catch-up swept what the session deferred, and nothing is left in flight"
         );
     }
+
+    // ======================================================================
+    // The resync tick and the foreground
+    // ======================================================================
+
+    /// A bind policy that names no LAN, so the loop never rebinds, and that tells
+    /// when a resync tick has asked it: each tick does, ahead of its foreground gate.
+    #[derive(Default)]
+    struct TickWitness {
+        asked: Notify,
+    }
+
+    impl BindPolicy for TickWitness {
+        fn target(&self) -> BindDecision {
+            self.asked.notify_one();
+            BindDecision {
+                bind: (std::net::Ipv4Addr::LOCALHOST, 0).into(),
+                prefix_len: 32,
+                lan_ip: None,
+                verdicts: Vec::new(),
+                internet_facing: false,
+                level: crate::sync_daemon::lan_interface::Level::Info,
+                default_route_source: None,
+            }
+        }
+    }
+
+    /// Run the select loop through its first resync tick, then stop it.
+    ///
+    /// The stop is asked for once the tick has asked the bind policy, and the loop
+    /// sees it only when that tick's body has finished: a round the tick started
+    /// has run to its end by the time this returns.
+    async fn run_one_resync_tick(
+        ctx: &SyncSessionContext<'_>,
+        daemon: &SyncDaemonContext,
+        discovered: &mut DiscoveredPeers,
+    ) {
+        let bind = TickWitness::default();
+        let shutdown = Notify::new();
+        let mut accept_task = tokio::spawn(std::future::pending());
+        let mut mdns_events: n0_future::boxed::BoxStream<DiscoveryEvent> =
+            Box::pin(n0_future::stream::pending());
+        let run = run_select_loop(
+            ctx,
+            daemon,
+            &shutdown,
+            EndpointWatch {
+                accept_task: &mut accept_task,
+                bound_ip: std::net::Ipv4Addr::LOCALHOST.into(),
+                bind_policy: &bind,
+            },
+            &mut mdns_events,
+            discovered,
+        );
+        tokio::pin!(run);
+        tokio::select! {
+            biased;
+            _ = &mut run => panic!("nothing has stopped the loop yet"),
+            () = bind.asked.notified() => {}
+        }
+        shutdown.notify_one();
+        assert!(
+            matches!(run.await, LoopExit::Shutdown),
+            "the loop stops when asked to"
+        );
+    }
+
+    /// Minimized, a resync tick runs no round; back in the foreground, it does.
+    ///
+    /// The round is seen through a paired peer that is due and announces another
+    /// key than the one bound to it: a round refuses it, booking one failure, and
+    /// dials nothing.
+    #[tokio::test]
+    async fn a_resync_tick_runs_its_round_only_in_the_foreground() {
+        const PEER: &str = "PEER_DUE";
+
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        peer_refs::upsert_peer_ref(&pool, PEER).await.unwrap();
+        peer_refs::bind_endpoint_id(&pool, PEER, &SecretKey::generate().public().to_string())
+            .await
+            .unwrap();
+        let harness = crate::transport::test_support::ServiceHarness::new().await;
+        let daemon = SyncDaemonContext {
+            pool,
+            device_id: "DEV_MINIMIZED".into(),
+            materializer: Arc::new(crate::apply_host::test_support::RecordingApplyHost::new()),
+            scheduler: Arc::new(SyncScheduler::new()),
+            endpoint_secret: SecretKey::generate(),
+            event_sink: Arc::new(RecordingEventSink::new()),
+            cancel: Arc::new(AtomicBool::new(false)),
+            lifecycle: LifecycleHooks::new(),
+            internet_relay: false,
+        };
+        let ctx = SyncSessionContext {
+            pool: &daemon.pool,
+            device_id: &daemon.device_id,
+            materializer: &daemon.materializer,
+            scheduler: &daemon.scheduler,
+            event_sink: &daemon.event_sink,
+            cancel: &daemon.cancel,
+            endpoint: &harness.client_endpoint,
+            bind_prefix_len: None,
+            relay_url: None,
+        };
+        let mut discovered: DiscoveredPeers = [(
+            PEER.to_string(),
+            (
+                DiscoveredPeer {
+                    device_id: PEER.to_string(),
+                    endpoint_id: Some(crate::mdns::test_endpoint_id(PEER)),
+                    addresses: vec![std::net::Ipv4Addr::LOCALHOST.into()],
+                    port: 1,
+                },
+                tokio::time::Instant::now(),
+            ),
+        )]
+        .into_iter()
+        .collect();
+
+        daemon.lifecycle.mark_backgrounded();
+        run_one_resync_tick(&ctx, &daemon, &mut discovered).await;
+        assert_eq!(
+            daemon.scheduler.failure_count(PEER),
+            0,
+            "a tick of a minimized app must not run the round"
+        );
+
+        daemon.lifecycle.mark_foreground();
+        run_one_resync_tick(&ctx, &daemon, &mut discovered).await;
+        assert_eq!(
+            daemon.scheduler.failure_count(PEER),
+            1,
+            "back in the foreground the tick runs the round, which refuses the due peer"
+        );
+    }
 }
