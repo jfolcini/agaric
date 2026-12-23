@@ -1656,6 +1656,7 @@ export function BlockTree({
             invalidationKey={batchPropertiesInvalidationKey}
           >
             <BlockZoomBar
+              pageId={rootParentId}
               breadcrumbs={zoomBreadcrumb}
               onNavigate={handleZoomIn}
               onZoomToRoot={zoomToRoot}

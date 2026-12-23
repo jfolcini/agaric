@@ -1294,10 +1294,10 @@ const LIST_VIEWS: ListView[] = [
     name: 'Pages',
     rows: '[id^="page-row-"]',
     // set_title, list_pages_with_metadata, and query_by_property for the
-    // space's saved views and once for its page icons, which nothing on the
-    // journal asked for. Visible rows prefetch their subtree only on touch, and
-    // this viewport is a mouse one.
-    ipcOnOpen: 4,
+    // space's saved views; its page icons are read by then, for the journal's
+    // own page names. Visible rows prefetch their subtree only on touch,
+    // and this viewport is a mouse one.
+    ipcOnOpen: 3,
     seed: (page) =>
       invokeEach(
         page,
@@ -1333,9 +1333,8 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Search',
     rows: '[data-testid^="search-result-row-"]',
-    // set_title, search_blocks, resolve_page_by_alias, batch_resolve, and
-    // query_by_property once for the space's page icons, as in Pages
-    ipcOnOpen: 5,
+    // set_title, search_blocks, resolve_page_by_alias, batch_resolve
+    ipcOnOpen: 4,
     // Every block of the big page holds `**bold**`.
     seed: (page) => seedBigPage(page, []),
     open: async (page) => {

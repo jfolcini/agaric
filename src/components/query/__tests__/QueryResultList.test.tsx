@@ -6,12 +6,14 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { toast } from '@/__tests__/mocks/sonner'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import type { BlockRow } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@tauri-apps/api/core', async () => {
@@ -166,11 +168,15 @@ describe('QueryResultList', () => {
   it('renders page title as plain text when pageTitles map has the page_id', () => {
     const results = [makeBlock({ id: 'B1', content: 'With page', parent_id: 'P1', page_id: 'P1' })]
     const pageTitles = new Map([['P1', 'My Page']])
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    seedPageIcons('SPACE_1', { P1: '🌱' })
 
     render(<QueryResultList results={results} pageTitles={pageTitles} />)
 
     // Plain text, not a nested `role="link"`: see QueryResultList.tsx.
-    expect(screen.getByText('My Page')).toBeInTheDocument()
+    const pageName = screen.getByText('My Page')
+    expect(pageName.querySelector('[data-page-icon]')).toHaveTextContent('🌱')
+    expect(screen.getByRole('listitem')).toHaveAccessibleName('With page My Page')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 

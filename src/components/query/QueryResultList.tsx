@@ -3,6 +3,7 @@ import type React from 'react'
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import {
@@ -183,6 +184,7 @@ export function QueryResultList({
               {shownPage && (
                 // Plain text, not `PageLink`: the row's own click and Enter open this page.
                 <span className="ml-auto max-w-[120px] shrink-0 truncate text-xs text-muted-foreground two-line:ml-0">
+                  <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
                   {shownPage}
                 </span>
               )}

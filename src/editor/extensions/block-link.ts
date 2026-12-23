@@ -27,6 +27,7 @@ import type { ComponentProps } from 'react'
 
 import { BrokenBlockLink } from '@/components/RichContentRenderer/marks/blockLink'
 import { storableLinkLabel } from '@/editor/markdown-common'
+import { watchPageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -136,6 +137,13 @@ export const BlockLink = Node.create<BlockLinkOptions>({
       // Its own direction, so its title does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
+      // An attribute that `index.css` draws, as on the static link: not text,
+      // so it is neither copied nor found.
+      const showIcon = (icon: string | undefined) => {
+        if (icon === undefined) dom.removeAttribute('data-icon')
+        else dom.setAttribute('data-icon', icon)
+      }
+      let unwatchIcon = watchPageIcon(currentId, showIcon)
       const isBroken = (id: string) => options.resolveStatus?.(id) === 'deleted'
       let brokenChip: ReactRenderer<unknown, ComponentProps<typeof BrokenBlockLink>> | null = null
 
@@ -165,6 +173,10 @@ export const BlockLink = Node.create<BlockLinkOptions>({
       }
 
       function render(blockId: string, label: string | null) {
+        if (blockId !== currentId) {
+          unwatchIcon()
+          unwatchIcon = watchPageIcon(blockId, showIcon)
+        }
         currentId = blockId
         if (isBroken(blockId)) {
           renderBroken(blockId, label)
@@ -216,6 +228,7 @@ export const BlockLink = Node.create<BlockLinkOptions>({
         destroy() {
           dom.removeEventListener('click', clickHandler)
           brokenChip?.destroy()
+          unwatchIcon()
         },
       }
     }

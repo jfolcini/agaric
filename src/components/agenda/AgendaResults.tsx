@@ -21,6 +21,7 @@ import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import { placedInAgenda } from '@/components/agenda/task-buckets'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { PageIcon } from '@/components/common/PageIcon'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
@@ -455,6 +456,12 @@ export function AgendaResults({
                 action={row.group.special === 'Overdue' && <MoveToToday tasks={row.group.blocks} />}
               >
                 <h2 data-testid="agenda-group-header">
+                  {groupBy === 'page' && (
+                    <PageIcon
+                      pageId={row.group.blocks[0]?.page_id ?? ''}
+                      className="me-1 align-text-bottom"
+                    />
+                  )}
                   <SectionCount label={displayLabel} count={row.group.blocks.length} />
                 </h2>
               </SectionGroupHeader>
