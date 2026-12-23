@@ -10,7 +10,10 @@ The palette (Ctrl+K) and the search sheet that shows it keep the same window. Ma
 
 **`just check-fe` and the pre-push run the hand-stub ratchet when a test file changed.** The ratchet reads test files through `fs`, so vitest's graph never picked it. It now strips comments only from files that name the mock, and once.
 
-**Two specs raced; both were reproduced by stretching the gap, not by load.**
+**Three specs raced; the first two were reproduced by stretching the gap, the third by load.**
 
 - `menus-popovers.spec.ts`, "an outside click closes the JournalCalendarDropdown": Radix listens for outside presses from a zero-delay timer it sets as the calendar opens, and the click could come first. With such timers delayed: 5 of 8 failed before, 0 of 8 after.
 - `reload-keeps-editor.spec.ts`: four tests need typed text to be still unsaved when a peer's edit or a reload arrives, and a stall longer than the debounce broke that. They hold the page's timers for those steps. With a stall of 2.3 seconds put in: 12 of 12 failed before, 0 of 12 after. "the selection and the editor's own undo history survive a reload" was left alone: 54 runs with the event swept across the commit stayed green. So was the draft test, which the stall does not affect.
+- `windows-close.spec.ts`, "with Animations off a window is gone at once", failed once in this PR's own CI run. The setting leaves an exit of 0.01 ms, and the window goes when the browser reports its end, which can take more than the three frames the test counted: 3 of 40 failed at a load of 19. The test now holds the exit and reads its length, for the setting and for the system's reduced motion: 80 of 80 passed under that load, and an exit of 200 ms fails it.
+
+`index.css` said that these exits lose their animation name; its selector never matched them. Making it match was tried and dropped: the Select that turns Animations off loses its exit midway, Radix never hears it end, and the page stays hidden behind it. The comment says so now, and the selector that matched nothing is gone.
