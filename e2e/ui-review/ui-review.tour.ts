@@ -36,6 +36,7 @@ import {
   activeMenu,
   answerUpdateCheck,
   chooseSelectOption,
+  deleteBlockViaContextMenu,
   navigateToView,
   openMobileSidebar,
   openSettingsTab,
@@ -356,6 +357,18 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
     await goToPage(page, layout, 'Meetings')
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
     await page.getByText('Undo last page action').click()
+  })
+  await shot('undo-named', async () => {
+    await deleteBlockViaContextMenu(page, page.getByTestId('sortable-block').first())
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByText('Undo last page action').click()
+    await expect(page.getByText(/^Undid delete: /)).toBeVisible()
+  })
+  await shot('redo-named', async () => {
+    // Not the message's own button: the shot before can outlast its five seconds.
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByText('Redo last page action').click()
+    await expect(page.getByText(/^Redid delete: /)).toBeVisible()
   })
 }
 

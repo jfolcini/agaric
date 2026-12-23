@@ -105,7 +105,7 @@
       "error": null,
       "name": "undo_the_rename",
       "returns": [
-        "undo_ops#reversed_op_type=rename_property_key#new_op_type=rename_property_key#is_redo=false"
+        "undo_ops#reversed_op_type=rename_property_key#new_op_type=rename_property_key#is_redo=false#block_id=01TESTSPACE000000000000001"
       ]
     },
     {
@@ -113,7 +113,7 @@
       "error": null,
       "name": "undo_the_delete",
       "returns": [
-        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false"
+        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
       ]
     }
   ],

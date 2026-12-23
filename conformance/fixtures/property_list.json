@@ -277,7 +277,9 @@
       "code": null,
       "error": null,
       "name": "undo_restores_the_list_a_set_replaced",
-      "returns": ["undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,
@@ -290,7 +292,9 @@
       "code": null,
       "error": null,
       "name": "undo_restores_a_deleted_list",
-      "returns": ["undo_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     }
   ],
   "expected_queries": [

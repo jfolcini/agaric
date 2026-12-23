@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { resolveStoreTitle, unresolvedBlockLabel } from '@/lib/block-title'
+import { resolveStoreTitle, titleRefIds, unresolvedBlockLabel } from '@/lib/block-title'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -45,7 +45,8 @@ const ULID_LINK_RE =
  * `${spaceId}::${ulid}` so the membership check has to use
  * the same composite key — a bare-id lookup would treat a previous-
  * space cache hit as "already cached" and skip the (now space-scoped)
- * batch resolve, leaking the foreign title into the chip render.
+ * batch resolve, leaking the foreign title into the chip render. A cached
+ * target's own title can name others (`shownTitle`), so those count too.
  */
 export function collectUncachedLinkIds(
   blocks: ReadonlyArray<{ content: string | null }>,
@@ -57,14 +58,18 @@ export function collectUncachedLinkIds(
     if (!b.content) continue
     for (const m of b.content.matchAll(ULID_LINK_RE)) {
       const id = (m[1] ?? m[2]) as string
-      if (!currentCache.has(keyFor(spaceId, id))) uncached.add(id)
+      const named = titleRefIds(currentCache.get(keyFor(spaceId, id))?.title ?? '')
+      for (const ref of [id, ...named]) {
+        if (!currentCache.has(keyFor(spaceId, ref))) uncached.add(ref)
+      }
     }
   }
   return uncached
 }
 
 /**
- * Batch-resolve the given ids and write results back to the resolve store.
+ * Batch-resolve the given ids, and then the ones their titles name, and write
+ * results back to the resolve store.
  * A page can link more targets than `batch_resolve` accepts in one call, so
  * the ids go in chunks of {@link MAX_BATCH_BLOCK_IDS}, one after another to
  * leave the reader pool to the rest of the app. Each chunk's failure is
@@ -134,6 +139,11 @@ export async function fetchAndCacheLinks(
       logger.warn('BlockTree', 'Batch resolve failed for uncached block links', undefined, err)
     }
   }
+  const { cache } = useResolveStore.getState()
+  const named = all
+    .flatMap((id) => titleRefIds(cache.get(keyFor(spaceId, id))?.title ?? ''))
+    .filter((id) => !cache.has(keyFor(spaceId, id)))
+  if (named.length > 0) await fetchAndCacheLinks(new Set(named), spaceId, isCancelled)
 }
 
 /**

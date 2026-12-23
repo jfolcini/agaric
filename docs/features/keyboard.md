@@ -121,7 +121,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical) |
 | `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor) |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
-| `Ctrl+T` | Open in new tab (desktop) |
+| `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, and the page picked or created there opens in a new tab |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |

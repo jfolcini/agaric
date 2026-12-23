@@ -633,6 +633,20 @@ const BOOKMARKS_COLLAPSED_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
+ * `tag-fields-collapsed` — the disclosure state of a tag page's *Fields and
+ * bulk edit*, one for every tag. Default true: it holds the tag's settings,
+ * below what the tag is on.
+ */
+const TAG_FIELDS_COLLAPSED_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'tag-fields-collapsed',
+  scope: 'device',
+  version: 1,
+  defaultValue: true,
+  parse: (raw) => raw !== 'false',
+  serialize: jsonSerialize<boolean>,
+}
+
+/**
  * `agaric-tab-indents-blocks` — Tab/Shift+Tab indents blocks
  * (`src/lib/editor-preferences.ts`). Default true.
  */
@@ -1622,6 +1636,7 @@ export const PREFERENCES = {
   pinnedSearchScope: PINNED_SEARCH_SCOPE_PREFERENCE,
   emojiPickerEnabled: EMOJI_PICKER_ENABLED_PREFERENCE,
   bookmarksCollapsed: BOOKMARKS_COLLAPSED_PREFERENCE,
+  tagFieldsCollapsed: TAG_FIELDS_COLLAPSED_PREFERENCE,
   tabIndentsBlocks: TAB_INDENTS_BLOCKS_PREFERENCE,
   revealMarkdownSyntax: REVEAL_MARKDOWN_SYNTAX_PREFERENCE,
   linkPreviewHoverFetch: LINK_PREVIEW_HOVER_FETCH_PREFERENCE,

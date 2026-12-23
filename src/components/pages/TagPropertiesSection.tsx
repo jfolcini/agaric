@@ -1,7 +1,8 @@
 /**
- * TagPropertiesSection — "Properties for tagged blocks" on a tag's page:
- * the keys the tag lists under `tag_properties`, which the blocks
- * tagged with it are offered as empty rows, and "Set on tagged blocks".
+ * TagPropertiesSection — "Fields and bulk edit", the last of a tag's own
+ * sections, closed until it is opened: "Properties for tagged blocks", the
+ * keys the tag lists under `tag_properties`, which the blocks tagged with it
+ * are offered as empty rows, and "Set on tagged blocks".
  *
  * The keys are picked from the space's own definitions (built-ins and the
  * app's keys are not offered) or created there. Each add or remove is one ordinary
@@ -15,6 +16,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
@@ -24,6 +26,7 @@ import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { savePropertyList } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -59,6 +62,22 @@ function useTagKeys(tagId: string): string[] {
 
 export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): React.ReactElement {
   const { t } = useTranslation()
+  const [collapsed, setCollapsed] = usePreference(PREFERENCES.tagFieldsCollapsed)
+  return (
+    <section aria-label={t('tagProperties.section')} data-testid="tag-properties">
+      <CollapsiblePanelHeader
+        isCollapsed={collapsed}
+        onToggle={() => setCollapsed((prev) => !prev)}
+      >
+        {t('tagProperties.section')}
+      </CollapsiblePanelHeader>
+      {!collapsed && <TagFields tagId={tagId} />}
+    </section>
+  )
+}
+
+function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
+  const { t } = useTranslation()
   const keys = useTagKeys(tagId)
   const { data: definitions = [], error: defsError } = useSpacePropertyDefList()
   useEffect(() => {
@@ -83,7 +102,7 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
   )
 
   return (
-    <section className="space-y-2" data-testid="tag-properties">
+    <div className="mt-1 space-y-2">
       <h2 className="text-sm font-semibold">{t('tagProperties.title')}</h2>
       <p className="text-xs text-muted-foreground">{t('tagProperties.description')}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -116,6 +135,6 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
         />
       </div>
       {keys.length > 0 && <SetOnTaggedBlocks tagId={tagId} keys={keys} definitions={definitions} />}
-    </section>
+    </div>
   )
 }

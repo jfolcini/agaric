@@ -287,7 +287,7 @@
       "error": null,
       "name": "undo_the_conversion",
       "returns": [
-        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false"
+        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false#block_id=01TESTSPACE000000000000001"
       ]
     },
     {
@@ -295,7 +295,7 @@
       "error": null,
       "name": "redo_the_conversion",
       "returns": [
-        "redo_page_op#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=true"
+        "redo_page_op#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=true#block_id=01TESTSPACE000000000000001"
       ]
     },
     {
@@ -339,7 +339,7 @@
       "error": null,
       "name": "undo_the_fives",
       "returns": [
-        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false"
+        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false#block_id=01TESTSPACE000000000000001"
       ]
     }
   ],

@@ -73,6 +73,36 @@ beforeEach(async () => {
 // ---------------------------------------------------------------------------
 // preload
 // ---------------------------------------------------------------------------
+describe('resolveTitle', () => {
+  it('names the references in a title, and shows … for one not resolved', () => {
+    const page = '01KP36KDG2ABCDEFGHJKMNPQRS'
+    const unknown = '01KP36KDG2ABCDEFGHJKMNPQRT'
+    const absent = '01KP36KDG2ABCDEFGHJKMNPQRV'
+    const store = useResolveStore.getState()
+    store.set(
+      'BLOCK_1',
+      `See \uE000${page}\uE001 and \uE000${unknown}\uE001, \uE000${absent}\uE001`,
+      false,
+    )
+    store.set(page, 'Plans', false)
+    store.set(unknown, 'gone', true, false)
+    expect(store.resolveTitle('BLOCK_1')).toBe('See Plans and …, …')
+
+    // Renamed, the page has its new name in the block's title too.
+    store.set(page, 'Projects', false)
+    expect(store.resolveTitle('BLOCK_1')).toBe('See Projects and …, …')
+  })
+
+  // A tab takes its page's title from here, and the title's editor writes it back.
+  it('leaves a link in the title of a page as it is stored', () => {
+    const page = '01KP36KDG2ABCDEFGHJKMNPQRS'
+    const store = useResolveStore.getState()
+    store.set(page, 'Plans', false)
+    store.set('PAGE_1', `Notes on [[${page}]]`, false)
+    expect(store.resolveTitle('PAGE_1')).toBe(`Notes on [[${page}]]`)
+  })
+})
+
 describe('preload', () => {
   it('populates cache from pages and tags', async () => {
     const mockTags = [tagRow('TAG_1', 'tag-one', 5), tagRow('TAG_2', 'tag-two', 3)]

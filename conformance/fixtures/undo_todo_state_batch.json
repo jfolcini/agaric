@@ -89,8 +89,8 @@
       "error": null,
       "name": "undo_batch",
       "returns": [
-        "revert_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "revert_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"
+        "revert_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3",
+        "revert_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
       ]
     }
   ],
