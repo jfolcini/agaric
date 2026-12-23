@@ -18,6 +18,7 @@ One drag for both now: dnd-kit's, with the pointer events the notes already reor
 - `dragDropEnabled: false` in `tauri.conf.json` (#7652) stays. Pointer events do not need it, but dragging a page's link into the notes and dropping files do.
 - `getByRole('button', …)` of a row still opens it on a click: the drag starts after 8 px, and dnd-kit swallows the click that ends one.
 - `e2e/weekly-reschedule-drag.spec.ts` and the synthetic drop in `journal-panels.spec.ts` tested the browser's drag and went with it. `e2e/drag-task-dates.spec.ts` has their cases, with a real mouse on the real commands.
+- Met on the way, on this PR's run and older than it: the real app's compaction test found the apply cursor at 45 on an empty log. A snapshot pass had read the log's head, the compaction purged the log and took the cursor to 0, and the pass then wrote the head it had read. `advance_cursor_once_drained` now checks the head and moves the cursor in one transaction. Left past the end of the log, the cursor made the next start report a sound vault as corrupt.
 
 **Red first:** `just falsify <file> <old> <new> -- npx vitest run <test>`, one break at a time.
 
@@ -31,5 +32,6 @@ One drag for both now: dnd-kit's, with the pointer events the notes already reor
 | `BlockTree.tsx`: a drag does not mark its tree | selected tasks go to another day together, on the bridge |
 | `RescheduleDragSourceProvider.tsx`: the card is placed from where the row is now | the card stays at the pointer when something comes in above its row, on the bridge |
 | `useDropDay.ts`: no look when the page scrolls; no answer for a pointer outside the window | the page scrolls while a task is held at its edge, on the bridge; is where it was after it was let go outside the window |
+| `snapshot.rs`: the cursor moves whatever the log's head is now | a head the log no longer reaches leaves the apply cursor (`cargo nextest run -p agaric-engine`) |
 
 Stryker over the changed lines of `task-buckets.ts`, `use-block-dnd.ts`, `useAutoScrollOnDrag.ts`, `useRescheduleDragSource.ts`, `RescheduleDragSourceProvider.tsx`, `useDropDay.ts`, `block-value-write.ts`, `useBlockReschedule.ts` and `BlockListItem.tsx`, by a temporary module entry with `setup: true`. What survives: class names and the word for *No date* (both ends read the constant), pixel positions happy-dom does not lay out (the spec with the real mouse has them), checks that only save work, dependency lists, and the hold on page loads (`page-blocks.load-holds.test.ts`).
