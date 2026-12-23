@@ -20,7 +20,7 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use loro::{ContainerTrait, Frontiers, ID, TreeID, TreeParentId};
 
-use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_string, read_text};
+use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_i64, read_string, read_text};
 
 /// A page in the Trash that now holds blocks a remote purge would have taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,12 +81,16 @@ impl LoroEngine {
         Ok(kept)
     }
 
-    /// The text of each of `block_ids` that a purge here took without having
-    /// seen what this device last wrote in it, as `(block id, text)`. A page
-    /// moved to another space is purged from this doc by the device that
-    /// moved it; the text still stands on the deleted node. Of the nodes a
-    /// block has had here, the one deleted last answers.
-    pub fn unseen_local_edits(&self, block_ids: &HashSet<&str>) -> Vec<(String, String)> {
+    /// For each of `block_ids` a purge took from this doc: the time of the
+    /// move that had brought the purged node here ([`Self::stamp_moved_at`]),
+    /// and the text this device last wrote in it when the purge had not seen
+    /// that text. A page moved to another space is purged from this doc by
+    /// the device that moved it; the text still stands on the deleted node.
+    /// Of the nodes a block has had here, the one deleted last answers.
+    pub fn unseen_local_edits(
+        &self,
+        block_ids: &HashSet<&str>,
+    ) -> Vec<(String, Option<i64>, Option<String>)> {
         let tree = self.tree();
         let own = self.doc.peer_id();
         let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
@@ -127,17 +131,18 @@ impl LoroEngine {
                         .contains(&content.id())
                 })
                 .and_then(|_| read_text(&meta, FIELD_CONTENT).ok());
-            purged.push((deleted_at.lamport, block_id, text));
+            let moved_at = read_i64(&meta, super::FIELD_MOVED_AT).ok();
+            purged.push((deleted_at.lamport, block_id, moved_at, text));
         }
         // A block purged twice has two nodes here: the one purged last comes
         // last, and it answers.
         purged.sort_unstable();
-        let last: BTreeMap<String, Option<String>> = purged
+        let last: BTreeMap<String, (Option<i64>, Option<String>)> = purged
             .into_iter()
-            .map(|(_, block_id, text)| (block_id, text))
+            .map(|(_, block_id, moved_at, text)| (block_id, (moved_at, text)))
             .collect();
         last.into_iter()
-            .filter_map(|(block_id, text)| Some((block_id, text?)))
+            .map(|(block_id, (moved_at, text))| (block_id, moved_at, text))
             .collect()
     }
 
@@ -362,7 +367,11 @@ mod tests {
     }
 
     fn unseen(engine: &LoroEngine, ids: &[&str]) -> Vec<(String, String)> {
-        engine.unseen_local_edits(&ids.iter().copied().collect())
+        engine
+            .unseen_local_edits(&ids.iter().copied().collect())
+            .into_iter()
+            .filter_map(|(id, _, text)| Some((id, text?)))
+            .collect()
     }
 
     fn moved(engine: &LoroEngine, ids: &[&str]) -> Vec<(String, String)> {

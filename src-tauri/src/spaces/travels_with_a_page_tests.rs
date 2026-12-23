@@ -171,6 +171,44 @@ async fn a_block_that_came_back_with_no_file_gets_only_the_new_one_7586() {
     );
 }
 
+/// B's edit followed the page to its new space once. When the page moves
+/// again, the doc it first left still holds that text on a deleted node: it
+/// is not written over what A has written since.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_carried_once_is_not_carried_again_at_the_next_move_7586() {
+    use super::two_device_move_tests::{met, settle};
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "as both had it").await;
+    met(&a, &b, &BOTH).await;
+
+    b.edit(&block, "edited on B").await;
+    a.move_page(&page, SPACE_PERSONAL_ULID).await;
+    settle(&a, &b, &BOTH).await;
+    let carried = Some((
+        "edited on B".to_owned(),
+        Some(SPACE_PERSONAL_ULID.to_owned()),
+    ));
+    assert_eq!(a.row(&block).await, carried);
+
+    a.edit(&block, "edited on A, later").await;
+    a.move_page(&page, SPACE_WORK_ULID).await;
+    settle(&a, &b, &BOTH).await;
+
+    for device in [&a, &b] {
+        assert_eq!(
+            device.row(&block).await,
+            Some((
+                "edited on A, later".to_owned(),
+                Some(SPACE_WORK_ULID.to_owned())
+            )),
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
 /// A purged the page for good while B, which had not heard, edited a block
 /// A already had. The purge takes the block: only blocks the purging device
 /// never received are kept.

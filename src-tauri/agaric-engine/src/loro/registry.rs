@@ -800,16 +800,29 @@ impl LoroEngineRegistry {
             .collect()
     }
 
-    /// What each registered engine answers to
-    /// [`LoroEngine::unseen_local_edits`], as `(block id, text)`. The caller
-    /// must hold no engine guard.
+    /// The text this device wrote in each of `block_ids` that the purge of
+    /// the block never saw ([`LoroEngine::unseen_local_edits`]), as
+    /// `(block id, text)`. Of the docs that purged a block, the one a move
+    /// had brought it to last answers: text an earlier doc still holds was
+    /// carried when that doc purged the block. The caller must hold no engine
+    /// guard.
     pub fn unseen_local_edits(
         &self,
         block_ids: &std::collections::HashSet<&str>,
     ) -> Vec<(String, String)> {
-        self.probe_engines(|engine| Some(engine.unseen_local_edits(block_ids)))
+        let mut purged: Vec<_> = self
+            .probe_engines(|engine| Some(engine.unseen_local_edits(block_ids)))
             .into_iter()
-            .flat_map(|(_, edits)| edits)
+            .flat_map(|(_, purged)| purged)
+            .map(|(block_id, moved_at, text)| (moved_at, block_id, text))
+            .collect();
+        purged.sort_unstable();
+        let last: std::collections::BTreeMap<String, Option<String>> = purged
+            .into_iter()
+            .map(|(_, block_id, text)| (block_id, text))
+            .collect();
+        last.into_iter()
+            .filter_map(|(block_id, text)| Some((block_id, text?)))
             .collect()
     }
 
@@ -1393,6 +1406,18 @@ mod tests {
             b.moves_a_purge_never_saw(&asked),
             [("MOVED".to_owned(), "P".to_owned())]
         );
+
+        // A later doc held the block and purged it having seen every text:
+        // the earlier doc's text was carried then, and is not named again.
+        b.with_engine(&SpaceId::from_trusted(SPACE_B), "device-B", |engine| {
+            engine
+                .apply_create_block("EDITED", "content", "carried", None, 0)
+                .unwrap();
+            engine.stamp_moved_at("EDITED", 7).unwrap();
+            engine.apply_purge_block("EDITED").unwrap();
+        })
+        .unwrap();
+        assert_eq!(b.unseen_local_edits(&asked), []);
     }
 
     /// Each doc that holds a block, with the time of the move that put it
