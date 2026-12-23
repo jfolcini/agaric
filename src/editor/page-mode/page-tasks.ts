@@ -631,14 +631,10 @@ class PageBlockView implements NodeView {
       return false
     }
     this.node = node
+    this.current = isCurrentBlock(decorations)
     this.show()
     this.gutter.show(foldIn(decorations))
-    const current = isCurrentBlock(decorations)
-    if (!current) this.showRendered(renderedText(node))
-    if (current !== this.current) {
-      this.current = current
-      this.show()
-    }
+    if (!this.current) this.showRendered(renderedText(node))
     return true
   }
 

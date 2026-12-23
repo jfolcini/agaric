@@ -1480,6 +1480,69 @@ describe('DuePanel', () => {
       for (const row of await findRows(2)) expect(row.querySelector('time')).toBeNull()
     })
 
+    it('a coming day’s page keeps the chip for today: only its own day is said there (#7590)', async () => {
+      mockedListBlocks.mockResolvedValue(emptyResponse)
+      mockedQueryByProperty.mockResolvedValue({
+        items: [
+          makeBlock({
+            id: 'BOTH',
+            content: 'Planned today, due Friday',
+            todo_state: 'TODO',
+            scheduled_date: TODAY,
+            due_date: '2026-11-27',
+          }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      render(<DuePanel date="2026-11-27" />)
+
+      const [row] = await findRows(1)
+      expect([...(row?.querySelectorAll('time') ?? [])].map((time) => time.textContent)).toEqual([
+        'Friday',
+        'Today',
+      ])
+    })
+
+    it('grouped by page, only a row with no chip takes one line (#7590)', async () => {
+      const row = (id: string, fields: Parameters<typeof makeBlock>[0]) =>
+        makeBlock({ id, content: id, todo_state: 'TODO', page_id: 'P_A', ...fields })
+      mockedListBlocks.mockResolvedValue(emptyResponse)
+      mockedQueryByProperty.mockResolvedValue({
+        items: [
+          row('Due today', { due_date: TODAY }),
+          row('Due and planned today', { due_date: TODAY, scheduled_date: TODAY }),
+          row('Urgent today', { due_date: TODAY, priority: '1' }),
+          row('Today and Friday', { scheduled_date: TODAY, due_date: '2026-11-27' }),
+          row('Late', { due_date: '2026-11-22' }),
+          row('Undated', {}),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      mockedBatchResolve.mockResolvedValue([
+        { id: 'P_A', title: 'Alpha page', block_type: 'page', deleted: false },
+      ])
+      const oneLine = async () =>
+        (await findRows(6))
+          .filter((el) => el.classList.contains('two-line:flex-nowrap'))
+          .map((el) => el.querySelector('.due-panel-item-text')?.textContent)
+          .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
+      const user = userEvent.setup()
+      render(<DuePanel date={TODAY} />)
+      expect(await oneLine()).toEqual([])
+
+      await user.click(screen.getByTestId('due-panel-group'))
+      await user.click(await screen.findByRole('button', { name: t('agenda.groupPage') }))
+
+      await waitFor(async () =>
+        expect(await oneLine()).toEqual(['Due and planned today', 'Due today', 'Undated']),
+      )
+      localStorage.removeItem('agaric:duePanel:groupBy')
+    })
+
     it('a tab lists its own tasks alone, with no heading', async () => {
       const user = userEvent.setup()
       render(<DuePanel date={TODAY} />)
