@@ -367,7 +367,7 @@ export function AgendaResults({
     ) : (
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> only permits phrasing content; this wraps the block-level <EmptyState>, so keep role="status" on the div
       <div role="status">
-        <EmptyState icon={CalendarCheck} message={t('agenda.noTasks')} />
+        <EmptyState icon={CalendarCheck} picture="agenda" message={t('agenda.noTasks')} />
       </div>
     )
     if (projectedEntries.length === 0) return emptyState

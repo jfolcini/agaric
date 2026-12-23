@@ -7,11 +7,12 @@
  *  - Renders with action button
  *  - Compact variant applies smaller padding
  *  - Icon sits in a muted circle and the section has no border
+ *  - A look's drawing takes the icon's place, where it has one
  *  - a11y compliance
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -181,6 +182,44 @@ describe('EmptyState', () => {
     await waitFor(async () => {
       const results = await axe(container)
       expect(results).toHaveNoViolations()
+    })
+  })
+
+  describe('picture (#7594)', () => {
+    afterEach(() => localStorage.clear())
+
+    it('is the drawing the look has for the screen, in place of the icon', async () => {
+      localStorage.setItem('agaric:look', 'spore')
+      const drawings = (['trash', 'agenda', 'pages'] as const).map((picture) => {
+        const { container, unmount } = render(
+          <EmptyState icon={TestIcon} picture={picture} message="Nothing here yet" />,
+        )
+        expect(screen.queryByTestId('test-icon')).not.toBeInTheDocument()
+        expect(container.querySelector('.rounded-full')).toBeNull()
+        const drawing = container.querySelector(`[data-empty-picture="${picture}"] > svg`)
+        expect(drawing).toHaveAttribute('aria-hidden', 'true')
+        unmount()
+        return drawing?.outerHTML
+      })
+      expect(new Set(drawings).size).toBe(3)
+
+      const { container } = render(<EmptyState picture="trash" message="Nothing here yet" />)
+      await waitFor(async () => {
+        expect(await axe(container)).toHaveNoViolations()
+      })
+    })
+
+    it('is the icon in Plain, and in a theme that has no look', () => {
+      const circle = () => screen.getByTestId('test-icon').parentElement
+      const { unmount } = render(
+        <EmptyState icon={TestIcon} picture="trash" message="Nothing here yet" />,
+      )
+      expect(circle()).toHaveClass('size-12', 'bg-muted')
+      unmount()
+      localStorage.setItem('agaric:look', 'spore')
+      localStorage.setItem('theme-preference', 'dracula')
+      render(<EmptyState icon={TestIcon} picture="trash" message="Nothing here yet" />)
+      expect(circle()).toHaveClass('size-12', 'bg-muted')
     })
   })
 })
