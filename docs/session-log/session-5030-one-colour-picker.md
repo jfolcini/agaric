@@ -9,3 +9,5 @@ PR 8 of the design-system sweep (#7602).
 - Twelve bare buttons got the app's focus ring: swipe delete, five of an embed's, the page link in a query table, an unlinked mention, and the attachments' four.
 
 The picture's caption stays a line without a box, and Graph's own checkboxes wait for the PR that has that file.
+
+The picture tour lost *Pages › filter* now and then: on a desktop it pressed Escape twice without waiting, and the second went to a dialog that was still closing. It waits now, as it did on a phone.

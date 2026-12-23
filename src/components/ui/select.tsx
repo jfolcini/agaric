@@ -40,7 +40,7 @@ const SelectTrigger = ({
     data-slot="select-trigger"
     className={cn(
       SHARED_INPUT_CLASSES,
-      'border-input data-[placeholder]:text-muted-foreground [&>span]:truncate flex w-full max-w-full items-center text-start justify-between gap-2 rounded-md border bg-transparent py-2 shadow-xs whitespace-nowrap transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-input/50 disabled:cursor-not-allowed disabled:opacity-50',
+      'border-input data-[placeholder]:text-muted-foreground [&>span]:truncate flex w-full max-w-full items-center text-start justify-between gap-2 rounded-md border bg-transparent py-2 shadow-xs whitespace-nowrap transition-colors enabled:hover:bg-accent enabled:hover:text-accent-foreground dark:enabled:hover:bg-input/50 disabled:cursor-not-allowed disabled:opacity-50',
       // On a coarse pointer a trigger is a button and takes the buttons' one
       // height (`Button`): 36 px painted, the 44 px target invisible.
       size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',

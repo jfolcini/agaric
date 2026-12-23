@@ -42,3 +42,22 @@ test("the current mode's line lies on the header's own line @journal", async ({ 
   )
   expect(bottoms[0]).toBe(bottoms[1])
 })
+
+test("a mode's focus ring is whole inside the header @journal", async ({ page }) => {
+  await waitForBoot(page)
+  const tab = page.getByRole('tab', { name: 'Daily view' })
+  await tab.focus()
+  const [ring, header] = await tab.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const out = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth)
+    const box = el.getBoundingClientRect()
+    const bar = el.closest('header')?.getBoundingClientRect()
+    return [
+      { style: style.outlineStyle, top: box.top - out, bottom: box.bottom + out },
+      { top: bar?.top ?? 0, bottom: bar?.bottom ?? 0 },
+    ] as const
+  })
+  expect(ring.style).toBe('solid')
+  expect(ring.top).toBeGreaterThanOrEqual(header.top)
+  expect(ring.bottom).toBeLessThanOrEqual(header.bottom)
+})
