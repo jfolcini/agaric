@@ -34,10 +34,9 @@ import { entryKey, useHistorySelection } from '@/hooks/useHistorySelection'
 import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
-import { unwrap } from '@/lib/app-error'
+import { isCancellation, unwrap } from '@/lib/app-error'
 import type { HistoryEntry, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { categorizeHistoryError, type HistoryErrorCategory } from '@/lib/categorize-history-error'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { displayPageTitle } from '@/lib/date-utils'
 import { ALL_PAGES_HISTORY_ID, deletedBlockId } from '@/lib/history-utils'
@@ -157,13 +156,11 @@ export function HistoryView(): React.ReactElement {
           )
           return { ...result, deletedNames: await loadDeletedNames(result.items, currentSpaceId) }
         } catch (err) {
-          const category = categorizeHistoryError(err)
-          if (category !== null) {
+          if (!isCancellation(err)) {
             logger.error(
               'HistoryView',
               'Failed to load history page',
               {
-                category,
                 pageId: historyPageId,
                 opTypeFilter: opTypeFilter ?? null,
                 spaceId: currentSpaceId,
@@ -203,16 +200,8 @@ export function HistoryView(): React.ReactElement {
   // would be false during load-more).
   const loading = isFetching
   const hasMore = hasNextPage
-  // The categorised failure drives the banner's server/unknown detail line. It
-  // is DERIVED from the query error (not component state set inside the
-  // queryFn) because the cached error survives a remount, so the detail line is
-  // correct immediately on reopen.
-  const errorCategory: HistoryErrorCategory | null =
-    isError && queryError != null ? categorizeHistoryError(queryError) : null
-  // A typed cancellation is expected control flow, so its null category also
-  // suppresses the banner and retry affordance instead of inventing a fourth
-  // display category for it.
-  const error = isError && errorCategory !== null ? t('history.loadFailed') : null
+  // A cancelled load is expected and shows no banner.
+  const error = isError && !isCancellation(queryError) ? t('history.loadFailed') : null
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
@@ -334,25 +323,17 @@ export function HistoryView(): React.ReactElement {
         <LoadingSkeleton count={3} height="h-16" className="history-view-loading" />
       )}
 
-      {/* Error banner.
-           sub-fix 7: keep the existing `history.loadFailed` heading
-          (so screen-readers and existing tests still see it) and append a
-          category-specific detail line so users get actionable context. */}
       {error && (
         <Alert
           tone="error"
           className="history-error"
-          data-error-category={errorCategory ?? 'unknown'}
-          title={error}
           action={
             <Button variant="alert" size="sm" onClick={() => reload()}>
               {t('history.retryButton')}
             </Button>
           }
         >
-          <p data-testid="history-error-detail">
-            {errorCategory === 'server' ? t('history.errorServer') : t('history.errorUnknown')}
-          </p>
+          {error}
         </Alert>
       )}
 

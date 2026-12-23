@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as clipboard from '@/lib/clipboard'
 import { t, type UiCopy } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
@@ -141,15 +142,27 @@ describe('notify.error debug-mode formatting (#1987)', () => {
     )
   })
 
-  it('keeps the (err: <id>) correlation code visible even with debug off', () => {
-    // Sanitized infra failures arrive with wire `kind:"internal"`; the
-    // translated sentence keeps the `(err: <id>)` correlation code.
-    notify.error({
-      kind: 'internal',
-      message: 'Internal error: an internal error occurred (err: 7F3A2)',
-    })
+  it('offers the code the log names under Copy details', async () => {
+    const writeText = vi.spyOn(clipboard, 'writeText').mockResolvedValue()
+    const message = 'Internal error: an internal error occurred (err: 7F3A2)'
 
-    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe('Something went wrong (err: 7F3A2)')
+    notify.error({ kind: 'internal', message })
+
+    const [text, opts] = vi.mocked(toast.error).mock.calls[0] ?? []
+    expect(text).toBe('Something went wrong.')
+    const action = opts?.action as { label: string; onClick: () => void }
+    expect(action.label).toBe(t('error.copyDetails'))
+    action.onClick()
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(message)
+    writeText.mockRestore()
+  })
+
+  it('keeps the action a caller gives such an error', () => {
+    const action = { label: 'Retry', onClick: vi.fn() }
+
+    notify.error({ kind: 'internal', message: 'failed (err: 7F3A2)' }, { action })
+
+    expect(vi.mocked(toast.error).mock.calls[0]?.[1]?.action).toBe(action)
   })
 })
 

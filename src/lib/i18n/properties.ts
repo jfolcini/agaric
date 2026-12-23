@@ -259,34 +259,33 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.emptyGroupAnd': 'No conditions yet: every block matches',
   'advancedQuery.builder.emptyGroupOr': 'No conditions yet: no block matches',
 
-  // Translators: Advanced Query view, "Saved views" (named queries saved in this space): heading,
-  // "Save view" button (tooltip saveTitle) opening a name dialog (namePrompt), toasts, and the
-  // empty list. {{name}} = the view name; nameIsDate: a name may not look like a date.
-  // Saved views (persist / list / load / rename / delete).
-  'advancedQuery.savedViews.label': 'Saved views',
-  'advancedQuery.savedViews.save': 'Save view',
-  'advancedQuery.savedViews.saveTitle': 'Save the current query as a named view',
-  'advancedQuery.savedViews.namePrompt': 'Name this view:',
+  // Translators: Advanced Query view, its "Saved views" menu (named queries saved in this space;
+  // the menu's other texts are pageBrowser.savedViews.*): toasts when saving, renaming or applying
+  // a view fails, and the Rename row with its dialog. {{name}} = the view name; nameIsDate: a name
+  // may not look like a date.
   'advancedQuery.savedViews.saveError': 'Could not save the view',
   'advancedQuery.savedViews.nameTaken':
     'A page or view named "{{name}}" already exists in this space',
   'advancedQuery.savedViews.nameIsDate': 'A view cannot be named like a date: "{{name}}"',
   'advancedQuery.savedViews.renameError': 'Could not rename the view',
-  'advancedQuery.savedViews.deleteError': 'Could not delete the view',
-  'advancedQuery.savedViews.empty': 'No saved views yet',
-
-  // Translators: Each saved view row: short Load / Rename / Delete buttons, with screen-reader
-  // labels naming the view ({{name}}); then the rename and delete dialogs and their toasts.
-  'advancedQuery.savedViews.load': 'Load',
-  'advancedQuery.savedViews.loadTitle': 'Load "{{name}}"',
   'advancedQuery.savedViews.loadError': 'Could not load this view',
   'advancedQuery.savedViews.rename': 'Rename',
-  'advancedQuery.savedViews.renameTitle': 'Rename "{{name}}"',
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
-  'advancedQuery.savedViews.delete': 'Delete',
-  'advancedQuery.savedViews.deleteTitle': 'Delete "{{name}}"',
-  'advancedQuery.savedViews.deleteConfirm': 'Move the saved view “{{name}}” to the Trash?',
-  'advancedQuery.savedViews.deleted': 'Deleted view "{{name}}"',
+
+  // Translators: the same menu's "Copy as query block" row, which puts a view on the clipboard as
+  // a {{query …}} line to paste into a page. copied / copiedPlain are the toasts after it;
+  // {{parts}} = what the view has and the pasted list has not, joined with "and": the part.*
+  // words (order = its sort, summaries = its totals, counts and averages, board = the columns view), lowercase in English.
+  // copyUnfit is the second line of the row when it is off.
+  'advancedQuery.savedViews.copyAsBlock': 'Copy as query block',
+  'advancedQuery.savedViews.copied': 'Copied. Paste it into an empty line.',
+  'advancedQuery.savedViews.copiedPlain': 'Copied as a plain list, without its {{parts}}',
+  'advancedQuery.savedViews.part.order': 'order',
+  'advancedQuery.savedViews.part.groups': 'groups',
+  'advancedQuery.savedViews.part.summaries': 'summaries',
+  'advancedQuery.savedViews.part.board': 'board',
+  'advancedQuery.savedViews.copyUnfit': 'Search words and these conditions do not fit in one block',
+  'advancedQuery.savedViews.copyFailed': 'Could not copy the view',
 
   // Translators: Build Query dialog, Operator dropdown: description shown beside each math symbol
   // (=, ≠, <, >, ≤, ≥). Lowercase.
@@ -479,6 +478,7 @@ export const properties: Record<string, string> = {
   // Translators: Settings › Properties: lock badge on a built-in (fixed) property, and the label
   // before the space dropdown that picks whose definitions are listed ("Definitions in [space]").
   'propertiesView.builtIn': 'Built-in',
+  'propertiesView.builtInHeading': 'Built-in properties',
   'propertiesView.definitionsIn': 'Definitions in',
 
   // Translators: Settings › Properties, the line under each built-in property's name saying what

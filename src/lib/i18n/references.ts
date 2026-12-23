@@ -311,7 +311,7 @@ export const references: Record<string, string> = {
   // Translators: Tags view (and tag pickers) error and success toasts. "deep-work" is an example
   // tag name: it may be localized but must stay hyphenated, without spaces. renameFailed is
   // followed by ": " and a technical error.
-  'tags.loadFailed': 'Failed to load tags',
+  'tags.loadFailed': "Couldn't load your tags",
   'tags.nameTooLong': 'Tag name must be under 100 characters',
   'tags.duplicateName': 'A tag with that name already exists.',
   'tags.nameHasWhitespace': "A tag name can't contain spaces. Use - instead, as in deep-work.",
@@ -514,7 +514,7 @@ export const references: Record<string, string> = {
 
   // Inline filter syntax + helper popover.
   // Translators: Search view: "Add filter" button beside the input and its popover. The categories
-  // are menu items, each shown beside example syntax (tag:#name, path:Journal/*, …), and headings
+  // are menu items, each shown beside example syntax (tag:#name, path:2026-01-*, …), and headings
   // of their forms. In the tip, `tag:` and `path:` are syntax: keep them and the backticks.
   'search.filterCategory.tag': 'Tag',
   'search.filterCategory.pathInclude': 'Page path (include)',
@@ -579,10 +579,10 @@ export const references: Record<string, string> = {
   'searchQuery.notBeforeFilter': 'NOT cannot negate a filter; use its not- form',
   'searchQuery.emptyGroup': 'empty parentheses',
 
-  // Translators: Search view: hint line under the search field. tag:#name and path:Journal/* are
+  // Translators: Search view: hint line under the search field. tag:#name and path:2026-01-* are
   // syntax (keep); "Add filter" names the button. filterHelpKey follows it where there is a
   // keyboard; ? is the key that opens help.
-  'search.filterSyntaxIntro': 'Filter with tag:#name or path:Journal/*, or use Add filter.',
+  'search.filterSyntaxIntro': 'Filter with tag:#name or path:2026-01-*, or use Add filter.',
   'search.filterHelpKey': 'Press ? for help.',
 
   // Translators: Search › Add filter popover, tag and page pickers: search placeholders and empty

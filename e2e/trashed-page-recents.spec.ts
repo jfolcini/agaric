@@ -1,3 +1,4 @@
+import { pickInPageMenu } from './domain'
 import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
@@ -23,10 +24,7 @@ test.describe('a trashed page in the recents (#5243) @pages', () => {
 
     await navigateToView(page, 'Pages')
     const grid = page.getByRole('grid')
-    await grid
-      .locator('[data-page-item]:has-text("Getting Started")')
-      .getByRole('button', { name: 'Delete page' })
-      .click()
+    await pickInPageMenu(page, 'Getting Started', 'Delete')
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

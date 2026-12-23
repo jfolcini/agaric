@@ -294,6 +294,33 @@ test.describe('Agenda date dimensions and the chip edit popover (#7343) @journal
     await expectListed(page, ALL_TASKS)
   })
 
+  test('Overdue lists the late tasks that are open, alone and with Today', async ({ page }) => {
+    const late = new Date()
+    late.setDate(late.getDate() - 3)
+    const threeDaysAgo = [
+      late.getFullYear(),
+      String(late.getMonth() + 1).padStart(2, '0'),
+      String(late.getDate()).padStart(2, '0'),
+    ].join('-')
+    // Design new dashboard, cancelled after its day went by.
+    await ipc(page, 'set_due_date', { blockId: SEED_IDS.BLOCK_PROJ_4, date: threeDaysAgo })
+    await ipc(page, 'set_todo_state', { blockId: SEED_IDS.BLOCK_PROJ_4, state: 'CANCELLED' })
+    await settleBackend(page)
+    await openClearedAgenda(page)
+
+    await addFilter(page, 'Due date', check('Overdue'))
+    await expectListed(page, ['Submit report'])
+    const popover = await editChip(page, 'Due date: Overdue')
+    await popover.getByRole('checkbox', { name: 'Today', exact: true }).check()
+    await expectListed(page, [
+      'Submit report',
+      'Buy groceries',
+      'Review pull requests',
+      'Write documentation',
+      'Fix login bug',
+    ])
+  })
+
   test('Completed date and Created date take Last 7 days, and the chip widens them to Last 30 days', async ({
     page,
   }) => {

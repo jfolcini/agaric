@@ -4,14 +4,19 @@
  * Validates:
  *  - displayName is set
  *  - Ref forwarding
+ *  - Where the focus goes after a toast's button is pressed
  */
 
-import { render } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import * as React from 'react'
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { Toaster } from '@/components/ui/sonner'
+
+vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
 
 describe('Toaster', () => {
   it('has displayName', () => {
@@ -34,5 +39,27 @@ describe('Toaster', () => {
     const { container } = render(<Toaster />)
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+
+  it('gives the focus back when Undo is pressed, and leaves it alone when the toast has gone', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <button type="button">Before</button>
+        <button type="button">After</button>
+        <Toaster />
+      </>,
+    )
+    const button = (name: string) => screen.getByRole('button', { name })
+    button('Before').focus()
+    act(() => {
+      toast('Done', { action: { label: 'Undo', onClick: () => {} } })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(button('Before')).toHaveFocus()
+
+    button('After').focus()
+    await waitFor(() => expect(screen.queryByText('Done')).toBeNull())
+    expect(button('After')).toHaveFocus()
   })
 })

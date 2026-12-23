@@ -145,7 +145,7 @@ export const references: Record<string, string> = {
   'graph.filter.priorityValue.2': 'Moyenne (2)',
   'graph.filter.priorityValue.3': 'Basse (3)',
   'search.parentPage': 'dans\u00A0: {{title}}',
-  'tags.loadFailed': 'Échec du chargement des étiquettes',
+  'tags.loadFailed': 'Impossible de charger vos étiquettes',
   'tags.nameTooLong': 'Le nom de l’étiquette doit faire moins de 100 caractères',
   'tags.duplicateName': 'Une étiquette portant ce nom existe déjà.',
   'tags.nameHasWhitespace':
@@ -288,7 +288,7 @@ export const references: Record<string, string> = {
   'searchQuery.notBeforeFilter': 'NOT ne peut pas inverser un filtre\u00A0; utilisez sa forme not-',
   'searchQuery.emptyGroup': 'parenthèses vides',
   'search.filterSyntaxIntro':
-    'Filtrez avec tag:#name ou path:Journal/*, ou utilisez Ajouter un filtre.',
+    'Filtrez avec tag:#name ou path:2026-01-*, ou utilisez Ajouter un filtre.',
   'search.filterHelpKey': 'Appuyez sur ? pour obtenir de l’aide.',
   'search.searchTags': 'Rechercher des étiquettes...',
   'search.searchPages': 'Rechercher des pages...',

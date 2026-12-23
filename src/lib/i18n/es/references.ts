@@ -143,7 +143,7 @@ export const references: Record<string, string> = {
   'graph.filter.priorityValue.2': 'Media (2)',
   'graph.filter.priorityValue.3': 'Baja (3)',
   'search.parentPage': 'en: {{title}}',
-  'tags.loadFailed': 'No se han podido cargar las etiquetas',
+  'tags.loadFailed': 'No se han podido cargar tus etiquetas',
   'tags.nameTooLong': 'El nombre de la etiqueta debe tener menos de 100 caracteres',
   'tags.duplicateName': 'Ya existe una etiqueta con ese nombre.',
   'tags.nameHasWhitespace':
@@ -284,7 +284,7 @@ export const references: Record<string, string> = {
     'las palabras entre paréntesis deben ser todas las palabras de la consulta',
   'searchQuery.notBeforeFilter': 'NOT no puede negar un filtro; usa su forma not-',
   'searchQuery.emptyGroup': 'paréntesis vacíos',
-  'search.filterSyntaxIntro': 'Filtra con tag:#name o path:Journal/*, o usa Añadir filtro.',
+  'search.filterSyntaxIntro': 'Filtra con tag:#name o path:2026-01-*, o usa Añadir filtro.',
   'search.filterHelpKey': 'Pulsa ? para ver la ayuda.',
   'search.searchTags': 'Buscar etiquetas...',
   'search.searchPages': 'Buscar páginas...',

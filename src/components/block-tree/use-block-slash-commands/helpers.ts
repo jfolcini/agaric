@@ -77,9 +77,15 @@ export async function applyContentEdit(
   const recorded = holdUndo(ctx.rootParentId)
   // Out of the turn that picked the command: the editor's own transaction is still running in it.
   await Promise.resolve()
-  ctx.rovingEditor.mount(ctx.blockId, newContent)
+  const { rovingEditor } = ctx
+  const base = rovingEditor.activeBlockId === ctx.blockId ? rovingEditor.storedMarkdown : shown
+  const { edit, sendText } = ctx.pageStore.getState()
+  // The typing is a save of its own: one change that held it and the command's marker at the
+  // block's start would span the text between them, and a peer's edit there would be lost.
+  if (shown !== base) void edit(ctx.blockId, shown, { baseText: base })
+  rovingEditor.mount(ctx.blockId, newContent)
   try {
-    const resp = await ctx.pageStore.getState().sendText(ctx.blockId, newContent)
+    const resp = await sendText(ctx.blockId, newContent, shown)
     // Heading/callout/numbered-list/divider slash commands
     // must clear the redo stack just like every other content-edit
     // mutation in `pageStore.edit()`. Pre-fix this was missing, so a
@@ -100,7 +106,7 @@ export async function applyContentEdit(
     const kept = live === newContent ? shown : live
     if (stored !== undefined) setStoredContent(ctx, stored)
     if (editing && kept === shown) ctx.rovingEditor.mount(ctx.blockId, shown)
-    if (kept !== (stored ?? '')) void ctx.pageStore.getState().edit(ctx.blockId, kept)
+    if (kept !== (stored ?? '')) void edit(ctx.blockId, kept, { baseText: shown })
     return false
   } finally {
     recorded()

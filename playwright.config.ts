@@ -67,6 +67,7 @@ const REAL_BACKEND_SPECS = [
   'canvas-style.spec.ts',
   'capture-deep-link.spec.ts',
   'checkbox-typing.spec.ts',
+  'command-keeps-peer-edit.spec.ts',
   'date-chip-editing.spec.ts',
   'deep-link.spec.ts',
   'delete-page-tabs.spec.ts',

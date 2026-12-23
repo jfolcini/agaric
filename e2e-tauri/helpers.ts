@@ -86,9 +86,8 @@
 //     picks; the create item's id is `suggestion-__create__`.
 //   - A Settings tab (`openSettingsTab`): `#settings-tab-<id>` and its
 //     `[data-testid="settings-panel-<id>"]` (pages/SettingsView.tsx).
-//   - Settings › Data › "Open edit history" (`openEditHistory`):
-//     `#settings-tab-data`, `[data-testid="settings-panel-data"]`, and the
-//     History view's `[role="grid"][aria-label="History entries"]`.
+//   - Trash › "Edit history" (`openEditHistory`), and the History view's
+//     `[role="grid"][aria-label="History entries"]`.
 //   - Settings › Data's markdown import (`importMarkdownPage`):
 //     `[data-testid="import-file-input"]` and `[data-testid="import-result"]`
 //     (ImportSection.tsx), whose summary reads `Imported “<title>”: N blocks`.
@@ -774,15 +773,14 @@ export async function reopenPageByTitle(title: string): Promise<void> {
 }
 
 /**
- * The Pages entry titled exactly `title`: a namespaced page is a leaf of the
- * namespace tree (PageTreeItem.tsx), a flat one a PageRow; both carry the
- * full title in the label span's `data-page-title` attribute.
+ * The Pages entry titled exactly `title`. A row shows a page in a folder by
+ * its last segment, so it is found by `data-page-title`, which holds the whole.
  */
 export function pageEntryTitled(title: string) {
   return $(`span[data-page-title="${title}"]`)
 }
 
-/** Open the page titled exactly `title` from the Pages view, a namespace leaf included. */
+/** Open the page titled exactly `title` from the Pages view, one in a folder included. */
 export async function openPageTitled(title: string): Promise<void> {
   await navigateTo('Pages')
   await pageEntryTitled(title).waitForClickable({ timeout: NAV_TIMEOUT })
@@ -1159,13 +1157,10 @@ export async function openSettingsTab(tab: string): Promise<void> {
   await $(`[data-testid="settings-panel-${tab}"]`).waitForDisplayed({ timeout: NAV_TIMEOUT })
 }
 
-/** Settings › Data › "Open edit history", ready once the entries grid shows. */
+/** Trash › "Edit history", ready once the entries grid shows. */
 export async function openEditHistory(): Promise<void> {
-  await navigateTo('Settings')
-  const dataTab = $('#settings-tab-data')
-  await dataTab.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await dataTab.click()
-  const open = $('[data-testid="settings-panel-data"]').$('button*=Open edit history')
+  await navigateTo('Trash')
+  const open = $('button*=Edit history')
   await open.waitForClickable({ timeout: ACTION_TIMEOUT })
   await open.click()
   await $('[role="grid"][aria-label="History entries"]').waitForDisplayed({ timeout: NAV_TIMEOUT })

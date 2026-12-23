@@ -1,26 +1,31 @@
 /**
- * SavedViews — the saved-views picker for the advanced-query surface.
+ * SavedViews — Advanced Query's *Saved views* menu, the one the Pages view has.
  *
  * Lists the active space's saved queries, view pages that sync
- * (`src/lib/saved-views.ts`). Load parses the view's spec and hydrates
- * the builder store; rename retitles the view page, and delete moves it to
- * the Trash.
+ * (`src/lib/saved-views.ts`). Applying one parses its spec and hydrates the
+ * builder store; saving stores the current query's (`serializeQuerySpec`);
+ * rename retitles the view page, and delete moves it to the Trash. *Copy as query
+ * block* copies a view as a `{{query …}}` line (`viewQueryBlock`).
  */
 
+import type { TFunction } from 'i18next'
+import { Copy, Pencil } from 'lucide-react'
 import type React from 'react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { EmptyState } from '@/components/common/EmptyState'
-import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { viewQueryBlock, type ViewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
-import { Button } from '@/components/ui/button'
-import { useSavedViews } from '@/hooks/useSavedViews'
+import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
+import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { deleteSavedView, renameSavedView } from '@/lib/saved-views'
-import { parseQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
+import { renameSavedView, saveView } from '@/lib/saved-views'
+import { parseQuerySpec, type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
 
 /** A saved query: its view page's id, its name, and its unchecked spec. */
 interface SavedQueryView {
@@ -32,11 +37,84 @@ interface SavedQueryView {
 export interface SavedViewsProps {
   /** Active space key (`__legacy__` when no space): the builder a view loads into. */
   spaceKey: string
+  /** The query on screen: what a save keeps, and what marks a view as applied. */
+  spec: SavedQuerySpec
   /** Called once a view has loaded into the builder. */
   onLoad?: (() => void) | undefined
 }
 
-export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactElement {
+function notifyUnreadable(err: unknown, t: TFunction): void {
+  notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
+}
+
+/** The *Copy as query block* row, off with its reason for a view that fits in no block. */
+function CopyAsBlockItem({
+  view,
+  onDone,
+}: {
+  view: SavedQueryView
+  onDone: () => void
+}): React.ReactElement {
+  const { t, i18n } = useTranslation()
+  const labelId = useId()
+  const reasonId = useId()
+  // A view that cannot be read says so when pressed, as opening it does.
+  const read = useMemo((): { block: ViewQueryBlock | null } | { error: unknown } => {
+    try {
+      return { block: viewQueryBlock(view.spec) }
+    } catch (error) {
+      return { error }
+    }
+  }, [view.spec])
+  const fits = 'error' in read || read.block !== null
+
+  const handleCopy = async (): Promise<void> => {
+    if ('error' in read) {
+      onDone()
+      notifyUnreadable(read.error, t)
+      return
+    }
+    if (read.block === null) return
+    onDone()
+    const { line, leftOut } = read.block
+    try {
+      await writeText(line)
+      const parts = leftOut.map((part) => t(`advancedQuery.savedViews.part.${part}`))
+      notify.success(
+        parts.length === 0
+          ? t('advancedQuery.savedViews.copied')
+          : t('advancedQuery.savedViews.copiedPlain', {
+              parts: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
+            }),
+      )
+    } catch (err) {
+      logger.error('SavedViews', 'Failed to copy the view', { id: view.id }, err)
+      notify.error(t('advancedQuery.savedViews.copyFailed'))
+    }
+  }
+
+  return (
+    <PopoverMenuItem
+      className="aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
+      aria-labelledby={labelId}
+      aria-disabled={fits ? undefined : true}
+      aria-describedby={fits ? undefined : reasonId}
+      onClick={() => void handleCopy()}
+    >
+      <Copy aria-hidden="true" />
+      <span className="flex flex-col">
+        <span id={labelId}>{t('advancedQuery.savedViews.copyAsBlock')}</span>
+        {!fits && (
+          <span id={reasonId} className="text-xs">
+            {t('advancedQuery.savedViews.copyUnfit')}
+          </span>
+        )}
+      </span>
+    </PopoverMenuItem>
+  )
+}
+
+export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.ReactElement {
   const { t } = useTranslation()
   const loadView = useAdvancedQueryStore((s) => s.loadView)
   const { spaceId, views: all } = useSavedViews()
@@ -47,9 +125,13 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
       ),
     [all],
   )
+  const activeView = useMemo(() => {
+    const current = JSON.stringify(spec)
+    return views.find((view) => JSON.stringify(view.spec) === current) ?? null
+  }, [views, spec])
 
   const [renameTarget, setRenameTarget] = useState<SavedQueryView | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<SavedQueryView | null>(null)
+  const handleDelete = useDeleteSavedView()
 
   const handleLoad = (view: SavedQueryView): void => {
     try {
@@ -57,8 +139,35 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
       loadView(spaceKey, parseQuerySpec(view.spec))
       onLoad?.()
     } catch (err) {
-      notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
+      notifyUnreadable(err, t)
     }
+  }
+
+  const refuseName = (name: string): void => {
+    notify.error(
+      t(
+        isDateFormattedPage(name)
+          ? 'advancedQuery.savedViews.nameIsDate'
+          : 'advancedQuery.savedViews.nameTaken',
+        { name },
+      ),
+    )
+  }
+
+  const handleSave = (name: string): void => {
+    // No active space means no space to save the view in.
+    if (spaceId == null) {
+      notify.error(t('advancedQuery.savedViews.saveError'))
+      return
+    }
+    saveView(spaceId, name, { kind: 'query', spec })
+      .then((saved) => {
+        // The menu's button takes the view's name; only a refusal needs saying.
+        if (!saved) refuseName(name)
+      })
+      .catch((err: unknown) => {
+        reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { name })
+      })
   }
 
   const handleRename = (name: string): void => {
@@ -67,83 +176,36 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
     renameSavedView(spaceId, id, name)
       .then((renamed) => {
         // The row shows the new name; only a refusal needs saying.
-        if (!renamed)
-          notify.error(
-            t(
-              isDateFormattedPage(name)
-                ? 'advancedQuery.savedViews.nameIsDate'
-                : 'advancedQuery.savedViews.nameTaken',
-              { name },
-            ),
-          )
+        if (!renamed) refuseName(name)
       })
       .catch((err: unknown) => {
         reportIpcError('SavedViews', 'advancedQuery.savedViews.renameError', err, t, { id })
       })
   }
 
-  const handleDelete = (): void => {
-    if (deleteTarget == null) return
-    const { id, name } = deleteTarget
-    deleteSavedView(id)
-      .then(() => notify.success(t('advancedQuery.savedViews.deleted', { name })))
-      .catch((err: unknown) => {
-        reportIpcError('SavedViews', 'advancedQuery.savedViews.deleteError', err, t, { id })
-      })
-  }
-
   return (
-    <section
-      className="advanced-query-saved-views flex flex-col gap-2"
-      aria-label={t('advancedQuery.savedViews.label')}
-      data-testid="advanced-query-saved-views"
-    >
-      <h2 className="text-xs font-medium text-muted-foreground">
-        {t('advancedQuery.savedViews.label')}
-      </h2>
-
-      {views.length === 0 && <EmptyState message={t('advancedQuery.savedViews.empty')} compact />}
-
-      {views.length > 0 && (
-        <ul className="flex flex-col gap-1" data-testid="saved-views-list">
-          {views.map((view) => (
-            <li
-              key={view.id}
-              className="flex items-center justify-between gap-2 rounded-sm px-1 py-0.5"
-              data-testid="saved-view-row"
+    <>
+      <SavedViewsDropdown
+        views={views}
+        activeView={activeView}
+        onApply={handleLoad}
+        onDelete={handleDelete}
+        onSaveCurrentView={handleSave}
+        renderViewActions={(view, close) => (
+          <>
+            <PopoverMenuItem
+              onClick={() => {
+                close()
+                setRenameTarget(view)
+              }}
             >
-              <span className="truncate text-sm">{view.name}</span>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => handleLoad(view)}
-                  aria-label={t('advancedQuery.savedViews.loadTitle', { name: view.name })}
-                >
-                  {t('advancedQuery.savedViews.load')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setRenameTarget(view)}
-                  aria-label={t('advancedQuery.savedViews.renameTitle', { name: view.name })}
-                >
-                  {t('advancedQuery.savedViews.rename')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setDeleteTarget(view)}
-                  aria-label={t('advancedQuery.savedViews.deleteTitle', { name: view.name })}
-                >
-                  {t('advancedQuery.savedViews.delete')}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
+              <Pencil aria-hidden="true" />
+              {t('advancedQuery.savedViews.rename')}
+            </PopoverMenuItem>
+            <CopyAsBlockItem view={view} onDone={close} />
+          </>
+        )}
+      />
       <RenameDialog
         open={renameTarget != null}
         onOpenChange={(open) => {
@@ -155,17 +217,6 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
         description={t('advancedQuery.savedViews.renamePrompt')}
         ariaLabel={t('advancedQuery.savedViews.renamePrompt')}
       />
-
-      <ConfirmDialog
-        open={deleteTarget != null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null)
-        }}
-        titleKey="advancedQuery.savedViews.deleteConfirm"
-        confirmKey="action.moveToTrash"
-        values={{ name: deleteTarget?.name ?? '' }}
-        onConfirm={handleDelete}
-      />
-    </section>
+    </>
   )
 }

@@ -439,11 +439,13 @@ describe('a block whose `key:: value` save is still in flight (#5448)', () => {
       }),
     )
     mockGetProperties.mockImplementation(async () => stored)
-    const edit = vi.fn(async (blockId: string, content: string) => {
-      const idx = blocks.findIndex((b) => b.id === blockId)
-      blocks[idx] = makeBlock({ ...blocks[idx], id: blockId, content })
-      return true
-    })
+    const edit = vi.fn(
+      async (blockId: string, content: string, _options?: { baseText?: string }) => {
+        const idx = blocks.findIndex((b) => b.id === blockId)
+        blocks[idx] = makeBlock({ ...blocks[idx], id: blockId, content })
+        return true
+      },
+    )
     const { outcome } = runUnmountFlush({
       blockId: 'EMPTY',
       loaded: '',
@@ -473,7 +475,7 @@ describe('a block whose `key:: value` save is still in flight (#5448)', () => {
     const { remove, deleted } = await cleanup
     expect(deleted).toBe(false)
     expect(remove).not.toHaveBeenCalled()
-    expect(edit).toHaveBeenCalledExactlyOnceWith('EMPTY', '')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('EMPTY', '', { baseText: '' })
     expect(mockGetProperties).toHaveBeenCalledTimes(1)
   })
 
@@ -490,8 +492,8 @@ describe('a block whose `key:: value` save is still in flight (#5448)', () => {
     expect(remove).not.toHaveBeenCalled()
     // The leave wrote the text without the line; the refusal writes it back.
     expect(edit.mock.calls).toEqual([
-      ['EMPTY', ''],
-      ['EMPTY', 'context:: home'],
+      ['EMPTY', '', { baseText: '' }],
+      ['EMPTY', 'context:: home', { baseText: '' }],
     ])
   })
 

@@ -375,6 +375,43 @@ describe('PageTagSection interaction', () => {
     expect(onCreateTag).not.toHaveBeenCalled()
   })
 
+  it('Enter adds nothing when the name typed is a tag the page has', async () => {
+    const onAddTag = vi.fn()
+    const onCreateTag = vi.fn()
+    const user = userEvent.setup()
+    const work = { id: 'T_WORK', name: 'work' }
+    const homework = { id: 'T_HOME', name: 'homework' }
+    const picker = (tagQuery: string, availableTags: TagEntry[]) => (
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        appliedTags={[work]}
+        tagQuery={tagQuery}
+        availableTags={availableTags}
+        allTags={[work, homework]}
+        onAddTag={onAddTag}
+        onCreateTag={onCreateTag}
+      />
+    )
+    const { rerender } = render(picker(' Work ', [homework]))
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+    rerender(picker('Work', []))
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+
+    expect(onAddTag).not.toHaveBeenCalled()
+    expect(onCreateTag).not.toHaveBeenCalled()
+
+    // Part of its name still takes the first match.
+    rerender(picker('wor', [homework]))
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+    expect(onAddTag.mock.calls).toEqual([['T_HOME']])
+
+    // So does another tag of the same name, as two devices can each make one.
+    rerender(picker('work', [homework, { id: 'T_WORK_2', name: 'Work' }]))
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+    expect(onAddTag.mock.calls.at(-1)).toEqual(['T_WORK_2'])
+  })
+
   it('Enter that ends an input method’s word adds no tag', () => {
     const onAddTag = vi.fn()
     render(

@@ -1202,6 +1202,8 @@ export const EVENT_SYNC_ERROR = "sync:error" as const;
 
 export const EVENT_SYNC_LOCAL_TEXT_KEPT = "sync:local_text_kept" as const;
 
+export const EVENT_SYNC_PAIRED = "sync:paired" as const;
+
 export const TOMBSTONE_RETENTION_DAYS = 90 as const;
 
 /* Types */
@@ -3488,23 +3490,6 @@ export type PageLinksResponse = {
 };
 
 /**
- *  Boolean facts about a page's contents (Review Round 1: replaces a
- *  `has_property_flags: i64` bitmask). Each field maps 1:1 to an
- *  `EXISTS` subquery in the metadata SELECT. Adding a new flag is
- *  purely additive — new `bool` column, no consumer surprises.
- */
-export type PagePropertyFlags = {
-	/**  Page itself carries a `block_tags` row. */
-	hasTags: boolean,
-	/**  At least one descendant has a non-NULL `todo_state`. */
-	hasTodo: boolean,
-	/**  At least one descendant has a non-NULL `scheduled_date`. */
-	hasScheduled: boolean,
-	/**  At least one descendant has a non-NULL `due_date`. */
-	hasDue: boolean,
-};
-
-/**
  *  Paginated response.
  * 
  *  `total_count` is `Option<i64>` because cursor pagination does not in
@@ -3621,8 +3606,8 @@ export type PageSubtree = {
  *  Row returned by [`list_pages_with_metadata_inner`].
  * 
  *  Carries every `BlockRow` column verbatim so the frontend can read
- *  `id`, `content`, etc. via the same accessors. Four extra metadata
- *  columns drive the new sort modes + density badges.
+ *  `id`, `content`, etc. via the same accessors. Three extra metadata
+ *  columns drive the sort modes and the row's counts.
  */
 export type PageWithMetadataRow = {
 	id: BlockId,
@@ -3652,11 +3637,6 @@ export type PageWithMetadataRow = {
 	 *  excluding the page itself). Always emitted.
 	 */
 	childBlockCount: number,
-	/**
-	 *  Typed flag struct (Review Round 1: replaces the prior
-	 *  `has_property_flags: i64` bitmask — see [`PagePropertyFlags`]).
-	 */
-	flags: PagePropertyFlags,
 };
 
 /**
@@ -5518,7 +5498,16 @@ reason_key: string | null } |
  *  As [`Self::Complete`]'s: `None` is the snapshot catch-up's
  *  "changed, count unknown".
  */
-changed_blocks: number | null };
+changed_blocks: number | null } | 
+/**
+ *  The pairing this device's window was open for completed, with this
+ *  device. The `peer_refs` rows cannot say it: a sync with another device
+ *  while the window is open moves the same columns. A listed device with no
+ *  key yet, on a version that does not say how it admitted this one, is
+ *  taken for the paired one when it binds: that sync and a pairing with it
+ *  look the same from here.
+ */
+{ type: "paired"; remote_device_id: string };
 
 /**
  *  Streaming progress payload carried over the sync channel.

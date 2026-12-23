@@ -129,7 +129,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
       const last = {
         'a reverted edit': () =>
           edit(BLOCK, `${typed} two`, { baseText: text, revertOnFailure: true }),
-        'a command’s text': () => sendText(BLOCK, `# ${typed}`).then(null, () => false),
+        'a command’s text': () => sendText(BLOCK, `# ${typed}`, typed).then(null, () => false),
         'a merge': () => mergeInto(NEXT, BLOCK, `${typed}${nextText}`, { baseText: text }),
       }[second]()
       await answer(0, 'failed')
@@ -331,7 +331,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
       const heading = `# ${text} one two`
       const written = page
         .getState()
-        .sendText(BLOCK, heading)
+        .sendText(BLOCK, heading, `${text} one two`)
         .then(
           (row) => row.content,
           (err: Error) => err.message,
@@ -352,7 +352,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
   it('a failed command’s text is no base for the typing after it', async () => {
     const written = page
       .getState()
-      .sendText(BLOCK, `# ${text}`)
+      .sendText(BLOCK, `# ${text}`, text)
       .catch((err: Error) => err.message)
     const typed = page.getState().edit(BLOCK, `# ${text}.`, { baseText: `# ${text}` })
     peerEdits(`${text} Peer`)
@@ -366,7 +366,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
   })
 
   it('a reverted edit after a command’s text puts that text back', async () => {
-    void page.getState().sendText(BLOCK, `# ${text}`)
+    void page.getState().sendText(BLOCK, `# ${text}`, text)
     const typed = page
       .getState()
       .edit(BLOCK, `# ${text}.`, { baseText: `# ${text}`, revertOnFailure: true })
@@ -403,7 +403,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
   it('a command’s text waits for the block’s create', async () => {
     heldCommands = ['create_block']
     void page.getState().createBelow(BLOCK, '', NEW_ID)
-    const written = page.getState().sendText(NEW_ID, '# new')
+    const written = page.getState().sendText(NEW_ID, '# new', '')
     await vi.waitFor(() => expect(held).toHaveLength(1))
     expect(sent).toEqual(['create_block'])
     await answer(0, 'stored')
@@ -480,7 +480,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
     const typed = page.getState().edit(BLOCK, `${text} one`, { baseText: text })
     await answer(0, 'failed')
     await typed
-    const written = page.getState().sendText(BLOCK, `# ${text} one`)
+    const written = page.getState().sendText(BLOCK, `# ${text} one`, `${text} one`)
     await answer(1, 'stored')
     await written
 
@@ -538,7 +538,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
       const fails = {
         'a reverted edit': () =>
           edit(BLOCK, `[x] ${typed}`, { baseText: typed, revertOnFailure: true }),
-        'a command’s text': () => sendText(BLOCK, `# ${typed}`).then(null, () => false),
+        'a command’s text': () => sendText(BLOCK, `# ${typed}`, typed).then(null, () => false),
         'a split': () => splitOff(BLOCK, text, ' two three', NEW_ID, { baseText: typed }),
       }[change]()
       await answer(1, 'stored')

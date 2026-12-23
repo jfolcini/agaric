@@ -35,7 +35,7 @@ export async function commitPageTags(
     textSaved: Promise.resolve(true),
     mySeq: bumpFlushSeq(id),
     edit: async (_, named) => {
-      refs.push(...(await api.edit(id, named)))
+      refs.push(...(await api.edit(id, named, markdown)))
       save.writes += 1
     },
     spaceId: save.spaceId,

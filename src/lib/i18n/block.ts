@@ -274,8 +274,7 @@ export const block: Record<string, string> = {
   'status.addressUpdated': 'Address updated',
   'status.addressInvalid': 'Invalid address format (expected IP:port)',
   'status.addressInvalidWithFormat': 'Invalid address format. Expected IP:port (e.g., {{format}}).',
-  'status.manualIpHint':
-    "Pair devices on the same local network, or over the internet with a QR code or pairing code once both devices have the internet fallback on; you can't pair by typing an address. If a paired device on this network later stops being found, set its address below.",
+  'status.manualIpHint': "If a paired device on this network isn't found, set its address below.",
 
   // Translators: Import section (Logseq or Markdown files): title, description and button.
   // ".md" is a file extension; keep it.

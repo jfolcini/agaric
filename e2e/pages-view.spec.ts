@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   activePopover,
@@ -856,8 +857,7 @@ test.describe('CRUD + grooming @pages', () => {
   }) => {
     await bootPages(page)
     await expect(countChip(page)).toHaveText('6 pages')
-    const row = grid(page).locator('[data-page-item]:has-text("Projects")')
-    await row.getByRole('button', { name: 'Delete page' }).click()
+    await pickInPageMenu(page, 'Projects', 'Delete')
 
     // Confirm dialog appears.
     const dialog = activeAlertDialog(page)
@@ -880,8 +880,7 @@ test.describe('CRUD + grooming @pages', () => {
 
   test('delete can be cancelled and leaves the row intact', async ({ page }) => {
     await bootPages(page)
-    const row = grid(page).locator('[data-page-item]:has-text("Projects")')
-    await row.getByRole('button', { name: 'Delete page' }).click()
+    await pickInPageMenu(page, 'Projects', 'Delete')
     const dialog = activeAlertDialog(page)
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
@@ -938,12 +937,10 @@ test.describe('metadata badges @pages', () => {
 
   // The metadata is a column that holds still, and the title starts
   // at the row's content edge.
-  test('a tagged row and an untagged one put their metadata at the same x', async ({ page }) => {
+  test('rows with different counts put their metadata at the same x', async ({ page }) => {
     await bootPages(page, { facetFixture: true })
     const tagged = grid(page).locator('[data-page-item]:has-text("Facet Fixture")')
     const plain = grid(page).locator('[data-page-item]:has-text("Meetings")')
-    await expect(tagged.locator('[data-page-flag="tags"]')).toBeVisible()
-    await expect(plain.locator('[data-page-flag]')).toHaveCount(0)
     const left = (row: Locator, selector: string) =>
       row.locator(selector).evaluate((el) => el.getBoundingClientRect().left)
     for (const selector of ['[data-page-metadata]', '[data-metadata-relative]']) {

@@ -6,7 +6,11 @@
 
 export const common: Record<string, string> = {
   'boot.starting': 'Iniciando Agaric…',
-  'boot.failedToStart': 'No se ha podido iniciar',
+  'boot.failedToStart': 'Agaric no ha podido abrir tus notas',
+  'boot.failedToStartHint':
+    'Puede que sigan intactas. Vuelve a intentarlo o vuelve a una instantánea diaria.',
+  'boot.failedToStartHintPhone':
+    'Puede que sigan intactas. Quita Agaric de las aplicaciones recientes y vuelve a abrirlo.',
   'boot.preparingNotes':
     'Preparando tus notas… Tras una actualización puede tardar unos minutos. Mantén Agaric abierto.',
   'boot.recoveredDrafts_one': 'Se ha recuperado {{count}} borrador sin guardar',
@@ -16,15 +20,14 @@ export const common: Record<string, string> = {
   'boot.copyDiagnosticsLabel': 'Copiar diagnóstico',
   'boot.copiedLabel': '¡Copiado!',
   'boot.recoveryDegradedBody':
-    'Un paso de recuperación al iniciar no ha terminado, así que puede que las ediciones recientes aún no aparezcan. Tus datos están a salvo — reiniciar Agaric suele solucionarlo. Evita hacer ediciones grandes hasta que se resuelva.',
+    'Tus notas están a salvo, pero puede que falten los cambios recientes hasta que reinicies.',
   'boot.syncQuarantinedBody_one':
     'No se ha podido aplicar {{count}} cambio de otro dispositivo. Se ha conservado, no se ha perdido.',
   'boot.syncQuarantinedBody_other':
     'No se han podido aplicar {{count}} cambios de otro dispositivo. Se han conservado, no se han perdido.',
   'boot.restoreGivenUp':
     'La instantánea no se ha restaurado y tus notas están como estaban. Lo que lo ha impedido: {{reason}}. La instantánea: {{snapshot}}',
-  'boot.spacesLoadFailed':
-    'No se han podido cargar tus espacios. Comprueba la conexión e inténtalo de nuevo.',
+  'boot.spacesLoadFailed': 'Agaric no ha podido leer tus espacios. Ciérralo y vuelve a abrirlo.',
   'sidebar.pages': 'Páginas',
   'sidebar.journal': 'Diario',
   'sidebar.newPage': 'Nueva página',
@@ -422,6 +425,7 @@ export const common: Record<string, string> = {
   'data.exporting': 'Exportando...',
   'data.exportSuccess': 'Exportación completada',
   'data.exportFailed': 'No se ha podido exportar',
+  'data.exportNoSpace': 'No se ha podido exportar: no queda espacio en este dispositivo.',
   'data.exportPartial': 'La exportación ha terminado con algunos elementos omitidos: {{detail}}',
   'data.exportSkippedPages_one': '{{count}} página omitida',
   'data.exportSkippedPages_other': '{{count}} páginas omitidas',
@@ -433,11 +437,10 @@ export const common: Record<string, string> = {
   'data.exportingAllSpaces': 'Exportando todos los espacios...',
   'data.exportAllSpacesSuccess_one': 'Se ha exportado {{count}} espacio',
   'data.exportAllSpacesSuccess_other': 'Se han exportado {{count}} espacios',
-  'data.exportAllSpacesFailed': 'No se ha podido exportar',
   'data.savedToDownloads': '{{fileName}} se ha guardado en Descargas',
   'data.snapshotLabel': 'Instantánea diaria',
   'data.snapshotDesc':
-    'Una vez al día, Agaric guarda una copia de su base de datos junto a ella y conserva las más recientes. Restaurar pone una en lugar de tus notas.',
+    'Agaric guarda una copia de tus notas cada día; al restaurar una, ocupa su lugar.',
   'data.snapshotLast': 'Última instantánea: {{time}}',
   'data.snapshotNone':
     'Aún no hay ninguna instantánea. La primera se toma poco después de que se inicie Agaric.',
@@ -454,16 +457,18 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'No se ha restaurado la instantánea: {{reason}}',
   'data.mirrorTitle': 'Espejo Markdown',
   'data.mirrorDesc':
-    'Agaric escribe cada página como un archivo .md en la carpeta que elijas y lo mantiene actualizado. Un archivo que edites en otro lugar se vuelve a leer en su página, y el cambio se puede revertir desde el historial de la página. Borrar un archivo pasa su página a la Papelera, que la borra definitivamente a los 90 días.',
+    'Mantiene cada página como un archivo .md en la carpeta que elijas y puede leer lo que cambies en ella.',
   'data.mirrorFolderLabel': 'Carpeta del espejo',
   'data.mirrorUnsupported':
-    'Aún no está disponible en este dispositivo: el espejo solo funciona en la aplicación de escritorio. Actívalo en tu equipo; las notas que escribas aquí llegan a su carpeta mediante la sincronización.',
+    'Solo la aplicación de escritorio mantiene esta carpeta; las notas que escribas aquí llegan a ella al sincronizar.',
   'data.mirrorOff': 'Desactivado. No se ha elegido ninguna carpeta.',
   'data.mirrorChooseButton': 'Elegir carpeta…',
   'data.mirrorTurnOffButton': 'Desactivar',
   'data.mirrorAdoptLabel': 'Abrir una carpeta de notas',
   'data.mirrorAdoptDesc':
-    'Conserva una bóveda de Obsidian o una carpeta de archivos Markdown donde está: sus notas se importan a un espacio nuevo y la carpeta pasa a ser la carpeta espejo de ese espacio, sin reescribir ni mover ningún archivo. Un grafo de Logseq se importa en su lugar, como los archivos de Evernote y Org.',
+    'Importa una bóveda de Obsidian o una carpeta de archivos Markdown a un espacio nuevo y deja la carpeta donde está.',
+  'data.mirrorAdoptInfo':
+    'La carpeta pasa a ser la carpeta espejo del espacio nuevo, y no se reescribe ni se mueve ningún archivo. Un grafo de Logseq se importa en su lugar, como los archivos de Evernote y Org.',
   'data.mirrorAdoptButton': 'Abrir una carpeta de notas…',
   'data.mirrorAdoptImporting': 'Importando {{current}} de {{total}}…',
   'data.mirrorAdoptCancel': 'Cancelar',
@@ -510,17 +515,21 @@ export const common: Record<string, string> = {
   'data.mirrorReadBackCreatedCount_other': '{{count}} páginas nuevas',
   'data.mirrorReadBackLabel': 'Leer los cambios externos',
   'data.mirrorReadBackDesc':
-    'Las ediciones, los archivos nuevos, los cambios de nombre y los movimientos que se hagan en los archivos fuera de Agaric se vuelven a leer en Agaric, y un archivo borrado pasa su página a la Papelera. Si está desactivado, Agaric sigue escribiendo los archivos y nunca sobrescribe uno que se haya cambiado en otro lugar.',
+    'Lo que cambies, añadas, renombres o borres en la carpeta cambia también en Agaric.',
+  'data.mirrorReadBackInfo':
+    'El historial de una página permite revertir un cambio leído. Un archivo borrado pasa su página a la Papelera, que la borra definitivamente a los 90 días. Si está desactivado, Agaric sigue escribiendo los archivos y nunca sobrescribe uno que se haya cambiado en otro lugar.',
   'data.mirrorReadBackFailed': 'No se ha cambiado la lectura de cambios externos: {{reason}}',
   'data.mirrorSpacesHeading': 'Espacios reflejados',
   'data.mirrorSpaceFailed': 'No se han cambiado los espacios reflejados: {{reason}}',
   'data.mirrorCopyFilesLabel': 'Copiar los adjuntos en la carpeta',
   'data.mirrorCopyFilesDesc':
-    'Las imágenes y los archivos que enlazan tus páginas se copian en una carpeta assets junto a ellas, y las páginas enlazan las copias. Una copia que cambies allí se conserva y aparece abajo.',
+    'Copia las imágenes y los archivos que enlazan tus páginas en una carpeta assets junto a ellas.',
   'data.mirrorCopyFilesFailed': 'No se ha cambiado la copia de adjuntos: {{reason}}',
   'data.mirrorAskMassChangeLabel': 'Preguntar antes de leer muchos cambios',
   'data.mirrorAskMassChangeDesc':
-    'Cuando muchos archivos de un espacio cambian o desaparecen a la vez, como al borrar una carpeta, no se lee nada hasta que los hayas visto en una lista y hayas decidido leerlos. Desactívalo si a menudo cambias muchos archivos a propósito, como al cambiar el nombre de una nota a la que enlazan muchas otras.',
+    'Cuando muchos archivos cambian o desaparecen a la vez, Agaric pregunta antes de leerlos.',
+  'data.mirrorAskMassChangeInfo':
+    'Así tus notas están protegidas si se borra una carpeta por error. Desactívalo si a menudo cambias muchos archivos a propósito, como al cambiar el nombre de una nota a la que enlazan muchas otras.',
   'data.mirrorAskMassChangeFailed':
     'No se ha cambiado la opción de preguntar antes de leer muchos cambios: {{reason}}',
   'data.mirrorReadMassChangeDesc':
@@ -545,7 +554,7 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'No hay espacios que exportar',
   'integrity.title': 'Comprobación de integridad',
   'integrity.description':
-    'Reconstruye los recuentos de páginas, los enlaces, las etiquetas y la agenda a partir de tus notas e informa de cualquier fila que no coincida. Solo lee tus notas y puede tardar un rato si tienes muchas.',
+    'Comprueba que los recuentos, los enlaces, las etiquetas y la agenda coincidan con tus notas, sin cambiarlas.',
   'integrity.runButton': 'Ejecutar comprobación',
   'integrity.resultLabel': 'Resultado de la comprobación de integridad',
   'integrity.runFailed': 'La comprobación de integridad ha fallado',
@@ -662,7 +671,7 @@ export const common: Record<string, string> = {
   'help.referenceButtonLabel': 'Abrir {{name}}',
   'help.reportBugTitle': 'Informar de un error',
   'help.reportBugDescription':
-    '¿Has encontrado un problema? Cuéntanos qué ha pasado y — si quieres — envíanos los registros recientes de tu dispositivo.',
+    'Cuéntanos qué ha pasado y, si quieres, envíanos los registros recientes de este dispositivo.',
   'help.reportBugButton': 'Informar de un error',
   'help.updateTitle': 'Actualizaciones',
   'help.updateDescription':
@@ -674,7 +683,12 @@ export const common: Record<string, string> = {
   'help.updateUpToDateLabel': 'Actualizado (v{{version}})',
   'help.updateUpToDateLabelNoVersion': 'Actualizado',
   'help.updateAvailableStatus': 'Actualización disponible: v{{version}}',
-  'help.updateCheckFailedLabel': 'La última comprobación ha fallado: {{error}}',
+  'help.updateCheckFailedLabel': 'No se ha podido buscar actualizaciones. ¿Tienes conexión?',
+  'help.updateTryAgain': 'Reintentar',
+  'help.version': 'Versión {{version}}',
+  'help.copyVersion': 'Copiar versión',
+  'help.versionCopied': 'Versión copiada',
+  'help.versionCopyFailed': 'No se ha podido copiar la versión',
   'help.updateAvailableToast': 'Agaric {{version}} está disponible',
   'help.updateInstallActionLabel': 'Instalar y reiniciar',
   'help.updateLaterActionLabel': 'Más tarde',
@@ -682,7 +696,7 @@ export const common: Record<string, string> = {
   'help.updateInstallFailedToast': 'No se ha podido instalar la actualización',
   'help.updateInstallFailedReason': 'No se ha podido instalar la actualización: {{reason}}',
   'help.updateMobileHint':
-    'Agaric no se actualiza solo en Android. Una vez al día busca una versión más reciente y te avisa; instala el APK más reciente desde la página de versiones de Agaric en GitHub.',
+    'Una vez al día, Agaric busca una versión más reciente; instálala desde la página de versiones en GitHub.',
   'help.updateOpenReleasesButton': 'Abrir página de versiones',
   'help.updatePackageManagedHint':
     'Agaric se actualiza desde la tienda de aplicaciones o el gestor de paquetes con el que lo instalaste.',

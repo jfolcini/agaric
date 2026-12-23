@@ -3622,7 +3622,7 @@ mod specta_tests {
     fn specta_builder() -> Builder<tauri::Wry> {
         use agaric_sync::sync_events::{
             BlocksChangedEvent, EVENT_BLOCKS_CHANGED, EVENT_SYNC_COMPLETE, EVENT_SYNC_ERROR,
-            EVENT_SYNC_LOCAL_TEXT_KEPT, SyncEvent,
+            EVENT_SYNC_LOCAL_TEXT_KEPT, EVENT_SYNC_PAIRED, SyncEvent,
         };
 
         // tauri-specta 2.0.0-rc.25 forbids BigInt-style integer types
@@ -3647,6 +3647,7 @@ mod specta_tests {
             .constant("EVENT_SYNC_ERROR", EVENT_SYNC_ERROR)
             .constant("EVENT_BLOCKS_CHANGED", EVENT_BLOCKS_CHANGED)
             .constant("EVENT_SYNC_LOCAL_TEXT_KEPT", EVENT_SYNC_LOCAL_TEXT_KEPT)
+            .constant("EVENT_SYNC_PAIRED", EVENT_SYNC_PAIRED)
             // The Trash says how long it keeps a deleted item.
             .constant(
                 "TOMBSTONE_RETENTION_DAYS",

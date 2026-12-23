@@ -49,7 +49,7 @@ use tokio::task::JoinHandle;
 
 use crate::apply_host::ApplyHost;
 use crate::foreground::LifecycleHooks;
-use crate::sync_events::SyncEventSink;
+use crate::sync_events::{SyncEvent, SyncEventSink};
 use crate::sync_scheduler::SyncScheduler;
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
@@ -221,6 +221,20 @@ impl DaemonActivation {
 // ---------------------------------------------------------------------------
 // SyncDaemon — public handle
 // ---------------------------------------------------------------------------
+
+/// End the pairing window on the pairing it was opened for: clear the
+/// pending-pairing marker and tell the frontend whom this device paired with.
+///
+/// Left armed until its TTL, the marker keeps this device dialling and admitting
+/// unknown peers. A failed clear leaves it to that TTL, and the pairing stands.
+async fn complete_pairing(pool: &SqlitePool, event_sink: &Arc<dyn SyncEventSink>, peer_id: &str) {
+    if let Err(e) = peer_refs::clear_pending_pairing(pool).await {
+        tracing::warn!(peer_id, error = %e, "failed to clear the pending-pairing marker (#1519)");
+    }
+    event_sink.on_sync_event(SyncEvent::Paired {
+        remote_device_id: peer_id.to_owned(),
+    });
+}
 
 /// Handle to the background sync daemon task.
 ///

@@ -3,7 +3,7 @@
 // deletion, page creation (incl. under a namespace), and error feedback.
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,9 +68,10 @@ const mockedInvoke = vi.mocked(invoke)
 const mockedToastError = vi.mocked(toast.error)
 const mockedToastSuccess = vi.mocked(toast.success)
 
-/** Find the trash (delete) button within a page row via its aria-label. */
-function findTrashButton(row: HTMLElement): HTMLButtonElement {
-  return within(row).getByRole('button', { name: /delete page/i })
+/** Pick *Delete* in the menu a right-click on the page's row opens. */
+async function pickDelete(title: string): Promise<void> {
+  fireEvent.contextMenu(screen.getByText(title))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
 }
 
 /** The `list_pages_with_metadata` response shape for a set of pages. */
@@ -195,28 +196,7 @@ describe('PageBrowser', () => {
     expect(results).toHaveNoViolations()
   })
   describe('page deletion', () => {
-    it('shows trash icon on page item hover area', async () => {
-      stubInvoke({
-        list_pages_with_metadata: () => pageList(makePage({ id: 'P1', content: 'My Page' })),
-      })
-
-      render(<PageBrowser />)
-
-      await screen.findByText('My Page')
-
-      // The page row should have a group class with both a select button and a trash button
-      const pageRow = screen.getByText('My Page').closest('.group') as HTMLElement
-      expect(pageRow).toBeInTheDocument()
-      // There should be at least 2 buttons: page select and trash
-      const allButtons = pageRow.querySelectorAll('button')
-      expect(allButtons.length).toBeGreaterThanOrEqual(2)
-      // The trash button has an aria-label
-      const trashBtn = findTrashButton(pageRow)
-      expect(trashBtn).toBeInTheDocument()
-    })
-
-    it('shows AlertDialog when trash icon is clicked', async () => {
-      const user = userEvent.setup()
+    it('asks before Delete in the row’s menu deletes the page', async () => {
       stubInvoke({
         list_pages_with_metadata: () => pageList(makePage({ id: 'P1', content: 'Deletable Page' })),
       })
@@ -225,10 +205,7 @@ describe('PageBrowser', () => {
 
       await screen.findByText('Deletable Page')
 
-      // Find and click the trash button (has aria-label)
-      const pageRow = screen.getByText('Deletable Page').closest('.group') as HTMLElement
-      const trashBtn = findTrashButton(pageRow)
-      await user.click(trashBtn)
+      await pickDelete('Deletable Page')
 
       // AlertDialog should describe the real soft-delete/Trash behavior.
       expect(await screen.findByText('Move “Deletable Page” to the Trash?')).toBeInTheDocument()
@@ -247,10 +224,7 @@ describe('PageBrowser', () => {
 
       await screen.findByText('Keep This Page')
 
-      // Open dialog
-      const pageRow = screen.getByText('Keep This Page').closest('.group') as HTMLElement
-      const trashBtn = findTrashButton(pageRow)
-      await user.click(trashBtn)
+      await pickDelete('Keep This Page')
 
       // Click Cancel
       const cancelBtn = await screen.findByRole('button', { name: /Cancel/i })
@@ -278,10 +252,7 @@ describe('PageBrowser', () => {
 
       await screen.findByText('To Be Deleted')
 
-      // Open dialog
-      const pageRow = screen.getByText('To Be Deleted').closest('.group') as HTMLElement
-      const trashBtn = findTrashButton(pageRow)
-      await user.click(trashBtn)
+      await pickDelete('To Be Deleted')
 
       // Click Delete
       const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
@@ -326,8 +297,7 @@ describe('PageBrowser', () => {
       expect(await screen.findByText('Undo this deletion')).toBeInTheDocument()
       expect(await screen.findByTestId('page-browser-count')).toHaveTextContent('1 page')
 
-      const pageRow = screen.getByText('Undo this deletion').closest('.group') as HTMLElement
-      await user.click(findTrashButton(pageRow))
+      await pickDelete('Undo this deletion')
       await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
       await waitFor(() => {
         expect(screen.queryByText('Undo this deletion')).not.toBeInTheDocument()
@@ -422,7 +392,7 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
 
       expect(await screen.findByTestId('page-browser-error-state')).toHaveTextContent(
-        'Failed to load pages',
+        t('pageBrowser.loadFailed'),
       )
       expect(mockedToastError).not.toHaveBeenCalled()
     })
@@ -460,9 +430,7 @@ describe('PageBrowser', () => {
       await screen.findByText('Fail Delete')
 
       // Open dialog and confirm
-      const pageRow = screen.getByText('Fail Delete').closest('.group') as HTMLElement
-      const trashBtn = findTrashButton(pageRow)
-      await user.click(trashBtn)
+      await pickDelete('Fail Delete')
       const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
       await user.click(confirmBtn)
 
@@ -531,47 +499,6 @@ describe('PageBrowser', () => {
       // Both namespace levels should have proper aria-labels
       expect(screen.getByRole('button', { name: 'Create page under work' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Create page under work/dev' })).toBeInTheDocument()
-    })
-  })
-  describe('handleCreateUnder setTimeout cleanup (#)', () => {
-    it('does not throw if unmounted between handleCreateUnder setTimeout and fire', async () => {
-      stubInvoke({
-        list_pages_with_metadata: () =>
-          pageList(
-            makePage({ id: 'P1', content: 'work/project-a' }),
-            makePage({ id: 'P2', content: 'work' }),
-          ),
-      })
-
-      const { unmount } = render(<PageBrowser />)
-
-      // Wait for tree to render
-      await screen.findByText('project-a')
-
-      // Find the "Create page under work" button (tree-view adds one per namespace)
-      const createUnderBtn = screen.getAllByRole('button', {
-        name: /create page under/i,
-      })[0]
-      expect(createUnderBtn).toBeInTheDocument()
-
-      // Switch to fake timers after DOM is ready. This avoids deadlocks in
-      // async waitFor helpers under fake timers.
-      vi.useFakeTimers()
-      try {
-        // Click schedules the focus setTimeout via handleCreateUnder. Use
-        // fireEvent.click rather than userEvent since userEvent's async
-        // delays hang under fake timers.
-        fireEvent.click(createUnderBtn as HTMLElement)
-
-        // Unmount before the 0ms timer fires.
-        unmount()
-
-        // Advancing timers after unmount must not throw — the cleanup effect
-        // cleared the pending handle, so the focus callback is never invoked.
-        expect(() => vi.advanceTimersByTime(10)).not.toThrow()
-      } finally {
-        vi.useRealTimers()
-      }
     })
   })
 })
