@@ -1,6 +1,6 @@
-# Session 5037 — the week in seven columns
+# Session 5045 — the week in seven columns
 
-PR 2 of #7591, after the list (session 5036).
+PR 2 of #7591, after the list (session 5044).
 
 ## What changed
 
@@ -19,3 +19,11 @@ PR 2 of #7591, after the list (session 5036).
 ## Traps
 
 - A `ScrollArea` cannot be sticky: Radix sets `position: relative` in its style. Its wrapper is.
+- The disc of today is a fill, which forced colours drop. A transparent border is drawn there, so today's number has one, in Month too.
+
+## Red first
+
+- `npx playwright test e2e/journal-week-columns.spec.ts` on the list's branch: 8 failed, on the missing columns.
+- `just e2e-bridge e2e/journal-week-tasks.spec.ts` there: its new case "in the columns" failed, on the missing *No date* list.
+- `npx playwright test e2e/forced-colors.spec.ts --grep "mark today"`: red without the border in `WeekColumns`, and without it in `MonthlyDayCell`.
+- `npx vitest run src/components/journal/__tests__/WeeklyView.test.tsx`: Stryker over `WeekColumns` killed 79, and left 5 and 2 not covered: class lists, a tooltip and fallbacks for types.

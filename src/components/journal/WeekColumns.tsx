@@ -182,7 +182,7 @@ export function WeekColumns({
           const listed = tasks.some(({ task }) => task.id === first?.id)
           const words =
             first?.content && !listed && hasFindText(first.content)
-              ? firstLineText(first.content, { title: resolveTitle, tagName: resolveTitle }).trim()
+              ? firstLineText(first.content, { title: resolveTitle, tagName: resolveTitle })
               : ''
           return (
             <DayColumn

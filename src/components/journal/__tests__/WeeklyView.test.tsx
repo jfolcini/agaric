@@ -12,9 +12,10 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
+import { de } from 'date-fns/locale/de'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -23,7 +24,10 @@ import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import type { DayEntry } from '@/lib/date-utils'
+import { i18n } from '@/lib/i18n'
+import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
 import { useJournalStore } from '@/stores/journal'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // ── Mock useBatchCounts ─────────────────────────────────────────────
@@ -432,12 +436,16 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
 
 describe('WeeklyView — seven columns (#7591)', () => {
   // The week is Jan 13 to 19, 2025, and today its Wednesday.
+  const LINKED = '01HZ00000000000000000LINKD'
   let firstBlocks: Record<string, ReturnType<typeof makeBlockRow>> = {}
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: FIXED_DATE })
     firstBlocks = {}
     mockedInvoke.mockImplementation(
-      mockInvokeCommands({ first_child_for_blocks: () => firstBlocks }),
+      mockInvokeCommands({
+        first_child_for_blocks: () => firstBlocks,
+        batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
+      }),
     )
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
     useJournalStore.setState({ mode: 'weekly' })
@@ -485,10 +493,13 @@ describe('WeeklyView — seven columns (#7591)', () => {
       '15',
       ...Array.from({ length: 4 }),
     ])
+    expect(heads[3]).toHaveAccessibleName('Go to daily view for Thu, Jan 16, 2025')
     expect(column('15')).toHaveClass('bg-accent/30')
     expect(column('16')).not.toHaveClass('bg-accent/30')
     // The side says that it is empty, and keeps its place.
     expect(screen.getByTestId('week-side')).toHaveTextContent('No tasks here.')
+    expect(screen.queryByRole('region', { name: 'No date' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -518,8 +529,10 @@ describe('WeeklyView — seven columns (#7591)', () => {
       task('OTHERS', '2025-01-16'),
       task('OWN', '2025-01-16', 'page-2025-01-16'),
       task('LATE', '2025-01-14'),
+      task('NOW', '2025-01-15'),
     ]
     renderColumns()
+    expect(textsIn(column('15'))).toEqual(['Task NOWProjects'])
     expect(textsIn(column('16'))).toEqual(['Task OTHERSProjects', 'Task OWN'])
     expect(textsIn(column('14'))).toEqual(['Task LATEYesterdayProjects'])
     expect(
@@ -530,15 +543,16 @@ describe('WeeklyView — seven columns (#7591)', () => {
   it('has what is overdue and undated at the side, those of the week’s notes too', async () => {
     openTasks.tasks = [
       task('OLD', '2025-01-02', 'page-2025-01-14'),
+      task('OLDER', '2025-01-01'),
       task('UNDATED', null, 'page-2025-01-14'),
       task('LOOSE', null),
     ]
     const { container } = renderColumns()
     const overdue = screen.getByRole('region', { name: 'Overdue' })
     const noDate = screen.getByRole('region', { name: 'No date' })
-    expect(within(overdue).getByRole('heading')).toHaveTextContent('Overdue 1')
+    expect(within(overdue).getByRole('heading')).toHaveTextContent('Overdue 2')
     expect(within(overdue).getByRole('heading')).toHaveClass('text-alert-error-foreground')
-    expect(textsIn(overdue)[0]).toContain('13d ago')
+    expect(textsIn(overdue)[1]).toContain('13d ago')
     expect(within(noDate).getByRole('heading')).toHaveTextContent('No date 2')
     expect(textsIn(noDate)).toHaveLength(2)
     expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
@@ -558,6 +572,30 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(words).toHaveAttribute('tabindex', '-1')
     await user.click(words)
     expect(openedDay()).toEqual(['daily', '2025-01-14'])
+  })
+
+  it('names what the first words link to, renamed too, beside other tasks', async () => {
+    openTasks.tasks = [task('OTHERS', '2025-01-14')]
+    firstBlocks = {
+      'page-2025-01-14': makeBlockRow({ id: 'NOTE', content: `Met [[${LINKED}]]` }),
+    }
+    useResolveStore.setState({ cache: new Map(), version: 0 })
+    renderColumns()
+    await within(column('14')).findByText('Met Ana')
+    act(() => useResolveStore.getState().set(LINKED, 'Anna', false))
+    expect(within(column('14')).getByText('Met Anna')).toBeInTheDocument()
+  })
+
+  it('writes the weekdays in the language of the app', async () => {
+    registerDateLocale('qaa', de)
+    try {
+      await act(() => i18n.changeLanguage('qaa'))
+      renderColumns()
+      expect(within(column('15')).getByRole('heading')).toHaveTextContent('Mi.15')
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+      __unregisterDateLocaleForTests('qaa')
+    }
   })
 
   it('leaves out first words that a listed task says, or that there are none of', async () => {
