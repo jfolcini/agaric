@@ -1341,6 +1341,60 @@ mod tests {
         );
     }
 
+    /// A purged a page while B, which had not heard, edited a block of it and
+    /// dragged another under it. B's registry names both from its engines.
+    #[test]
+    fn what_a_purge_never_saw_is_read_from_the_engines_7586() {
+        let space = SpaceId::from_trusted(SPACE_A);
+        let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+        a.with_engine(&space, "device-A", |engine| {
+            for (id, kind, text, parent) in [
+                ("P", "page", "Plan", None),
+                ("EDITED", "content", "as synced", Some("P")),
+                ("Q", "page", "Other", None),
+                ("MOVED", "content", "dragged", Some("Q")),
+            ] {
+                engine
+                    .apply_create_block(id, kind, text, parent, 0)
+                    .unwrap();
+            }
+        })
+        .unwrap();
+        let pull = |from: &LoroEngineRegistry, from_id: &str, to: &LoroEngineRegistry, to_id| {
+            let seen = to
+                .with_engine(&space, to_id, |e| e.version_vector())
+                .unwrap();
+            let update = from
+                .with_engine(&space, from_id, |e| e.export_update_since(&seen).unwrap())
+                .unwrap();
+            to.with_engine(&space, to_id, |e| {
+                e.import_with_changed_purged_tagscope(&update).unwrap();
+            })
+            .unwrap();
+        };
+        pull(&a, "device-A", &b, "device-B");
+        b.with_engine(&space, "device-B", |engine| {
+            engine
+                .apply_edit_via_diff_splice("EDITED", "written on B")
+                .unwrap();
+            engine.apply_move_block("MOVED", Some("P"), 1).unwrap();
+        })
+        .unwrap();
+        a.with_engine(&space, "device-A", |e| e.apply_purge_block("P").unwrap())
+            .unwrap();
+        pull(&a, "device-A", &b, "device-B");
+
+        let asked = ["EDITED", "MOVED"].into_iter().collect();
+        assert_eq!(
+            b.unseen_local_edits(&asked),
+            [("EDITED".to_owned(), "written on B".to_owned())]
+        );
+        assert_eq!(
+            b.moves_a_purge_never_saw(&asked),
+            [("MOVED".to_owned(), "P".to_owned())]
+        );
+    }
+
     /// Each doc that holds a block, with the time of the move that put it
     /// there, and which of several blocks more than one doc holds.
     #[test]
