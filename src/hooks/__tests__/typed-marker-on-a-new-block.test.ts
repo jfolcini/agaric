@@ -10,7 +10,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-import { answerInvokeFromMock, deferred } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, holdInvoke } from '@/__tests__/helpers/invoke'
 import { setBlockPriority } from '@/components/block-tree/use-block-properties'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
@@ -71,18 +71,14 @@ const storedStyle = (blockId: string) =>
   (dispatch('get_property', { blockId, key: LIST_STYLE_KEY }) as { value_text: string } | null)
     ?.value_text
 
-/** The page's store, over the mock's backend, with `command` answered through `gate`. */
-async function openPage(command: string, gate: () => Promise<void>) {
+/** The page's store over the mock's backend, and the calls of `commands`, held until released. */
+async function openPage(...commands: string[]) {
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   await answerInvokeFromMock(vi.mocked(invoke))
   const page = createPageBlockStore(PAGE)
   await page.getState().load()
-  const answer = vi.mocked(invoke).getMockImplementation() as typeof invoke
-  vi.mocked(invoke).mockImplementation(async (name, args) => {
-    if (name === command) await gate()
-    return answer(name, args)
-  })
-  return page
+  const { held } = holdInvoke(vi.mocked(invoke), (name) => commands.includes(name))
+  return { page, held }
 }
 
 it.each([
@@ -91,18 +87,16 @@ it.each([
   ['/todo commands', slashTodo, storedState, 'TODO'],
   ['priority keys', priorityKey, storedPriority, '1'],
 ])('%s typed before their blocks are created are kept', async (_, marker, stored, value) => {
-  const enters = [deferred<void>(), deferred<void>()]
-  const gates = enters.map((enter) => enter.promise)
-  const page = await openPage('create_block', () => gates.shift() ?? Promise.resolve())
+  const { page, held } = await openPage('create_block')
   const created = [
     page.getState().createBelow(SEED_IDS.BLOCK_GS_1, '', ONE),
     page.getState().createBelow(ONE, '', TWO),
   ]
   typeIn([ONE, TWO], marker(page))
-  for (const [i, enter] of enters.entries()) {
+  for (const [i, create] of created.entries()) {
     await act(async () => {
-      enter.resolve()
-      await created[i]
+      held[i]?.()
+      await create
     })
   }
 
@@ -110,8 +104,7 @@ it.each([
 })
 
 it('a checkbox typed over a list marker still being written leaves a task and no list', async () => {
-  const list = deferred<void>()
-  const page = await openPage('set_property', () => list.promise)
+  const { page, held } = await openPage('set_property', 'set_todo_state_batch')
   await act(async () => {
     await page.getState().createBelow(SEED_IDS.BLOCK_GS_1, '', ONE)
   })
@@ -120,7 +113,10 @@ it('a checkbox typed over a list marker still being written leaves a task and no
 
   typeIn([ONE], listMarker(page))
   typeIn([ONE], checkbox(page))
-  await act(async () => list.resolve())
+  // The list, then the clear of the task it was.
+  await act(async () => held[0]?.())
+  await waitFor(() => expect(held).toHaveLength(2))
+  await act(async () => held[1]?.())
 
   await waitFor(() => expect(storedStyle(ONE)).toBeUndefined())
   await waitFor(() => expect(page.getState().blocksById.get(ONE)?.todo_state).toBe('TODO'))
