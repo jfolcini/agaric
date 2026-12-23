@@ -517,7 +517,7 @@ async function seedBigPage(
 async function openViaPalette(page: Page, title: string): Promise<void> {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
+  const input = page.getByRole('dialog').locator('[cmdk-input]')
   await input.fill(title)
   await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
   await page.keyboard.press('Enter')

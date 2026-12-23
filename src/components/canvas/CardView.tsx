@@ -23,21 +23,17 @@ import type { CanvasStore } from '@/components/canvas/engine/store'
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { UnsavedMark } from '@/components/editor/UnsavedMark'
-import { parse } from '@/editor/markdown-serializer'
-import type { BlockLevelNode, InlineNode } from '@/editor/types'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { untitledOr } from '@/lib/block-title'
 import type { CanvasColor, CanvasShape } from '@/lib/canvas-props'
+import { firstLineText, type LinkNames } from '@/lib/first-line-text'
 import { i18n } from '@/lib/i18n'
-import { getPageDisplayName } from '@/lib/page-display'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
 /** How a card's link and tag chips read their targets. */
-export interface CardResolvers {
-  title: (id: string) => string
-  tagName: (id: string) => string
+export interface CardResolvers extends LinkNames {
   status: (id: string) => 'active' | 'deleted'
   tagStatus: (id: string) => 'active' | 'deleted'
 }
@@ -56,64 +52,12 @@ export interface CardViewProps {
   onNavigate: (id: string) => void
 }
 
-function inlineText(node: InlineNode, resolve: CardResolvers): string {
-  switch (node.type) {
-    case 'text': {
-      return node.text
-    }
-    case 'block_link': {
-      return node.attrs.label ?? getPageDisplayName(resolve.title(node.attrs.id), 'leaf').label
-    }
-    case 'block_ref': {
-      return resolve.title(node.attrs.id)
-    }
-    case 'tag_ref': {
-      return `#${resolve.tagName(node.attrs.id)}`
-    }
-    case 'footnote_ref':
-    case 'hardBreak':
-    case 'image':
-    case 'math_inline': {
-      return ''
-    }
-  }
-}
-
-/** The text of a line's block: a paragraph or heading, alone or first in a quote or list. */
-function blockText(node: BlockLevelNode | undefined, resolve: CardResolvers): string {
-  switch (node?.type) {
-    case 'paragraph':
-    case 'heading': {
-      return (node.content ?? []).map((child) => inlineText(child, resolve)).join('')
-    }
-    case 'blockquote': {
-      return blockText(node.content?.[0], resolve)
-    }
-    case 'bulletList':
-    case 'orderedList': {
-      return blockText(node.content?.[0]?.content?.[0], resolve)
-    }
-    case undefined:
-    case 'codeBlock':
-    case 'horizontalRule':
-    case 'math_block':
-    case 'table': {
-      return ''
-    }
-  }
-}
-
-/** A card's first line as plain text, its links read as the chips read them. */
-function firstLine(content: string, resolve: CardResolvers): string {
-  return blockText(parse(content.split('\n', 1)[0] ?? '').content?.[0], resolve)
-}
-
 /** What a screen reader calls a card with first line `line`: it, or "Empty card" if it is blank. */
 const nameOf = (line: string): string => (line.trim() === '' ? i18n.t('canvas.emptyCard') : line)
 
 /** What a screen reader calls a card. */
 export const cardName = (content: string, resolve: CardResolvers): string =>
-  nameOf(firstLine(content, resolve))
+  nameOf(firstLineText(content, resolve))
 
 /** The element id of card `id`, which the viewport points at while the card alone is selected. */
 export const cardElementId = (id: string): string => `canvas-card-${id}`
@@ -181,7 +125,7 @@ function CardViewInner({
   // The resolvers are stable and read a cache: its version is what says a name changed.
   const resolveVersion = useResolveStore((s) => s.version)
   const line = useMemo(
-    () => firstLine(content, resolve),
+    () => firstLineText(content, resolve),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolve` reads a cache that changes under it
     [content, resolve, resolveVersion],
   )
