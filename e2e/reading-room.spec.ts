@@ -168,12 +168,14 @@ test.describe('room above headings @editor @pages', () => {
     const top = async () => (await box(heading)).y - (await box(pane)).y
     // The heading's own text at the top, the room above it scrolled away.
     await pane.evaluate((el, y) => el.scrollBy(0, y), (await top()) - 6)
-    expect(await top()).toBeCloseTo(6, 0)
+    // To the nearest whole pixel, which is what a scroller stops at.
+    const before = await top()
+    expect(Math.abs(before - 6)).toBeLessThan(1)
 
     await page.keyboard.press('Control+e')
     await expect(page.getByTestId('page-mode-editor')).toBeVisible()
     await expect(page.getByTestId('mode-swap-outgoing')).toHaveCount(0)
-    expect(Math.abs((await top()) - 6)).toBeLessThanOrEqual(4)
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(4)
   })
 
   test('a drop above and one below a heading show their line there, and land there', async ({

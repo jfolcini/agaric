@@ -73,6 +73,10 @@ export interface PageHeaderMenuProps {
   onSetIcon: () => void
   onRemoveIcon: () => void
   onKebabOpenChange: (open: boolean) => void
+  /** Which edge of the kebab the menu lines up with. */
+  align: 'start' | 'end'
+  /** The menu is gone from the screen, just before the focus goes back to the kebab. */
+  onClosed?: (() => void) | undefined
   onAddAlias: () => void
   onAddTag: () => void
   onOpenProperties: () => void
@@ -360,6 +364,8 @@ export function PageHeaderMenu({
   onSetIcon,
   onRemoveIcon,
   onKebabOpenChange,
+  align,
+  onClosed,
   onAddAlias,
   onAddTag,
   onOpenProperties,
@@ -544,6 +550,7 @@ export function PageHeaderMenu({
   // Back to the kebab only when closing left focus nowhere: a row that
   // focused something (Edit as Markdown's textarea) keeps it.
   const onCloseAutoFocus = (e: Event) => {
+    onClosed?.()
     if (document.activeElement !== document.body) e.preventDefault()
   }
 
@@ -825,7 +832,7 @@ export function PageHeaderMenu({
     <Popover open={kebabOpen} onOpenChange={onKebabOpenChange}>
       {trigger}
       <MenuPopoverContent
-        align="end"
+        align={align}
         className="w-96"
         {...menuProps}
         onCloseAutoFocus={onCloseAutoFocus}

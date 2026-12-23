@@ -115,6 +115,9 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   A week over two years is numeric on every phone.
   *Today* never goes.
   On a phone on its side the bar hides while a block is typed in.
+- **One place for a page's bookmark and ⋮** (`PageBar`, #7610).
+  They stand beside the title, or in the top bar while the title is off the screen, never in both.
+  A change of place mounts them anew, so it waits while their menu is open or the keyboard is on them.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.

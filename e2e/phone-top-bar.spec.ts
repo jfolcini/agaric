@@ -30,7 +30,7 @@ const touchPhone = {
 const topBar = (page: Page) => page.locator('[data-slot="app-header"]')
 const menuButton = (page: Page) => page.getByTestId('mobile-sidebar-trigger')
 const back = (page: Page) => topBar(page).getByRole('button', { name: 'Back', exact: true })
-const pageName = (page: Page) => page.getByTestId('phone-page-name')
+const pageName = (page: Page) => page.getByTestId('page-bar-name')
 const blockEditor = (page: Page) => page.locator('#main-content .ProseMirror')
 const scrollTo = (page: Page, top: number) =>
   page.locator('#main-content').evaluate((el, y) => el.scrollTo(0, y), top)
@@ -216,9 +216,10 @@ test.describe("a page in the phone's top bar @mobile @pages", () => {
     await seedLongPage(page, title, 40)
     await openPageMobile(page, title)
     await expect(pageTitle(page)).toBeInViewport()
-    await expect(pageName(page)).toHaveCount(0)
+    await expect(pageName(page)).toBeHidden()
 
     await scrollTo(page, 600)
+    await expect(pageName(page)).toBeVisible()
     await expect(pageName(page)).toHaveText(title)
     const name = await pageName(page).evaluate((el) => ({
       cut: el.scrollWidth > el.clientWidth,
@@ -236,7 +237,7 @@ test.describe("a page in the phone's top bar @mobile @pages", () => {
 
     await pageName(page).tap()
     await expect(pageTitle(page)).toBeInViewport()
-    await expect(pageName(page)).toHaveCount(0)
+    await expect(pageName(page)).toBeHidden()
   })
 
   test('Back stands in for the menu button and leads where the page was opened from', async ({

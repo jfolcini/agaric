@@ -12,10 +12,10 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **AppShell** | Persistent chrome (sidebar + header + tab bar + scroll area) around the active view. | `App.tsx` |
 | **BootGate** | Loading / error overlay shown until the DB pool + materializer are ready. | `BootGate.tsx` |
 | **Sidebar** | Left-rail nav. Desktop = persistent collapsible (collapses to a 48 px icon rail). Mobile = Sheet overlay only, opened from the header hamburger. A touch tablet's has a Quick capture row. | `AppSidebar.tsx` |
-| **AppHeader** | The top bar. On a touch phone it also holds a page's or a day's bookmark and ⋮ (`HeaderBar`), and on a page Back and the page's name (`PhonePageBar`). | `App.tsx`, `mobile/PhonePageBar.tsx` |
+| **AppHeader** | The top bar. While an open page's title is off the screen it holds the page's name, bookmark and ⋮ (`PageBar`). On a touch phone it always holds a page's or a day's bookmark and ⋮ (`HeaderBar`), and on a page Back. | `App.tsx`, `layout/PageBar.tsx` |
 | **PhoneNavBar** | A touch phone's bar at the bottom: Journal, Agenda, Capture, Pages, Search. Hides while typing and gives its place to a pinned toolbar or a selection's actions. | `mobile/PhoneNavBar.tsx` |
 | **TabBar** | Hoisted tab strip above the view. Hidden on a touch phone and when only one tab is open. | `TabBar.tsx` |
-| **PageHeader** | Sticky title bar for the page-editor view (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
+| **PageHeader** | The head of an open page, which scrolls away with its text (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
 | **ViewDispatcher** | Single source of truth for which view renders. Store-driven (no router). | `ViewDispatcher.tsx` |
 | **JournalPage** | The default view — dated journal, continuous history stream, and task agenda. **Only eager view**; everything else is React.lazy. | `JournalPage.tsx` |
 | **PageEditor** | Single-page editor (title + BlockTree). Opened via link / nav, not in the sidebar. | `PageEditor.tsx` |
@@ -51,7 +51,7 @@ App
 │       ├── Header bar           (view-specific controls; the view's name on a phone only)
 │       ├── TabBar               (hoisted; 2+ tabs, not on a touch phone)
 │       ├── QuickAccessBar       (recents strip, away while you scroll down; not on a touch phone, on Settings or with 2+ tabs)
-│       ├── ViewHeaderOutletSlot (sticky page header outlet)
+│       ├── ViewHeaderOutletSlot (the view's header, above the scroller; a page's is inside it)
 │       └── ScrollArea
 │           └── ViewDispatcher → one of the Views below
 ├── PhoneNavBar                  (bottom bar; touch phone only)
