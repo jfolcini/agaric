@@ -315,7 +315,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
-On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, when you leave the first line you write. *Show the welcome again* brings it back too, after the next line.
+On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.
 
 ## Explanations and button names
 

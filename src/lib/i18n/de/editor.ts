@@ -222,7 +222,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnNumberedList': 'Block in einen nummerierten Listenpunkt umwandeln.',
   'slashCommand.description.turnBulletList': 'Block in einen Aufzählungspunkt umwandeln.',
   'slashCommand.description.turnCallout': 'Block in einen Infokasten umwandeln.',
-  'editor.emptyBlockPlaceholder': '/ für Befehle, [[ für Links, @ für Tags',
+  'editor.emptyBlockPlaceholder': 'Tippe / für Befehle, [[ für Links, @ für Tags',
   'editor.emptyBlockPlaceholderTouch': 'Tippe / für mehr',
   'block.swipe.releaseToDelete': 'Zum Löschen loslassen',
   'block.swipe.deleted': 'Block gelöscht',

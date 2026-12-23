@@ -3,9 +3,9 @@
  * is written: what it says, when it opens, and that it is told once.
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { GestureCoachMark } from '@/components/mobile/GestureCoachMark'
@@ -19,7 +19,27 @@ const SEEN_KEY = 'agaric-gesture-coachmark-seen'
 
 const queryCard = () => screen.queryByRole('dialog', { name: 'Two gestures worth knowing' })
 
+/** Give the sheet the time to come. */
+const wait = (): void =>
+  act(() => {
+    vi.advanceTimersByTime(5000)
+  })
+
+const renderCard = (behind?: ReactNode) => {
+  const view = render(
+    <>
+      {behind}
+      <GestureCoachMark />
+    </>,
+  )
+  wait()
+  return view
+}
+
+afterEach(() => vi.useRealTimers())
+
 beforeEach(() => {
+  vi.useFakeTimers()
   localStorage.clear()
   vi.mocked(usePhoneLayout).mockReturnValue(true)
   useBlockStore.setState({ focusedBlockId: null })
@@ -27,7 +47,7 @@ beforeEach(() => {
 
 describe('GestureCoachMark', () => {
   it('names the two gestures, and not the capture button, which is on screen', () => {
-    render(<GestureCoachMark />)
+    renderCard()
 
     expect(queryCard()).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
@@ -37,45 +57,74 @@ describe('GestureCoachMark', () => {
   })
 
   it('is a bottom sheet on a phone and a dialog on a tablet', () => {
-    const phone = render(<GestureCoachMark />)
+    const phone = renderCard()
     expect(queryCard()).toHaveAttribute('data-slot', 'sheet-content')
     phone.unmount()
 
     vi.mocked(usePhoneLayout).mockReturnValue(false)
-    render(<GestureCoachMark />)
+    renderCard()
     expect(queryCard()).toHaveAttribute('data-slot', 'dialog-content')
   })
 
   it('waits for the caret to leave the line, so nobody typing loses the keyboard', () => {
     useBlockStore.setState({ focusedBlockId: 'B1' })
-    render(<GestureCoachMark />)
+    renderCard()
     expect(queryCard()).not.toBeInTheDocument()
 
     act(() => useBlockStore.setState({ focusedBlockId: null }))
+    wait()
     expect(queryCard()).toBeInTheDocument()
   })
 
   it.each([
-    [
-      'Got it',
-      (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole('button', { name: 'Got it' })),
-    ],
-    ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
-  ])('is over once %s closes it, also after another line', async (_, close) => {
-    render(<GestureCoachMark />)
-    await close(userEvent.setup())
-    await waitFor(() => expect(queryCard()).not.toBeInTheDocument())
+    ['a dialog', <div key="d" role="alertdialog" aria-label="Search" />],
+    ['a menu', <div key="m" role="menu" />],
+  ])('waits while %s is open', (_, overlay) => {
+    const { rerender } = renderCard(overlay)
+    expect(queryCard()).not.toBeInTheDocument()
+
+    rerender(
+      <>
+        {null}
+        <GestureCoachMark />
+      </>,
+    )
+    wait()
+    expect(queryCard()).toBeInTheDocument()
+  })
+
+  it('waits while a field has the focus', () => {
+    render(<input aria-label="Filter" />)
+    const field = screen.getByLabelText('Filter')
+    act(() => field.focus())
+    renderCard()
+    expect(queryCard()).not.toBeInTheDocument()
+
+    act(() => field.blur())
+    wait()
+    expect(queryCard()).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Got it', () => fireEvent.click(screen.getByRole('button', { name: 'Got it' }))],
+    ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+  ])('is over once %s closes it, also after another line', (_, close) => {
+    renderCard()
+    close()
+    wait()
+    expect(queryCard()).not.toBeInTheDocument()
     expect(localStorage.getItem(SEEN_KEY)).toBe('true')
 
     act(() => useBlockStore.setState({ focusedBlockId: 'B1' }))
     act(() => useBlockStore.setState({ focusedBlockId: null }))
+    wait()
     expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('has no a11y violations', async () => {
-    const { baseElement } = render(<GestureCoachMark />)
+    const { baseElement } = renderCard()
     expect(queryCard()).toBeInTheDocument()
+    vi.useRealTimers()
     expect(await axe(baseElement)).toHaveNoViolations()
   })
 })

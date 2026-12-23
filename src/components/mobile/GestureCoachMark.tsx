@@ -1,18 +1,21 @@
 /**
  * GestureCoachMark — the two touch gestures nothing on screen shows (swipe a
  * line, hold a line), told once. `useWelcomeGate` mounts it, on a phone or a
- * tablet with no keyboard, once the first line has been written; it opens when
- * the caret leaves the line, so it never takes the keyboard from someone typing.
+ * tablet with no keyboard, once the first line has been written. It opens when
+ * the caret has left the line for nothing else: over the search or a menu tapped
+ * from the line it would take the keyboard, or the tap.
  */
 
 import { Hand, Pointer } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { markGestureCoachMarkSeen } from '@/lib/gesture-coachmark'
+import { isEditableTarget } from '@/lib/keyboard-config/match'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 
 const GESTURES = [
@@ -20,19 +23,30 @@ const GESTURES = [
   { icon: Pointer, titleKey: 'gestures.longPress.title', descKey: 'gestures.longPress.desc' },
 ]
 
+/** Nothing announces that the last overlay closed, so the wait looks this often. */
+const LOOK_AGAIN_MS = 500
+
 export function GestureCoachMark(): React.ReactElement {
   const { t } = useTranslation()
   const { Root, Content, Header, Title, Footer } = useDialogOrSheet('dialog')
   const writing = useBlockStore((state) => state.focusedBlockId !== null)
-  const [dismissed, setDismissed] = useState(false)
+  const [stage, setStage] = useState<'waiting' | 'open' | 'over'>('waiting')
+
+  useEffect(() => {
+    if (writing || stage !== 'waiting') return
+    const timer = setInterval(() => {
+      if (!isOverlayOpen() && !isEditableTarget(document.activeElement)) setStage('open')
+    }, LOOK_AGAIN_MS)
+    return () => clearInterval(timer)
+  }, [writing, stage])
 
   const handleDismiss = () => {
-    setDismissed(true)
+    setStage('over')
     markGestureCoachMarkSeen()
   }
 
   return (
-    <Root open={!writing && !dismissed} onOpenChange={handleDismiss}>
+    <Root open={stage === 'open'} onOpenChange={handleDismiss}>
       <Content data-testid="gesture-coachmark" aria-describedby={undefined}>
         <Header>
           <Title>{t('gestures.coachmark.title')}</Title>

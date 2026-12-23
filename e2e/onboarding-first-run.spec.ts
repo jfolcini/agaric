@@ -103,11 +103,15 @@ test("the first words typed after Start writing land in today's block, and bring
 
   // Next launch: a fresh boot sharing this browser's storage, and its first line.
   const nextLaunch = await page.context().newPage()
+  await nextLaunch.clock.install()
   await bootInWork(nextLaunch)
   await expect(editor(nextLaunch)).toBeFocused()
   await nextLaunch.keyboard.type('Buy bread')
   await blurEditors(nextLaunch)
   await expect(nextLaunch.getByTestId('block-static')).toHaveText(['Buy bread'])
+  // Long enough for the sheet to come if it is going to.
+  await nextLaunch.waitForLoadState('networkidle')
+  await nextLaunch.clock.runFor(5000)
   await expect(nextLaunch.getByRole('dialog')).toHaveCount(0)
 })
 
@@ -121,13 +125,33 @@ test('the gestures wait while Enter goes on to the next line @boot @mobile @jour
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
   await expect(editor(page)).toBeFocused()
-  await page.keyboard.type('Buy bread', { delay: 40 })
+  await page.keyboard.type('Buy bread', { delay: 100 })
   await expect(editor(page)).toHaveText('Buy bread')
   await expect(gestures(page)).toHaveCount(0)
 
   await blurEditors(page)
   await expect(gestures(page)).toBeVisible()
   await expect(page.getByTestId('block-static')).toHaveText(['Buy milk', 'Buy bread'])
+})
+
+test('the gestures wait for the search opened from the first line @boot @mobile @journal @search', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-onboarding-done', 'true'))
+  await bootInWork(page)
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  await page.getByTestId('search-sheet-trigger').tap()
+  const field = page.getByTestId('search-sheet').locator('input')
+  await expect(field).toBeFocused()
+  // At a person's pace, so the sheet has the time to come if it is going to.
+  await page.keyboard.type('milk', { delay: 300 })
+  await expect(field).toHaveValue('milk')
+  await expect(field).toBeFocused()
+  await expect(gestures(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(gestures(page)).toBeVisible()
 })
 
 test.describe('on a desktop @boot @journal', () => {

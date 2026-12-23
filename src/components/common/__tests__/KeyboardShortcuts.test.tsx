@@ -586,10 +586,6 @@ describe('KeyboardShortcuts', () => {
     })
   })
 
-  // The prominent "Essential" cheat sheet must source its chord entries
-  // (undo, search) from the keybinding registry so it reflects user rebinds —
-  // it previously hardcoded the literal chords while the catalog list below it
-  // already honoured rebinds.
   it('starts the essentials with what a beginner needs: Enter, Tab, a task, find anything', () => {
     render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)
 
@@ -620,6 +616,10 @@ describe('KeyboardShortcuts', () => {
     expect(await axe(baseElement)).toHaveNoViolations()
   })
 
+  // The prominent "Essential" cheat sheet must source its chord entries
+  // (undo, search) from the keybinding registry so it reflects user rebinds —
+  // it previously hardcoded the literal chords while the catalog list below it
+  // already honoured rebinds.
   describe('essential section reflects rebinds (#1711)', () => {
     it('renders the default chord for the undo essential entry', () => {
       setPlatform('Linux x86_64')
