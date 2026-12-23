@@ -122,7 +122,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The sidebar is the Sheet where `usePhoneLayout` is true.
   Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header.
   Distinct from desktop's `SidebarRail` (resize handle).
-  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or Settings.
+  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or the Trash.
   Sheet auto-closes on nav-item tap.
 
 ## Accessibility

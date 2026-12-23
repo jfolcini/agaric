@@ -21,6 +21,7 @@ import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -68,11 +69,13 @@ export function TrashRowItem({
   style,
 }: TrashRowItemProps): React.ReactElement {
   const { t } = useTranslation()
+  const content =
+    block.block_type === 'page' && block.content ? displayPageTitle(block.content) : block.content
 
   // Memoize the recursive-descent parse of the row's windowed content
   // so a selection/focus re-render (the virtualizer re-renders rows as the
   // user clicks/keyboards through the list) doesn't re-run `renderRichContent`
-  // → `parse` for every row. The parse depends only on `block.content` + the
+  // → `parse` for every row. The parse depends only on `content` + the
   // resolve callbacks (stable identities threaded from `useRichContentCallbacks`
   // /`useTagClickHandler` in the orchestrator); `resolveVersion` drives
   // re-resolution when the cache updates. Mirrors the at-rest
@@ -82,8 +85,8 @@ export function TrashRowItem({
   const resolveVersion = useResolveStore((s) => s.version)
   const renderedContent = useMemo(
     () =>
-      block.content
-        ? renderRichContent(block.content, {
+      content
+        ? renderRichContent(content, {
             interactive: true,
             // The row is one clamped `truncate` line.
             inline: true,
@@ -96,7 +99,7 @@ export function TrashRowItem({
         : t('trash.emptyContent'),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is intentionally load-bearing — the resolve callbacks read a mutable cache via refs that oxlint cannot see through, so the version is the only trigger for re-resolution when the resolve store updates.
     [
-      block.content,
+      content,
       onTagClick,
       resolveBlockTitle,
       resolveBlockStatus,
@@ -147,7 +150,7 @@ export function TrashRowItem({
           // Keys stay on the checkbox: the row toggles itself on Enter and Space.
           onKeyDown={(e) => e.stopPropagation()}
           aria-label={t('trash.selectItemLabel', {
-            content: block.content ?? t('trash.emptyContent'),
+            content: content ?? t('trash.emptyContent'),
           })}
           data-testid="trash-item-checkbox"
           tabIndex={-1}

@@ -724,7 +724,7 @@ export const common: Record<string, string> = {
   'findInPage.replaceFailed_other':
     'No se ha podido guardar: se ha detenido tras {{count}} reemplazos',
   'announce.findInPageOpened': 'Se ha abierto Buscar en la página',
-  'headerSearch.label': 'Buscar',
+  'headerSearch.label': 'Ir a…',
   'searchSheet.openButton': 'Buscar',
   'searchSheet.title': 'Buscar',
   'searchSheet.dialogDescription':

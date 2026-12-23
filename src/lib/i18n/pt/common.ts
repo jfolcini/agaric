@@ -719,7 +719,7 @@ export const common: Record<string, string> = {
   'findInPage.replaceFailed_one': 'Falha ao salvar: interrompido após {{count}} substituição',
   'findInPage.replaceFailed_other': 'Falha ao salvar: interrompido após {{count}} substituições',
   'announce.findInPageOpened': 'Barra Localizar na página aberta',
-  'headerSearch.label': 'Pesquisar',
+  'headerSearch.label': 'Ir para…',
   'searchSheet.openButton': 'Pesquisar',
   'searchSheet.title': 'Pesquisa',
   'searchSheet.dialogDescription':

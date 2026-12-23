@@ -56,6 +56,7 @@ import { Separator } from '@/components/ui/separator'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useRetainedText } from '@/hooks/useRetainedText'
+import { displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
 import { recordPathHistory } from '@/lib/path-history'
@@ -720,7 +721,7 @@ export function SearchPanel(): React.ReactElement {
                     // pointer before the click.
                     onMouseDown={(e) => e.preventDefault()}
                   >
-                    {page.title}
+                    {displayPageTitle(page.title)}
                   </button>
                 </NewTabTarget>
               </li>

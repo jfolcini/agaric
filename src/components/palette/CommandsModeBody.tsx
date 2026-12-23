@@ -10,12 +10,20 @@ import type { useTranslation } from 'react-i18next'
 
 import { CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command'
 import { Kbd } from '@/components/ui/kbd'
-import { PALETTE_COMMANDS, type PaletteCommandSpec } from '@/hooks/palette-commands'
+import { allPaletteCommands, type PaletteCommandSpec } from '@/hooks/palette-commands'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useIsReadingAloud, useReadAloudSupported } from '@/hooks/useReadAloud'
+import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
+import { isMobilePlatform } from '@/lib/platform'
+import { wordsBegin } from '@/lib/word-starts'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
+import { useSyncStore } from '@/stores/sync'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
+
+type Translate = ReturnType<typeof useTranslation>['t']
 
 /**
  * Right-aligned chord chip group rendered inside a `<CommandItem>`.
@@ -38,8 +46,110 @@ function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactEleme
   )
 }
 
-/** `text` with a space before each word: French elides (`l’agenda`), German joins (`App-Zustand`). */
-const spaced = (text: string): string => ` ${text.replace(/['’-]/g, ' ')}`
+type RenderedCommand = Pick<PaletteCommandSpec, 'id' | 'category' | 'icon' | 'shortcutId'> & {
+  label: string
+  keywords: string
+  run: () => void
+}
+
+/** The commands this device and moment can run, named in the current language. */
+function useOfferedCommands(
+  onClose: () => void,
+  onEscalate: (q: string) => void,
+  t: Translate,
+): readonly RenderedCommand[] {
+  const speech = useReadAloudSupported()
+  const reading = useIsReadingAloud()
+  const keyboard = useKeyboardHints()
+  const online = useOnlineStatus()
+  const syncing = useSyncStore((s) => s.state === 'syncing')
+  const { isStarred } = useStarredPages()
+  const page = pageOnScreen()
+  const bookmarked = page && isStarred(page.pageId)
+  return useMemo(() => {
+    const offered = {
+      speech,
+      reading,
+      keyboard,
+      desktop: !isMobilePlatform(),
+      canSync: online && !syncing,
+      pageWithBookmark: bookmarked === true,
+      pageWithoutBookmark: bookmarked === false,
+    }
+    return allPaletteCommands()
+      .filter((c) => c.requires === undefined || offered[c.requires])
+      .map((c) => {
+        const rendered: RenderedCommand = {
+          id: c.id,
+          category: c.category,
+          icon: c.icon,
+          label: t(c.labelKey, { name: c.labelName?.() }),
+          keywords: c.keywordsKey === undefined ? '' : t(c.keywordsKey),
+          run: () => c.run({ onClose, onEscalate }),
+        }
+        if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
+        return rendered
+      })
+  }, [t, onEscalate, onClose, speech, reading, keyboard, online, syncing, bookmarked])
+}
+
+/** Remembers the command for the recents before it closes the palette. */
+function runTracked(c: RenderedCommand): void {
+  addRecentCommand(c.id)
+  c.run()
+}
+
+function CommandRow({ command: c }: { command: RenderedCommand }): React.ReactElement {
+  return (
+    <CommandItem
+      value={`cmd:${c.id}`}
+      onSelect={() => runTracked(c)}
+      data-testid={`palette-cmd-${c.id}`}
+      className="gap-2"
+    >
+      <c.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <span>{c.label}</span>
+      {c.shortcutId != null && <ShortcutChips shortcutId={c.shortcutId} />}
+    </CommandItem>
+  )
+}
+
+const MIN_TYPED = 3
+const MAX_MATCHING = 3
+
+/**
+ * The commands a search without `>` names: the typed text begins a word of their
+ * name or of their other names.
+ */
+export function useMatchingCommands(
+  typed: string,
+  onClose: () => void,
+  onEscalate: (q: string) => void,
+  t: Translate,
+): readonly RenderedCommand[] {
+  const commands = useOfferedCommands(onClose, onEscalate, t)
+  if (typed.length < MIN_TYPED) return []
+  return commands
+    .filter((c) => wordsBegin(typed, `${c.label} ${c.keywords}`))
+    .slice(0, MAX_MATCHING)
+}
+
+export function MatchingCommands({
+  commands,
+  t,
+}: {
+  commands: readonly RenderedCommand[]
+  t: Translate
+}): React.ReactElement | null {
+  if (commands.length === 0) return null
+  return (
+    <CommandGroup heading={t('palette.modeCommands')} data-testid="palette-matching-commands">
+      {commands.map((c) => (
+        <CommandRow key={c.id} command={c} />
+      ))}
+    </CommandGroup>
+  )
+}
 
 /**
  * Commands-mode body — v1 ships a small static registry of
@@ -52,9 +162,8 @@ const spaced = (text: string): string => ` ${text.replace(/['’-]/g, ' ')}`
  * post-`>` query down explicitly and filter the registry here, then
  * render only the surviving commands.
  *
- * `navigateOnly` renders just the Navigate group: search mode's first open,
- * before any page is recent, lists it under the welcome copy, and a search no
- * page matches lists the views it names above *Create page*.
+ * `navigateOnly` renders just the Navigate group, without the sections of
+ * Settings: search mode's first open, before any page is recent, lists it.
  */
 export function CommandsModeBody({
   onEscalate,
@@ -64,7 +173,7 @@ export function CommandsModeBody({
 }: {
   onEscalate: (q: string) => void
   onClose: () => void
-  t: ReturnType<typeof useTranslation>['t']
+  t: Translate
   navigateOnly?: boolean
 }): React.ReactElement {
   // The mode router at the parent (`PaletteBody`) has
@@ -76,48 +185,15 @@ export function CommandsModeBody({
   const query = useCommandPaletteStore((s) => s.query)
   const filter = query.toLowerCase().trim()
 
-  // The registry lives in `hooks/palette-commands.ts`
-  // so the global `runLastCommand` shortcut can execute by id without
-  // mounting the palette body. Here we adapt each spec into the
-  // shape the rest of the body expects: a flat `label` (resolved via
-  // `t()`) + a 0-arg `run` closed over `onClose` / `onEscalate`.
-  type RenderedCommand = Omit<PaletteCommandSpec, 'labelKey' | 'run' | 'requires'> & {
-    label: string
-    run: () => void
-  }
-  const speech = useReadAloudSupported()
-  const reading = useIsReadingAloud()
-  const keyboard = useKeyboardHints()
-  const commands: ReadonlyArray<RenderedCommand> = useMemo(() => {
-    const offered = { speech, reading, keyboard }
-    return PALETTE_COMMANDS.filter((c) => c.requires === undefined || offered[c.requires]).map(
-      (c) => {
-        const rendered: RenderedCommand = {
-          id: c.id,
-          category: c.category,
-          icon: c.icon,
-          label: t(c.labelKey),
-          run: () => c.run({ onClose, onEscalate }),
-        }
-        if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
-        return rendered
-      },
-    )
-  }, [t, onEscalate, onClose, speech, reading, keyboard])
-
+  const commands = useOfferedCommands(onClose, onEscalate, t)
   const filtered = useMemo(
     () =>
       filter.length === 0
         ? commands
-        : commands.filter((c) => {
-            const label = c.label.toLowerCase()
-            // Enter runs the first row, so a search must name a view, from the start of a word:
-            // "pen" is inside every "Open …", and "back" is a command but no view.
-            return navigateOnly
-              ? c.id.startsWith('go-') && spaced(label).includes(spaced(filter))
-              : label.includes(filter)
-          }),
-    [commands, filter, navigateOnly],
+        : commands.filter(
+            (c) => c.label.toLowerCase().includes(filter) || wordsBegin(filter, c.keywords),
+          ),
+    [commands, filter],
   )
 
   // Recent commands strip. Only rendered when the
@@ -137,21 +213,15 @@ export function CommandsModeBody({
       .filter((c): c is (typeof commands)[number] => c != null)
   }, [recents, commands, filter, navigateOnly])
 
-  // Wrap each `run` so the command id is recorded before the handler
-  // closes the palette. `addRecentCommand` writes localStorage, not
-  // component state, so recording from a closing palette is harmless.
-  const runWithTracking = (c: (typeof commands)[number]) => () => {
-    addRecentCommand(c.id)
-    c.run()
-  }
-
   if (filtered.length === 0 && recentRows.length === 0) {
     return (
       <CommandEmpty data-testid="palette-commands-empty">{t('palette.commandsEmpty')}</CommandEmpty>
     )
   }
 
-  const navigateItems = filtered.filter((c) => c.category === 'navigate')
+  const navigateItems = filtered.filter(
+    (c) => c.category === 'navigate' && !(navigateOnly && c.id.startsWith('settings-')),
+  )
   const actionItems = navigateOnly ? [] : filtered.filter((c) => c.category === 'action')
 
   return (
@@ -165,7 +235,7 @@ export function CommandsModeBody({
             <CommandItem
               key={`recent-${c.id}`}
               value={`cmd-recent:${c.id}`}
-              onSelect={runWithTracking(c)}
+              onSelect={() => runTracked(c)}
               data-testid={`palette-cmd-recent-${c.id}`}
               className="gap-2"
             >
@@ -185,34 +255,14 @@ export function CommandsModeBody({
           data-testid="palette-commands-navigate"
         >
           {navigateItems.map((c) => (
-            <CommandItem
-              key={c.id}
-              value={`cmd:${c.id}`}
-              onSelect={runWithTracking(c)}
-              data-testid={`palette-cmd-${c.id}`}
-              className="gap-2"
-            >
-              <c.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <span>{c.label}</span>
-              {c.shortcutId != null && <ShortcutChips shortcutId={c.shortcutId} />}
-            </CommandItem>
+            <CommandRow key={c.id} command={c} />
           ))}
         </CommandGroup>
       )}
       {actionItems.length > 0 && (
         <CommandGroup heading={t('palette.cmdGroupAction')} data-testid="palette-commands-action">
           {actionItems.map((c) => (
-            <CommandItem
-              key={c.id}
-              value={`cmd:${c.id}`}
-              onSelect={runWithTracking(c)}
-              data-testid={`palette-cmd-${c.id}`}
-              className="gap-2"
-            >
-              <c.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <span>{c.label}</span>
-              {c.shortcutId != null && <ShortcutChips shortcutId={c.shortcutId} />}
-            </CommandItem>
+            <CommandRow key={c.id} command={c} />
           ))}
         </CommandGroup>
       )}

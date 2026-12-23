@@ -24,6 +24,31 @@ import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
+/** A tag; choosing it lists what has the tag in the search view. */
+export function TagRow({
+  id,
+  name,
+  onEscalate,
+  t,
+}: {
+  id: string
+  name: string
+  onEscalate: (q: string) => void
+  t: ReturnType<typeof useTranslation>['t']
+}): React.ReactElement {
+  return (
+    <CommandItem
+      value={`tag:${id}`}
+      onSelect={() => onEscalate(`tag:#${quoteValueIfNeeded(name)}`)}
+      data-testid={`palette-tag-${id}`}
+      className="gap-2"
+    >
+      <Hash className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <span className="truncate">{name.length > 0 ? name : t('palette.tagsUnnamed')}</span>
+    </CommandItem>
+  )
+}
+
 /**
  * Tags-mode body — debounced `searchBlocks({ blockTypeFilter: 'tag' })`
  * with on-select escalation to the search view seeded by
@@ -114,21 +139,9 @@ export function TagsModeBody({
 
   return (
     <CommandGroup heading={t('palette.tagsTitle')} data-testid="palette-tags-group">
-      {tags.map((tag) => {
-        const name = tag.content ?? ''
-        return (
-          <CommandItem
-            key={tag.id}
-            value={`tag:${tag.id}`}
-            onSelect={() => onEscalate(`tag:#${quoteValueIfNeeded(name)}`)}
-            data-testid={`palette-tag-${tag.id}`}
-            className="gap-2"
-          >
-            <Hash className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">{name.length > 0 ? name : t('palette.tagsUnnamed')}</span>
-          </CommandItem>
-        )
-      })}
+      {tags.map((tag) => (
+        <TagRow key={tag.id} id={tag.id} name={tag.content ?? ''} onEscalate={onEscalate} t={t} />
+      ))}
     </CommandGroup>
   )
 }

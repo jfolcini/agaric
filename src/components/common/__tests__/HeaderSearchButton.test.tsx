@@ -40,9 +40,9 @@ afterEach(() => {
 })
 
 describe('HeaderSearchButton', () => {
-  it('shows the word Search and has no a11y violations', async () => {
+  it('says Go to… and has no a11y violations', async () => {
     const { container } = render(<HeaderSearchButton />)
-    expect(screen.getByRole('button')).toHaveTextContent('Search')
+    expect(screen.getByRole('button')).toHaveTextContent('Go to…')
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -50,7 +50,7 @@ describe('HeaderSearchButton', () => {
     const user = userEvent.setup()
     render(<PaletteHost />)
 
-    await user.click(screen.getByRole('button', { name: /^Search/ }))
+    await user.click(screen.getByRole('button', { name: /^Go to…/ }))
 
     expect(useCommandPaletteStore.getState().open).toBe(true)
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus())
@@ -72,11 +72,11 @@ describe('HeaderSearchButton', () => {
     render(<HeaderSearchButton />)
     const button = screen.getByRole('button')
 
-    expect(button).toHaveAccessibleName('Search')
+    expect(button).toHaveAccessibleName('Go to…')
     expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+K')
     await user.hover(button)
     const tooltip = await screen.findByRole('tooltip')
-    expect(tooltip).toHaveTextContent(/^Search\s*Ctrl\+K\s*Find in page\s*Ctrl\+F$/)
+    expect(tooltip).toHaveTextContent(/^Go to…\s*Ctrl\+K\s*Find in page\s*Ctrl\+F$/)
   })
 
   it('follows rebindings of paletteOpen and findInPage', async () => {
@@ -89,7 +89,7 @@ describe('HeaderSearchButton', () => {
     expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+P')
     await user.hover(button)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      /^Search\s*Ctrl\+Shift\+P\s*Find in page\s*Alt\+G$/,
+      /^Go to…\s*Ctrl\+Shift\+P\s*Find in page\s*Alt\+G$/,
     )
   })
 })

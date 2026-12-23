@@ -3,16 +3,11 @@
  *
  * Coverage:
  * Every visible string renders via `t()` (no hardcoded English).
- *  - out-of-order `listTagsByPrefix` responses never paint stale
- *    suggestions (latest-wins sequence guard) + debounce coalescing.
- * The tag picker is an ARIA combobox/listbox — role/aria attrs,
- *    ArrowUp/Down to move the active option, Enter to select, Escape to
- *    close.
- *  - error path: a rejected fetch is logged and clears suggestions.
+ *  - the tag picker: Enter, click and Escape.
  *  - axe audit on the menu and tag-picker states.
  */
 
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -23,7 +18,6 @@ import {
 } from '@/components/search/FilterHelperPopover'
 import type { TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { type FilterToken, parse, serialize, tokenSource } from '@/lib/search-query'
 import { useSpaceStore } from '@/stores/space'
 
@@ -43,8 +37,6 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     },
   }
 })
-
-const ACTIVE_SCOPE = { kind: 'active', space_id: 'SPACE_TEST' }
 
 function tag(id: string, name: string): TagCacheRow {
   return { tag_id: id, name, usage_count: 0, updated_at: '' }
@@ -144,222 +136,37 @@ describe('FilterHelperPopover — i18n', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Race / out-of-order guard
+// Tag picker (its list is `TagSearchList`, with its own tests)
 // ---------------------------------------------------------------------------
 
-describe('FilterHelperPopover — tag fetch race guard', () => {
-  it('drops a slow earlier response when a later one already resolved', async () => {
-    // The un-debounced open prefill ('') resolves LATE; the debounced typed
-    // query ('x') resolves FIRST. The stale prefill must not overwrite the
-    // newer typed result (latest-wins sequence guard).
+describe('FilterHelperPopover — tag picker', () => {
+  async function openTagPicker(onAddTag = vi.fn()) {
     const user = userEvent.setup()
-
-    let resolveSlow: (rows: TagCacheRow[]) => void = () => {}
-    const slow = new Promise<TagCacheRow[]>((res) => {
-      resolveSlow = res
-    })
-    mockedListTags
-      .mockReturnValueOnce(slow) // open prefill ('') — resolves later
-      .mockResolvedValueOnce([tag('TAG_AB', 'able')]) // typed 'x' — resolves now
-
-    renderPopover()
+    mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha'), tag('TAG_2', 'alps')])
+    renderPopover({ onAddTag })
     await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.tag')))
-    // Prefill (seq 1) is in-flight (slow).
-
-    await user.type(screen.getByRole('combobox'), 'x')
-    // The debounced 'x' fetch (seq 2) resolves fast → '#able' paints.
-    expect(await screen.findByRole('option', { name: '#able' })).toBeInTheDocument()
-
-    // The stale prefill now resolves — seq 1 < current seq 2, so it's dropped.
-    resolveSlow([tag('TAG_A', 'apple')])
-    await waitFor(() => {
-      expect(screen.queryByRole('option', { name: '#apple' })).not.toBeInTheDocument()
-    })
-    expect(screen.getByRole('option', { name: '#able' })).toBeInTheDocument()
-  })
-
-  it('drops the listed tags on a keystroke, before the new search answers', async () => {
-    const user = userEvent.setup()
-    mockedListTags
-      .mockResolvedValueOnce([tag('TAG_A', 'apple')])
-      .mockReturnValueOnce(new Promise<TagCacheRow[]>(() => {}))
-
-    const { onAddTag } = renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    expect(await screen.findByRole('option', { name: '#apple' })).toBeInTheDocument()
-
-    await user.type(screen.getByRole('combobox'), 'x')
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
-
-    await user.keyboard('{ArrowDown}{Enter}')
-    expect(onAddTag).not.toHaveBeenCalled()
-  })
-
-  it('ignores the answer to older text that arrives before the new search starts', async () => {
-    const user = userEvent.setup()
-    let resolvePrefill: (rows: TagCacheRow[]) => void = () => {}
-    mockedListTags.mockReturnValue(
-      new Promise<TagCacheRow[]>((resolve) => {
-        resolvePrefill = resolve
-      }),
-    )
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'x' } })
-
-    await act(async () => resolvePrefill([tag('TAG_A', 'apple')]))
-
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-  })
-
-  it('debounces keystrokes — only the final prefix hits the backend', async () => {
-    // Real timers: userEvent's near-instant key delay types 'work' well
-    // inside the 150 ms debounce window, so the per-keystroke schedules
-    // coalesce into a single trailing fetch with the final prefix.
-    const user = userEvent.setup()
-    mockedListTags.mockResolvedValue([])
-
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    // prefill on open is immediate (un-debounced). `commands.listTagsByPrefix`
-    // is positional: (prefix, limit).
-    expect(mockedListTags).toHaveBeenCalledWith('', 20, ACTIVE_SCOPE)
-    mockedListTags.mockClear()
-
-    await user.type(screen.getByRole('combobox'), 'work')
-    await waitFor(() => {
-      expect(mockedListTags).toHaveBeenCalledWith('work', 20, ACTIVE_SCOPE)
-    })
-    // Coalesced: exactly one typed-query fetch, not one per keystroke.
-    expect(mockedListTags).toHaveBeenCalledTimes(1)
-  })
-
-  it('logs a warn and clears suggestions when the fetch rejects', async () => {
-    const user = userEvent.setup()
-    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    mockedListTags
-      .mockResolvedValueOnce([tag('TAG_X', 'xeno')]) // prefill OK
-      .mockRejectedValueOnce(new Error('backend down')) // typed query fails
-
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    expect(await screen.findByRole('option', { name: '#xeno' })).toBeInTheDocument()
-
-    await user.type(screen.getByRole('combobox'), 'z')
-    await waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith(
-        'FilterHelperPopover',
-        'failed to search tags',
-        { prefix: 'z' },
-        expect.any(Error),
-      )
-    })
-    expect(screen.queryByRole('option', { name: '#xeno' })).not.toBeInTheDocument()
-    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
-  })
-})
-
-// ---------------------------------------------------------------------------
-// Combobox / listbox a11y
-// ---------------------------------------------------------------------------
-
-describe('FilterHelperPopover — combobox a11y', () => {
-  async function openTagPicker(): Promise<ReturnType<typeof userEvent.setup>> {
-    const user = userEvent.setup()
-    mockedListTags.mockResolvedValue([
-      tag('TAG_1', 'alpha'),
-      tag('TAG_2', 'beta'),
-      tag('TAG_3', 'gamma'),
-    ])
-    renderPopover()
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    await screen.findByRole('option', { name: '#alpha' })
-    return user
+    await screen.findByRole('option', { name: 'alpha' })
+    return { user, onAddTag }
   }
 
-  it('exposes combobox + listbox roles wired by aria-controls', async () => {
-    await openTagPicker()
-    const input = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-    expect(input).toHaveAttribute('aria-expanded', 'true')
-    expect(input).toHaveAttribute('aria-controls', listbox.id)
-    expect(input).toHaveAttribute('aria-autocomplete', 'list')
-    expect(within(listbox).getAllByRole('option')).toHaveLength(3)
+  it('Enter after typing adds the first match and closes', async () => {
+    const { user, onAddTag } = await openTagPicker()
+    await user.type(screen.getByRole('combobox'), 'al{Enter}')
+    expect(onAddTag.mock.calls).toEqual([['alpha']])
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
   })
 
-  it('ArrowDown / ArrowUp move aria-activedescendant + aria-selected', async () => {
-    const user = await openTagPicker()
-    const input = screen.getByRole('combobox')
-    const options = screen.getAllByRole('option')
-
-    await user.keyboard('{ArrowDown}')
-    expect(input).toHaveAttribute('aria-activedescendant', options[0]?.id)
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
-
-    await user.keyboard('{ArrowDown}')
-    expect(input).toHaveAttribute('aria-activedescendant', options[1]?.id)
-    expect(options[1]).toHaveAttribute('aria-selected', 'true')
-    expect(options[0]).toHaveAttribute('aria-selected', 'false')
-
-    await user.keyboard('{ArrowUp}')
-    expect(input).toHaveAttribute('aria-activedescendant', options[0]?.id)
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
-  })
-
-  it('Enter on the active option selects it via onAddTag', async () => {
-    const onAddTag = vi.fn()
-    const user = userEvent.setup()
-    mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha'), tag('TAG_2', 'beta')])
-    renderPopover({ onAddTag })
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    await screen.findByRole('option', { name: '#alpha' })
-
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-    expect(onAddTag).toHaveBeenCalledWith('beta')
-    // Selection closes the popover.
-    await waitFor(() => {
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-    })
-  })
-
-  it('Enter with no active option does nothing', async () => {
-    const onAddTag = vi.fn()
-    const user = userEvent.setup()
-    mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha')])
-    renderPopover({ onAddTag })
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    await screen.findByRole('option', { name: '#alpha' })
-
-    await user.keyboard('{Enter}')
-    expect(onAddTag).not.toHaveBeenCalled()
-  })
-
-  it('clicking an option selects it via onAddTag', async () => {
-    const onAddTag = vi.fn()
-    const user = userEvent.setup()
-    mockedListTags.mockResolvedValue([tag('TAG_1', 'alpha')])
-    renderPopover({ onAddTag })
-    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
-    await user.click(screen.getByText(t('search.filterCategory.tag')))
-    await user.click(await screen.findByRole('option', { name: '#alpha' }))
-    expect(onAddTag).toHaveBeenCalledWith('alpha')
+  it('clicking a tag adds it by name', async () => {
+    const { user, onAddTag } = await openTagPicker()
+    await user.click(screen.getByRole('option', { name: 'alps' }))
+    expect(onAddTag.mock.calls).toEqual([['alps']])
   })
 
   it('Escape closes the popover', async () => {
-    const user = await openTagPicker()
+    const { user } = await openTagPicker()
     await user.keyboard('{Escape}')
-    await waitFor(() => {
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-    })
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
   })
 })
 
@@ -706,7 +513,7 @@ describe('FilterHelperPopover — a11y', () => {
     renderPopover()
     await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
     await user.click(screen.getByText(t('search.filterCategory.tag')))
-    await screen.findByRole('option', { name: '#alpha' })
+    await screen.findByRole('option', { name: 'alpha' })
     await waitFor(
       async () => {
         expect(await axe(document.body as any)).toHaveNoViolations()

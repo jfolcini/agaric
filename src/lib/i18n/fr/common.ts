@@ -732,7 +732,7 @@ export const common: Record<string, string> = {
   'findInPage.replaceFailed_other':
     'Échec d’un enregistrement\u00A0: arrêt après {{count}} remplacements',
   'announce.findInPageOpened': 'Recherche dans la page ouverte',
-  'headerSearch.label': 'Rechercher',
+  'headerSearch.label': 'Aller à…',
   'searchSheet.openButton': 'Rechercher',
   'searchSheet.title': 'Recherche',
   'searchSheet.dialogDescription':
