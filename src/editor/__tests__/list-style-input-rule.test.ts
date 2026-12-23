@@ -307,4 +307,38 @@ describe('ListStyleInputRule real-editor integration', () => {
     expect(editor.state.doc.child(0).type.name).toBe('paragraph')
     expect(editor.state.doc.child(0).textContent).toBe('x')
   })
+
+  it.each(['bulletList', 'orderedList'])(
+    'a character typed in the only item of a %s that holds a nested list keeps the nested list',
+    async (list) => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle, null, [
+        {
+          type: list,
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                { type: 'paragraph' },
+                {
+                  type: list,
+                  content: [
+                    {
+                      type: 'listItem',
+                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'nested' }] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ])
+      editor.commands.setTextSelection(3)
+      typeChars(editor, 'x')
+      await flush()
+      expect(editor.state.doc.textContent).toBe('xnested')
+      expect(onListStyle).not.toHaveBeenCalled()
+    },
+  )
 })

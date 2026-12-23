@@ -341,8 +341,8 @@
   --highlight-blue-foreground: oklch(0 0 0);
   --highlight-purple-foreground: oklch(0 0 0);
   /* Block reference chip */
-  --block-ref: oklch(0.91 0.05 293);
-  --block-ref-foreground: oklch(0.45 0.2 293);
+  --block-ref: oklch(0.925 0.028 215);
+  --block-ref-foreground: oklch(0.43 0.075 222);
   /* Repeat indicator */
   --indicator-repeat: oklch(0.94 0.03 272);
   --indicator-repeat-foreground: oklch(0.46 0.24 277);
@@ -526,8 +526,8 @@
   --highlight-blue-foreground: oklch(0.955 0.004 70);
   --highlight-purple-foreground: oklch(0.955 0.004 70);
   /* Block reference chip */
-  --block-ref: oklch(0.3 0.06 293);
-  --block-ref-foreground: oklch(0.78 0.14 293);
+  --block-ref: oklch(0.32 0.04 215);
+  --block-ref-foreground: oklch(0.81 0.085 212);
   /* Repeat indicator */
   --indicator-repeat: oklch(0.22 0.03 279);
   --indicator-repeat-foreground: oklch(0.67 0.18 274);
@@ -2830,8 +2830,8 @@ pre code.hljs {
     --highlight: oklch(0.92 0.22 102);
 
     /* Block-reference chip. */
-    --block-ref: oklch(0.87 0.13 293);
-    --block-ref-foreground: oklch(0.3 0.28 293);
+    --block-ref: oklch(0.87 0.05 215);
+    --block-ref-foreground: oklch(0.3 0.05 222);
 
     /* Sync status pips (idle = green, active = amber — these are tiny
      * dots, so boost chroma while staying within the accent-palette
@@ -2891,8 +2891,8 @@ pre code.hljs {
     --highlight: oklch(0.36 0.075 95);
 
     /* Block-reference chip. */
-    --block-ref: oklch(0.36 0.12 293);
-    --block-ref-foreground: oklch(0.92 0.22 293);
+    --block-ref: oklch(0.36 0.05 215);
+    --block-ref-foreground: oklch(0.93 0.05 212);
 
     /* Sync status pips. */
     --sync-idle: oklch(0.82 0.22 162);

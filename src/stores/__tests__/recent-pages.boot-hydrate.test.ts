@@ -39,4 +39,35 @@ describe('recent-pages boot hydrate', () => {
     // Without this the rescue re-runs next boot and resurrects a removed bookmark.
     expect(localStorage.getItem(STORAGE_KEY) ?? '').not.toContain('pinned')
   })
+
+  it('keeps the recents of the raw keys it clears, in the store and in storage', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          recentPages: [],
+          recentPagesBySpace: { SPACE_1: [{ pageId: 'S1', title: 'Store' }] },
+        },
+        version: 1,
+      }),
+    )
+    localStorage.setItem(
+      'recent_pages:SPACE_1',
+      JSON.stringify([{ id: 'R1', title: 'Raw', visitedAt: '2026-01-01T00:00:00.000Z' }]),
+    )
+
+    const { useRecentPagesStore } = await import('@/stores/recent-pages')
+    // The deferred write lands on the microtask queue.
+    await Promise.resolve()
+
+    const expected = [
+      { pageId: 'S1', title: 'Store' },
+      { pageId: 'R1', title: 'Raw', visitedAt: '2026-01-01T00:00:00.000Z' },
+    ]
+    expect(localStorage.getItem('recent_pages:SPACE_1')).toBeNull()
+    expect(useRecentPagesStore.getState().recentPagesBySpace['SPACE_1']).toEqual(expected)
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(stored.state.recentPagesBySpace.SPACE_1).toEqual(expected)
+    expect(stored.state.rawKeysMerged).toBe(true)
+  })
 })
