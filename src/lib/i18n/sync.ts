@@ -351,11 +351,13 @@ export const sync: Record<string, string> = {
   // Translators: Toasts after a sync started with the Sidebar's Sync button; "Sync failed" is also
   // an error in Settings › Sync & devices. failedForDevice: {{name}} = the other device's name, or
   // the start of its ID when it has none. alreadySyncing: the press found a sync with that device
-  // already running, which goes on; {{name}} as in failedForDevice.
+  // already running, which goes on; {{name}} as in failedForDevice. notFoundForDevice: the device
+  // is off, asleep or on another network; {{name}} as in failedForDevice.
   'device.syncComplete': 'Sync complete',
   'device.syncFailed': 'Sync failed',
   'sync.failedForDevice': 'Sync with {{name}} failed',
   'sync.alreadySyncing': 'Already syncing with {{name}}',
+  'sync.notFoundForDevice': '{{name}} was not found on this network',
 
   // Translators: Toast, and the tooltip of the Sidebar's Sync button; {{message}} = the reason: one
   // of the sync error sentences below, or a technical error text.

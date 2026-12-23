@@ -157,6 +157,7 @@ export const sync: Record<string, string> = {
   'device.syncFailed': 'Échec de la synchronisation',
   'sync.failedForDevice': 'Échec de la synchronisation avec {{name}}',
   'sync.alreadySyncing': 'Synchronisation avec {{name}} déjà en cours',
+  'sync.notFoundForDevice': '{{name}} est introuvable sur ce réseau',
   'sync.failed': 'Échec de la synchronisation\u00A0: {{message}}',
   'sync.localTextKept_one':
     'Un autre appareil a supprimé ou déplacé “{{title}}”. Les blocs que vous y aviez ajoutés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',

@@ -158,6 +158,7 @@ export const sync: Record<string, string> = {
   'device.syncFailed': 'Falha na sincronização',
   'sync.failedForDevice': 'Falha na sincronização com {{name}}',
   'sync.alreadySyncing': 'A sincronização com {{name}} já está em andamento',
+  'sync.notFoundForDevice': '{{name}} não foi encontrado nesta rede',
   'sync.failed': 'Falha na sincronização: {{message}}',
   'sync.localTextKept_one':
     'Outro dispositivo excluiu ou moveu “{{title}}”. Os blocos que você adicionou sob ele aqui e que ainda não tinham sido sincronizados estão na Lixeira.',

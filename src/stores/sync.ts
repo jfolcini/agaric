@@ -35,15 +35,24 @@ export type PeerSyncProgress =
     }
 
 /**
- * `null` ends the peer's progress: a terminal op state (`complete`, `error`,
- * or `in_progress` for a dial skipped because the peer's own session is
- * running), or the file exchange's `complete` or `failed` tick.
+ * The op states a session ends on, or that say none started: `in_progress` for a
+ * dial skipped because the peer's own session is running, `not_found` for a peer
+ * the daemon has no address for.
+ */
+const TERMINAL_OP_STATES: ReadonlySet<string> = new Set([
+  'complete',
+  'error',
+  'in_progress',
+  'not_found',
+])
+
+/**
+ * `null` ends the peer's progress: a terminal op state, or the file exchange's
+ * `complete` or `failed` tick.
  */
 function toPeerProgress(update: SyncProgressUpdate): PeerSyncProgress | null {
   if (update.kind === 'sync') {
-    if (update.state === 'complete' || update.state === 'error' || update.state === 'in_progress') {
-      return null
-    }
+    if (TERMINAL_OP_STATES.has(update.state)) return null
     return { phase: 'ops', opsSent: update.ops_sent, opsReceived: update.ops_received }
   }
   if (update.phase !== 'sending' && update.phase !== 'receiving') return null
@@ -79,6 +88,7 @@ interface SyncStore {
   setExportRefusedSpaces: (spaceIds: string[]) => void
   setPeers: (peers: PeerInfo[]) => void
   updateLastSynced: (timestamp: string) => void
+  /** Also sets `waiting` for a peer the daemon says it did not find. */
   recordPeerProgress: (peerId: string, update: SyncProgressUpdate) => void
   reset: () => void
 }
@@ -94,7 +104,7 @@ const INITIAL_STATE = {
   exportRefusedSpaces: [] as string[],
 }
 
-export const useSyncStore = create<SyncStore>((set) => ({
+export const useSyncStore = create<SyncStore>((set, get) => ({
   ...INITIAL_STATE,
 
   setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => {
@@ -135,6 +145,7 @@ export const useSyncStore = create<SyncStore>((set) => ({
       const progress = toPeerProgress(update)
       return { peerProgress: progress == null ? others : { ...others, [peerId]: progress } }
     })
+    if (update.kind === 'sync' && update.state === 'not_found') get().setWaiting(peerId)
   },
 
   reset: () => {

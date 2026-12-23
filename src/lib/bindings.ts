@@ -5533,9 +5533,10 @@ export type SyncProgressUpdate =
  *  Op-sync state transitions (Tier 1). Mirrors the
  *  [`SyncEvent::Progress`] / [`SyncEvent::Complete`] /
  *  [`SyncEvent::Error`] envelope, with `state` carrying
- *  `"complete"` / `"error"` for the terminal cases, and `"in_progress"`
- *  as the only update of a queued dial the daemon skipped because the
- *  peer's own session was already running.
+ *  `"complete"` / `"error"` for the terminal cases. Two states are the
+ *  only update of a queued sync the daemon did not dial: `"in_progress"`
+ *  because the peer's own session was already running, and `"not_found"`
+ *  because it had no address for the peer.
  */
 { kind: "sync"; state: string; remote_device_id: string; ops_received: number; ops_sent: number } | 
 /**

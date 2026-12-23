@@ -239,6 +239,12 @@ describe('useSyncStore', () => {
       expect(useSyncStore.getState().peerProgress).toEqual({})
     })
 
+    it('waits for a peer the daemon did not find, and shows no session for it (#7629)', () => {
+      useSyncStore.getState().recordPeerProgress('PEER_A', ops('not_found', 0, 0))
+      expect(useSyncStore.getState()).toMatchObject({ state: 'waiting', waitingFor: 'PEER_A' })
+      expect(useSyncStore.getState().peerProgress).toEqual({})
+    })
+
     it('ends a peer whose file exchange failed', () => {
       const record = useSyncStore.getState().recordPeerProgress
       record('PEER_B', files('receiving', 1, 3_000))

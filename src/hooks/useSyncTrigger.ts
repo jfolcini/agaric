@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { mapBackendState, pressedSyncPeers } from '@/hooks/useSyncEvents'
+import { mapBackendState, notifyPeerNotFound, pressedSyncPeers } from '@/hooks/useSyncEvents'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -82,8 +82,8 @@ export function computeNextSyncDelay(current: number, hadFailure: boolean): numb
 
 /**
  * How a session started by `start_sync` ended, read off its channel's terminal
- * update. `reported` is a failure `sync:error` already answered, or the user's
- * own cancel: `useSyncEvents` set the store to `error` / `idle` first. `busy` is
+ * update. `reported` is a failure already answered, by `sync:error` or as a peer
+ * that was not found, or the user's own cancel: the store holds it. `busy` is
  * no session: the daemon found the peer already syncing and skipped the dial.
  */
 type SessionEnd = 'complete' | 'failed' | 'reported' | 'busy'
@@ -111,6 +111,8 @@ type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
  * A peer the daemon is already syncing with is answered `in_progress`
  * and gets no channel, so a press is answered at once and is no failure. A
  * session the peer starts after that answer is told the same on the channel.
+ * There a peer the daemon has no address for is answered `not_found`, once it
+ * had as long to announce itself as a dial gets.
  *
  * Per-peer failures are transient (network, peer-offline, timeout)
  * so the failure toast carries a Retry action that re-runs `startSync`
@@ -144,6 +146,12 @@ async function syncOnePeerWithToast(
           // No session of this press: the peer's own is running, and its state is not this one's to set.
           if (update.state === 'in_progress') {
             endSession('busy')
+            return
+          }
+          // `recordPeerProgress` set the store to waiting for it.
+          if (update.state === 'not_found') {
+            if (shouldToast()) notifyPeerNotFound(peerId)
+            endSession('reported')
             return
           }
           const unanswered = useSyncStore.getState().state === 'syncing'

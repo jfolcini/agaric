@@ -12,6 +12,7 @@ Edits from different devices merge automatically, so there is no conflict dialog
 - **Sync now** with the sidebar's Sync button.
   A press syncs at once, even with a device that is waiting to be retried after a failure.
   If the other device is already syncing with this one, the press says *Already syncing with Pixel 8* instead of waiting.
+  If the other device is off, asleep or on another network, the press says after about ten seconds that *Pixel 8 was not found on this network*; the two sync by themselves once it is back.
 - **Cancel a running sync** with *Cancel sync* on the device's row while it syncs.
   It stops every sync running on this device, not only that row's, and is not reported as a failure; changes already being applied finish first.
 - **Rename, sync, set an address for, or unpair** each paired device from its row; see [Per-peer settings](#per-peer-settings).

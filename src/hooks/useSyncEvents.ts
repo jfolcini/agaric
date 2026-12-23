@@ -24,6 +24,7 @@ import {
   type SyncEvent,
 } from '@/lib/bindings'
 import { RELEASES_URL } from '@/lib/config'
+import { truncateId } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -49,6 +50,15 @@ type SyncError = Extract<SyncEvent, { type: 'error' }>
  * description.
  */
 export const pressedSyncPeers = new Set<string>()
+
+/** Tell the user who pressed Sync that the away peer was not found; the status says it is waiting. */
+export function notifyPeerNotFound(peerId: string): void {
+  if (!pressedSyncPeers.has(peerId)) return
+  const peer = useSyncStore.getState().peers.find((p) => p.peerId === peerId)
+  notify.info(i18n.t('sync.notFoundForDevice', { name: peer?.name ?? truncateId(peerId) }), {
+    id: `sync-peer-away:${peerId}`,
+  })
+}
 
 /** i18n keys for a coded failure's sentence: with the peer's name, and without. */
 function codedSyncErrorKeys(payload: SyncError): [named: string, unnamed: string] | null {
@@ -227,9 +237,10 @@ export function useSyncEvents(): void {
           useSyncStore.getState().setState('idle')
           return
         }
-        // The other device is away; the status says so, quietly.
+        // The other device is away; the status says so, and a press is answered.
         if (event.payload.code === 'peer_away') {
           useSyncStore.getState().setWaiting(event.payload.remote_device_id)
+          notifyPeerNotFound(event.payload.remote_device_id)
           return
         }
         const message = codedSyncErrorMessage(event.payload) ?? event.payload.message
