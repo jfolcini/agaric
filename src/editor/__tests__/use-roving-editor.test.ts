@@ -1682,6 +1682,20 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
+  it('mountCount counts the mounts, not a commit', async () => {
+    const { result, unmount: unmountHook } = await setup()
+    act(() => result.current.mount('block-1', 'one'))
+    const first = result.current.mountCount
+    act(() => result.current.markCommitted('one two'))
+    expect(result.current.mountCount).toBe(first)
+
+    act(() => result.current.mount('block-1', '# one'))
+    expect(result.current.mountCount).toBe(first + 1)
+
+    result.current.editor?.destroy()
+    unmountHook()
+  })
+
   it('mount() clears previous undo history (cannot undo after mount)', async () => {
     const { result, unmount: unmountHook } = await setup()
 
