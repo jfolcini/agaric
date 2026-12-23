@@ -779,6 +779,8 @@ export interface RovingEditorHandle {
    * `originalMarkdown`.
    */
   storedMarkdown: string
+  /** Counts `mount()`: another count than before a save says the text saved was replaced since. */
+  mountCount: number
   /**
    * Register a callback invoked on every TipTap `update` event while the editor
    * is mounted, as a pure change SIGNAL (no arguments). Pass `null` to
@@ -856,6 +858,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   const activeBlockIdRef = useRef<string | null>(null)
   const originalMarkdownRef = useRef<string>('')
   const storedMarkdownRef = useRef<string>('')
+  const mountCountRef = useRef(0)
   // A pure change SIGNAL fired on every TipTap `update` while mounted. It
   // carries NO serialized markdown, to avoid a per-keystroke serialize.
   // Consumers (draft-autosave, content-commit) merely (re)arm their debounce
@@ -1142,6 +1145,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       activeBlockIdRef.current = blockId
       originalMarkdownRef.current = markdown
       storedMarkdownRef.current = markdown
+      mountCountRef.current += 1
       // Clear undo history so previous block's edits don't leak into this one.
       // We reset the History plugin's internal state directly via setMeta,
       // which avoids state.reconfigure() — reconfigure creates a new plugins
@@ -1342,6 +1346,9 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       },
       get storedMarkdown() {
         return storedMarkdownRef.current
+      },
+      get mountCount() {
+        return mountCountRef.current
       },
       setOnUpdate,
       markCommitted,

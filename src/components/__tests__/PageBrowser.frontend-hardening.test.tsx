@@ -128,7 +128,6 @@ describe('PageBrowser', () => {
         lastModifiedAt: null,
         inboundLinkCount: 0,
         childBlockCount: 0,
-        flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
       }
     }
 
@@ -434,7 +433,7 @@ describe('PageBrowser', () => {
       // The cursor-bearing call rejected → recovery retried cursorless →
       // that retry also rejected → the load-failed card shows over the kept rows.
       expect(await screen.findByTestId('page-browser-error-state')).toHaveTextContent(
-        'Failed to load pages',
+        t('pageBrowser.loadFailed'),
       )
       expect(screen.getByText('Apple')).toBeInTheDocument()
       expect(cursoredAttempts).toBeGreaterThanOrEqual(1)

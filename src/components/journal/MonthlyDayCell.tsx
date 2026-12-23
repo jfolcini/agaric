@@ -8,6 +8,9 @@ import { format } from 'date-fns'
 import type React from 'react'
 
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import { DROP_DAY_CLASS } from '@/hooks/useDropDay'
+import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { getDateLocale } from '@/lib/date-locale'
 import { getSourceColor } from '@/lib/date-property-colors'
 import type { DayEntry } from '@/lib/date-utils'
@@ -17,9 +20,8 @@ import { cn } from '@/lib/utils'
 
 /** An open task as a cell writes it. */
 export interface MonthTask {
-  id: string
+  placed: PlacedTask
   text: string
-  state: string | null
   late: boolean
 }
 
@@ -50,9 +52,8 @@ interface MonthlyDayCellProps {
   onNavigateToDate: (dateStr: string) => void
   /**
    * Roving tabindex: MonthlyView drives a single tab stop across the
-   * grid. When provided, this overrides the default ("0 for the current month,
-   * -1 for adjacent") so only the one roving cell is tabbable. Adjacent-month
-   * cells are inert and always stay -1.
+   * grid. When provided, this overrides the current month's default of 0, so
+   * only the one roving cell is tabbable. Adjacent-month cells never take focus.
    */
   tabIndex?: number
   /** Notify the grid which cell took focus so it can track the roving origin. */
@@ -106,19 +107,30 @@ function CountDots({
   )
 }
 
+function TaskLine({ placed, text, late }: MonthTask): React.ReactElement {
+  const { setNodeRef, onPointerDown, isLifted } = useTaskDragSource(placed)
+  return (
+    <div
+      ref={setNodeRef}
+      data-lifted={isLifted || undefined}
+      // On its parts: a dimmed day sets the opacity of the line itself.
+      className="flex items-center gap-1 px-1 text-xs data-lifted:*:opacity-50"
+      onPointerDown={onPointerDown}
+    >
+      <span className="shrink-0" aria-hidden="true">
+        <TaskCheckbox state={placed.task.todo_state} />
+      </span>
+      <span className={cn('truncate', late && 'text-alert-error-foreground')}>{text}</span>
+    </div>
+  )
+}
+
 /** A line for each of `tasks`, its checkbox a picture of its state, and how many `more` there are. */
 function TaskLines({ tasks, more }: { tasks: MonthTask[]; more: number }): React.ReactElement {
   return (
     <>
       {tasks.map((task) => (
-        <div key={task.id} className="flex items-center gap-1 px-1 text-xs">
-          <span className="shrink-0" aria-hidden="true">
-            <TaskCheckbox state={task.state} />
-          </span>
-          <span className={cn('truncate', task.late && 'text-alert-error-foreground')}>
-            {task.text}
-          </span>
-        </div>
+        <TaskLine key={task.placed.task.id} {...task} />
       ))}
       {more > 0 && (
         <p className="px-1 text-xs text-muted-foreground">
@@ -164,7 +176,9 @@ export function MonthlyDayCell({
   const tasks = detail?.tasks.slice(0, MAX_TASKS) ?? []
   const firstBlock = detail?.firstBlock
   const words =
-    firstBlock && !tasks.some((task) => task.id === firstBlock.id) ? firstBlock.text.trim() : ''
+    firstBlock && !tasks.some(({ placed }) => placed.task.id === firstBlock.id)
+      ? firstBlock.text.trim()
+      : ''
   const handleClick = () => {
     if (isCurrentMonth) onNavigateToDate(entry.dateStr)
   }
@@ -177,10 +191,9 @@ export function MonthlyDayCell({
   }
 
   // Roving tabindex: the grid passes an explicit `tabIndex` so exactly
-  // one in-month cell is a tab stop. Adjacent-month cells are inert (never a
-  // tab stop). When no `tabIndex` is supplied (e.g. a standalone render) fall
-  // back to the historical "0 for current month, -1 for adjacent" behaviour.
-  const resolvedTabIndex = !isCurrentMonth ? -1 : (tabIndex ?? 0)
+  // one in-month cell is a tab stop. Adjacent-month cells take no focus, not
+  // even from a press: the grid would take one for its tab stop and have none.
+  const resolvedTabIndex = isCurrentMonth ? (tabIndex ?? 0) : undefined
 
   const dotCounts = detail?.otherCounts ?? agendaCountsBySource ?? {}
   const dotCount =
@@ -203,10 +216,18 @@ export function MonthlyDayCell({
       aria-label={dayLabel(entry, words, agendaCount, backlinkCount)}
       tabIndex={resolvedTabIndex}
       data-date={entry.dateStr}
+      data-drop-date={entry.dateStr}
       className={cn(
         'relative bg-background p-1.5 min-h-[80px] coarse:min-h-16 transition-colors focus-ring-visible',
-        isCurrentMonth && 'cursor-pointer hover:bg-accent/30 active:bg-accent/50',
-        !isCurrentMonth && '[&>*]:opacity-40 pointer-events-none',
+        // A task lifted out of the cell keeps the press, and its shade read as a second target.
+        isCurrentMonth
+          ? 'cursor-pointer hover:bg-accent/30 active:not-has-data-lifted:bg-accent/50'
+          : '[&>*]:opacity-40',
+        // The next cell would cover an outline outside this one.
+        'ring-inset',
+        DROP_DAY_CLASS,
+        // The tint alone would let the gridlines' colour through.
+        'data-drop-over:bg-background',
       )}
       onClick={handleClick}
       onKeyDown={handleKeyDown}

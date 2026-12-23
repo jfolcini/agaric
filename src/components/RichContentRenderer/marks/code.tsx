@@ -244,8 +244,9 @@ export function __highlightCacheStats(): { entries: number; bytes: number } {
 
 /**
  * Run the (expensive) highlighter. Returns the HAST tree, or `null` when the
- * source exceeds the character cap, the highlighted output exceeds the node
- * cap, or the highlighter throws (fall back to the complete plain text).
+ * source exceeds the character cap, no language is found in it, the highlighted
+ * output exceeds the node cap, or the highlighter throws (fall back to the
+ * complete plain text).
  */
 function computeHighlight(
   lowlight: CuratedLowlight,
@@ -257,7 +258,8 @@ function computeHighlight(
     const tree = (language && lowlight.registered(language)
       ? lowlight.highlight(language, code)
       : lowlight.highlightAuto(code)) as unknown as HastRootNode
-    return exceedsHighlightNodeCap(tree.children) ? null : tree
+    // Code in which `highlightAuto` finds no language comes back as a tree without the text.
+    return tree.children.length === 0 || exceedsHighlightNodeCap(tree.children) ? null : tree
   } catch {
     return null
   }

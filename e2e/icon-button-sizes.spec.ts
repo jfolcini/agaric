@@ -7,7 +7,7 @@
 
 import type { Locator } from '@playwright/test'
 
-import { createPageFromPagesView, expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, test, waitForBoot } from './helpers'
 
 const iconSize = (button: Locator) =>
   button.locator('svg').evaluate((icon) => {
@@ -30,20 +30,15 @@ test('icon buttons across the app render their icons at the asked size @pages', 
   expect(await iconSize(back)).toBe('16x16')
 
   await navigateToView(page, 'Pages')
-  await createPageFromPagesView(page, 'work/project-a')
-  await navigateToView(page, 'Pages')
   const row = page.locator('[data-page-item]:has-text("Quick Notes")')
   expect(await iconSize(row.getByRole('button', { name: 'Bookmark page' }))).toBe('16x16')
-  expect(await iconSize(row.getByRole('button', { name: 'Delete page' }))).toBe('16x16')
   // The row's checkbox and icons share one vertical centre.
   const centres = await Promise.all(
-    ['[data-slot="checkbox"]', '.lucide-bookmark', '.lucide-list', '.lucide-trash-2'].map(
-      (selector) => centreY(row.locator(selector)),
+    ['[data-slot="checkbox"]', '.lucide-bookmark', '.lucide-list'].map((selector) =>
+      centreY(row.locator(selector)),
     ),
   )
   expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(0.5)
-  const treeDelete = page.getByRole('button', { name: 'Delete work/project-a', exact: true })
-  expect(await iconSize(treeDelete)).toBe('16x16')
 
   // A tag row's actions ask for 14 px, the size of the row's color swatch.
   await page

@@ -328,10 +328,13 @@ describe('placedInAgenda', () => {
     expect(placedInAgenda(row, TODAY)).toEqual({ task: row, fields })
   })
 
-  it('leaves a finished task’s other date alone: it is on its day, not overdue', () => {
-    const row = { ...task('T', '2026-11-20', '2026-11-21'), todo_state: 'DONE' }
-    expect(placedInAgenda(row, TODAY)?.fields).toEqual([DUE])
-  })
+  it.each(['DONE', 'CANCELLED'])(
+    'leaves a %s task’s other date alone: it is on its day, not overdue',
+    (state) => {
+      const row = { ...task('T', '2026-11-20', '2026-11-21'), todo_state: state }
+      expect(placedInAgenda(row, TODAY)?.fields).toEqual([DUE])
+    },
+  )
 
   it('is nothing for a line that is no task', () => {
     expect(placedInAgenda(makeBlock({ todo_state: null }), TODAY)).toBeUndefined()

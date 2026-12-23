@@ -9,6 +9,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { folderToggle } from './domain'
 import {
   activePopover,
   attachFile,
@@ -102,9 +103,8 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
       })
       await expect44(row, title)
     }
-    for (const name of ['Toggle Area (hybrid namespace)', 'Toggle Folder namespace']) {
-      await expect44(grid.getByRole('button', { name, exact: true }), name)
-    }
+    await expect44(grid.getByRole('button', { name: 'Pages in Area', exact: true }), 'Area’s arrow')
+    await expect44(folderToggle(page, 'Folder'), 'Folder')
   })
 
   // An input is a button's 36 px and cannot carry a hit area, so it trades 8 px
@@ -197,6 +197,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     await waitForBoot(page)
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Properties')
+    await page.getByRole('button', { name: 'Built-in properties' }).click()
     await expect44(page.getByRole('button', { name: 'Task cycle help' }), 'Task cycle help')
   })
 })

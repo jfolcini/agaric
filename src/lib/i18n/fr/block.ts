@@ -159,7 +159,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Format d’adresse non valide. Utilisez IP:port (par ex. {{format}}).',
   'status.manualIpHint':
-    'Associez les appareils sur le même réseau local, ou par Internet avec un code QR ou un code d’association si le secours par Internet est activé sur les deux appareils\u00A0; vous ne pouvez pas associer un appareil en saisissant une adresse. Si un appareil associé sur ce réseau n’est plus détecté par la suite, définissez son adresse ci-dessous.',
+    'Si un appareil associé sur ce réseau n’est pas détecté, définissez son adresse ci-dessous.',
   'status.importTitle': 'Importation',
   'status.importDesc':
     'Importez des fichiers Logseq ou Markdown. Les pages sont créées à partir des noms de fichiers, les blocs à partir des éléments de liste en retrait.',

@@ -45,6 +45,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DaySection } from '@/components/journal/DaySection'
+import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { useDayMountWindow } from '@/hooks/useDayMountWindow'
 import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
@@ -63,7 +64,8 @@ interface StreamViewProps {
 
 /**
  * Protects a day from eviction when it currently has DOM focus
- * inside it — unmounting a day mid-edit would silently drop the cursor.
+ * inside it — unmounting a day mid-edit would silently drop the cursor — or a
+ * block being dragged, whose drag would end with it.
  * Reuses `DaySection`'s existing `id={`journal-${dateStr}`}` on the day's
  * `<section>` (no new element/id introduced). Guarded for non-DOM
  * environments (SSR) even though StreamView is client-only today.
@@ -71,7 +73,7 @@ interface StreamViewProps {
 function canEvictDay(dateStr: string): boolean {
   if (typeof document === 'undefined') return true
   const el = document.getElementById(`journal-${dateStr}`)
-  return !(el && document.activeElement && el.contains(document.activeElement))
+  return !el || !(el.contains(document.activeElement) || el.querySelector('.block-held'))
 }
 
 export function StreamView({
@@ -171,7 +173,7 @@ export function StreamView({
       {entries.map((entry) => {
         const isToday = entry.dateStr === todayStr
         return (
-          <div key={entry.dateStr}>
+          <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
             <DaySection
               entry={entry}
               headingLevel={isToday ? 'h2' : 'h3'}
@@ -185,7 +187,7 @@ export function StreamView({
               mounted={mountWindow.isMounted(entry.dateStr)}
               onVisible={mountWindow.markVisible}
             />
-          </div>
+          </RescheduleDropZone>
         )
       })}
 

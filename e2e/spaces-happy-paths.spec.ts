@@ -28,9 +28,13 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-async function openSpacesSettings(page: Page): Promise<Locator> {
+async function openSettings(page: Page, section: string): Promise<void> {
   await navigateToView(page, 'Settings')
-  await openSettingsTab(page, 'Spaces')
+  await openSettingsTab(page, section)
+}
+
+async function openSpacesSettings(page: Page): Promise<Locator> {
+  await openSettings(page, 'Spaces')
   const panel = page.getByTestId('settings-panel-spaces')
   await expect(panel).toBeVisible()
   return panel
@@ -60,14 +64,14 @@ async function closePalette(page: Page): Promise<void> {
 test('Open on launch keeps the chosen space, and falls back to Last used once a peer deletes it @spaces @sync', async ({
   page,
 }) => {
-  const panel = await openSpacesSettings(page)
-  const openOnLaunch = panel.getByRole('combobox', { name: 'Open on launch', exact: true })
+  await openSettings(page, 'General')
+  const openOnLaunch = page.getByRole('combobox', { name: 'Open on launch', exact: true })
   await openOnLaunch.click()
   await page.getByRole('option', { name: 'Work', exact: true }).click()
   await expect(openOnLaunch).toHaveText('Work')
 
   await navigateToView(page, 'Journal')
-  await openSpacesSettings(page)
+  await openSettings(page, 'General')
   await expect(openOnLaunch).toHaveText('Work')
 
   // Work is deleted on another device: the mock store loses the space block,
@@ -87,10 +91,10 @@ test('Open on launch keeps the chosen space, and falls back to Last used once a 
       changed_page_ids: [workId],
     })
   }, SEED_IDS.SPACE_WORK)
+  const panel = await openSpacesSettings(page)
   await expect(panel.locator('[data-slot="space-manage-row"]')).toHaveCount(1)
 
-  await navigateToView(page, 'Journal')
-  await openSpacesSettings(page)
+  await openSettings(page, 'General')
   await expect(openOnLaunch).toHaveText('Last used')
 })
 

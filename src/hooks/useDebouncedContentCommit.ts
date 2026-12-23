@@ -124,6 +124,7 @@ export function useDebouncedContentCommit(params: {
     // block was loaded with it or not, so a block holding one commits on blur only.
     if (classifyUnmountFlush(re.originalMarkdown, md).kind !== 'edit') return
 
+    const { mountCount } = re
     try {
       // The baseline stays the editor's own text after a rebased commit, so
       // each later commit is rebased from it too.
@@ -135,7 +136,8 @@ export function useDebouncedContentCommit(params: {
       // lost); the worst case is a benign duplicate near-empty op.
       if (!ok) return
       const cur = rovingEditorRef.current
-      if (cur && cur.activeBlockId === blockId) cur.markCommitted(md)
+      // Nor when a command mounted its own text meanwhile, which is the baseline then.
+      if (cur?.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
     } catch (err) {
       logger.warn('editor', 'debounced content commit failed', { blockId }, err)
     }

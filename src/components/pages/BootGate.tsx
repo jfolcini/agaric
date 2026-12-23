@@ -35,8 +35,8 @@ function StartingText() {
 
 export function BootGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
-  const { state, error, boot } = useBootStore(
-    useShallow((s) => ({ state: s.state, error: s.error, boot: s.boot })),
+  const { state, error, advice, boot } = useBootStore(
+    useShallow((s) => ({ state: s.state, error: s.error, advice: s.advice, boot: s.boot })),
   )
   const [retrying, setRetrying] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
@@ -94,7 +94,9 @@ export function BootGate({ children }: { children: React.ReactNode }) {
             <SectionHeading level={2} size="section">
               {t('boot.failedToStart')}
             </SectionHeading>
-            <p className="max-w-sm text-center whitespace-pre-line">{error}</p>
+            <p className="max-w-sm text-center whitespace-pre-line">
+              {advice ?? t('boot.failedToStartHint')}
+            </p>
             <Button
               variant="alert"
               onClick={() => {

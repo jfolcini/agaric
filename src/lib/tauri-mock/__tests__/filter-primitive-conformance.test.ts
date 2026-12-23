@@ -91,7 +91,6 @@ function toMetaRow(row: FixtureRow): PageMetaRow {
     inboundLinkCount: row.inboundLinkCount,
     childBlockCount: row.childBlockCount,
     hasOutboundLink: false,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   }
 }
 
@@ -142,7 +141,6 @@ describe('State exclude/is_null (#3314 finding 1)', () => {
     inboundLinkCount: 0,
     childBlockCount: 0,
     hasOutboundLink: false,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   }
   const todo: PageMetaRow = { ...base, todoState: 'todo' }
   const done: PageMetaRow = { ...base, todoState: 'done', id: 'done', pageId: 'done' }

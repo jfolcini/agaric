@@ -128,7 +128,6 @@ interface UsePageBrowserDataResult {
   loadMore: () => void
   reload: () => void
   displayTotalCount: number | undefined
-  deletingId: ReturnType<typeof usePageDelete>['deletingId']
   setDeleteTarget: ReturnType<typeof usePageDelete>['setDeleteTarget']
   deleteConfirmDialogProps: ReturnType<typeof usePageDelete>['confirmDialogProps']
 }
@@ -401,11 +400,10 @@ export function usePageBrowserData({
     },
     [removeFromCache],
   )
-  const {
-    deletingId,
-    setDeleteTarget,
-    confirmDialogProps: deleteConfirmDialogProps,
-  } = usePageDelete(setPagesForDelete, reload)
+  const { setDeleteTarget, confirmDialogProps: deleteConfirmDialogProps } = usePageDelete(
+    setPagesForDelete,
+    reload,
+  )
 
   return {
     pages,
@@ -416,7 +414,6 @@ export function usePageBrowserData({
     loadMore,
     reload,
     displayTotalCount,
-    deletingId,
     setDeleteTarget,
     deleteConfirmDialogProps,
   }

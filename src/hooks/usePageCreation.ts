@@ -19,7 +19,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { announce } from '@/lib/announcer'
-import { isConflict, unwrap, validationCode } from '@/lib/app-error'
+import { isConflict, isPoolBusy, unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
@@ -87,7 +87,9 @@ export function usePageCreation(): UsePageCreationResult {
             ? t('pageBrowser.duplicateName')
             : reserved
               ? t('tags.pageTitleReserved')
-              : t('pageBrowser.createFailed', { error: formatErrorForDisplay(error) }),
+              : isPoolBusy(error)
+                ? t('pageBrowser.createBusy')
+                : t('pageBrowser.createFailed', { error: formatErrorForDisplay(error) }),
         )
         return null
       }

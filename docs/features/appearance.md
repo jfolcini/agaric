@@ -6,7 +6,7 @@ The settings under Settings › Appearance are per device and never sync.
 Solarized, Dracula and One Dark Pro bring their own colours for code too.
 When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
 Both are drawn on the Plain look.
-*Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* offers Instant, Fast and Default.
+*Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* (desktop) offers Instant, Fast and Default.
 
 ## Look
 

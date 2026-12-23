@@ -11,6 +11,7 @@ import { axe } from 'vitest-axe'
 
 import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
+import { t } from '@/lib/i18n'
 
 function NamedRow(): React.ReactElement {
   return (
@@ -62,6 +63,22 @@ describe('SettingRow', () => {
 
     expect(container.querySelector(`#${settingDescriptionId('theme')}`)).toBeNull()
     expect(container.querySelectorAll('[data-slot="setting-row"] p')).toHaveLength(0)
+  })
+
+  it('keeps what more there is to know behind an ⓘ named after the setting', async () => {
+    const user = userEvent.setup()
+    render(
+      <SettingRow label="Theme" description="How the app looks." info="It never syncs.">
+        <button type="button">Pick</button>
+      </SettingRow>,
+    )
+    expect(screen.queryByText('It never syncs.')).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: t('settings.moreAbout', { setting: 'Theme' }) }),
+    )
+
+    expect(await screen.findByText('It never syncs.')).toBeInTheDocument()
   })
 
   it('has no a11y violations with and without a controlId', async () => {

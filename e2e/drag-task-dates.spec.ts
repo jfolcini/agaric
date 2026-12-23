@@ -51,6 +51,14 @@ const toast = (page: Page, text: string | RegExp): Locator =>
 const undo = (page: Page, text: string | RegExp): Promise<void> =>
   toast(page, text).getByRole('button', { name: 'Undo' }).click()
 
+const block = (page: Page, id: string): Locator =>
+  page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+async function grip(page: Page, id: string): Promise<Locator> {
+  await block(page, id).scrollIntoViewIfNeeded()
+  await block(page, id).hover()
+  return block(page, id).getByTestId('drag-handle')
+}
+
 async function openNextWeek(page: Page): Promise<void> {
   await navigateToView(page, 'Journal')
   await page.getByRole('tab', { name: 'Weekly view' }).click()
@@ -161,6 +169,13 @@ for (const [name, width] of LAYOUTS) {
       await expect(card(page)).toHaveCount(0)
       await letGo(page)
 
+      // Let go over the task itself, which a click opens.
+      await carry(page, task, heading(page, THURSDAY))
+      await task.hover()
+      await page.keyboard.press('Escape')
+      await dndClickGuardLifted(page)
+      await letGo(page)
+
       await carry(page, task, heading(page, MONDAY))
       await expect(card(page)).toBeVisible()
       await expect(page.locator('[data-drop-over]')).toHaveCount(0)
@@ -198,13 +213,6 @@ test.describe(() => {
       { content: 'Third task', parentId: pageId, todo: 'TODO', scheduled: WEDNESDAY, due: FRIDAY },
       { content: 'A plain line', parentId: pageId },
     ])
-  }
-  const block = (page: Page, id: string): Locator =>
-    page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
-  async function grip(page: Page, id: string): Promise<Locator> {
-    await block(page, id).scrollIntoViewIfNeeded()
-    await block(page, id).hover()
-    return block(page, id).getByTestId('drag-handle')
   }
 
   test('in Day a task in the notes goes to the tabs that are a day, and to no other place @journal @editor', async ({
@@ -550,4 +558,120 @@ test('under the notes a task is dropped on the rows of a day @journal', async ({
   await expect
     .poll(() => datesOf(page, id))
     .toEqual({ due_date: dayFromToday(0), scheduled_date: null })
+})
+
+test('in Month a task’s line goes to a dimmed day of the next month, by the date its cell shows @journal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await waitForBoot(page)
+  const now = new Date()
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  // The first month from the next one on whose grid ends in days of the month after it.
+  let shown = 1
+  const lastOf = (n: number) => new Date(now.getFullYear(), now.getMonth() + n + 1, 0)
+  while (lastOf(shown).getDay() === 0 || lastOf(shown).getDay() === 6) shown++
+  const last = lastOf(shown)
+  const after = iso(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1))
+  const [due, plan] = [15, 12].map((d) =>
+    iso(new Date(last.getFullYear(), last.getMonth(), d)),
+  ) as [string, string]
+  const [id] = (await seedSearchBlocks(page, [
+    { content: 'Renew the visa', todo: 'TODO', due, scheduled: plan },
+  ])) as [string]
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Monthly view' }).click()
+  for (let i = 0; i < shown; i++) await page.getByRole('button', { name: 'Next month' }).click()
+  const cell = (date: string) => page.locator(`[role="gridcell"][data-date="${date}"]`)
+
+  await carry(page, cell(plan).getByText('Renew the visa'), cell(after))
+  await expect(card(page)).toContainText('Renew the visa')
+  await expect(page.locator('[data-drop-over]')).toHaveCount(1)
+  await expect(cell(after)).toHaveAttribute('data-drop-over')
+  await letGo(page)
+  await expect.poll(() => datesOf(page, id)).toEqual({ due_date: due, scheduled_date: after })
+  await expect(cell(after)).toContainText('Renew the visa')
+  await expect(cell(due)).toContainText('Renew the visa')
+  await expect(cell(plan)).not.toContainText('Renew the visa')
+  await undo(page, /“Renew the visa” is scheduled for /)
+  await expect(cell(plan)).toContainText('Renew the visa')
+  await expect(cell(after)).not.toContainText('Renew the visa')
+
+  // A press on a dimmed day leaves the grid its way in from the keyboard.
+  await cell(after).click()
+  expect(await page.getByRole('grid').locator('[tabindex="0"]').count()).toBe(1)
+
+  // The line still opens its day.
+  await cell(due).getByText('Renew the visa').click()
+  await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
+    'data-state',
+    'active',
+  )
+})
+
+test('in Stream a task in the notes goes to another day on screen, and reorders in its own @journal @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Continuous stream view' }).click()
+  const today = day(page, dayFromToday(0))
+  const tasks = today.getByTestId('sortable-block')
+  await expect(tasks.filter({ hasText: 'Buy groceries' })).toBeVisible()
+  const idOf = async (text: string) =>
+    (await tasks.filter({ hasText: text }).getAttribute('data-block-id')) as string
+  const [task, first, second] = [
+    await idOf('Buy groceries'),
+    await idOf('Morning standup'),
+    await idOf('Review project'),
+  ]
+  await dragBlock(page, await grip(page, first), block(page, second))
+  await dndClickGuardLifted(page)
+  await expect(tasks.nth(1)).toHaveAttribute('data-block-id', first)
+
+  const before = await datesOf(page, task)
+  await drag(page, await grip(page, task), heading(page, dayFromToday(-1)))
+  await expect
+    .poll(async () => Object.values(await datesOf(page, task)))
+    .toContain(dayFromToday(-1))
+  expect(await datesOf(page, task)).not.toEqual(before)
+  await expect(tasks.filter({ hasText: 'Buy groceries' })).toHaveCount(1)
+  await undo(page, /“Buy groceries” is .*yesterday/)
+  await expect.poll(() => datesOf(page, task)).toEqual(before)
+})
+
+test('in Stream a held task goes to a day far down, past those Stream keeps open @journal @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const spaceId = (await ipc<{ id: string; name: string }[]>(page, 'list_spaces', {})).find(
+    (space) => space.name === 'Personal',
+  )?.id
+  for (let back = 2; back <= 14; back++) {
+    const parentId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: dayFromToday(-back),
+      spaceId,
+    })
+    await seedSearchBlocks(page, [{ content: `Note of ${back} days ago`, parentId }])
+  }
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Continuous stream view' }).click()
+  const task = day(page, dayFromToday(0))
+    .getByTestId('sortable-block')
+    .filter({ hasText: 'Buy groceries' })
+  const id = (await task.getAttribute('data-block-id')) as string
+
+  await carry(page, await grip(page, id), heading(page, dayFromToday(0)))
+  for (let back = 1; back <= 14; back++) {
+    await heading(page, dayFromToday(-back)).scrollIntoViewIfNeeded()
+    if (back > 1) await expect(page.getByText(`Note of ${back} days ago`)).toBeVisible()
+  }
+  await expect(card(page)).toContainText('Buy groceries')
+  const target = heading(page, dayFromToday(-14))
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await target.hover()
+  await letGo(page)
+  await expect.poll(async () => Object.values(await datesOf(page, id))).toContain(dayFromToday(-14))
 })

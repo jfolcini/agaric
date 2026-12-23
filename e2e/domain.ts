@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import {
   activeDialog,
+  activeMenu,
   emitMockEvent,
   expect,
   focusBlockById,
@@ -31,6 +32,32 @@ export function pageRow(page: Page, title: string): Locator {
     .locator('[data-page-item]')
     .filter({ has: page.locator(`.page-browser-item-title[data-page-title="${title}"]`) })
 }
+
+/** Pick `item` in the menu a right-click on a Pages row opens. */
+export async function pickInPageMenu(page: Page, title: string, item: string): Promise<void> {
+  await pageRow(page, title).first().locator('.page-browser-item-title').click({ button: 'right' })
+  await activeMenu(page).getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+/** Tick a Pages row on a phone: *Select* in the menu a hold on it opens. */
+export async function selectPageByHold(page: Page, title: string): Promise<void> {
+  // CDP touch fires no native `contextmenu`, which a hold is on Android.
+  await pageRow(page, title)
+    .first()
+    .locator('.page-browser-item-title')
+    .dispatchEvent('contextmenu', { bubbles: true, cancelable: true })
+  const menu = page.getByRole('dialog', { name: 'Page actions' })
+  await menu.getByRole('button', { name: 'Select', exact: true }).tap()
+  await expect(menu).toHaveCount(0)
+}
+
+/** The Pages list row of the folder `path`, which is no page itself. */
+export const folderRow = (page: Page, path: string): Locator =>
+  page.getByRole('grid').locator(`[data-page-folder="${path}"]`)
+
+/** The button that folds the folder `path`: its whole row but the +. */
+export const folderToggle = (page: Page, path: string): Locator =>
+  folderRow(page, path).locator('button[aria-expanded]')
 
 /** Open the page titled `pageTitle` and put block `blockId` in edit mode; returns its editor. */
 export async function startEditing(page: Page, pageTitle: string, blockId: string) {
@@ -88,6 +115,22 @@ export async function openQueryForm(page: Page): Promise<void> {
   const edit = page.getByRole('button', { name: 'Edit query', exact: true })
   if ((await edit.getAttribute('aria-expanded')) === 'false') await edit.click()
   await expect(edit).toHaveAttribute('aria-expanded', 'true')
+}
+
+/** Open Advanced query's *Saved views* menu. */
+export async function openSavedViews(page: Page): Promise<Locator> {
+  await page.getByTestId('saved-views-trigger').click()
+  const menu = page.getByRole('dialog', { name: 'Saved views', exact: true })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Save the query on screen as a view named `name`. */
+export async function saveQueryView(page: Page, name: string): Promise<void> {
+  await (await openSavedViews(page)).getByRole('button', { name: 'Save current view…' }).click()
+  const dialog = page.getByTestId('save-view-dialog')
+  await dialog.getByRole('textbox').fill(name)
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 /**

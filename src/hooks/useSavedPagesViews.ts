@@ -11,7 +11,7 @@ import {
   type PagesViewTuple,
   type SavedPagesView,
 } from '@/lib/saved-pages-views'
-import { deleteSavedView, restoreSavedView, saveView } from '@/lib/saved-views'
+import { saveView } from '@/lib/saved-views'
 
 export interface UseSavedPagesViewsReturn {
   /** Oldest first. Reference-stable while the list is unchanged. */
@@ -24,9 +24,6 @@ export interface UseSavedPagesViewsReturn {
   activeView: SavedPagesView | null
   /** Save `tuple` as a view named `name`; resolves `false` when the space already holds the name. */
   saveView: (name: string, tuple: PagesViewTuple) => Promise<boolean>
-  /** Move a view to the Trash; resolves to the stamp `restoreView` takes. */
-  deleteView: (id: string) => Promise<number>
-  restoreView: (id: string, deletedAt: number) => Promise<void>
 }
 
 export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPagesViewsReturn {
@@ -60,7 +57,5 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
     views,
     activeView,
     saveView: save,
-    deleteView: deleteSavedView,
-    restoreView: restoreSavedView,
   }
 }
