@@ -53,7 +53,15 @@ test('the next occurrence has the steps, open and moved, and one undo takes them
   await expect(rows).toHaveText(lines)
   await outlastUndoGroup()
   await blockRow(page, task).getByTestId('task-marker').click()
+  await expect(rows).toHaveText([...lines, ...lines])
 
+  await blurEditors(page)
+  await page.keyboard.press('Control+z')
+  await expect(rows).toHaveText(lines)
+  await reopenPage(page, 'Projects')
+  await expect(rows).toHaveText(lines)
+
+  await blockRow(page, task).getByTestId('task-marker').click()
   await expect(rows).toHaveText([...lines, ...lines])
   await reopenPage(page, 'Projects')
   await expect(rows).toHaveText([...lines, ...lines])
@@ -64,11 +72,4 @@ test('the next occurrence has the steps, open and moved, and one undo takes them
   await navigateToView(page, 'Agenda')
   const listed = page.getByTestId('agenda-results-item').filter({ hasText: DATED_STEP })
   await expect(listed).toHaveText([new RegExp(chipDay(2)), new RegExp(chipDay(9))])
-
-  await openPage(page, 'Projects')
-  await blurEditors(page)
-  await page.keyboard.press('Control+z')
-  await expect(rows).toHaveText(lines)
-  await reopenPage(page, 'Projects')
-  await expect(rows).toHaveText(lines)
 })
