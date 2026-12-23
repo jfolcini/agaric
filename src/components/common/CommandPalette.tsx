@@ -70,6 +70,7 @@ import { type PaletteAction, PaletteActionMenu } from '@/components/palette/Pale
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
 import { TagsModeBody } from '@/components/palette/TagsModeBody'
+import { Alert } from '@/components/ui/alert'
 import {
   Command,
   CommandGroup,
@@ -962,13 +963,9 @@ export function PaletteBody({
       </output>
       {linkMode && (
         // A live region, so screen readers announce entering link mode.
-        <output
-          className="mx-3 mt-2 block rounded-md border border-alert-info-border bg-alert-info px-3 py-1.5 text-xs text-alert-info-foreground"
-          aria-live="polite"
-          data-testid="palette-link-mode-badge"
-        >
+        <Alert tone="info" size="sm" className="mx-3 mt-2" data-testid="palette-link-mode-badge">
           {t('palette.linkModeBadge')}
-        </output>
+        </Alert>
       )}
       {showNoResults && (
         // Above the list, not in it: a listbox may hold only options, and

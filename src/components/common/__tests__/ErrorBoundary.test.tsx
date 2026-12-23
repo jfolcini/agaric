@@ -6,7 +6,8 @@ import { axe } from 'vitest-axe'
 
 import { _resetRateLimits } from '@/lib/logger'
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertCircle: (props: { className?: string }) => (
     <svg data-testid="alert-circle-icon" className={props.className} />
   ),

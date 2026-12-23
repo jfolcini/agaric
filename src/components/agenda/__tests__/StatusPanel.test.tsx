@@ -361,9 +361,9 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      expect(
-        await screen.findByText('2 foreground errors, 3 background errors'),
-      ).toBeInTheDocument()
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '2 foreground errors, 3 background errors',
+      )
     })
 
     it('renders singular form for count of 1', async () => {
@@ -449,7 +449,7 @@ describe('StatusPanel', () => {
           '2 background cache rebuilds pending — search, agenda, and counts may be briefly stale.',
         ),
       ).toBeInTheDocument()
-      expect(screen.getByTestId('status-panel-stale')).toBeInTheDocument()
+      expect(screen.getByTestId('status-panel-stale')).toHaveAttribute('role', 'status')
     })
 
     it('renders the singular form for a single pending rebuild', async () => {
@@ -819,6 +819,7 @@ describe('StatusPanel', () => {
         const { container, rerender } = render(<SyncStatusCard />)
 
         const notice = screen.getByTestId('export-refused-notice')
+        expect(notice).toHaveAttribute('role', 'status')
         expect(notice).toHaveTextContent(
           t('status.exportRefusedMessage', { count: 1, spaces: 'Work' }),
         )

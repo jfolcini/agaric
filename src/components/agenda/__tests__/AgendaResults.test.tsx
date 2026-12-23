@@ -31,7 +31,8 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: mockInvalidationKey })),
 }))
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Circle: (props: Record<string, unknown>) => <svg data-testid="icon-todo" {...props} />,
   Clock: (props: Record<string, unknown>) => <svg data-testid="icon-doing" {...props} />,
   CheckCircle2: (props: Record<string, unknown>) => <svg data-testid="icon-done" {...props} />,

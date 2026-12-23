@@ -242,7 +242,7 @@ describe('AgentAccessTab — older agaric-mcp on the PATH', () => {
     const { container } = render(<AgentAccessTab />)
 
     const notice = await screen.findByText(/Another agaric-mcp is on your PATH at/)
-    expect(notice).toHaveTextContent(FOREIGN)
+    expect(notice.closest('[role="status"]')).toHaveTextContent(FOREIGN)
     await waitFor(
       async () => {
         const results = await axe(container)
