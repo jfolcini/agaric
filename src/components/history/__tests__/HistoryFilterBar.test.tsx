@@ -213,9 +213,9 @@ describe('HistoryFilterBar', () => {
       // are the values supplied by the i18n keys
       // `history.opTypeDescription.<op_type>`.
       expect(content).toHaveTextContent('A new block was created')
-      expect(content).toHaveTextContent('A block was soft-deleted (recoverable from Trash)')
-      expect(content).toHaveTextContent('A block was permanently deleted')
-      expect(content).toHaveTextContent('A soft-deleted block was restored')
+      expect(content).toHaveTextContent('A block was moved to the Trash')
+      expect(content).toHaveTextContent('A block was deleted for good')
+      expect(content).toHaveTextContent('A block came back from the Trash')
       expect(content).toHaveTextContent('Block content was edited')
 
       // The two attachment ops `list_page_history` now admits must

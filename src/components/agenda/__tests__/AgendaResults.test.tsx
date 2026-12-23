@@ -108,7 +108,7 @@ import {
 import type { AgendaGroup } from '@/lib/agenda-sort'
 import { formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
-import { taskMarkerNameKey } from '@/lib/task-states'
+import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -181,7 +181,7 @@ describe('AgendaResults', () => {
       ['DONE', 'Ship feature'],
     ] as const) {
       const marker = screen.getByRole('button', {
-        name: `${t(taskMarkerNameKey(state), { state })} ${text}`,
+        name: `${text} ${t(TASK_STATE_LABEL_KEYS[state])}`,
       })
       expect(within(marker).getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeInTheDocument()
     }
@@ -272,11 +272,11 @@ describe('AgendaResults', () => {
     expect(onNavigateToPage).toHaveBeenCalledWith('PAGE1', 'Page Title', 'B1')
   })
 
-  // 5. Empty state without filters shows "No tasks found"
-  it('shows "No tasks found" empty state when no filters active', () => {
+  // 5. Empty state without filters shows "No tasks yet"
+  it('shows "No tasks yet" empty state when no filters active', () => {
     render(<AgendaResults {...defaultProps({ blocks: [], hasActiveFilters: false })} />)
 
-    expect(screen.getByText(/No tasks found/)).toBeInTheDocument()
+    expect(screen.getByText(/No tasks yet/)).toBeInTheDocument()
   })
 
   // 6. Empty state with filters shows "No blocks match" + clear button
@@ -298,7 +298,7 @@ describe('AgendaResults', () => {
   })
 
   // 6b. Error state renders a distinct error card (NOT the benign
-  // "No tasks found" empty state) so a backend failure is distinguishable
+  // "No tasks yet" empty state) so a backend failure is distinguishable
   // from a genuinely empty agenda; Retry re-invokes onRetry.
   it('#1345: renders error card (not empty state) and Retry re-runs the query', async () => {
     const user = userEvent.setup()

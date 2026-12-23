@@ -17,12 +17,18 @@ use agaric_core::error::AppError;
 ///
 /// Ordered by `(deleted_at DESC, id ASC)` — most recently deleted first.
 ///
+/// A block with no text, children, files or properties is left out unless
+/// `include_empty`: restoring it gives nothing back, and only Empty Trash,
+/// which removes what is not listed too, asks for it. `count_trash_inner`
+/// repeats the condition.
+///
 /// When `space_id` is `Some`, only trash roots in that space (`b.space_id`)
 /// are returned; a soft-deleted block keeps its `space_id`.
 pub async fn list_trash(
     pool: &SqlitePool,
     page: &PageRequest,
     space_id: Option<&str>,
+    include_empty: bool,
 ) -> Result<PageResponse<BlockRow>, AppError> {
     let fetch_limit = page.limit + 1;
 
@@ -62,13 +68,20 @@ pub async fn list_trash(
            AND (?1 IS NULL OR (
                 b.deleted_at < ?2 OR (b.deleted_at = ?2 AND b.id > ?3)))
            AND (?5 IS NULL OR b.space_id = ?5)
+           AND (?6
+                OR TRIM(COALESCE(b.content, '')) <> ''
+                OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
+                OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
+                OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
+                OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id))
          ORDER BY b.deleted_at DESC, b.id ASC
          LIMIT ?4"#,
-        cursor_flag, // ?1
-        cursor_del,  // ?2
-        cursor_id,   // ?3
-        fetch_limit, // ?4
-        space_id,    // ?5
+        cursor_flag,   // ?1
+        cursor_del,    // ?2
+        cursor_id,     // ?3
+        fetch_limit,   // ?4
+        space_id,      // ?5
+        include_empty, // ?6
     )
     .fetch_all(pool)
     .await?;

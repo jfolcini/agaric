@@ -368,15 +368,6 @@ const PRE_EXISTING_COUNT_EXEMPT: Readonly<Record<string, string>> = {
     'visible badge digit only. The accessible name for the same control ' +
     '("references.filtersAppliedAriaLabel") already carries full ' +
     '_one/_other plural forms.',
-  'compaction.totalOps':
-    "CompactionCard.tsx only consumes `.split(':')[0]` of this string — the " +
-    'interpolated count is discarded before render; the actual number ' +
-    'renders separately in a <dd>. "operations" here is a fixed category ' +
-    'label ("Total operations:"), not a count-agreeing noun.',
-  'compaction.eligibleOps':
-    'Same pattern as compaction.totalOps — CompactionCard.tsx discards the ' +
-    "interpolated value via `.split(':')[0]` and renders the number " +
-    'separately.',
 }
 
 describe('i18n catalog — plural forms for {{count}}-interpolating keys (#3860, #3882)', () => {

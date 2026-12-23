@@ -71,8 +71,8 @@ App
 | **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Templates and Query buttons. | Sidebar |
 | **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
-| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
-| **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
+| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
+| **Trash** | Soft-deleted blocks, but empty ones; batch restore / delete for good; original-location breadcrumb; an *Open* button after a restore; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or delete for good, wherever it happens. | Sidebar |
 | **History** | Global op log; multi-select revert; diff toggle. | Trash |
 | **Templates** | Template-tagged pages with first-block preview. | Pages header, template picker |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |

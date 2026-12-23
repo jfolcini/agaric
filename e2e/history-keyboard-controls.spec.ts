@@ -80,11 +80,11 @@ test.describe('Enter and Space press the focused control in the History view @pa
     await expect(activeAlertDialog(page).getByText('Revert 1 change?')).toBeVisible()
   })
 
-  test('Space on a row’s Reset to this point opens its confirm and selects no row', async ({
+  test('Space on a row’s Go back to here opens its confirm and selects no row', async ({
     page,
   }) => {
     await openHistory(page, 3)
-    await historyRow(page, 1).getByRole('button', { name: 'Reset to this point' }).focus()
+    await historyRow(page, 1).getByRole('button', { name: 'Go back to here' }).focus()
     await page.keyboard.press('Space')
     await expect(activeAlertDialog(page).getByText(/^Go back to .+\?$/)).toBeVisible()
     await expect(selectedRows(page)).toHaveCount(0)

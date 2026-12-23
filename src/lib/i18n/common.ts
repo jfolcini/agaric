@@ -1060,11 +1060,9 @@ export const common: Record<string, string> = {
 
   // Translators: integrity check result when nothing differs; {{count}} = blocks checked,
   // {{date}} = a date written 2026-06-17.
-  'integrity.cleanTitle': 'Everything matches',
-  'integrity.cleanDetail_one':
-    'Rebuilt every derived table from {{count}} block on {{date}} and found no differences.',
-  'integrity.cleanDetail_other':
-    'Rebuilt every derived table from {{count}} blocks on {{date}} and found no differences.',
+  'integrity.cleanTitle': 'Everything is in order',
+  'integrity.cleanDetail_one': 'Checked {{count}} block.',
+  'integrity.cleanDetail_other': 'Checked {{count}} blocks.',
 
   // Translators: integrity check summary when rows differ; {{count}} = rows, {{blocks}} = blocks
   // checked, {{date}} = a date written 2026-06-17.

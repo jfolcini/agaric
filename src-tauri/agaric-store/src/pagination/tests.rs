@@ -1000,7 +1000,7 @@ async fn list_trash_returns_empty_when_nothing_deleted() {
     insert_block(&pool, "BLOCK001", "content", "alive", None, None).await;
 
     let page = PageRequest::new(None, Some(10)).unwrap();
-    let resp = list_trash(&pool, &page, None).await.unwrap();
+    let resp = list_trash(&pool, &page, None, false).await.unwrap();
 
     assert!(
         resp.items.is_empty(),
@@ -1026,7 +1026,7 @@ async fn list_trash_orders_by_deleted_at_descending() {
     soft_delete_block(&pool, "TRASH003", "2025-01-02T00:00:00+00:00").await;
 
     let page = PageRequest::new(None, Some(10)).unwrap();
-    let resp = list_trash(&pool, &page, None).await.unwrap();
+    let resp = list_trash(&pool, &page, None, false).await.unwrap();
 
     assert_eq!(resp.items.len(), 3, "all deleted blocks should be returned");
     assert_eq!(resp.items[0].id, "TRASH002", "most recently deleted first");
@@ -1049,7 +1049,7 @@ async fn list_trash_paginates_with_cursor() {
     assert_paginates_with_cursor(
         &pool,
         ["TRASH005", "TRASH004", "TRASH003", "TRASH002", "TRASH001"],
-        async |pool, page| list_trash(pool, &page, None).await,
+        async |pool, page| list_trash(pool, &page, None, false).await,
     )
     .await;
 }
@@ -1100,7 +1100,7 @@ async fn list_trash_deleted_page_with_children_returns_only_root() {
     soft_delete_block(&pool, "CHILD003", ts).await;
 
     let page = PageRequest::new(None, Some(10)).unwrap();
-    let resp = list_trash(&pool, &page, None).await.unwrap();
+    let resp = list_trash(&pool, &page, None, false).await.unwrap();
 
     assert_eq!(
         resp.items.len(),
@@ -1134,7 +1134,7 @@ async fn list_trash_loose_content_block_with_alive_parent_appears_as_root() {
     soft_delete_block(&pool, "LOOSE001", "2025-04-01T00:00:00+00:00").await;
 
     let page = PageRequest::new(None, Some(10)).unwrap();
-    let resp = list_trash(&pool, &page, None).await.unwrap();
+    let resp = list_trash(&pool, &page, None, false).await.unwrap();
 
     assert_eq!(
         resp.items.len(),
@@ -1169,7 +1169,7 @@ async fn list_trash_loose_deleted_block_with_different_batch_parent_appears() {
     soft_delete_block(&pool, "CHILD001", "2025-06-01T00:00:00+00:00").await;
 
     let page = PageRequest::new(None, Some(10)).unwrap();
-    let resp = list_trash(&pool, &page, None).await.unwrap();
+    let resp = list_trash(&pool, &page, None, false).await.unwrap();
 
     // Both are roots of their own batches.
     let ids: Vec<&str> = resp.items.iter().map(|b| b.id.as_str()).collect();
@@ -1212,9 +1212,14 @@ async fn list_trash_pagination_cursor_with_mixed_root_sizes() {
     }
 
     // First page (limit 2) — expect ROOT0005, ROOT0004 (most recent first).
-    let r1 = list_trash(&pool, &PageRequest::new(None, Some(2)).unwrap(), None)
-        .await
-        .unwrap();
+    let r1 = list_trash(
+        &pool,
+        &PageRequest::new(None, Some(2)).unwrap(),
+        None,
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!(r1.items.len(), 2, "first page must have exactly 2 roots");
     assert!(r1.has_more, "more roots remain");
     assert_eq!(r1.items[0].id, "ROOT0005");
@@ -1225,6 +1230,7 @@ async fn list_trash_pagination_cursor_with_mixed_root_sizes() {
         &pool,
         &PageRequest::new(r1.next_cursor, Some(2)).unwrap(),
         None,
+        false,
     )
     .await
     .unwrap();
@@ -1238,6 +1244,7 @@ async fn list_trash_pagination_cursor_with_mixed_root_sizes() {
         &pool,
         &PageRequest::new(r2.next_cursor, Some(2)).unwrap(),
         None,
+        false,
     )
     .await
     .unwrap();
@@ -1287,7 +1294,7 @@ async fn list_trash_exhaustive_walk_shared_deleted_at_no_dupes_or_gaps_386() {
     let mut page_count = 0;
     loop {
         let page = PageRequest::new(cursor, Some(2)).unwrap();
-        let resp = list_trash(&pool, &page, None).await.unwrap();
+        let resp = list_trash(&pool, &page, None, false).await.unwrap();
         assert!(
             resp.items.len() <= 2,
             "page must not exceed the requested limit"
@@ -3639,7 +3646,7 @@ async fn list_trash_rejects_cursor_without_deleted_at() {
     .unwrap();
 
     let page = PageRequest::new(Some(bad_cursor), Some(10)).unwrap();
-    let result = list_trash(&pool, &page, None).await;
+    let result = list_trash(&pool, &page, None, false).await;
 
     assert!(
         result.is_err(),
@@ -5648,7 +5655,9 @@ async fn list_trash_filters_by_space() {
     soft_delete_block(&pool, "TRSH_B", "2025-02-02T00:00:00+00:00").await;
 
     let req = PageRequest::new(None, Some(50)).unwrap();
-    let resp = list_trash(&pool, &req, Some(SPACE_A_ID)).await.unwrap();
+    let resp = list_trash(&pool, &req, Some(SPACE_A_ID), false)
+        .await
+        .unwrap();
 
     assert_eq!(
         resp.items.len(),

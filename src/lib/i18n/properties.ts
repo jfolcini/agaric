@@ -29,7 +29,7 @@ export const properties: Record<string, string> = {
   // `key:NAME` / `target:ULID` are the inline-query mini-language's own
   // literal parameter syntax (not the search-DSL glossary) — kept verbatim.
   'query.propertyRequiresKey': 'Property query requires key:NAME parameter',
-  'query.backlinksRequiresTarget': 'Backlinks query requires target:ULID parameter',
+  'query.backlinksRequiresTarget': 'This query needs a page: add target: and pick one',
   'query.unknownType': 'Unknown query type: {{type}}',
   'query.expressionEmpty': 'Query expression is empty',
   'query.failed': 'Query failed',
@@ -854,10 +854,10 @@ export const properties: Record<string, string> = {
   // Translators: Agenda, add-filter menu: tooltip describing each filter type. Keep TODO, DOING,
   // DONE, CANCELLED and "#tag" as they are.
   'filter.dimension.status.description': 'Task workflow state — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Priority level — 1 (highest) through 3',
+  'filter.dimension.priority.description': 'P1 (highest) to P3',
   'filter.dimension.dueDate.description': 'Hard due date — overdue if past',
   'filter.dimension.scheduledDate.description': 'Soft scheduled start — not overdue if past',
-  'filter.dimension.completedDate.description': 'When the task was marked DONE or CANCELLED',
+  'filter.dimension.completedDate.description': 'When the task was marked done',
   'filter.dimension.createdDate.description': 'When the block was first created',
   'filter.dimension.tag.description': 'Match blocks carrying a specific #tag',
   'filter.dimension.property.description': 'Match a custom property key/value pair',

@@ -142,7 +142,7 @@ test.describe('page lists after a peer creates or renames pages (#5258) @sync @p
     await page.getByRole('tab', { name: 'Weekly view' }).click()
     const emptyDay = page
       .locator('section[id^="journal-2"]')
-      .filter({ hasText: 'No blocks for' })
+      .filter({ hasText: 'Nothing written on' })
       .first()
     await expect(emptyDay).toBeVisible()
     const dateStr = ((await emptyDay.getAttribute('id')) ?? '').replace('journal-', '')
@@ -167,7 +167,7 @@ test.describe('page lists after a peer creates or renames pages (#5258) @sync @p
     // the empty-day state, whose "Add block" ran the create-page path (journal
     // template included) against the existing page, is gone.
     await expect(day.getByRole('button', { name: 'Delete page' })).toBeVisible()
-    await expect(day.getByText('No blocks for', { exact: false })).toHaveCount(0)
+    await expect(day.getByText('Nothing written on', { exact: false })).toHaveCount(0)
   })
 })
 

@@ -407,12 +407,14 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupPlural': '{{count}} ocorrências',
   'search.matchCountInGroupNameOnly': '1 ocorrência (no nome)',
   'search.helpButtonLabel': 'Ajuda da pesquisa',
-  'search.help.description':
-    'Noções básicas: pesquisa de texto completo, paginada, em blocos e páginas.',
+  'search.help.description': 'Encontra texto nos seus blocos e páginas.',
+  'search.help.examples.tagState': 'Tarefas a fazer com a etiqueta work.',
+  'search.help.examples.phrase': 'Estas duas palavras, lado a lado.',
+  'search.help.examples.none': 'Linhas que não são tarefas.',
   'search.help.section.filterSyntax': 'Sintaxe de filtros',
   'search.help.section.toggles': 'Botões de modo',
   'search.help.section.regexSyntax': 'Sintaxe de regex',
-  'search.help.section.booleanOperators': 'Operadores booleanos',
+  'search.help.section.booleanOperators': 'AND, OR, NOT',
   'search.help.section.tips': 'Dicas',
   'search.toggle.caseSensitive': 'Diferenciar maiúsculas e minúsculas',
   'search.toggle.wholeWord': 'Palavra inteira',
@@ -533,7 +535,7 @@ export const references: Record<string, string> = {
   'palette.modeTags': 'Etiquetas',
   'palette.modeHelp': 'Ajuda',
   'palette.modeHint': '> comandos · # etiquetas · ? ajuda · [[\u00A0vínculo',
-  'palette.modeBackHint': 'Clique no chip para voltar à pesquisa',
+  'palette.modeBackHint': 'Voltar à pesquisa',
   'palette.tagsTitle': 'Etiquetas',
   'palette.tagsWelcomeEmpty': 'Digite para filtrar etiquetas. Enter abre a etiqueta na pesquisa.',
   'palette.tagsNoResults': 'Nenhuma etiqueta corresponde.',
@@ -553,40 +555,40 @@ export const references: Record<string, string> = {
   'palette.copyLinkSuccess': 'Link do bloco copiado para a área de transferência',
   'palette.copyFailed': 'Não foi possível acessar a área de transferência',
   'search.help.filter.intro':
-    'Os filtros podem ser digitados diretamente no campo de pesquisa ou adicionados pelo botão <mono>Adicionar filtro</mono>. Os filtros são combinados com AND com a parte de texto livre.',
-  'search.help.filter.col.token': 'Sintaxe',
-  'search.help.filter.col.meaning': 'Significado',
+    'Digite filtros no campo de pesquisa ou adicione-os pelo botão <mono>Adicionar filtro</mono>. Os resultados atendem às suas palavras e a todos os filtros.',
+  'search.help.filter.col.token': 'Você digita',
+  'search.help.filter.col.meaning': 'Encontra',
   'search.help.filter.cell.tagName':
-    'O bloco tem a etiqueta `name` ou uma etiqueta aninhada nela (`name/sub`). Repetições são combinadas com AND.',
-  'search.help.filter.cell.bareTag': 'Forma abreviada de tag:#name.',
+    'Blocos com a etiqueta `name` ou uma aninhada nela (`name/sub`). Escrito duas vezes, as duas etiquetas.',
+  'search.help.filter.cell.bareTag': 'O mesmo que tag:#name.',
   'search.help.filter.cell.underTag':
-    'O bloco tem a etiqueta, ou uma etiqueta aninhada nela, anexada, escrita no texto ou herdada da página ou de um bloco pai.',
+    'O mesmo, e também blocos que têm a etiqueta no texto ou a recebem da página ou de um bloco pai.',
   'search.help.filter.cell.notTag':
-    'O bloco não tem anexada a etiqueta nem uma etiqueta aninhada nela; etiquetas escritas no texto ou herdadas não contam. Repetir exclui mais.',
+    'Blocos que tag:#name não encontra. Escrito duas vezes, os que não têm nenhuma das duas.',
   'search.help.filter.cell.path':
-    'Inclui páginas cujo nome corresponde ao glob. Valores separados por vírgula são combinados com OR.',
-  'search.help.filter.cell.notPath': 'Exclui páginas cujo nome corresponde ao glob.',
+    'Em páginas cujo nome corresponde, como Work/*. Com vírgulas entre os nomes, qualquer um deles.',
+  'search.help.filter.cell.notPath': 'Não nessas páginas.',
   'search.help.filter.cell.state':
-    'todo_state do bloco = VALUE. Repetições são combinadas com OR. state:none = IS NULL.',
+    'Tarefas em um estado: TODO, DOING, DONE, CANCELLED. none encontra linhas que não são tarefas. Escrito duas vezes, qualquer um dos dois.',
   'search.help.filter.cell.priority':
-    'Prioridade do bloco = VALUE. Repetições são combinadas com OR. priority:none = IS NULL.',
+    'Uma prioridade: 1, 2 ou 3. none encontra o que não tem prioridade. Escrito duas vezes, qualquer uma das duas.',
   'search.help.filter.cell.due':
-    'Intervalo nomeado (today, this-week, overdue, …), data ISO ou forma de comparação (>=2026-01-01).',
-  'search.help.filter.cell.scheduled': 'Mesmo formato de due:, mas aplicado a scheduled_date.',
+    'Vence nessa data: today, this-week, overdue, …, um dia (2026-01-01) ou a partir de um dia (>=2026-01-01).',
+  'search.help.filter.cell.scheduled': 'O mesmo, para o dia em que a tarefa está agendada.',
   'search.help.filter.cell.edited':
-    'Última alteração do próprio bloco: today, this-week, this-month (as últimas 24 horas, 7 e 30 dias, não a semana nem o mês do calendário), older (antes disso), 7d, data ISO ou forma de comparação (>=2026-01-01).',
+    'Blocos alterados pela última vez nessa data: today, this-week, this-month (as últimas 24 horas, 7 e 30 dias), older (antes disso), 7d, um dia (2026-01-01) ou a partir de um dia (>=2026-01-01).',
   'search.help.filter.cell.prop':
-    'O bloco tem a propriedade KEY com o valor VALUE. Valor vazio = apenas presença da chave.',
-  'search.help.filter.cell.notProp': 'O bloco NÃO tem essa propriedade/valor.',
-  'search.help.filter.cell.phrase': 'Frase entre aspas — passada literalmente ao FTS5.',
-  'search.help.filter.cell.boolean': 'Operadores booleanos (em maiúsculas) — passados ao FTS5.',
+    'Blocos cuja propriedade KEY é VALUE. Sem nada depois do =, qualquer valor.',
+  'search.help.filter.cell.notProp': 'Blocos que prop: não encontra.',
+  'search.help.filter.cell.phrase': 'Exatamente estas palavras, nesta ordem.',
+  'search.help.filter.cell.boolean': 'gatos OR cachorros, reunião NOT cancelada.',
   'search.help.filter.datePredicates':
-    '<strong>Predicados de data</strong>: as palavras-chave de intervalo são <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam no dia definido nas configurações de início da semana.',
+    '<strong>Datas</strong>: <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam no dia definido nas configurações de início da semana.',
   'search.help.filter.propertyFilters':
-    '<strong>Filtros de propriedade</strong>: <mono>prop:KEY=VALUE</mono> corresponde a um valor de propriedade armazenado; um valor vazio (<mono>prop:KEY=</mono>) verifica apenas a presença da chave. As chaves de propriedade <strong>diferenciam maiúsculas de minúsculas</strong>.',
+    '<strong>Propriedades</strong>: <mono>prop:KEY=</mono> encontra todos os blocos que têm a propriedade. No nome de uma propriedade, <strong>maiúsculas contam</strong>.',
   'search.help.filter.globs':
-    'Os filtros glob <strong>não diferenciam maiúsculas de minúsculas</strong> e são comparados com o título da página. Um token simples como <mono>path:Journal</mono> vira <mono>*Journal*</mono> (correspondência de substring); adicione <mono>*</mono>, <mono>?</mono> ou <mono>[...]</mono> para usar a sintaxe glob explícita. A expansão de chaves <mono>{{brace}}</mono> é suportada (sem aninhamento).',
-  'search.help.filter.examplesIntro': 'Exemplos:',
+    '<strong>Nomes de página</strong>: maiúsculas não contam. <mono>path:Journal</mono> encontra Journal em qualquer parte do nome. Com <mono>*</mono> (qualquer texto), <mono>?</mono> (um caractere) ou <mono>[...]</mono> (um destes caracteres), o nome inteiro precisa corresponder. <mono>{{brace}}</mono> significa um ou outro.',
+  'search.help.filter.examplesIntro': 'Mais exemplos:',
   'search.help.filter.example.todo':
     '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs em páginas do diário de janeiro de 2026 com a etiqueta #urgent.',
   'search.help.filter.example.meeting':
@@ -594,21 +596,18 @@ export const references: Record<string, string> = {
   'search.help.filter.example.brace':
     '<mono>path:{{brace}}/*</mono> — corresponde a páginas em Journal ou em Notes.',
   'search.help.toggles.intro':
-    'Três botões ficam à direita do campo. Clique em um deles para alternar o modo (o ícone fica destacado quando ativo). O estado é mantido entre sessões no localStorage.',
+    'Três botões ao lado do campo de pesquisa mudam como a busca é feita. Sua escolha fica salva neste dispositivo.',
   'search.help.toggles.col.icon': 'Ícone',
   'search.help.toggles.col.mode': 'Modo',
   'search.help.toggles.col.notes': 'Observações',
   'search.help.toggles.mode.caseSensitive': 'Diferenciar maiúsculas e minúsculas',
   'search.help.toggles.mode.wholeWord': 'Palavra inteira',
   'search.help.toggles.mode.regex': 'Regex',
-  'search.help.toggles.notes.caseSensitive':
-    'Força uma passagem depois do FTS — tem custo mesmo com os outros modos desativados.',
-  'search.help.toggles.notes.wholeWord':
-    'Nenhuma letra de qualquer escrita, dígito ou sublinhado pode encostar na correspondência: caf não encontra café.',
+  'search.help.toggles.notes.caseSensitive': 'A e a contam como diferentes.',
+  'search.help.toggles.notes.wholeWord': 'Só a palavra isolada: caf não encontra café.',
   'search.help.toggles.notes.regex':
-    'Ignora o índice FTS — o restante do texto livre vira um padrão regex do Rust; os filtros estruturais (tag:, path:, …) continuam valendo.',
-  'search.help.regex.intro':
-    'O modo regex usa o crate <mono>regex</mono> do Rust (tempo linear, sem backtracking).',
+    'Busca por padrão: mais lento. Filtros como tag: e path: continuam valendo.',
+  'search.help.regex.intro': 'Os padrões são escritos como na linguagem de programação Rust.',
   'search.help.regex.noLookaround':
     '<strong>Sem lookaround</strong>: <m0/>, <m1/>, <m2/>, <m3/> não são suportados.',
   'search.help.regex.noBackrefs':
@@ -617,32 +616,26 @@ export const references: Record<string, string> = {
     '<strong>Limites ASCII por padrão</strong>: <m0/> só reconhece limites entre caracteres de palavra ASCII. Use <m1/> para limites de palavra Unicode.',
   'search.help.regex.inlineFlags':
     'As flags embutidas <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> são suportadas.',
-  'search.help.regex.caps':
-    'Limitado por design: o tamanho do padrão, o tamanho do programa compilado, o cache do DFA, os offsets de ocorrência por bloco e o número de linhas do pré-filtro têm limite (veja as constantes de regex no backend; os limites não são repetidos aqui de propósito).',
   'search.help.regex.bypassesFts':
-    'O modo regex <strong>ignora o índice FTS</strong>: o tempo de execução cresce com o número de blocos após os filtros estruturais, não com o número de candidatos do FTS. Ancore sua regex (<mono>^foo</mono>, <mono>bar$</mono>, <mono>\\bword\\b</mono>) para consultas mais precisas.',
+    'Um padrão é <strong>mais lento</strong> porque lê todos os blocos. Um filtro ao lado ajuda, e também dizer onde fica a ocorrência: <mono>^foo</mono> (no começo), <mono>bar$</mono> (no fim), <mono>\\bword\\b</mono> (uma palavra isolada).',
   'search.help.regex.seeAlso':
-    'Consulte a <lnk>sintaxe de regex do Rust</lnk> para a gramática completa. A localização na página (<mono>Ctrl+F</mono>) usa o <mono>RegExp</mono> nativo do JavaScript — os padrões podem se comportar de forma diferente entre as duas superfícies; veja <mono>docs/SEARCH.md</mono> para a referência cruzada.',
+    'Tudo sobre isso: <lnk>sintaxe de regex do Rust</lnk>. A localização na página (<mono>Ctrl+F</mono>) lê os padrões como o JavaScript, então alguns só funcionam em um dos dois lugares.',
   'search.help.regex.seeAlsoLinkLabel': 'Documentação da sintaxe de regex do Rust',
-  'search.help.boolean.intro':
-    'Consultas sem regex aceitam três operadores booleanos do FTS5 (em maiúsculas internamente, sem diferenciar maiúsculas na digitação):',
-  'search.help.boolean.and': '<mono>AND</mono> — interseção explícita (o padrão).',
-  'search.help.boolean.or': '<mono>OR</mono> — união, por exemplo <mono>gatos OR cachorros</mono>.',
-  'search.help.boolean.not': '<mono>NOT</mono> — negação, <mono>reunião NOT cancelada</mono>.',
+  'search.help.boolean.intro': 'Coloque entre palavras, em maiúsculas ou não:',
+  'search.help.boolean.and':
+    '<mono>AND</mono> encontra as duas palavras. É o mesmo que não escrever nada entre elas.',
+  'search.help.boolean.or':
+    '<mono>OR</mono> encontra uma das palavras: <mono>gatos OR cachorros</mono>.',
+  'search.help.boolean.not':
+    '<mono>NOT</mono> exclui a segunda palavra: <mono>reunião NOT cancelada</mono>.',
   'search.help.boolean.phrases':
-    'Frases entre aspas ignoram o filtro de comprimento de trigramas: <mono>"plano de sprint"</mono> corresponde à frase literal, incluindo tokens de 2 caracteres.',
-  'search.help.boolean.regexNote':
-    'Os operadores booleanos NÃO se aplicam no modo regex (tudo é tratado como a regex).',
+    'Entre aspas, palavras de uma ou duas letras também são encontradas: <mono>"plano B"</mono>.',
+  'search.help.boolean.regexNote': 'Eles não funcionam com Regex ativado: aí tudo é o padrão.',
   'search.help.tips.recall':
     '<strong>Recupere pesquisas recentes com</strong> <kbd>↑</kbd> / <kbd>↓</kbd> quando o campo estiver vazio; <kbd>Delete</kbd> remove do histórico a pesquisa recuperada.',
-  'search.help.tips.dedupe':
-    'O histórico remove duplicatas — enviar a mesma consulta de novo a move para o início.',
-  'search.help.tips.perSpace':
-    'Histórico por espaço — a recuperação fica restrita ao espaço atual.',
+  'search.help.tips.dedupe': 'Repetir uma pesquisa a move para o início.',
+  'search.help.tips.perSpace': 'Cada espaço guarda as próprias pesquisas.',
   'search.help.tips.dropdown':
-    'A lista suspensa mostra as últimas 20 consultas enviadas; avançar além da entrada mais recente limpa o campo.',
-  'search.help.tips.clear':
-    'Limpe o histórico do espaço pelo botão no rodapé da lista suspensa — os outros espaços não são afetados.',
-  'search.help.tips.toggleState':
-    'O estado dos botões de modo sobrevive a recarregamentos (armazenado no localStorage).',
+    'A lista mostra suas últimas 20 pesquisas. Passar da mais recente esvazia o campo.',
+  'search.help.tips.clear': 'O botão abaixo da lista limpa só as pesquisas deste espaço.',
 }

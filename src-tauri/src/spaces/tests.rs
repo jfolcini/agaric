@@ -2452,7 +2452,7 @@ async fn write_on_b(fx: &MoveFixture, text: &str) -> BlockId {
 
 /// The Trash of the fixture's old space on `pool`: `(id, type, content)`.
 async fn trash_of_old_space(fx: &MoveFixture, pool: &SqlitePool) -> Vec<(String, String, String)> {
-    crate::commands::list_trash_inner(pool, None, None, fx.old.as_str().to_owned())
+    crate::commands::list_trash_inner(pool, None, None, fx.old.as_str().to_owned(), false)
         .await
         .unwrap()
         .items

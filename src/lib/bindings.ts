@@ -156,7 +156,7 @@ export const commands = {
 	 */
 	listBlocks: (request: ListBlocksRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_blocks", { request, scope }, options)),
 	/**  Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
-	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope }, options)),
+	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, includeEmpty: boolean, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope, includeEmpty }, options)),
 	/**
 	 *  Tauri command: fetch a single block by ID. Delegates to
 	 *  [`get_active_block_inner`].

@@ -358,7 +358,7 @@ describe('QueryResult', () => {
 
   it('shows error for backlinks query without target', async () => {
     render(<QueryResult expression="type:backlinks" />)
-    expect(await screen.findByText(/requires target/)).toBeInTheDocument()
+    expect(await screen.findByText(/needs a page/)).toBeInTheDocument()
   })
 
   it('shows error for empty expression', async () => {

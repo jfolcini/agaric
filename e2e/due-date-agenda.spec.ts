@@ -96,7 +96,7 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
 
   await navigateToView(page, 'Journal')
   expect(await showTodayTab(page)).toBe(todayBefore + 1)
-  await expect(duePanelMarker(page, task.id)).toHaveAttribute('aria-label', /^Task: TODO\./)
+  await expect(duePanelMarker(page, task.id)).toHaveAttribute('aria-label', 'To do')
   expect(await weekDueCount(page)).toBe(before + 1)
 
   // The checkbox, written `- [ ]` in the page's Markdown, becomes `- [/]`.
@@ -119,11 +119,11 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
   await navigateToView(page, 'Journal')
   // Still open, so still today's.
   expect(await showTodayTab(page)).toBe(todayBefore + 1)
-  await expect(duePanelMarker(page, task.id)).toHaveAttribute('aria-label', /^Task: DOING\./)
+  await expect(duePanelMarker(page, task.id)).toHaveAttribute('aria-label', 'In progress')
   await openPage(page, PAGE)
   await expect(
     page.locator(`[data-block-id="${task.id}"] [data-testid="task-marker"]`),
-  ).toHaveAttribute('aria-label', /^Task: DOING\./)
+  ).toHaveAttribute('aria-label', 'In progress')
 })
 
 /**

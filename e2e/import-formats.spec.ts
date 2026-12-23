@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import JSZip from 'jszip'
 
+import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
@@ -27,6 +28,7 @@ import {
   switchToSpace,
   test,
   waitForBoot,
+  TASK_STATE_NAME,
 } from './helpers'
 
 /**
@@ -133,10 +135,10 @@ async function expectFileLinked(page: Page, text: string, label: string, filenam
 }
 
 /** The task marker of `text`'s row reads `state`. */
-async function expectTaskState(page: Page, text: string, state: string) {
+async function expectTaskState(page: Page, text: string, state: TodoState) {
   await expect(rowOf(page, text).getByTestId('task-marker')).toHaveAttribute(
     'aria-label',
-    new RegExp(`^Task: ${state}`),
+    TASK_STATE_NAME[state],
   )
 }
 
@@ -499,7 +501,7 @@ test.describe('Joplin imports @markdown', { tag: '@real-only' }, () => {
     await expect(rowOf(page, 'jex-top-body')).toBeVisible()
     // The to-do opens with a task block named after the note.
     const task = rowOf(page, 'jex-top').first()
-    await expect(task.getByTestId('task-marker')).toHaveAttribute('aria-label', /^Task: TODO/)
+    await expect(task.getByTestId('task-marker')).toHaveAttribute('aria-label', 'To do')
     await expect(task.locator('.due-date-chip')).toHaveAttribute('aria-label', /Oct 1, 2031/)
     await expect(page.getByLabel('Remove tag jex-tag', { exact: true })).toBeVisible()
     await reopenTitled(page, 'jex-book/jex-sub/jex-deep')
@@ -1052,7 +1054,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     expect(copyId).not.toBe(sourceId)
     await reopenTitled(page, 'rt-page')
     const task = rowOf(page, 'rt-task')
-    await expect(task.getByTestId('task-marker')).toHaveAttribute('aria-label', /^Task: TODO/)
+    await expect(task.getByTestId('task-marker')).toHaveAttribute('aria-label', 'To do')
     await expect(task.locator('.repeat-indicator')).toHaveAttribute('aria-label', 'Repeats weekly')
     await expect(task.getByTestId('block-link-chip')).toHaveText('rt-label')
     await expect(task.getByTestId('block-link-chip')).toHaveAttribute(

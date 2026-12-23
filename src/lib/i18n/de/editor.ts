@@ -266,9 +266,9 @@ export const editor: Record<string, string> = {
   'pdfViewer.sourceLabel': '{{filename}} auf Seite {{page}} öffnen',
   'pdfViewer.sourceUnknownLabel': 'Das PDF auf Seite {{page}} öffnen',
   'suggestion.noResults': 'Keine Ergebnisse',
-  'suggestion.noResults.atTag': 'Keine Ergebnisse — drücke Enter, um ein neues Tag zu erstellen',
+  'suggestion.noResults.atTag': 'Gib einen Namen ein, um ein Tag zu erstellen',
   'suggestion.noResults.blockLink':
-    'Keine Ergebnisse — drücke Enter, um eine neue Seite zu erstellen',
+    'Gib einen Namen ein, um eine Seite zu verlinken oder zu erstellen',
   'suggestion.noResults.blockRef':
     'Keine Ergebnisse — Blockverweise können nur auf vorhandene Blöcke zeigen',
   'suggestion.noResults.emoji': 'Kein passendes Emoji',

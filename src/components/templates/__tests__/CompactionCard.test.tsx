@@ -5,8 +5,8 @@
  *  - Starts collapsed, eligible ops or not; the stats show once expanded
  *  - Shows loading skeleton while fetching
  *  - Shows stats when loaded (total ops, eligible ops, oldest date)
- *  - "Compact now" always enabled (backend handles no-op case)
- *  - Clicking "Compact now" opens confirm dialog
+ *  - "Remove…" always enabled (backend handles no-op case)
+ *  - Clicking "Remove…" opens confirm dialog
  *  - Confirm dialog shows warning text with op count
  *  - Confirming calls compactOpLog
  *  - Shows toast on success
@@ -169,7 +169,7 @@ describe('CompactionCard', () => {
     })
   })
 
-  it('"Compact now" is enabled when eligible_ops is 0 (backend handles no-op case)', async () => {
+  it('"Remove…" is enabled when eligible_ops is 0 (backend handles no-op case)', async () => {
     const user = userEvent.setup()
     stubCompaction({ get_compaction_status: () => emptyStatus })
 
@@ -181,11 +181,11 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-total-ops')).toHaveTextContent('42')
     })
 
-    const compactBtn = screen.getByRole('button', { name: /Compact now/i })
+    const compactBtn = screen.getByRole('button', { name: /^Remove…$/ })
     expect(compactBtn).not.toBeDisabled()
   })
 
-  it('"Compact now" is enabled when eligible_ops > 0', async () => {
+  it('"Remove…" is enabled when eligible_ops > 0', async () => {
     const user = userEvent.setup()
     stubCompaction()
 
@@ -196,11 +196,11 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-eligible-ops')).toHaveTextContent('300')
     })
 
-    const compactBtn = screen.getByRole('button', { name: /Compact now/i })
+    const compactBtn = screen.getByRole('button', { name: /^Remove…$/ })
     expect(compactBtn).not.toBeDisabled()
   })
 
-  it('clicking "Compact now" opens confirm dialog', async () => {
+  it('clicking "Remove…" opens confirm dialog', async () => {
     const user = userEvent.setup()
     stubCompaction()
 
@@ -211,7 +211,7 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-eligible-ops')).toHaveTextContent('300')
     })
 
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
   })
@@ -227,7 +227,7 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-eligible-ops')).toHaveTextContent('300')
     })
 
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     expect(
       screen.getByText(
@@ -250,7 +250,7 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-eligible-ops')).toHaveTextContent('1')
     })
 
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     expect(
       screen.getByText('1 change can no longer be viewed or undone. Your notes stay as they are.'),
@@ -272,11 +272,11 @@ describe('CompactionCard', () => {
       expect(screen.getByTestId('compaction-eligible-ops')).toHaveTextContent('1')
     })
 
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
     await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Compacted 1 operation')
+      expect(toast.success).toHaveBeenCalledWith('Removed 1 old change')
     })
   })
 
@@ -292,7 +292,7 @@ describe('CompactionCard', () => {
     })
 
     // Open confirm dialog
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     // Click Compact button in dialog
     await user.click(screen.getByRole('button', { name: 'Remove' }))
@@ -320,13 +320,13 @@ describe('CompactionCard', () => {
     })
 
     // Open confirm dialog
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     // Click Compact button
     await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to compact op log')
+      expect(toast.error).toHaveBeenCalledWith("Couldn't remove old history")
     })
   })
 
@@ -341,8 +341,8 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: TITLE }))
 
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Failed to load compaction status')
-    expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
+    expect(alert).toHaveTextContent("Couldn't check the old history")
+    expect(screen.queryByRole('button', { name: 'Remove…' })).not.toBeInTheDocument()
     expect(toast.error).not.toHaveBeenCalled()
     expect(await axe(container)).toHaveNoViolations()
 
@@ -365,10 +365,10 @@ describe('CompactionCard', () => {
     const user = userEvent.setup()
     render(<CompactionCard />)
     await expandCard(user)
-    await user.click(screen.getByRole('button', { name: 'Compact now' }))
+    await user.click(screen.getByRole('button', { name: 'Remove…' }))
     await user.click(await screen.findByRole('button', { name: 'Remove' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load compaction status')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check the old history")
     expect(screen.queryByTestId('compaction-total-ops')).not.toBeInTheDocument()
   })
 
@@ -405,7 +405,7 @@ describe('CompactionCard', () => {
     })
 
     // Open confirm dialog
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
 
     // Click Compact button
     await user.click(screen.getByRole('button', { name: 'Remove' }))
@@ -420,7 +420,7 @@ describe('CompactionCard', () => {
     })
 
     // Regression guard — toast still fires.
-    expect(toast.error).toHaveBeenCalledWith('Failed to compact op log')
+    expect(toast.error).toHaveBeenCalledWith("Couldn't remove old history")
   })
 
   // Destructive dialogs must not compact on a reflex Enter on open.
@@ -436,7 +436,7 @@ describe('CompactionCard', () => {
     })
 
     // Open the destructive confirm dialog.
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
     expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
 
     // Cancel is auto-focused — reflex Enter dismisses without firing the action.
@@ -461,7 +461,7 @@ describe('CompactionCard', () => {
     })
 
     // Open confirm dialog
-    await user.click(screen.getByRole('button', { name: /Compact now/i }))
+    await user.click(screen.getByRole('button', { name: /^Remove…$/ }))
     expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
 
     // Click Cancel
@@ -522,7 +522,7 @@ describe('CompactionCard', () => {
   // History opens on the operations, not on a red destructive button:
   // the card stays collapsed even when there are ops it could remove.
   describe('collapsed by default', () => {
-    it('keeps Compact now hidden after a status with eligible ops loads', async () => {
+    it('keeps Remove… hidden after a status with eligible ops loads', async () => {
       const user = userEvent.setup()
       const pending = deferred<CommandReturns['get_compaction_status']>()
       stubCompaction({ get_compaction_status: () => pending.promise })
@@ -533,7 +533,7 @@ describe('CompactionCard', () => {
       })
 
       expect(screen.getByRole('button', { name: TITLE })).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByRole('button', { name: /Compact now/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Remove…$/ })).not.toBeInTheDocument()
 
       // The status had loaded: expanding shows it without another fetch.
       await user.click(screen.getByRole('button', { name: TITLE }))

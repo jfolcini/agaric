@@ -16,7 +16,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useLongPress } from '@/hooks/useLongPress'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { haptic } from '@/lib/haptics'
-import { clickedTaskState, TASK_STATES, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
+import {
+  clickedTaskState,
+  isTodoState,
+  TASK_STATE_LABEL_KEYS,
+  TASK_STATES,
+  type TodoState,
+} from '@/lib/task-states'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 
@@ -256,8 +262,8 @@ export function TaskMarkerButton({
                 setMenuOpen(true)
               }
             }}
-            aria-label={t(taskMarkerNameKey(todoState), { state: todoState })}
-            aria-labelledby={textId && `${id} ${textId}`}
+            aria-label={isTodoState(todoState) ? t(TASK_STATE_LABEL_KEYS[todoState]) : todoState}
+            aria-labelledby={textId && `${textId} ${id}`}
             // Only while it is open, which keeps the tooltip shut: a click opens no menu.
             {...(menuOpen && { 'aria-haspopup': 'dialog', 'aria-expanded': true })}
           >

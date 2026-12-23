@@ -12,7 +12,7 @@ Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and 
 Matches are highlighted in each snippet, and a page header opens that page.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
-The `?` button in the search toolbar opens an in-app help on the filter syntax, toggles, regex syntax, boolean operators and tips.
+The `?` button in the search toolbar opens an in-app help: three examples, then the filter syntax, toggles, regex syntax, boolean operators and tips.
 
 ## Quick palette
 
@@ -303,7 +303,7 @@ Regex mode skips the full-text index and looks only at the most recently created
 Add filters to reach it.
 `AND`, `OR` and `NOT` are literal text in regex mode.
 
-### Regex matches raw content, not the stripped FTS text
+### Regex matches the text as stored, not as indexed
 
 The regex runs on the block's text as stored, before the cleanup the full-text index does:
 

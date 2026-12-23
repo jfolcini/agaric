@@ -26,6 +26,12 @@ import { formatRelativeTime } from '@/lib/format-relative-time'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
+const TYPE_KEYS: Record<string, string> = {
+  content: 'trash.typeBlock',
+  page: 'trash.typePage',
+  tag: 'trash.typeTag',
+}
+
 interface TrashRowItemProps {
   block: BlockRow
   isSelected: boolean
@@ -156,7 +162,7 @@ export function TrashRowItem({
           tabIndex={-1}
         />
         <Badge tone="metadata" className="trash-item-type">
-          {block.block_type}
+          {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
         </Badge>
         {descendantCount > 0 && (
           <Badge

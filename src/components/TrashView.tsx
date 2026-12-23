@@ -14,6 +14,7 @@
  */
 
 import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { History, MoreVertical, RotateCcw, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -64,6 +65,25 @@ import { spokenUtterances } from '@/lib/speech/spoken-text'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
+
+/** What the toast says of a restored row, and the page its Open button opens. */
+function restoredTo(
+  block: BlockRow,
+  pageTitle: string | null,
+  t: TFunction,
+): { message: string; page?: { id: string; title: string } } {
+  if (block.block_type !== 'content') {
+    const title = untitledOr(block.content)
+    const message = t('trash.restoredNamed', { name: displayPageTitle(title) })
+    return block.block_type === 'page' ? { message, page: { id: block.id, title } } : { message }
+  }
+  if (block.page_id === null || pageTitle === null) return { message: t('trash.blockRestored') }
+  return {
+    message: t('trash.restoredTo', { page: displayPageTitle(pageTitle) }),
+    page: { id: block.page_id, title: pageTitle },
+  }
+}
 
 export function TrashView(): React.ReactElement {
   const { t } = useTranslation()
@@ -95,6 +115,7 @@ export function TrashView(): React.ReactElement {
               pageParam ?? null,
               PAGINATION_LIMIT,
               requireActiveScope(currentSpaceId),
+              false,
             ),
           )
         },
@@ -193,7 +214,7 @@ export function TrashView(): React.ReactElement {
   })
 
   // ── Original-location breadcrumbs + descendant counts (extracted) ──
-  const getPageLabel = useTrashBreadcrumbs(blocks)
+  const { getPageLabel, getPageTitle } = useTrashBreadcrumbs(blocks)
   const descendantCounts = useTrashDescendantCounts(blocks)
 
   // ── Single-item actions ──────────────────────────────────────────
@@ -220,13 +241,25 @@ export function TrashView(): React.ReactElement {
         }
         // Chips into the restored subtree go live.
         void useResolveStore.getState().refreshDeleted(currentSpaceId)
-        notify.success(t('trash.blockRestored'))
+        const { message, page } = restoredTo(block, getPageTitle(block), t)
+        notify.success(
+          message,
+          page && {
+            action: {
+              label: t('trash.openRestored'),
+              onClick: () =>
+                useTabsStore
+                  .getState()
+                  .navigateToPage(page.id, page.title, page.id === block.id ? undefined : block.id),
+            },
+          },
+        )
       } catch (err) {
         logger.error('TrashView', 'Failed to restore block', { blockId: block.id }, err)
         notify.error(takenNameReason(err) ?? t('trash.restoreFailed'))
       }
     },
-    [currentSpaceId, reload, setBlocks, t],
+    [currentSpaceId, getPageTitle, reload, setBlocks, t],
   )
 
   const handlePurge = useCallback(

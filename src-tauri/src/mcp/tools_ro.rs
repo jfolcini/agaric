@@ -2160,7 +2160,14 @@ async fn handle_list_trash(pool: &SqlitePool, args: Value) -> Result<Value, AppE
     let args: ListTrashArgs = parse_args(TOOL_LIST_TRASH, args)?;
     let limit = validate_limit(TOOL_LIST_TRASH, args.limit, LIST_RESULT_CAP)?;
     let space_id = SpaceId::from_string(args.space_id)?;
-    let resp = list_trash_inner(pool, args.cursor, limit, space_id.as_str().to_owned()).await?;
+    let resp = list_trash_inner(
+        pool,
+        args.cursor,
+        limit,
+        space_id.as_str().to_owned(),
+        false,
+    )
+    .await?;
     to_tool_result(&resp)
 }
 

@@ -492,10 +492,9 @@ function SettingsPanel({
     }
     case 'status': {
       return (
-        <div className="space-y-6">
+        <StatusPanel>
           <IntegrityCheckSection {...integrity} />
-          <StatusPanel />
-        </div>
+        </StatusPanel>
       )
     }
   }

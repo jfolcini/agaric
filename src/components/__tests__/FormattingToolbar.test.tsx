@@ -783,7 +783,7 @@ describe('FormattingToolbar', () => {
   // ── #612: TODO cycle button ───────────────────────────────────────────
 
   describe('TODO cycle button', () => {
-    it('renders with aria-label "Toggle TODO state"', () => {
+    it('renders with aria-label "Make this a task"', () => {
       render(<FormattingToolbar editor={makeEditor()} />)
       expect(screen.getByRole('button', { name: t('toolbar.todoToggle') })).toBeInTheDocument()
     })

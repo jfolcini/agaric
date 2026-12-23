@@ -27,7 +27,7 @@ test.describe.configure({ mode: 'serial' })
  *
  * Covers:
  *  1. Save a page as template (via PageHeader kebab menu)
- *  2. Remove template status from a page
+ *  2. Stop using a page as a template
  *  3. View template list via /template slash command
  *  4. Apply template to a page (inserts template children)
  *  5. Template variable expansion (<% today %> becomes current date)
@@ -107,76 +107,76 @@ test.describe('Save page as template @editor @pages', () => {
     await waitForBoot(page)
   })
 
-  test('kebab menu shows "Save as template" for non-template page', async ({ page }) => {
+  test('kebab menu shows "Use as template" for non-template page', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await openKebabMenu(page)
 
     // The kebab menu is a Radix Popover; scope to the active
     // popover-content so a stale portal from a previous test can't match.
-    await expect(activePopover(page).getByText('Save as template')).toBeVisible()
+    await expect(activePopover(page).getByText('Use as template')).toBeVisible()
   })
 
-  test('clicking "Save as template" shows success toast', async ({ page }) => {
+  test('clicking "Use as template" shows success toast', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await openKebabMenu(page)
 
-    await activePopover(page).getByText('Save as template').click()
+    await activePopover(page).getByText('Use as template').click()
 
     // Success toast is rendered by sonner (outside Radix portals) — leave
     // it at page scope.
     await expect(page.getByText('Saved as template')).toBeVisible()
   })
 
-  test('after saving as template, kebab shows "Remove template status"', async ({ page }) => {
+  test('after saving as template, kebab shows "Stop using as template"', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
-    // Save as template
+    // Use as template
     await openKebabMenu(page)
-    await activePopover(page).getByText('Save as template').click()
+    await activePopover(page).getByText('Use as template').click()
     await expect(page.getByText('Saved as template')).toBeVisible()
 
-    // Re-open kebab — should now show "Remove template status"
+    // Re-open kebab — should now show "Stop using as template"
     await openKebabMenu(page)
-    await expect(activePopover(page).getByText('Remove template status')).toBeVisible()
+    await expect(activePopover(page).getByText('Stop using as template')).toBeVisible()
   })
 })
 
 // ===========================================================================
-// 2. Remove template status
+// 2. Stop using as template
 // ===========================================================================
 
-test.describe('Remove template status @editor @pages', () => {
+test.describe('Stop using as template @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
 
-  test('pre-seeded template page shows "Remove template status" in kebab', async ({ page }) => {
+  test('pre-seeded template page shows "Stop using as template" in kebab', async ({ page }) => {
     await openPage(page, 'Meeting Notes Template')
     await openKebabMenu(page)
 
-    await expect(activePopover(page).getByText('Remove template status')).toBeVisible()
+    await expect(activePopover(page).getByText('Stop using as template')).toBeVisible()
   })
 
   test('removing template status shows success toast', async ({ page }) => {
     await openPage(page, 'Meeting Notes Template')
     await openKebabMenu(page)
 
-    await activePopover(page).getByText('Remove template status').click()
+    await activePopover(page).getByText('Stop using as template').click()
 
     await expect(page.getByText('Template status removed')).toBeVisible()
   })
 
-  test('after removing, kebab shows "Save as template" again', async ({ page }) => {
+  test('after removing, kebab shows "Use as template" again', async ({ page }) => {
     await openPage(page, 'Meeting Notes Template')
 
-    // Remove template status
+    // Stop using as template
     await openKebabMenu(page)
-    await activePopover(page).getByText('Remove template status').click()
+    await activePopover(page).getByText('Stop using as template').click()
     await expect(page.getByText('Template status removed')).toBeVisible()
 
-    // Re-open kebab — should now show "Save as template"
+    // Re-open kebab — should now show "Use as template"
     await openKebabMenu(page)
-    await expect(activePopover(page).getByText('Save as template')).toBeVisible()
+    await expect(activePopover(page).getByText('Use as template')).toBeVisible()
   })
 })
 

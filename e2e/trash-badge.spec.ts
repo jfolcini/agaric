@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
+  attachFile,
   deleteBlockViaContextMenu,
   expect,
   ipc,
@@ -94,4 +95,25 @@ test('emptying Trash clears the sidebar badge at once @pages', async ({ page }) 
   await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
   await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
   await expectNoBadge(page)
+})
+
+test('a deleted empty block is in neither the Trash nor its count, one with a file is, and emptying takes both @pages @attachments', async ({
+  page,
+}) => {
+  const [empty = '', withFile = ''] = await seedSearchBlocks(page, [
+    { content: '' },
+    { content: '' },
+  ])
+  await attachFile(page, withFile, 'receipt.txt', 'text/plain', 'milk')
+  for (const blockId of [empty, withFile]) await ipc(page, 'delete_block', { blockId })
+
+  await navigateToView(page, 'Trash')
+  await expect(sidebarTrash(page)).toHaveAccessibleName('Trash, 1 item')
+  await expect(page.getByTestId('trash-item')).toHaveAttribute('data-block-id', withFile)
+
+  await page.getByTestId('trash-empty-trash-btn').click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
+  await expectNoBadge(page)
+  for (const blockId of [empty, withFile])
+    await expect(ipc(page, 'get_block', { blockId })).rejects.toThrow()
 })

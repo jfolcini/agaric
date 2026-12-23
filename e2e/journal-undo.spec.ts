@@ -104,7 +104,9 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     page,
   }) => {
     // The earlier edit: a block added to another day of the week.
-    const otherDay = page.locator('section[id^="journal-2"]').filter({ hasText: 'No blocks for' })
+    const otherDay = page
+      .locator('section[id^="journal-2"]')
+      .filter({ hasText: 'Nothing written on' })
     await otherDay.first().getByRole('button', { name: 'Add block' }).click()
     await expect(editor(page)).toBeVisible()
     await editor(page).pressSequentially(OTHER_TEXT)

@@ -453,7 +453,7 @@ test.describe('Editor blur by a press or a key @editor @mobile @journal', () => 
     page,
   }) => {
     await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' })
+    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     const [upperId, lowerId] = await Promise.all([
       emptyDays.nth(0).getAttribute('id'),
       emptyDays.nth(1).getAttribute('id'),

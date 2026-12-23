@@ -8,6 +8,7 @@ import {
   openSettingsTab,
   test,
   waitForBoot,
+  openHealthDetails,
 } from './helpers'
 
 // Each App health counter's explanation sits behind its label. It used
@@ -37,6 +38,7 @@ test.describe('App health counter explanations on a phone @settings', () => {
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')
     await openSettingsTab(page, 'App health')
+    await openHealthDetails(page)
 
     const label = counterLabel(page)
     // The finger's target is the 44 px hit area, not the one line of text.
@@ -61,6 +63,7 @@ test.describe('One App health explanation open at a time on a phone @settings', 
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')
     await openSettingsTab(page, 'App health')
+    await openHealthDetails(page)
 
     await fingerTap(page, counterLabel(page))
     await expect(page.getByRole('dialog', { name: LABEL })).toBeVisible()
@@ -75,6 +78,7 @@ test.describe('App health counter explanations on desktop @settings', () => {
   test('the keyboard opens the explanation and Escape closes it @settings', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Status')
+    await openHealthDetails(page)
 
     const label = counterLabel(page)
     await label.focus()

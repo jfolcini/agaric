@@ -385,7 +385,7 @@ test('a day with nothing due or done mounts neither panel, not even while it rea
   })
 
   await page.getByRole('button', { name: 'Previous day' }).click()
-  await expect(page.getByText(/^No blocks for /)).toBeVisible()
+  await expect(page.getByText(/^Nothing written on /)).toBeVisible()
   // The Due panel's projection read and the Done panel's read have both answered.
   await expect
     .poll(() =>

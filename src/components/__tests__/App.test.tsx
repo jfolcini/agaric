@@ -455,7 +455,7 @@ describe('App', () => {
     await user.click(await screen.findByRole('tab', { name: t('settings.tabStatus') }))
 
     await waitFor(() => {
-      expect(screen.getByText(t('status.materializerStatusTitle'))).toBeInTheDocument()
+      expect(screen.getByText(t('status.details'))).toBeInTheDocument()
     })
   })
 
@@ -476,7 +476,7 @@ describe('App', () => {
       'aria-selected',
       'true',
     )
-    expect(await screen.findByText(t('status.materializerStatusTitle'))).toBeInTheDocument()
+    expect(await screen.findByText(t('status.details'))).toBeInTheDocument()
   })
 
   it('switches back to Journal from another view', async () => {

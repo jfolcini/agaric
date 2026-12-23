@@ -253,7 +253,7 @@ test.describe('a task is a list kind, exclusive with bulleted and numbered @edit
       .toEqual([null, 'bullet', 'bullet', null, null, null])
     // And with the toolbar's task button.
     await caretAtEnd(1)
-    await pressButton(page, 'Toggle TODO state')
+    await pressButton(page, 'Make this a task')
     await expect.poll(() => shown(blocks())).toEqual(['☐', '☐', '☐', '☐', '☐', '☐'])
     await expect.poll(() => listStyles(page, ids)).toEqual([null, null, 'bullet', null, null, null])
 

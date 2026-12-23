@@ -565,7 +565,7 @@ async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
 
 /**
  * The id of a week day other than `except` that still shows its no-page empty
- * state. Its "No blocks for" sentence is for screen readers only, which
+ * state. Its "Nothing written on" sentence is for screen readers only, which
  * `getText()` leaves out, so this reads the text content.
  */
 async function emptyWeekDay(except: string): Promise<string> {
@@ -575,7 +575,7 @@ async function emptyWeekDay(except: string): Promise<string> {
       for (const day of await $$('section[id^="journal-"]').getElements()) {
         const date = ((await day.getAttribute('id')) ?? '').replace('journal-', '')
         const text = await browser.execute((el: HTMLElement) => el.textContent ?? '', day)
-        if (date !== except && text.includes('No blocks for')) {
+        if (date !== except && text.includes('Nothing written on')) {
           found = date
           return true
         }
@@ -1399,7 +1399,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         async () => {
           seen = await textOf(day)
           const hasPage = await $(day).$('button[aria-label="Delete page"]').isExisting()
-          return hasPage && !seen.includes('No blocks for')
+          return hasPage && !seen.includes('Nothing written on')
         },
         () => `the open week still shows ${date} without its page: ${seen}`,
       )

@@ -551,11 +551,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Executar verificação',
   'integrity.resultLabel': 'Resultado da verificação de integridade',
   'integrity.runFailed': 'A verificação de integridade falhou',
-  'integrity.cleanTitle': 'Tudo confere',
-  'integrity.cleanDetail_one':
-    'Todas as tabelas derivadas foram reconstruídas a partir de {{count}} bloco em {{date}} e nenhuma diferença foi encontrada.',
-  'integrity.cleanDetail_other':
-    'Todas as tabelas derivadas foram reconstruídas a partir de {{count}} blocos em {{date}} e nenhuma diferença foi encontrada.',
+  'integrity.cleanTitle': 'Está tudo em ordem',
+  'integrity.cleanDetail_one': '{{count}} bloco verificado.',
+  'integrity.cleanDetail_other': '{{count}} blocos verificados.',
   'integrity.divergedSummary_one':
     '{{count}} linha não corresponde a uma reconstrução nova ({{blocks}} blocos verificados, {{date}}).',
   'integrity.divergedSummary_other':

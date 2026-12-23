@@ -58,6 +58,6 @@ test('the week view counts a task made due today, without leaving the view @jour
     .getByTestId('task-marker')
   await expect(marker).toBeVisible()
   await marker.click()
-  await expect(marker).toHaveAccessibleName(/^Task: DONE\./)
+  await expect(marker).toHaveAccessibleName('Done')
   await expect(count).toHaveAccessibleName(new RegExp(`^${before} Due items?, click to view$`))
 })

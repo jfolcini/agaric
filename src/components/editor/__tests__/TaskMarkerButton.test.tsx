@@ -64,11 +64,11 @@ describe('a click on the checkbox', () => {
   })
 
   it.each([
-    ['TODO', 'Click to complete'],
-    ['DONE', 'Click to open again'],
-  ])('of a %s task is what its name and its tooltip say', async (todoState, says) => {
+    ['TODO', 'To do', 'Click to complete'],
+    ['DONE', 'Done', 'Click to open again'],
+  ])('a %s task’s name is its state, and its tooltip the click', async (todoState, name, says) => {
     const marker = renderMarker(todoState)
-    expect(marker).toHaveAccessibleName(`Task: ${todoState}. ${says}.`)
+    expect(marker).toHaveAccessibleName(name)
     await userEvent.setup().hover(marker)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(`${todoState}. ${says}`)
   })

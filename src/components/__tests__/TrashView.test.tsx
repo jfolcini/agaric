@@ -42,6 +42,7 @@ import { logger } from '@/lib/logger'
 import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@/components/RichContentRenderer', () => ({
   renderRichContent: vi.fn((markdown: string) => markdown),
@@ -166,6 +167,7 @@ describe('TrashView', () => {
         cursor: null,
         limit: 50,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
+        includeEmpty: false,
       })
     })
   })
@@ -353,7 +355,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click: should show confirmation, NOT call purge_block
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
 
     // After first click, confirmation dialog should appear
@@ -384,7 +386,7 @@ describe('TrashView', () => {
     ])
     render(<TrashView />)
 
-    const purges = await screen.findAllByRole('button', { name: /^Purge$/i })
+    const purges = await screen.findAllByRole('button', { name: /^Delete for good$/i })
     await user.click(purges[0] as HTMLElement)
     expect(screen.getByText('Delete “Call the plumber” for good?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -402,7 +404,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // Open the destructive purge confirmation.
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
     expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
 
@@ -425,7 +427,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click: shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
 
     expect(screen.getByText(/^Delete “.+” for good\?$/)).toBeInTheDocument()
@@ -449,7 +451,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
 
     // Second click (Yes) executes purge
@@ -495,7 +497,9 @@ describe('TrashView', () => {
     render(<TrashView />)
     expect(await screen.findByText('block B')).toBeInTheDocument()
 
-    await user.click(screen.getAllByRole('button', { name: /^Purge$/i })[0] as HTMLElement)
+    await user.click(
+      screen.getAllByRole('button', { name: /^Delete for good$/i })[0] as HTMLElement,
+    )
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
@@ -550,6 +554,7 @@ describe('TrashView', () => {
         cursor: 'cursor_page2',
         limit: 50,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
+        includeEmpty: false,
       })
     })
 
@@ -846,7 +851,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     // First click shows confirmation
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
 
     // Second click (Yes) triggers purge which fails
@@ -860,37 +865,117 @@ describe('TrashView', () => {
 
     // Should show error toast
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to purge block')
+      expect(toast.error).toHaveBeenCalledWith("Couldn't delete the item")
     })
   })
 
-  it('shows success toast after successful restore', async () => {
-    const user = userEvent.setup()
-    const block = makeBlock({ id: 'B1', content: 'to restore', deleted_at: 1736899200000 })
-    let restored = false
-    stubInvoke({
-      list_trash: () => ({
-        items: restored ? [] : [block],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
+  it.each([
+    {
+      what: 'a block, to its page',
+      row: makeBlock({ id: 'B1', content: 'to restore', page_id: 'P1', deleted_at: 1736899200000 }),
+      says: 'Restored to Projects',
+      opens: ['P1', 'Projects', 'B1'],
+    },
+    {
+      what: 'a page, by its title',
+      row: makeBlock({
+        id: 'P2',
+        block_type: 'page',
+        content: 'Garden',
+        page_id: 'P2',
+        deleted_at: 1736899200000,
       }),
-      batch_resolve: () => [],
-      restore_block: () => {
-        restored = true
-        return { block_id: 'B1', restored_count: 1, op_refs: [] }
-      },
+      says: 'Restored “Garden”',
+      opens: ['P2', 'Garden', undefined],
+    },
+  ])('a restore says what came back and opens it: $what', async ({ row, says, opens }) => {
+    const user = userEvent.setup()
+    const navigateToPage = vi
+      .spyOn(useTabsStore.getState(), 'navigateToPage')
+      .mockImplementation(() => undefined)
+    const projects = makeBlock({ id: 'P1', block_type: 'page', content: 'Projects' })
+    stubInvoke({
+      list_trash: () => ({ items: [row], next_cursor: null, has_more: false, total_count: null }),
+      batch_resolve: () => [
+        { id: projects.id, title: projects.content, block_type: 'page', deleted: false },
+      ],
+      restore_block: () => ({ block_id: row.id, restored_count: 1, op_refs: [] }),
       trash_descendant_counts: () => ({}),
     })
 
     render(<TrashView />)
+    await screen.findByTestId('trash-item')
+    await user.click(screen.getByTestId('trash-restore-btn'))
 
-    const restoreBtn = await screen.findByTestId('trash-restore-btn')
-    await user.click(restoreBtn)
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith(says, expect.anything()),
+    )
+    const [[, options] = []] = vi.mocked(toast.success).mock.calls
+    const { label, onClick } = (options as { action: { label: string; onClick: () => void } })
+      .action
+    expect(label).toBe('Open')
+    onClick()
+    expect(navigateToPage).toHaveBeenCalledExactlyOnceWith(...opens)
+    navigateToPage.mockRestore()
+  })
 
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Block restored')
+  it('a block whose page is in the Trash too is restored with nothing to open', async () => {
+    const user = userEvent.setup()
+    const row = makeBlock({ id: 'B1', content: 'Seeds', page_id: 'P1', deleted_at: 1 })
+    stubInvoke({
+      list_trash: () => ({ items: [row], next_cursor: null, has_more: false, total_count: null }),
+      batch_resolve: () => [{ id: 'P1', title: 'Garden', block_type: 'page', deleted: true }],
+      restore_block: () => ({ block_id: 'B1', restored_count: 1, op_refs: [] }),
+      trash_descendant_counts: () => ({}),
     })
+
+    render(<TrashView />)
+    await screen.findByText(/Garden \(deleted\)/)
+    await user.click(screen.getByTestId('trash-restore-btn'))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith(t('trash.blockRestored'), undefined),
+    )
+  })
+
+  it('a restored tag is named, with nothing to open', async () => {
+    const user = userEvent.setup()
+    const tag = makeBlock({ id: 'T1', block_type: 'tag', content: 'urgent', deleted_at: 1 })
+    stubInvoke({
+      list_trash: () => ({ items: [tag], next_cursor: null, has_more: false, total_count: null }),
+      restore_block: () => ({ block_id: 'T1', restored_count: 1, op_refs: [] }),
+      trash_descendant_counts: () => ({}),
+    })
+
+    render(<TrashView />)
+    await user.click(await screen.findByTestId('trash-restore-btn'))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith('Restored “urgent”', undefined),
+    )
+  })
+
+  it('names what each row is in plain words', async () => {
+    stubInvoke({
+      list_trash: () => ({
+        items: [
+          makeBlock({ id: 'B1', content: 'a', deleted_at: 3 }),
+          makeBlock({ id: 'P1', block_type: 'page', content: 'b', deleted_at: 2 }),
+          makeBlock({ id: 'T1', block_type: 'tag', content: 'c', deleted_at: 1 }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+      trash_descendant_counts: () => ({}),
+    })
+    render(<TrashView />)
+    const rows = await screen.findAllByTestId('trash-item')
+    expect(rows.map((row) => within(row).queryByText(/^(Block|Page|Tag)$/)?.textContent)).toEqual([
+      'Block',
+      'Page',
+      'Tag',
+    ])
   })
 
   it('shows success toast after successful purge', async () => {
@@ -905,7 +990,7 @@ describe('TrashView', () => {
 
     render(<TrashView />)
 
-    const purgeBtn = await screen.findByRole('button', { name: /^Purge$/i })
+    const purgeBtn = await screen.findByRole('button', { name: /^Delete for good$/i })
     await user.click(purgeBtn)
 
     const yesBtn = screen.getByRole('button', { name: 'Delete for good' })
@@ -1087,7 +1172,7 @@ describe('TrashView', () => {
     expect(within(toolbar).getByText('2 selected')).toBeInTheDocument()
   })
 
-  it('selection toolbar has Select all, Deselect all, Restore selected, Purge selected buttons', async () => {
+  it('selection toolbar has Select all, Deselect all, Restore selected, Delete selected for good buttons', async () => {
     const user = userEvent.setup()
     mockListAndResolve([makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })])
 
@@ -1100,7 +1185,7 @@ describe('TrashView', () => {
     expect(screen.getByRole('button', { name: /^Select all$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Deselect all$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Restore selected$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Purge selected$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Delete selected for good$/i })).toBeInTheDocument()
   })
 
   // Batch restore is one IPC. The previous version of
@@ -1200,8 +1285,8 @@ describe('TrashView', () => {
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
 
-    // Click Purge selected
-    const purgeSelectedBtn = screen.getByRole('button', { name: /Purge selected/i })
+    // Click Delete selected for good
+    const purgeSelectedBtn = screen.getByRole('button', { name: /Delete selected for good/i })
     await user.click(purgeSelectedBtn)
 
     // Confirmation dialog should appear
@@ -1243,7 +1328,7 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     await user.click(screen.getByTestId('trash-item-checkbox'))
-    await user.click(screen.getByRole('button', { name: /Purge selected/i }))
+    await user.click(screen.getByRole('button', { name: /Delete selected for good/i }))
 
     expect(screen.getByText('Delete 1 item for good?')).toBeInTheDocument()
 
@@ -2383,7 +2468,7 @@ describe('TrashView', () => {
     expect(screen.queryByText('item 1')).not.toBeInTheDocument()
   })
 
-  it('relabeled batch buttons say Restore Selected / Purge Selected', async () => {
+  it('relabeled batch buttons say Restore selected / Delete selected for good', async () => {
     const user = userEvent.setup()
     mockListAndResolve([makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })])
 
@@ -2397,7 +2482,9 @@ describe('TrashView', () => {
 
     const toolbar = screen.getByRole('toolbar')
     expect(within(toolbar).getByRole('button', { name: /^Restore selected$/i })).toBeInTheDocument()
-    expect(within(toolbar).getByRole('button', { name: /^Purge selected$/i })).toBeInTheDocument()
+    expect(
+      within(toolbar).getByRole('button', { name: /^Delete selected for good$/i }),
+    ).toBeInTheDocument()
   })
 
   // ── descendant-count badge ──────────────────────────────
@@ -2601,7 +2688,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     const checkboxes = screen.getAllByTestId('trash-item-checkbox')
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
-    await user.click(screen.getByRole('button', { name: /Purge selected/i }))
+    await user.click(screen.getByRole('button', { name: /Delete selected for good/i }))
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
@@ -2689,11 +2776,11 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     const checkboxes = screen.getAllByTestId('trash-item-checkbox')
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
-    await user.click(screen.getByRole('button', { name: /Purge selected/i }))
+    await user.click(screen.getByRole('button', { name: /Delete selected for good/i }))
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith('Failed to purge selected blocks')
+      expect(mockedToastError).toHaveBeenCalledWith("Couldn't delete the selected items")
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
@@ -2746,7 +2833,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     const checkboxes = screen.getAllByTestId('trash-item-checkbox')
     await user.click(checkboxes[0] as HTMLElement)
     await user.click(checkboxes[1] as HTMLElement)
-    await user.click(screen.getByRole('button', { name: /Purge selected/i }))
+    await user.click(screen.getByRole('button', { name: /Delete selected for good/i }))
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
@@ -2757,7 +2844,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
     // NOT the generic failure copy — a retry-worded toast would be
     // misleading here since the same selection would fail identically.
-    expect(mockedToastError).not.toHaveBeenCalledWith('Failed to purge selected blocks')
+    expect(mockedToastError).not.toHaveBeenCalledWith("Couldn't delete the selected items")
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
 
     // The listing was refreshed…
@@ -3364,7 +3451,9 @@ describe('TrashView bulk action that changes nothing', () => {
     await selectBoth(user)
     await user.click(screen.getByTestId('trash-batch-purge-btn'))
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to purge selected blocks'))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't delete the selected items"),
+    )
     expect(toast.success).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('TrashView', 'batch purge changed nothing', {
       listed: 2,

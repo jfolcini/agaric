@@ -182,7 +182,7 @@ describe('embedded row chrome', () => {
     const task = embeddedRow('TASK1')
 
     expect(within(task).getByTestId('task-checkbox-todo')).toBeInTheDocument()
-    expect(within(task).getByTestId('task-marker')).toHaveAccessibleName(/Ship the release$/)
+    expect(within(task).getByTestId('task-marker')).toHaveAccessibleName('Ship the release To do')
     expect(within(task).getByText('P1')).toBeInTheDocument()
     expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20, 2099')
     expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19, 2099')

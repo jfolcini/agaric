@@ -328,11 +328,11 @@ describe('JournalPage', () => {
       // The only h2 may come from EmptyState; no date heading should exist.
       const h2s = screen.queryAllByRole('heading', { level: 2 })
       for (const h2 of h2s) {
-        expect(h2.textContent).toMatch(/No blocks/)
+        expect(h2.textContent).toMatch(/Nothing written/)
       }
     })
 
-    it('shows empty state with "No blocks" when no page exists for the day', async () => {
+    it('shows empty state with "Nothing written" when no page exists for the day', async () => {
       mockEmptyResponses()
 
       renderJournal()
@@ -341,7 +341,7 @@ describe('JournalPage', () => {
         expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
       })
 
-      const noBlocksTexts = screen.getAllByText(/No blocks for/)
+      const noBlocksTexts = screen.getAllByText(/Nothing written on/)
       expect(noBlocksTexts).toHaveLength(1)
       expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
     })
@@ -1100,7 +1100,7 @@ describe('JournalPage', () => {
 
     // Component falls back to empty pageMap, so today's date shows the empty state
     const todayDisplay = formatDateDisplay(new Date())
-    expect(screen.getByText(`No blocks for ${todayDisplay}.`)).toBeInTheDocument()
+    expect(screen.getByText(`Nothing written on ${todayDisplay}.`)).toBeInTheDocument()
   })
 
   // ── a11y ────────────────────────────────────────────────────────────

@@ -39,6 +39,20 @@ function getTogglesSection(baseElement: HTMLElement): HTMLElement {
 }
 
 describe('SearchHelpDialog', () => {
+  it('opens with three examples, each with what it finds, before the reference', () => {
+    render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
+    const examples = screen.getAllByRole('term')
+    expect(examples.map((term) => [term.textContent, term.nextSibling?.textContent])).toEqual([
+      ['tag:#work state:TODO', 'Open tasks tagged work.'],
+      ['"exact phrase"', 'These two words, side by side.'],
+      ['state:none', 'Lines that are not tasks.'],
+    ])
+    const [firstSection] = screen.getAllByRole('heading', { level: 3 })
+    expect(examples[2]?.compareDocumentPosition(firstSection as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it('renders the toolbar lucide icons in the Toggles icon column (not text glyphs)', () => {
     const { baseElement } = render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
     const toggles = getTogglesSection(baseElement)

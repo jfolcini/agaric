@@ -161,11 +161,11 @@ test.describe('Settings panel @settings @pages', () => {
   }) => {
     await page.getByRole('tab', { name: 'App health' }).click()
     const panel = page.locator('[data-testid="settings-panel-status"]')
-    await expect(panel.getByText('Materializer status')).toBeVisible()
+    await expect(panel.getByText('Details for a bug report')).toBeVisible()
     await expect(panel.getByTestId('sync-panel-title')).toHaveCount(0)
 
     await panel.getByRole('button', { name: 'Run check' }).click()
-    await expect(panel.getByText('Everything matches')).toBeVisible()
+    await expect(panel.getByText('Everything is in order')).toBeVisible()
 
     await page.getByRole('tab', { name: 'About' }).click()
     await page.getByRole('button', { name: 'Report a bug' }).click()

@@ -213,7 +213,7 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
 
     await openPage(page, 'Standup Page')
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
-    await activePopover(page).getByText('Save as template').click()
+    await activePopover(page).getByText('Use as template').click()
     await expect(page.getByText('Saved as template')).toBeVisible()
 
     // The badge is the number of rows the tag's page lists.

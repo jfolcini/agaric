@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id as \"id!: agaric_core::ulid::BlockId\", block_type, content,\n                parent_id as \"parent_id: agaric_core::ulid::BlockId\", position,\n                deleted_at,\n                 todo_state, priority, due_date, scheduled_date,\n                page_id as \"page_id: agaric_core::ulid::BlockId\"\n         FROM blocks b\n         WHERE b.deleted_at IS NOT NULL\n           AND (\n                b.parent_id IS NULL\n                OR NOT EXISTS (\n                    SELECT 1 FROM blocks p\n                    WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at\n                )\n           )\n           AND (?1 IS NULL OR (\n                b.deleted_at < ?2 OR (b.deleted_at = ?2 AND b.id > ?3)))\n           AND (?5 IS NULL OR b.space_id = ?5)\n         ORDER BY b.deleted_at DESC, b.id ASC\n         LIMIT ?4",
+  "query": "SELECT id as \"id!: agaric_core::ulid::BlockId\", block_type, content,\n                parent_id as \"parent_id: agaric_core::ulid::BlockId\", position,\n                deleted_at,\n                 todo_state, priority, due_date, scheduled_date,\n                page_id as \"page_id: agaric_core::ulid::BlockId\"\n         FROM blocks b\n         WHERE b.deleted_at IS NOT NULL\n           AND (\n                b.parent_id IS NULL\n                OR NOT EXISTS (\n                    SELECT 1 FROM blocks p\n                    WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at\n                )\n           )\n           AND (?1 IS NULL OR (\n                b.deleted_at < ?2 OR (b.deleted_at = ?2 AND b.id > ?3)))\n           AND (?5 IS NULL OR b.space_id = ?5)\n           AND (?6\n                OR TRIM(COALESCE(b.content, '')) <> ''\n                OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL\n                OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)\n                OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)\n                OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id))\n         ORDER BY b.deleted_at DESC, b.id ASC\n         LIMIT ?4",
   "describe": {
     "columns": [
       {
@@ -126,7 +126,7 @@
       }
     ],
     "parameters": {
-      "Right": 5
+      "Right": 6
     },
     "nullable": [
       false,
@@ -142,5 +142,5 @@
       true
     ]
   },
-  "hash": "65afaec015318b361308224fe2740a203efabf5795d567b55fd8048713a74fce"
+  "hash": "66faee70baa74bb43350005e66ad99c70983ed4a8bf6e3cda1ab91c5b3f99538"
 }

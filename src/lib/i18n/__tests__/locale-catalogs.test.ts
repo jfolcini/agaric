@@ -112,6 +112,8 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'toolbar.emoji',
     'toolbar.tag',
     'toolbar.tagTip',
+    'trash.typeBlock',
+    'trash.typeTag',
   ],
   es: [
     'attachment.audioLabel',
@@ -209,6 +211,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'taggedItems.pages',
     'toolbar.date',
     'toolbar.emoji',
+    'trash.typePage',
   ],
   pt: [
     'agendaFilter.status',

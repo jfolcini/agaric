@@ -431,7 +431,8 @@
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        }
+        },
+        "includeEmpty": false
       },
       "command": "list_trash",
       "comment": "Four roots, newest cohort first: S3, S6, S4, S5. S7 is absent because it shares S6's cohort; S5 is present because its parent S4 was deleted LATER, in a different cohort — the #3818 precondition. Every token carries `deleted_at`, so a served live row or a root reported without its tombstone fails too.",
@@ -443,7 +444,8 @@
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        }
+        },
+        "includeEmpty": false
       },
       "command": "list_trash",
       "comment": "First page of the same listing: `has_more` and a `{deleted_at,id}` cursor.",
@@ -455,7 +457,8 @@
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        }
+        },
+        "includeEmpty": false
       },
       "command": "list_trash",
       "comment": "Resumes on the `(deleted_at, id)` keyset: the remaining two roots, no overlap, no skip, and the listing ends here.",

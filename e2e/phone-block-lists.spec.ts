@@ -117,7 +117,7 @@ test.describe('Block lists on a phone (#5928) @editor @journal @mobile', () => {
     await page.getByRole('button', { name: 'Week', exact: true }).click()
 
     // The seed has a journal page for today only, so the other six days are empty.
-    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' })
+    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     await expect(emptyDays).toHaveCount(6)
     // Tomorrow's due and scheduled counts leave the add button no room beside a
     // wide date ("Wed, Dec 23, 2026"), so its row wraps on some dates.

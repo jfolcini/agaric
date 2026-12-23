@@ -92,22 +92,15 @@ export function CompactionCard(): React.ReactElement {
             <>
               <dl className="space-y-1 text-sm text-muted-foreground">
                 <div className="flex justify-between">
-                  <dt>{t('compaction.totalOps', { count: status.total_ops }).split(':')[0]}:</dt>
+                  <dt>{t('compaction.totalOps')}:</dt>
                   <dd data-testid="compaction-total-ops">{status.total_ops}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt>
-                    {formattedDate != null
-                      ? t('compaction.oldestOp', { date: formattedDate }).split(':')[0]
-                      : t('compaction.oldestOpNone').split(':')[0]}
-                    :
-                  </dt>
+                  <dt>{t('compaction.oldestOp')}:</dt>
                   <dd data-testid="compaction-oldest-date">{formattedDate ?? 'N/A'}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt>
-                    {t('compaction.eligibleOps', { count: status.eligible_ops }).split(':')[0]}:
-                  </dt>
+                  <dt>{t('compaction.eligibleOps')}:</dt>
                   <dd data-testid="compaction-eligible-ops">{status.eligible_ops}</dd>
                 </div>
               </dl>

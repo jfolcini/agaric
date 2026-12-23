@@ -412,7 +412,7 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="daily" onAddBlock={noop} />)
 
     expect(screen.getByTestId('empty-state')).toBeInTheDocument()
-    expect(screen.getByText(/No blocks for Sun, Jun 15, 2025/)).toBeInTheDocument()
+    expect(screen.getByText(/Nothing written on Sun, Jun 15, 2025/)).toBeInTheDocument()
     expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
   })
 
@@ -436,7 +436,7 @@ describe('DaySection', () => {
 
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument()
     // The empty-day sentence stays for screen readers only.
-    expect(screen.getByText(/No blocks for Sun, Jun 15, 2025/)).toHaveClass('sr-only')
+    expect(screen.getByText(/Nothing written on Sun, Jun 15, 2025/)).toHaveClass('sr-only')
     const addBtn = screen.getByRole('button', { name: 'Add block' })
     expect(addBtn.parentElement).toBe(screen.getByRole('heading').parentElement)
   })

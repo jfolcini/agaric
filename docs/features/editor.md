@@ -15,7 +15,7 @@ Page mode draws no box per block.
 A page's first block shows *Start writing, or type / for commands* while it is empty.
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
-It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Toggle TODO state*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.
+It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Make this a task*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.
 *More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Insert table*) and whatever does not fit when the bar is narrow.
 On touch the bar adds *Indent* and *Outdent* and keeps *New line* on the bar, since a phone's keyboard has neither Tab nor `Shift+Enter`.
 On a phone the *Date* and *More* menus open as bottom sheets.

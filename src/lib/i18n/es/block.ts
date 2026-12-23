@@ -28,7 +28,7 @@ export const block: Record<string, string> = {
     'No hay ninguna voz disponible para leer en voz alta. Añade una en la configuración de voz o de texto a voz de tu sistema.',
   'readAloud.failed':
     'Se ha detenido la lectura en voz alta: el motor de voz ha informado de un error',
-  'block.reorder': 'Reordenar bloque (arrastra o usa el teclado)',
+  'block.reorder': 'Mover',
   'block.reorderTip': 'Reordenar — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   'block.notSaved': 'Sin guardar',
@@ -45,8 +45,6 @@ export const block: Record<string, string> = {
   'block.swipe.outdented': 'Sangría del bloque reducida',
   'block.swipe.indentHint': 'Aumentar sangría',
   'block.swipe.outdentHint': 'Reducir sangría',
-  'block.taskComplete': 'Tarea: {{state}}. Haz clic para completarla.',
-  'block.taskReopen': 'Tarea: {{state}}. Haz clic para reabrirla.',
   'block.taskCompleteTip':
     '{{state}}. Haz clic para completarla (Ctrl+Enter para el estado siguiente)',
   'block.taskReopenTip': '{{state}}. Haz clic para reabrirla',
@@ -142,7 +140,7 @@ export const block: Record<string, string> = {
   'status.foregroundQueueInfo':
     'Operaciones pendientes de aplicarse a la base de datos. Debería mantenerse cerca de cero.',
   'status.backgroundQueueInfo':
-    'Tareas de reconstrucción de caché e indexación FTS. No son críticas y se procesan en la medida de lo posible.',
+    'La búsqueda, la agenda y los recuentos que aún hay que actualizar.',
   'status.opsDispatchedInfo': 'Total de operaciones procesadas desde que se inició la aplicación.',
   'status.backgroundDispatchedInfo':
     'Total de tareas de caché en segundo plano completadas desde que se inició la aplicación.',
@@ -152,13 +150,16 @@ export const block: Record<string, string> = {
     'Eliminaciones o restauraciones de bloques anidados que el motor de sincronización no ha seguido desde que se inició la aplicación. Debería mantenerse en cero; si no, ejecuta la comprobación de integridad.',
   'status.peerCountInfo': 'Número de dispositivos emparejados',
   'status.lastSyncedInfo': 'Tiempo desde la última sincronización correcta',
-  'status.opsReceivedInfo':
-    'Total de mensajes de sincronización recibidos de los pares, uno por espacio sincronizado (se pone a cero al reiniciar la aplicación)',
-  'status.opsSentInfo':
-    'Total de mensajes de sincronización enviados a los pares, uno por espacio sincronizado (se pone a cero al reiniciar la aplicación)',
   'status.importedMessage': 'Se han importado {{totalBlocks}} bloques de {{fileCount}} archivo(s)',
-  'status.materializerStatusTitle': 'Estado del materializador',
   'status.loadingLabel': 'Cargando estado',
+  'status.upToDate': 'Todo está al día.',
+  'status.workingThrough_one': 'Procesando {{count}} cambio.',
+  'status.workingThrough_other': 'Procesando {{count}} cambios.',
+  'status.missedChanges_one':
+    'Es posible que {{count}} cambio no llegue a tus otros dispositivos. Ejecuta la comprobación.',
+  'status.missedChanges_other':
+    'Es posible que {{count}} cambios no lleguen a tus otros dispositivos. Ejecuta la comprobación.',
+  'status.details': 'Detalles para un informe de error',
   'status.foregroundQueueLabel': 'Cola en primer plano',
   'status.peakLabel': 'Pico:',
   'status.backgroundQueueLabel': 'Cola en segundo plano',
@@ -195,8 +196,6 @@ export const block: Record<string, string> = {
   'status.peerLabel_one': 'Par',
   'status.peerLabel_other': 'Pares',
   'status.lastSyncedLabel': 'Última sincronización',
-  'status.opsReceivedLabel': 'Operaciones recibidas',
-  'status.opsSentLabel': 'Operaciones enviadas',
   'status.importingMessage': 'Importando...',
   'blockTree.updateFailedMessage': 'No se han podido actualizar {{failCount}} de {{totalCount}}',
   'blockTree.setStateMessage': 'Se han marcado {{successCount}} bloque(s) como {{state}}',

@@ -153,7 +153,7 @@ describe('the checkbox', () => {
 
     const block = blockEl(container, A)
     const checkbox = await findIn(block, MARKER)
-    expect(checkbox).toHaveAccessibleName(`${t('block.taskComplete', { state: 'TODO' })} buy milk`)
+    expect(checkbox).toHaveAccessibleName(`buy milk ${t('block.taskState.todo')}`)
     expect(block).toHaveAttribute('data-todo-state', 'TODO')
     expect(block).toHaveAttribute('data-page-block', '')
     expect(block).toHaveAttribute('data-depth', '0')
@@ -181,7 +181,7 @@ describe('the checkbox', () => {
     expect(tasks.setTask).toHaveBeenCalledWith(A, 'DONE')
     await settle()
     expect(blockEl(container, A).querySelector(MARKER)?.getAttribute('aria-label')).toBe(
-      t('block.taskReopen', { state: 'DONE' }),
+      t('block.taskState.done'),
     )
     expect(blockEl(container, A)).toHaveAttribute('data-todo-state', 'DONE')
     expect(rowsOf(editor.state.doc)).toEqual([[A, 0, 'buy milk']])
@@ -200,7 +200,7 @@ describe('the checkbox', () => {
     act(() => tasks.setBlock(A, { todo_state: 'TODO' }))
     expect(blockEl(container, A).querySelectorAll('.page-block-controls')).toHaveLength(1)
     expect((await findIn(blockEl(container, A), MARKER)).getAttribute('aria-label')).toBe(
-      t('block.taskComplete', { state: 'TODO' }),
+      t('block.taskState.todo'),
     )
   })
 
@@ -530,7 +530,7 @@ describe('the controls mount as the block nears the viewport', () => {
     expect(observer().observed.has(block)).toBe(true)
     expect(observer().rootMargin).toBe('100% 0px')
     expect(box).toHaveAttribute('role', 'img')
-    expect(box).toHaveAttribute('aria-label', t('block.taskComplete', { state: 'TODO' }))
+    expect(box).toHaveAttribute('aria-label', t('block.taskState.todo'))
     expect(box.childElementCount).toBe(0)
     expect(block.querySelector(ROW)?.childElementCount).toBe(0)
     expect(block.querySelector(ROW)).toHaveAttribute('data-priority')
@@ -571,10 +571,10 @@ describe('the controls mount as the block nears the viewport', () => {
     expect(mounted).not.toHaveAttribute('aria-label')
     const waiting = blockEl(container, B).querySelector('.page-block-controls') as HTMLElement
     expect(waiting.childElementCount).toBe(0)
-    expect(waiting).toHaveAttribute('aria-label', t('block.taskComplete', { state: 'TODO' }))
+    expect(waiting).toHaveAttribute('aria-label', t('block.taskState.todo'))
 
     act(() => tasks.setBlock(B, { todo_state: 'DONE' }))
-    expect(waiting).toHaveAttribute('aria-label', t('block.taskReopen', { state: 'DONE' }))
+    expect(waiting).toHaveAttribute('aria-label', t('block.taskState.done'))
   })
 
   it('watches the blocks from the scroller the page is in, one observer for every block', async () => {

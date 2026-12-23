@@ -1411,6 +1411,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 opt_arg(args, "cursor").and_then(|v| v.as_str().map(str::to_owned)),
                 opt_arg(args, "limit").and_then(|v| v.as_i64()),
                 space_id,
+                arg_req(args, "includeEmpty"),
             )
             .await?;
             // Block attributes on every token: a root served without its
