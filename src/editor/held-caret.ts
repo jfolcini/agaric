@@ -26,7 +26,10 @@ function storedText(blockId: string): string | undefined {
   return text
 }
 
-/** Where position `pos` of `held` is in `now`; null when it is in what differs. */
+/**
+ * Where position `pos` of `held` is in `now`; null when it is in what differs. A mark or a kind of
+ * block that changed before it counts, once the text changed too.
+ */
 function mapped(pos: number, held: PMNode, now: PMNode): number | null {
   // Marks and the kind of block take no positions: the save moves a bold run's trailing space out
   // of the bold, and a task's marker out of the text.
