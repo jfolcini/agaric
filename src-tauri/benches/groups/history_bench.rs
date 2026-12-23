@@ -15,7 +15,7 @@
 //!   1. `list_page_history_inner` — page-scoped history pagination
 //!   2. `revert_ops_inner` — batch revert of 50 ops (200 ms budget gated
 //!      in `interactive_slo.rs::bench_revert_ops_50op_at_100k`)
-//!   3. `undo_page_group_inner` — page undo at depth 0 (a group of one)
+//!   3. `undo_page_group_inner` — page undo of the newest op (a group of one)
 //!   4. `redo_page_op_inner` — single page redo (after one undo)
 //!
 //! Each is swept over `[1_000, 10_000, 100_000]` total ops on a single
@@ -307,12 +307,12 @@ fn bench_revert_ops_50op(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Bench 3: undo_page_group_inner — page undo at depth 0
+// Bench 3: undo_page_group_inner — page undo of the newest op
 // ===========================================================================
 
-/// `undo_page_group_inner` at `depth = 0`, window 0: the seeded ops are 1 ms
-/// apart, so the group is the most recent op alone. Sweeps [1K, 10K, 100K]
-/// ops on a single page. Measures the recursive-CTE `page_blocks` lookup +
+/// `undo_page_group_inner` at window 0: the seeded ops are 1 ms apart, so the
+/// group is the most recent op alone. Sweeps [1K, 10K, 100K] ops on a single
+/// page. Measures the recursive-CTE `page_blocks` lookup +
 /// group enumeration + reverse-compute + transactional apply path.
 fn bench_undo_page_group(c: &mut Criterion) {
     let mut group = c.benchmark_group("undo_page_group");

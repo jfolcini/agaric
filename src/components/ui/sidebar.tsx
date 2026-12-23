@@ -342,6 +342,8 @@ const SidebarInset = ({ ref, className, ...props }: React.ComponentProps<'main'>
       // from bleeding to the document and pushing the app shell off the
       // viewport. Vertical overflow is unaffected.
       'relative flex min-w-0 w-full flex-1 flex-col overflow-x-hidden bg-background',
+      // How far the pinned sidebar reaches in from the left; unset under a Sheet, which pins nothing.
+      'md:peer-data-[state=expanded]:[--sidebar-cover:var(--sidebar-width)] md:peer-data-[state=collapsed]:[--sidebar-cover:var(--sidebar-width-icon)]',
       'md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-(--shadow-resting) md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2',
       className,
     )}

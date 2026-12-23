@@ -13,7 +13,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SIDEBAR_WIDTH_DEFAULT, useSidebarState } from '@/components/ui/sidebar/use-sidebar-state'
+import {
+  SIDEBAR_WIDTH_DEFAULT,
+  SIDEBAR_WIDTH_MIN,
+  useSidebarState,
+} from '@/components/ui/sidebar/use-sidebar-state'
 
 beforeEach(() => {
   // Default to desktop viewport so isMobile is false.
@@ -103,12 +107,12 @@ describe('useSidebarState', () => {
     expect(result.current.sidebarWidth).toBe(180)
     expect(localStorage.getItem('sidebar_width')).toBe('180')
 
-    // Too small → clamps to min (120).
+    // Too small → clamps to the minimum.
     act(() => {
       result.current.setSidebarWidth(10)
     })
-    expect(result.current.sidebarWidth).toBe(120)
-    expect(localStorage.getItem('sidebar_width')).toBe('120')
+    expect(result.current.sidebarWidth).toBe(SIDEBAR_WIDTH_MIN)
+    expect(localStorage.getItem('sidebar_width')).toBe(String(SIDEBAR_WIDTH_MIN))
 
     // Too big → clamps to 50% of innerWidth (1024 * 0.5 = 512).
     act(() => {

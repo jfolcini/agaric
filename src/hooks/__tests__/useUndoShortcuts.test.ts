@@ -4,7 +4,7 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { performActivePageUndo, useUndoShortcuts } from '@/hooks/useUndoShortcuts'
+import { performActivePageUndo, performPageUndo, useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 
 // -- Hoisted mocks (vi.mock factories are hoisted above module scope) ---------
 
@@ -85,6 +85,7 @@ vi.mock('@/stores/tabs', () => ({
 }))
 
 vi.mock('@/stores/undo', () => ({
+  NOTHING_LEFT: 'nothing-left',
   useUndoStore: {
     getState: vi.fn(() => ({
       undo: mockUndo,
@@ -133,11 +134,12 @@ import { announce } from '@/lib/announcer'
 import { __resetLastInteractedTreeForTests, markTreeInteracted } from '@/lib/last-interacted-tree'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { useBlockStore } from '@/stores/blocks'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
-import { useUndoStore } from '@/stores/undo'
+import { NOTHING_LEFT, useUndoStore } from '@/stores/undo'
 
 const mockedToast = vi.mocked(toast)
 const mockedToastError = vi.mocked(toast.error)
@@ -496,6 +498,53 @@ describe('useUndoShortcuts', () => {
   })
 })
 
+// Ctrl+Z stops at the start of the visit to the page (#7599).
+describe('nothing left to undo from this visit', () => {
+  const setPendingHistoryPage = vi.fn()
+  const setView = vi.fn()
+
+  beforeEach(() => {
+    mockedNavGetState.mockReturnValue({
+      currentView: 'page-editor',
+      setPendingHistoryPage,
+      setView,
+    } as unknown as ReturnType<typeof useNavigationStore.getState>)
+    useResolveStore.getState().set('PAGE_1', 'Test Page', false)
+  })
+
+  it('says so in one message each press renews, and offers the page’s history', async () => {
+    mockUndo.mockResolvedValue(NOTHING_LEFT)
+
+    expect(await performPageUndo('PAGE_1')).toBe(false)
+    expect(await performPageUndo('PAGE_1')).toBe(false)
+
+    expect(mockedToast).toHaveBeenCalledTimes(2)
+    const [message, options] = mockedToast.mock.calls[0] ?? []
+    expect(message).toBe('Nothing left to undo from this visit.')
+    expect(options).toMatchObject({ id: 'undo-nothing-left', duration: 5000 })
+    expect(mockedToast.mock.calls[1]?.[1]?.id).toBe('undo-nothing-left')
+    // Nothing changed, so nothing is read again.
+    expect(mockLoad).not.toHaveBeenCalled()
+
+    const action = options?.action as { label: string; onClick: () => void }
+    expect(action.label).toBe('Open history')
+    action.onClick()
+    expect(setPendingHistoryPage).toHaveBeenCalledExactlyOnceWith({
+      id: 'PAGE_1',
+      title: 'Test Page',
+    })
+    expect(setView).toHaveBeenCalledExactlyOnceWith('history')
+  })
+
+  it('is not said after an undo that failed, which the store has told', async () => {
+    mockUndo.mockResolvedValue(null)
+
+    expect(await performPageUndo('PAGE_1')).toBe(false)
+
+    expect(mockedToast).not.toHaveBeenCalled()
+  })
+})
+
 // The journal mounts one page per day, so Ctrl+Z / Ctrl+Y outside a
 // block act on the day the user last worked in (the last-interacted tree), and
 // only with no such day say where undo acts.
@@ -568,6 +617,20 @@ describe('journal view undo/redo', () => {
     ])
     expect(mockedAnnounce).not.toHaveBeenCalled()
 
+    unmount()
+  })
+
+  it('in the Agenda, which shows no day to click, says where the change can be undone (#7599)', () => {
+    useJournalStore.setState({ mode: 'agenda' })
+    const { unmount } = renderHook(() => useUndoShortcuts())
+
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+
+    expect(mockedToast.mock.calls).toEqual([
+      ["Nothing to undo here. Open the task's page to undo a change there.", { duration: 2500 }],
+    ])
+
+    useJournalStore.setState({ mode: 'daily' })
     unmount()
   })
 

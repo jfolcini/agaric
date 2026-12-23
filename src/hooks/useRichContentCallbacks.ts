@@ -15,7 +15,7 @@ import { commands } from '@/lib/bindings'
 import { t as translate } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { keyFor, useResolveStore } from '@/stores/resolve'
+import { keyFor, shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -43,7 +43,7 @@ export function useRichContentCallbacks(): RichContentCallbacks {
   const resolveBlockTitle = useCallback((id: string): string | undefined => {
     const spaceId = useSpaceStore.getState().currentSpaceId
     const cached = cacheRef.current.get(keyFor(spaceId, id))
-    if (cached) return cached.title
+    if (cached) return shownTitle(cached.title)
     return undefined
   }, [])
 

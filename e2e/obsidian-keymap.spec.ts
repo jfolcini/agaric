@@ -14,6 +14,7 @@ import {
   focusBlock,
   navigateToView,
   openPage,
+  openPageInNewTab,
   reopenPage,
   test,
   waitForBoot,
@@ -59,10 +60,8 @@ test.describe('Obsidian keymap @settings @pages @search @editor', () => {
   }) => {
     const tabs = page.getByRole('tab')
     await openFromPages(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
-    await openFromPages(page, 'Quick Notes')
-    await page.keyboard.press('Control+t')
-    await openFromPages(page, 'Getting Started')
+    await openPageInNewTab(page, 'Quick Notes')
+    await openPageInNewTab(page, 'Getting Started')
     await expect(tabs).toHaveText(['Getting Started', 'Quick Notes', 'Getting Started'])
 
     await page.keyboard.press('Control+2')

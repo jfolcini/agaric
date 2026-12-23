@@ -11,6 +11,7 @@ import {
   openPage,
   outlastUndoGroup,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
   waitForStableBlockRows,
@@ -154,18 +155,44 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(rows(page).last()).toHaveText('added, undone and redone')
   })
 
-  // Reopening the page forgets the session's undo steps, so this Ctrl+Z asks the op log alone.
-  test('Ctrl+Z after reopening the page goes on from the step already undone', async ({ page }) => {
+  // Leaving the page ends the visit, and Ctrl+Z takes back nothing from before the next one.
+  test('Ctrl+Z after reopening the page leaves the earlier visit alone and offers history', async ({
+    page,
+  }) => {
+    const nothingLeft = page
+      .getByLabel('Notifications alt+T')
+      .getByText('Nothing left to undo from this visit.')
     await openGettingStarted(page)
-    const id = await addTypedBlock(page, 'typed, undone, then left')
-    await pageHistory(page, 'Control+z', 'Undid edit')
-    await expect.poll(() => storedText(page, id)).toBe('')
+    const typed = await addTypedBlock(page, 'typed on the first visit')
+    await deleteBlockViaContextMenu(page, row(page, SEED_IDS.BLOCK_GS_1))
+    await expect.poll(() => storedText(page, SEED_IDS.BLOCK_GS_1)).toBeNull()
 
     await reopenPage(page, 'Getting Started')
     await waitForStableBlockRows(page)
+    await setTodoFromMenu(page, SEED_IDS.BLOCK_GS_2)
     await blurEditors(page)
-    await pageHistory(page, 'Control+z', 'Undid create block')
-    await expect.poll(() => storedText(page, id)).toBeNull()
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => storedTodo(page, SEED_IDS.BLOCK_GS_2)).toBeNull()
+    await page.keyboard.press('Control+z')
+    await expect(nothingLeft).toBeVisible()
+    await page.keyboard.press('Control+z')
+    await settleBackend(page)
+    await expect(nothingLeft).toHaveCount(1)
+
+    expect(await storedText(page, typed)).toBe('typed on the first visit')
+    expect(await storedText(page, SEED_IDS.BLOCK_GS_1)).toBeNull()
+
+    await page.getByRole('button', { name: 'Open history' }).click()
+    await expect(page.getByTestId('header-label')).toHaveText('History')
+    await expect(page.getByText('Changes to Getting Started')).toBeVisible()
+    await expect(
+      page.locator('[data-history-item]').filter({ hasText: 'typed on the first visit' }),
+    ).toHaveCount(1)
+
+    await openPage(page, 'Getting Started')
+    await expect(row(page, typed)).toHaveText('typed on the first visit')
+    await expect(row(page, SEED_IDS.BLOCK_GS_1)).toHaveCount(0)
   })
 
   // The block menu's "Set as TODO" is one `set_todo_state`, which the page's undo reverses

@@ -484,6 +484,7 @@ export const references: Record<string, string> = {
   'palette.moreInThisPage_other': '+{{count}} weitere auf dieser Seite',
   'palette.noResults': 'Keine Treffer für “{{query}}”. Probiere die erweiterte Suche unten.',
   'palette.footerHintOpen': 'öffnen',
+  'palette.footerHintOpenNewTab': 'in neuem Tab öffnen',
   'palette.footerHintNewTab': 'neuer Tab',
   'palette.footerHintClose': 'schließen',
   'palette.searching': 'Suche läuft…',

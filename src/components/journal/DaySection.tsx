@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
 import { useJournalStore } from '@/stores/journal'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 /** The agenda sources that are a date kind of their own; any other is a date property. */
 const DATE_KIND_OF_SOURCE: Record<string, DateKind | undefined> = {
@@ -273,6 +274,14 @@ function DaySectionInner({
 
   const hasEntered = isWindowControlled ? controlledEntered : selfEntered
   const lazyRef = isWindowControlled ? controlledRef : selfLazyRef
+
+  // As `PageEditor` does for its page: the visit ends when the day's tree leaves,
+  // though a side pane or an embed may still hold the page's store.
+  const shownPageId = shouldLazyMount && !hasEntered ? null : entry.pageId
+  useEffect(() => {
+    if (!shownPageId) return
+    return () => useUndoStore.getState().clearPage(shownPageId)
+  }, [shownPageId])
 
   // Last-measured rendered height of the mounted BlockTree content, kept in
   // a ref (not state — no re-render needed) so that when the mount-window
