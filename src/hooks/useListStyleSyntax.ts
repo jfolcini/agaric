@@ -9,9 +9,10 @@
  * step.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
 import type { StoreApi } from 'zustand'
 
+import type { OpRef } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
 import { setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
@@ -32,34 +33,20 @@ export function useListStyleSyntax({
   t,
   pageStore,
 }: UseListStyleSyntaxParams): ListStyleSyntaxHandler {
-  // Re-entrancy guard, mirroring `useCheckboxSyntax`: prevents a rapid
-  // double-fire on the same block from queueing two in-flight writes.
-  const inProgress = useRef(false)
-
   return useCallback(
     (style: 'bullet' | 'ordered') => {
       if (!focusedBlockId) return
-      if (inProgress.current) return
-      inProgress.current = true
-      setListStyle(focusedBlockId, style)
-        .then(
-          (opRefs) => {
-            notifyUndoNewAction(pageStore.getState().rootParentId, opRefs)
-            void clearTaskStates(pageStore, [focusedBlockId])
-          },
-          (err: unknown) => {
-            logger.error(
-              'useListStyleSyntax',
-              'setListStyle failed',
-              { focusedBlockId, style },
-              err,
-            )
-            notify.error(t('blockTree.setListStyleFailed'))
-          },
-        )
-        .finally(() => {
-          inProgress.current = false
-        })
+      void pageStore.getState().optimisticWrite(focusedBlockId, () => ({
+        send: () => setListStyle(focusedBlockId, style),
+        failed: (err: unknown) => {
+          logger.error('useListStyleSyntax', 'setListStyle failed', { focusedBlockId, style }, err)
+          notify.error(t('blockTree.setListStyleFailed'))
+        },
+        commit: (opRefs: OpRef[]) => {
+          notifyUndoNewAction(pageStore.getState().rootParentId, opRefs)
+          void clearTaskStates(pageStore, [focusedBlockId])
+        },
+      }))
     },
     [focusedBlockId, t, pageStore],
   )
