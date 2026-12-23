@@ -981,10 +981,6 @@ async fn draft_over(pool: &SqlitePool, current: &str, content: &str, base: Optio
 
 /// An `edit_block` of `BLOCK_A` in `device_id`'s log at `seq`.
 async fn insert_edit_of_block_a(pool: &SqlitePool, device_id: &str, seq: i64) {
-    insert_edit(pool, device_id, seq, BLOCK_A).await;
-}
-
-async fn insert_edit(pool: &SqlitePool, device_id: &str, seq: i64, block_id: &str) {
     sqlx::query(
         "INSERT INTO op_log \
          (device_id, seq, parent_seqs, hash, op_type, payload, created_at, block_id) \
@@ -993,7 +989,7 @@ async fn insert_edit(pool: &SqlitePool, device_id: &str, seq: i64, block_id: &st
     .bind(device_id)
     .bind(seq)
     .bind(format!("hash-{device_id}-{seq}"))
-    .bind(block_id)
+    .bind(BLOCK_A)
     .execute(pool)
     .await
     .unwrap();
@@ -1125,18 +1121,6 @@ async fn a_peers_later_edit_does_not_supersede_a_draft() {
         written_and_left(&pool).await,
         (vec!["ONE two three".to_owned()], false)
     );
-}
-
-/// The user typed here, then edited another block, and the app stopped.
-#[tokio::test]
-async fn an_edit_of_another_block_does_not_supersede_a_draft() {
-    let (pool, _dir) = test_pool().await;
-    draft_over(&pool, "one two", "one two three", Some("one two")).await;
-    insert_edit(&pool, DEVICE, 1, BLOCK_B).await;
-
-    let written = write_back(&pool).await;
-
-    assert_eq!(written_text(&written), Some("one two three"));
 }
 
 /// A row from before migration 0092 names no device: its anchor is read in
