@@ -55,6 +55,8 @@ export interface UseVirtualizedGroupedRowsOptions<TGroup, TItem> {
    * grouped portion (e.g. DuePanel's projected-entry tail) are ignored.
    */
   focusedIndex: number
+  /** The keyboard-nav container, whose rows the cursor walks. */
+  listRef: RefObject<HTMLElement | null>
   /** Scroll container the virtualizer windows against. */
   scrollParentRef: RefObject<HTMLDivElement | null>
   /**
@@ -82,6 +84,7 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
   headerHeight,
   itemHeight,
   focusedIndex,
+  listRef,
   scrollParentRef,
   scrollMargin = 0,
 }: UseVirtualizedGroupedRowsOptions<TGroup, TItem>): UseVirtualizedGroupedRowsResult<
@@ -150,12 +153,12 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     (range: Range) => {
       const indexes = defaultRangeExtractor(range)
       const focusedRow = document.activeElement?.closest('[data-index]')
-      if (!focusedRow || !scrollParentRef.current?.contains(focusedRow)) return indexes
+      if (!focusedRow || !listRef.current?.contains(focusedRow)) return indexes
       const focusedRowIndex = Number(focusedRow.getAttribute('data-index'))
       if (focusedRowIndex >= range.count || indexes.includes(focusedRowIndex)) return indexes
       return [...indexes, focusedRowIndex].toSorted((a, b) => a - b)
     },
-    [scrollParentRef],
+    [listRef],
   )
 
   // oxlint-disable-next-line react/incompatible-library -- a `.ts` file the Compiler never sees, so its compiled consumers get no bail-out; they are safe because only the once-bound `measureElement` crosses a memo boundary, and e2e/agenda-virtualization.spec.ts pins row recycling on the compiled build
@@ -182,10 +185,14 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
 
   useEffect(() => {
     if (focusedIndex < 0) return
+    // The cursor starts on the first row, and the scroller can be the page's: only the
+    // keyboard on a row moves it.
+    const active = document.activeElement
+    if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
     const idx = flatToVirtualIndex[focusedIndex]
     if (idx == null) return
     virtualizer.scrollToIndex(idx, { align: 'auto' })
-  }, [focusedIndex, virtualizer, flatToVirtualIndex])
+  }, [focusedIndex, virtualizer, flatToVirtualIndex, listRef])
 
   return { virtualRows, virtualizer, flatToVirtualIndex }
 }

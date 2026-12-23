@@ -535,3 +535,19 @@ test('a day’s task goes to No date, to the next day, and through the calendar 
   await expect.poll(() => datesOf(page, id)).toEqual({ due_date: null, scheduled_date: null })
   await expect(task).toBeVisible()
 })
+
+test('under the notes a task is dropped on the rows of a day @journal', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1100 })
+  await waitForBoot(page)
+  const [, id] = (await seedSearchBlocks(page, [
+    { content: 'Oil the hinges', todo: 'TODO', due: 0 },
+    { content: 'Someday', todo: 'TODO' },
+  ])) as [string, string]
+  await navigateToView(page, 'Journal')
+  const task = (text: string) => page.getByTestId('due-panel-item').filter({ hasText: text })
+
+  await drag(page, task('Someday'), task('Oil the hinges'))
+  await expect
+    .poll(() => datesOf(page, id))
+    .toEqual({ due_date: dayFromToday(0), scheduled_date: null })
+})

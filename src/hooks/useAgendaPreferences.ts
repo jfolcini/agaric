@@ -2,21 +2,21 @@
  * useAgendaPreferences — localStorage persistence for the agenda's grouping and
  * sorting, and for its filters, which opening a task would otherwise reset. The
  * filters are kept per space: a tag filter names tags of one space.
- *
- * Extracted from AgendaView.tsx. Migrated to the shared
- * `useLocalStoragePreference` hook in.
  */
+
+import { useState } from 'react'
 
 import type { AgendaGroupBy, AgendaSortBy } from '@/lib/agenda-sort'
 import { type AgendaFilter, ALL_DIMENSIONS } from '@/lib/filter-dimension-metadata'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
+import {
+  PREFERENCES,
+  readPreference,
+  removePreference,
+  usePreference,
+  writePreference,
+} from '@/lib/preferences'
 import { LEGACY_SPACE_KEY } from '@/stores/space'
-
-const GROUP_BY_KEY = 'agaric:agenda:groupBy'
-const SORT_BY_KEY = 'agaric:agenda:sortBy'
-
-const VALID_GROUP_BY: ReadonlySet<string> = new Set(['date', 'priority', 'state', 'page', 'none'])
-const VALID_SORT_BY: ReadonlySet<string> = new Set(['date', 'priority', 'state', 'page'])
 
 /** Open tasks only: what the agenda opens on, and what *Clear filters* returns to. */
 export const DEFAULT_AGENDA_FILTERS: AgendaFilter[] = [
@@ -30,26 +30,6 @@ export interface AgendaPreferences {
   sortBy: AgendaSortBy
   setGroupBy: (value: AgendaGroupBy) => void
   setSortBy: (value: AgendaSortBy) => void
-}
-
-// Stored format is the bare value (e.g. `date`, not `"date"`) — predates
-// And must keep parsing existing on-disk preferences.
-const groupByOptions = {
-  parse: (raw: string): AgendaGroupBy => {
-    if (VALID_GROUP_BY.has(raw)) return raw as AgendaGroupBy
-    throw new Error('invalid groupBy')
-  },
-  serialize: (v: AgendaGroupBy): string => v,
-  source: 'useAgendaPreferences',
-}
-
-const sortByOptions = {
-  parse: (raw: string): AgendaSortBy => {
-    if (VALID_SORT_BY.has(raw)) return raw as AgendaSortBy
-    throw new Error('invalid sortBy')
-  },
-  serialize: (v: AgendaSortBy): string => v,
-  source: 'useAgendaPreferences',
 }
 
 /** Whether a stored filter is one; a stored `null` throws, which the hook takes as a no too. */
@@ -66,22 +46,32 @@ const filtersOptions = {
   source: 'useAgendaPreferences',
 }
 
+/**
+ * The Agenda grouped by page and sorted by state until #7603, and each device
+ * stored that pair on its first visit, so exactly that pair is no choice.
+ */
+function dropOldDefault(): void {
+  if (readPreference(PREFERENCES.agendaOldDefaultDropped)) return
+  writePreference(PREFERENCES.agendaOldDefaultDropped, true)
+  if (
+    readPreference(PREFERENCES.agendaGroupBy) !== 'page' ||
+    readPreference(PREFERENCES.agendaSortBy) !== 'state'
+  )
+    return
+  removePreference(PREFERENCES.agendaGroupBy)
+  removePreference(PREFERENCES.agendaSortBy)
+}
+
 export function useAgendaPreferences(spaceId: string | null): AgendaPreferences {
+  // Before the reads below.
+  useState(dropOldDefault)
   const [filters, setFilters] = useLocalStoragePreference<AgendaFilter[]>(
     `agaric:agenda:filters:${spaceId ?? LEGACY_SPACE_KEY}`,
     DEFAULT_AGENDA_FILTERS,
     filtersOptions,
   )
-  const [groupBy, setGroupBy] = useLocalStoragePreference<AgendaGroupBy>(
-    GROUP_BY_KEY,
-    'page',
-    groupByOptions,
-  )
-  const [sortBy, setSortBy] = useLocalStoragePreference<AgendaSortBy>(
-    SORT_BY_KEY,
-    'state',
-    sortByOptions,
-  )
+  const [groupBy, setGroupBy] = usePreference(PREFERENCES.agendaGroupBy)
+  const [sortBy, setSortBy] = usePreference(PREFERENCES.agendaSortBy)
 
   return { filters, setFilters, groupBy, sortBy, setGroupBy, setSortBy }
 }

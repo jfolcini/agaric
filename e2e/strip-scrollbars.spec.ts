@@ -54,9 +54,7 @@ test('the tab bar and the recents strip keep no scrollbar while they fit @pages'
   expect({ tabs, recents }).toEqual({ tabs: fits, recents: fits })
 })
 
-test("Agenda's card ends where the View button does, its scrollbar past it @journal", async ({
-  page,
-}) => {
+test("Agenda's card ends where the View button does @journal", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await waitForBoot(page)
   await navigateToView(page, 'Agenda')
@@ -66,8 +64,8 @@ test("Agenda's card ends where the View button does, its scrollbar past it @jour
   await expect(card).toBeVisible()
   expect(await card.evaluate(right)).toBe(await view.evaluate(right))
 
-  // The scroller ends with the card, so a focused row draws its ring inside itself.
-  await view.focus()
+  // A row is as wide as the card, so a focused one draws its ring inside itself.
+  await card.getByRole('button', { name: 'Move to today' }).focus()
   await page.keyboard.press('Tab')
   const row = card.getByTestId('agenda-results-item').first()
   await expect(row).toBeFocused()
