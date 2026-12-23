@@ -17,6 +17,7 @@ import { useSidebarKeyboard } from '@/components/ui/sidebar/use-sidebar-keyboard
 import { useSidebarRailDrag } from '@/components/ui/sidebar/use-sidebar-rail-drag'
 import { type SidebarState, useSidebarState } from '@/components/ui/sidebar/use-sidebar-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { cn } from '@/lib/utils'
 
 const SIDEBAR_WIDTH_MOBILE = 'min(18rem, 85vw)'
@@ -65,8 +66,9 @@ const SidebarProvider = ({
     setIsResizing,
   } = sidebar
 
-  // Adds a keyboard shortcut to toggle the sidebar.
-  useSidebarKeyboard(toggleSidebar)
+  // Adds a keyboard shortcut to toggle the sidebar. Focus mode hides it: asking for it leaves.
+  const focusMode = useFocusMode()
+  useSidebarKeyboard(focusMode.on ? focusMode.leave : toggleSidebar)
 
   // Perf 17: list every captured value — including the `useState` setters
   // `setOpenMobile` / `setIsResizing` which React guarantees stable. The
@@ -106,6 +108,7 @@ const SidebarProvider = ({
         ref={ref}
         data-slot="sidebar-wrapper"
         data-resizing={isResizing || undefined}
+        data-focus-mode={focusMode.on || undefined}
         style={
           {
             '--sidebar-width': `${sidebarWidth}px`,

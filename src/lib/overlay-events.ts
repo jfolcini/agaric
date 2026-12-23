@@ -17,6 +17,23 @@
 export const CLOSE_ALL_OVERLAYS_EVENT = 'agaric:closeAllOverlays'
 
 /**
+ * A suggestion list, dialog, menu or popover that takes Escape before the view does. The block
+ * menu is there only while open and has no `data-state`; nor has a peek, which counts while the
+ * keyboard opened it and it holds the focus (`data-editor-portal`).
+ */
+const OPEN_POPUP_SELECTOR = [
+  '.suggestion-renderer',
+  '[role="dialog"][data-state="open"]',
+  '[role="dialog"][data-editor-portal]:not([data-state])',
+  '[role="menu"]:not([data-state="closed"])',
+  '[data-radix-popper-content-wrapper]',
+].join(', ')
+
+export function isPopupOpen(): boolean {
+  return document.querySelector(OPEN_POPUP_SELECTOR) !== null
+}
+
+/**
  * Global "show keyboard shortcuts" DOM event.
  *
  * Dispatched on `window` to open the keyboard-shortcuts reference sheet from
@@ -97,6 +114,9 @@ export function openNewMeetingDialog(): void {
  * (`useEditModeShortcut`) listens.
  */
 export const TOGGLE_PAGE_MODE_EVENT = 'agaric:togglePageMode'
+
+/** Turns Focus mode on or off: its key and the command palette send it, `FocusModeProvider` answers. */
+export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
 
 /** The command palette's *Sync now*: `App` answers it as it does the sidebar's Sync row. */
 export const SYNC_NOW_EVENT = 'agaric:syncNow'

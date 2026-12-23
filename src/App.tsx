@@ -26,6 +26,7 @@ import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-too
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
 import { AppSidebar, syncDotClass } from '@/components/layout/AppSidebar'
+import { FocusModeExit } from '@/components/layout/FocusModeExit'
 import { QuickAccessBar } from '@/components/layout/QuickAccessBar'
 import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
@@ -54,6 +55,7 @@ import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { useAppSpaceLifecycle } from '@/hooks/useAppSpaceLifecycle'
 import { useCustomCss } from '@/hooks/useCustomCss'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -364,15 +366,17 @@ function ImportQuestionsHost(): ReactElement | null {
 
 /**
  * Find in page, while its store is open. On desktop it sits in the App header,
- * so it covers nothing; a phone's header has no room for it, so there it floats
- * below. Each placement mounts its own, and neither while the search sheet
- * shows its own find.
+ * so it covers nothing; a phone's header has no room for it and Focus mode hides
+ * the header, so there it floats below. Each placement mounts its own, and
+ * neither while the search sheet shows its own find.
  */
 function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement | null {
   const findOpen = useInPageFindStore((s) => s.open)
   const sheetShowsFind = useSearchSheetStore((s) => s.open && s.mode === 'in-page')
   const phoneLayout = usePhoneLayout()
-  if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
+  const focusMode = useFocusMode().on
+  const floats = phoneLayout || focusMode
+  if (!findOpen || sheetShowsFind || floats !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
       <Suspense fallback={null}>
@@ -748,6 +752,7 @@ function App() {
         <NoPeersPairing open={showNoPeersDialog} onOpenChange={setShowNoPeersDialog} />
         <SidebarInset>
           <ViewHeaderOutletProvider>
+            <FocusModeExit />
             <AppHeader>
               {/* Leads the header row, before the view title, because that
                   is where a navigation-drawer trigger is looked for. Renders

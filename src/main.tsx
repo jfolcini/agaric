@@ -16,6 +16,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { prefetchIntegrations } from '@/hooks/useIssueStatus'
 import { applyNoteFont } from '@/hooks/useNoteFont'
 import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
@@ -209,7 +210,9 @@ async function main() {
          */}
         <QueryClientProvider client={queryClient}>
           <PrimaryFocusProvider>
-            <SidePaneProvider>{Gallery ? <Gallery /> : <AppRoot />}</SidePaneProvider>
+            <SidePaneProvider>
+              <FocusModeProvider>{Gallery ? <Gallery /> : <AppRoot />}</FocusModeProvider>
+            </SidePaneProvider>
           </PrimaryFocusProvider>
         </QueryClientProvider>
       </ErrorBoundary>

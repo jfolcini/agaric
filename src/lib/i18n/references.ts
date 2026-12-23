@@ -942,6 +942,7 @@ export const references: Record<string, string> = {
   // words people type in your language, not a translation: for the theme command, the Trash and the
   // edit history.
   'palette.keywords.theme': 'dark light color colors colour colours',
+  'palette.keywords.focusMode': 'zen distraction free fullscreen writing',
   'palette.keywords.trash': 'bin deleted restore',
   'palette.keywords.history': 'versions changes',
 
@@ -954,6 +955,7 @@ export const references: Record<string, string> = {
   'palette.cmdNewMeeting': 'New meeting',
   'palette.cmdGoToToday': 'Go to today',
   'palette.cmdToggleSidebar': 'Toggle sidebar',
+  'palette.cmdToggleFocusMode': 'Focus mode',
   'palette.cmdToggleTheme': 'Toggle theme',
   'palette.cmdTogglePageMode': 'Switch this page between blocks and page mode',
   'palette.cmdReopenClosedTab': 'Reopen closed tab',

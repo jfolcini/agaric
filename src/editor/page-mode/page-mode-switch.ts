@@ -57,11 +57,13 @@ export function scrollPlace(): ScrollPlace | null {
 
 /**
  * Scroll the page so `place`'s block, as `mode` draws it, starts where it did; nothing if it is
- * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`).
+ * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`); without a
+ * switch between them the one mode on screen needs no naming.
  */
-export function restoreScrollPlace(place: ScrollPlace, mode: keyof typeof ROWS): void {
+export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS): void {
   const box = scroller()
-  const row = [...document.querySelectorAll(ROWS[mode])].find((el) => rowId(el) === place.blockId)
+  const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
+  const row = [...rows].find((el) => rowId(el) === place.blockId)
   if (box === null || row === undefined) return
   box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
 }

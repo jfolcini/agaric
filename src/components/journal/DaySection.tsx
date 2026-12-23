@@ -382,7 +382,7 @@ function DaySectionInner({
             </Heading>
             {/* Count badges for weekly/monthly modes */}
             {mode !== 'daily' && mode !== 'agenda' && (
-              <>
+              <div data-slot="title-actions" className="contents">
                 {Object.entries(agendaCountsBySource[entry.dateStr] ?? {})
                   .filter(([source]) => !LISTED_SOURCES.has(source))
                   .map(([source, count]) => {
@@ -417,17 +417,19 @@ function DaySectionInner({
                     {t('journal.refsBadge')}
                   </button>
                 )}
-              </>
+              </div>
             )}
           </div>
           {dayPageId != null && (
-            <DayMenu
-              pageId={dayPageId}
-              displayDate={entry.displayDate}
-              deleting={isDeletingThisDay}
-              className={DAY_BUTTON_CLASS}
-              onDeleteRequest={() => handleRequestDayDelete(dayPageId)}
-            />
+            <div data-slot="title-actions" className="contents">
+              <DayMenu
+                pageId={dayPageId}
+                displayDate={entry.displayDate}
+                deleting={isDeletingThisDay}
+                className={DAY_BUTTON_CLASS}
+                onDeleteRequest={() => handleRequestDayDelete(dayPageId)}
+              />
+            </div>
           )}
           {emptyRow && (
             <>
@@ -549,10 +551,14 @@ function DaySectionInner({
             </div>
           )}
 
-          {otherTasks && entry.pageId && (
-            <p className="mt-2 text-xs text-muted-foreground">{t('journal.fromOtherPages')}</p>
+          {otherTasks && (
+            <div data-slot="below-notes">
+              {entry.pageId && (
+                <p className="mt-2 text-xs text-muted-foreground">{t('journal.fromOtherPages')}</p>
+              )}
+              {otherTasks}
+            </div>
           )}
-          {otherTasks}
         </div>
 
         {/* DuePanel + DonePanel are date-keyed agenda queries — they
@@ -573,7 +579,7 @@ function DaySectionInner({
           column, stuck below the formatting toolbar and as tall as the pane, and
           share that height: each its own, up to half when both are long. */}
         {mode === 'daily' && (
-          <div className="mt-6 flex flex-col gap-4 tasks-beside:contents">
+          <div data-slot="below-notes" className="mt-6 flex flex-col gap-4 tasks-beside:contents">
             <div className="contents tasks-beside:col-start-2 tasks-beside:row-span-2 tasks-beside:row-start-1 tasks-beside:block">
               <div
                 data-testid="day-tasks"

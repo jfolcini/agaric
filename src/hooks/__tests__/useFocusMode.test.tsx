@@ -1,0 +1,233 @@
+/**
+ * Focus mode's state (#7600): where it is offered, what it says, and its place among the steps of
+ * Android's Back. What it hides, and Escape's order, need a browser: `e2e/focus-mode.spec.ts`.
+ */
+
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { FocusModeExit } from '@/components/layout/FocusModeExit'
+import { FocusModeProvider } from '@/hooks/useFocusMode'
+import {
+  __resetBackHandlersForTests,
+  BACK_PRIORITY_NAVIGATION,
+  BACK_PRIORITY_ZOOM,
+  registerBackHandler,
+  runBackChain,
+} from '@/lib/back-chain'
+import { t } from '@/lib/i18n'
+import { setCustomShortcut } from '@/lib/keyboard-config'
+import { TOGGLE_FOCUS_MODE_EVENT } from '@/lib/overlay-events'
+import { useJournalStore } from '@/stores/journal'
+import { useNavigationStore } from '@/stores/navigation'
+import { useTabsStore } from '@/stores/tabs'
+
+const device = vi.hoisted(() => ({
+  phone: false,
+  keyboard: true,
+  mac: false,
+  canNavigateBack: false,
+}))
+const announce = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/announcer', () => ({ announce }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: () => device.keyboard }))
+vi.mock('@/lib/platform', async (original) => ({
+  ...(await original<typeof import('@/lib/platform')>()),
+  isMac: () => device.mac,
+}))
+vi.mock('@/stores/navigation-history', async (original) => ({
+  ...(await original<typeof import('@/stores/navigation-history')>()),
+  canNavigateBack: () => device.canNavigateBack,
+}))
+
+const exitButton = () => screen.queryByRole('button', { name: t('focusMode.exit') })
+
+function toggle(): void {
+  act(() => {
+    window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
+  })
+}
+
+function renderFocusMode() {
+  const tree = () => (
+    <FocusModeProvider>
+      <FocusModeExit />
+    </FocusModeProvider>
+  )
+  const view = render(tree())
+  return { ...view, again: () => view.rerender(tree()) }
+}
+
+function back(): boolean {
+  let handled = false
+  act(() => {
+    handled = runBackChain()
+  })
+  return handled
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+  __resetBackHandlersForTests()
+  Object.assign(device, { phone: false, keyboard: true, mac: false, canNavigateBack: false })
+  useNavigationStore.setState({ currentView: 'page-editor' })
+  useJournalStore.setState({ mode: 'daily' })
+})
+
+describe('FocusModeProvider', () => {
+  it('turns on and off by its event, and by the button', async () => {
+    const { container } = renderFocusMode()
+    expect(exitButton()).toBeNull()
+    toggle()
+    expect(exitButton()).not.toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+    toggle()
+    expect(exitButton()).toBeNull()
+    expect(announce).toHaveBeenCalledExactlyOnceWith(t('focusMode.left'))
+
+    toggle()
+    await userEvent.click(screen.getByRole('button', { name: t('focusMode.exit') }))
+    expect(exitButton()).toBeNull()
+  })
+
+  it.each([
+    ['page-editor', 'monthly', true],
+    ['journal', 'daily', true],
+    ['journal', 'weekly', true],
+    ['journal', 'stream', true],
+    ['journal', 'monthly', false],
+    ['journal', 'agenda', false],
+    ['pages', 'daily', false],
+  ] as const)('in %s with the journal on %s: %s', (currentView, mode, offered) => {
+    useNavigationStore.setState({ currentView })
+    useJournalStore.setState({ mode })
+    renderFocusMode()
+    toggle()
+    expect(exitButton() !== null).toBe(offered)
+    if (offered) expect(toast.error).not.toHaveBeenCalled()
+    else expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('focusMode.wrongView'))
+  })
+
+  it('goes with the view, and does not come back with it', () => {
+    renderFocusMode()
+    toggle()
+    act(() => {
+      useNavigationStore.setState({ currentView: 'settings' })
+    })
+    expect(exitButton()).toBeNull()
+    expect(toast.dismiss).toHaveBeenCalledWith('focus-mode')
+    act(() => {
+      useNavigationStore.setState({ currentView: 'page-editor' })
+    })
+    expect(exitButton()).toBeNull()
+  })
+
+  it('goes in a phone layout, where the key says why it does nothing', () => {
+    const { again } = renderFocusMode()
+    toggle()
+    device.phone = true
+    again()
+    toggle()
+    expect(exitButton()).toBeNull()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('focusMode.tooNarrow'))
+  })
+
+  it('names the keys that leave it as the user set them and this platform writes them', () => {
+    device.mac = true
+    setCustomShortcut('toggleFocusMode', 'Ctrl + Shift + J')
+    renderFocusMode()
+    toggle()
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      t('focusMode.enteredKeys', { escape: 'Esc', toggle: '⌘⇧J' }),
+      { id: 'focus-mode' },
+    )
+  })
+
+  it('names the button where there is no keyboard', () => {
+    device.keyboard = false
+    renderFocusMode()
+    toggle()
+    expect(toast).toHaveBeenCalledExactlyOnceWith(t('focusMode.enteredTouch'), { id: 'focus-mode' })
+  })
+
+  it('moves the focus of a control it hid to the notes', async () => {
+    render(
+      <FocusModeProvider>
+        <button type="button">Sidebar row</button>
+        <div id="main-content" tabIndex={-1} />
+      </FocusModeProvider>,
+    )
+    const row = screen.getByRole('button', { name: 'Sidebar row' })
+    row.focus()
+    // As `display: none` leaves it.
+    row.getClientRects = () => [] as unknown as DOMRectList
+    toggle()
+    await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
+  })
+
+  describe('the Back of Android', () => {
+    const showPage = (zoomedBlockId?: string) =>
+      useTabsStore.setState({
+        tabs: [
+          {
+            id: 'tab',
+            label: 'Page',
+            pageStack: [{ pageId: 'PAGE', title: 'Page', ...(zoomedBlockId && { zoomedBlockId }) }],
+          },
+        ],
+        activeTabIndex: 0,
+      })
+
+    it('zooms a journal day out first, one zoomed before Focus mode too', () => {
+      const zoomOut = vi.fn(() => true)
+      const unregister = registerBackHandler(zoomOut, BACK_PRIORITY_ZOOM)
+      const history = vi.fn(() => true)
+      registerBackHandler(history, BACK_PRIORITY_NAVIGATION)
+      renderFocusMode()
+      toggle()
+      expect(back()).toBe(true)
+      expect(zoomOut).toHaveBeenCalledOnce()
+      expect(exitButton()).not.toBeNull()
+
+      unregister()
+      expect(back()).toBe(true)
+      expect(exitButton()).toBeNull()
+      expect(history).not.toHaveBeenCalled()
+      // Off, it leaves the press to the history.
+      expect(back()).toBe(true)
+      expect(history).toHaveBeenCalledOnce()
+    })
+
+    it('leaves a zoomed page to the history, which zooms it out', () => {
+      device.canNavigateBack = true
+      showPage('BLOCK')
+      renderFocusMode()
+      toggle()
+      expect(back()).toBe(false)
+      expect(exitButton()).not.toBeNull()
+      act(() => {
+        showPage()
+      })
+      expect(back()).toBe(true)
+      expect(exitButton()).toBeNull()
+    })
+
+    it.each([
+      ['with no step back to zoom it out', 'page-editor', false],
+      ['behind the journal, which the history would leave', 'journal', true],
+    ] as const)('leaves by itself for a zoomed page %s', (_, currentView, canNavigateBack) => {
+      device.canNavigateBack = canNavigateBack
+      showPage('BLOCK')
+      useNavigationStore.setState({ currentView })
+      renderFocusMode()
+      toggle()
+      expect(back()).toBe(true)
+      expect(exitButton()).toBeNull()
+    })
+  })
+})

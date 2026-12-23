@@ -5,6 +5,7 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 The row of the view on screen is marked, and on an open page its bookmark, or *Pages* where it has none.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
+**Focus mode** hides it, with everything else around the notes ([Focus mode](#focus-mode)).
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
 Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today; on an open page a second tap on *Pages* opens the list.
@@ -310,6 +311,19 @@ A `((ref))` or a block result opens its page on that block once its tab is broug
 Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.
 On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.md)).
+
+## Focus mode
+
+*Focus mode* in the palette, or `F11`, leaves only a page's title, tags and notes, in the middle of the window.
+In the journal it works on Day, Week and Stream.
+The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
+An open side pane stays, find in page floats over the notes, and the place in the text and the caret stay where they were.
+
+`F11` again, also while you type, *Exit Focus mode* at the top right, or `Escape` once nothing nearer takes it ([keyboard.md](keyboard.md#global-navigation)) leave it, and so does `Ctrl+B`.
+Links, Back / Forward and switching tabs keep it on; another view, such as Settings, turns it off, and so does a restart.
+
+On a tablet the toolbar above the keyboard stays, and the system Back leaves Focus mode after it has closed what is open and zoomed out.
+A phone layout does not offer it, and narrowing the window to one turns it off.
 
 ## Side pane
 

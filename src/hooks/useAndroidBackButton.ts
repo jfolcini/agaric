@@ -21,13 +21,15 @@
  *   1. overlay open → close topmost overlay (`overlayBackHandler`)
  *   2. zoomed journal-day BlockTree → zoom out one level (registered by
  *      `useBlockZoom` at `BACK_PRIORITY_ZOOM` while zoomed; a page's zoom
- *      is a history step, walked in step 3); a Settings
+ *      is a history step, walked in step 4); a Settings
  *      section on a phone → the section list (`SettingsView`, same band)
- *   3. in-app history → the header's Back history; with none left (a fresh
+ *   3. Focus mode on → leave it (`FocusModeProvider`), unless the history's
+ *      last step is the page's zoom
+ *   4. in-app history → the header's Back history; with none left (a fresh
  *      launch), page-stack `goBack()` / leave the editor for the view its
  *      stack was opened from / non-root view → journal
  *      (`navigationBackHandler`)
- *   4. nothing handled (true root: journal view, no zoom, no overlay) →
+ *   5. nothing handled (true root: journal view, no zoom, no overlay) →
  *      the app goes to the background and keeps running:
  *      `AgaricBackBridge.moveTaskToBack()`, bound by `MainActivity.kt`.
  *      Tauri has no call for this, and its `exit(0)` ends the process, so

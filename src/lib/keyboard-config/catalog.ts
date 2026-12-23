@@ -690,6 +690,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.outsideEditor',
   },
   {
+    id: 'toggleFocusMode',
+    keys: 'F11',
+    category: 'keyboard.category.global',
+    description: 'keyboard.toggleFocusMode',
+  },
+  {
     id: 'createNewPage',
     keys: 'Ctrl + N',
     category: 'keyboard.category.global',

@@ -189,6 +189,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.findInPagePrev': 'Previous match in page',
   'keyboard.condition.findInPageOpen': 'When the find toolbar is open',
   'keyboard.toggleSidebar': 'Toggle sidebar',
+  'keyboard.toggleFocusMode': 'Focus mode on or off',
   'keyboard.createNewPage': 'Create new page',
   'keyboard.showKeyboardShortcuts': 'Show keyboard shortcuts',
 
