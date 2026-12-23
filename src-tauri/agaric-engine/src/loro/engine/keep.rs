@@ -146,17 +146,11 @@ impl LoroEngine {
             .collect()
     }
 
-    /// The blocks of `block_ids` a purge took from this doc that hold a tag or
-    /// an attachment the purge never saw. A purge hides the tag and
-    /// attachment maps it saw (`apply_purge_block`), so an addition is either
-    /// a map that still shows, or this device's write to a map as the purging
-    /// device had it.
-    pub fn additions_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<String> {
+    /// The delete that took each of `block_ids` from this doc, the last one
+    /// where a block has had more than one node here.
+    fn last_purges(&self, block_ids: &HashSet<&str>) -> BTreeMap<String, ID> {
         let tree = self.tree();
-        let own = self.doc.peer_id();
-        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        let mut named = std::collections::BTreeSet::new();
-        let mut before_purges: HashMap<ID, Option<loro::LoroDoc>> = HashMap::new();
+        let mut purges: BTreeMap<String, (loro::Lamport, ID)> = BTreeMap::new();
         for node in tree.nodes() {
             if !matches!(tree.is_node_deleted(&node), Ok(true)) {
                 continue;
@@ -178,38 +172,73 @@ impl LoroEngine {
             else {
                 continue;
             };
-            let files = self.read_attachments(&block_id).ok().flatten();
-            let shows = self.read_tags(&block_id).is_ok_and(|tags| !tags.is_empty())
-                || files.is_some_and(|files| files.iter().any(|file| file.deleted_at.is_none()));
-            let seen = self
-                .doc
-                .frontiers_to_vv(&Frontiers::from_id(delete_op))
-                .and_then(|vv| vv.get(&own).copied())
-                .unwrap_or(0);
+            let last = purges.entry(block_id).or_insert((purge.lamport, delete_op));
+            *last = (*last).max((purge.lamport, delete_op));
+        }
+        purges.into_iter().map(|(id, (_, op))| (id, op)).collect()
+    }
+
+    /// The blocks of `block_ids` a purge took from this doc to whose tags or
+    /// attachments this device added without the purge having seen it. A
+    /// purge hides the tag and attachment maps it saw (`apply_purge_block`),
+    /// so the map this device wrote either still shows, or is the one the
+    /// purging device had, read from the doc as it stood before the purge.
+    /// The block is named when that map holds an entry the purging device's
+    /// did not. Of the nodes a block has had here, the one deleted last
+    /// answers.
+    pub fn additions_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<String> {
+        let own = self.doc.peer_id();
+        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
+        let mut before_purges: HashMap<ID, Option<loro::LoroDoc>> = HashMap::new();
+        let mut named = Vec::new();
+        for (block_id, delete_op) in self.last_purges(block_ids) {
+            let Some(before) = self.doc.frontiers_to_vv(&Frontiers::from_id(delete_op)) else {
+                continue;
+            };
+            let seen = before.get(&own).copied().unwrap_or(0);
             let unseen = usize::try_from(written.saturating_sub(seen)).unwrap_or(usize::MAX);
             let unseen = self
                 .doc
                 .get_changed_containers_in(ID::new(own, seen), unseen);
-            // The maps as the purging device had them, read from the doc as
-            // it stood before the purge: one fork for all a purge took, made
-            // only when this device wrote something the purge had not seen.
-            let wrote_hidden = unseen.iter().any(|written| {
-                let before = before_purges
-                    .entry(delete_op)
-                    .or_insert_with(|| self.doc.fork_at(&purge.deps).ok());
-                before.as_ref().is_some_and(|before| {
-                    [super::BLOCK_TAGS_ROOT, super::BLOCK_ATTACHMENTS_ROOT]
-                        .iter()
-                        .filter_map(|root| before.get_map(*root).get(&block_id))
-                        .filter_map(|map| map.into_container().ok())
-                        .any(|map| map.id() == *written)
-                })
-            });
-            if shows || wrote_hidden {
-                named.insert(block_id);
+            // No fork when this device wrote nothing the purge had not seen,
+            // and one for all the blocks a purge took.
+            let added = !unseen.is_empty()
+                && [super::BLOCK_TAGS_ROOT, super::BLOCK_ATTACHMENTS_ROOT]
+                    .iter()
+                    .any(|root| {
+                        let entries = |doc: &loro::LoroDoc| {
+                            let map = doc.get_map(*root).get(&block_id)?.into_container().ok()?;
+                            map.into_map().ok()
+                        };
+                        let shown = entries(&self.doc);
+                        let hidden = shown.is_none().then(|| {
+                            // The doc as of the delete itself: a purge takes
+                            // the node first and hides the maps after, and
+                            // Loro may hold both in one change with whatever
+                            // the purging device wrote before.
+                            let at = Frontiers::from_id(delete_op);
+                            let fork = before_purges
+                                .entry(delete_op)
+                                .or_insert_with(|| self.doc.fork_at(&at).ok());
+                            fork.as_ref().and_then(entries)
+                        });
+                        let had = hidden.flatten();
+                        let Some(map) =
+                            shown.or_else(|| had.as_ref().map(|had| self.doc.get_map(had.id())))
+                        else {
+                            return false;
+                        };
+                        let mut has_new = false;
+                        map.for_each(|key, _| {
+                            has_new |= had.as_ref().is_none_or(|had| had.get(key).is_none());
+                        });
+                        unseen.contains(&map.id()) && has_new
+                    });
+            if added {
+                named.push(block_id);
             }
         }
-        named.into_iter().collect()
+        named
     }
 
     /// Write onto the node a block has now the text this device wrote on the
@@ -624,8 +653,10 @@ mod tests {
             .unwrap();
         a.apply_add_attachment("UNTOUCHED", "F2", &file("known.png"))
             .unwrap();
+        // B receives A's ops as an update, and A imports nothing before it
+        // purges: Loro then holds A's purge in one change with all A wrote.
         let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
-        b.import(&a.export_snapshot().unwrap()).unwrap();
+        pull(&a, &mut b);
 
         b.apply_add_tag("BARE", "T2").unwrap();
         b.apply_add_tag("TAGGED", "T2").unwrap();
@@ -643,6 +674,27 @@ mod tests {
             ["BARE"],
             "only the blocks asked for"
         );
+
+        // A tag a third device added is not this device's to keep.
+        let (mut a, mut b) = pair();
+        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
+        pull(&a, &mut c);
+        c.apply_add_tag("OLD", "T3").unwrap();
+        pull(&c, &mut b);
+        b.apply_create_block("Q", "page", "B's own", None, 1)
+            .unwrap();
+        a.apply_purge_block("P").unwrap();
+        pull(&a, &mut b);
+        assert_eq!(named(&b), Vec::<String>::new());
+
+        // A tag B only took off adds nothing.
+        let (mut a, mut b) = pair();
+        a.apply_add_tag("OLD", "T1").unwrap();
+        pull(&a, &mut b);
+        b.apply_remove_tag("OLD", "T1").unwrap();
+        a.apply_purge_block("P").unwrap();
+        pull(&a, &mut b);
+        assert_eq!(named(&b), Vec::<String>::new());
 
         // A purge that had seen the additions takes them.
         let (mut a, mut b) = pair();

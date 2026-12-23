@@ -222,3 +222,147 @@ async fn a_second_tag_or_file_added_before_the_purge_arrived_keeps_the_block_758
         );
     }
 }
+
+/// A writes a page, tags one block and gives another a file, and imports
+/// nothing before it purges the page; B had added a second tag and file.
+/// Then A empties its Trash of the page the blocks were kept under: they are
+/// gone on both devices, and nothing waits for a sweep.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_kept_is_purged_when_its_trash_page_is_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let dir = tempfile::TempDir::new().unwrap();
+    met(&a, &b, &WORK).await;
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let tagged = a.block(&page, "has a tag").await;
+    let filed = a.block(&page, "has a file").await;
+    let (first, second) = (a.tag("first").await, a.tag("second").await);
+    crate::commands::add_tag_inner(&a.pool, a.id, &a.mat, tagged.clone(), first.clone())
+        .await
+        .unwrap();
+    let attach = async |d: &Device, block: &BlockId, name: &str| {
+        crate::commands::attachments::add_attachment_with_bytes_inner(
+            &d.pool,
+            d.id,
+            &d.mat,
+            dir.path(),
+            block.clone(),
+            name.to_owned(),
+            "image/png".to_owned(),
+            name.as_bytes().to_vec(),
+        )
+        .await
+        .unwrap();
+        d.mat.flush_background().await.unwrap();
+    };
+    attach(&a, &filed, "known.png").await;
+    b.pull(&a, &WORK).await;
+
+    crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), second)
+        .await
+        .unwrap();
+    attach(&b, &filed, "added.png").await;
+    a.purge(&page).await;
+    b.pull(&a, &WORK).await;
+    a.pull(&b, &WORK).await;
+    b.pull(&a, &WORK).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            device.kept(&tagged).await,
+            Some((2, 0, true)),
+            "{}",
+            device.id
+        );
+        assert_eq!(
+            device.kept(&filed).await,
+            Some((0, 2, true)),
+            "{}",
+            device.id
+        );
+    }
+
+    let kept_under: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(tagged.as_str())
+        .fetch_one(&a.pool)
+        .await
+        .unwrap();
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, BlockId::from_trusted(&kept_under))
+        .await
+        .unwrap();
+    a.mat.flush_background().await.unwrap();
+    b.pull(&a, &WORK).await;
+    a.pull(&b, &WORK).await;
+
+    for device in [&a, &b] {
+        assert_eq!(device.kept(&tagged).await, None, "{}", device.id);
+        assert_eq!(device.kept(&filed).await, None, "{}", device.id);
+        let waiting: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_deferred_purges")
+            .fetch_one(&device.pool)
+            .await
+            .unwrap();
+        assert_eq!(waiting, 0, "{}", device.id);
+    }
+}
+
+/// B only took a tag off a block of the page A purged: nothing was added,
+/// and the purge takes the block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_whose_tag_was_only_removed_is_purged_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "has a tag").await;
+    let tag = a.tag("first").await;
+    crate::commands::add_tag_inner(&a.pool, a.id, &a.mat, block.clone(), tag.clone())
+        .await
+        .unwrap();
+    met(&a, &b, &WORK).await;
+
+    crate::commands::remove_tag_inner(&b.pool, b.id, &b.mat, block.clone(), tag)
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    a.purge(&page).await;
+    b.pull(&a, &WORK).await;
+    a.pull(&b, &WORK).await;
+
+    for device in [&a, &b] {
+        assert_eq!(device.kept(&block).await, None, "{}", device.id);
+        assert_eq!(device.kept(&page).await, None, "{}", device.id);
+    }
+}
+
+/// A block whose whole content is the file, or the tag, B gave it: it has no
+/// text to keep, and is kept for what was added.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_empty_block_given_a_tag_or_a_file_is_kept_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let dir = tempfile::TempDir::new().unwrap();
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let (tagged, filed) = (a.block(&page, "").await, a.block(&page, "").await);
+    let tag = a.tag("urgent").await;
+    met(&a, &b, &WORK).await;
+
+    crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), tag)
+        .await
+        .unwrap();
+    crate::commands::attachments::add_attachment_with_bytes_inner(
+        &b.pool,
+        b.id,
+        &b.mat,
+        dir.path(),
+        filed.clone(),
+        "photo.png".to_owned(),
+        "image/png".to_owned(),
+        b"photo".to_vec(),
+    )
+    .await
+    .unwrap();
+    b.mat.flush_background().await.unwrap();
+    a.purge(&page).await;
+    b.pull(&a, &WORK).await;
+    a.pull(&b, &WORK).await;
+
+    for device in [&a, &b] {
+        assert_eq!(device.kept(&tagged).await, TAGGED, "{}", device.id);
+        assert_eq!(device.kept(&filed).await, WITH_A_FILE, "{}", device.id);
+    }
+}
