@@ -182,7 +182,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
           <p className="min-w-48 flex-1 truncate text-sm" data-testid="advanced-query-summary">
             {summary}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SavedViews spaceKey={spaceKey} spec={spec} onLoad={() => setFormOpen(false)} />
             <Button
               variant="outline"

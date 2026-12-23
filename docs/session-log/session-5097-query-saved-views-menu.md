@@ -8,6 +8,8 @@ As in Pages, *Delete* no longer asks: the toast has *Undo* and the Trash keeps t
 
 `setView('board')` groups by state when nothing is chosen, in the store so that layout and key change together.
 
+The two buttons wrap where a line does not hold both: in German at 360 px *Edit query* ran off the screen.
+
 **Edited assertions**
 
 - `SavedViews`, `AdvancedQueryView` and `advanced-query-saved-views`, `advanced-query-layout`: the list, its *Load* button and the question before a delete are gone, so they go through the menu; the focus goes to the menu's button, which stays, in place of *Edit query*.
@@ -15,6 +17,6 @@ As in Pages, *Delete* no longer asks: the toast has *Undo* and the Trash keeps t
 - `useSavedPagesViews`: the hook no longer hands out delete and restore; the case calls the same functions itself.
 - `SaveViewDialog`: its text named sort and filters only, and a query keeps more.
 
-**Red first**, with the new specs over `main`'s source, on the bridge: `advanced-query-saved-views` waits for a *Saved views* button, `advanced-query-board` finds *Board* disabled.
+**Red first**, with the new specs over `main`'s source, on the bridge: `advanced-query-saved-views` waits for a *Saved views* button, `advanced-query-board` finds *Board* disabled. `advanced-query-layout`, on the mock without the wrap, finds *Edit query* only partly on screen.
 
 **Mutants** (`just falsify`, one at a time) on the menu's list and way back, its focus, the close before the rename dialog, the view named on the button, delete and its Undo, both refusals, the three board conditions: killed, but one. Without the no-space guard in `handleSave` the save fails in `requireActiveScope` with the same toast, and the guard is what the type asks for. Three more survivors were code the menu did not need, and are gone, or a close that only a phone's sheet needs, which has its case now.

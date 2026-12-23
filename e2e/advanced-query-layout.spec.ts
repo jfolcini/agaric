@@ -105,6 +105,18 @@ test.describe('on a phone @search @mobile @pages', () => {
     await resultsFirstJourney(page)
   })
 
+  test('Saved views and Edit query fit a narrow screen in German, the longest', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await navigateToView(page, 'Advanced query')
+    await page.evaluate(() => localStorage.setItem('agaric-language', 'de'))
+    await page.reload()
+    for (const name of ['Gespeicherte Ansichten', 'Abfrage bearbeiten']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    }
+  })
+
   test('the query form fits the screen, its add buttons in the form column', async ({ page }) => {
     await navigateToView(page, 'Advanced query')
     const row = resultList(page).getByRole('listitem').first()
