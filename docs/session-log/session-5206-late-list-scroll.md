@@ -6,6 +6,13 @@
 - **The test.** Day draws the day's own rows first and puts the other open tasks above them once they are read. The test measured the row in between. That was so before #7786, whose second read widened the gap. It waits for the tabs' counts now. A row that moves under a finger already holding it still lifts, so a person does not lose the hold.
 - The same gap in two tests of Week: Monday's task came in above the notes they had measured. They wait for it.
 
-**Reds.** `journal-panels.spec.ts` on the real backend, "a list that comes in late leaves the page where it was scrolled to": 0 for 100, also with either half of the fix taken out. The holds, with the open tasks held back: Day 6 of 6 failed, Week one of the two at 600 ms and the other at 1 s.
+**Reds.** `journal-panels.spec.ts` on the real backend, "a list that comes in late leaves the page where it was scrolled to": 0 for 100, also with either half of the fix taken out. The holds, with the page's `WebSocket.send` wrapped to keep back the `todo_state` or the template read: let go right before the touch, Day failed 6 of 6; sent 600 ms late, one of the two in Week failed once in 2 runs, and 1 s late the other once in 2.
 
 **After.** The Day test 60 of 60 with the random delays.
+
+**Independent review.** No blocking finding; it reproduced the app's red, both halves, and one failure each of Day and Week.
+
+| Finding | Disposition |
+|---|---|
+| This log did not say which reads were held | said above |
+| The page still goes to its top when the window narrows and the tasks move from beside the notes to under them: the list changes scroller without letting go of the old one. Older than this branch | #7338: it needs its own test, and `main` waits for this fix |
