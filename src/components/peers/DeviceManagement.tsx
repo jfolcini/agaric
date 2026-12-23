@@ -36,7 +36,7 @@ import { SettingRow } from '@/components/ui/setting-row'
 import { useBindExposure } from '@/hooks/useBindExposure'
 import { useIpcCommand } from '@/hooks/useIpcCommand'
 import { useMdnsStatus } from '@/hooks/useMdnsStatus'
-import { mapPeerRefToInfo } from '@/hooks/useSyncTrigger'
+import { mapPeerRefToInfo, notifyPeerNotFound } from '@/hooks/useSyncTrigger'
 import { useSyncWithTimeout } from '@/hooks/useSyncWithTimeout'
 import { unwrap } from '@/lib/app-error'
 import type { PeerRef } from '@/lib/bindings'
@@ -58,7 +58,10 @@ import { useSyncStore } from '@/stores/sync'
 function startSyncReportingProgress(peerId: string) {
   return startSync(
     peerId,
-    (update) => useSyncStore.getState().recordPeerProgress(peerId, update),
+    (update) => {
+      useSyncStore.getState().recordPeerProgress(peerId, update)
+      if (update.kind === 'sync' && update.state === 'not_found') notifyPeerNotFound(peerId)
+    },
     true,
   )
 }

@@ -37,7 +37,7 @@ export type PeerSyncProgress =
 /**
  * The op states a session ends on, or that say none started: `in_progress` for a
  * dial skipped because the peer's own session is running, `not_found` for a peer
- * the daemon has no address for.
+ * that is away.
  */
 const TERMINAL_OP_STATES: ReadonlySet<string> = new Set([
   'complete',

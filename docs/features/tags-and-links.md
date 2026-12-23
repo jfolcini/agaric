@@ -84,7 +84,7 @@ Blocks are filtered by tag in **Search** (and in a `{{query …}}` block, which 
 - `not-tag:#a` — blocks without that tag; `tag:#a not-tag:#b` keeps the blocks tagged `a` and not `b`
 - Each matches the tag or a tag nested under it, attached to the block: `not-tag:#projects` also drops a block tagged `projects/website`.
 
-Everywhere a tag is picked for a filter (Search, Pages, the agenda, the graph, a page's backlinks, the query builder), typing finds it by any part of its name: `web` finds `projects/website`, after the tags that start with `web`.
+Where a tag is picked from a filter's list (*Add filter* in Search and Pages, the agenda, the graph, a page's backlinks, the query builder), typing finds it by any part of its name: `web` finds `projects/website`, after the tags that start with `web`.
 The list shows 50 tags and says when there are more.
 
 **`under:#tag`** widens a search to blocks nested under a tagged block and to the tag written inline: a tag on a block applies to every block beneath it, however deep, so a tag on a page's first block matches the entire page.

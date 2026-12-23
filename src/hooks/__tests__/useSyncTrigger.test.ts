@@ -629,6 +629,27 @@ describe('useSyncTrigger', () => {
     expect(useSyncStore.getState().error).toBe('Connection timed out')
   })
 
+  it('tells nobody that a scheduled tick did not find a peer; the status waits for it (#7629)', async () => {
+    mockListPeerRefs.mockResolvedValue([makePeerRow({ peer_id: 'PEER_AWAY' })])
+    const { result } = renderHook(() => useSyncTrigger())
+    await act(async () => {
+      await result.current.syncAll()
+    })
+
+    act(() => {
+      mockStartSync.mock.lastCall?.[1]?.({
+        kind: 'sync',
+        state: 'not_found',
+        remote_device_id: 'PEER_AWAY',
+        ops_received: 0,
+        ops_sent: 0,
+      })
+    })
+
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(useSyncStore.getState()).toMatchObject({ state: 'waiting', waitingFor: 'PEER_AWAY' })
+  })
+
   it('drops an `offline` the network has come back from on a scheduled tick', async () => {
     mockListPeerRefs.mockResolvedValue([makePeerRow()])
     useSyncStore.getState().setState('offline')

@@ -315,10 +315,22 @@ test('a press on a device that is not on this network says so by name, and stops
     message: 'Waiting for the peer',
     code: 'peer_away',
   })
-  await streamSyncProgress(page, { ...update, state: 'error' })
+  await streamSyncProgress(page, { ...update, state: 'not_found' })
   await page.clock.runFor(100)
   await expect(notFound).toBeVisible()
   await expect(button).toHaveAttribute('aria-disabled', 'false')
+  await page.clock.runFor(10_000)
+  await expect(toasts).toHaveCount(0)
+
+  // The device's own row in Settings says the same.
+  await page
+    .getByTestId('settings-panel-sync')
+    .getByRole('button', { name: /^Sync now/ })
+    .click()
+  await expect.poll(() => syncChannelCount(page)).toBe(3)
+  await streamSyncProgress(page, { ...update, state: 'not_found' })
+  await page.clock.runFor(100)
+  await expect(notFound).toBeVisible()
 
   // Past the press's own timeout, nothing has called it a failure.
   await page.clock.fastForward('01:00')

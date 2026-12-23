@@ -11,8 +11,8 @@ use agaric_sync::sync_events::{
     BindExposureStatus, BindExposureStatusState, EVENT_SYNC_COMPLETE, EVENT_SYNC_ENDPOINT_BINDING,
     EVENT_SYNC_ERROR, EVENT_SYNC_EXPORT_REFUSED, EVENT_SYNC_INTERNET_FACING_BIND,
     EVENT_SYNC_LOCAL_TEXT_KEPT, EVENT_SYNC_MDNS_DISABLED, EVENT_SYNC_NETWORK_BLOCKED,
-    EVENT_SYNC_PROGRESS, InternetFacingBind, MdnsStatus, MdnsStatusState, SyncEvent, SyncEventSink,
-    SyncProgressUpdate,
+    EVENT_SYNC_PROGRESS, InternetFacingBind, MdnsStatus, MdnsStatusState, SyncErrorCode, SyncEvent,
+    SyncEventSink, SyncProgressUpdate,
 };
 
 // ---------------------------------------------------------------------------
@@ -189,10 +189,16 @@ impl<R: tauri::Runtime> SyncEventSink for ChannelEventSink<R> {
                 });
             }
             SyncEvent::Error {
-                remote_device_id, ..
+                remote_device_id,
+                code,
+                ..
             } => {
+                let state = match code {
+                    Some(SyncErrorCode::PeerAway) => "not_found",
+                    _ => "error",
+                };
                 self.channel.send(SyncProgressUpdate::Sync {
-                    state: "error".to_string(),
+                    state: state.to_string(),
                     remote_device_id,
                     ops_received: 0,
                     ops_sent: 0,
@@ -239,7 +245,8 @@ mod tests {
     use agaric_sync::sync_events::{
         BindExposureStatus, BindExposureStatusState, EVENT_SYNC_ENDPOINT_BINDING,
         EVENT_SYNC_INTERNET_FACING_BIND, EVENT_SYNC_MDNS_DISABLED, InternetFacingBind, MdnsStatus,
-        MdnsStatusState, RecordingEventSink, SyncEvent, SyncEventSink, SyncProgressUpdate,
+        MdnsStatusState, RecordingEventSink, SyncErrorCode, SyncEvent, SyncEventSink,
+        SyncProgressUpdate,
     };
     use std::sync::Arc;
     use tauri::{Listener, Manager};
@@ -572,6 +579,29 @@ mod tests {
         // known counts" change is a deliberate decision.
         assert_eq!(msgs[0]["ops_received"], 0);
         assert_eq!(msgs[0]["ops_sent"], 0);
+    }
+
+    /// A press whose dial an away peer did not answer hears what a press on a
+    /// peer with no address hears, and no failure (#7629).
+    #[test]
+    fn channel_event_sink_says_an_away_peer_was_not_found() {
+        let (channel, captured) = capturing_channel();
+        let sink = ChannelEventSink {
+            inner: Arc::new(RecordingEventSink::new()),
+            channel,
+        };
+
+        sink.on_sync_event(SyncEvent::Error {
+            message: "away".into(),
+            remote_device_id: "DEV_PEER".into(),
+            code: Some(SyncErrorCode::PeerAway),
+            peer_is_older: None,
+        });
+
+        let msgs = captured.lock().unwrap().clone();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0]["state"], "not_found");
+        assert_eq!(msgs[0]["remote_device_id"], "DEV_PEER");
     }
 
     #[test]

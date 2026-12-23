@@ -40,13 +40,7 @@ const {
     error: ReturnType<typeof vi.fn>
     success: ReturnType<typeof vi.fn>
     warning: ReturnType<typeof vi.fn>
-    info: ReturnType<typeof vi.fn>
-  } = Object.assign(vi.fn(), {
-    error: vi.fn(),
-    success: vi.fn(),
-    warning: vi.fn(),
-    info: vi.fn(),
-  })
+  } = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn() })
 
   const setState = vi.fn()
   const setWaiting = vi.fn()
@@ -1490,7 +1484,7 @@ describe('useSyncEvents', () => {
     })
 
     // A paired device that neither answers nor announces itself is
-    // away. The status says so; nothing failed, so only a press is told.
+    // away. The status says so; nothing failed, so nothing is toasted.
     describe('#6523 an away peer reads as waiting, not as a failure', () => {
       const away = (code?: 'peer_away') => ({
         payload: {
@@ -1502,8 +1496,7 @@ describe('useSyncEvents', () => {
         },
       })
 
-      it('sets the waiting state for that peer, with no toast or announcement of a background sync', async () => {
-        pressedSyncPeers.clear()
+      it('sets the waiting state for that peer, with no toast or announcement', async () => {
         const { unmount } = renderHook(() => useSyncEvents())
         await vi.waitFor(() => expect(mockListen).toHaveBeenCalledTimes(3))
 
@@ -1512,32 +1505,9 @@ describe('useSyncEvents', () => {
         expect(mockSetWaiting).toHaveBeenCalledExactlyOnceWith('device-42')
         expect(mockSetState).not.toHaveBeenCalled()
         expect(mockedToastError).not.toHaveBeenCalled()
-        expect(toastMock.info).not.toHaveBeenCalled()
         expect(mockedAnnounce).not.toHaveBeenCalled()
         unmount()
       })
-
-      it.each([
-        ['Pixel 8', 'Pixel 8 was not found on this network'],
-        [null, 'device-42 was not found on this network'],
-      ])(
-        'tells a user who pressed Sync that it was not found, by name (%s) (#7629)',
-        async (name, text) => {
-          mockSyncPeers.push({ peerId: 'device-42', name })
-          const { unmount } = renderHook(() => useSyncEvents())
-          await vi.waitFor(() => expect(mockListen).toHaveBeenCalledTimes(3))
-
-          getListenerCallback('sync:error')(away('peer_away'))
-
-          expect(mockSetWaiting).toHaveBeenCalledExactlyOnceWith('device-42')
-          expect(toastMock.info).toHaveBeenCalledExactlyOnceWith(
-            text,
-            expect.objectContaining({ id: 'sync-peer-away:device-42' }),
-          )
-          expect(mockedToastError).not.toHaveBeenCalled()
-          unmount()
-        },
-      )
 
       it('the same text without the code is still a failure', async () => {
         const { unmount } = renderHook(() => useSyncEvents())

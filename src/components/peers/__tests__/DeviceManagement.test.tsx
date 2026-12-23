@@ -31,6 +31,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { DeviceManagement } from '@/components/peers/DeviceManagement'
 import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
+import { notify } from '@/lib/notify'
 // #4084 (review): `comparePeers` moved to `@/lib/peer-sync-activity` so the
 // pairing dialog's list can apply the same order without importing
 // `DeviceManagement` (which imports `PairingDialog`, which renders
@@ -338,10 +339,18 @@ describe('DeviceManagement', () => {
       ops_received: 1,
       ops_sent: 2,
     }
+    const info = vi.spyOn(notify, 'info')
     startSyncArgs.progress.onmessage?.(update)
     expect(mockSyncStoreState.recordPeerProgress).toHaveBeenCalledWith(
       'peer-abc-1234567890',
       update,
+    )
+    expect(info).not.toHaveBeenCalled()
+
+    startSyncArgs.progress.onmessage?.({ ...update, state: 'not_found' })
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      'peer-abc-123... was not found on this network',
+      expect.objectContaining({ id: 'sync-peer-away:peer-abc-1234567890' }),
     )
   })
 
