@@ -53,6 +53,8 @@ it.each([
   ['2027-01-02', '2027-01-02'],
   ['0th', null],
   ['32nd', null],
+  ['4 115th', null],
+  ['15th x', null],
   ['3 dogs', null],
   ['3', null],
   ['tomb', null],

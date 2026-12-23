@@ -41,7 +41,5 @@ export function readDateField(text: string): string | null {
   const word = text.trim().toLowerCase()
   const nth = /^(\d{1,2})(?:st|nd|rd|th)$/.exec(word)
   if (nth) return nextDayOfMonth(Number(nth[1]))
-  if (/^\d+[dwmy]$/.test(word)) return parseDate(`+${word}`)
-  if (/^\d+ +[a-z]+$/.test(word)) return parseDate(`in ${word}`) ?? parseDate(word)
-  return typedDay(SHORT_WORDS.get(word) ?? word)
+  return typedDay(SHORT_WORDS.get(word) ?? word) ?? parseDate(`+${word}`) ?? parseDate(`in ${word}`)
 }
