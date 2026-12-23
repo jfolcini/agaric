@@ -35,7 +35,7 @@ In CI, `scripts/classify-changes.sh` picks the lanes and, on a PR, the specs (`p
 
 ## The real backend, through the bridge (#6529)
 
-A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
+A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows are not one: `Bridge.backdate` writes them), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
 
 The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes. `just e2e-bridge` builds the binary as `bridge-build` does, sets it, and runs the specs given, or every listed spec with none:
 
