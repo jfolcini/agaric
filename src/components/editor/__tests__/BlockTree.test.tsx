@@ -227,6 +227,7 @@ let capturedBlockActions:
         calloutType?: string,
       ) => void | Promise<void>
       onDuplicate?: (blockId: string) => void
+      onDelete?: (blockId: string) => void | Promise<void>
     }
   | undefined
 
@@ -8591,5 +8592,42 @@ describe('BlockTree structural chords are confined to owned blocks (#4550)', () 
       capturedOnSlashCommand?.({ id: 'link', label: 'LINK — Insert page link' })
     })
     expect(mockInsertContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('a row deleted on its own', () => {
+  beforeEach(() => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'A' }),
+        makeBlock({ id: 'A_CHILD', parent_id: 'A', depth: 1 }),
+        makeBlock({ id: 'B' }),
+      ],
+      loading: false,
+    })
+    useBlockStore.setState({
+      focusedBlockId: null,
+      selectedBlockIds: ['A', 'A_CHILD', 'B', 'ON_ANOTHER_DAY'],
+    })
+  })
+
+  it('leaves the selection, its children with it', async () => {
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onDelete).toBeDefined())
+    await act(async () => capturedBlockActions?.onDelete?.('A'))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['B', 'ON_ANOTHER_DAY'])
+  })
+
+  it('stays selected when the delete is refused', async () => {
+    stubBlockTree({ delete_block: () => Promise.reject(new Error('locked')) })
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onDelete).toBeDefined())
+    await act(async () => capturedBlockActions?.onDelete?.('A'))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual([
+      'A',
+      'A_CHILD',
+      'B',
+      'ON_ANOTHER_DAY',
+    ])
   })
 })

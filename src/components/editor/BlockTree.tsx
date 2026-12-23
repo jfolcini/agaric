@@ -1531,11 +1531,24 @@ export function BlockTree({
   // Bulk-delete the active multi-selection from the long-press / right-click
   // context menu (batch delete + undo toast).
   const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
+  // A row's own delete, by swipe or menu. A deleted block left in the selection would keep the page
+  // in selection mode, where a tap ticks a row, with no bar to end it.
+  const handleDeleteRow = useCallback(
+    async (blockId: string) => {
+      const before = pageStore.getState().blocksById
+      await remove(blockId)
+      const after = pageStore.getState().blocksById
+      const selected = useBlockStore.getState().selectedBlockIds
+      const left = selected.filter((id) => after.has(id) || !before.has(id))
+      if (left.length < selected.length) setSelected(left)
+    },
+    [remove, pageStore, setSelected],
+  )
   const handleOpenLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
   const { blockActions, blockResolvers } = useBlockTreeContextBags({
     onNavigate: handleNavigateAction,
     onOpenLinkInNewTab: handleOpenLinkInNewTab,
-    onDelete: remove,
+    onDelete: handleDeleteRow,
     onIndent: handleIndentById,
     onDedent: handleDedentById,
     onMoveUp: handleMoveUpById,

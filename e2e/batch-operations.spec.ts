@@ -13,6 +13,7 @@ import {
   selectedCheckboxes,
   test,
   touchLongPress,
+  touchSwipe,
   waitForBoot,
 } from './helpers'
 
@@ -536,5 +537,24 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
     await bar.getByRole('button', { name: 'Clear selection' }).tap()
     await expect(bar).toHaveCount(0)
     await expect(page.getByTestId('block-select-checkbox')).toHaveCount(0)
+  })
+
+  test('deleting the one selected block by its own swipe ends the selection', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    const selector = `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`
+    await touchLongPress(page, selector)
+    await activeMenu(page).getByRole('menuitem', { name: 'Select', exact: true }).tap()
+    await expect(page.getByTestId('batch-toolbar')).toContainText('1 selected')
+    await expect(activeMenu(page)).toHaveCount(0)
+
+    await touchSwipe(page, selector, -150)
+    await page.getByTestId('swipe-delete-action').getByRole('button').tap()
+    await expect(page.locator(selector)).toHaveCount(0)
+    await expect(page.getByTestId('block-select-checkbox')).toHaveCount(0)
+
+    // A tap opens the editor again.
+    await page.locator(`[data-block-id="${SEED_IDS.BLOCK_GS_3}"]`).getByTestId('block-static').tap()
+    await expect(page.locator('.ProseMirror:focus')).toBeVisible()
   })
 })
