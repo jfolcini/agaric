@@ -991,6 +991,13 @@
   }
   .dark:where([data-accent]) {
     --accent-ink: color-mix(in oklab, var(--accent-seed) 75%, white);
+    /* Over the popover, the lightest surface, or the keyboard's row in a menu
+     * would not show. */
+    --accent: color-mix(in oklab, var(--accent-seed) 10%, var(--popover));
+  }
+  /* Its muted text has less room. */
+  .theme-one-dark-pro:where([data-accent]) {
+    --accent: color-mix(in oklab, var(--accent-seed) 6%, var(--popover));
   }
 }
 

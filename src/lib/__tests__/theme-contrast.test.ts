@@ -1006,6 +1006,9 @@ const ACCENT_CASES = THEMES.flatMap((theme) =>
 function accentToken(theme: Theme, seed: string, token: string): Oklch {
   if (token === 'accent-seed') return resolveToken(theme, false, seed)
   const rules = [
+    ...(theme.selector === '.theme-one-dark-pro'
+      ? [themeBlock('.theme-one-dark-pro:where([data-accent])')]
+      : []),
     ...(theme.dark ? [themeBlock('.dark:where([data-accent])')] : []),
     themeBlock(':root:where([data-accent])'),
   ]
@@ -1029,6 +1032,8 @@ const ACCENT_PAIRS = [
 ] as const
 
 const MIN_ACCENT_GAP = 0.035
+/** One Dark Pro's own highlight, the faintest a theme ships, is 1.09 on its popover. */
+const MIN_ACCENT_FILL = 1.08
 
 /** Distance in Oklab. */
 function distance(a: Oklch, b: Oklch): number {
@@ -1047,6 +1052,23 @@ describe('every accent reads in every theme (#7593)', () => {
       return ratio < min ? [`${fg} on ${bg} ${ratio.toFixed(2)}`] : []
     })
     expect(unreadable).toEqual([])
+  })
+
+  // A light theme's popover is its page's colour, which the fill is mixed over.
+  const darkCases = ACCENT_CASES.filter(({ theme }) => theme.dark)
+  it.each(darkCases)('$label — a highlighted row shows on its surface', ({ theme, seed }) => {
+    const hidden = (
+      [
+        ['accent', 'background'],
+        ['accent', 'card'],
+        ['accent', 'popover'],
+        ['sidebar-accent', 'sidebar'],
+      ] as const
+    ).flatMap(([fill, surface]) => {
+      const ratio = contrastRatio(accentToken(theme, seed, fill), accentToken(theme, seed, surface))
+      return ratio < MIN_ACCENT_FILL ? [`${fill} on ${surface} ${ratio.toFixed(2)}`] : []
+    })
+    expect(hidden).toEqual([])
   })
 
   // Rose on One Dark Pro's overdue is the closest pair, near two just-noticeable steps.
