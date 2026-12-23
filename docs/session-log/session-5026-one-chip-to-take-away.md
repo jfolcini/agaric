@@ -10,3 +10,5 @@ First half of PR 5 of the design-system sweep (#7602): a chip with a × is a `Fi
 - The properties drawer finds a list's "add" field by skipping the pills; it looked for badges.
 
 Not done here: the priority, date and repeat chips, whose files other branches are editing; Graph's *Clear all* (#7609); and the property chips of a tag's page (#7660).
+
+From the review: a long list value on a 360 px phone pushed its × off the screen, as it did before. The pill is never wider than its row, and the row's value side can shrink.
