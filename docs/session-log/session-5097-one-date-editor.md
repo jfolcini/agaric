@@ -1,0 +1,14 @@
+# Session 5097 — One date editor for rows, blocks and properties
+
+#7603, PR 8, the date line. A task row, a block, a property and a query table's cell each had an editor of their own, and they read different words: the property's had no calendar, the block's no quick picks, and a custom date property in the block's drawer was a plain text box that took only `YYYY-MM-DD`.
+
+`DateEditor` (`src/components/common/`) is the one editor: a field, the quick picks and the calendar. It writes nothing; each surface wraps it with its own write (`DateChipEditor` for a row, `BlockDatePicker` for a block, `DateField` for a property). `useDateInput` and the property row's own `DateEditor` are gone.
+
+Decisions and traps:
+
+- The words are three layers. `parseDate` stays narrow, since a query uses it to tell a date from a text; `typedDay` adds weekdays, for the palette and the link picker; `readDateField` adds `tom`, `eow`, `eom`, `3d`, `3 days` and `15th`, for date fields only. A tag named "tom" must not turn into a day in a picker.
+- The field starts empty and the calendar shows the current date. A field holding the current date had to be cleared before a word could be typed.
+- "Could not parse date" waits for a pause in the typing, or Enter: "tomo" on its way to "tomorrow" is no error. The day that was read shows at once.
+- A property offers no *Clear*: the row's own X removes it, and the backend refuses a property with no value. A query's cell deletes the property, so it does.
+- An Escape pressed while a popover is still closing goes to that popover, not to the drawer under it. A spec waits for the editor to be gone first.
+- The date fields of filters, *New meeting* and the Pages batch bar are still the browser's own.

@@ -62,12 +62,11 @@ export function BlockDatePicker({
     >
       <Content
         aria-label={title}
-        // As wide as the calendar plus the dialog's padding; touch cells are
-        // larger, so a coarse pointer gets the next width up.
+        // Wide enough for the quick picks and *Clear* on one line.
         className={
           parts.isMobile
             ? 'date-picker-popup'
-            : 'date-picker-popup max-w-[calc(100vw-2rem)] sm:max-w-xs coarse:sm:max-w-sm'
+            : 'date-picker-popup max-w-[calc(100vw-2rem)] sm:max-w-sm'
         }
         data-testid="date-picker-popup"
         data-editor-portal=""

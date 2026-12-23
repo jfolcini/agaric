@@ -141,7 +141,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 | **TrashPurgeDialog** + batch variants     | Trash view actions                                                     |
 | **LinkEditPopover**                       | FormattingToolbar External Link / SelectionBubbleMenu Link             |
 | **AddPropertyPopover**                    | "+ Add" inside property surfaces                                       |
-| **DateChipEditor**                        | A task row's date chips (Agenda, Due panel)                            |
+| **DateEditor**                            | A task row's date chips and *Reschedule*, a date property, a query table's date; in a dialog (BlockDatePicker) for a block's dates |
 | **PageHeaderMenu**                        | Kebab in PageHeader                                                    |
 | **FormattingToolbar overflow**            | `MoreHorizontal` when toolbar narrows                                  |
 | **AddFilterMenu**                         | *Add filter* in Search, Pages, Query, Graph, the Agenda and References |

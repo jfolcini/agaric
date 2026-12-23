@@ -10,7 +10,7 @@ Some properties are built in (and drive features like the agenda); the rest are 
 | --- | --- |
 | **Text** | Free text. |
 | **Number** | Plain integer or decimal; numeric sort. |
-| **Date** | A day, stored as `YYYY-MM-DD`. The inline date editor accepts natural language (`today`, `+3d`, `Apr 15`, `next monday`). |
+| **Date** | A day, stored as `YYYY-MM-DD`. Its value is a button that opens the [date editor](journal-and-agenda.md#inline-date-editing): a field for typed words (`fri`, `3d`, `Apr 15`), quick picks and the calendar. |
 | **Date & time** | A moment: a day and a time to the minute, shown and edited in your device's time zone (see *Date and time* below). |
 | **Boolean** | Toggle. |
 | **Select** | Pick one of a fixed list of options, kept on the property's definition. |
@@ -141,7 +141,7 @@ The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Proper
 It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
-- Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
+- Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, the date editor for a date, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).

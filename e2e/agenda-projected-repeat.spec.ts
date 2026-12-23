@@ -200,6 +200,7 @@ async function setDrawerDate(page: Page, key: string, value: string): Promise<vo
   await activeSheet(page).getByTestId(`property-value-input-${key}`).click()
   await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill(value)
   await page.keyboard.press('Enter')
+  await expect(activePopover(page)).toHaveCount(0)
 }
 
 /** The open drawer's value for each of `keys`; a date is the text of its button. */
@@ -411,7 +412,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
       boundedRows,
     }).toEqual({
       ruledAfterReopen: { repeat: 'weekly', 'repeat-count': '1' },
-      boundedAfterReopen: { 'repeat-until': today },
+      boundedAfterReopen: { 'repeat-until': chipDay(0) },
       nextOccurrence: {
         due: chipDay(7),
         repeat: 'weekly',
