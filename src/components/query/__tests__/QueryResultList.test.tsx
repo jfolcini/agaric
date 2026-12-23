@@ -402,6 +402,20 @@ describe('QueryResultList', () => {
     },
   )
 
+  it('a row the focus had left goes without taking it back', async () => {
+    const rows = ['A', 'B'].map((id) => makeBlock({ id, content: `Task ${id}` }))
+    const user = userEvent.setup()
+    const list = (results: BlockRow[]) => (
+      <QueryResultList results={results} pageTitles={new Map()} />
+    )
+    const { rerender } = render(list(rows))
+    await user.tab()
+    await user.click(document.body)
+    expect(document.body).toHaveFocus()
+    rerender(list(rows.slice(1)))
+    expect(document.body).toHaveFocus()
+  })
+
   it('Space opens a row without scrolling the page', () => {
     const onNavigate = vi.fn()
     render(

@@ -349,8 +349,19 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
       const index = row ? listRows(listRef.current).indexOf(row as HTMLElement) : -1
       held.current = row && index >= 0 ? { row, index } : null
     }
+    // A click on blank space leaves the row where it is; a removed one is gone by the microtask.
+    const forget = () =>
+      queueMicrotask(() => {
+        if (document.activeElement === document.body && held.current?.row.isConnected) {
+          held.current = null
+        }
+      })
     document.addEventListener('focusin', remember)
-    return () => document.removeEventListener('focusin', remember)
+    document.addEventListener('focusout', forget)
+    return () => {
+      document.removeEventListener('focusin', remember)
+      document.removeEventListener('focusout', forget)
+    }
   }, [listRef])
   useEffect(() => {
     if (!held.current || held.current.row.isConnected) return
