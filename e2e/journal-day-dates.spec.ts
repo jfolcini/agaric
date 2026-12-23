@@ -111,6 +111,55 @@ test('the calendar button of a task planned for today moves that date, not its l
   await expect(row.locator('.due-date-chip')).toHaveText('Friday')
 })
 
+test('Tab reaches the date of a task due today that is not being edited @journal @editor', async ({
+  page,
+}) => {
+  const id = await openDayWithTask(page)
+  const task = page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+  const chip = task.locator('.due-date-chip')
+  await expect(task).toContainText('Water the ferns')
+  await expect(chip).toHaveCount(0)
+
+  const marker = task.getByTestId('task-marker')
+  await marker.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(marker).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(chip).toBeFocused()
+  await page.keyboard.press('Enter')
+  const picker = page.getByTestId('date-picker-popup')
+  await picker.getByRole('textbox').fill('tomorrow')
+  await page.keyboard.press('Enter')
+  await expect(picker).toBeHidden()
+  await expect(chip).toHaveText('Tomorrow')
+})
+
+test('closing a task row’s date editor leaves no tooltip over the title @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [{ content: 'Post the parcel', todo: 'TODO', due: -2 }])
+  await leaveAndReturn(page)
+  const chip = page
+    .getByTestId('due-panel-item')
+    .filter({ hasText: 'Post the parcel' })
+    .locator('.due-date-chip')
+  await chip.click()
+  await expect(page.getByTestId('due-date-popover')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('due-date-popover')).toBeHidden()
+  await expect(chip).toBeFocused()
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole('tooltip', { name: /^Due / })).toHaveCount(0)
+
+  // The next focus that a keyboard brings opens it again.
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(chip).toBeFocused()
+  await expect(page.getByRole('tooltip', { name: /^Due / })).toBeVisible()
+})
+
 for (const [where, viewport] of [
   ['beside the notes', { width: 1440, height: 900 }],
   ['on a phone', { width: 400, height: 900 }],

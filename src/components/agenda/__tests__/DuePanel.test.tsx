@@ -1465,6 +1465,30 @@ describe('DuePanel', () => {
       for (const row of await findRows(2)) expect(row.querySelector('time')).toBeNull()
     })
 
+    it.each([
+      [TODAY, 0],
+      ['2026-11-27', 1],
+    ])(
+      'on the page of %s a repeat due that day has %i chips for it (#7590)',
+      async (day, chips) => {
+        mockedListProjectedAgenda.mockResolvedValue({
+          items: [
+            {
+              block: makeBlock({ id: 'PROJ1', content: 'Water the ferns', todo_state: 'TODO' }),
+              projected_date: day,
+              source: 'due_date',
+            },
+          ],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        })
+        render(<DuePanel date={day} />)
+        const row = await screen.findByTestId('projected-entry')
+        expect(row.querySelectorAll('time')).toHaveLength(chips)
+      },
+    )
+
     it('a coming day’s page keeps the chip for today: only its own day is said there (#7590)', async () => {
       mockedListBlocks.mockResolvedValue(emptyResponse)
       mockedQueryByProperty.mockResolvedValue({

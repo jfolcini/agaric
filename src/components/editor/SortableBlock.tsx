@@ -354,7 +354,9 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     setRefSearch,
     valueType,
   } = props
-  const restingDay = isFocused ? null : pageRestingDay
+  // Tab reaches a row that is not being edited: it needs the chip to change its date.
+  const [keyboardInside, setKeyboardInside] = useState(false)
+  const restingDay = isFocused || keyboardInside ? null : pageRestingDay
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
   const chevronAtRowEnd = isPhone && depth === 0
@@ -371,6 +373,14 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         isSliding && 'swipe-content-sliding',
       )}
       data-testid="swipe-content"
+      onFocus={(e) => {
+        if (pageRestingDay && e.target.matches(':focus-visible')) setKeyboardInside(true)
+      }}
+      onBlur={(e) => {
+        // The date picker gives the focus back to the chip that opened it.
+        const stays = e.relatedTarget?.closest('[data-editor-portal]')
+        if (!stays && !e.currentTarget.contains(e.relatedTarget)) setKeyboardInside(false)
+      }}
       style={{
         transform: isSliding ? `translateX(${swipeTranslateX}px)` : undefined,
       }}

@@ -25,9 +25,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-// Side-effect import: src/test-setup.ts already initialises i18next, but make
-// the dependency explicit so `useTranslation()` resolves real English strings
-// (aria-labels / aria-keyshortcuts) rather than dropping the attributes.
 
 // DateChipEditor pulls in tauri-backed reschedule hooks; stub it to a sentinel
 // so the date-chip surface tests focus on the Sheet-vs-Popover wrapper.

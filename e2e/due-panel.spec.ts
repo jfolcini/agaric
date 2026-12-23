@@ -12,8 +12,8 @@ import {
 
 /**
  * The Due panel's tabs on today's page and another day's list,
- * and its overdue rows (the "(Xd overdue)" label and the click that opens the
- * task on its page). Both are frontend behaviour over rows the mock serves as
+ * and its overdue rows (the chip that says how late, and the click that opens
+ * the task on its page). Both are frontend behaviour over rows the mock serves as
  * the backend does (`list_blocks` agenda date, `query_by_property` on
  * `todo_state`), so the mock lane can show either one failing.
  *
