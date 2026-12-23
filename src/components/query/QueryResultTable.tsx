@@ -187,7 +187,7 @@ export function QueryResultTable({
                       <button
                         type="button"
                         className={cn(
-                          'touch-hit-area block max-w-[300px] text-left hover:underline',
+                          'touch-hit-area block max-w-[300px] text-left font-note hover:underline',
                           // A title asks for 300 px at most, and takes the whole
                           // of its column: at layout the minimum wins.
                           roomy && 'min-w-full',

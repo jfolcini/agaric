@@ -626,7 +626,7 @@ for (const [size, text] of [
       const entry = projectedEntries(page, tomorrow).filter({ hasText: 'daily standup' })
       await expect(entry).toBeVisible()
       expect(
-        await entry.evaluate((el) => {
+        await entry.getByText('daily standup').evaluate((el) => {
           const style = getComputedStyle(el)
           return `${style.fontSize} / ${style.lineHeight}`
         }),
