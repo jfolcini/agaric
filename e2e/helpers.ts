@@ -153,7 +153,8 @@ export const test = baseTest.extend<
   // A press that goes down on a sheet's button mid-slide comes up beside it, so
   // the button gets no click (#7271), and Playwright's stability check can pass
   // mid-slide on a loaded runner. Every action waits here until an opening sheet
-  // has arrived; one that is closing holds nothing up.
+  // has arrived; one that is closing holds nothing up. A page the test opens
+  // itself does not get this.
   arrivedSheets: [
     async ({ page }, use) => {
       await page.addInitScript((opening) => {
