@@ -10,7 +10,8 @@
  *  (b) the single handler fans the event payload out to every target,
  *  (c) unregister removes a target from the fan-out,
  *  (d) the Tauri-only gate: no `listen()` outside Tauri,
- *  (e) a payload-less event is forwarded as `undefined`.
+ *  (e) a payload-less event is forwarded as `undefined`,
+ *  (f) a `listen()` that rejects is tried again by the next caller.
  */
 
 import { listen } from '@tauri-apps/api/event'
@@ -139,5 +140,25 @@ describe('property-change-dispatch', () => {
 
     expect(a).toHaveBeenCalledTimes(1)
     expect(a).toHaveBeenCalledWith(undefined)
+  })
+
+  // ------------------------------------------------------------------
+  // (f) A rejected listen() is tried again
+  // ------------------------------------------------------------------
+  it('tries again on the next call when listen() rejected, and delivers from then on', async () => {
+    const failure = new Error('ipc not ready')
+    mockedListen.mockRejectedValueOnce(failure)
+    const target = vi.fn()
+    const onError = vi.fn()
+    registerPropertyChangeTarget(target)
+    ensurePropertyChangeDispatch(onError)
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(failure))
+
+    ensurePropertyChangeDispatch(onError)
+    ensurePropertyChangeDispatch(onError)
+    expect(mockedListen).toHaveBeenCalledTimes(2)
+
+    fire(undefined)
+    expect(target).toHaveBeenCalledOnce()
   })
 })

@@ -232,6 +232,7 @@ const REAL_BACKEND_SPECS = [
   'task-checkbox-rows.spec.ts',
   'task-list-kind.spec.ts',
   'task-repeat-cancel.spec.ts',
+  'task-repeat-lines.spec.ts',
   'task-repeat-needs-date.spec.ts',
   'task-repeat-toggle-race.spec.ts',
   'template-keeps-fields-6530.spec.ts',

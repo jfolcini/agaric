@@ -103,24 +103,24 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // rather than the op it re-applies.
   undo_op: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
     lists: [],
   },
   undo_ops: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
     lists: [],
   },
   redo_page_op: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
     lists: [],
   },
   // A LIST of the same shape: one headed row per `UndoResult`, in the order
   // the group reversed them.
   undo_page_group: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
     lists: [],
   },
   // The `property_definitions` writers answer with the row (a delete

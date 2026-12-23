@@ -1,5 +1,6 @@
 //! Writing parsed Markdown blocks into a page for paste, append and duplicate:
 //! [`PasteInput`], [`PasteSplice`], [`copy_page_blocks_in_tx`],
+//! [`copy_lines_to_next_occurrence_in_tx`],
 //! [`append_markdown_in_tx`], the `*_resolving_names` writers,
 //! [`resolve_pasted_names`] and [`create_parsed_blocks`].
 
@@ -46,28 +47,18 @@ pub(crate) async fn copy_page_blocks_in_tx(
     if ids.is_empty() {
         return Ok(Ok(Vec::new()));
     }
-    let parsed = import::parse_document_outline(&source);
-    let anchors = parsed.blocks.iter().map(|b| b.block_anchor.as_deref());
-    if !anchors.eq(ids.iter().map(|id| Some(id.as_str()))) {
+    let Some(blocks) = read_copied(&source, &ids) else {
         return Ok(Err(format!(
             "page '{source_page_id}' holds a value that cannot be copied"
         )));
-    }
-    let ops: usize = parsed
-        .blocks
-        .iter()
-        .map(|b| 1 + b.properties.len() + usize::from(parsed_todo_state(b).is_some()))
-        .sum();
-    if let Err(e) = crate::commands::ensure_batch_within_cap("ops", tx.pending_len() + ops) {
+    };
+    let ops = tx.pending_len() + copy_op_count(&blocks);
+    if let Err(e) = crate::commands::ensure_batch_within_cap("ops", ops) {
         return Ok(Err(e.to_string()));
     }
-    let blocks = expand_or_drop(parsed.blocks, expand);
+    let blocks = expand_or_drop(blocks, expand);
     let dest = BlockId::from_trusted(dest_page_id);
-    let mut lines = PropertyLines::load_for_block(tx, &dest, PropertyWrite::Copy).await?;
-    // A copy writes back each list its blocks held, declared or not.
-    for (block, key, text) in held_lists(&data) {
-        lines.note_list(HeldBy::Block(Some(&block)), key, text);
-    }
+    let lines = copied_property_lines(tx, &dest, &data).await?;
     Box::pin(create_parsed_blocks(
         tx,
         materializer,
@@ -79,6 +70,270 @@ pub(crate) async fn copy_page_blocks_in_tx(
     ))
     .await
     .map(Ok)
+}
+
+/// The blocks `source`, a Document buffer rendered to be copied, reads back as,
+/// or `None` unless they are the blocks `ids` it renders: a value the grammar
+/// cannot carry, such as a carriage return in the text, reads back as extra
+/// text or an extra block, and a copy is never mangled.
+pub(super) fn read_copied(source: &str, ids: &[String]) -> Option<Vec<import::ParsedBlock>> {
+    let blocks = import::parse_document_outline(source).blocks;
+    let anchors = blocks.iter().map(|b| b.block_anchor.as_deref());
+    anchors
+        .eq(ids.iter().map(|id| Some(id.as_str())))
+        .then_some(blocks)
+}
+
+/// How a copy of blocks of `data` reads their property lines under
+/// `block_id`: each list they held is written back, declared or not.
+pub(super) async fn copied_property_lines(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &BlockId,
+    data: &PageExportData,
+) -> Result<PropertyLines, AppError> {
+    let mut lines = PropertyLines::load_for_block(conn, block_id, PropertyWrite::Copy).await?;
+    for (block, key, text) in held_lists(data) {
+        lines.note_list(HeldBy::Block(Some(&block)), key, text);
+    }
+    Ok(lines)
+}
+
+/// At most how many ops [`create_parsed_blocks`] appends for `blocks`: each
+/// block, each property, and the one stamp a task state writes.
+fn copy_op_count(blocks: &[import::ParsedBlock]) -> usize {
+    let ops = |b: &import::ParsedBlock| {
+        1 + b.properties.len() + usize::from(parsed_todo_state(b).is_some())
+    };
+    blocks.iter().map(ops).sum()
+}
+
+/// Copy the lines under the repeating task `task_id` under `next_id`, its next
+/// occurrence, as Duplicate copies a subtree, with every task among them open
+/// again, each due and scheduled date moved as far as the task's own, and the
+/// tags attached to a line. A nested page is not copied.
+///
+/// A line that repeats starts a series of its own: of the occurrences it made
+/// among these lines only the newest is copied, on the first one's date, which
+/// is as far from the task's as it was before the line moved on by itself.
+///
+/// Answers `Ok(Err(why))`, before the first insert, when the lines cannot be
+/// copied exactly or are too many for one undo.
+///
+/// # Errors
+///
+/// Returns [`AppError`] if a query or a write fails.
+pub(crate) async fn copy_lines_to_next_occurrence_in_tx(
+    tx: &mut CommandTx,
+    materializer: &Materializer,
+    device_id: &str,
+    task_id: &str,
+    next_id: &BlockId,
+) -> Result<Result<(), String>, AppError> {
+    let task = sqlx::query!(
+        r#"SELECT t.page_id AS "page_id: BlockId",
+                  CAST(julianday(COALESCE(n.due_date, n.scheduled_date))
+                       - julianday(COALESCE(t.due_date, t.scheduled_date)) AS INTEGER)
+                      AS "days: i64",
+                  EXISTS (SELECT 1 FROM blocks c
+                          WHERE c.parent_id = t.id AND c.deleted_at IS NULL
+                            AND c.block_type != 'page') AS "has_lines!: bool"
+           FROM blocks t JOIN blocks n ON n.id = ?2
+           WHERE t.id = ?1"#,
+        task_id,
+        next_id,
+    )
+    .fetch_one(&mut ***tx)
+    .await?;
+    let Some(page_id) = task.page_id.filter(|_| task.has_lines) else {
+        return Ok(Ok(()));
+    };
+    let data = load_page_export_data(tx, page_id.as_str(), PageRead::Duplicate).await?;
+    let (source, ids) = render_lines_under(&data, task_id);
+    let Some(mut blocks) = read_copied(&source, &ids) else {
+        return Ok(Err("a line holds a value that cannot be copied".to_owned()));
+    };
+    keep_newest_occurrences(&mut blocks, &repeating_series(tx, &ids).await?);
+    reopen_and_move(&mut blocks, task.days.unwrap_or_default());
+    let lines = copied_property_lines(tx, &page_id, &data).await?;
+    if let Err(why) = check_copied_properties(tx, &page_id, &lines, &blocks).await? {
+        return Ok(Err(why));
+    }
+    let tagged = live_tag_counts(tx, &blocks).await?;
+    let ops = tx.pending_len() + copy_op_count(&blocks) + tagged.values().sum::<usize>();
+    if let Err(e) = crate::commands::ensure_batch_within_cap("ops", ops) {
+        return Ok(Err(e.to_string()));
+    }
+    let next = Some(next_id.as_str().to_owned());
+    let created = Box::pin(create_parsed_blocks(
+        tx,
+        materializer,
+        device_id,
+        next,
+        None,
+        &blocks,
+        &lines,
+    ))
+    .await?;
+    let loro = materializer.loro_state();
+    let mut ops = Vec::new();
+    for (line, copy) in blocks.iter().zip(&created) {
+        let from = line.block_anchor.as_deref().unwrap_or_default();
+        if tagged.contains_key(from) {
+            agaric_engine::recurrence::copy_tags(tx, loro, device_id, &copy.id, from, &mut ops)
+                .await?;
+        }
+    }
+    for op in ops {
+        tx.enqueue_background(op);
+    }
+    Ok(Ok(()))
+}
+
+/// The series each repeating block of `ids` belongs to ([`next_occurrences`]
+/// names it alike): the ids of each series' blocks among them, oldest first.
+///
+/// [`next_occurrences`]: agaric_engine::recurrence::next_occurrences
+async fn repeating_series(
+    conn: &mut sqlx::SqliteConnection,
+    ids: &[String],
+) -> Result<Vec<Vec<String>>, AppError> {
+    let ids_json = serde_json::to_string(ids)?;
+    let rows = sqlx::query!(
+        r#"SELECT line.block_id AS "id!: String",
+                  COALESCE(origin.value_text, line.block_id) AS "series!: String"
+           FROM block_properties line
+           LEFT JOIN block_properties origin
+             ON origin.block_id = line.block_id AND origin.key = 'repeat-origin'
+           WHERE line.key = 'repeat' AND line.block_id IN (SELECT value FROM json_each(?))
+           ORDER BY line.block_id"#,
+        ids_json,
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut series: HashMap<String, Vec<String>> = HashMap::new();
+    for row in rows {
+        series.entry(row.series).or_default().push(row.id);
+    }
+    Ok(series.into_values().collect())
+}
+
+/// Drop from `blocks` every occurrence of a series but its newest, each with
+/// the lines under it unless the newest is one of them, and put the newest on
+/// the dates of the oldest.
+fn keep_newest_occurrences(blocks: &mut Vec<import::ParsedBlock>, series: &[Vec<String>]) {
+    let find = |blocks: &[import::ParsedBlock], id: &str| {
+        let is_it = |b: &import::ParsedBlock| b.block_anchor.as_deref() == Some(id);
+        blocks.iter().position(is_it)
+    };
+    for occurrences in series {
+        let first = occurrences.first().and_then(|id| find(blocks, id));
+        let newest = occurrences.last().and_then(|id| find(blocks, id));
+        let (Some(first), Some(newest)) = (first, newest) else {
+            continue;
+        };
+        let dates = blocks[first].properties.clone();
+        for (key, value) in &mut blocks[newest].properties {
+            if is_task_date(key)
+                && let Some((_, date)) = dates.iter().find(|(held, _)| held == key)
+            {
+                value.clone_from(date);
+            }
+        }
+    }
+    for (newest, older) in series.iter().filter_map(|ids| ids.split_last()) {
+        for id in older {
+            let Some(at) = find(blocks, id) else { continue };
+            let depth = blocks[at].depth;
+            let under = blocks[at + 1..].iter().take_while(|b| b.depth > depth);
+            let end = at + 1 + under.count();
+            if find(&blocks[at..end], newest).is_none() {
+                blocks.drain(at..end);
+            }
+        }
+    }
+}
+
+fn is_task_date(key: &str) -> bool {
+    matches!(key, "due_date" | "scheduled_date")
+}
+
+/// Open every task of `blocks` again and move each due and scheduled date by
+/// `days`.
+fn reopen_and_move(blocks: &mut [import::ParsedBlock], days: i64) {
+    for block in blocks {
+        block.properties.retain(|(key, _)| key != "completed_at");
+        for (key, value) in &mut block.properties {
+            if key == "todo_state" {
+                "TODO".clone_into(value);
+            } else if is_task_date(key)
+                && let Ok(date) = value.parse::<chrono::NaiveDate>()
+            {
+                *value = (date + chrono::TimeDelta::days(days)).to_string();
+            }
+        }
+    }
+}
+
+/// Why the copy of a property of `blocks`, on the page `page_id`, would be
+/// refused, if one would: a value its key's definition no longer admits, a
+/// reference to a block that has moved to another space, or a date moved past
+/// the last one.
+async fn check_copied_properties(
+    conn: &mut sqlx::SqliteConnection,
+    page_id: &BlockId,
+    lines: &PropertyLines,
+    blocks: &[import::ParsedBlock],
+) -> Result<Result<(), String>, AppError> {
+    for block in blocks {
+        let held_by = HeldBy::Block(block.block_anchor.as_deref());
+        for (key, value) in &block.properties {
+            let value = match lines.read(held_by, key, value) {
+                Ok(value) => value,
+                Err(why) => return Ok(Err(format!("`{key}` {why}"))),
+            };
+            let declaration = lines.declaration(key);
+            match agaric_engine::block_ops::check_property_write(
+                conn,
+                page_id.as_str(),
+                key,
+                value,
+                declaration.as_ref(),
+            )
+            .await
+            {
+                Ok(()) => {}
+                Err(AppError::Validation { message, .. }) => return Ok(Err(message)),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    Ok(Ok(()))
+}
+
+/// How many live tags each tagged block of `blocks` holds, by the id it was
+/// copied from.
+async fn live_tag_counts(
+    conn: &mut sqlx::SqliteConnection,
+    blocks: &[import::ParsedBlock],
+) -> Result<HashMap<String, usize>, AppError> {
+    let ids: Vec<&str> = blocks
+        .iter()
+        .filter_map(|b| b.block_anchor.as_deref())
+        .collect();
+    let ids_json = serde_json::to_string(&ids)?;
+    let rows = sqlx::query_scalar!(
+        r#"SELECT bt.block_id AS "id!: String" FROM block_tags bt
+           JOIN blocks t ON t.id = bt.tag_id AND t.deleted_at IS NULL
+           WHERE bt.block_id IN (SELECT value FROM json_each(?))"#,
+        ids_json,
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut counts = HashMap::new();
+    for id in rows {
+        *counts.entry(id).or_default() += 1;
+    }
+    Ok(counts)
 }
 
 /// `blocks` with each content rewritten by `expand`, and each block it answers

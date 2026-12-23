@@ -147,15 +147,17 @@
       "code": null,
       "error": null,
       "name": "undo_the_respelling",
-      "returns": ["undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_the_rename",
       "returns": [
-        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false",
-        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"
+        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3"
       ]
     }
   ],

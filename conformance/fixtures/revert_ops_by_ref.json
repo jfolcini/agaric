@@ -63,7 +63,9 @@
       "code": null,
       "error": null,
       "name": "revert_an_older_op_by_ref",
-      "returns": ["revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"]
+      "returns": [
+        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B2"
+      ]
     }
   ],
   "expected_queries": [

@@ -10,6 +10,7 @@
 
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -222,6 +223,54 @@ describe('MermaidDiagram', () => {
     expect(diagram).toBeInTheDocument()
     expect(diagram).toHaveAttribute('role', 'img')
     expect(diagram.innerHTML).toBe(fakeSvg)
+  })
+
+  // `npm run dev` runs every effect twice, and mermaid drops the element that
+  // holds an id before it renders that id again.
+  it('keeps its SVG under StrictMode', async () => {
+    const finish: Array<() => void> = []
+    mockedRender.mockImplementation(
+      (id) =>
+        new Promise((resolve) => {
+          finish.push(() => {
+            document.getElementById(id)?.remove()
+            const svg = `<svg id="${id}"><text>X</text></svg>`
+            resolve({ svg, diagramType: 'flowchart', bindFunctions: vi.fn() })
+          })
+        }),
+    )
+    render(
+      <StrictMode>
+        <MermaidDiagram code="graph TD; A-->B;" />
+      </StrictMode>,
+    )
+    expect(finish).toHaveLength(2)
+
+    await act(async () => finish[0]?.())
+    await act(async () => finish[1]?.())
+
+    expect(screen.getByTestId('mermaid-diagram').querySelector('svg')).not.toBeNull()
+  })
+
+  it('ignores the late failure of a render its new code replaced', async () => {
+    let fail: (reason: Error) => void = () => {}
+    mockedRender.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
+    )
+    mockedRender.mockResolvedValueOnce({
+      svg: '<svg><text>new</text></svg>',
+      diagramType: 'flowchart',
+      bindFunctions: vi.fn(),
+    })
+    const { rerender } = render(<MermaidDiagram code="graph TD; A--" />)
+    rerender(<MermaidDiagram code="graph TD; A-->B;" />)
+    await screen.findByTestId('mermaid-diagram')
+
+    await act(async () => fail(new Error('Parse error')))
+
+    expect(screen.getByTestId('mermaid-diagram')).toHaveTextContent('new')
   })
 
   it('shows error state when mermaid.render fails', async () => {

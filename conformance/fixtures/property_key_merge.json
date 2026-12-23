@@ -132,7 +132,7 @@
       "error": null,
       "name": "undo_the_merge",
       "returns": [
-        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false"
+        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false#block_id=01TESTSPACE000000000000001"
       ]
     },
     {

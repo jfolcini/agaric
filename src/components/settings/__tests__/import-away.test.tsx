@@ -497,7 +497,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     expect(navigated).toHaveBeenLastCalledWith('NEW', 'ID_Todo.md')
   })
 
-  it('shows its progress and a working Cancel on coming back, and asks nothing once cancelled', async () => {
+  it('shows its progress and a working Cancel on coming back, asks nothing once cancelled, and imports again', async () => {
     const user = userEvent.setup()
     await adoptAndLeave(user)
     render(
@@ -522,6 +522,10 @@ describe('leaving Settings › Data while a folder opens', () => {
     expect(screen.getByRole('button', { name: t('data.mirrorAdoptButton') })).toBeEnabled()
     expect(screen.queryByTestId('mirror-adopt-dialog')).toBeNull()
     expect(mockImportMarkdown).toHaveBeenCalledOnce()
+
+    // The cancel was that import's, not the next one's.
+    await user.click(screen.getByRole('button', { name: t('data.mirrorAdoptButton') }))
+    await importsStarted(2)
   })
 
   it('shows no progress before the first note is under way, nor for another import', async () => {

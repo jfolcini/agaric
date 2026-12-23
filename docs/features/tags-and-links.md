@@ -19,7 +19,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Tag chip**: a tag is one chip wherever it shows (a block's text, the page header, the Tags list), tinted in the tag's colour where it has one.
   Click it to open the tag's page.
 - **Managing tags**: the Tags view creates a tag (*Add tag*), and each row recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
-- **Notes on a tag**: a tag's page opens on **Notes**; **Add notes** starts them.
+- **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
+- **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.
   A page already titled that way becomes the tag's notes when the tag exists.
 - **`Tag/` titles belong to tags**: creating a page titled `Tag/…` (in any case), or renaming a page to such a title, is refused with a hint to create the tag instead, and so is renaming a tag's notes out of `Tag/`.
@@ -29,7 +30,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   `[[Tag/a/b]]` makes `a/b`, nested under `a`.
   A name with spaces is dashed (`[[Tag/deep work]]` makes `deep-work`), and you are told.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
-- **Properties for tagged blocks**: a tag's page names the properties its blocks should have, like Logseq's classes.
+- **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
+  The section is closed at first and then stays as you leave it, on every tag's page of this device.
   Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
@@ -41,9 +43,10 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
   One toast Undo takes every block back.
   The value must fit the key's type, the Trash, template pages and saved views are left alone, and a change to more blocks than one Undo can take back is refused.
-- **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline.
+- **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline; a panel with nothing in it is left out.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, and each expands to show its children.
+  A tag on nothing shows one line instead, which says how to use it.
   **Search everything under #tag** opens Search on `under:#tag`, which also finds blocks that inherit the tag or carry a tag nested under it.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.

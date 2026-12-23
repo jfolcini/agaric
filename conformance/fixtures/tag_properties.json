@@ -212,9 +212,9 @@
       "error": null,
       "name": "undo_the_set",
       "returns": [
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B4",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
       ]
     },
     {
@@ -542,8 +542,8 @@
       },
       "command": "list_suggested_properties",
       "comment": "S7 is tagged `book`, whose keys S2 is offered, but it is in the Trash. `expect_empty` because the emptiness is the behaviour: a mock that skips the Trash check offers `book`'s keys.",
-      "name": "trashed_block_is_offered_nothing",
-      "expect_empty": true
+      "expect_empty": true,
+      "name": "trashed_block_is_offered_nothing"
     }
   ],
   "seed": {
