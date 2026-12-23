@@ -297,14 +297,15 @@ export function SearchPanel(): React.ReactElement {
   const replaceMode = useSearchReplaceMode(debouncedAst, toggles)
   const replaceInputRef = useRef<HTMLInputElement>(null)
   const hasText = ast.freeText !== ''
-  const toggleReplace = (): void => {
+  const toggleReplace = (): void => replaceMode.toggle(() => searchInputRef.current?.focus())
+  const handleReplaceShortcut = (): void => {
     const replaceInput = replaceInputRef.current
     // Opened before there was a text to find: the cursor has yet to go to the replacement.
     if (replaceInput && hasText && document.activeElement === searchInputRef.current) {
       replaceInput.focus()
       return
     }
-    replaceMode.toggle(() => searchInputRef.current?.focus())
+    toggleReplace()
   }
   const {
     results,
@@ -649,7 +650,7 @@ export function SearchPanel(): React.ReactElement {
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- not a control: the panel catches the replace shortcut from whatever inside it has focus
     <div
       className="search-panel mx-auto w-full max-w-list space-y-4"
-      onKeyDown={(e) => onReplaceShortcut(e, toggleReplace)}
+      onKeyDown={(e) => onReplaceShortcut(e, handleReplaceShortcut)}
     >
       {/* Input form lifted into `SearchHeader`. */}
       {/* append toggle row + history dropdown + regex error slot. */}

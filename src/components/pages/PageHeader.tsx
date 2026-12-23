@@ -51,6 +51,7 @@ import type { EditMode } from '@/lib/preferences'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
+import { openPageFolder } from '@/stores/open-page-folder'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { renameFailureKey, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
@@ -114,10 +115,6 @@ export function PageHeader({
   const { requestDelete, confirmDialogProps: deleteConfirmDialogProps } = usePageDeleteAction()
 
   // --- Breadcrumb navigation for namespaced pages ---
-  const navigateToNamespace = useCallback(() => {
-    useNavigationStore.getState().setView('pages')
-  }, [])
-
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
     if (!title.includes('/')) return []
     const segments = title.split('/')
@@ -127,10 +124,10 @@ export function PageHeader({
         id: `${i}-${segment}`,
         label: segment,
       }
-      if (!isLast) crumb.onSelect = () => navigateToNamespace()
+      if (!isLast) crumb.onSelect = () => void openPageFolder(segments.slice(0, i + 1).join('/'))
       return crumb
     })
-  }, [title, navigateToNamespace])
+  }, [title])
 
   // --- Title editing ---
   const titleRef = useRef<HTMLDivElement>(null)
@@ -629,6 +626,15 @@ export function PageHeader({
         {/* Capped and centred like `.page-editor`, so the title and its
             actions line up with the column below the outlet. */}
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
+          {breadcrumbItems.length > 0 && (
+            <Breadcrumb
+              items={breadcrumbItems}
+              ariaLabel={t('pageHeader.breadcrumbLabel')}
+              // Its own padding would start the path right of the title.
+              className="-ml-2"
+            />
+          )}
+
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.
               On a phone the title alone: `PageBar` has the star and the
@@ -663,18 +669,6 @@ export function PageHeader({
               </div>
             )}
           </div>
-
-          {/* Breadcrumb for namespaced page titles. Consumes the
-              shared `Breadcrumb` primitive — chevron separators, no
-              `touch-target` per-crumb (the primitive handles 44 px hit-area
-              on touch via `coarse:py-2`). */}
-          {breadcrumbItems.length > 0 && (
-            <Breadcrumb
-              items={breadcrumbItems}
-              ariaLabel={t('pageHeader.breadcrumbLabel')}
-              className="mt-1"
-            />
-          )}
 
           {/* Aliases */}
           <PageAliasSection

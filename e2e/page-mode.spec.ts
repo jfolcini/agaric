@@ -298,8 +298,10 @@ test.describe('page mode (#5691) @editor @pages', () => {
       .poll(async () => (await backend(page, seeded.pageId)).map((b) => b.id))
       .toContain(seeded.ids[31])
 
-    // The editor's own history goes with it; only the page's undo stack is left.
-    await modeSwitch(page, 'Blocks').click()
+    // The editor's own history goes with it; only the page's undo stack is left. By the shortcut:
+    // the button is at the top of the page, and the switch keeps what is on screen in place.
+    await page.locator(EDITOR).getByText('block 31', { exact: true }).scrollIntoViewIfNeeded()
+    await page.keyboard.press('Control+Shift+M')
     await expect(page.getByText('block 31', { exact: true })).toBeVisible()
     // Block mode puts its editor on the block the cursor was in, a moment after it shows.
     await expect(

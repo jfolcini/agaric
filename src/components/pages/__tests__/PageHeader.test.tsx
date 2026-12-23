@@ -48,6 +48,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, blockTags, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
+import { selectPageFiltersForSpace, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -1813,14 +1814,27 @@ describe('PageHeader breadcrumb', () => {
     expect(screen.queryByRole('navigation', { name: /page breadcrumb/i })).not.toBeInTheDocument()
   })
 
-  it('breadcrumb ancestor navigates to pages view', async () => {
+  it('stands above the title', () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="work/tasks" />)
+
+    const nav = screen.getByRole('navigation', { name: /page breadcrumb/i })
+    const title = screen.getByRole('textbox', { name: t('pageHeader.pageTitle') })
+    expect(nav.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('opens the folder a crumb stands for, by its whole path', async () => {
     const user = userEvent.setup()
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="work/project-alpha" />)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="work/project-alpha/tasks" />)
 
-    const workBtn = screen.getByRole('button', { name: 'work' })
-    await user.click(workBtn)
+    await user.click(screen.getByRole('button', { name: 'project-alpha' }))
 
-    expect(useNavigationStore.getState().currentView).toBe('pages')
+    await waitFor(() => expect(useNavigationStore.getState().currentView).toBe('pages'))
+    expect(
+      selectPageFiltersForSpace(
+        usePageBrowserFiltersStore.getState(),
+        useSpaceStore.getState().currentSpaceId,
+      ),
+    ).toContainEqual(expect.objectContaining({ pattern: 'work/project-alpha/*' }))
   })
 
   it('a11y: no violations with breadcrumb', async () => {

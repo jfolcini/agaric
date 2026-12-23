@@ -16,7 +16,7 @@
  *  - Empty state
  *  - Clickable tag names (onTagClick callback)
  *  - Error feedback via toast on failed operations
- *  - The row's ⋯ and its color picker
+ *  - The row's ⋮ and its color picker
  *  - a11y compliance
  */
 
@@ -89,7 +89,7 @@ function stubTags(tags: TagCacheRow[], handlers: Readonly<TypedInvokeHandlers> =
   stubInvoke({ list_all_tags_in_space: () => tags, ...handlers })
 }
 
-/** Opens the row's ⋯ and picks an entry of it. */
+/** Opens the row's ⋮ and picks an entry of it. */
 async function pickRowAction(
   user: ReturnType<typeof userEvent.setup>,
   row: HTMLElement,
@@ -459,7 +459,7 @@ describe('TagList', () => {
     })
   })
 
-  it('walks its ⋯ with the arrow keys, wrapping, and Escape gives the focus back', async () => {
+  it('walks its ⋮ with the arrow keys, wrapping, and Escape gives the focus back', async () => {
     const user = userEvent.setup()
     stubTags([makeTag('T1', 'garden')])
     render(<TagList />)
@@ -473,6 +473,11 @@ describe('TagList', () => {
     expect(remove).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(colour).toHaveFocus()
+    // A click beside the rows leaves the focus on the menu itself.
+    act(() => screen.getByRole('menu').focus())
+    await user.keyboard('{ArrowUp}')
+    expect(remove).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
     expect(
       await axe(screen.getByRole('dialog', { name: 'Actions for garden' })),
     ).toHaveNoViolations()
@@ -521,7 +526,7 @@ describe('TagList', () => {
       const cancelBtn = await screen.findByRole('button', { name: /Cancel/i })
       await user.click(cancelBtn)
 
-      // Tag should still be there, dialog should be gone, and the focus is on the row's ⋯
+      // Tag should still be there, dialog should be gone, and the focus is on the row's ⋮
       expect(screen.getByText('keep-me')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Actions for keep-me' })).toHaveFocus()
       expect(screen.queryByText(/^Delete the tag “.+”\?$/)).not.toBeInTheDocument()
@@ -1149,7 +1154,7 @@ describe('TagList', () => {
 
       const first = await screen.findByTestId('tag-item-tag-000')
       act(() => first.focus())
-      // Each row holds two tab stops: the tag and its ⋯.
+      // Each row holds two tab stops: the tag and its ⋮.
       await user.tab()
       await user.tab()
       expect(screen.getByTestId('tag-item-tag-001')).toHaveFocus()

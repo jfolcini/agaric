@@ -26,7 +26,8 @@ function moveFocus(e: React.KeyboardEvent<HTMLElement>): void {
   e.preventDefault()
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   const at = rows.findIndex((row) => row === document.activeElement)
-  rows.at((at + (e.key === 'ArrowDown' ? 1 : -1)) % rows.length)?.focus()
+  // `at` is -1 while the menu itself has the focus.
+  rows.at(e.key === 'ArrowDown' ? (at + 1) % rows.length : Math.max(at, 0) - 1)?.focus()
 }
 
 export function TagRowMenu({
