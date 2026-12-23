@@ -136,6 +136,14 @@ const VIEW_SHOTS = {
         await search.press('Enter')
       },
     ],
+    [
+      'search-tasks',
+      async ({ page }) => {
+        const search = page.getByRole('combobox', { name: 'Search blocks' })
+        await search.fill('release')
+        await search.press('Enter')
+      },
+    ],
   ],
   tags: [
     ['tags', view('Tags')],
@@ -166,6 +174,16 @@ const VIEW_SHOTS = {
         await page.getByRole('radio', { name: 'Board' }).click()
         // Folded, or a phone shows no more than the builder.
         await page.getByRole('button', { name: 'Edit query', exact: true }).click()
+      },
+    ],
+    [
+      'query-tasks',
+      async ({ page }) => {
+        const builder = page.getByRole('button', { name: 'Edit query', exact: true })
+        await builder.click()
+        await chooseSelectOption(page, 'Group by', 'None')
+        await page.getByPlaceholder('Search block text').fill('release')
+        await builder.click()
       },
     ],
   ],
@@ -262,7 +280,7 @@ async function settings({ page, layout, shot }: Scene): Promise<void> {
       if (tab === 'help' && layout === 'desktop') {
         // The mock has no updater, which About reports as a failed check.
         await answerUpdateCheck(page, null)
-        await page.getByRole('button', { name: 'Check for updates now' }).click()
+        await page.getByRole('button', { name: /^(Try again|Check for updates now)$/ }).click()
         // Its toast would sit on the next tab's shot too.
         await page.locator('[data-sonner-toast] [data-close-button]').click()
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)

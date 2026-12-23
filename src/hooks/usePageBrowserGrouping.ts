@@ -6,7 +6,7 @@
  * shape.
  *
  * The pages arrive in the server's sort order and every section keeps
- * it: a namespace root sits where its first page arrived.
+ * it: a folder sits where its first page arrived.
  *
  * Extracted from `PageBrowser.tsx`.
  */
@@ -17,30 +17,17 @@ import type { BlockRow } from '@/lib/bindings'
 import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
 
 /**
- * Unified `Starred` + `Pages` row model.
+ * Unified `Starred` + `Pages` row model: one ordered list of rows, each one
+ * virtual row of the list. Three kinds:
  *
- * The virtualizer renders a single ordered list of rows produced by the
- * grouping memo. Three row kinds:
+ *  - `header`: section header (`starred` or `pages`).
+ *  - `page`:   a page. Under `Pages` it stands at its `depth` among the
+ *              folders, with the last part of its title as its `name`; one that
+ *              has pages under it carries the `folder` it opens.
+ *  - `folder`: the first parts of its pages' titles, where no page has that title.
  *
- *  - `header`: section header (`starred` or `pages`). 36 px.
- *  - `page`:   a flat page row (used inside `Starred`, and inside
- *              `Pages` for top-level non-namespaced pages). 44 px.
- *  - `tree-page`: a namespace-root row inside `Pages` that delegates
- *              recursive subtree rendering to `PageTreeItem`. The
- *              `depth` is always 0 at the top level — the discriminated
- *              `kind` exists so subtree rendering happens via
- *              `PageTreeItem`, not the flat row template. 44 px (the
- *              row itself; descendants render inside the same DOM
- *              wrapper). Variant chosen over an optional `treeNode`
- *              payload on `'page'` so the row template stays small and
- *              `filteredPages[idx]` semantics differ cleanly between
- *              the two (a `tree-page` may not map to a single
- *              `BlockRow`).
- *
- * A starred page that also has `/` in its title appears twice: once as
- * a `page` row inside `Starred` (full `work/foo` title) and once nested
- * inside its `tree-page` root inside `Pages`. Both copies subscribe to
- * the same `useStarredPages` hook state and update together on toggle.
+ * A starred page that also has `/` in its title appears twice: once in
+ * `Starred` (full `work/foo` title) and once in its folder inside `Pages`.
  */
 export type PageBrowserRow =
   | { kind: 'header'; section: 'starred' | 'pages'; count: number }
@@ -48,6 +35,11 @@ export type PageBrowserRow =
       kind: 'page'
       page: BlockRow
       pageIndex: number
+      depth: number
+      /** The last part of the title, on a page in a folder. */
+      name?: string
+      /** On a page with pages under it. */
+      folder?: PageBrowserFolder
       /**
        * This page's title is shared with another page at the
        * same tree level, so the row gets a creation-date cue (page ids
@@ -57,33 +49,40 @@ export type PageBrowserRow =
        */
       duplicateTitle?: boolean
     }
-  | { kind: 'tree-page'; node: PageTreeNode; pageIndex: number; depth: number }
+  | { kind: 'folder'; name: string; folder: PageBrowserFolder; pageIndex: number; depth: number }
+
+export interface PageBrowserFolder {
+  /** The titles of the pages in it start with this and a slash. */
+  path: string
+  expanded: boolean
+}
 
 /**
  * The row's virtualizer key: what it shows, not where, so a re-sort (a
  * bookmark toggle moves a page between sections) moves each row's DOM, focus
- * and state with its page.
+ * and state with its page. A page in a folder can have a second row in
+ * `Starred`, so its row in the folder has a key of its own.
  */
 export function pageBrowserRowKey(row: PageBrowserRow): string {
   if (row.kind === 'header') return `header:${row.section}`
-  if (row.kind === 'tree-page') return `tree:${row.node.nodeKey ?? row.node.fullPath}`
-  return row.page.id
+  if (row.kind === 'folder') return `folder:${row.folder.path}`
+  return row.depth > 0 ? `nested:${row.page.id}` : row.page.id
 }
 
-/**
- * Top-level unit of the `Pages` section: either a flat top-level page (no
- * `/` in its title) or a namespace root (`PageTreeNode` with `name` = the
- * first segment).
- */
-type PagesTopLevelUnit =
-  | { type: 'page'; page: BlockRow; duplicateTitle: boolean }
-  | { type: 'tree'; node: PageTreeNode }
+/** Which folders show their pages. */
+export interface FolderState {
+  /** The paths of the folders the user folded. */
+  folded: ReadonlySet<string>
+  /** Shows every folder's pages, folded or not: a filter must not hide its matches. */
+  expandAll: boolean
+}
 
 /**
  * Return value of the row-grouping computation. Pulled to a named
  * type so the two branch helpers below share a stable shape.
  */
 export interface GroupedRowsResult {
+  /** The page of each row the cursor stops on; `null` for a folder that is no page. */
   filteredPages: Array<BlockRow | null>
   groupedRows: PageBrowserRow[]
   pageIndexToRowIndex: number[]
@@ -91,10 +90,9 @@ export interface GroupedRowsResult {
   hasPages: boolean
   /**
    * The count of DISTINCT matched pages. `filteredPages` is the
-   * grouped-row array, not a flat page list: a namespace subtree
-   * collapses to a single `tree-page` row (under-count) and a
-   * starred+namespaced page appears once under `Starred` and again
-   * nested under `Pages` (double-count). Drive the "X of Y matching"
+   * grouped-row array, not a flat page list: a folded folder hides its
+   * pages (under-count) and a starred+namespaced page appears once under
+   * `Starred` and again nested under `Pages` (double-count). Drive the "X of Y matching"
    * count chip and the SR result count from THIS number, never
    * `filteredPages.length`.
    */
@@ -115,6 +113,7 @@ export function buildSinglePageBranch(filteredPages: BlockRow[]): GroupedRowsRes
     kind: 'page',
     page,
     pageIndex,
+    depth: 0,
   }))
   const idMap = filteredPages.map((_, i) => i)
   return {
@@ -137,6 +136,7 @@ export function buildSinglePageBranch(filteredPages: BlockRow[]): GroupedRowsRes
 export function buildMultiPageBranch(
   filteredPages: BlockRow[],
   starredSet: ReadonlySet<string>,
+  { folded, expandAll }: FolderState,
 ): GroupedRowsResult {
   // `Starred` section: flat list. Renders the FULL title (e.g. `work/foo`)
   // so a starred-and-namespaced page is recognizable at a glance.
@@ -162,69 +162,60 @@ export function buildMultiPageBranch(
     if (!starred || isNamespaced) pagesSourcePages.push(p)
   }
 
-  // `Pages` section: build a single tree from every input page so
-  // hybrid nodes (a page named `work` with children under
-  // `work/...`) merge into one root rather than rendering twice.
-  // Each root then becomes a top-level unit:
-  //   - root.pageId set AND no children → render as a flat `page`
-  //     row (single-segment top-level page).
-  //   - otherwise → render as a `tree-page` row (pure namespace OR
-  //     hybrid). `PageTreeItem` handles the hybrid case internally.
-  // Root and subtree child order track input order.
-  const allRoots = buildPageTree(pagesSourcePages)
-  const topLevelUnits: PagesTopLevelUnit[] = allRoots.map((node) => {
-    if (node.pageId && node.children.length === 0) {
-      const page = byId.get(node.pageId)
-      // A duplicate-title root still renders as a flat row (it
-      // keeps the star / multi-select / metadata affordances a
-      // `tree-page` row does not have); the flag drives the
-      // creation-date cue that tells the two identical titles apart.
-      if (page) return { type: 'page', page, duplicateTitle: node.duplicateTitle === true }
-    }
-    return { type: 'tree', node }
-  })
-
   const rows: PageBrowserRow[] = []
   const idMap: number[] = []
   const pageRows: Array<BlockRow | null> = []
-  let pageIndex = 0
+  /** Adds a row the cursor stops on, and says at which index. */
+  const nextPageIndex = (page: BlockRow | null): number => {
+    idMap.push(rows.length)
+    return pageRows.push(page) - 1
+  }
+
   if (starredFiltered.length > 0) {
     rows.push({ kind: 'header', section: 'starred', count: starredFiltered.length })
     for (const page of starredFiltered) {
-      idMap.push(rows.length)
-      rows.push({ kind: 'page', page, pageIndex })
-      pageRows.push(page)
-      pageIndex += 1
+      rows.push({ kind: 'page', page, pageIndex: nextPageIndex(page), depth: 0 })
     }
   }
-  if (topLevelUnits.length > 0) {
-    rows.push({ kind: 'header', section: 'pages', count: topLevelUnits.length })
-    for (const unit of topLevelUnits) {
-      idMap.push(rows.length)
-      if (unit.type === 'page') {
+
+  // `Pages` section: a single tree from every input page, so a page named
+  // `work` and the pages under `work/...` share one row. Siblings keep the
+  // order their first page arrived in.
+  const roots = buildPageTree(pagesSourcePages)
+  const pushNodes = (nodes: PageTreeNode[], depth: number): void => {
+    for (const node of nodes) {
+      const page = node.pageId === undefined ? undefined : byId.get(node.pageId)
+      const folder =
+        node.children.length > 0
+          ? { path: node.fullPath, expanded: expandAll || !folded.has(node.fullPath) }
+          : undefined
+      if (page) {
         rows.push({
           kind: 'page',
-          page: unit.page,
-          pageIndex,
-          ...(unit.duplicateTitle ? { duplicateTitle: true } : {}),
+          page,
+          pageIndex: nextPageIndex(page),
+          depth,
+          ...(depth > 0 && { name: node.name }),
+          ...(folder && { folder }),
+          ...(node.duplicateTitle && { duplicateTitle: true }),
         })
-        pageRows.push(unit.page)
-      } else {
-        rows.push({ kind: 'tree-page', node: unit.node, pageIndex, depth: 0 })
-        // A namespace root has no single backing page (or is a
-        // hybrid — `node.pageId` may be set). For keyboard Enter on
-        // the row we record the hybrid page if present, else null.
-        pageRows.push(unit.node.pageId ? (byId.get(unit.node.pageId) ?? null) : null)
+      } else if (folder) {
+        const pageIndex = nextPageIndex(null)
+        rows.push({ kind: 'folder', name: node.name, folder, pageIndex, depth })
       }
-      pageIndex += 1
+      if (folder?.expanded) pushNodes(node.children, depth + 1)
     }
+  }
+  if (roots.length > 0) {
+    rows.push({ kind: 'header', section: 'pages', count: pagesSourcePages.length })
+    pushNodes(roots, 0)
   }
   return {
     filteredPages: pageRows,
     groupedRows: rows,
     pageIndexToRowIndex: idMap,
     hasStarred: starredFiltered.length > 0,
-    hasPages: topLevelUnits.length > 0,
+    hasPages: roots.length > 0,
     // `filteredPages` is the distinct matched-page set the
     // grouping consumed: one entry per page, before namespace collapse
     // and before the starred+namespaced duplication. That is the
@@ -241,6 +232,7 @@ export interface UsePageBrowserGroupingArgs {
   filteredPages: BlockRow[]
   starredIds: ReadonlySet<string>
   isSinglePageVault: boolean
+  folders: FolderState
 }
 
 /**
@@ -252,6 +244,7 @@ export function usePageBrowserGrouping({
   filteredPages,
   starredIds,
   isSinglePageVault,
+  folders,
 }: UsePageBrowserGroupingArgs): GroupedRowsResult {
   return useMemo(
     () =>
@@ -260,7 +253,7 @@ export function usePageBrowserGrouping({
       // hook instance), so pages move between sections immediately.
       isSinglePageVault
         ? buildSinglePageBranch(filteredPages)
-        : buildMultiPageBranch(filteredPages, starredIds),
-    [isSinglePageVault, filteredPages, starredIds],
+        : buildMultiPageBranch(filteredPages, starredIds, folders),
+    [isSinglePageVault, filteredPages, starredIds, folders],
   )
 }

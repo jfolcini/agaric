@@ -372,7 +372,7 @@ describe('HistoryPanel', () => {
     })
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to load history')
+      expect(toast.error).toHaveBeenCalledWith(t('history.loadFailed'))
     })
   })
 

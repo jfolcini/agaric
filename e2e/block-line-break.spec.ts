@@ -395,3 +395,19 @@ test.describe('The toolbar New line button (iPhone 13 viewport) @editor @mobile'
     await expect(committed.locator('br')).toHaveCount(1)
   })
 })
+
+test('code without a language keeps its text once other code has its colours @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const invoke = invokeIn(page)
+  await invoke('edit_block', { blockId: BLOCK_GS_1, toText: '```\nhello world\n```' })
+  await invoke('edit_block', { blockId: SEED_IDS.BLOCK_GS_3, toText: '```js\nconst x = 1\n```' })
+  await openPage(page, 'Getting Started')
+
+  // Both are coloured in turn, the first block first.
+  await expect(page.locator('.block-static .hljs-keyword')).toHaveText('const')
+  await expect(
+    page.locator(`[data-testid="block-static"][data-block-id="${BLOCK_GS_1}"] code`),
+  ).toHaveText('hello world')
+})

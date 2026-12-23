@@ -195,11 +195,8 @@ export const history: Record<string, string> = {
   'redo.op.renameAttachment': 'Umbenennen des Anhangs wiederholt',
   'redo.op.addPageAlias': 'Alias-Änderung wiederholt',
   'redo.op.removePageAlias': 'Alias-Änderung wiederholt',
-  'history.errorServer':
-    'Das lokale Backend hat beim Abrufen des Verlaufs einen Fehler gemeldet. Versuche es erneut oder starte die App neu, falls das Problem bestehen bleibt.',
-  'history.errorUnknown':
-    'Beim Laden des Verlaufs ist etwas Unerwartetes schiefgelaufen. Versuche es erneut und prüfe die Protokolle, falls das Problem bestehen bleibt.',
-  'history.loadFailed': 'Der Verlauf konnte nicht geladen werden',
+  'history.loadFailed':
+    'Der Verlauf konnte nicht geladen werden. Versuche es erneut oder starte Agaric neu.',
   'history.revertFailed': 'Die Operationen konnten nicht zurückgesetzt werden',
   'history.restoreUndoFailed': 'Die Wiederherstellung konnte nicht rückgängig gemacht werden',
   'history.restoreUndone': 'Wiederherstellung rückgängig gemacht',

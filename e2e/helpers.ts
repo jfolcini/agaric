@@ -988,9 +988,8 @@ interface AxeRunOptions {
  * whole document when it is omitted. A `scope` that matches nothing throws: a run
  * over no element would report no violations.
  *
- * It first waits for the view pane to finish fading in: the pane stays at opacity 0
- * until the view's fade-in timer fires, axe skips every node under it, and
- * `toBeVisible` ignores opacity.
+ * It first waits for the view pane to finish fading in: axe reads the colours as the
+ * fade blends them, and `toBeVisible` ignores opacity.
  */
 export async function runAxe(
   page: Page,
@@ -2356,7 +2355,7 @@ export async function switchToSpace(page: Page, name: string): Promise<void> {
   await expect(switcher).toHaveAttribute('aria-expanded', 'false')
 }
 
-/** Pair one device as the mock completes a pairing: it appears a few reads after the confirm. */
+/** Pair one device as the mock completes a pairing: it appears a moment after the confirm. */
 export async function pairOnePeer(page: Page): Promise<void> {
   const peerCount = () => ipc<unknown[]>(page, 'list_peer_refs', undefined).then((r) => r.length)
   await ipc(page, 'confirm_pairing', {

@@ -1,28 +1,36 @@
 /**
- * Advanced query saved views: a saved query is listed after leaving
- * the view and coming back, Load restores its tree and results, rename and
- * delete stick, and another space does not list it. A view is a page carrying
+ * Advanced query saved views: a saved query is in the *Saved views* menu after
+ * leaving the view and coming back, applying it restores its tree and results,
+ * rename, delete and its Undo stick, and another space does not list it. A view is a page carrying
  * the `saved_view` property, left out of the Pages list and the `[[`
- * picker, and a deleted one waits in the Trash. Each is one surface's state
- * over IPC calls the mock models, so the mock lane shows it failing.
+ * picker, and a deleted one waits in the Trash. *Copy as query block* pastes a
+ * view into a page as a block that lists the same blocks, live.
  *
  * Seed ids pointer: `SEED_IDS` in `src/lib/tauri-mock/seed.ts`; the opt-in
  * second space "Work" is `seedWorkSpace` there.
  */
 import type { Locator, Page } from '@playwright/test'
 
-import { openQueryForm } from './domain'
+import { openQueryForm, openSavedViews, saveQueryView } from './domain'
 import {
   activeSuggestionList,
+  chooseSelectOption,
+  createPageFromPagesView,
   expect,
   focusBlock,
   navigateToView,
   openPage,
+  pasteText,
   pickFilterRow,
+  readClipboard,
+  saveBlock,
+  seedSearchBlocks,
+  settleBackend,
   switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
+import { PAGE_EDITOR, openInPageMode, openPageByTitle, seedPage } from './page-mode'
 
 const VIEW = 'Work blocks'
 const RENAMED = 'Work items'
@@ -35,8 +43,23 @@ function resultRows(page: Page): Locator {
   return page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
 }
 
-function savedViews(page: Page): Locator {
-  return page.getByRole('region', { name: 'Saved views', exact: true })
+const savedViews = (page: Page): Locator => page.getByTestId('saved-views-trigger')
+
+/** Press `row` in the own menu of the view named `name`. */
+async function pickViewAction(page: Page, name: string, row: string): Promise<void> {
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
+  await menu.getByRole('button', { name: row, exact: true }).click()
+  await expect(menu).toBeHidden()
+}
+
+/** The menu lists `names`, or says that there are none. */
+async function expectSavedViews(page: Page, names: string[]): Promise<void> {
+  const menu = await openSavedViews(page)
+  await expect(menu.getByRole('listitem')).toHaveText(names)
+  await expect(menu.getByText('No saved views yet')).toHaveCount(names.length === 0 ? 1 : 0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
 }
 
 function tagLeaf(page: Page): Locator {
@@ -65,17 +88,16 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await expect(tagLeaf(page)).toBeVisible()
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
 
-  await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
-  const saveDialog = page.getByRole('dialog')
-  await saveDialog.getByRole('textbox').fill(VIEW)
-  await saveDialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await saveQueryView(page, VIEW)
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
-  // Clear the builder so only Load can bring the leaf back.
+  // Clear the builder so only the view can bring the leaf back.
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   await expect(tagLeaf(page)).toHaveCount(0)
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
 
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(VIEW)])
+  await expectSavedViews(page, [VIEW])
   await expect(tagLeaf(page)).toHaveCount(0)
 
   // The view's page is in no page list: not in the Pages view, not offered by `[[`.
@@ -91,42 +113,199 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   ])
   await page.keyboard.press('Escape')
   await navigateToView(page, 'Advanced query')
-  await savedViews(page)
-    .getByRole('button', { name: `Load "${VIEW}"` })
-    .click()
-  // Loading folds the form under the query's summary.
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: `Apply view ${VIEW}`, exact: true }).click()
+  // Applying it folds the form under the query's summary.
   await expect(page.getByTestId('advanced-query-summary')).toHaveText('tag: work')
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
   await openQueryForm(page)
   await expect(tagLeaf(page)).toBeVisible()
 
-  await savedViews(page)
-    .getByRole('button', { name: `Rename "${VIEW}"` })
-    .click()
-  const renameDialog = page.getByRole('dialog')
+  await pickViewAction(page, VIEW, 'Rename')
+  const renameDialog = page.getByRole('dialog', { name: 'Rename', exact: true })
+  await expect(renameDialog.getByRole('textbox')).toBeFocused()
   await renameDialog.getByRole('textbox').fill(RENAMED)
   await renameDialog.getByRole('button', { name: 'Save', exact: true }).click()
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(RENAMED)])
+  await expectSavedViews(page, [RENAMED])
 
   await switchToSpace(page, 'Work')
   await navigateToView(page, 'Advanced query')
-  await expect(savedViews(page).getByText('No saved views yet')).toBeVisible()
+  await expectSavedViews(page, [])
   await switchToSpace(page, 'Personal')
   await navigateToView(page, 'Advanced query')
   await openQueryForm(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(RENAMED)])
+  await expectSavedViews(page, [RENAMED])
 
-  await savedViews(page)
-    .getByRole('button', { name: `Delete "${RENAMED}"` })
-    .click()
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Move to Trash', exact: true })
-    .click()
+  await pickViewAction(page, RENAMED, 'Delete')
+  const deleted = page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: `Deleted view "${RENAMED}"` })
+  await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByText('No saved views yet')).toBeVisible()
+  await expectSavedViews(page, [RENAMED])
+
+  await pickViewAction(page, RENAMED, 'Delete')
+  await reopenAdvancedQuery(page)
+  await expectSavedViews(page, [])
 
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)
+})
+
+test.describe('Copy as query block @search @editor @pages', () => {
+  const COPY = 'Copy as query block'
+  const PLAIN = 'Copied. Paste it into an empty line.'
+  const COPIES = 'View copies'
+
+  test.beforeEach(async ({ page }) => {
+    await seedSearchBlocks(page, [
+      { content: 'quokka tea', todo: 'TODO' },
+      { content: 'quokka lunch', todo: 'DOING' },
+      { content: 'quokka trip', todo: 'DONE' },
+      { content: 'numbat lunch', todo: 'TODO' },
+    ])
+    await navigateToView(page, 'Advanced query')
+  })
+
+  const root = (page: Page) => page.getByRole('group', { name: 'Filter', exact: true })
+  const search = (page: Page) =>
+    page.getByRole('searchbox', { name: 'Full-text search' }).fill('quokka')
+
+  async function addStates(page: Page, ...states: string[]): Promise<Locator> {
+    const pop = await pickFilterRow(page, 'State', root(page))
+    for (const name of states) await pop.getByRole('checkbox', { name, exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
+    return root(page).getByTestId('filter-group-leaf').last()
+  }
+
+  /** Save the query on screen as a view, copy it from its menu and return the line. */
+  async function copyView(page: Page, toast: string): Promise<string> {
+    await saveQueryView(page, VIEW)
+    await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+    await pickViewAction(page, VIEW, COPY)
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: toast })).toBeVisible()
+    return readClipboard(page)
+  }
+
+  /** The quokka and numbat tasks `rows` lists, in order. */
+  const tasksIn = async (rows: Locator): Promise<string[]> =>
+    (await rows.allTextContents()).flatMap(
+      (text) => /(?:quokka|numbat) [a-z]+?(?=Projects|$)/.exec(text) ?? [],
+    )
+
+  const pasted = (page: Page) => page.getByTestId('query-result-item')
+
+  /** Finish `task` on its page; the pasted block then lists `left`, and so does the query. */
+  async function finishAndCompare(page: Page, task: string, left: string[], queryRows: Locator) {
+    await openPageByTitle(page, 'Projects')
+    const block = page.getByTestId('sortable-block').filter({ hasText: task })
+    await block.getByTestId('task-marker').click()
+    await expect(block.getByTestId('task-checkbox-done')).toBeVisible()
+    await settleBackend(page)
+    await openPageByTitle(page, COPIES)
+    await expect.poll(() => tasksIn(pasted(page))).toEqual(left)
+    await navigateToView(page, 'Advanced query')
+    await expect.poll(() => tasksIn(queryRows)).toEqual(left)
+  }
+
+  test('a view with search words is pasted in block mode as readable text, best match first', async ({
+    page,
+  }) => {
+    await search(page)
+    await addStates(page, 'TODO', 'DOING')
+    // The older task, so not newest first.
+    const both = ['quokka tea', 'quokka lunch']
+    await expect.poll(() => tasksIn(resultRows(page))).toEqual(both)
+    const line = await copyView(page, PLAIN)
+    expect(line).toBe('{{query quokka state:TODO state:DOING}}')
+
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(page, COPIES)
+    await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+    // The line is whole, so the `{{` picker has nothing to offer.
+    await expect(activeSuggestionList(page)).toHaveCount(0)
+    await saveBlock(page)
+    await expect.poll(() => tasksIn(pasted(page))).toEqual(both)
+
+    await finishAndCompare(page, 'quokka tea', ['quokka lunch'], resultRows(page))
+  })
+
+  test('search words that hold Markdown find the same block after a paste, in block and page mode', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [
+      { content: 'numbat code in \\_\\_init\\_\\_ here', todo: 'TODO' },
+    ])
+    await page.getByRole('searchbox', { name: 'Full-text search' }).fill('__init__')
+    // A pasted query block holds the words too, and is no task.
+    await addStates(page, 'TODO')
+    await expect(resultRows(page)).toHaveText([/numbat code/])
+    const line = await copyView(page, PLAIN)
+
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(page, COPIES)
+    await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+    await saveBlock(page)
+    await expect(pasted(page)).toHaveText([/numbat code/])
+
+    await seedPage(page, 'Page copies', [
+      [0, ''],
+      [0, 'after'],
+    ])
+    await openInPageMode(page, 'Page copies', 2)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).first().click()
+    await pasteText(page.locator(PAGE_EDITOR), line)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).last().click()
+    await expect(pasted(page)).toHaveText([/numbat code/])
+  })
+
+  test('a view with a NOT is pasted in page mode in the coded form, newest first', async ({
+    page,
+  }) => {
+    const leaf = await addStates(page, 'DONE', 'No state (unset)')
+    await leaf.getByRole('button', { name: 'NOT', exact: true }).click()
+    const open = ['numbat lunch', 'quokka lunch', 'quokka tea']
+    await expect.poll(() => tasksIn(resultRows(page))).toEqual(open)
+    const line = await copyView(page, PLAIN)
+    expect(line).toMatch(/^\{\{query v2:[\w-]+\}\}$/)
+
+    await seedPage(page, COPIES, [
+      [0, ''],
+      [0, 'after'],
+    ])
+    await openInPageMode(page, COPIES, 2)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).first().click()
+    await pasteText(page.locator(PAGE_EDITOR), line)
+    await expect(activeSuggestionList(page)).toHaveCount(0)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).last().click()
+    await expect.poll(() => tasksIn(pasted(page))).toEqual(open)
+
+    await openPageByTitle(page, 'Projects')
+    await openPageByTitle(page, COPIES)
+    await expect.poll(() => tasksIn(pasted(page))).toEqual(open)
+  })
+
+  // `@real-only`: the mock computes no groups.
+  test(
+    'a view with groups is pasted as a plain list, and the toast says so',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      await search(page)
+      await addStates(page, 'TODO', 'DOING')
+      await chooseSelectOption(page, 'Group by', 'State')
+      const grouped = page.getByTestId('advanced-query-groups').getByRole('listitem')
+      // DOING before TODO; the plain list has the best match first.
+      await expect.poll(() => tasksIn(grouped)).toEqual(['quokka lunch', 'quokka tea'])
+      const line = await copyView(page, 'Copied as a plain list, without its groups')
+
+      await navigateToView(page, 'Pages')
+      await createPageFromPagesView(page, COPIES)
+      await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+      await saveBlock(page)
+      await expect.poll(() => tasksIn(pasted(page))).toEqual(['quokka tea', 'quokka lunch'])
+
+      await finishAndCompare(page, 'quokka lunch', ['quokka tea'], grouped)
+    },
+  )
 })

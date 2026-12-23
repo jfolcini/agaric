@@ -13,9 +13,13 @@
 /* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
 @custom-variant tasks-beside (&:where([data-tasks-beside] *));
 
-/* A task row takes two lines: on a narrow window, beside the day's notes, and in the week's columns. */
+/* A task row takes two lines: on a narrow window, in a list the side pane leaves little room
+ * (`@container/task-list`), beside the day's notes, and in the week's columns. */
 @custom-variant two-line {
   @media (width < 40rem) {
+    @slot;
+  }
+  @container task-list (width < 30rem) {
     @slot;
   }
   &:where([data-tasks-beside] *, [data-week-columns] *) {
@@ -878,7 +882,7 @@
   --task-custom: oklch(0.72 0.11 60);
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
-  --block-ref-foreground: oklch(0.73 0.17 300);
+  --block-ref-foreground: oklch(0.77 0.17 300);
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */
@@ -3390,6 +3394,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   --tw-duration: var(--duration-moderate);
   transition-duration: var(--duration-moderate);
 }
+/* A placeholder shows once its content has taken a while, so a view that has it
+ * at hand flashes none. `animate-pulse` keeps the wait. */
+@utility appear-late {
+  --animate-pulse:
+    appear-late 1ms var(--duration-normal) backwards, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: appear-late 1ms var(--duration-normal) backwards;
+}
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+}
 @utility ease-smooth {
   transition-timing-function: var(--ease-out);
 }
@@ -3409,6 +3425,36 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ── A task ticked by hand ─────────────────────────────────────
+ * The box fills while its check is drawn. The check's path runs right to left,
+ * so its dash comes in from past its end, as `icon-draw`'s others do. */
+.task-ticked .task-checkbox-done {
+  animation: task-fill var(--duration-fast) var(--ease-out);
+  path {
+    stroke-dasharray: 23 25;
+    stroke-dashoffset: -24;
+    animation: icon-draw var(--duration-normal) var(--ease-out) forwards;
+  }
+}
+
+@keyframes task-fill {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* ── A new view ────────────────────────────────────────────────
+ * Not from 0: it is on screen in its first frame. */
+.view-enter {
+  animation: view-appear var(--duration-fast) var(--ease-out);
+}
+
+@keyframes view-appear {
+  from {
+    opacity: 0.3;
   }
 }
 

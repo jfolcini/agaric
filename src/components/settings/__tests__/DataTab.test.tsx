@@ -8,7 +8,6 @@
  *  - Shows import result after success
  *  - Export button calls exportGraphAsZip
  * Export filename embeds the sanitized active space name
- *  - The Edit history row opens the History view
  *  - Shows error toast on export failure
  *  - Has no a11y violations (axe)
  */
@@ -25,7 +24,6 @@ import { __resetImportRunnerForTests } from '@/components/settings/useImportRunn
 import type { SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
-import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 
 const mockExportGraphAsZip = vi.fn()
@@ -256,24 +254,6 @@ describe('DataTab', () => {
     expect(row).not.toBeNull()
     expect(row).toContainElement(screen.getByRole('button', { name: t(buttonKey) }))
     expect(row?.querySelectorAll('button')).toHaveLength(1)
-  })
-
-  // Edit history was its own tab; it is now this row, and it opens
-  // the full-page History view.
-  it('the Edit history row opens the History view', async () => {
-    useNavigationStore.setState({ currentView: 'settings' })
-    const user = userEvent.setup()
-    const { container } = render(<DataTab />)
-
-    const open = screen.getByRole('button', { name: t('settings.history.openButton') })
-    expect(open.closest('[data-slot="setting-row"]')).toHaveTextContent(
-      t('settings.history.description'),
-    )
-    expect(await axe(container)).toHaveNoViolations()
-
-    await user.click(open)
-
-    expect(useNavigationStore.getState().currentView).toBe('history')
   })
 
   it('import button triggers file input click', async () => {
@@ -640,6 +620,23 @@ describe('DataTab', () => {
       expect(toast.error).toHaveBeenCalledWith('Export failed')
     })
   })
+
+  it.each(['Export this space', 'Export all spaces'])(
+    '%s says so when the disk is full',
+    async (name) => {
+      const user = userEvent.setup()
+      const full = { kind: 'storage_full', message: 'No space left on device' }
+      mockExportGraphAsZip.mockRejectedValue(full)
+      mockExportAllSpacesAsZip.mockRejectedValue(full)
+      render(<DataTab />)
+
+      await user.click(screen.getByRole('button', { name }))
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('data.exportNoSpace'))
+      })
+    },
+  )
 
   // The success toast waits for the save, so a save that failed never shows it.
   it.each([

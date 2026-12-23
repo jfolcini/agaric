@@ -26,12 +26,16 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { PageBrowserCreateRow } from '@/components/PageBrowser/PageBrowserCreateRow'
 import { PageBrowserHeader } from '@/components/PageBrowser/PageBrowserHeader'
-import { PageBrowserRowRenderer } from '@/components/PageBrowser/PageBrowserRowRenderer'
+import {
+  pageBrowserRowId,
+  PageBrowserRowRenderer,
+} from '@/components/PageBrowser/PageBrowserRowRenderer'
 import { PageFilters } from '@/components/PageBrowser/PageFilters'
 import {
   useFilterAnnouncementSettle,
   usePageBrowserFilters,
 } from '@/components/PageBrowser/usePageBrowserFilters'
+import { usePageRowMenu } from '@/components/PageBrowser/usePageRowMenu'
 import { PageBrowserBatchToolbar } from '@/components/pages/PageBrowserBatchToolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -41,11 +45,13 @@ import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
 import { usePageBrowserAutoLoad } from '@/hooks/usePageBrowserAutoLoad'
 import { usePageBrowserData } from '@/hooks/usePageBrowserData'
+import { usePageBrowserFolders } from '@/hooks/usePageBrowserFolders'
 import { pageBrowserRowKey, usePageBrowserGrouping } from '@/hooks/usePageBrowserGrouping'
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
+import { useDeleteSavedView } from '@/hooks/useSavedViews'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
@@ -62,6 +68,8 @@ import {
 import { cn } from '@/lib/utils'
 import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
+
+const createUnder = (path: string): void => openNewPageDialog(`${path}/`)
 
 const HEADER_ROW_HEIGHT = 36
 const PAGE_ROW_HEIGHT = 44
@@ -196,7 +204,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     loadMore,
     reload,
     displayTotalCount,
-    deletingId,
     setDeleteTarget,
     deleteConfirmDialogProps,
   } = usePageBrowserData({
@@ -222,8 +229,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     views: savedViews,
     activeView: activeSavedView,
     saveView,
-    deleteView,
-    restoreView,
   } = useSavedPagesViews(currentViewTuple)
 
   const handleApplySavedView = useCallback(
@@ -258,33 +263,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [saveView, currentViewTuple, t],
   )
 
-  // The delete button sits one row-item away from the apply target,
-  // so the toast offers an Undo besides the Trash.
-  const handleDeleteSavedView = useCallback(
-    (view: SavedPagesView) => {
-      const undo = (deletedAt: number) => {
-        restoreView(view.id, deletedAt)
-          .then(() => notify.success(t('pageBrowser.savedViews.restored', { name: view.name })))
-          .catch((err: unknown) => {
-            reportIpcError('PageBrowser', 'pageBrowser.savedViews.restoreFailed', err, t, {
-              id: view.id,
-            })
-          })
-      }
-      deleteView(view.id)
-        .then((deletedAt) => {
-          notify.success(t('pageBrowser.savedViews.deleted', { name: view.name }), {
-            action: { label: t('action.undo'), onClick: () => undo(deletedAt) },
-          })
-        })
-        .catch((err: unknown) => {
-          reportIpcError('PageBrowser', 'pageBrowser.savedViews.deleteFailed', err, t, {
-            id: view.id,
-          })
-        })
-    },
-    [deleteView, restoreView, t],
-  )
+  const handleDeleteSavedView = useDeleteSavedView()
 
   const [loadMoreAnnouncement, setLoadMoreAnnouncement] = useState('')
   // Stable id base for section header `aria-labelledby` wiring. Two
@@ -333,6 +312,25 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   )
   const isSinglePageVault = pages.length <= 1 && !hasAnyNamespacedPage
 
+  // P0-B — a chip-only narrowing (empty text box, ≥1 active filter) that
+  // returns zero rows must render the "no matches" state, not the
+  // "No pages yet / Create your first page" empty-space state. Derive
+  // `isFiltering` from the compound `filters` as well as the text input.
+  // The count chip needs to tell the two narrowing axes
+  // apart (free-text narrows the loaded set; chips narrow server-side), so
+  // expose both booleans separately rather than the combined `isFiltering`.
+  const hasTextQuery = filterText.trim().length > 0
+  const hasChipFilters = filters.length > 0
+  // The default journal chip alone does not count: an empty space
+  // still gets the create-first state, and namespace folders still collapse.
+  const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
+
+  const { folders, toggleFolder, folderCounts } = usePageBrowserFolders({
+    spaceId: currentSpaceId,
+    hasFolders: hasAnyNamespacedPage,
+    expandAll: isFiltering,
+  })
+
   // The grouping pipeline reads only the `id` / `content` fields the
   // query's `PageWithMetadataRow` shares with `BlockRow`. The metadata
   // extras (`lastModifiedAt`, `inboundLinkCount`, etc.) are preserved on the
@@ -352,22 +350,38 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     filteredPages: textFilteredPagesAsBlockRows,
     starredIds,
     isSinglePageVault,
+    folders,
   })
 
   // #81 / batch multi-select over the visible (flat) page set.
   // Keyed by page id and driven by the same `useListMultiSelect` primitive
   // TrashView / HistoryView use. Selection is additive: it does NOT touch
-  // the single-row trash button / `usePageDelete` flow above. `filteredPages`
-  // is the flat page list (post sort/group/filter), so select-all and
-  // shift-range operate over exactly what the user can see.
+  // the single-row trash button / `usePageDelete` flow above. The items
+  // are the rows shown (post sort/group/filter), so select-all and
+  // shift-range operate over exactly what the user can see. A range goes by
+  // row: a bookmarked page in a folder has one under each heading.
   const {
     selected: multiSelected,
     handleRowClick: handleMultiSelectRowClick,
+    toggleSelection,
     selectAll: selectAllPages,
     clearSelection: clearMultiSelection,
   } = useListMultiSelect({
-    items: filteredPages.filter((p): p is BlockRow => p != null),
-    getItemId: (p: BlockRow) => p.id,
+    items: groupedRows.filter((row) => row.kind === 'page'),
+    getItemId: (row) => row.page.id,
+    getRowKey: pageBrowserRowId,
+  })
+
+  const toggleMultiSelect = useCallback(
+    (id: string, rowId: string, e?: React.MouseEvent) =>
+      e ? handleMultiSelectRowClick(id, e, rowId) : toggleSelection(id, rowId),
+    [handleMultiSelectRowClick, toggleSelection],
+  )
+
+  const { menuItems, dialogs: rowMenuDialogs } = usePageRowMenu({
+    onToggleStar: toggleStar,
+    onCreateUnder: createUnder,
+    onDeleteRequest: setDeleteTarget,
   })
 
   const virtualItemCount = groupedRows.length
@@ -380,8 +394,9 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     pageUpDown: true,
     listRef,
     onSelect: (idx) => {
-      const page = filteredPages[idx]
-      if (page) onPageSelect?.(page.id, page.content ?? undefined)
+      const row = groupedRows[pageIndexToRowIndex[idx] ?? -1]
+      if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
+      else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
     },
   })
 
@@ -403,9 +418,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     (index: number) => {
       const row = groupedRows[index]
       if (row?.kind === 'header') return HEADER_ROW_HEIGHT
-      // `tree-page` rows share the leaf height (the virtualizer's
-      // `measureElement` ref handler corrects to the actual height when
-      // descendants expand the wrapper).
       return PAGE_ROW_HEIGHT
     },
     [groupedRows],
@@ -440,9 +452,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const virtualizer = useVirtualizer({
     count: virtualItemCount,
     getScrollElement: () => listRef.current,
-    // Header rows (~36px) sentinel-interspersed between page rows
-    // (~44px) and tree-page rows (~44px for the root; descendants
-    // render inside the same DOM wrapper).
     estimateSize,
     getItemKey,
     rangeExtractor,
@@ -469,11 +478,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     wireFiltersKey,
   })
 
-  // Auto-load near the bottom (index + pixel triggers).
+  // Auto-load near the bottom.
   const virtualItems = virtualizer.getVirtualItems()
   const lastVisibleIndex = virtualItems.at(-1)?.index
   usePageBrowserAutoLoad({
-    listRef,
     hasMore,
     isError,
     loading,
@@ -514,12 +522,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   }, [focusedIndex, virtualizer])
 
   // Wire `aria-activedescendant` so screen readers can track
-  // arrow-key focus moves. The id pattern mirrors the row renderer:
-  // flat rows expose `page-row-${page.id}`; namespace-tree wrappers
-  // expose `page-row-${node.nodeKey ?? node.fullPath}`, since the path
-  // alone is shared by duplicate-title siblings (see
-  // `PageBrowserRowRenderer`, which must build the identical string; the
-  // `nodeKey` arm is a guard — no `tree-page` row carries one today).
+  // arrow-key focus moves.
   //
   // (a11y) — `aria-activedescendant` MUST reference an
   // element that is actually in the DOM. The list is virtualized, so a
@@ -544,24 +547,9 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     // its element isn't rendered, so the id would dangle.
     if (!renderedRowIndices.has(rowIdx)) return undefined
     const row = groupedRows[rowIdx]
-    if (!row) return undefined
-    if (row.kind === 'page') return `page-row-${row.page.id}`
-    if (row.kind === 'tree-page') return `page-row-${row.node.nodeKey ?? row.node.fullPath}`
-    return undefined
+    return row && pageBrowserRowId(row)
   }, [focusedIndex, pageIndexToRowIndex, groupedRows, renderedRowIndices])
 
-  // P0-B — a chip-only narrowing (empty text box, ≥1 active filter) that
-  // returns zero rows must render the "no matches" state, not the
-  // "No pages yet / Create your first page" empty-space state. Derive
-  // `isFiltering` from the compound `filters` as well as the text input.
-  // The count chip needs to tell the two narrowing axes
-  // apart (free-text narrows the loaded set; chips narrow server-side), so
-  // expose both booleans separately rather than the combined `isFiltering`.
-  const hasTextQuery = filterText.trim().length > 0
-  const hasChipFilters = filters.length > 0
-  // The default journal chip alone does not count: an empty space
-  // still gets the create-first state, and namespace folders still collapse.
-  const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
   // The list viewport shows the "No matching pages" status (instead of
   // the virtualized rows) once every page is loaded and the active filter
   // matches none. Drives both the body branch and the grid-role suppression.
@@ -671,8 +659,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         viewportClassName="max-h-[calc(100dvh-200px)]"
         viewportProps={{
           // ARIA grid pattern for the page list. The
-          // viewport mixes flat-page rows, section headers, and
-          // namespace-tree rows under one container; `role="grid"`
+          // viewport mixes page rows, section headers and
+          // folder rows under one container; `role="grid"`
           // permits this heterogeneous mix where `role="listbox"`
           // would have required every child to be `role="option"`.
           //
@@ -725,14 +713,15 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
                     filterText={filterText}
                     isFiltering={isFiltering}
                     aliasMatchId={aliasMatchId}
-                    deletingId={deletingId}
+                    folderCounts={folderCounts}
+                    onToggleFolder={toggleFolder}
                     isStarred={isStarred}
                     toggleStar={toggleStar}
                     onPageSelect={onPageSelect}
-                    onCreateUnder={(path) => openNewPageDialog(`${path}/`)}
-                    onDeleteRequest={setDeleteTarget}
+                    onCreateUnder={createUnder}
+                    menuItems={menuItems}
                     selectedIds={multiSelected}
-                    onToggleMultiSelect={handleMultiSelectRowClick}
+                    onToggleMultiSelect={toggleMultiSelect}
                     viewport={viewport}
                   />
                 )
@@ -785,6 +774,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
       </output>
 
       <ConfirmDialog {...deleteConfirmDialogProps} />
+      {rowMenuDialogs}
     </div>
   )
 }

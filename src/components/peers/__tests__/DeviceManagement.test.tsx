@@ -20,6 +20,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -486,6 +487,53 @@ describe('DeviceManagement', () => {
       expect(screen.getByText('sync failed')).toBeInTheDocument()
     })
   })
+
+  // `start_sync` answers so itself, or, when the other device's session starts
+  // first, the dial it queued does, on the press's channel.
+  it.each(['the answer', 'the channel'])(
+    '"Sync now" says that the device is already syncing, by %s',
+    async (by) => {
+      const user = userEvent.setup()
+      mockInvokeByCommand({
+        get_device_id: () => mockDeviceId,
+        list_peer_refs: () => [{ ...peerAbc, device_name: 'Pixel 8' }, peerDef],
+        start_sync: () => ({
+          state: by === 'the answer' ? 'in_progress' : 'queued',
+          local_device_id: mockDeviceId,
+          remote_device_id: peerAbc.peer_id,
+          ops_received: 0,
+          ops_sent: 0,
+        }),
+      })
+      render(<DeviceManagement />)
+      await screen.findByText('Pixel 8')
+      await user.click(screen.getAllByRole('button', { name: /Sync now/i })[0] as HTMLElement)
+
+      if (by === 'the channel') {
+        await waitFor(() =>
+          expect(mockedInvoke).toHaveBeenCalledWith('start_sync', expect.anything()),
+        )
+        expect(toast.info).not.toHaveBeenCalled()
+        const args = mockedInvoke.mock.calls.find(([cmd]) => cmd === 'start_sync')?.[1] as {
+          progress: { onmessage?: (update: SyncProgressUpdate) => void }
+        }
+        const update = {
+          kind: 'sync',
+          remote_device_id: peerAbc.peer_id,
+          ops_received: 0,
+          ops_sent: 0,
+        } as const
+        args.progress.onmessage?.({ ...update, state: 'streaming_ops' })
+        expect(toast.info).not.toHaveBeenCalled()
+        args.progress.onmessage?.({ ...update, state: 'in_progress' })
+      }
+      await waitFor(() =>
+        expect(toast.info).toHaveBeenCalledExactlyOnceWith('Already syncing with Pixel 8', {
+          id: `sync-peer-busy:${peerAbc.peer_id}`,
+        }),
+      )
+    },
+  )
 
   it('error message has aria-live for screen readers', async () => {
     mockInvokeByCommand({

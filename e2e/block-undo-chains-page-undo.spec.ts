@@ -73,20 +73,24 @@ interface HeldAnswerWindow {
   __answerHeld?: () => void
 }
 
-/** `command` writes at once, and answers only on `answerHeld`. */
-async function holdAnswer(page: Page, command: string): Promise<void> {
-  await page.evaluate((held) => {
-    const w = window as unknown as HeldAnswerWindow
-    const { invoke } = w.__TAURI_INTERNALS__
-    const answered = new Promise<void>((resolve) => {
-      w.__answerHeld = resolve
-    })
-    w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
-      const answer = await invoke(cmd, args, opts)
-      if (cmd === held) await answered
-      return answer
-    }
-  }, command)
+/** `command` writes at once, and answers only on `answerHeld`; with `toText`, where its text starts so. */
+async function holdAnswer(page: Page, command: string, toText = ''): Promise<void> {
+  await page.evaluate(
+    ([held, start]) => {
+      const w = window as unknown as HeldAnswerWindow
+      const { invoke } = w.__TAURI_INTERNALS__
+      const answered = new Promise<void>((resolve) => {
+        w.__answerHeld = resolve
+      })
+      w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+        const answer = await invoke(cmd, args, opts)
+        const text = (args as { toText?: string } | undefined)?.toText ?? ''
+        if (cmd === held && text.startsWith(start)) await answered
+        return answer
+      }
+    },
+    [command, toText] as const,
+  )
 }
 
 const answerHeld = (page: Page) =>
@@ -200,7 +204,8 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await focusBlockById(page, GS_3)
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
-    await holdAnswer(page, 'edit_block')
+    // The typing is an edit of its own, saved first.
+    await holdAnswer(page, 'edit_block', '## ')
     await runSlashCommand(page, 'h2', 'Heading 2 — Medium heading')
     await expect.poll(() => stored(page, GS_3)).toMatch(/^## .* typed\s*$/)
     const heading = await stored(page, GS_3)

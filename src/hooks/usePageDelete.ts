@@ -17,8 +17,6 @@ interface DeleteTarget {
 }
 
 interface UsePageDeleteResult {
-  /** The ID of the page currently being deleted (for disabling UI). */
-  deletingId: string | null
   /** Open the shared confirmation dialog for a PageBrowser row. */
   setDeleteTarget: (target: DeleteTarget | null) => void
   /** Spread once onto PageBrowser's `ConfirmDialog` — the shared hook owns its state. */
@@ -29,7 +27,7 @@ export function usePageDelete(
   setPages: (updater: (prev: BlockRow[]) => BlockRow[]) => void,
   onRestored: (pageId: string) => void,
 ): UsePageDeleteResult {
-  const { requestDelete, deletingId, confirmDialogProps } = usePageDeleteAction()
+  const { requestDelete, confirmDialogProps } = usePageDeleteAction()
 
   const setDeleteTarget = useCallback(
     (target: DeleteTarget | null) => {
@@ -45,7 +43,6 @@ export function usePageDelete(
   )
 
   return {
-    deletingId,
     setDeleteTarget,
     confirmDialogProps,
   }

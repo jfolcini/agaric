@@ -128,6 +128,24 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await expect(page.locator('[data-page-title="Wellness/Sleep/Naps"]')).toBeVisible()
   })
 
+  test('asks from the menu of a row in Pages too', async ({ page }) => {
+    await addPages(page, ...HEALTH)
+    await navigateToView(page, 'Pages')
+
+    await page.locator('[data-page-title="Health"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    const field = page.getByRole('dialog').getByRole('textbox')
+    await field.fill('Wellness')
+    await field.press('Enter')
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Rename 3 pages', exact: true })
+      .click()
+
+    await expect(toast(page, '4 pages renamed')).toBeVisible()
+    await expect(page.locator('[data-page-title="Wellness/Sleep/Naps"]')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
+  })
+
   test('leaves the pages under it for "Only this page"', async ({ page }) => {
     await addPages(page, ...HEALTH)
     await openPage(page, 'Health')

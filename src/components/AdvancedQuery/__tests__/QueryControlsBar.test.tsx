@@ -358,12 +358,18 @@ describe('QueryControlsBar — view (#6542)', () => {
   const segment = (name: string) => within(view()).getByRole('radio', { name })
 
   it('offers the board only when the group key has one, and says which do', () => {
-    const { rerender } = render(<QueryControlsBar {...baseProps} boardAvailable={false} />)
+    const byTag = { ...baseProps, groupBy: { key: { type: 'Tag' } } } as const
+    const { rerender } = render(<QueryControlsBar {...byTag} boardAvailable={false} />)
     expect(segment(t('advancedQuery.view.board'))).toBeDisabled()
     expect(segment(t('advancedQuery.view.list'))).toBeChecked()
     expect(view()).toHaveAccessibleDescription(t('advancedQuery.view.boardHint'))
 
-    rerender(<QueryControlsBar {...baseProps} boardAvailable />)
+    rerender(<QueryControlsBar {...byTag} boardAvailable />)
+    expect(segment(t('advancedQuery.view.board'))).toBeEnabled()
+    expect(screen.queryByText(t('advancedQuery.view.boardHint'))).not.toBeInTheDocument()
+
+    // With nothing to group by, the board picks the state itself.
+    rerender(<QueryControlsBar {...baseProps} boardAvailable={false} />)
     expect(segment(t('advancedQuery.view.board'))).toBeEnabled()
     expect(screen.queryByText(t('advancedQuery.view.boardHint'))).not.toBeInTheDocument()
   })
@@ -380,7 +386,9 @@ describe('QueryControlsBar — view (#6542)', () => {
   })
 
   it('has no a11y violations with the board unavailable', async () => {
-    const { container } = render(<QueryControlsBar {...baseProps} boardAvailable={false} />)
+    const { container } = render(
+      <QueryControlsBar {...baseProps} groupBy={{ key: { type: 'Tag' } }} boardAvailable={false} />,
+    )
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
     })

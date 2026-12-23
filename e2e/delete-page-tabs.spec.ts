@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   expect,
@@ -80,10 +81,7 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
 
     await navigateToView(page, 'Pages')
     const grid = page.getByRole('grid')
-    await grid
-      .locator('[data-page-item]:has-text("Getting Started")')
-      .getByRole('button', { name: 'Delete page' })
-      .click()
+    await pickInPageMenu(page, 'Getting Started', 'Delete')
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

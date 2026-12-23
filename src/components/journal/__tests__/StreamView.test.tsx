@@ -469,5 +469,15 @@ describe('StreamView', () => {
         'true',
       )
     })
+
+    it('keeps the day a block is being dragged from', () => {
+      const dates = setupDays(STREAM_MOUNT_WINDOW + 2)
+      render(<StreamView onPageCreated={vi.fn()} />)
+      const first = dates[0] as Date
+      enterAll([first])
+      screen.getByTestId(`focusable-${formatDate(first)}`).classList.add('block-held')
+      enterAll(dates.slice(1))
+      expect(isMountedDay(first)).toBe(true)
+    })
   })
 })
