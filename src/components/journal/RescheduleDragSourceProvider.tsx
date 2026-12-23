@@ -39,7 +39,8 @@ interface Lifted {
 
 /** The button is still down after Escape: letting it go over the row would count as a click on it. */
 function skipReleaseClick() {
-  const stop = (e: Event) => e.stopPropagation()
+  // A click from the keyboard has no `detail`.
+  const stop = (e: MouseEvent) => e.detail > 0 && e.stopPropagation()
   document.addEventListener('click', stop, { capture: true, once: true })
   document.addEventListener(
     'pointerdown',

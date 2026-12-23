@@ -78,6 +78,13 @@ async function carry(target: Element, from: HTMLElement = row()): Promise<void> 
 }
 const letGo = () => act(async () => releasePointer())
 
+/** Escape, then letting go, once dnd-kit no longer swallows every click (50 ms). */
+async function escapeAndLetGo(on: Element | Document = document): Promise<void> {
+  await act(async () => fireEvent.keyDown(on, { key: 'Escape', code: 'Escape' }))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await letGo()
+}
+
 describe('a task dragged to a day', () => {
   it('leaves its row at half strength, follows the pointer as a card, and outlines the day', async () => {
     const { container } = renderDays()
@@ -133,23 +140,30 @@ describe('a task dragged to a day', () => {
     const chip = row().querySelector('[data-date-kind="due"]') as HTMLElement
     await carry(screen.getByText('Saturday'), chip)
     expect(zone(NEXT)).toHaveAttribute('data-drop-over')
-    await act(async () => fireEvent.keyDown(chip, { key: 'Escape', code: 'Escape' }))
+    await escapeAndLetGo(chip)
     expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
     expect(container.querySelector('[data-drop-over]')).toBeNull()
-    await letGo()
     expect(moveTasks).not.toHaveBeenCalled()
     // The click that letting go over the row makes opens nothing.
-    fireEvent.click(row())
+    fireEvent.click(row(), { detail: 1 })
     expect(onNavigateToPage).not.toHaveBeenCalled()
+  })
+
+  it('opens from the keyboard after Escape, though letting go was no click', async () => {
+    renderDays()
+    await carry(screen.getByText('Saturday'))
+    await escapeAndLetGo()
+    // What Enter makes on a button.
+    fireEvent.click(row(), { detail: 0 })
+    expect(onNavigateToPage).toHaveBeenCalledOnce()
   })
 
   it('opens at a click again after Escape, though letting go was none', async () => {
     renderDays()
     await carry(screen.getByText('Saturday'))
-    await act(async () => fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' }))
-    await letGo()
+    await escapeAndLetGo()
     fireEvent.pointerDown(row())
-    fireEvent.click(row())
+    fireEvent.click(row(), { detail: 1 })
     expect(onNavigateToPage).toHaveBeenCalledOnce()
   })
 
