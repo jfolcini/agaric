@@ -4,7 +4,7 @@
 
 ## The cause
 
-Day's task panel shows today's tasks first (`list_projected_agenda`) and the rest once the open tasks are read (`useOpenTasks`). Since #7786 that read asks for the template pages too, one request more, so the first state lasts longer. The test scrolled the panel up and measured the task in it. With the short list the page cannot scroll the panel to the top, and the overdue tasks that arrive next push the task down, under the toast of the undo before. The hold lands on the toast or on another row.
+Day's task panel shows the day's own tasks first (`list_blocks` for the date) and the rest once the open tasks are read (`useOpenTasks`). Since #7786 that read asks for the template pages too, one request more, so the first state lasts longer. The test scrolled the panel up and measured the task in it. With the short list the page cannot scroll the panel to the top, and the overdue tasks that arrive next push the task down, under the toast of the undo before. The hold lands on the toast or on another row.
 
 The failed run's screenshot shows exactly that: the panel stopped short of the top and "Paint the door" under the toast.
 
