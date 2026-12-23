@@ -207,3 +207,29 @@ for (const [size, notes] of [
     expect((await box(panel)).width).toBe(736)
   })
 }
+
+for (const size of ['small', 'medium', 'large'] as const) {
+  test(`at ${size} the bar of selected blocks keeps its buttons on one line @editor`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    for (const n of [0, 1]) {
+      await page
+        .getByTestId('block-static')
+        .nth(n)
+        .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
+    }
+    const buttons = page.getByTestId('batch-toolbar').getByRole('button')
+    await expect(buttons).toHaveCount(8)
+    const middles = await buttons.evaluateAll((els) =>
+      els.map((el) => {
+        const { top, bottom } = el.getBoundingClientRect()
+        return Math.round((top + bottom) / 2)
+      }),
+    )
+    expect(new Set(middles).size).toBe(1)
+  })
+}

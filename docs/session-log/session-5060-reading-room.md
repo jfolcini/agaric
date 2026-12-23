@@ -13,6 +13,7 @@ First of two PRs for #7595.
 - Settings has its own `--container-settings`. It stays on the page editor's axis, so its left edge is no longer the page title's.
 - `--graph-edge` stays as a token, equal to `--graph-node` in every theme.
 - The *Edit as Markdown* preview and embeds keep their spacing: the issue's rule is for a page's own rows.
+- In the narrower column the bar of selected blocks put its × alone on a second line. *Cycle priority* is an icon with a tooltip now, like *Move to page…* beside it, and the × is their size: one line at every text size.
 
 ## Reds
 
@@ -27,3 +28,4 @@ First of two PRs for #7595.
 | the drop line on the wrong side | same, drop | no line on the way up |
 | opacities as before | `theme-contrast.test.ts`, `graph-sim-helpers.test.ts` | 1.25 in Light |
 | Dark's own `--graph-edge` kept | `theme-contrast.test.ts` | over 3:1 in the four dark themes |
+| *Cycle priority* with its words | `reading-room.spec.ts`, bar of selected blocks | buttons on 2 lines at Small and Medium |
