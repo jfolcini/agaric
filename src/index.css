@@ -957,6 +957,17 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
+/* The page before the script puts a theme and look on it: the ground of the default
+ * look, or every start would flash white. */
+:root:not([data-look]) {
+  --background: oklch(0.972 0.014 88);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look]) {
+    --background: oklch(0.205 0.012 60);
+  }
+}
+
 /* ── Look: Spore print ─────────────────────────────────────────────── */
 /* `useTheme` sets `data-look`, and a theme card for Light or Dark wears it too.
  * `:where()` keeps the blocks level with a custom stylesheet's `:root`, which

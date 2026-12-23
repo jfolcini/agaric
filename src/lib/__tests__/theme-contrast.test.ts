@@ -1295,3 +1295,35 @@ describe('Spore print keeps its links and its pale fills apart from the page (#7
     },
   )
 })
+
+// Three places paint the default look's ground before the look is on the page.
+describe('the ground of the default look before the app starts (#7594)', () => {
+  const LOOK = {
+    light: ":is(:root, .theme-light):where([data-look='spore']:not(.dark))",
+    dark: ".dark:where([data-look='spore'])",
+  }
+
+  it.each(['light', 'dark'] as const)('is the look’s own, %s', (mode) => {
+    const ground = readOklch(themeBlock(LOOK[mode]), 'background')
+    const media = CSS_SOURCE.indexOf('@media (prefers-color-scheme: dark)')
+    const bare = ':root:not([data-look]) {'
+    const start = CSS_SOURCE.indexOf(bare, mode === 'dark' ? media : 0) + bare.length
+    expect(readOklch(blockBody(CSS_SOURCE, start), 'background')).toEqual(ground)
+
+    const hex = oklchToLinearSrgb(ground)
+      .map(clamp01)
+      .map((c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))
+      .map((c) =>
+        Math.round(c * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+    const values = mode === 'dark' ? 'values-night' : 'values'
+    const android = readFileSync(
+      resolve(process.cwd(), `src-tauri/gen/android/app/src/main/res/${values}/look.xml`),
+      'utf8',
+    )
+    expect(android).toContain(`<color name="page">#${hex.toUpperCase()}</color>`)
+  })
+})

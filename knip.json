@@ -17,6 +17,7 @@
     "tailwindcss",
     "markdownlint-cli2",
     "better-npm-audit",
+    "cheerio",
     "tw-animate-css",
     "@wdio/local-runner"
   ],

@@ -385,12 +385,36 @@ describe('useTheme', () => {
   describe('the look (#7594)', () => {
     const shown = () => document.documentElement.getAttribute('data-look')
 
-    it('is Plain, stored as "default", until one is picked', () => {
-      const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
-      expect(shown()).toBe('plain')
-      expect(result.current.look.picked).toBe('plain')
-      expect(localStorage.getItem('agaric:look')).toBe('default')
-    })
+    // Who gets it: the first start with looks decides, by what the device has stored.
+    it.each([
+      { theme: null, look: null, gets: 'spore' },
+      { theme: 'auto', look: null, gets: 'spore' },
+      { theme: 'light', look: null, gets: 'plain' },
+      { theme: 'dark', look: null, gets: 'plain' },
+      { theme: 'solarized-light', look: null, gets: 'plain' },
+      { theme: 'solarized-dark', look: null, gets: 'plain' },
+      { theme: 'dracula', look: null, gets: 'plain' },
+      { theme: 'one-dark-pro', look: null, gets: 'plain' },
+      // The versions before wrote `default` where nobody had picked a look.
+      { theme: null, look: 'default', gets: 'spore' },
+      { theme: 'dark', look: 'default', gets: 'plain' },
+      { theme: null, look: 'plain', gets: 'plain' },
+      { theme: 'dark', look: 'spore', gets: 'spore' },
+    ])(
+      'a device with theme $theme and look $look gets $gets, for good',
+      ({ theme, look, gets }) => {
+        if (theme !== null) localStorage.setItem('theme-preference', theme)
+        if (look !== null) localStorage.setItem('agaric:look', look)
+        applyStoredTheme()
+        expect(localStorage.getItem('agaric:look')).toBe(gets)
+        // Neither another theme nor the next start changes it.
+        for (const later of ['dark', 'auto', 'light']) {
+          localStorage.setItem('theme-preference', later)
+          applyStoredTheme()
+          expect(shown(), later).toBe(gets)
+        }
+      },
+    )
 
     it.each(['light', 'dark', 'auto'] as const)('shows a picked look on %s', (theme) => {
       localStorage.setItem('theme-preference', theme)
@@ -635,6 +659,7 @@ describe('useTheme', () => {
     }
 
     it('re-pushes when the look changes', () => {
+      localStorage.setItem('agaric:look', 'plain')
       stubComputedBackground(THEME_BACKGROUNDS.light.rgb)
       const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
       applyBackground.mockClear()

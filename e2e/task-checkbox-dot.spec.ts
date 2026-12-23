@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, test, waitForBoot } from './helpers'
+import { expect, ipc, storeTheme, test, waitForBoot } from './helpers'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
@@ -110,19 +110,14 @@ async function measure(page: Page, state: string): Promise<Dot> {
 }
 
 for (const ratio of [1, 1.25, 1.5, 2]) {
-  for (const theme of ['light', 'dark']) {
+  for (const theme of ['light', 'dark', 'spore-light', 'spore-dark']) {
     test.describe(`the task checkbox's dot at ${ratio}x, ${theme} @editor`, () => {
       test.use({ deviceScaleFactor: ratio })
 
       for (const size of ['small', 'medium', 'large']) {
         test(`is round and centred, ${size} text`, async ({ page }) => {
-          await page.addInitScript(
-            ([t, s]) => {
-              localStorage.setItem('theme-preference', t)
-              localStorage.setItem('agaric-font-size', s)
-            },
-            [theme, size] as const,
-          )
+          await page.addInitScript(storeTheme, theme)
+          await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
           // The row fades in; a screenshot mid-fade reads a half-painted box.
           await page.emulateMedia({ reducedMotion: 'reduce' })
           await waitForBoot(page)

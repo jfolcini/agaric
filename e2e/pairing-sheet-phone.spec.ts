@@ -9,7 +9,15 @@
 
 import { devices, type Locator } from '@playwright/test'
 
-import { activeSheet, expect, navigateMobile, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  activeSheet,
+  expect,
+  navigateMobile,
+  openSettingsTab,
+  storeTheme,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -35,12 +43,12 @@ function labelTop(tab: Locator, label: string): Promise<number> {
   }, label)
 }
 
-for (const theme of ['dark', 'light'] as const) {
+for (const theme of ['dark', 'light', 'spore-dark', 'spore-light'] as const) {
   test.describe(`Pairing sheet on a phone, ${theme} theme @mobile @sync @settings`, () => {
     test.use({ ...phone, viewport: { width: 390, height: 844 } })
 
     test('QR tile, tab labels, word inputs and the role switch sit right', async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+      await page.addInitScript(storeTheme, theme)
       await waitForBoot(page)
       await navigateMobile(page, 'Settings')
       await openSettingsTab(page, 'Sync & devices')
@@ -51,7 +59,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(qr).toBeVisible()
       await expect(qr).toHaveCSS('background-color', 'rgb(255, 255, 255)')
       await expect(qr).toHaveCSS('padding-top', '0px')
-      await expect(qr).toHaveCSS('border-top-width', theme === 'dark' ? '0px' : '1px')
+      await expect(qr).toHaveCSS('border-top-width', theme.endsWith('dark') ? '0px' : '1px')
 
       await sheet.getByRole('button', { name: /have a code from the other device/i }).click()
       const scanTab = sheet.getByRole('tab', { name: /Scan QR code/ })

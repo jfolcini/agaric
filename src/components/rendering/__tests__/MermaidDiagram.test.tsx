@@ -167,13 +167,13 @@ describe('MermaidDiagram', () => {
     const rendersBefore = mockedRender.mock.calls.length
 
     act(() => {
-      result.current.look.setLook('spore')
+      result.current.look.setLook('plain')
     })
     await waitFor(() => {
       expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
     })
     act(() => {
-      result.current.look.setLook('plain')
+      result.current.look.setLook('spore')
     })
     await waitFor(() => {
       expect(mockedRender.mock.calls.length).toBe(rendersBefore + 2)

@@ -60,8 +60,8 @@ export const LOOKS = {
   'solarized-dark': theme('solarized-dark'),
   dracula: theme('dracula'),
   'one-dark-pro': theme('one-dark-pro'),
-  'spore-light': { colorScheme: 'light', settings: { 'agaric:look': 'spore' } },
-  'spore-dark': { colorScheme: 'dark', settings: { 'agaric:look': 'spore' } },
+  'plain-light': { colorScheme: 'light', settings: { 'agaric:look': 'plain' } },
+  'plain-dark': { colorScheme: 'dark', settings: { 'agaric:look': 'plain' } },
   contrast: { contrast: 'more' },
   forced: { forcedColors: 'active' },
   large: { settings: { 'agaric-font-size': 'large' } },
@@ -76,12 +76,12 @@ export type SetName = `${ProfileName}-${LookName}`
 export const EVERY_SET = ['phone-light', 'phone-dark', 'desktop-light', 'desktop-dark'] as const
 /** For what the same parts already show in dark elsewhere: forms, menus, states. */
 export const LIGHT_SETS = ['phone-light', 'desktop-light'] as const
-/** The themes beside light and dark, and the look in both. */
+/** The themes beside light and dark, and the Plain look in both. */
 export const THEMES = [
   'solarized-light',
   'solarized-dark',
   'dracula',
   'one-dark-pro',
-  'spore-light',
-  'spore-dark',
+  'plain-light',
+  'plain-dark',
 ] as const
