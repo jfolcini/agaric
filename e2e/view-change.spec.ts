@@ -56,7 +56,7 @@ const framesAfter = (control: Locator, { untilPlaceholder = false } = {}) =>
 const nav = (page: Page, name: string) =>
   page.locator('[data-slot="sidebar"]').getByRole('button', { name, exact: true })
 
-test.describe('Changing the view @pages @journal @trash @tags', () => {
+test.describe('Changing the view @pages @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
