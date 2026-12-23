@@ -372,7 +372,7 @@ for (const profile of PROFILES) {
     // The regression, MEASURED at 360px rather than assumed: the rule carried
     // TipTap's stock `float: left; height: 0`. A float is shrink-to-fit, so the
     // placeholder box was 204px — exactly the paragraph's content width — and
-    // the 88-character hint WRAPPED to three lines inside it. But `height: 0`
+    // an 88-character hint WRAPPED to three lines inside it. But `height: 0`
     // meant that box contributed no height at all, so the block stayed one line
     // (24px) tall while the other two lines of placeholder painted straight
     // down over whatever followed. The spill is VERTICAL, not horizontal, which
@@ -414,15 +414,17 @@ for (const profile of PROFILES) {
       const filledHeight = await rowHeight()
 
       // Empty it: TipTap's Placeholder extension flags the paragraph and the
-      // long `editor.emptyBlockPlaceholder` hint renders through `::before`.
+      // hint renders through `::before`.
       await replaceEditorText(page, '')
       const para = page
         .locator('[data-testid="block-editor"] .ProseMirror p.is-editor-empty')
         .first()
       await expect(para).toBeVisible()
-      // Guard the guard: an empty `data-placeholder` would make every
-      // measurement below trivially pass.
-      await expect(para).toHaveAttribute('data-placeholder', /.{40,}/)
+      await expect(para).toHaveAttribute('data-placeholder', 'Type / for more')
+      // The rule must hold any hint: one that needs a second line, as a translation can.
+      await para.evaluate((el) =>
+        el.setAttribute('data-placeholder', 'Type / for more. '.repeat(6)),
+      )
 
       const box = await para.evaluate((el) => {
         const before = getComputedStyle(el, '::before')

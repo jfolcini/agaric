@@ -48,6 +48,29 @@ fn a_block_that_reads_otherwise_keeps_its_bytes_while_its_render_is_unchanged() 
 }
 
 #[test]
+fn the_renders_lines_end_in_lf_unless_every_line_of_the_file_ends_in_crlf() {
+    let new = [
+        ("- ONE", Some(1)),
+        ("- two", Some(2)),
+        ("- three", Some(3)),
+        ("", None),
+    ];
+    // One line and no line end to go by.
+    assert_eq!(
+        spliced(&[("* one", Some(1))], &new),
+        "- ONE\n- two\n- three\n"
+    );
+    // Mixed line ends stay as they are.
+    let mixed = [
+        ("* one\r", Some(1)),
+        ("* two", Some(2)),
+        ("* three\r", Some(3)),
+        ("", None),
+    ];
+    assert_eq!(spliced(&mixed, &new), "- ONE\n* two\n* three\r\n");
+}
+
+#[test]
 fn a_kept_block_at_another_depth_than_its_render_writes_the_render() {
     // `two` reads at the top level in the file, under `one` in the render:
     // keeping its line would move the block, so the render is written.

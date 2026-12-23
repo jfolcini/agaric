@@ -84,8 +84,8 @@ const MENU_LABEL = english('sidebar.openMenu')
 const DRAWER_MARKERS = [english('sidebar.settings'), english('bookmarks.title')]
 /**
  * `t('welcome.getStarted')` and `t('gestures.coachmark.dismiss')`. A fresh
- * install opens on the modal welcome dialog, and the next launch on the gesture
- * coach-mark; each makes everything behind it inert, including the hamburger,
+ * install opens on the modal welcome dialog, and the first line written brings the
+ * gestures; each makes everything behind it inert, including the hamburger,
  * which then does not appear in the accessibility tree at all. Left unhandled
  * the test reports "the app never rendered a menu control", which is true and
  * useless: the app is fine and the test is standing in front of a dialog.
@@ -387,7 +387,7 @@ function findDismiss(nodes) {
 /**
  * Cap on `dismissOnboarding` invocations within one `waitForApp` run.
  *
- * Onboarding dialogs can legitimately stack (gesture coach-mark, then space
+ * Onboarding dialogs can legitimately stack (the welcome, then space
  * onboarding), but that is at most two or three taps, not an open-ended
  * number. Without a cap, a node whose text is a dismiss label but that is
  * NOT actually dismissable (e.g. covered by something else, or a real bug
@@ -415,8 +415,8 @@ function dismissOnboarding(nodes) {
 /**
  * Wait until the app is settled on its own chrome with nothing modal over it.
  *
- * "The hamburger is in the tree" is necessary but NOT sufficient: the gesture
- * coach-mark opens from an effect a tick after the header renders, so a single
+ * "The hamburger is in the tree" is necessary but NOT sufficient: the welcome
+ * dialog opens from an effect a tick after the header renders, so a single
  * clean read can be taken in the gap before it appears. The tap then lands on
  * the dialog's overlay, dismisses it, and the drawer never opens — a real
  * failure of the test, reported as a failure of the app. Requiring two
@@ -435,7 +435,7 @@ async function waitForApp() {
       if (clean >= 2) return nodes
     } else {
       clean = 0
-      // Onboarding dialogs can stack (gesture coach-mark, then space
+      // Onboarding dialogs can stack (the welcome, then space
       // onboarding), so this keeps clearing them rather than clearing one and
       // giving up — but only up to MAX_DISMISS_TAPS; see its comment.
       if (dismissTaps < MAX_DISMISS_TAPS && dismissOnboarding(nodes)) dismissTaps += 1

@@ -2240,10 +2240,7 @@ export const MOCK_LOCAL_DEVICE = 'mock-device'
  * the nearest earlier `set_property` / `delete_property` on the same pair — a
  * set left a value, a delete left none, and nothing at all left none.
  *
- * A null `from_value` cannot say no: `setReservedColumnProperty`
- * (`handlers/properties.ts`) writes `from_value: null` unconditionally — by
- * design, to keep the revert a no-op against the properties map. Trusting it
- * would make every reserved-key write look priorless.
+ * A null `from_value` does not say no: the scan answers for it.
  */
 function hasPriorPropertyValue(op: MockOpLogEntry): boolean {
   let key: unknown
