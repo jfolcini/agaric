@@ -114,7 +114,7 @@ const MAX_MATCHING = 3
 
 /**
  * The commands a search without `>` names: the typed text begins a word of their
- * name or of their other names, those found by their name first.
+ * name or of their other names.
  */
 export function MatchingCommands({
   typed,
@@ -129,11 +129,9 @@ export function MatchingCommands({
 }): React.ReactElement | null {
   const commands = useOfferedCommands(onClose, onEscalate, t)
   if (typed.length < MIN_TYPED) return null
-  const named = commands.filter((c) => wordsBegin(typed, c.label))
-  const others = commands.filter(
-    (c) => !named.includes(c) && wordsBegin(typed, `${c.label} ${c.keywords}`),
-  )
-  const matching = [...named, ...others].slice(0, MAX_MATCHING)
+  const matching = commands
+    .filter((c) => wordsBegin(typed, `${c.label} ${c.keywords}`))
+    .slice(0, MAX_MATCHING)
   if (matching.length === 0) return null
   return (
     <CommandGroup heading={t('palette.modeCommands')} data-testid="palette-matching-commands">

@@ -34,7 +34,7 @@
  * `components/palette/ranking`.
  */
 
-import { FilePlus2 } from 'lucide-react'
+import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -91,14 +91,16 @@ import { useStarredPages } from '@/hooks/useStarredPages'
 import { isCancellation } from '@/lib/app-error'
 import type { SearchBlockRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
-import { isDateFormattedPage } from '@/lib/date-utils'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { removeExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 import {
@@ -562,6 +564,12 @@ export function PaletteBody({
     onClose()
   }
 
+  function openDay(day: string): void {
+    useJournalStore.getState().navigateToDate(new Date(`${day}T00:00:00`), 'daily')
+    useNavigationStore.getState().setView('journal')
+    onClose()
+  }
+
   function handleNavigateToPage(pageId: string, pageTitle: string, newTab: boolean): void {
     if (linkMode) {
       const page = { id: pageId, title: pageTitle }
@@ -920,20 +928,38 @@ export function PaletteBody({
   // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
-  // Commands wait for the first answer: before it, Enter would run one where a page of the very
-  // name typed may be about to come. Such a page stands above them, so Enter opens it.
+  // The day and the commands wait for the first answer: before it, Enter would take one where a
+  // page of the very name typed may be about to come. Such a page stands above them, so Enter opens it.
   const exactPageId =
     groups[0]?.pageTitle.toLowerCase() === liveQueryLower ? groups[0].pageId : null
   const exactFirst = exactPageId !== null
-  // cmdk keeps its choice when rows come in above it, so such a page has to take it.
-  const [chosenPageId, setChosenPageId] = useState(exactPageId)
-  if (exactPageId !== chosenPageId) {
-    setChosenPageId(exactPageId)
-    if (exactPageId !== null) setChoice(`page:${exactPageId}`)
-  }
+  const typed = typedDay(trimmedQuery)
+  const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
   const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
-  const matchingCommands = !linkMode && answered && (
-    <MatchingCommands typed={trimmedQuery} onEscalate={escalate} onClose={onClose} t={t} />
+  // cmdk keeps its choice when rows come in above it, so the better match has to take it.
+  const best = exactPageId !== null ? `page:${exactPageId}` : day !== null ? `day:${day}` : null
+  const [chosenBest, setChosenBest] = useState(best)
+  if (best !== chosenBest) {
+    setChosenBest(best)
+    if (best !== null) setChoice(best)
+  }
+  const matchingRows = !linkMode && answered && (
+    <>
+      {day !== null && (
+        <CommandGroup>
+          <CommandItem
+            value={`day:${day}`}
+            onSelect={() => openDay(day)}
+            data-testid="palette-day"
+            className="gap-2"
+          >
+            <Calendar className="size-4 text-muted-foreground" aria-hidden="true" />
+            {displayPageTitle(day)}
+          </CommandItem>
+        </CommandGroup>
+      )}
+      <MatchingCommands typed={trimmedQuery} onEscalate={escalate} onClose={onClose} t={t} />
+    </>
   )
   const renderGroups = (shown: typeof groups) => (
     <SearchModeGroups
@@ -1032,7 +1058,7 @@ export function PaletteBody({
           <HelpModeBody onClose={onClose} t={t} />
         ) : (
           <>
-            {!exactFirst && matchingCommands}
+            {!exactFirst && matchingRows}
             {showRecentSearches && (
               <RecentSearchesGroup
                 recentSearches={filteredRecentSearches}
@@ -1081,7 +1107,7 @@ export function PaletteBody({
             {exactFirst ? (
               <>
                 {renderGroups(groups.slice(0, 1))}
-                {matchingCommands}
+                {matchingRows}
                 {renderGroups(groups.slice(1))}
               </>
             ) : (

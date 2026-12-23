@@ -28,6 +28,7 @@ The popup sits near the trigger and flips to stay on screen.
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Before you type, `[[` lists the pages you used last (without the one you are on), then the named pages, then journal days from the newest.
 - A journal day reads as its date (*Wed, Nov 4, 2026*) in `[[` and `((`.
+- In `[[`, a day in words (`tomorrow`, `fri`, `in 3 days`) offers that journal day first, *Create* below it. Picking a day that has no page yet makes its page.
 - Page, tag, block and property results come from the active space only.
 - In `[[`, typing the start of a page's alias finds the page. A page's whole alias offers no *Create page*: the name is taken.
 

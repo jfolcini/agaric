@@ -99,6 +99,33 @@ test('[[ with nothing typed lists named pages above a month of days @editor', as
   await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveText('Meetings')
 })
 
+test('[[ takes a day in words for that journal day, with a page of its own or not @editor', async ({
+  page,
+}) => {
+  await openPage(page, GETTING_STARTED)
+  const editor = await focusBlockById(page, GS_1)
+  await page.keyboard.press('End')
+  const chips = editor.getByTestId('block-link-chip')
+  // The first pick makes the page of the day, the second links the same page.
+  for (const count of [1, 2]) {
+    await page.keyboard.type(' [[tomorrow', { delay: 30 })
+    const options = activeSuggestionList(page).getByRole('option')
+    await expect(options).toHaveCount(2)
+    await expect(options.first()).toHaveText(/^\w{3}, \w{3} \d/)
+    await expect(options.last()).toHaveText('Create tomorrow')
+    await page.keyboard.press('Enter')
+    await expect(chips).toHaveCount(count)
+  }
+  await saveBlock(page, 'Escape')
+
+  await reopenPage(page, GETTING_STARTED)
+  const saved = staticBlock(page, GS_1).getByTestId('block-link-chip')
+  await expect(saved).toHaveText([/^\w{3}, \w{3} \d/, /^\w{3}, \w{3} \d/])
+  const { content } = await ipc<{ content: string }>(page, 'get_block', { blockId: GS_1 })
+  const ids = [...content.matchAll(/\[\[(\w{26})/g)].map((match) => match[1])
+  expect(new Set(ids).size).toBe(1)
+})
+
 test.describe('slash reference commands open their picker @editor', () => {
   test.beforeEach(async ({ page }) => {
     await openPage(page, GETTING_STARTED)

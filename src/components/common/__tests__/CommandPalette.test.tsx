@@ -42,12 +42,14 @@ import { setActiveEditor } from '@/editor/active-editor'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
+import { formatDate } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { loadLocale, setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { typedDay } from '@/lib/typed-day'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageFiltersForSpace, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
@@ -2656,7 +2658,7 @@ describe('CommandPalette — Create page when nothing matches', () => {
     ['open TRASH', ['go-trash']],
     ['agen', ['go-agenda', 'settings-agent']],
     ['back', ['navigate-back']],
-    // Its other names find it as well, below the commands it names.
+    // Another name it has finds it as well.
     ['theme', ['toggle-theme']],
     ['restore', ['go-trash']],
   ])('lists the commands %j names above Create page', async (query, ids) => {
@@ -2700,11 +2702,6 @@ describe('CommandPalette — Create page when nothing matches', () => {
   it('lists no more than three commands', async () => {
     await typeQuery('open')
     expect(commandIds()).toHaveLength(3)
-  })
-
-  it('lists the commands named so before those with another name for it', async () => {
-    await typeQuery('colour')
-    expect(commandIds()).toEqual(['palette-cmd-toggle-theme'])
   })
 
   it.each([
@@ -2761,6 +2758,49 @@ describe('CommandPalette — Create page when nothing matches', () => {
     expect(screen.getAllByRole('option')[0]).toBe(page)
     await waitFor(() => expect(page).toHaveAttribute('aria-selected', 'true'))
   })
+
+  it('puts the day a text names first, above Create page, and opens it without making a page', async () => {
+    useJournalStore.setState({ mode: 'agenda' })
+    await typeQuery('tomorrow')
+    const rows = screen.getAllByRole('option')
+    expect(rows.map((row) => row.dataset['testid'])).toEqual([
+      'palette-day',
+      'palette-create-page',
+      'palette-escalation-footer',
+    ])
+    await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+    expect(await axe(screen.getByTestId('command-palette'))).toHaveNoViolations()
+    fireEvent.click(screen.getByTestId('palette-day'))
+    const { currentDate, mode } = useJournalStore.getState()
+    expect(mode).toBe('daily')
+    expect(formatDate(currentDate)).toBe(typedDay('tomorrow'))
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
+  it.each([
+    ['fri', ['Fri'], ['palette-page-header-P0', 'palette-day']],
+    ['fri', ['Friday plans'], ['palette-day', 'palette-page-header-P0']],
+    // The day's own page is among the results: it is listed once.
+    ['2027-01-02', ['2027-01-02'], ['palette-page-header-P0', 'palette-escalation-footer']],
+  ])(
+    'for %j with the page %j, lists the day after a page of the very name',
+    async (query, titles, first) => {
+      mockedSearchBlocksPartitioned.mockResolvedValue(
+        partitionedResp(
+          titles.map((title, i) => makePageRow(`P${i}`, title)),
+          [],
+        ),
+      )
+      render(<CommandPalette />)
+      openPalette()
+      fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: query } })
+      await screen.findByTestId('palette-page-header-P0')
+      const rows = screen.getAllByRole('option')
+      expect(rows.slice(0, 2).map((row) => row.dataset['testid'])).toEqual(first)
+      await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+    },
+  )
 
   it('offers no Create page while the query matches something', async () => {
     mockedSearchBlocksPartitioned.mockResolvedValue(

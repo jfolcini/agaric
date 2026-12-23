@@ -5,15 +5,25 @@
 
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   expectViewLoaded,
+  ipc,
   navigateToView,
   openPage,
   pageTitle,
   test,
   waitForBoot,
 } from './helpers'
+
+async function newPage(page: Page, title: string): Promise<string> {
+  return ipc(page, 'create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+}
 
 /** Open the palette, type `query`, and run the first row, which must be `name`. */
 async function runCommand(page: Page, query: string, name: string): Promise<void> {
@@ -79,5 +89,48 @@ test.describe('palette commands @search @settings @journal', () => {
     await expect(pageTitle(page)).toHaveText('Meetings')
     await runCommand(page, '>bookmark', 'Remove this page from bookmarks')
     await expect(bookmark).toHaveCount(0)
+  })
+
+  test('settings, without >, runs the command above a page with the word in it, below a page of that name', async ({
+    page,
+  }) => {
+    await newPage(page, 'My settings notes')
+    await runCommand(page, 'settings', 'Open Settings')
+    await expectViewLoaded(page, 'Settings')
+
+    await newPage(page, 'Settings')
+    await runCommand(page, 'settings', 'Settings in title')
+    await expect(pageTitle(page)).toHaveText('Settings')
+  })
+
+  test('tomorrow opens tomorrow in the Journal and makes no page of that name', async ({
+    page,
+  }) => {
+    const [label, iso] = await page.evaluate(() => {
+      const day = new Date()
+      day.setDate(day.getDate() + 1)
+      const pad = (n: number) => String(n).padStart(2, '0')
+      return [
+        day.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`,
+      ] as const
+    })
+    await runCommand(page, 'tomorrow', label)
+    await page.getByRole('button', { name: 'Add your first block' }).click()
+
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    await expect
+      .poll(() => ipc(page, 'get_journal_page_by_date', { date: iso, scope }))
+      .not.toBeNull()
+    const named = await ipc<{ page_id: string | null }>(page, 'resolve_page_title', {
+      title: 'tomorrow',
+      scope,
+    })
+    expect(named.page_id).toBeNull()
   })
 })
