@@ -1,4 +1,4 @@
-# Session 5081 — A rename asks about the pages and tags under it
+# Session 5085 — A rename asks about the pages and tags under it
 
 #7617. After a page or tag is renamed, `renameNested` (`src/stores/nested-rename.ts`) lists the names under the old one and asks once, through `NestedRenameDialog`, mounted in `App` after the pattern of `repeat-cancel`. The write is the existing `edit_blocks_batch`; nothing in the backend changed.
 
