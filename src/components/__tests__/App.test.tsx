@@ -263,7 +263,7 @@ function getSidebar() {
   return within(sidebarEl as HTMLElement)
 }
 
-/** Waits for the (lazy) New page dialog, types `title` if given, and presses Enter. */
+/** Waits for the New page dialog, types `title` if given, and presses Enter. */
 async function createFromNewPageDialog(
   user: ReturnType<typeof userEvent.setup>,
   title = '',
@@ -1459,9 +1459,8 @@ describe('App', () => {
       expect(within(shortcutsTable).getByText(t('keyboard.category.journal'))).toBeInTheDocument()
     })
 
-    // The sheet is mounted on its first opening, so its lazy chunk stays
-    // off the boot path; the `?` listener that opens it lives in
-    // `useAppDialogs` (an unmounted sheet can't open itself).
+    // The sheet is mounted on its first opening; the `?` listener that opens
+    // it lives in `useAppDialogs` (an unmounted sheet can't open itself).
     it('keeps the sheet unmounted until opened, then opens via "?" (#754 gate)', async () => {
       render(<App />)
       await waitFor(() => {

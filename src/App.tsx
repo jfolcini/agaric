@@ -342,9 +342,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
   if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
-      <Suspense fallback={null}>
-        <InPageFind variant={variant} />
-      </Suspense>
+      <InPageFind variant={variant} />
     </FeatureErrorBoundary>
   )
 }
