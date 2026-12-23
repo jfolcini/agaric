@@ -91,6 +91,8 @@ export function renderCyclePriority({
     <IconButton
       variant="ghost"
       size="icon-xs"
+      // As wide as its dot and "P1", which a square cuts.
+      className="w-auto min-w-6 px-1 coarse:w-auto coarse:min-w-9"
       tooltip={t('toolbar.cyclePriority')}
       ariaLabel={t('toolbar.cyclePriority')}
       aria-pressed={currentPriority != null}
