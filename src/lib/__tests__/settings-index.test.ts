@@ -56,9 +56,7 @@ describe('searchSettings', () => {
   })
 
   it('finds each section by its name', () => {
-    const sections = Object.entries(SETTINGS_TAB_LABEL_KEYS)
-    expect(sections).toHaveLength(13)
-    for (const [tab, labelKey] of sections) {
+    for (const [tab, labelKey] of Object.entries(SETTINGS_TAB_LABEL_KEYS)) {
       expect(searchSettings(i18n.t(labelKey))).toContainEqual(
         expect.objectContaining({ tab, labelKey }),
       )

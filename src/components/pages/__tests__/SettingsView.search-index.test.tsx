@@ -64,6 +64,7 @@ it.each<[SettingsTab, string]>([
   // The sections with a row that only a desktop has.
   ['general', 'phone'],
   ['appearance', 'phone'],
+  ['editor', 'phone'],
   ['keyboard', 'phone'],
   ['data', 'phone'],
 ])('the search list holds every row of %s on a %s, and no other', async (tab, device) => {
