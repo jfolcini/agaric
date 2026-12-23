@@ -161,7 +161,6 @@ test.describe('a segmented toggle in a flex column @search @mobile', () => {
     await page.getByTestId('search-sheet-trigger').click()
     const sheet = page.getByTestId('search-sheet')
     await expect(sheet).toBeVisible()
-    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     // All pages gives the sheet a fixed height, room a `grow` would take.
     const allPages = page.getByTestId('search-sheet-segment-all-pages')
     await allPages.click()

@@ -82,8 +82,6 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
   test("the palette's mode chip", async ({ page }) => {
     await waitForBoot(page)
     await page.getByTestId('search-sheet-trigger').click()
-    const sheet = page.getByTestId('search-sheet')
-    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
     await page.getByTestId('search-sheet-segment-all-pages').click()
     await expect44(page.getByTestId('palette-mode-chip'), 'palette mode chip')
   })
