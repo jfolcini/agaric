@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT bt.block_id AS \"id!: String\" FROM block_tags bt\n           JOIN blocks t ON t.id = bt.tag_id AND t.deleted_at IS NULL\n           WHERE bt.block_id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_tags",
+            "name": "block_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "df3805a4a14358a952089316741f0cb275c0e94c0898473dd28612848a27ff9e"
+}

@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT line.block_id AS \"id!: String\",\n                  COALESCE(origin.value_text, line.block_id) AS \"series!: String\"\n           FROM block_properties line\n           LEFT JOIN block_properties origin\n             ON origin.block_id = line.block_id AND origin.key = 'repeat-origin'\n           WHERE line.key = 'repeat' AND line.block_id IN (SELECT value FROM json_each(?))\n           ORDER BY line.block_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "block_id"
+          }
+        }
+      },
+      {
+        "name": "series!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b8f286ba791c0dd5c5b777e115e3b1a6bc3c7453f453894400eeefb4ed30cc4d"
+}

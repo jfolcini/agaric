@@ -211,7 +211,9 @@
       "code": null,
       "error": null,
       "name": "undoing_the_delete_once_the_name_is_free",
-      "returns": ["undo_op#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false#block_id=B2"
+      ]
     }
   ],
   "name": "undo_revives_no_taken_name",

@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * #6755, mock lane: a tag's page is written on. "Add notes" on a tag's page
+ * #6755, mock lane: a tag's page is written on. "Add notes about this tag" there
  * makes the page `Tag/<tag>` through the tag and lands the caret in its first
  * block; what is typed there is the page's block, shown on the tag's page and
  * on the page itself, which links back to its tag. The tag and its page are
@@ -27,6 +27,7 @@ import {
  * Persistence is read back from the backend after navigating away and back.
  */
 
+const ADD_NOTES = 'Add notes about this tag'
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 /** The page titled `title` in the space, as `create_page_in_space` resolves it. */
@@ -47,7 +48,7 @@ async function openTag(page: Page, name: string): Promise<Locator> {
 
 /** Start the notes of the open tag and write `text` as their first block. */
 async function writeFirstNote(page: Page, notes: Locator, text: string): Promise<void> {
-  await notes.getByRole('button', { name: 'Add notes', exact: true }).click()
+  await notes.getByRole('button', { name: ADD_NOTES, exact: true }).click()
   const editor = notes.locator('[data-testid="block-editor"] [contenteditable="true"]')
   await expect(editor).toBeFocused()
   await page.keyboard.insertText(text)
@@ -73,7 +74,7 @@ test.describe("A tag's page is written on @pages @editor", () => {
     notes = await openTag(page, 'work')
     const row = notes.locator('[data-testid="sortable-block"]')
     await expect(row).toHaveText(['Deep work rituals'])
-    await expect(notes.getByRole('button', { name: 'Add notes', exact: true })).toHaveCount(0)
+    await expect(notes.getByRole('button', { name: ADD_NOTES, exact: true })).toHaveCount(0)
     const pageId = await pageTitled(page, 'Tag/work')
     expect(pageId).not.toBeNull()
     const blockId = await row.getAttribute('data-block-id')
@@ -95,20 +96,43 @@ test.describe("A tag's page is written on @pages @editor", () => {
     await expect(page.getByTestId('tag-notes')).toContainText('Deep work rituals')
   })
 
-  // "Notes" was a bold black heading over grey "Pages" and "Blocks", and its
-  // "Add notes" a bordered button beside the line the empty panels centre.
-  test("a tag's page titles its sections alike, and an empty one offers its action in place", async ({
+  test("a tag's page has its notes, what is tagged, the search and the fields, in that order", async ({
     page,
   }) => {
+    const tags = await ipc<{ tag_id: string; name: string }[]>(page, 'list_all_tags_in_space', {
+      scope: SCOPE,
+    })
+    const idea = tags.find((tag) => tag.name === 'idea')?.tag_id
+    for (const blockId of [SEED_IDS.PAGE_MEETINGS, SEED_IDS.BLOCK_MTG_1])
+      await ipc(page, 'add_tag', { blockId, tagId: idea })
     const notes = await openTag(page, 'idea')
-    const empty = notes.getByRole('region', { name: 'Nothing is written on this tag yet.' })
-    await expect(empty.getByRole('button', { name: 'Add notes', exact: true })).toBeVisible()
+    const fields = page.getByRole('button', { name: 'Expand Fields and bulk edit', exact: true })
 
+    // Without notes, one line stands in their place.
+    const add = notes.getByRole('button', { name: ADD_NOTES, exact: true })
+    await expect(notes).toHaveText(ADD_NOTES)
+    expect((await add.boundingBox())?.height).toBe(36)
+
+    await writeFirstNote(page, notes, 'Seeds')
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true, level: 2 })
+    const inOrder = [
+      page.locator('[aria-label="Page title"]'),
+      heading('Notes'),
+      heading('Pages'),
+      heading('Blocks'),
+      page.getByRole('button', { name: 'Search everything under #idea' }),
+      fields,
+    ]
+    const tops: number[] = []
+    for (const part of inOrder) tops.push((await part.boundingBox())?.y ?? -1)
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b))
+    expect(new Set(tops).size).toBe(inOrder.length)
+
+    // "Notes" was a bold black heading over grey "Pages" and "Blocks".
     const style = (el: Element) => {
       const css = getComputedStyle(el)
       return `${css.color} ${css.fontWeight} ${css.fontSize}`
     }
-    const heading = (name: string) => page.getByRole('heading', { name, exact: true, level: 2 })
     const notesStyle = await heading('Notes').evaluate(style)
     expect(await heading('Pages').evaluate(style)).toBe(notesStyle)
     expect(await heading('Blocks').evaluate(style)).toBe(notesStyle)

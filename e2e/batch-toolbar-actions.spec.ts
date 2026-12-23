@@ -70,7 +70,9 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     await blurEditors(page)
     await page.keyboard.press('Control+z')
     await expect(
-      page.getByLabel('Notifications alt+T').getByText('Undid delete', { exact: true }),
+      page
+        .getByLabel('Notifications alt+T')
+        .getByText(`Undid ${ids.length} changes`, { exact: true }),
     ).toBeVisible()
 
     await reopenPage(page, PAGE)
