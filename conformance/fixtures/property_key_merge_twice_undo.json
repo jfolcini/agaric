@@ -1,0 +1,344 @@
+{
+  "description": "#5841 — a key two merges moved a value into, one after the other, keeps its own deleted value through both undos. `one` holds `area = old`, `project = mine` and `topic = theirs`. `area` is deleted (O4), `project` merged into it (O5), the moved value deleted (O6) and `topic` merged into it (O7). Undoing O7, O6, O5 and O4, newest first, puts every value back under its own key: `old` returns under `area`, not over `mine` under `project`. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "one",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 11,
+      "ops": [
+        {
+          "key": "area",
+          "op_type": "set_property"
+        },
+        {
+          "key": "project",
+          "op_type": "set_property"
+        },
+        {
+          "key": "topic",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "rewrite_properties"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "rewrite_properties"
+        },
+        {
+          "op_type": "rewrite_properties"
+        },
+        {
+          "key": "area",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "rewrite_properties"
+        },
+        {
+          "key": "area",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "area",
+        "value": "old",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B2",
+        "key": "project",
+        "value": "mine",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B2",
+        "key": "topic",
+        "value": "theirs",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"area\"]"],
+      "name": "set_area",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"project\"]"],
+      "name": "set_project",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"topic\"]"],
+      "name": "set_topic",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"area\"]"],
+      "name": "delete_area",
+      "returns": ["delete_property"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "merge_project_into_area",
+      "returns": ["area#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"area\"]"],
+      "name": "delete_the_moved_value",
+      "returns": ["delete_property"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "merge_topic_into_area",
+      "returns": ["area#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_second_merge",
+      "returns": [
+        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false#block_id=01TESTSPACE000000000000001"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_second_delete",
+      "returns": [
+        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_first_merge",
+      "returns": [
+        "undo_ops#reversed_op_type=rewrite_properties#new_op_type=rewrite_properties#is_redo=false#block_id=01TESTSPACE000000000000001"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_first_delete",
+      "returns": [
+        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
+    }
+  ],
+  "name": "property_key_merge_twice_undo",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "area",
+        "value": {
+          "value_text": "old"
+        }
+      },
+      "command": "set_property",
+      "comment": "O1",
+      "name": "set_area",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "project",
+        "value": {
+          "value_text": "mine"
+        }
+      },
+      "command": "set_property",
+      "comment": "O2",
+      "name": "set_project",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "topic",
+        "value": {
+          "value_text": "theirs"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3",
+      "name": "set_topic",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "area"
+      },
+      "command": "delete_property",
+      "comment": "O4 — the delete whose undo the rest is about.",
+      "name": "delete_area",
+      "via": "command"
+    },
+    {
+      "args": {
+        "acknowledged": {
+          "dropped": 0,
+          "moved": 1
+        },
+        "fromKey": "project",
+        "intoKey": "area",
+        "spaceId": "$SPACE"
+      },
+      "command": "merge_property_key",
+      "comment": "O5 — `one` holds `area = mine`.",
+      "name": "merge_project_into_area",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "area"
+      },
+      "command": "delete_property",
+      "comment": "O6",
+      "name": "delete_the_moved_value",
+      "via": "command"
+    },
+    {
+      "args": {
+        "acknowledged": {
+          "dropped": 0,
+          "moved": 1
+        },
+        "fromKey": "topic",
+        "intoKey": "area",
+        "spaceId": "$SPACE"
+      },
+      "command": "merge_property_key",
+      "comment": "O7 — `one` holds `area = theirs`.",
+      "name": "merge_topic_into_area",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O7"]
+      },
+      "command": "undo_ops",
+      "comment": "O8 — `topic = theirs` again.",
+      "name": "undo_the_second_merge",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O6"]
+      },
+      "command": "undo_ops",
+      "comment": "O9 — `area = mine`.",
+      "name": "undo_the_second_delete",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O5"]
+      },
+      "command": "undo_ops",
+      "comment": "O10 — `project = mine` again.",
+      "name": "undo_the_first_merge",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O4"]
+      },
+      "command": "undo_ops",
+      "comment": "`area = old`, beside `project = mine`.",
+      "name": "undo_the_first_delete",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "one",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "property_defs": [
+      {
+        "key": "area",
+        "options": null,
+        "value_type": "text"
+      },
+      {
+        "key": "project",
+        "options": null,
+        "value_type": "text"
+      },
+      {
+        "key": "topic",
+        "options": null,
+        "value_type": "text"
+      }
+    ],
+    "tags": []
+  }
+}
