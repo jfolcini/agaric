@@ -1,4 +1,4 @@
-# Session 4989 — a wide Month shows each day's first words and tasks
+# Session 4992 — a wide Month shows each day's first words and tasks
 
 PR 2 of #7592. A month of notes and tasks showed marks and counts, so a day had to be opened to be read.
 
