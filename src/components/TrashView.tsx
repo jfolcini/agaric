@@ -499,7 +499,7 @@ export function TrashView(): React.ReactElement {
                   {t('trash.restoreAllHeaderButton')}
                 </Button>
                 <Button
-                  variant="destructive"
+                  variant="outline"
                   size="sm"
                   onClick={() => setConfirmEmptyTrash(true)}
                   data-testid="trash-empty-trash-btn"

@@ -28,6 +28,7 @@ import { blockIndex, depthOf, startOf } from '@/editor/page-mode/page-document'
 import { PageGrip } from '@/editor/page-mode/page-gutter'
 import { blockIdOf } from '@/editor/token-ids'
 import { MAX_SPEED, SCROLL_ZONE } from '@/hooks/useAutoScrollOnDrag'
+import { DROP_LINE_CLASS } from '@/lib/drop-line'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { MAX_BLOCK_DEPTH, projectDepth, type TreeItem } from '@/lib/tree-utils'
@@ -203,9 +204,7 @@ class DragController {
       this.faded.push(dom)
     }
     this.bar = document.createElement('div')
-    // Block mode's drop indicator (`SortableBlockWrapper`).
-    this.bar.className =
-      'drop-indicator fixed z-50 pointer-events-none h-[5px] bg-ring rounded-full ring-2 ring-ring/20'
+    this.bar.className = `${DROP_LINE_CLASS} fixed z-50 pointer-events-none`
     this.bar.setAttribute('aria-hidden', 'true')
     this.bar.setAttribute('data-testid', 'page-drop-indicator')
     document.body.append(this.bar)

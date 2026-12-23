@@ -374,7 +374,7 @@ describe('BlockListRenderer', () => {
     const target = screen.getByTestId('drag-indent-guide-1')
     expect(target).toHaveAttribute('data-target', 'true')
     expect(target.className).toContain('w-0.5')
-    expect(target.className).toContain('bg-ring/70')
+    expect(target.className).toContain('bg-(--accent-blue)/70')
 
     // Non-target guides stay faint and thin.
     for (const level of [2, 3]) {
@@ -448,7 +448,7 @@ describe('BlockListRenderer', () => {
     )
 
     const sentinelLi = container.querySelector('li[aria-hidden]')
-    expect(sentinelLi).toHaveClass('bg-ring/5')
+    expect(sentinelLi).toHaveClass('bg-(--accent-blue)/5')
   })
 
   it('does not tint the sentinel drop zone when it is not the over-target (#991)', () => {
@@ -460,7 +460,7 @@ describe('BlockListRenderer', () => {
     )
 
     const sentinelLi = container.querySelector('li[aria-hidden]')
-    expect(sentinelLi?.className).not.toContain('bg-ring/5')
+    expect(sentinelLi?.className).not.toContain('bg-(--accent-blue)/5')
   })
 
   it('does not render empty state when blocks exist', () => {

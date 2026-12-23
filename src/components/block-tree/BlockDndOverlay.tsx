@@ -38,7 +38,8 @@ interface BlockDndOverlayProps {
 function dropSettleAnimation(): DropAnimation {
   return {
     duration: shouldReduceMotion() ? 0 : 180,
-    easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)',
+    // `--ease-out`: dnd-kit hands this to the Web Animations API, which reads no variable.
+    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
   }
 }
 
@@ -110,7 +111,7 @@ export function BlockDndOverlay({
             aria-hidden="true"
             style={{ paddingLeft: `calc(var(--indent-width) * ${depth})` }}
           >
-            <div className="relative max-w-md truncate rounded-md border bg-card px-3 py-1.5 text-sm opacity-70 shadow-(--shadow-overlay)">
+            <div className="relative max-w-md truncate rounded-md border bg-card px-3 py-1.5 text-sm opacity-70 shadow-(--shadow-floating)">
               {ghost}
               {isSubtree && (
                 <span

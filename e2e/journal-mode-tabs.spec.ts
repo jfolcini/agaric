@@ -33,3 +33,12 @@ test('the journal mode tabs switch view from the keyboard @journal', async ({ pa
   await expect(page.locator('#journal-panel-stream').getByTestId('journal-stream')).toBeVisible()
   await expect(page.getByTestId('agenda-view')).toHaveCount(0)
 })
+
+test("the current mode's line lies on the header's own line @journal", async ({ page }) => {
+  await waitForBoot(page)
+  const tab = page.getByRole('tab', { name: 'Daily view' })
+  const bottoms = await tab.evaluate((el) =>
+    [el, el.closest('header')].map((part) => part?.getBoundingClientRect().bottom),
+  )
+  expect(bottoms[0]).toBe(bottoms[1])
+})

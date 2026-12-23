@@ -450,3 +450,17 @@ describe('Repeat sub-grouping (#1106)', () => {
     expect(cats).toEqual(new Set([CADENCE, ANCHORING]))
   })
 })
+
+describe('task commands', () => {
+  it("draw each state's box as a page draws it: empty, dotted, crossed, ticked", () => {
+    const icons = SLASH_COMMANDS.filter((c) => c.category === 'slashCommand.categories.tasks').map(
+      (c) => [c.id, c.icon?.displayName],
+    )
+    expect(icons.slice(0, 4)).toEqual([
+      ['todo', 'Square'],
+      ['doing', 'SquareDot'],
+      ['cancelled', 'SquareX'],
+      ['done', 'SquareCheck'],
+    ])
+  })
+})

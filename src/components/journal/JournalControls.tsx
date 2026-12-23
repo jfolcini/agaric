@@ -179,15 +179,17 @@ export function JournalControls(): React.ReactElement {
         activationMode="manual"
         className="contents"
       >
-        {/* The header's own border is the line under these tabs. */}
+        {/* The header's own border is the line under these tabs: they take the
+            bar's height and reach over that border by its 1 px. */}
         <TabsList
-          className="shrink-0 border-b-0 max-lg:hidden"
+          className="-mb-px h-12 shrink-0 items-stretch border-b-0 max-lg:hidden"
           aria-label={t('journal.viewModeLabel')}
         >
           {JOURNAL_MODES.map((m) => (
             <TabsTrigger
               key={m}
               value={m}
+              className="mb-0"
               // The panel is JournalPage's, outside this tree, so the ids are ours.
               id={journalTabId(m)}
               aria-controls={journalPanelId(m)}

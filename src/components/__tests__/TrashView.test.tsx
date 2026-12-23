@@ -1671,9 +1671,16 @@ describe('TrashView', () => {
 
     await screen.findByText('item 1')
     const emptyTrashBtn = screen.getByTestId('trash-empty-trash-btn')
+    // The red button is the dialog's; the one that opens it is not.
+    expect(emptyTrashBtn).not.toHaveClass('bg-destructive')
     await user.click(emptyTrashBtn)
 
     expect(screen.getByText('Empty trash?')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: t('trash.yesDeleteButton'),
+      }),
+    ).toHaveClass('bg-destructive')
     // Dialog description shows the count of trashed items.
     expect(
       screen.getByText('Permanently delete 1 item? This cannot be undone.'),
