@@ -659,7 +659,7 @@ pub async fn first_child_for_blocks(
 /// blocks.
 ///
 /// Leaves out the blocks `pagination::list_trash` leaves out: no text,
-/// children, files, properties or tags.
+/// children, files, properties, tags, task state, priority or dates.
 ///
 /// Returns the raw row count — descendants of a deleted root are
 /// counted individually. The badge only needs a non-zero / count

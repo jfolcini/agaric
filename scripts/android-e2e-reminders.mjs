@@ -36,9 +36,8 @@ const SETTINGS = english('sidebar.settings')
 const REMINDERS_TAB = english('settings.tabNotifications')
 const REMIND_ME = english('notifications.enableLabel')
 const DUE = english('block.dueDate').split('{{')[0]
-// A checkbox is named with its task's text after this.
-const COMPLETE = english('block.taskComplete').replace('{{state}}', 'TODO')
-const REOPEN = english('block.taskReopen').replace('{{state}}', 'DONE')
+const TODO = english('block.taskState.todo')
+const DONE = english('block.taskState.done')
 const KEYCODE_ENTER = '66'
 const KEYCODE_MOVE_END = '123'
 const ALARM_TIMEOUT_MS = 20_000
@@ -49,7 +48,10 @@ const PAST_A_TICK_MS = 75_000
 const TASK = `agaricreminder${Date.now()}`
 
 const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
-const onTask = (nodes) => nodes.find((n) => n.label.includes(TASK) && !n.label.startsWith(COMPLETE))
+// The checkbox is named with its task's text, then its state.
+const isBox = (n, state) => n.label.startsWith(TASK) && n.label.endsWith(state)
+const box = (state) => (nodes) => nodes.find((n) => isBox(n, state))
+const onTask = (nodes) => nodes.find((n) => n.label.includes(TASK) && !isBox(n, TODO))
 const starting = (start) => (nodes) => nodes.find((n) => n.label.startsWith(start))
 const key = (code) => adb(['shell', 'input', 'keyevent', code])
 const type = (text) => adb(['shell', 'input', 'text', `'${text.replaceAll(' ', '%s')}'`])
@@ -132,7 +134,7 @@ async function main() {
   tap(await waitFor('no capture button', labelled(CAPTURE)))
   open('today')
   await waitFor(`'${TASK}' never reached the journal`, (nodes) =>
-    labelled(ADD_BLOCK)(nodes) && starting(COMPLETE)(nodes) ? onTask(nodes) : undefined,
+    labelled(ADD_BLOCK)(nodes) && box(TODO)(nodes) ? onTask(nodes) : undefined,
   )
   // A tap can land while the keyboard moves the page, so it repeats until the
   // cursor is in the task.
@@ -160,14 +162,14 @@ async function main() {
   await expectAlarms(1, 'after a restart of the phone', BOOT_TIMEOUT_MS)
 
   open('today')
-  tap(await waitFor('the task had no checkbox', starting(COMPLETE)))
-  await waitFor('the task was not finished', starting(REOPEN))
+  tap(await waitFor('the task had no checkbox', box(TODO)))
+  await waitFor('the task was not finished', box(DONE))
   await leave()
   await expectAlarms(0, 'with the task finished')
 
   open('today')
-  tap(await waitFor('the finished task had no checkbox', starting(REOPEN)))
-  await waitFor('the task was not opened again', starting(COMPLETE))
+  tap(await waitFor('the finished task had no checkbox', box(DONE)))
+  await waitFor('the task was not opened again', box(TODO))
   await leave()
   await expectAlarms(1, 'with the task open again')
 

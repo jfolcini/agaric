@@ -17,10 +17,10 @@ use agaric_core::error::AppError;
 ///
 /// Ordered by `(deleted_at DESC, id ASC)` — most recently deleted first.
 ///
-/// A block with no text, children, files, properties or tags is left out unless
-/// `include_empty`: restoring it gives nothing back, and only Empty Trash,
-/// which removes what is not listed too, asks for it. `count_trash_inner`
-/// repeats the condition.
+/// A block with no text, children, files, properties, tags, task state,
+/// priority or dates is left out unless `include_empty`: restoring it gives
+/// nothing back, and only Empty Trash, which removes what is not listed too,
+/// asks for it. `count_trash_inner` repeats the condition.
 ///
 /// When `space_id` is `Some`, only trash roots in that space (`b.space_id`)
 /// are returned; a soft-deleted block keeps its `space_id`.
