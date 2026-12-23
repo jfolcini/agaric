@@ -26,10 +26,10 @@ export interface PageModeOpening {
   place: ScrollPlace | null
 }
 
-/** Each mode's rows of the page, a page view's or the journal day's: page mode's blocks, block mode's tree rows. */
+/** Each mode's rows of the notes, a page's or a journal day's: page mode's blocks, block mode's tree rows. */
 const ROWS = {
-  page: '.page-editor [data-page-block-id], .journal-day-page [data-page-block-id]',
-  blocks: '.page-editor li[data-block-id], .journal-day-page li[data-block-id]',
+  page: '#main-content [data-page-block-id]:not([data-slot="below-notes"] *)',
+  blocks: '#main-content li[data-block-id]:not([data-slot="below-notes"] *)',
 } as const
 
 function rowId(row: Element): string | null {
@@ -57,11 +57,13 @@ export function scrollPlace(): ScrollPlace | null {
 
 /**
  * Scroll the page so `place`'s block, as `mode` draws it, starts where it did; nothing if it is
- * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`).
+ * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`); without a
+ * switch between them the one mode on screen needs no naming.
  */
-export function restoreScrollPlace(place: ScrollPlace, mode: keyof typeof ROWS): void {
+export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS): void {
   const box = scroller()
-  const row = [...document.querySelectorAll(ROWS[mode])].find((el) => rowId(el) === place.blockId)
+  const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
+  const row = [...rows].find((el) => rowId(el) === place.blockId)
   if (box === null || row === undefined) return
   box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
 }

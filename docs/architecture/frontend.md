@@ -83,6 +83,7 @@ BootGate
     NoPeersPairing        (no-peers dialog → pairing dialog)
     SidebarInset
       ViewHeaderOutletProvider
+        FocusModeExit     (Focus mode only)
         Header bar
         StorageFailureBanner
         TabBar
@@ -103,6 +104,8 @@ An open page's (`PageHeader`), and every view's on a touch phone, goes to a seco
 `HeaderBarSlot` is the same for the top bar: `HeaderBar` portals a page's name and controls into it (`PageBar`), and on a phone a Settings section's or a day's, so their state stays with the view.
 
 `QuickAccessBar` slides under the header bar as the reader scrolls down, and takes the outlet with it. The scroller always begins a row's height higher, behind them, with as much more room at its top, and its pane, which ends where they do, cuts it off, so the text and the scrollbar keep their place. `useScrollPast` says where the reader is (`data-recents`), and `src/index.css` does the rest. What sticks in the scroller stands clear of the row: a bar of the text at `--recents-foot`, where the row ends at that moment, a column beside the text at `--recents-h`, so that it keeps still. Both are 0 where there is no row.
+
+`FocusModeProvider` (`src/hooks/useFocusMode.tsx`, above `App`) holds Focus mode. `SidebarProvider` puts it on the shell as `data-focus-mode`, and one rule in `src/index.css` hides the chrome by `data-slot`: `title-actions` for the buttons beside a title, `below-notes` for what follows the notes. New chrome of either kind takes that slot.
 
 ## View transitions & scroll restoration
 

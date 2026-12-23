@@ -118,9 +118,10 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Back / forward, as the header's arrows. The mouse's back and forward buttons do the same, for desktops that keep `Ctrl+Alt+←/→` for workspaces |
 | `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
-| `Escape` | Close all overlays; clear selection |
+| `Escape` | Close all overlays; clear selection. In Focus mode, the last press leaves it: from a block, the first leaves the block, the second clears its selection, the third leaves Focus mode |
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical) |
-| `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor) |
+| `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor); in Focus mode, leave it |
+| `F11` | Focus mode on or off, also while typing |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, and the page picked or created there opens in a new tab |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
