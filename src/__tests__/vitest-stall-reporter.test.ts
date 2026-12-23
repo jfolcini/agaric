@@ -28,5 +28,5 @@ it('names the files a run is still in after 10 minutes, and how far each got', (
 
   vi.advanceTimersByTime(1)
   expect(printed.slice(1, -1)).toEqual(['  stuck.ts: running its tests', '  loading.ts: importing'])
-  expect(printed.at(-1)).toMatch(/PID\s+STAT/)
+  expect(printed.at(-1)).toMatch(/PID\s+PPID\s+STAT/)
 })
