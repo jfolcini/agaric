@@ -978,7 +978,7 @@ describe('AdvancedQueryView', () => {
       // Add a Tag leaf into the nested mini-builder (a SECOND Add-filter dialog).
       await user.click(within(editor).getByRole('button', { name: 'Add filter' }))
       const inner = await waitFor(() => {
-        const all = screen.getAllByRole('dialog', { name: 'Add a filter' })
+        const all = screen.getAllByRole('dialog', { name: 'Add filter' })
         if (all.length < 2) throw new Error('inner popover not yet open')
         return all.at(-1) as HTMLElement
       })
@@ -989,13 +989,13 @@ describe('AdvancedQueryView', () => {
       await waitFor(() =>
         expect(
           within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-            name: 'Apply',
+            name: 'Add',
           }),
         ).toBeEnabled(),
       )
       await user.click(
         within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-          name: 'Apply',
+          name: 'Add',
         }),
       )
 

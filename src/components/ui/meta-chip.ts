@@ -3,7 +3,7 @@
  * place, `+N`. One
  * height, padding and icon gap, whatever the chip; all grow with the font-size
  * setting. `neutral` is a wash of the text's own colour, so it shows on a
- * hovered row too.
+ * hovered row too. A chip whose value decides its colour passes no tone.
  */
 
 import { cva } from 'class-variance-authority'
@@ -15,8 +15,6 @@ export const metaChipVariants = cva(
   {
     variants: {
       tone: {
-        /** The caller adds the colour, which its value decides. */
-        coloured: '',
         neutral: NEUTRAL_CHIP,
         outline: 'border border-border text-muted-foreground',
       },

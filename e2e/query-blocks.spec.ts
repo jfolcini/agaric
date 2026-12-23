@@ -60,11 +60,9 @@ test.describe('Query block creation @editor @search', () => {
 
     // Selecting it opens the visual builder instead of dumping raw syntax.
     await page.keyboard.press('Enter')
-    const tagInput = page.getByLabel('Tag prefix')
-    await expect(tagInput).toBeVisible()
 
     // Build a tag query and insert it.
-    await tagInput.fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query' }).click()
 
     // The block now renders as a QueryResult.
@@ -87,10 +85,8 @@ test.describe('Query block creation @editor @search', () => {
 
     // Selecting it opens the visual builder (same path as /query).
     await page.keyboard.press('Enter')
-    const tagInput = page.getByLabel('Tag prefix')
-    await expect(tagInput).toBeVisible()
 
-    await tagInput.fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query' }).click()
 
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()
@@ -105,7 +101,7 @@ test.describe('Query block creation @editor @search', () => {
     await page.keyboard.type('open work ', { delay: 20 })
     await typeSlashCommand(page, 'query')
     await page.keyboard.press('Enter')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query' }).click()
 
     await reopenPage(page, 'Getting Started')

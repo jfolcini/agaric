@@ -33,6 +33,7 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SectionCount } from '@/components/ui/section-count'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useReferenceControls } from '@/hooks/useReferenceControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import type { LinkKind, OutgoingLinkRow } from '@/lib/bindings'
@@ -132,6 +133,7 @@ export function OutgoingLinks({
   // Hidden until the first read for this page lands, and while the page links
   // nowhere. A chosen kind keeps the section, so the toggle stays to go back to All.
   const [settledFor, setSettledFor] = useState<string | null>(null)
+  const showControls = useReferenceControls(pageId, rows.length, kind !== null)
   if (!isLoading && settledFor !== pageId) setSettledFor(pageId)
   if (settledFor !== pageId || spaceId === null) return null
   if (!isLoading && !isError && rows.length === 0 && kind === null) return null
@@ -165,9 +167,11 @@ export function OutgoingLinks({
       </CollapsiblePanelHeader>
       {!collapsed && (
         <>
-          <div className={REFERENCE_CONTROLS_CLASS}>
-            <KindToggle kind={kind} onKindChange={setKind} />
-          </div>
+          {showControls && (
+            <div className={REFERENCE_CONTROLS_CLASS}>
+              <KindToggle kind={kind} onKindChange={setKind} />
+            </div>
+          )}
           <ListViewState
             loading={isLoading}
             items={groups}

@@ -1,4 +1,13 @@
-import { activePopover, expect, openAddFilter, seedBulkPages, test, waitForBoot } from './helpers'
+import {
+  activePopover,
+  chooseSelectOption,
+  expect,
+  openAddFilter,
+  pickFilterRow,
+  seedBulkPages,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E coverage for Pages-view compound-filter chip-row.
@@ -14,7 +23,7 @@ import { activePopover, expect, openAddFilter, seedBulkPages, test, waitForBoot 
  *     have inbound + outbound links, so neither is an orphan / no-inbound.
  *   - `Projects`, `Meetings`, `Daily`, the meeting template have no links in
  *     either direction — they ARE orphans / no-inbound.
- * Every seeded page has child blocks, so `Stub` (childBlockCount === 0)
+ * Every seeded page has child blocks, so *Empty page*
  * narrows the list to zero — exercising the "chip row stays reachable at zero
  * results" path.
  */
@@ -27,22 +36,12 @@ async function openPagesView(page: import('@playwright/test').Page): Promise<voi
   await expect(page.getByRole('grid')).toBeVisible()
 }
 
-/**
- * The boolean Pages facets (`Orphan` / `Stub` / `No inbound links`) render
- * their menu-item label AND a muted description inside the SAME `<button>`,
- * so the button's accessible name is `"<Label><Description>"`. A bare
- * `{ name, exact: true }` therefore no longer matches — anchor the name with
- * a start-of-string regex so the description tail is ignored while the match
- * stays unambiguous (the three labels share no common prefix).
- */
+/** Add a filter whose row applies at once. */
 async function addBooleanFacet(
   page: import('@playwright/test').Page,
-  label: 'Orphan' | 'Stub' | 'No inbound links',
+  label: 'No links in or out' | 'Empty page' | 'No inbound links',
 ): Promise<void> {
-  await openAddFilter(page)
-  await activePopover(page)
-    .getByRole('button', { name: new RegExp(`^${label}`) })
-    .click()
+  await pickFilterRow(page, label)
 }
 
 interface BootOpts {
@@ -77,31 +76,19 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
 
   test('Add-Filter popover offers the shared and Pages-only facets', async ({ page }) => {
     await bootPages(page)
-    await openAddFilter(page)
-    const pop = activePopover(page)
-    await expect(pop).toBeVisible()
-
-    // Category headings.
-    await expect(pop.getByText('Filters', { exact: true })).toBeVisible()
-    await expect(pop.getByText('Pages', { exact: true })).toBeVisible()
-
-    // Shared value-facets — these menu items carry only their label, so an
-    // exact accessible-name match is correct.
-    for (const facet of ['Tag', 'Page path', 'Has property']) {
-      // Added a muted description inside each value-facet menu
-      // item (matching the boolean facets below), so the accessible name is
-      // now `<label> <description>` — anchor on the label prefix.
-      await expect(pop.getByRole('button', { name: new RegExp(`^${facet}`) })).toBeVisible()
-    }
-    // Pages-only boolean facets — each menu item appends a muted description
-    // to its accessible name, so anchor on the label prefix instead.
-    for (const facet of ['Orphan', 'Stub', 'No inbound links']) {
-      await expect(pop.getByRole('button', { name: new RegExp(`^${facet}`) })).toBeVisible()
-    }
-    // Last-edited buckets + Priority quick-picks render as inline buttons.
-    await expect(pop.getByRole('button', { name: 'Edited today' })).toBeVisible()
-    await expect(pop.getByText('Priority', { exact: true })).toBeVisible()
-    await expect(pop.getByRole('button', { name: '1', exact: true })).toBeVisible()
+    const pop = await openAddFilter(page)
+    // The row says what such a filter looks like, or nothing where it applies at once.
+    await expect(pop.getByTestId('add-filter-menu').getByRole('button')).toHaveText([
+      'Tag#work',
+      'Page pathWork/*',
+      'Has propertystatus = done',
+      'Last editedthis week',
+      'Priority1',
+      'No links in or out',
+      'Empty page',
+      'No inbound links',
+      'Exclude journal pages2026-01-31',
+    ])
 
     // Search-only primitives are NEVER offered on the Pages surface.
     await expect(pop.getByText('Regex', { exact: true })).toHaveCount(0)
@@ -134,25 +121,25 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await expect(grid.getByText('Quick Notes')).toBeVisible()
   })
 
-  test('Stub narrows to zero yet keeps the chip row reachable; remove restores', async ({
+  test('Empty page narrows to zero yet keeps the chip row reachable; remove restores', async ({
     page,
   }) => {
     await bootPages(page)
     const grid = page.getByRole('grid')
     await expect(grid.getByText('Getting Started')).toBeVisible()
 
-    await addBooleanFacet(page, 'Stub')
+    await addBooleanFacet(page, 'Empty page')
 
-    // Every seeded page has children → Stub empties the result set.
-    await expect(page.getByRole('group', { name: 'Filter: Stub' })).toBeVisible()
+    // Every seeded page has children → Empty page empties the result set.
+    await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toBeVisible()
     await expect(grid.getByText('Getting Started')).toHaveCount(0)
     await expect(grid.getByText('Projects')).toHaveCount(0)
     // Crucially, the chip row stays mounted so the user can always recover.
     await expect(page.getByTestId('page-browser-filter-row')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add filter' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Remove filter Stub' }).click()
-    await expect(page.getByRole('group', { name: 'Filter: Stub' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Remove filter Empty page' }).click()
+    await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toHaveCount(0)
     await expect(page.getByRole('grid').getByText('Getting Started')).toBeVisible()
   })
 
@@ -160,19 +147,19 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await bootPages(page)
     const grid = page.getByRole('grid')
 
-    // Add "No inbound links" (keeps orphan pages) then "Stub" (needs 0
+    // Add "No inbound links" (keeps orphan pages) then "Empty page" (needs 0
     // children) — the intersection is empty for the seed.
     await addBooleanFacet(page, 'No inbound links')
-    await addBooleanFacet(page, 'Stub')
+    await addBooleanFacet(page, 'Empty page')
 
     await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
-    await expect(page.getByRole('group', { name: 'Filter: Stub' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toBeVisible()
     await expect(grid.getByText('Projects')).toHaveCount(0)
 
-    // Remove ONLY the Stub chip — the other chip survives and the
+    // Remove ONLY the Empty page chip — the other chip survives and the
     // no-inbound result set returns.
-    await page.getByRole('button', { name: 'Remove filter Stub' }).click()
-    await expect(page.getByRole('group', { name: 'Filter: Stub' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Remove filter Empty page' }).click()
+    await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
     await expect(page.getByRole('grid').getByText('Projects')).toBeVisible()
   })
@@ -268,15 +255,10 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
 
   test('Tag picker: Back returns to the menu, picking a tag applies a chip', async ({ page }) => {
     await bootPages(page)
-    await openAddFilter(page)
-    const pop = activePopover(page)
-
-    await pop.getByRole('button', { name: /^Tag/ }).click()
-    // Back returns to the category menu.
-    await pop.getByRole('button', { name: 'Back' }).click()
-    // The Stub menu item's accessible name now carries its description tail,
-    // so anchor on the label prefix rather than matching exactly.
-    await expect(pop.getByRole('button', { name: /^Stub/ })).toBeVisible()
+    const pop = await pickFilterRow(page, 'Tag')
+    await expect(pop.getByRole('combobox', { name: 'Search tags...' })).toBeFocused()
+    await pop.getByRole('button', { name: 'Back to all filters' }).click()
+    await expect(pop.getByRole('button', { name: /^Tag/ })).toBeFocused()
 
     // Re-open and pick a tag by NAME — the facet is a picker, not a ULID box.
     await pop.getByRole('button', { name: /^Tag/ }).click()
@@ -287,34 +269,30 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
 
   test('Page-path inline editor adds a chip', async ({ page }) => {
     await bootPages(page)
-    await openAddFilter(page)
-    const pop = activePopover(page)
-    await pop.getByRole('button', { name: /^Page path/ }).click()
-    await pop.getByPlaceholder('e.g. Projects/*').fill('Projects/*')
-    await pop.getByRole('button', { name: 'Apply' }).click()
+    const pop = await pickFilterRow(page, 'Page path')
+    await pop.getByLabel('Page path').fill('Projects/*')
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Filter: path: Projects/*' })).toBeVisible()
   })
 
   test('Has-property editor adds a key=value chip', async ({ page }) => {
     await bootPages(page)
-    await openAddFilter(page)
-    const pop = activePopover(page)
-    await pop.getByRole('button', { name: /^Has property/ }).click()
-    await pop.getByPlaceholder('Property key').fill('status')
+    const pop = await pickFilterRow(page, 'Has property')
+    await chooseSelectOption(page, 'Property key', 'status')
     // Default op is `is` (Eq) → the value input is shown and required.
     await pop.getByPlaceholder('Value', { exact: true }).fill('active')
-    await pop.getByRole('button', { name: 'Apply' }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Filter: status = active' })).toBeVisible()
   })
 
   test('Priority and Last-edited quick-picks add chips', async ({ page }) => {
     await bootPages(page)
-    await openAddFilter(page)
-    await activePopover(page).getByRole('button', { name: '1', exact: true }).click()
+    const priority = await pickFilterRow(page, 'Priority')
+    await priority.getByRole('button', { name: '1', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Filter: priority 1' })).toBeVisible()
 
-    await openAddFilter(page)
-    await activePopover(page).getByRole('button', { name: 'Edited today' }).click()
+    const edited = await pickFilterRow(page, 'Last edited')
+    await edited.getByRole('button', { name: 'Edited today' }).click()
     await expect(page.getByRole('group', { name: 'Filter: Edited today' })).toBeVisible()
   })
 
@@ -344,11 +322,9 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     // eight different path globs — each is a unique `PathGlob{pattern}` so none
     // collapse, and none narrow the seed to zero in a way that hides the row.
     for (let i = 0; i < 8; i++) {
-      await openAddFilter(page)
-      const pop = activePopover(page)
-      await pop.getByRole('button', { name: /^Page path/ }).click()
-      await pop.getByPlaceholder('e.g. Projects/*').fill(`p${i}`)
-      await pop.getByRole('button', { name: 'Apply' }).click()
+      const pop = await pickFilterRow(page, 'Page path')
+      await pop.getByLabel('Page path').fill(`p${i}`)
+      await pop.getByRole('button', { name: 'Add', exact: true }).click()
     }
     await expect(page.getByRole('group', { name: /^Filter: path:/ })).toHaveCount(8)
 
@@ -357,14 +333,16 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await expect(activePopover(page).getByText('Many filters can slow the view.')).toBeVisible()
   })
 
-  test('dedupes a structurally-identical chip (re-adding Orphan is a no-op)', async ({ page }) => {
+  test('dedupes a structurally-identical chip (re-adding No links in or out is a no-op)', async ({
+    page,
+  }) => {
     await bootPages(page)
     // Re-applying the same boolean facet must not stack a
     // duplicate pill (an AND of a condition with itself is pure noise).
-    await addBooleanFacet(page, 'Orphan')
-    await expect(page.getByRole('group', { name: 'Filter: Orphan' })).toHaveCount(1)
-    await addBooleanFacet(page, 'Orphan')
-    await expect(page.getByRole('group', { name: 'Filter: Orphan' })).toHaveCount(1)
+    await addBooleanFacet(page, 'No links in or out')
+    await expect(page.getByRole('group', { name: 'Filter: No links in or out' })).toHaveCount(1)
+    await addBooleanFacet(page, 'No links in or out')
+    await expect(page.getByRole('group', { name: 'Filter: No links in or out' })).toHaveCount(1)
   })
 
   test('paginates a filtered set under the recently-modified (last-edited keyset) sort', async ({

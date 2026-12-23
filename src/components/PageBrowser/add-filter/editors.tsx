@@ -1,31 +1,18 @@
 /**
- * AddFilterPopover — inline value/predicate editor sub-components (extracted
- * from `AddFilterPopover.tsx`). Each editor is a controlled view: the
- * parent owns the state and the emit/guard logic, the editor renders the inputs
- * and reports back via callbacks. The shared `EditorFooter` and
- * `MultiSelectGroup` are co-located here.
+ * The forms of *Add filter* only Pages and Query have (a date comparison, a
+ * linked page), and the page picker they share with the property form and
+ * *Build query*. The shared forms are in `components/filters/forms/`.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { FileSearch } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
-import { TagSearchList } from '@/components/filters/forms/TagSearchList'
-import {
-  BLOCK_TYPE_VALUES,
-  DATE_OPS,
-  type DateOpKind,
-  type PropertyOpKind,
-  type PropertyValueKind,
-  TODO_STATE_VALUES,
-  VALUE_BEARING_OPS,
-} from '@/components/PageBrowser/add-filter/vocab'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { FieldError } from '@/components/ui/field-error'
+import { FilterForm } from '@/components/filters/forms/FilterForm'
+import { DATE_OPS, type DateOpKind } from '@/components/PageBrowser/add-filter/vocab'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -37,427 +24,36 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import type { PageHeading } from '@/lib/bindings'
+import type { DatePredicate, PageHeading } from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
-import { validateGlob } from '@/lib/search-query'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
-/**
- * Editor for the `PathGlob` facet. Mirrors `InlineValueEditor`'s UX (autoFocus +
- * Enter-to-apply, Apply gated on a non-blank pattern the Search parser's
- * `validateGlob` accepts, its error shown inline) but
- * adds the "Exclude" toggle so the user can emit `PathGlob{exclude:true}`
- * ("not path:").
- */
-export function PathEditor({
-  value,
-  exclude,
-  onChange,
-  onExcludeChange,
-  onBack,
-  onApply,
-}: {
-  value: string
-  exclude: boolean
-  onChange: (v: string) => void
-  onExcludeChange: (v: boolean) => void
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const pattern = value.trim()
-  const globError = pattern.length > 0 ? validateGlob(pattern) : null
-  const globErrorId = useId()
-  const canApply = pattern.length > 0 && globError === null
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetPath')}</span>
-      <div>
-        <Input
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- this facet-path sub-editor renders only after the user opens it from the filter menu; focusing the path input lets them type immediately without an extra click/tab
-          autoFocus
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              if (canApply) onApply()
-            }
-          }}
-          placeholder={t('pageBrowser.filter.pathPlaceholder')}
-          aria-label={t('pageBrowser.filter.pathPlaceholder')}
-          aria-invalid={globError !== null ? true : undefined}
-          aria-describedby={globError !== null ? globErrorId : undefined}
-        />
-        {globError !== null && (
-          <FieldError id={globErrorId} className="px-1">
-            {globError.message}
-          </FieldError>
-        )}
-      </div>
-      <label className="flex items-center gap-2 px-1 text-xs">
-        <Checkbox
-          checked={exclude}
-          onCheckedChange={(next) => onExcludeChange(next === true)}
-          aria-label={t('pageBrowser.filter.pathExcludeLabel')}
-        />
-        {t('pageBrowser.filter.pathExcludeLabel')}
-      </label>
-      <div className="flex justify-between gap-2">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          {t('pageBrowser.filter.back')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={onApply}
-          disabled={!canApply}
-          aria-disabled={!canApply}
-        >
-          {t('pageBrowser.filter.apply')}
-        </Button>
-      </div>
-    </div>
-  )
+/** The predicate the fields say, or `null` while a date is missing. */
+function buildDatePredicate(op: DateOpKind, date: string, to: string): DatePredicate | null {
+  if (op === 'IsNull') return { type: op }
+  if (date === '') return null
+  if (op !== 'Between') return { type: op, date }
+  return to === '' ? null : { type: op, from: date, to }
 }
 
-/**
- * Editor for the `HasProperty` facet. Mirrors `InlineValueEditor`'s UX:
- * the key field `autoFocus`es and Enter applies from any input. The key is
- * always required.
- *
- * A predicate op selector offers `is` (Eq), `is not` (Ne), `exists`
- * (Exists) and `doesn't exist` (NotExists). For Eq/Ne the value input is shown
- * and required; for Exists/NotExists the value input is hidden and Apply is
- * enabled on a non-empty key alone. The predicate shape is built by the
- * parent's `applyProperty`.
- *
- * `ops` and `valueKind` are now passed in by the caller
- * (derived from the property's declared `value_type`; the Pages browser
- * keeps only the classic four operators of that set) rather
- * than hardcoded here, so this editor renders whatever comparison set and
- * value control the caller decides are in scope for the current surface +
- * key. The value control itself follows `valueKind`: a plain text box for
- * `Text`, a number input for `Num`, a date input for `Date`, and the shared
- * page/block picker (`usePagePicker`, also used by `LinkTargetEditor`) for
- * `Ref`.
- */
-export function PropertyEditor({
-  propKey,
-  propValue,
-  propOp,
-  ops,
-  valueKind,
-  onKeyChange,
-  onValueChange,
-  onOpChange,
-  onBack,
-  onApply,
+/** Due / Scheduled: a comparison and the date, or the two dates, it needs. */
+export function DatePredicateForm({
+  onAdd,
 }: {
-  propKey: string
-  propValue: string
-  propOp: PropertyOpKind
-  /** The predicate-op options to render, in display order (already filtered
-   * for the current surface/value-kind by the caller). */
-  ops: ReadonlyArray<{ value: PropertyOpKind; labelKey: string }>
-  /** Which `PropertyValue` variant the value control edits/emits. */
-  valueKind: PropertyValueKind
-  onKeyChange: (v: string) => void
-  onValueChange: (v: string) => void
-  onOpChange: (v: PropertyOpKind) => void
-  onBack: () => void
-  onApply: () => void
+  onAdd: (predicate: DatePredicate) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const needsValue = VALUE_BEARING_OPS.has(propOp)
-  // A `Num` value must parse to a finite number — a half-typed "-" or "3."
-  // stays syntactically non-blank but is not a value the engine can bind as
-  // an `f64`, so Apply must stay disabled until it resolves to one.
-  const numericValueOk = valueKind !== 'Num' || Number.isFinite(Number(propValue.trim()))
-  // Key always required; value required (and, for Num, numeric) only
-  // for the unary (value-bearing) operators.
-  const canApply =
-    propKey.trim().length > 0 && (!needsValue || (propValue.trim().length > 0 && numericValueOk))
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      if (canApply) onApply()
-    }
-  }
+  const [op, setOp] = useState<DateOpKind>('OnOrBefore')
+  const [date, setDate] = useState('')
+  const [to, setTo] = useState('')
+  const predicate = buildDatePredicate(op, date, to)
   return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetHasProperty')}</span>
-      <Input
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- this has-property sub-editor renders only after the user opens it from the filter menu; focusing the property-key input (the first of its fields) lets them type immediately without an extra click/tab
-        autoFocus
-        value={propKey}
-        onChange={(e) => onKeyChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={t('pageBrowser.filter.propertyKeyPlaceholder')}
-        aria-label={t('pageBrowser.filter.propertyKeyPlaceholder')}
-      />
-      <Select value={propOp} onValueChange={(v) => onOpChange(v as PropertyOpKind)}>
-        <SelectTrigger aria-label={t('pageBrowser.filter.propertyOpLabel')}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {ops.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {t(o.labelKey)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {needsValue &&
-        (valueKind === 'Ref' ? (
-          <PageRefInput value={propValue} onChange={onValueChange} />
-        ) : (
-          <Input
-            type={valueKind === 'Num' ? 'number' : valueKind === 'Date' ? 'date' : 'text'}
-            value={propValue}
-            onChange={(e) => onValueChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={t('pageBrowser.filter.propertyValuePlaceholder')}
-            aria-label={t('pageBrowser.filter.propertyValuePlaceholder')}
-          />
-        ))}
-      <div className="flex justify-between gap-2">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          {t('pageBrowser.filter.back')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={onApply}
-          disabled={!canApply}
-          aria-disabled={!canApply}
-        >
-          {t('pageBrowser.filter.apply')}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Shared Back/Apply footer for the advanced facet editors. Mirrors
- * the inline editors' footer (Apply gated/disabled when the editor's
- * required input is incomplete).
- */
-export function EditorFooter({
-  canApply,
-  onBack,
-  onApply,
-}: {
-  canApply: boolean
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  return (
-    <div className="flex justify-between gap-2">
-      <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-        {t('pageBrowser.filter.back')}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        onClick={onApply}
-        disabled={!canApply}
-        aria-disabled={!canApply}
-      >
-        {t('pageBrowser.filter.apply')}
-      </Button>
-    </div>
-  )
-}
-
-/**
- * A labelled multi-select checkbox row. Each value renders as a
- * checkbox the user toggles; the parent owns the membership set. Used by both
- * the State and Block-type editors.
- */
-export function MultiSelectGroup({
-  legend,
-  options,
-  selected,
-  optionLabel,
-  onToggle,
-}: {
-  legend: string
-  options: ReadonlyArray<string>
-  selected: ReadonlyArray<string>
-  optionLabel: (value: string) => string
-  onToggle: (value: string) => void
-}): React.ReactElement {
-  return (
-    <fieldset className="flex flex-col gap-1 px-1">
-      <legend className="text-xs font-medium">{legend}</legend>
-      {options.map((value) => {
-        const label = optionLabel(value)
-        return (
-          <label key={value} className="flex items-center gap-2 text-xs">
-            <Checkbox
-              checked={selected.includes(value)}
-              onCheckedChange={() => onToggle(value)}
-              aria-label={label}
-            />
-            {label}
-          </label>
-        )
-      })}
-    </fieldset>
-  )
-}
-
-/**
- * Editor for the `State` facet. A multi-select of todo-state values
- * plus a "none / unset" toggle (`is_null`) and an "exclude" toggle. Apply is
- * gated on at least one selected value OR the is-null toggle (an empty,
- * non-null State matches nothing). Emits
- * `{ type: 'State', values, is_null, exclude }`.
- */
-export function StateEditor({
-  values,
-  isNull,
-  exclude,
-  onToggleValue,
-  onIsNullChange,
-  onExcludeChange,
-  onBack,
-  onApply,
-}: {
-  values: ReadonlyArray<string>
-  isNull: boolean
-  exclude: boolean
-  onToggleValue: (value: string) => void
-  onIsNullChange: (v: boolean) => void
-  onExcludeChange: (v: boolean) => void
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const canApply = values.length > 0 || isNull
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetState')}</span>
-      <MultiSelectGroup
-        legend={t('pageBrowser.filter.stateValuesLabel')}
-        options={TODO_STATE_VALUES}
-        selected={values}
-        optionLabel={(v) => v}
-        onToggle={onToggleValue}
-      />
-      <label className="flex items-center gap-2 px-1 text-xs">
-        <Checkbox
-          checked={isNull}
-          onCheckedChange={(next) => onIsNullChange(next === true)}
-          aria-label={t('pageBrowser.filter.stateIsNullLabel')}
-        />
-        {t('pageBrowser.filter.stateIsNullLabel')}
-      </label>
-      <label className="flex items-center gap-2 px-1 text-xs">
-        <Checkbox
-          checked={exclude}
-          onCheckedChange={(next) => onExcludeChange(next === true)}
-          aria-label={t('pageBrowser.filter.excludeLabel')}
-        />
-        {t('pageBrowser.filter.excludeLabel')}
-      </label>
-      <EditorFooter canApply={canApply} onBack={onBack} onApply={onApply} />
-    </div>
-  )
-}
-
-/**
- * Editor for the `BlockType` facet. A multi-select of block types
- * plus an "exclude" toggle. Apply is gated on at least one selected value.
- * Emits `{ type: 'BlockType', values, exclude }`.
- */
-export function BlockTypeEditor({
-  values,
-  exclude,
-  onToggleValue,
-  onExcludeChange,
-  onBack,
-  onApply,
-}: {
-  values: ReadonlyArray<string>
-  exclude: boolean
-  onToggleValue: (value: string) => void
-  onExcludeChange: (v: boolean) => void
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const canApply = values.length > 0
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetBlockType')}</span>
-      <MultiSelectGroup
-        legend={t('pageBrowser.filter.blockTypeValuesLabel')}
-        options={BLOCK_TYPE_VALUES}
-        selected={values}
-        optionLabel={(v) => t(`pageBrowser.filter.blockType.${v}`)}
-        onToggle={onToggleValue}
-      />
-      <label className="flex items-center gap-2 px-1 text-xs">
-        <Checkbox
-          checked={exclude}
-          onCheckedChange={(next) => onExcludeChange(next === true)}
-          aria-label={t('pageBrowser.filter.excludeLabel')}
-        />
-        {t('pageBrowser.filter.excludeLabel')}
-      </label>
-      <EditorFooter canApply={canApply} onBack={onBack} onApply={onApply} />
-    </div>
-  )
-}
-
-/**
- * Editor for the `DueDate` / `Scheduled` facets. An operator dropdown
- * (is-null / before / after / on-or-before / on-or-after / on / between) plus
- * date input(s) — one for the single-date ops, two for `Between`, none for
- * `IsNull`. Apply is gated on the required date(s) being present. The parent's
- * `applyDate` builds the `DatePredicate` and emits the correct primitive.
- */
-export function DatePredicateEditor({
-  label,
-  op,
-  date,
-  date2,
-  onOpChange,
-  onDateChange,
-  onDate2Change,
-  onBack,
-  onApply,
-}: {
-  label: string
-  op: DateOpKind
-  date: string
-  date2: string
-  onOpChange: (v: DateOpKind) => void
-  onDateChange: (v: string) => void
-  onDate2Change: (v: string) => void
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const isNull = op === 'IsNull'
-  const isBetween = op === 'Between'
-  const canApply =
-    isNull || (isBetween ? date.trim() !== '' && date2.trim() !== '' : date.trim() !== '')
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{label}</span>
-      <Select value={op} onValueChange={(v) => onOpChange(v as DateOpKind)}>
-        <SelectTrigger aria-label={t('pageBrowser.filter.dateOpLabel')}>
+    <FilterForm canAdd={predicate !== null} onAdd={() => predicate && onAdd(predicate)}>
+      <Select value={op} onValueChange={(next) => setOp(next as DateOpKind)}>
+        <SelectTrigger size="sm" aria-label={t('pageBrowser.filter.dateOpLabel')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -468,74 +64,27 @@ export function DatePredicateEditor({
           ))}
         </SelectContent>
       </Select>
-      {!isNull && (
+      {op !== 'IsNull' && (
         <Input
+          size="sm"
           type="date"
           value={date}
-          onChange={(e) => onDateChange(e.target.value)}
-          aria-label={
-            isBetween ? t('pageBrowser.filter.dateFromLabel') : t('pageBrowser.filter.dateLabel')
-          }
+          onChange={(e) => setDate(e.target.value)}
+          aria-label={t(
+            op === 'Between' ? 'pageBrowser.filter.dateFromLabel' : 'pageBrowser.filter.dateLabel',
+          )}
         />
       )}
-      {isBetween && (
+      {op === 'Between' && (
         <Input
+          size="sm"
           type="date"
-          value={date2}
-          onChange={(e) => onDate2Change(e.target.value)}
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
           aria-label={t('pageBrowser.filter.dateToLabel')}
         />
       )}
-      <EditorFooter canApply={canApply} onBack={onBack} onApply={onApply} />
-    </div>
-  )
-}
-
-/**
- * Editor for the `Created` facet. An after/before date range; either
- * bound may be left blank (→ `null`). Apply is gated on at least one bound being
- * set. Emits `{ type: 'Created', after, before }`.
- */
-export function CreatedEditor({
-  after,
-  before,
-  onAfterChange,
-  onBeforeChange,
-  onBack,
-  onApply,
-}: {
-  after: string
-  before: string
-  onAfterChange: (v: string) => void
-  onBeforeChange: (v: string) => void
-  onBack: () => void
-  onApply: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const canApply = after.trim() !== '' || before.trim() !== ''
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetCreated')}</span>
-      <label className="flex flex-col gap-1 px-1 text-xs">
-        {t('pageBrowser.filter.createdAfterLabel')}
-        <Input
-          type="date"
-          value={after}
-          onChange={(e) => onAfterChange(e.target.value)}
-          aria-label={t('pageBrowser.filter.createdAfterLabel')}
-        />
-      </label>
-      <label className="flex flex-col gap-1 px-1 text-xs">
-        {t('pageBrowser.filter.createdBeforeLabel')}
-        <Input
-          type="date"
-          value={before}
-          onChange={(e) => onBeforeChange(e.target.value)}
-          aria-label={t('pageBrowser.filter.createdBeforeLabel')}
-        />
-      </label>
-      <EditorFooter canApply={canApply} onBack={onBack} onApply={onApply} />
-    </div>
+    </FilterForm>
   )
 }
 
@@ -545,9 +94,9 @@ const NO_PAGES: readonly PageHeading[] = []
  * Shared page list + search-by-title state for a page/block picker: the
  * space's page index (`src/lib/page-index.ts`), filtered client-side with the
  * Unicode-aware fold.
- * Extracted so `LinkTargetEditor` (the LinksTo/LinkedFrom
- * facets) and `PageRefInput` (the `Ref`-valued property and backlink-target picker)
- * share ONE "search pages by title, resolve missing titles" implementation
+ * Shared by `LinkTargetForm` (the LinksTo/LinkedFrom facets)
+ * and `PageRefInput` (the `Ref`-valued property and backlink-target picker):
+ * ONE "search pages by title, resolve missing titles" implementation
  * rather than growing a second, drifting copy.
  */
 function usePagePicker(search: string): {
@@ -586,7 +135,7 @@ function usePagePicker(search: string): {
 
 /**
  * Renders the scrollable page-picker list body (spinner / empty state / rows)
- * Shared by `LinkTargetEditor` and `PageRefInput`.
+ * Shared by `LinkTargetForm` and `PageRefInput`.
  */
 function PagePickerResults({
   filtered,
@@ -632,36 +181,25 @@ function PagePickerResults({
   )
 }
 
-/**
- * Page picker for the `LinksTo` / `LinkedFrom` relational facets. The
- * value the user picks is a page/block ULID, but the user chooses it BY TITLE,
- * so this mirrors the shared ref-picker UX (`RefEditor`): a search box over the
- * space's page list, each row showing the resolved title. On click it hands
- * the page's ULID to `onSelect`; the parent emits the leaf with the id stored.
- * The chip then resolves the id BACK to a title via the same resolver.
- */
-export function LinkTargetEditor({
-  label,
+/** Links to / Linked from: a page picked by title, added by id when its row is pressed. */
+export function LinkTargetForm({
   onSelect,
-  onBack,
 }: {
-  label: string
   onSelect: (id: string) => void
-  onBack: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const { filtered, loading, labelFor } = usePagePicker(search)
 
   return (
-    <div className="flex flex-col gap-2" data-testid="link-target-editor">
-      <span className="px-1 text-xs font-medium">{label}</span>
+    <div className="flex flex-col gap-2" data-testid="link-target-form">
       <Input
+        size="sm"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t('pageBrowser.filter.linkSearchPages')}
         aria-label={t('pageBrowser.filter.linkSearchPages')}
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- this picker renders only after the user opens it from the filter menu; focusing the search input lets them filter pages immediately without an extra click/tab
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the form opens on a press, and this field is what it asks for
         autoFocus
       />
       <PagePickerResults
@@ -670,26 +208,13 @@ export function LinkTargetEditor({
         labelFor={labelFor}
         onSelect={onSelect}
       />
-      <div className="flex justify-start">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          {t('pageBrowser.filter.back')}
-        </Button>
-      </div>
     </div>
   )
 }
 
 /**
- * The value control `PropertyEditor` renders for a `Ref`-kind
- * property (a `HasProperty` predicate whose `PropertyValue` is `Ref`,
- * compared against `block_properties.value_ref`), and the query builder's
- * backlink target. Reuses `usePagePicker` +
- * `PagePickerResults` — the SAME search-by-title / emit-the-id picker
- * `LinkTargetEditor` ships for `LinksTo`/`LinkedFrom` — rather than asking
- * the user to type a raw block ULID into a bare text box. Embedded inline
- * (no `autoFocus`, no own Back button): it lives inside `PropertyEditor`,
- * which already owns the key input's focus and the Back/Apply footer one
- * level up.
+ * A page picked by title as one field among others: a `Ref` property's value,
+ * and *Build query*'s backlink target.
  */
 export function PageRefInput({
   value,
@@ -723,34 +248,6 @@ export function PageRefInput({
           {t('pageBrowser.filter.propertyRefSelected', { title: selectedTitle })}
         </p>
       )}
-    </div>
-  )
-}
-
-/**
- * Editor for the `Tag` facet. The primitive compiles to `tag_id = ?` on both
- * the Pages and Search surfaces, so it searches by name and emits the row's id:
- * typing the name into a bare box compiled to a filter that matched nothing.
- */
-export function TagPickerEditor({
-  label,
-  onSelect,
-  onBack,
-}: {
-  label: string
-  onSelect: (tagId: string) => void
-  onBack: () => void
-}): React.ReactElement {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-col gap-2" data-testid="tag-picker-editor">
-      <span className="px-1 text-xs font-medium">{label}</span>
-      <TagSearchList onSelect={(tag) => onSelect(tag.tag_id)} />
-      <div className="flex justify-start">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          {t('pageBrowser.filter.back')}
-        </Button>
-      </div>
     </div>
   )
 }

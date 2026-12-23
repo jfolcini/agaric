@@ -3,8 +3,11 @@
  * axe in a real browser is where every shipped theme is measured, light ones included.
  */
 
+import type { Locator } from '@playwright/test'
+
 import {
   expect,
+  focusBlockById,
   navigateToView,
   runAxe,
   seedSearchBlocks,
@@ -98,3 +101,41 @@ for (const theme of ['dark', 'spore-dark', 'solarized-dark', 'dracula', 'one-dar
     expect(await colorOf('.hljs-variable.language_')).toBe(await colorOf('.hljs-keyword'))
   })
 }
+
+/** The colour of each character of the code in `root`, spaces left out. */
+const inkOf = (root: Locator) =>
+  root.evaluate((el) => {
+    const inks: string[] = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = walker.currentNode
+      const color = getComputedStyle(text.parentElement ?? el).color
+      for (const char of text.textContent ?? '')
+        if (char.trim() !== '') inks.push(`${char} ${color}`)
+    }
+    return inks
+  })
+
+// The static block nests one span in another; the editor puts both classes on one span.
+test('code keeps its colours when its block is edited @editor', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(storeTheme, 'dracula')
+  await waitForBoot(page)
+  const ids = await seedSearchBlocks(page, [
+    { content: '```json\n{ "key": [1, true, null] }\n```' },
+    { content: '```js\n/** @param {string} n */\nconst s = `a ${n + 42} ${f(1)}`\n```' },
+    { content: '```css\na[data-x="1"] { color: red; }\n```' },
+    { content: '```bash\necho "in $f"\n```' },
+  ])
+  await navigateToView(page, 'Pages')
+  await page.getByText('Projects', { exact: true }).click()
+
+  for (const id of ids) {
+    const still = page.locator(`[data-testid="block-static"][data-block-id="${id}"] pre code`)
+    await expect(still.locator('[class^="hljs-"]').first()).toBeVisible()
+    const atRest = await inkOf(still)
+    const edited = (await focusBlockById(page, id)).locator('pre code')
+    await expect(edited.locator('[class^="hljs-"]').first()).toBeVisible()
+    expect(await inkOf(edited)).toEqual(atRest)
+  }
+})
