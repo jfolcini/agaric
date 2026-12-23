@@ -137,6 +137,7 @@ beforeEach(() => {
     list_outgoing_links: () => emptyPage,
     list_projected_agenda: () => emptyPage,
     list_spaces: () => [{ id: 'SPACE_PERSONAL', name: 'Personal', accent_color: 'accent-emerald' }],
+    list_template_page_ids_in_space: () => [],
     count_backlinks_in_page: () => ({}),
     count_trash: () => 0,
     load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),

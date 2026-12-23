@@ -13,4 +13,6 @@ Left as it is: a dated or repeating task written in the journal template still r
 
 **Reds**, each with its fix taken out. On the real backend: `templates.spec.ts` ("Notes" for "Sowed the beans" on the second line; "Water the beds" found once for none), `pdf-highlight-blocks-6629.spec.ts` (no `.highlightEditor` in the reopened reader; without the CSS rule the delete button's content overflows it). Unit: `agenda-filters`, `useOpenTasks`, `useJournalBlockCreation`, `PdfViewerDialog`, `EmbedContainer`, `PageMetadataBar`.
 
+The tests that stub the commands one by one answer `list_template_page_ids_in_space` too (`JournalPage`, `MonthlyView`, `AppShellErrorBoundaries`).
+
 Edited assertions: `useOpenTasks.test.ts` names `loadTemplatePageIds` for `loadTemplatePages`; the files that queue the answers of `query_by_property` stub the new name. The mock viewer of `PdfViewerDialog.test.tsx` lost its unused `cleanup`. `JournalPage.test.tsx` checked that Week never asks which page is the journal template; the open tasks ask that now, so it checks that Week never reads the template's blocks, which only the preview needs.

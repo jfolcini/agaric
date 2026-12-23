@@ -94,13 +94,12 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
 
 /** The ids of the space's page templates and of its journal template. */
 export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<string>> {
-  const [pages, journal] = await Promise.all([
-    loadTemplatePages(spaceId),
+  if (spaceId == null) return new Set()
+  const [pageIds, { template }] = await Promise.all([
+    commands.listTemplatePageIdsInSpace(requireActiveScope(spaceId)).then(unwrap),
     loadJournalTemplate(spaceId),
   ])
-  const ids = new Set(pages.map((page) => page.id))
-  if (journal.template) ids.add(journal.template.id)
-  return ids
+  return new Set(template ? [...pageIds, template.id] : pageIds)
 }
 
 /**

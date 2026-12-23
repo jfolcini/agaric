@@ -190,6 +190,7 @@ const JOURNAL_NOT_HANDLED = Symbol('journal-not-handled')
 function journalEmptyResponse(cmd: string): unknown {
   if (cmd === 'get_journal_page_by_date') return null
   if (cmd === 'list_journal_pages_in_range') return []
+  if (cmd === 'list_template_page_ids_in_space') return []
   return JOURNAL_NOT_HANDLED
 }
 

@@ -24,6 +24,7 @@ import {
   insertTemplateBlocks,
   loadJournalTemplate,
   loadJournalTemplatePreview,
+  loadTemplatePageIds,
   loadTemplatePages,
   loadTemplatePagesWithPreview,
 } from '@/lib/template-utils'
@@ -536,6 +537,28 @@ describe('loadJournalTemplate', () => {
 
     const { duplicateWarning } = await loadJournalTemplate('SPACE_1')
     expect(duplicateWarning).toBeNull()
+  })
+})
+
+describe('loadTemplatePageIds', () => {
+  it('names the page templates and the journal template', async () => {
+    stubTemplates({
+      list_template_page_ids_in_space: () => ['PAGE_TEMPLATE'],
+      query_by_property: () => propertyPage([makeBlockRow({ id: 'JOURNAL_TEMPLATE' })]),
+    })
+    expect(await loadTemplatePageIds('SPACE_1')).toEqual(
+      new Set(['PAGE_TEMPLATE', 'JOURNAL_TEMPLATE']),
+    )
+  })
+
+  it('fails when the templates cannot be read', async () => {
+    stubTemplates({
+      list_template_page_ids_in_space: () => {
+        throw new Error('locked')
+      },
+      query_by_property: () => propertyPage([]),
+    })
+    await expect(loadTemplatePageIds('SPACE_1')).rejects.toThrow('locked')
   })
 })
 
