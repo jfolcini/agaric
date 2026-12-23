@@ -86,6 +86,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Moyenne',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'À votre goût',
+  'settings.lookLabel': 'Habillage',
+  'settings.lookHelp':
+    'Couleurs, police et une image à côté de chaque jour du journal. Clair ou sombre suit le thème.',
+  'settings.lookPlainOnly':
+    'Les habillages sont désactivés tant que votre système demande plus de contraste ou ses propres couleurs.',
+  'settings.lookUnavailable': 'Les habillages fonctionnent avec Clair, Sombre et Système.',
+  'settings.lookPlain': 'Sobre',
+  'settings.lookPlainHelp': 'Encre sur papier',
+  'settings.lookSpore': 'Sporée',
+  'settings.lookSporeHelp': 'Crème, police de livre',
   'settings.accentLabel': 'Couleur d’accentuation',
   'settings.accentHelp':
     'Boutons, icônes, liens et lignes sélectionnées. Si votre système demande plus de contraste, les couleurs du thème sont utilisées.',
@@ -392,6 +402,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendrier premier jour dimanche lundi',
   'settings.search.theme': 'sombre clair nuit mode couleurs',
   'settings.search.fontSize': 'police lettres caractères plus grand petit',
+  'settings.search.look': 'champignon crème papier image style apparence',
   'settings.search.accent': 'accent boutons liens',
   'settings.search.noteFont': 'caractères serif lettres typographie',
   'settings.search.zoom': 'échelle taille plus grand petit',

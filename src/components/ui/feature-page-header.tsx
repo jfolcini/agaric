@@ -122,7 +122,8 @@ const FeaturePageHeader = ({
         aria-label={titleLabel}
         className={cn(
           'flex-1 truncate font-semibold tracking-tight max-md:sr-only',
-          large ? 'text-3xl' : 'text-2xl',
+          // The padding holds a deeper descender than Inter's, which `truncate` would cut.
+          large ? '-mb-1 pb-1 text-3xl' : 'text-2xl',
         )}
       >
         {title}

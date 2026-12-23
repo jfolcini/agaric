@@ -85,6 +85,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mediano',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'A tu gusto',
+  'settings.lookLabel': 'Aspecto',
+  'settings.lookHelp':
+    'Colores, letra y una imagen junto a cada día del diario. El claro u oscuro sigue al tema.',
+  'settings.lookPlainOnly':
+    'Los aspectos están desactivados mientras tu sistema pida más contraste o sus propios colores.',
+  'settings.lookUnavailable': 'Los aspectos funcionan con Claro, Oscuro y Sistema.',
+  'settings.lookPlain': 'Sencillo',
+  'settings.lookPlainHelp': 'Tinta sobre papel',
+  'settings.lookSpore': 'Esporada',
+  'settings.lookSporeHelp': 'Crema, letra de libro',
   'settings.accentLabel': 'Color de acento',
   'settings.accentHelp':
     'Botones, iconos, enlaces y filas seleccionadas. Si tu sistema pide más contraste, se usan los colores del tema.',
@@ -392,6 +402,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.look': 'seta hongo crema papel imagen estilo apariencia',
   'settings.search.accent': 'acento botones enlaces',
   'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
