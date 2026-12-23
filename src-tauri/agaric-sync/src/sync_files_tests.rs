@@ -2766,6 +2766,106 @@ async fn run_file_transfer_initiator_breaks_on_cancel() {
     );
 }
 
+/// The sender's half: a cancel set while file 1 is in flight stops the round
+/// before file 2 is offered, and the receiver still hears `FileTransferComplete`.
+///
+/// The requester sets `cancel` before it acknowledges file 1, and the sender reads
+/// the flag for file 2 only after that acknowledgement has arrived.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn receive_request_stops_offering_files_on_cancel() {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    let app_data_dir = dir.path().to_path_buf();
+
+    let file1: &[u8] = b"the file in flight when the user cancels";
+    let file2: &[u8] = b"the file the cancel must keep off the wire";
+    for (att_id, fs_path, data) in [
+        ("ATT_CANCEL_1", "attachments/cancel1.bin", file1),
+        ("ATT_CANCEL_2", "attachments/cancel2.bin", file2),
+    ] {
+        insert_test_attachment(
+            &pool,
+            att_id,
+            fs_path,
+            i64::try_from(data.len()).expect("invariant: test fixture file size fits in i64"),
+        )
+        .await;
+        write_attachment_file(dir.path(), fs_path, data).unwrap();
+    }
+
+    let mut pair = quic_pair().await;
+    let (client, server) = (&mut pair.client, &mut pair.server);
+    let cancel = AtomicBool::new(false);
+
+    // A requester that takes whatever it is offered, so the count below is the
+    // sender's own.
+    let requester = async {
+        send_sync_message(
+            &mut client.send,
+            &SyncMessage::FileRequest {
+                attachment_ids: vec!["ATT_CANCEL_1".into(), "ATT_CANCEL_2".into()],
+            },
+        )
+        .await
+        .unwrap();
+
+        let mut offered: Vec<String> = Vec::new();
+        loop {
+            match recv_sync_message(&mut client.recv).await.unwrap() {
+                SyncMessage::FileOffer {
+                    attachment_id,
+                    size_bytes,
+                    ..
+                } => {
+                    let mut data: Vec<u8> = Vec::new();
+                    recv_bulk(&mut client.recv, &mut data, size_bytes, size_bytes, |_| {})
+                        .await
+                        .unwrap();
+                    cancel.store(true, Ordering::Release);
+                    send_sync_message(
+                        &mut client.send,
+                        &SyncMessage::FileReceived {
+                            attachment_id: attachment_id.clone(),
+                        },
+                    )
+                    .await
+                    .unwrap();
+                    offered.push(attachment_id);
+                }
+                SyncMessage::FileTransferComplete => break offered,
+                other => panic!("expected FileOffer or FileTransferComplete, got {other:?}"),
+            }
+        }
+    };
+
+    let (offered, stats) = tokio::join!(
+        requester,
+        receive_request_and_send_files(
+            &mut server.send,
+            &mut server.recv,
+            &pool,
+            &app_data_dir,
+            &cancel,
+            None,
+        ),
+    );
+    let stats = stats.expect("a cancelled send round ends cleanly");
+
+    assert_eq!(
+        stats.files_sent, 1,
+        "the file in flight is finished and no other is sent"
+    );
+    assert_eq!(
+        stats.bytes_sent,
+        u64::try_from(file1.len()).expect("invariant: test fixture file size fits in u64")
+    );
+    assert_eq!(
+        offered,
+        ["ATT_CANCEL_1"],
+        "file 2 must not be offered once the cancel is set"
+    );
+}
+
 // ──: attachment path traversal validation ────────────
 //
 // These tests pin down `validate_attachment_fs_path` and the parse it

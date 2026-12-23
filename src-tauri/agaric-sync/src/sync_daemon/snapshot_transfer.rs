@@ -323,7 +323,7 @@ pub async fn try_receive_snapshot_catchup(
     // returns as one `LoroSync`. Bounded by `RECV_TIMEOUT` because this runs
     // AFTER the driver loop, on the same stream, and QUIC gives a receive no
     // clock of its own.
-    match next_catchup_message(recv, cancel).await? {
+    match next_catchup_message(recv, cancel, RECV_TIMEOUT).await? {
         SyncMessage::LoroSync { msg, is_last } => {
             receive_loro_snapshot_catchup(
                 recv,
@@ -523,12 +523,14 @@ async fn sweep_after_catchup(
 /// Await the peer's next message of the catch-up, or the user's cancel.
 ///
 /// A cancelled catch-up fails and never reads this stream again, so the
-/// receive the cancel drops loses nothing.
-async fn next_catchup_message(
+/// receive the cancel drops loses nothing. `budget` is how long the peer may
+/// stay silent: [`RECV_TIMEOUT`], a parameter so a test can drive it.
+pub(super) async fn next_catchup_message(
     recv: &mut RecvStream,
     cancel: &AtomicBool,
+    budget: std::time::Duration,
 ) -> Result<SyncMessage, AppError> {
-    unless_cancelled(Some(cancel), recv_sync_message_within(recv, RECV_TIMEOUT))
+    unless_cancelled(Some(cancel), recv_sync_message_within(recv, budget))
         .await
         .unwrap_or_else(|| {
             Err(AppError::InvalidOperation(
@@ -548,7 +550,7 @@ async fn next_snapshot_frame(
     recv: &mut RecvStream,
     cancel: &AtomicBool,
 ) -> Result<(LoroSyncMessage, bool), AppError> {
-    match next_catchup_message(recv, cancel).await? {
+    match next_catchup_message(recv, cancel, RECV_TIMEOUT).await? {
         SyncMessage::LoroSync { msg, is_last } => Ok((msg, is_last)),
         other => Err(AppError::InvalidOperation(format!(
             "loro-snapshot catch-up: expected another LoroSync frame, got {}",
