@@ -361,9 +361,10 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        '2 foreground errors, 3 background errors',
-      )
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('2 foreground errors, 3 background errors')
+      // Beside the counts' live region, not in it, or it is read twice.
+      expect(alert.closest('[role="status"]')).toBeNull()
     })
 
     it('renders singular form for count of 1', async () => {
@@ -449,7 +450,9 @@ describe('StatusPanel', () => {
           '2 background cache rebuilds pending — search, agenda, and counts may be briefly stale.',
         ),
       ).toBeInTheDocument()
-      expect(screen.getByTestId('status-panel-stale')).toHaveAttribute('role', 'status')
+      const notice = screen.getByTestId('status-panel-stale')
+      expect(notice).toHaveAttribute('role', 'status')
+      expect(notice.parentElement?.closest('[role="status"]')).toBeNull()
     })
 
     it('renders the singular form for a single pending rebuild', async () => {

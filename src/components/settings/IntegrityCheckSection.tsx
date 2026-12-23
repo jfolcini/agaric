@@ -160,7 +160,7 @@ function GroupSection({
           ))}
         </ul>
         <Button
-          variant="outline"
+          variant="alert"
           size="sm"
           onClick={() => {
             onCopy({ ...report, artefacts: group.artefacts, total_divergences: group.rows })
