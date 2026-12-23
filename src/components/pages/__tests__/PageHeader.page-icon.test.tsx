@@ -65,6 +65,14 @@ beforeEach(async () => {
 })
 
 describe('PageHeader page icon', () => {
+  it('names the icon’s button on hover, as every icon-only button', async () => {
+    await setPageIcon(PAGE, '🌱')
+    const user = userEvent.setup()
+    await renderHeader()
+    await user.hover(await screen.findByRole('button', { name: 'Change icon' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Change icon')
+  })
+
   it('sets the icon from the page actions with one pick, before the title and not in it', async () => {
     const user = userEvent.setup()
     await renderHeader()

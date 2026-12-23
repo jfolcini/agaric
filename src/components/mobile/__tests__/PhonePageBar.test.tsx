@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { PhonePageBar } from '@/components/mobile/PhonePageBar'
+import { pageIconsQueryKey } from '@/lib/page-icons'
+import { queryClient } from '@/lib/query-client'
 import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
 
 const TARGET = '01HZ0000000000000000000001'
 let report: (...shown: boolean[]) => void
@@ -74,6 +77,18 @@ describe('PhonePageBar', () => {
     await userEvent.setup().click(name() as HTMLElement)
     expect(view.scrollTop).toBe(0)
     view.remove()
+  })
+
+  it("has the page's icon before its name, and not in it", async () => {
+    queryClient.setQueryData<ReadonlyMap<string, string>>(
+      pageIconsQueryKey('S1'),
+      new Map([['P1', '🌱']]),
+    )
+    useSpaceStore.setState({ currentSpaceId: 'S1' })
+    renderBar()
+    report(false)
+    const button = screen.getByRole('button', { name: 'Projects' })
+    expect(button).toHaveTextContent(/^🌱\s*Projects$/)
   })
 
   it("shows a link in the page's name by its name", () => {

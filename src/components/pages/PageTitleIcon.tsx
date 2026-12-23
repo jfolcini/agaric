@@ -2,6 +2,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmojiPickerDialog } from '@/components/EmojiPicker'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 
@@ -23,16 +24,21 @@ export function PageTitleIcon({
   return (
     <>
       {icon !== undefined && (
-        <button
-          type="button"
-          aria-label={t('pageHeader.changeIcon')}
-          aria-haspopup="dialog"
-          // On the first line of a longer title, whose line height it has.
-          className="shrink-0 cursor-pointer self-start rounded-md text-3xl leading-tight focus-ring-visible touch-hit-area"
-          onClick={() => onPickerOpenChange(true)}
-        >
-          {icon}
-        </button>
+        <Tooltip openOnLongPress>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={t('pageHeader.changeIcon')}
+              aria-haspopup="dialog"
+              // On the first line of a longer title, whose line height it has.
+              className="shrink-0 cursor-pointer self-start rounded-md text-3xl leading-tight focus-ring-visible touch-hit-area"
+              onClick={() => onPickerOpenChange(true)}
+            >
+              {icon}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{t('pageHeader.changeIcon')}</TooltipContent>
+        </Tooltip>
       )}
       <EmojiPickerDialog
         open={pickerOpen}

@@ -234,4 +234,18 @@ describe('setPageIcon', () => {
     ])
     expect(useUndoStore.getState().pages.get(QN)?.undoStack ?? []).toEqual([])
   })
+
+  it('says why the backend refused an icon, as for a space that declared `icon` a select', async () => {
+    await mountIcons()
+    const reason = "'🌱' is not in allowed options: home, work"
+    const answer = vi.mocked(invoke).getMockImplementation()
+    vi.mocked(invoke).mockImplementation((cmd, args) =>
+      cmd === 'set_property'
+        ? Promise.reject({ kind: 'validation', message: `Validation error: ${reason}` })
+        : (answer?.(cmd, args) ?? Promise.resolve(null)),
+    )
+
+    await act(async () => setPageIcon(QN, '🌱'))
+    expect(vi.mocked(toast.error).mock.calls.map(([text]) => text)).toEqual([reason])
+  })
 })

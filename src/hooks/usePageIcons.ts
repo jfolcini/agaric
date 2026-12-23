@@ -3,16 +3,16 @@
  *
  * Every icon on screen reads one TanStack query per space and selects its own page from it, so
  * setting one re-renders that page's icons alone. A write shows at once and then reaches the
- * backend; a failed one toasts and re-reads what the backend holds.
+ * backend; a failed one toasts, with the backend's reason when it refused, and re-reads what the backend holds.
  */
 
 import { useQuery } from '@tanstack/react-query'
 
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
-import { notify } from '@/lib/notify'
 import { loadPageIcons, pageIconsQueryKey, writePageIcon } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
+import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -50,8 +50,7 @@ export async function setPageIcon(pageId: string, icon: string | null): Promise<
     const refs = await writePageIcon(pageId, icon)
     useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
   } catch (err) {
-    logger.warn('usePageIcons', 'writing a page icon failed', { pageId }, err)
-    notify.error(t('pageHeader.iconFailed'))
+    reportIpcErrorWithReason('usePageIcons', 'pageHeader.iconFailed', err, t, { pageId })
   }
   // Also after a write that went through: a read that began before it has put back the old icon.
   await queryClient.invalidateQueries({ queryKey })

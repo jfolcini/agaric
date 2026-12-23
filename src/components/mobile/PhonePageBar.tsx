@@ -49,7 +49,7 @@ export function PhonePageBar({
             onClick={scrollViewToTop}
             className="block min-h-(--touch-target) max-w-full truncate rounded-md px-1 text-base font-semibold outline-none focus-ring-visible animate-in fade-in-0 duration-normal"
           >
-            <PageIcon pageId={pageId} className="mr-2 align-[-0.125em]" />
+            <PageIcon pageId={pageId} className="mr-2 align-[1px]" />
             <PageTitleText text={name} />
           </button>
         )}
