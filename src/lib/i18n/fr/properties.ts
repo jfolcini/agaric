@@ -537,6 +537,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description': 'Trouve une paire clé/valeur de propriété personnalisée',
 
   'property.suggestedFrom': 'De #{{tag}}',
+  'tagProperties.section': 'Champs et modification groupée',
   'tagProperties.title': 'Propriétés des blocs étiquetés',
   'tagProperties.description':
     'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette.',
