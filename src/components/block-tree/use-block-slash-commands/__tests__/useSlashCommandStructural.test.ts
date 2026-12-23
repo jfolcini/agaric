@@ -11,7 +11,8 @@ import type { Editor } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlockRow, withOps } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import { openSlashPicker } from '@/editor/extensions/slash-command'
@@ -259,7 +260,10 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
   })
 
   it('/turn keeps a task’s state, and toasts once, when its list style is not saved', async () => {
-    mockedInvoke.mockResolvedValue({ op_refs: [] })
+    stubInvoke(mockedInvoke, {
+      edit_block: () => withOps(makeBlockRow({ id: 'BLOCK_1' })),
+      set_todo_state_batch: () => withOps({ updated: 1 }),
+    })
     mockedSetListStyle.mockRejectedValueOnce(new Error('boom'))
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()

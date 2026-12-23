@@ -9,7 +9,12 @@ import { render } from '@testing-library/react'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
+import {
+  answerInvokeFromMock,
+  holdInvoke,
+  mockInvokeCommands,
+  refuseInvoke,
+} from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import {
@@ -114,7 +119,12 @@ describe('setRowTaskState', () => {
 
   it('writes the state although the block could not be read first', async () => {
     const before = task('TODO')
-    vi.mocked(invoke).mockRejectedValueOnce({ kind: 'database', message: 'disk I/O error' })
+    // As the backend refuses: the bindings hand on an `Error` as a throw.
+    vi.mocked(invoke).mockImplementationOnce(
+      mockInvokeCommands({
+        get_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }),
+      }),
+    )
     await setRowTaskState(before, 'DONE')
     expect(invoke).toHaveBeenNthCalledWith(1, 'get_block', { blockId: BLOCK })
     expect(read().todo_state).toBe('DONE')
