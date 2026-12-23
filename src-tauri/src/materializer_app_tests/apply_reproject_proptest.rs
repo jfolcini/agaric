@@ -60,7 +60,10 @@
 //!   #2325/#2250 apply-path collapse — the SAME op chain driven through the
 //!   LOCAL command path (`apply_*_via_loro` called directly) and the REMOTE
 //!   dispatcher (`apply_op_tx`) yields byte-identical `blocks` /
-//!   `block_properties` / `block_links` SQL state.
+//!   `block_properties` SQL state. A create or an edit takes the kernel on
+//!   both sides, as in production, so for those two ops and for `block_links`
+//!   B5 shows that the kernel repeats itself and that links were written, not
+//!   that two paths agree.
 
 use crate::db::init_pool;
 use agaric_core::error::AppError;
@@ -579,9 +582,10 @@ impl ChainDriver {
     /// spaces the same way and any divergence must come from the apply path
     /// itself.
     ///
-    /// A create or an edit goes through `apply_op_projected` without the
-    /// cursor, as those two commands do: its in-tx link reindex is the only
-    /// writer of `block_links` on this path, and the bare helper has none.
+    /// A create or an edit goes through `apply_op_projected`, as those two
+    /// commands do. That is the kernel [`ChainDriver::drive`] runs, and its
+    /// in-tx link reindex is the only writer of `block_links` on either side:
+    /// for these two ops the two drives are one function.
     async fn drive_local(
         &mut self,
         pool: &SqlitePool,
@@ -1937,7 +1941,10 @@ proptest! {
     /// independently-seeded pools + freshly-cleared engines (the B3 pattern),
     /// then asserts the projected `blocks` (id / parent_id / position / content
     /// / deleted_at) and `block_properties` rows are identical at the end, and
-    /// the `block_links` rows after every op.
+    /// the `block_links` rows after every op. A create or an edit runs the
+    /// kernel on both sides, so the link rows can differ only if the kernel
+    /// does not repeat itself; the check that some row exists is what fails
+    /// when links stop being written.
     /// Today both entry points funnel into the same `apply_*_via_loro` helpers,
     /// so this pins that equivalence; when Stage 2 collapses the two paths into
     /// one `advance_cursor: bool` function, any accidental divergence (a
@@ -2007,7 +2014,8 @@ proptest! {
             let remote_tag_inherited = read_block_tag_inherited(&pool_remote).await;
             assert_projected_tables(&pool_remote, &state.registry, "B5 REMOTE path").await?;
 
-            // --- LOCAL path: call `apply_*_via_loro` directly. ---
+            // --- LOCAL path: `apply_*_via_loro` directly; the kernel for a
+            // create or an edit. ---
             state.registry.clear();
             let (pool_local, _dir_l) = fresh_pool("b5-local").await;
             seed_space_row(&pool_local, SPACE_ID).await;
