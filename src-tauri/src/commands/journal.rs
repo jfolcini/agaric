@@ -2113,6 +2113,88 @@ mod tests {
         mat.shutdown();
     }
 
+    /// Of a list only the item its key refuses is left out.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_day_keeps_the_items_of_a_list_its_key_still_takes_7597() {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let left_out = Arc::new(std::sync::Mutex::new(Vec::new()));
+        mat.on_left_out({
+            let left_out = Arc::clone(&left_out);
+            move |values| left_out.lock().unwrap().extend_from_slice(values)
+        });
+        let space = mk_space(&pool, "Personal").await;
+        let other = mk_space(&pool, "Work").await;
+        let template = seed_template(&pool, &mat, &space).await;
+        let line = child(&pool, &mat, &template, "Review").await;
+        let mut people = Vec::new();
+        for name in ["Ana", "Bea", "Cleo"] {
+            people.push(
+                create_page_in_space_inner(&pool, DEV, &mat, None, name.into(), space.clone())
+                    .await
+                    .unwrap(),
+            );
+        }
+        declare_reviewer_a_reference(&pool, &space).await;
+        sqlx::query("UPDATE property_definitions SET multiple = 1 WHERE key = 'reviewer'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        crate::commands::set_property_list_inner(
+            &pool,
+            DEV,
+            &mat,
+            ActiveBlockId::from(line),
+            "reviewer".into(),
+            agaric_store::op::PropertyValueFields {
+                value_list: Some(agaric_store::op::PropertyList(
+                    people
+                        .iter()
+                        .map(|id| agaric_store::op::PropertyListItem::Text(id.to_string()))
+                        .collect(),
+                )),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        crate::commands::move_blocks_to_space_inner(
+            &pool,
+            DEV,
+            &mat,
+            vec![people[0].clone()],
+            other,
+            &[],
+        )
+        .await
+        .unwrap();
+        mat.flush_background().await.unwrap();
+
+        let day = NaiveDate::parse_from_str(DAY, "%Y-%m-%d").unwrap();
+        let page = journal_for_date_inner(&pool, DEV, &mat, day, &space)
+            .await
+            .expect("a refused value never blocks the day");
+
+        let kept: Vec<String> = sqlx::query_scalar(
+            "SELECT j.value FROM block_properties p JOIN blocks b ON b.id = p.block_id, \
+             json_each(p.value_list) j WHERE b.page_id = ? AND p.key = 'reviewer' ORDER BY j.key",
+        )
+        .bind(page.id.as_str())
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(kept, [people[1].as_str(), people[2].as_str()]);
+        assert_eq!(
+            *left_out.lock().unwrap(),
+            [agaric_engine::materializer::LeftOutValue {
+                key: "reviewer".into(),
+                value: "Ana".into()
+            }]
+        );
+
+        mat.shutdown();
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_template_over_the_op_cap_creates_an_empty_day() {
         // The three seeded blocks plus the cap's worth exceed what one undo

@@ -38,9 +38,9 @@ export const pages: Record<string, string> = {
   'journal.newTemplate': 'Novo modelo de diário',
   'journal.templatePageTitle': 'Modelo de diário',
   'journal.templateValuesLeftOut_one':
-    '“{{key}}: {{value}}” do modelo foi omitido: a propriedade não aceita mais esse valor.',
+    '“{{value}}” do modelo foi omitido: a propriedade não aceita mais esse valor.',
   'journal.templateValuesLeftOut_other':
-    '{{count}} valores do modelo foram omitidos, como “{{key}}: {{value}}”: as propriedades deles não os aceitam mais.',
+    '{{count}} valores do modelo foram omitidos: as propriedades deles não os aceitam mais.',
   'journal.prevDay': 'Dia anterior',
   'journal.prevWeek': 'Semana anterior',
   'journal.prevMonth': 'Mês anterior',

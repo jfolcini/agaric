@@ -27,15 +27,17 @@ interface LeftOutValue {
 }
 
 function showLeftOutToast(leftOut: LeftOutValue[]): void {
-  const [first] = leftOut
-  if (first === undefined) return
+  const named = leftOut.map(({ key, value }) => `${key}: ${clampText(value, 40)}`)
   notify.warning(
-    i18n.t('journal.templateValuesLeftOut', {
-      count: leftOut.length,
-      key: first.key,
-      value: clampText(first.value, 40),
-    }),
-    { id: 'template-values-left-out', duration: Number.POSITIVE_INFINITY },
+    i18n.t('journal.templateValuesLeftOut', { count: named.length, value: named[0] }),
+    {
+      id: 'template-values-left-out',
+      duration: Number.POSITIVE_INFINITY,
+      ...(named.length > 1 && {
+        description: named.join('\n'),
+        classNames: { description: 'whitespace-pre-line' },
+      }),
+    },
   )
 }
 

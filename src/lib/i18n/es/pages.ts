@@ -38,9 +38,9 @@ export const pages: Record<string, string> = {
   'journal.newTemplate': 'Nueva plantilla del diario',
   'journal.templatePageTitle': 'Plantilla del diario',
   'journal.templateValuesLeftOut_one':
-    'Se ha omitido “{{key}}: {{value}}” de la plantilla: la propiedad ya no admite ese valor.',
+    'Se ha omitido “{{value}}” de la plantilla: la propiedad ya no admite ese valor.',
   'journal.templateValuesLeftOut_other':
-    'Se han omitido {{count}} valores de la plantilla, como “{{key}}: {{value}}”: sus propiedades ya no los admiten.',
+    'Se han omitido {{count}} valores de la plantilla: sus propiedades ya no los admiten.',
   'journal.prevDay': 'Día anterior',
   'journal.prevWeek': 'Semana anterior',
   'journal.prevMonth': 'Mes anterior',

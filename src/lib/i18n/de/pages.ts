@@ -37,9 +37,9 @@ export const pages: Record<string, string> = {
   'journal.newTemplate': 'Neue Journalvorlage',
   'journal.templatePageTitle': 'Journalvorlage',
   'journal.templateValuesLeftOut_one':
-    '“{{key}}: {{value}}” aus der Vorlage wurde weggelassen: Die Eigenschaft nimmt diesen Wert nicht mehr an.',
+    '“{{value}}” aus der Vorlage wurde weggelassen: Die Eigenschaft nimmt diesen Wert nicht mehr an.',
   'journal.templateValuesLeftOut_other':
-    '{{count}} Werte aus der Vorlage wurden weggelassen, etwa “{{key}}: {{value}}”: Ihre Eigenschaften nehmen sie nicht mehr an.',
+    '{{count}} Werte aus der Vorlage wurden weggelassen: Ihre Eigenschaften nehmen sie nicht mehr an.',
   'journal.prevDay': 'Vorheriger Tag',
   'journal.prevWeek': 'Vorherige Woche',
   'journal.prevMonth': 'Vorheriger Monat',

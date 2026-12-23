@@ -10,7 +10,7 @@ Faults, each with a test seen red on `main`'s code:
 - **A tick in the Agenda** (#7728) sent the keyboard back to the first row, and so did *Load more*. The cursor now starts over only on other filters, sorting, grouping or another space.
 - **Undo while a question is open** (#7721) undid the page behind the dialog. The browser's own undo is stopped too: it took back the page title.
 - **Duplicate** (#7597) lost text silently under a key made a reference since. It is refused, as the next occurrence of a repeating task is, and the message says which value is in the way.
-- **A template with such a value** (#7597) lost it silently in a new day and in a meeting; a reference to a page since moved to another space refused both. The maintainer decided: the day is made, the value left out, and the user told which. A meeting is made from its template by the same copy, so it does the same.
+- **A template with such a value** (#7597) lost it silently in a new day and in a meeting; a reference to a page since moved to another space refused both. The maintainer decided: the day is made, the value left out, and the user told which; of a list only the items refused are. A meeting is made from its template by the same copy, so it does the same.
 - **Dates under a text key** (#7627) stayed in the date column when the boot repair ran, because the key was declared, though not as a date.
 - **CI's lanes** (#7668): a change to `scripts/in-jammy.sh` picked no desktop build. **The pre-push verify** (#7490) hid why the classifier failed.
 

@@ -45,12 +45,16 @@ describe('useLeftOutNotices', () => {
     )
   })
 
-  it('counts several and names the first', () => {
+  it('counts several and names each on a line of its own', () => {
     renderHook(() => useLeftOutNotices())
     emitLeftOut([ANA, { key: 'room', value: 'Blue' }])
     expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
-      'Left out 2 values from the template, such as “reviewer: Ana”: their properties no longer take them.',
-      LASTING,
+      'Left out 2 values from the template: their properties no longer take them.',
+      {
+        ...LASTING,
+        description: 'reviewer: Ana\nroom: Blue',
+        classNames: { description: 'whitespace-pre-line' },
+      },
     )
   })
 

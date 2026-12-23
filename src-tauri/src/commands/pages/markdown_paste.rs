@@ -350,8 +350,9 @@ async fn check_copied_property(
     }
 }
 
-/// Take each value [`check_copied_properties`] would refuse off `blocks`, and
-/// answer what was taken, a reference by its target's text.
+/// Take each value [`check_copied_properties`] would refuse off `blocks`, of a
+/// list only the items refused, and answer what was taken, a reference by its
+/// target's text.
 async fn leave_out_refused(
     conn: &mut sqlx::SqliteConnection,
     page_id: &BlockId,
@@ -362,22 +363,38 @@ async fn leave_out_refused(
     for block in blocks {
         let mut kept = Vec::with_capacity(block.properties.len());
         for (key, value) in std::mem::take(&mut block.properties) {
-            match check_copied_property(conn, page_id, lines, block, &key, &value).await? {
-                Ok(()) => kept.push((key, value)),
-                Err(why) => {
-                    tracing::warn!(key, why, "a copied value is left out");
-                    let target = sqlx::query_scalar!(
-                        r#"SELECT content AS "content!: String" FROM blocks
-                           WHERE id = ? AND content IS NOT NULL"#,
-                        value,
-                    )
-                    .fetch_optional(&mut *conn)
-                    .await?;
-                    left_out.push(LeftOutValue {
-                        key,
-                        value: target.unwrap_or(value),
-                    });
+            let Err(why) = check_copied_property(conn, page_id, lines, block, &key, &value).await?
+            else {
+                kept.push((key, value));
+                continue;
+            };
+            tracing::warn!(key, why, "a copied value is left out");
+            let mut refused = vec![value];
+            if lines.declaration(&key).is_some_and(|d| d.multiple) {
+                let mut taken = Vec::new();
+                for item in import::property_list_items(&refused.remove(0)) {
+                    let alone = import::write_property_list(std::slice::from_ref(&item));
+                    match check_copied_property(conn, page_id, lines, block, &key, &alone).await? {
+                        Ok(()) => taken.push(item),
+                        Err(_) => refused.push(item),
+                    }
                 }
+                if !taken.is_empty() {
+                    kept.push((key.clone(), import::write_property_list(&taken)));
+                }
+            }
+            for value in refused {
+                let target = sqlx::query_scalar!(
+                    r#"SELECT content AS "content!: String" FROM blocks
+                       WHERE id = ? AND content IS NOT NULL"#,
+                    value,
+                )
+                .fetch_optional(&mut *conn)
+                .await?;
+                left_out.push(LeftOutValue {
+                    key: key.clone(),
+                    value: target.unwrap_or(value),
+                });
             }
         }
         block.properties = kept;
