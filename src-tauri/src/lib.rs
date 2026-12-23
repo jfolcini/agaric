@@ -1528,10 +1528,6 @@ fn bootstrap_spaces_and_sweep(
             "link-graph backfill failed — boot continues; the next boot retries it"
         ),
     }
-    assert!(
-        started.elapsed().is_zero(),
-        "TEMPORARY: the desktop-boot lane's red run"
-    );
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
         "boot: space bootstrap, sweep and repairs done"
