@@ -1,4 +1,4 @@
-# Session 5094 — A page can have an icon
+# Session 5097 — A page can have an icon
 
 #7611, part one: set it, and see it in the frame and the lists. One emoji per page in the `icon` property, an internal key like `bookmark`, so nothing new in the schema, the ops or the stores. *Set icon…* takes the place of *Insert emoji* in the page menu.
 
