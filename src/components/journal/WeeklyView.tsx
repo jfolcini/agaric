@@ -1,7 +1,8 @@
 /**
- * WeeklyView — the week as a list: each day's notes and, under them, the open
- * tasks from other pages dated that day; then what is overdue from before the
- * week and what has no date. Any task can be dragged to another day.
+ * WeeklyView — the week's notes and open tasks, any of which can be dragged to
+ * another day. A wide pane has seven columns (`WeekColumns`); a narrower one a
+ * list: each day's notes and, under them, the open tasks from other pages dated
+ * that day; then what is overdue from before the week and what has no date.
  */
 
 import type React from 'react'
@@ -13,6 +14,7 @@ import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHead
 import { DaySection } from '@/components/journal/DaySection'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
+import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
@@ -23,6 +25,8 @@ import { getWeekDays } from '@/lib/date-utils'
 import { useJournalStore } from '@/stores/journal'
 
 interface WeeklyViewProps {
+  /** The pane is wide enough for a column a day. */
+  columns?: boolean | undefined
   makeDayEntry: (d: Date) => DayEntry
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
   onAddBlock: (dateStr: string) => Promise<boolean>
@@ -60,33 +64,47 @@ function FoldedTasks({
 
 export function WeeklyView({
   makeDayEntry,
-  onNavigateToPage,
-  onAddBlock,
+  columns = false,
   onPageDeleted,
+  ...handlers
 }: WeeklyViewProps): React.ReactElement {
   const currentDate = useJournalStore((s) => s.currentDate)
-  const todayStr = useToday()
-  const { t } = useTranslation()
-
+  const today = useToday()
   const entries = useMemo(
     () => getWeekDays(currentDate).map(makeDayEntry),
     [currentDate, makeDayEntry],
   )
+  const { tasks, titles, loading, failed } = useOpenTasks(true)
+  const lists = useMemo(
+    () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
+    [tasks, entries, today],
+  )
+  const shared = { entries, today, titles, ...lists, ...handlers }
+  return columns ? (
+    <WeekColumns {...shared} tasksRead={!loading && !failed} />
+  ) : (
+    <WeekList {...shared} onPageDeleted={onPageDeleted} />
+  )
+}
 
+function WeekList({
+  entries,
+  today,
+  titles,
+  byDay,
+  overdue,
+  noDate,
+  onNavigateToPage,
+  onAddBlock,
+  onPageDeleted,
+}: Omit<React.ComponentProps<typeof WeekColumns>, 'tasksRead'> &
+  Pick<WeeklyViewProps, 'onPageDeleted'>): React.ReactElement {
+  const { t } = useTranslation()
   const { agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
 
-  const { tasks, titles } = useOpenTasks(true)
-  const { byDay, overdue, noDate } = useMemo(() => {
-    const week = weekTasks(tasks, { days: entries.map((e) => e.dateStr), today: todayStr })
-    // A task written in one of the week's notes is there already.
-    const notes = new Set(entries.map((e) => e.pageId))
-    const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
-    return {
-      byDay: week.byDay,
-      overdue: week.overdue.filter(elsewhere),
-      noDate: week.noDate.filter(elsewhere),
-    }
-  }, [tasks, entries, todayStr])
+  // A task written in one of the week's notes is there already.
+  const notes = new Set(entries.map((e) => e.pageId))
+  const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
 
   return (
     // Opts every day's `BlockTree` rows (via `SortableBlock`) into being native
@@ -96,7 +114,7 @@ export function WeeklyView({
       <div className="space-y-6">
         {entries.map((entry) => {
           const { dateStr, displayDate, pageId } = entry
-          const isToday = dateStr === todayStr
+          const isToday = dateStr === today
           const dayTasks = (byDay.get(dateStr) ?? []).filter(
             ({ task }) => pageId == null || task.page_id !== pageId,
           )
@@ -120,7 +138,7 @@ export function WeeklyView({
                       titles={titles}
                       label={t('journal.dayTasks', { date: displayDate })}
                       // On a day gone by the chip says that the task is late.
-                      headingDate={dateStr >= todayStr ? dateStr : undefined}
+                      headingDate={dateStr >= today ? dateStr : undefined}
                       onNavigateToPage={onNavigateToPage}
                     />
                   ) : undefined
@@ -132,13 +150,13 @@ export function WeeklyView({
         <FoldedTasks
           heading={t('duePanel.tabOverdue')}
           className="text-alert-error-foreground"
-          tasks={overdue}
+          tasks={overdue.filter(elsewhere)}
           titles={titles}
           onNavigateToPage={onNavigateToPage}
         />
         <FoldedTasks
           heading={t('duePanel.tabNoDate')}
-          tasks={noDate}
+          tasks={noDate.filter(elsewhere)}
           titles={titles}
           onNavigateToPage={onNavigateToPage}
         />

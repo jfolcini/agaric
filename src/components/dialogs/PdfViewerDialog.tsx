@@ -580,7 +580,7 @@ export function PdfViewerDialog({
             data-testid="pdf-annotation-toolbar"
           >
             <Button
-              variant={activeTool === 'highlight' ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={() => toggleTool('highlight')}
               aria-pressed={activeTool === 'highlight'}
@@ -591,7 +591,7 @@ export function PdfViewerDialog({
               <span className="ml-1">{t('pdfViewer.highlight')}</span>
             </Button>
             <Button
-              variant={activeTool === 'comment' ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={() => toggleTool('comment')}
               aria-pressed={activeTool === 'comment'}

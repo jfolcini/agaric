@@ -804,280 +804,141 @@ mod tests {
         assert_eq!(entries[1].tool_name, "delete_block");
     }
 
-    // ── rapid-toggle gate serialises concurrent callers ───────────
+    // ── the real command ──────────────────────────────────────────
 
-    /// Verify the `tokio::sync::Mutex` inside `McpToggleGate` actually
-    /// blocks a second async caller while the first holds the guard.
-    /// This pins the wiring (gate + Arc + lock) without exercising the
-    /// full Tauri command — the toggle-gate shape itself is the
-    /// Load-bearing piece for.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn mcp_toggle_gate_serializes_concurrent_callers() {
-        use std::sync::atomic::{AtomicU32, Ordering};
-
-        let gate = std::sync::Arc::new(McpToggleGate::new());
-        let entered = std::sync::Arc::new(AtomicU32::new(0));
-        let max_concurrent = std::sync::Arc::new(AtomicU32::new(0));
-
-        let make_task = || {
-            let gate = gate.clone();
-            let entered = entered.clone();
-            let max_concurrent = max_concurrent.clone();
-            async move {
-                let _g = gate.0.lock().await;
-                let n = entered.fetch_add(1, Ordering::AcqRel) + 1;
-                let prev_max = max_concurrent.load(Ordering::Acquire);
-                if n > prev_max {
-                    max_concurrent.store(n, Ordering::Release);
-                }
-                // Simulate the real spawn / inner-toggle window the
-                // gate is protecting.
-                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                entered.fetch_sub(1, Ordering::AcqRel);
-            }
-        };
-
-        let t1 = tokio::spawn(make_task());
-        let t2 = tokio::spawn(make_task());
-        let t3 = tokio::spawn(make_task());
-        t1.await.unwrap();
-        t2.await.unwrap();
-        t3.await.unwrap();
-
-        assert_eq!(
-            max_concurrent.load(Ordering::Acquire),
-            1,
-            "gate must serialise: at most one task inside the critical \
-             section at any time",
-        );
+    /// A mock app holding what `mcp_set_enabled` reads from managed state,
+    /// with its vault in `dir`.
+    #[cfg(unix)]
+    fn app_with_mcp_state(dir: &Path) -> tauri::App<tauri::test::MockRuntime> {
+        use tauri::Manager;
+        let app = tauri::test::mock_app();
+        let pool = crate::mcp::test_support::unused_pool();
+        app.manage(crate::headless::HeadlessDataDir(dir.to_path_buf()));
+        app.manage(Arc::new(McpLifecycle::new()));
+        app.manage(McpToggleGate::new());
+        app.manage(crate::db::ReadPool(pool.clone()));
+        app.manage(crate::db::WritePool(pool.clone()));
+        app.manage(crate::materializer::Materializer::new(pool));
+        app.manage(agaric_sync::device::DeviceId::new("dev-mcp".into()));
+        app.manage(McpActivityRing::new());
+        app
     }
 
-    // ── end-to-end regression for the TOCTOU race ────────────────
-    //
-    // Is the same race as but cited against the line numbers
-    // of a later audit (`mcp_set_enabled` line 361 — the `is_running()`
-    // Check before `spawn_mcp_task`). The fix already serialises
-    // the marker write + `is_running()` check + spawn under
-    // [`McpToggleGate`], so the race cannot fire. These two tests
-    // simulate the real command body (gate → inner toggle → spawn-on-
-    // empty) directly so a future regression that drops the gate will
-    // fail in CI rather than only manifesting under fast UI toggling.
+    #[cfg(unix)]
+    async fn set_enabled(app: &tauri::App<tauri::test::MockRuntime>, enabled: bool) -> bool {
+        use tauri::Manager;
+        mcp_set_enabled(
+            app.handle().clone(),
+            app.state(),
+            app.state(),
+            app.state(),
+            app.state(),
+            app.state(),
+            app.state(),
+            app.state(),
+            enabled,
+        )
+        .await
+        .unwrap()
+    }
 
-    /// N concurrent `mcp_set_enabled(true)` callers must all share the
-    /// gate; the `if !is_running() { spawn(); task_running = true }`
-    /// branch must execute exactly once. Without the gate, multiple
-    /// callers could each see `task_running == false` and double-spawn,
-    /// which the production code observes as a silent "already bound"
-    /// Noop on the second listener.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn concurrent_enables_under_gate_spawn_exactly_once() {
-        use std::sync::atomic::{AtomicU32, Ordering};
+    /// Whether an agent could connect to the vault's socket right now.
+    #[cfg(unix)]
+    async fn listening(dir: &Path) -> bool {
+        tokio::net::UnixStream::connect(default_mcp_socket_path(dir))
+            .await
+            .is_ok()
+    }
 
-        const N: u32 = 8;
-
+    /// Makes this test's runtime the one `tauri::async_runtime::spawn` uses,
+    /// so the serve task is first polled when the test yields. That is
+    /// process-wide state: the test needs its own process (nextest).
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_disable_before_the_serve_task_is_first_polled_leaves_nothing_listening() {
+        tauri::async_runtime::set(tokio::runtime::Handle::current());
         let dir = TempDir::new().unwrap();
-        let lc = make_lifecycle();
-        let gate = std::sync::Arc::new(McpToggleGate::new());
-        let spawn_count = std::sync::Arc::new(AtomicU32::new(0));
+        let app = app_with_mcp_state(dir.path());
 
-        let mut handles = Vec::with_capacity(N as usize);
-        for _ in 0..N {
-            let dir = dir.path().to_path_buf();
-            let lc = lc.clone();
-            let gate = gate.clone();
-            let spawn_count = spawn_count.clone();
-            handles.push(tokio::spawn(async move {
-                // Mirror the real `mcp_set_enabled` body: acquire gate,
-                // toggle marker, then check `is_running()` and "spawn"
-                // (here represented by bumping a counter and flipping
-                // `task_running` — what the real serve loop does on
-                // entry).
-                let _g = gate.0.lock().await;
-                mcp_set_enabled_inner(&dir, &lc, true).unwrap();
-                if !lc.is_running() {
-                    spawn_count.fetch_add(1, Ordering::AcqRel);
-                    lc.task_running.store(true, Ordering::Release);
-                }
-            }));
-        }
-        for h in handles {
-            h.await.unwrap();
-        }
+        assert!(set_enabled(&app, true).await, "the switch turned on");
+        assert!(set_enabled(&app, false).await, "the switch turned off");
+        let_the_serve_task_run().await;
 
-        assert_eq!(
-            spawn_count.load(Ordering::Acquire),
-            1,
-            "exactly one spawn must occur for N concurrent enables; \
-             double-spawn means the gate is no longer protecting the \
-             is_running() / spawn race",
-        );
+        assert!(!mcp_enabled(dir.path()), "Settings shows agent access off");
         assert!(
-            mcp_enabled(dir.path()),
-            "marker file must be present after concurrent enables",
-        );
-        assert!(
-            lc.is_running(),
-            "task_running must be true after the single spawn",
+            !listening(dir.path()).await,
+            "agent access is off, so no agent may connect",
         );
     }
 
-    /// Rapid alternating `true` / `false` toggles must each acquire the
-    /// gate in turn, and the marker file must end in the state of the
-    /// last completed toggle. This pins the "no lost toggle" property —
-    /// without serialisation a `false` could overlap a `true`, leaving
-    /// the marker out of sync with the lifecycle.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn rapid_alternating_toggles_under_gate_settle_to_last() {
+    /// Lets the serve task run until it has bound or ended.
+    #[cfg(unix)]
+    async fn let_the_serve_task_run() {
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// An enable that arrives while a disable waits for the accept loop to end
+    /// must start a new loop, not count on the one that is ending (#2721).
+    /// Process-wide runtime, as above: nextest only.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_enable_during_a_disable_ends_listening_2721() {
+        tauri::async_runtime::set(tokio::runtime::Handle::current());
         let dir = TempDir::new().unwrap();
-        let lc = make_lifecycle();
-        let gate = std::sync::Arc::new(McpToggleGate::new());
+        let app = app_with_mcp_state(dir.path());
+        set_enabled(&app, true).await;
+        let_the_serve_task_run().await;
+        assert!(listening(dir.path()).await, "the surface is up");
 
-        // Sequential `await` order under a fair `tokio::sync::Mutex`
-        // gives a deterministic acquisition order, so the final marker
-        // state matches the last value in the sequence. The point of
-        // running through the gate is that an *unsynchronised* version
-        // could lose a toggle to a concurrent counterparty; with the
-        // gate every toggle is observed.
-        let toggles = [true, false, true, false, true, true, false, true];
-        let mut applied_changes = 0u32;
-        for &enable in &toggles {
-            let _g = gate.0.lock().await;
-            let changed = mcp_set_enabled_inner(dir.path(), &lc, enable).unwrap();
-            if changed {
-                applied_changes += 1;
-            }
-        }
+        tokio::join!(set_enabled(&app, false), set_enabled(&app, true));
+        let_the_serve_task_run().await;
 
-        // Every alternation flips state except the consecutive duplicates
-        // (true→true and the trailing pair). Count the transitions in
-        // `toggles` to derive the expected `changed=true` count.
-        let mut expected_changes = 0u32;
-        let mut current = false; // Marker starts absent.
-        for &enable in &toggles {
-            if enable != current {
-                expected_changes += 1;
-                current = enable;
-            }
-        }
-        assert_eq!(
-            applied_changes, expected_changes,
-            "every state-changing toggle must be observed under the gate",
-        );
-        assert_eq!(
-            mcp_enabled(dir.path()),
-            *toggles.last().unwrap(),
-            "final marker state must match the last toggle",
+        assert!(mcp_enabled(dir.path()), "Settings shows agent access on");
+        assert!(
+            listening(dir.path()).await,
+            "agent access is on, so an agent can connect",
         );
     }
 
-    // ── #2721: rapid disable→enable must re-bind, not strand ──────
-    //
-    // Regression for the "enabled but unbound" stall. `shutdown()`
-    // stores `enabled = false` and wakes the accept loop, but the loop
-    // clears `task_running` only *after* `serve()` returns —
-    // asynchronously. Pre-fix, the disable command released the toggle
-    // gate the instant `shutdown()` returned, so an immediately-following
-    // enable saw `is_running() == true`, skipped the re-spawn, and the
-    // old loop then exited with `enabled` still `false`: marker present
-    // (`get_mcp_status` reports enabled) but nothing listening.
-    //
-    // `await_accept_loop_exit` closes the window by holding the gate until
-    // the loop has dropped its listener. These tests model the real
-    // command body (gate → inner toggle → wait-on-disable → spawn-on-
-    // enable) with a fake serve loop whose `task_running` clears only
-    // *after* `enabled` goes false — reproducing the async teardown.
-
-    /// Spawn a stand-in for the real accept loop: it stays "running"
-    /// (`task_running == true`) while the gate is armed, then — some time
-    /// *after* a disable stores `enabled = false` — drops its listener by
-    /// clearing `task_running`. The post-disable delay is the #2721 race
-    /// window the fix must absorb.
-    fn spawn_fake_accept_loop(lc: McpLifecycle) -> tokio::task::JoinHandle<()> {
-        use std::sync::atomic::Ordering;
-        use std::time::Duration;
-        tokio::spawn(async move {
-            // Poll the gate like the real per-iteration select! loop
-            // (avoids the notify_waiters edge-trigger registration race).
-            while lc.is_enabled() {
-                tokio::time::sleep(Duration::from_millis(1)).await;
-            }
-            // Model the asynchronous listener teardown: the real serve
-            // loop returns — and only then clears `task_running` — some
-            // time after `shutdown()` returned. 50ms is comfortably
-            // inside `await_accept_loop_exit`'s 2s cap yet long enough
-            // that the disable command observes `is_running() == true`
-            // the instant `shutdown()` returns.
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            lc.task_running.store(false, Ordering::Release);
-        })
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn rapid_disable_then_enable_rebinds_2721() {
-        use std::sync::atomic::Ordering;
-
+    /// A second serve task would fail to bind and, ending, mark the first one
+    /// as not running. Process-wide runtime, as above: nextest only.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_enable_before_the_serve_task_is_first_polled_starts_no_second_task() {
+        use tauri::Manager;
+        tauri::async_runtime::set(tokio::runtime::Handle::current());
         let dir = TempDir::new().unwrap();
-        let lc = make_lifecycle();
-        let gate = std::sync::Arc::new(McpToggleGate::new());
+        let app = app_with_mcp_state(dir.path());
 
-        // Bring the surface up: marker present + a live accept loop.
-        mcp_set_enabled_inner(dir.path(), &lc, true).unwrap();
-        lc.enabled.store(true, Ordering::Release);
-        lc.task_running.store(true, Ordering::Release);
-        let serve_loop = spawn_fake_accept_loop(lc.clone());
+        set_enabled(&app, true).await;
+        set_enabled(&app, true).await;
+        let_the_serve_task_run().await;
 
-        // ---- Disable: mirror the mcp_set_enabled(false) command body ----
-        {
-            let _g = gate.0.lock().await;
-            mcp_set_enabled_inner(dir.path(), &lc, false).unwrap();
-            // The race window: shutdown() has returned but the accept
-            // loop has NOT yet cleared task_running. Pre-fix the command
-            // released the gate right here.
-            assert!(
-                lc.is_running(),
-                "#2721 window: accept loop still marked running the instant \
-                 shutdown() returns",
-            );
-            // The fix: hold the gate until the loop has actually exited.
-            await_accept_loop_exit(&lc).await;
-            assert!(
-                !lc.is_running(),
-                "await_accept_loop_exit must observe the listener drop",
-            );
+        assert!(listening(dir.path()).await);
+        assert!(
+            app.state::<Arc<McpLifecycle>>().is_running(),
+            "the task that listens is the one marked running",
+        );
+    }
+
+    /// Process-wide runtime, as above: nextest only.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn toggles_in_a_row_report_each_change_and_end_in_the_last_state() {
+        tauri::async_runtime::set(tokio::runtime::Handle::current());
+        let dir = TempDir::new().unwrap();
+        let app = app_with_mcp_state(dir.path());
+
+        let mut changed = Vec::new();
+        for enable in [true, false, true, true, false, false, true] {
+            changed.push(set_enabled(&app, enable).await);
         }
+        let_the_serve_task_run().await;
 
-        // ---- Enable: mirror the mcp_set_enabled(true) command body ----
-        let mut respawned = false;
-        {
-            let _g = gate.0.lock().await;
-            mcp_set_enabled_inner(dir.path(), &lc, true).unwrap();
-            if !lc.is_running() {
-                // The real spawn helper re-arms `enabled` then flips
-                // `task_running` on bind.
-                lc.enabled.store(true, Ordering::Release);
-                lc.task_running.store(true, Ordering::Release);
-                respawned = true;
-            }
-        }
-
-        serve_loop.await.unwrap();
-
-        assert!(
-            respawned,
-            "enable after a rapid disable must re-spawn the accept loop; \
-             skipping the spawn is the #2721 stall",
-        );
-        assert!(
-            lc.is_running(),
-            "surface must actually be listening after disable→enable",
-        );
-        assert!(
-            lc.is_enabled(),
-            "accept-loop gate must be armed open, not stranded false",
-        );
-        assert!(
-            mcp_enabled(dir.path()),
-            "marker present and the surface truly bound",
-        );
+        assert_eq!(changed, [true, true, true, false, true, false, true]);
+        assert!(mcp_enabled(dir.path()));
+        assert!(listening(dir.path()).await);
     }
 }

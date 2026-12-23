@@ -2,12 +2,12 @@
 # Keyboard
 
 Every action in Agaric is keyboard-reachable.
-The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`) show them with your own changes.
+The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise
 
 Settings → Keyboard.
-On a touch device the tab, the Quick reference (`?`) and the shortcut hints across the app appear once a hardware keyboard has been used.
+On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults* resets every row.
@@ -111,7 +111,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages) |
-| `Ctrl+K` | Open the command palette (outside the editor); the header Search button opens the same palette |
+| `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |

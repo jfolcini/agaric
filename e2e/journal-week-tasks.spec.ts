@@ -39,58 +39,73 @@ async function dragTo(task: Locator, target: Locator): Promise<void> {
   await task.dragTo(target)
 }
 
-test.beforeEach(({ page }) => page.setViewportSize({ width: 1440, height: 1200 }))
+/** With the sidebar open, a week is a list in the one and columns in the other. */
+const [LIST, COLUMNS] = [1440, 1680]
 
-test('an undated task dragged to a day, then to the next, is there in the day too @journal', async ({
-  page,
-}) => {
-  await waitForBoot(page)
-  await seedSearchBlocks(page, [{ content: 'Oil the hinges', todo: 'TODO' }])
-  await openNextWeek(page)
+for (const [name, width] of [
+  ['the list', LIST],
+  ['the columns', COLUMNS],
+] as const) {
+  test.describe(() => {
+    test.use({ viewport: { width, height: 1200 } })
 
-  const noDate = page.getByRole('region', { name: 'No date' })
-  await noDate.getByRole('button', { name: /^No date/ }).click()
-  await dragTo(row(noDate, 'Oil the hinges'), day(page, THURSDAY).getByRole('heading'))
-  await expect(row(day(page, THURSDAY), 'Oil the hinges')).toBeVisible()
-  await expect(row(noDate, 'Oil the hinges')).toHaveCount(0)
+    test(`an undated task dragged to a day, then to the next, is there in the day too, in ${name} @journal`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      await seedSearchBlocks(page, [{ content: 'Oil the hinges', todo: 'TODO' }])
+      await openNextWeek(page)
 
-  await dragTo(row(day(page, THURSDAY), 'Oil the hinges'), day(page, FRIDAY).getByRole('heading'))
-  await expect(row(day(page, FRIDAY), 'Oil the hinges')).toBeVisible()
-  await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
+      const noDate = page.getByRole('region', { name: 'No date' })
+      // The columns have it open at their side.
+      if (width === LIST) await noDate.getByRole('button', { name: /^No date/ }).click()
+      await dragTo(row(noDate, 'Oil the hinges'), day(page, THURSDAY).getByRole('heading'))
+      await expect(row(day(page, THURSDAY), 'Oil the hinges')).toBeVisible()
+      await expect(row(noDate, 'Oil the hinges')).toHaveCount(0)
 
-  await leaveAndReturn(page)
-  await expect(row(day(page, FRIDAY), 'Oil the hinges')).toBeVisible()
-  await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
-  await day(page, FRIDAY).getByRole('heading').getByRole('button').click()
-  await expect(
-    page.getByTestId('due-panel-item').filter({ hasText: 'Oil the hinges' }),
-  ).toBeVisible()
-})
+      await dragTo(
+        row(day(page, THURSDAY), 'Oil the hinges'),
+        day(page, FRIDAY).getByRole('heading'),
+      )
+      await expect(row(day(page, FRIDAY), 'Oil the hinges')).toBeVisible()
+      await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
 
-test('a task planned for one day and due on another moves only the date it is dragged by @journal', async ({
-  page,
-}) => {
-  await waitForBoot(page)
-  const [id] = await seedSearchBlocks(page, [
-    { content: 'Send the parcel', todo: 'TODO', scheduled: WEDNESDAY, due: FRIDAY },
-  ])
-  await openNextWeek(page)
-  await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
+      await leaveAndReturn(page)
+      await expect(row(day(page, FRIDAY), 'Oil the hinges')).toBeVisible()
+      await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
+      await day(page, FRIDAY).getByRole('heading').getByRole('button').click()
+      await expect(
+        page.getByTestId('due-panel-item').filter({ hasText: 'Oil the hinges' }),
+      ).toBeVisible()
+    })
 
-  await dragTo(
-    row(day(page, WEDNESDAY), 'Send the parcel'),
-    day(page, THURSDAY).getByRole('heading'),
-  )
-  await expect(row(day(page, THURSDAY), 'Send the parcel')).toBeVisible()
-  await expect(row(day(page, WEDNESDAY), 'Send the parcel')).toHaveCount(0)
-  await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
-  expect(await ipc(page, 'get_block', { blockId: id })).toMatchObject({
-    scheduled_date: THURSDAY,
-    due_date: FRIDAY,
+    test(`a task planned for one day and due on another moves only the date it is dragged by, in ${name} @journal`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      const [id] = await seedSearchBlocks(page, [
+        { content: 'Send the parcel', todo: 'TODO', scheduled: WEDNESDAY, due: FRIDAY },
+      ])
+      await openNextWeek(page)
+      await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
+
+      await dragTo(
+        row(day(page, WEDNESDAY), 'Send the parcel'),
+        day(page, THURSDAY).getByRole('heading'),
+      )
+      await expect(row(day(page, THURSDAY), 'Send the parcel')).toBeVisible()
+      await expect(row(day(page, WEDNESDAY), 'Send the parcel')).toHaveCount(0)
+      await expect(row(day(page, FRIDAY), 'Send the parcel')).toBeVisible()
+      expect(await ipc(page, 'get_block', { blockId: id })).toMatchObject({
+        scheduled_date: THURSDAY,
+        due_date: FRIDAY,
+      })
+    })
   })
-})
+}
 
 test('a long task shortens itself before its page’s name @journal', async ({ page }) => {
+  await page.setViewportSize({ width: LIST, height: 1200 })
   await waitForBoot(page)
   await seedSearchBlocks(page, [
     { content: `Water ${'every plant in the house and '.repeat(12)}`, todo: 'TODO', due: FRIDAY },

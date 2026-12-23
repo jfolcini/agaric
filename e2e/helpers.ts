@@ -754,6 +754,7 @@ function sidebarItemName(view: string): string | RegExp {
  */
 const PAGES_HEADER_VIEWS: Readonly<Record<string, string | RegExp>> = {
   'Advanced query': 'Advanced query',
+  Templates: 'Templates',
 }
 
 /**
@@ -785,9 +786,7 @@ export async function createPageFromPagesView(page: Page, title: string): Promis
  * near the 768px breakpoint — a hardcoded `[data-slot="sidebar"]` click is
  * simply unreachable below it now that the icon rail is gone. Views outside
  * the sidebar go through their home: `PAGES_HEADER_VIEWS` through
- * Pages, Status through Settings › App health, History through the Edit
- * history row in Settings › Data, Templates through its row in Settings ›
- * General.
+ * Pages, Status through Settings › App health, History through Trash.
  */
 export async function navigateToView(page: Page, view: string) {
   const headerButtonName = PAGES_HEADER_VIEWS[view]
@@ -817,16 +816,9 @@ export async function navigateToView(page: Page, view: string) {
     await expect(page.getByTestId('settings-panel-status')).toBeVisible()
     return
   }
-  if (view === 'Templates') {
-    await navigateToView(page, 'Settings')
-    await openSettingsTab(page, 'General')
-    await page.getByRole('button', { name: 'Open templates', exact: true }).click()
-    return
-  }
   if (view === 'History') {
-    await navigateToView(page, 'Settings')
-    await openSettingsTab(page, 'Data')
-    await page.getByRole('button', { name: 'Open edit history', exact: true }).click()
+    await navigateToView(page, 'Trash')
+    await page.getByRole('button', { name: 'Edit history', exact: true }).click()
     return
   }
   // Right after `setViewportSize` the layout may not have switched yet, so a

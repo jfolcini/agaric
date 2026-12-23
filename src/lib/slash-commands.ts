@@ -19,6 +19,7 @@ import {
   CheckCheck,
   CheckCircle2,
   CircleDot,
+  CircleHelp,
   Code,
   CopyPlus,
   FileOutput,
@@ -390,6 +391,12 @@ export const SLASH_COMMANDS: PickerItem[] = [
     label: 'EMOJI — Insert emoji from picker',
     category: 'slashCommand.categories.references',
     icon: Smile,
+  },
+  {
+    id: 'help',
+    label: 'HELP — Shortcuts and syntax',
+    category: 'slashCommand.categories.help',
+    icon: CircleHelp,
   },
 ]
 

@@ -191,3 +191,17 @@ test('a day with no tasks keeps the column, so its notes do not move @journal', 
   await page.setViewportSize({ width: 1100, height: 900 })
   await expect(page.getByText('No tasks here.')).toBeHidden()
 })
+
+test('the page names of the tasks beside the notes end at one edge, dated today or later @journal', async ({
+  page,
+}) => {
+  await openDay(page)
+  await seedSearchBlocks(page, [{ content: 'Later errand', todo: 'TODO', due: 9 }])
+  // A row under *Today* has a calendar button, hidden until hovered.
+  const nameEnd = async (text: string) =>
+    (await box(row(page, text).getByText('Projects', { exact: true }))).right
+  await expect(row(page, 'Later errand')).toBeVisible()
+  expect(
+    Math.abs((await nameEnd('Errand 1')) - (await nameEnd('Later errand'))),
+  ).toBeLessThanOrEqual(1)
+})

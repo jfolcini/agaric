@@ -11,7 +11,6 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { toolbarActiveClass } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { asHighlightColor, HIGHLIGHT_COLORS, type HighlightColor } from '@/lib/highlight-colors'
 import { cn } from '@/lib/utils'
@@ -58,7 +57,6 @@ export function HighlightColorPicker({
             size="icon-xs"
             aria-label={t(label)}
             aria-pressed={pressed}
-            className={cn(pressed && toolbarActiveClass)}
             {...toolbarPressHandlers(() => {
               editor.chain().focus().setMark('highlight', { color }).run()
               onPick?.()

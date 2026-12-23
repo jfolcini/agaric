@@ -29,7 +29,7 @@
 
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
-import { Check, ChevronRight, Minus } from 'lucide-react'
+import { Check, Minus } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,12 +38,11 @@ import { CalloutTypeSelector } from '@/components/editor-toolbar/CalloutTypeSele
 import { CodeLanguageSelector } from '@/components/editor-toolbar/CodeLanguageSelector'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
-import { Button } from '@/components/ui/button'
+import { MenuRowChevron } from '@/components/ui/menu-row'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import type { ListStyle } from '@/lib/list-style'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
-import { cn } from '@/lib/utils'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 
 interface TurnIntoMenuProps {
@@ -171,7 +170,7 @@ export function TurnIntoMenu({
             const isOpen = expanded === disclosure
             const panelId = `turn-into-subpicker-${disclosure}`
             return (
-              <Button
+              <PopoverMenuItem
                 key={opt.id}
                 role="menuitem"
                 // The panel this opens is a labelled `role="dialog"` (option
@@ -181,60 +180,46 @@ export function TurnIntoMenu({
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? panelId : undefined}
-                variant="ghost"
-                size="sm"
-                className={cn(toolbarMenuRowClass, active && 'font-medium')}
+                className={active ? 'font-medium' : undefined}
                 {...toolbarPressHandlers(() =>
                   setExpanded((cur) => (cur === disclosure ? null : disclosure)),
                 )}
               >
-                <opt.icon className="mr-2" />
-                <span>{t(turnIntoTypeKey(opt.blockType))}</span>
-                {active && <Check className="ml-auto" aria-hidden="true" />}
-                <ChevronRight
-                  className={cn(
-                    'shrink-0 transition-transform',
-                    active ? 'ml-1' : 'ml-auto',
-                    isOpen && 'rotate-90',
-                  )}
-                />
-              </Button>
+                <opt.icon />
+                <span className="flex-1">{t(turnIntoTypeKey(opt.blockType))}</span>
+                {active && <Check aria-hidden="true" />}
+                <MenuRowChevron expanded={isOpen} />
+              </PopoverMenuItem>
             )
           }
 
           return (
-            <Button
+            <PopoverMenuItem
               key={opt.id}
               role="menuitemradio"
               aria-checked={active ? 'true' : 'false'}
-              variant="ghost"
-              size="sm"
-              className={cn(toolbarMenuRowClass, active && 'font-medium')}
+              checked={active}
               {...toolbarPressHandlers(() => {
                 dispatchBlockCommand('TURN_INTO_BLOCK', { type: opt.blockType })
                 onClose()
               })}
             >
-              <opt.icon className="mr-2" />
+              <opt.icon />
               <span>{t(turnIntoTypeKey(opt.blockType))}</span>
-              {active && <Check className="ml-auto" aria-hidden="true" />}
-            </Button>
+            </PopoverMenuItem>
           )
         })}
-        <Button
+        <PopoverMenuItem
           role="menuitem"
-          variant="ghost"
-          size="sm"
           aria-label={t('toolbar.divider')}
-          className={toolbarMenuRowClass}
           {...toolbarPressHandlers(() => {
             dispatchBlockCommand('INSERT_DIVIDER')
             onClose()
           })}
         >
-          <Minus className="mr-2" />
+          <Minus />
           <span>{t('toolbar.divider')}</span>
-        </Button>
+        </PopoverMenuItem>
       </div>
 
       {/* Inline variant pickers — expanded in place for a single-interaction pick

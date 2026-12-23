@@ -4,8 +4,8 @@
  * and compares its rows with this list.
  */
 
-import { foldForSearch } from '@/lib/fold-for-search'
 import { t } from '@/lib/i18n'
+import { wordsBegin } from '@/lib/word-starts'
 import type { SettingsTab } from '@/types/settings-tab'
 
 export const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, string> = {
@@ -32,6 +32,8 @@ export interface SettingEntry {
   readonly keywordsKey?: string
   /** A phone or tablet has no such row. */
   readonly desktopOnly?: true
+  /** A row that has another name where no keyboard has shown itself (`useKeyboardHints`). */
+  readonly keyboardHints?: boolean
 }
 
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
@@ -71,6 +73,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     labelKey: 'settings.fontSizeLabel',
     keywordsKey: 'settings.search.fontSize',
   },
+  { tab: 'appearance', labelKey: 'settings.lookLabel', keywordsKey: 'settings.search.look' },
   {
     tab: 'appearance',
     labelKey: 'settings.accentLabel',
@@ -233,6 +236,18 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { tab: 'data', labelKey: 'settings.history.label', keywordsKey: 'settings.search.history' },
 
   { tab: 'help', labelKey: 'settings.tabHelp' },
+  {
+    tab: 'help',
+    labelKey: 'help.referenceTitle',
+    keywordsKey: 'settings.search.reference',
+    keyboardHints: true,
+  },
+  {
+    tab: 'help',
+    labelKey: 'help.guideTitle',
+    keywordsKey: 'settings.search.reference',
+    keyboardHints: false,
+  },
   { tab: 'help', labelKey: 'help.reportBugTitle', keywordsKey: 'settings.search.reportBug' },
   { tab: 'help', labelKey: 'settings.debugMode.label' },
   {
@@ -245,29 +260,17 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { tab: 'status', labelKey: 'settings.tabStatus', keywordsKey: 'settings.search.status' },
 ]
 
-function wordsOf(text: string): string[] {
-  return foldForSearch(text)
-    .split(/[^\p{L}\p{N}\p{M}]+/u)
-    .filter((word) => word !== '')
-}
-
 /**
  * The entries in which every typed word begins a word, those found by their name
- * alone first. Beginnings only, or German "hell" would find "Schnellerfassung".
+ * alone first.
  */
 export function searchSettings(query: string): SettingEntry[] {
-  const typed = wordsOf(query)
-  if (typed.length === 0) return []
-  const holdsTyped = (text: string) => {
-    const words = wordsOf(text)
-    return typed.every((part) => words.some((word) => word.startsWith(part)))
-  }
-  const named = SETTINGS_INDEX.filter(({ labelKey }) => holdsTyped(t(labelKey)))
+  const named = SETTINGS_INDEX.filter(({ labelKey }) => wordsBegin(query, t(labelKey)))
   const others = SETTINGS_INDEX.filter(
     (entry) =>
       entry.keywordsKey !== undefined &&
       !named.includes(entry) &&
-      holdsTyped(`${t(entry.labelKey)} ${t(entry.keywordsKey)}`),
+      wordsBegin(query, `${t(entry.labelKey)} ${t(entry.keywordsKey)}`),
   )
   return [...named, ...others]
 }

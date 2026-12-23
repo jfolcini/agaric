@@ -20,7 +20,7 @@ import {
   test,
 } from './helpers'
 
-/** Where two buttons' looks differ: border, fill and ink, or `same`. */
+/** Where two buttons' looks differ: inset line, fill and ink, or `same`. */
 async function cueDiff(
   a: import('@playwright/test').Locator,
   b: import('@playwright/test').Locator,
@@ -28,7 +28,7 @@ async function cueDiff(
   const cue = (btn: import('@playwright/test').Locator) =>
     btn.evaluate((el) => {
       const style = getComputedStyle(el)
-      return `${style.borderTopWidth} ${style.borderTopColor} ${style.backgroundColor} ${style.color}`
+      return `${style.boxShadow} ${style.backgroundColor} ${style.color}`
     })
   const [left, right] = [await cue(a), await cue(b)]
   return left === right ? 'same' : `${left} | ${right}`
@@ -64,8 +64,8 @@ test.describe('Search toggles @search', () => {
     // The outline is the non-colour cue: the pressed fill barely differs from the ground.
     const outline = (btn: import('@playwright/test').Locator) =>
       btn.evaluate((el) => {
-        const style = getComputedStyle(el)
-        return `${style.borderTopWidth} ${style.borderTopColor === style.color}`
+        const { boxShadow, color } = getComputedStyle(el)
+        return boxShadow.includes(`${color} 0px 0px 0px 1px inset`)
       })
 
     for (const testId of [
@@ -77,11 +77,11 @@ test.describe('Search toggles @search', () => {
       await expect(btn).toHaveAttribute('aria-pressed', 'false')
       await btn.click()
       await expect(btn).toHaveAttribute('aria-pressed', 'true')
-      await expect.poll(() => outline(btn)).toBe('1px true')
+      await expect.poll(() => outline(btn)).toBe(true)
       // Reset so toggles don't interact across the loop.
       await btn.click()
       await expect(btn).toHaveAttribute('aria-pressed', 'false')
-      await expect.poll(() => outline(btn)).toBe('1px false')
+      await expect.poll(() => outline(btn)).toBe(false)
     }
   })
 

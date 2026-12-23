@@ -42,6 +42,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/com
 import { Toaster } from '@/components/ui/sonner'
 import { useAccent } from '@/hooks/useAccent'
 import { useAndroidBackButton } from '@/hooks/useAndroidBackButton'
+import { useAndroidReminders } from '@/hooks/useAndroidReminders'
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
 import { useAppDialogs } from '@/hooks/useAppDialogs'
@@ -80,7 +81,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands, type PeerRef } from '@/lib/bindings'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
-import { openNewPageDialog } from '@/lib/overlay-events'
+import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
@@ -101,9 +102,7 @@ const KeyboardShortcuts = lazyWithPreload(() =>
 const WelcomeModal = lazy(() =>
   import('@/components/pages/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
 )
-// First-run mobile gesture coach-mark. Lazy + self-gating on
-// `useShouldShowMobileChrome()` so the chunk is fetched only on
-// mobile/touch sessions; the component reads its own one-time flag.
+// Mounted once a phone's first line is written (`useWelcomeGate`).
 const GestureCoachMark = lazy(() =>
   import('@/components/mobile/GestureCoachMark').then((m) => ({ default: m.GestureCoachMark })),
 )
@@ -461,6 +460,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // While the app is not on screen, Android announces the due tasks.
+  useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
   useTray()
   const { syncing, syncAll } = useSyncTrigger()
@@ -500,7 +501,7 @@ function App() {
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
-  const { show: showWelcome, remountKey: welcomeRemountKey } = useWelcomeGate()
+  const { show: showWelcome, remountKey: welcomeRemountKey, showGestures } = useWelcomeGate()
   const mainContentRef = useRef<HTMLDivElement | null>(null)
   // The scroll viewport as STATE (alongside the ref) so effects
   // that must re-run when the viewport mounts late (it only attaches
@@ -672,6 +673,12 @@ function App() {
     // success; only this path may raise the "Sync complete" toast.
     void syncAll({ userInitiated: true })
   }, [syncAll, setShowNoPeersDialog])
+
+  useEffect(() => {
+    const onSyncNow = () => void handleSyncClick()
+    window.addEventListener(SYNC_NOW_EVENT, onSyncNow)
+    return () => window.removeEventListener(SYNC_NOW_EVENT, onSyncNow)
+  }, [handleSyncClick])
 
   const activePage = pageStack.at(-1) ?? null
 
@@ -933,16 +940,7 @@ function App() {
           </Suspense>
         </FeatureErrorBoundary>
       )}
-      {/* #1422 — first-run mobile gesture coach-mark. Gated at the JSX
-          level on BOTH `!showWelcome` (so the two first-run overlays never
-          stack on a brand-new install — welcome shows first, the coach-mark
-          only once it's dismissed) AND `shouldShowMobileChrome` (so the
-          lazy chunk is fetched ONLY on mobile/touch sessions — without this
-          gate every desktop session that has finished onboarding would mount
-          the component and pull the chunk over the wire just to render null).
-          The component still self-gates on `useShouldShowMobileChrome()` and
-          its own one-time localStorage flag as defense-in-depth. */}
-      {!showWelcome && shouldShowMobileChrome && (
+      {showGestures && (
         <FeatureErrorBoundary
           name="Gesture coach-mark"
           nameKey="errorBoundary.section.gestureCoachMark"

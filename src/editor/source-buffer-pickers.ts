@@ -11,7 +11,11 @@ import { type Editor, Extension, getTextContentFromNodes } from '@tiptap/core'
 import { type EditorState, PluginKey } from '@tiptap/pm/state'
 
 import { completedTag } from '@/editor/extensions/at-tag-picker'
-import { parseTypedLink, pickedLinkLabel } from '@/editor/extensions/block-link-picker'
+import {
+  itemsWithTypedDay,
+  parseTypedLink,
+  pickedLinkLabel,
+} from '@/editor/extensions/block-link-picker'
 import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import { fenceBefore } from '@/editor/source-buffer-blocks'
 import { insideUlidToken } from '@/editor/source-buffer-ulids'
@@ -63,7 +67,7 @@ export function tagText(name: string, before: string, after: string): string {
  * `|`; a create item's typed text as it is.
  */
 export function pageLinkText(item: PickerItem, typed: string): string {
-  if (item.isCreate) return `[[${typed.trim()}]]`
+  if (item.isCreate && item.title === undefined) return `[[${typed.trim()}]]`
   const name = item.isAlias ? (item.aliasText ?? item.label) : (item.title ?? item.label)
   const label = pickedLinkLabel(item, typed)
   return label === undefined ? `[[${name}]]` : `[[${name}|${label}]]`
@@ -120,7 +124,8 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
           stillOpen(state, range, ']]') &&
           !insideUlidToken(state.doc, range.to),
         editor,
-        items: (query) => options.searchPages(parseTypedLink(query)?.base ?? query),
+        items: (query) =>
+          itemsWithTypedDay(options.searchPages, parseTypedLink(query)?.base ?? query),
         command: ({ editor: ed, range, props }) => {
           const typed = ed.state.doc.textBetween(range.from + 2, range.to)
           insertText(ed, pagePickerKey, range, pageLinkText(props as PickerItem, typed))

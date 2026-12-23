@@ -154,6 +154,8 @@ export const history: Record<string, string> = {
     'Se restaurarán {{count}} bloques (y los descendientes que se eliminaron con ellos) a sus ubicaciones originales.',
   'trash.batchRestoreConfirmTitle_one': '¿Restaurar {{count}} elemento?',
   'trash.batchRestoreConfirmTitle_other': '¿Restaurar {{count}} elementos?',
+  'trash.editHistoryHint': '¿Cambiaste algo en vez de eliminarlo? Consulta todos los cambios.',
+  'trash.editHistoryButton': 'Historial de ediciones',
   'trash.regionLabel': 'Papelera',
   'trash.filterPlaceholder': 'Filtrar elementos eliminados (contenido raíz)...',
   'trash.showingCount': 'Mostrando {{filtered}} de {{total}} elementos eliminados',

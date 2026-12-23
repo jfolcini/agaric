@@ -87,6 +87,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Médio',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'Do seu jeito',
+  'settings.lookLabel': 'Visual',
+  'settings.lookHelp':
+    'Cores, letra e uma imagem ao lado de cada dia do diário. Claro ou escuro segue o tema.',
+  'settings.lookPlainOnly':
+    'Os visuais ficam desligados enquanto o seu sistema pedir mais contraste ou cores próprias.',
+  'settings.lookUnavailable': 'Os visuais funcionam com Claro, Escuro e Sistema.',
+  'settings.lookPlain': 'Simples',
+  'settings.lookPlainHelp': 'Tinta sobre papel',
+  'settings.lookSpore': 'Esporada',
+  'settings.lookSporeHelp': 'Creme, letra de livro',
   'settings.accentLabel': 'Cor de destaque',
   'settings.accentHelp':
     'Botões, ícones, links e linhas selecionadas. Se o sistema pedir mais contraste, são usadas as cores do tema.',
@@ -146,6 +156,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Lembrar-me das tarefas que vencem',
   'notifications.enableDescription':
     'Cada tarefa aberta é anunciada uma vez na data de vencimento, no horário do lembrete abaixo, enquanto o Agaric estiver aberto ou minimizado. Os lembretes são por dispositivo.',
+  'notifications.enableDescriptionAndroid':
+    'Cada tarefa aberta é anunciada uma vez na data de vencimento, por volta do horário do lembrete abaixo, mesmo com o Agaric fechado. O Android pode entregar um lembrete com até uma hora de atraso, e mais tarde com a economia de bateria. Alterações feitas em outro dispositivo contam depois que o Agaric for aberto aqui. Os lembretes são por dispositivo.',
   'notifications.stopOnClose': 'Os lembretes param quando você fecha o Agaric.',
   'notifications.keepRunning': 'Continuar em execução',
   'notifications.reminderTimeLabel': 'Horário do lembrete',
@@ -391,6 +403,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendário primeiro dia domingo segunda',
   'settings.search.theme': 'escuro claro noite modo cores',
   'settings.search.fontSize': 'fonte letra maior menor',
+  'settings.search.look': 'cogumelo creme papel imagem estilo aparência',
   'settings.search.accent': 'destaque botões links',
   'settings.search.noteFont': 'letra serifa tipografia',
   'settings.search.zoom': 'escala tamanho maior menor',
@@ -414,6 +427,7 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'espelho markdown arquivos',
   'settings.search.snapshot': 'backup cópia de segurança restaurar',
   'settings.search.history': 'histórico versões desfazer',
+  'settings.search.reference': 'ajuda teclas teclado markdown formatação guia manual cola',
   'settings.search.reportBug': 'feedback problema erro falha',
   'settings.search.welcomeTour': 'ajuda introdução tutorial tour',
   'settings.search.updates': 'versão nova',

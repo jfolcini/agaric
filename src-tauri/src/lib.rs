@@ -273,6 +273,7 @@ macro_rules! agaric_commands {
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
             $crate::commands::notifier::set_reminder_text,
+            $crate::commands::notifier::hand_over_reminders::<tauri::Wry>,
             // Keep running when the window closes, and the tray icon
             $crate::commands::tray::get_keep_running,
             $crate::commands::tray::set_keep_running::<tauri::Wry>,
@@ -2101,20 +2102,8 @@ fn reminders_tick_job(pools: &db::DbPools, app: tauri::AppHandle) -> maintenance
             let pool = reminders_pool.clone();
             let app = app.clone();
             Box::pin(async move {
-                let notify = move |notification: commands::notifier::TaskNotification| {
-                    let app = app.clone();
-                    let fut: std::pin::Pin<
-                        Box<
-                            dyn std::future::Future<
-                                    Output = Result<(), agaric_core::error::AppError>,
-                                > + Send,
-                        >,
-                    > = Box::pin(async move {
-                        commands::notifier::notify_task_inner(&app, &notification).await
-                    });
-                    fut
-                };
-                reminders::reminders_tick(&pool, &notify).await
+                let notify = commands::notifier::reminder_notifier(app);
+                reminders::reminders_tick(&pool, &*notify).await
             })
         }),
     }

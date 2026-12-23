@@ -260,6 +260,12 @@ const THEMES = [
   { theme: 'Solarized Dark', selector: '.theme-solarized-dark', dark: true },
   { theme: 'Dracula', selector: '.theme-dracula', dark: true },
   { theme: 'One Dark Pro', selector: '.theme-one-dark-pro', dark: true },
+  {
+    theme: 'Spore print Light',
+    selector: ":is(:root, .theme-light):where([data-look='spore']:not(.dark))",
+    dark: false,
+  },
+  { theme: 'Spore print Dark', selector: ".dark:where([data-look='spore'])", dark: true },
 ] as const
 
 type Theme = (typeof THEMES)[number]
@@ -857,10 +863,10 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
     const huedA = chromaA > NO_HUE
     const huedB = chromaB > NO_HUE
     if (!huedA && !huedB && (a === 'focus ring' || b === 'focus ring')) {
-      // An ink ring (the default themes) is told from a neutral chip by
+      // An ink ring (the default themes) is told from a neutral chip's fill by
       // lightness, as brand is from destructive.
-      const [lightA] = signature(theme, highContrast, a)
-      const [lightB] = signature(theme, highContrast, b)
+      const [lightA] = resolveToken(theme, highContrast, HUE_ROLES[a][0])
+      const [lightB] = resolveToken(theme, highContrast, HUE_ROLES[b][0])
       expect(Math.abs(lightA - lightB)).toBeGreaterThanOrEqual(MIN_LIGHTNESS_GAP - 1e-9)
       return
     }
@@ -1240,6 +1246,47 @@ describe('a canvas card in a colour keeps its text and its edge readable in ever
       const edge = mixOklab(accent, 0.4, resolveToken(theme, highContrast, 'foreground'))
       const ratio = contrastRatio(edge, resolveToken(theme, highContrast, 'background'))
       expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
+    },
+  )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// What only Spore print promises: blue links on every ground a note's text sits
+// on, and fills that do not vanish on the cream page, where Light's own pale
+// ones are as light as the page.
+// ─────────────────────────────────────────────────────────────────────────
+
+const SPORE_CASES = THEMES.slice(-2).map((theme) => ({ theme, label: theme.theme }))
+
+describe('Spore print keeps its links and its pale fills apart from the page (#7594)', () => {
+  it.each(SPORE_CASES)('$label — links are blue and read on every ground', ({ theme }) => {
+    const link = resolveToken(theme, false, 'block-ref-foreground')
+    expect(hueGap(link[2], 252)).toBeLessThanOrEqual(5)
+    const card = resolveToken(theme, false, 'card')
+    const grounds = [
+      ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', ...CALLOUTS].map(
+        (bg) => [bg, resolveToken(theme, false, bg)] as const,
+      ),
+      ...TAG_COLOR_PRESETS.map(({ name }) => {
+        const accent = resolveToken(theme, false, `accent-${name}`)
+        return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
+      }),
+    ]
+    const unreadable = grounds.flatMap(([bg, ground]) => {
+      const ratio = contrastRatio(link, ground)
+      return ratio < AA_NORMAL ? [`${bg} ${ratio.toFixed(2)}`] : []
+    })
+    expect(unreadable).toEqual([])
+  })
+
+  it.each(['op-create', 'op-edit', 'op-move', 'op-tag', 'date-scheduled', 'date-property'])(
+    'Light — --%s stands off the page as far as a plain chip',
+    (fill) => {
+      const { theme } = SPORE_CASES[0] ?? {}
+      if (!theme) throw new Error('no Spore print case')
+      expect(tokenRatio(theme, false, fill, 'background')).toBeGreaterThanOrEqual(
+        tokenRatio(theme, false, 'muted', 'background'),
+      )
     },
   )
 })

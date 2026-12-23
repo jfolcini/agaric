@@ -57,7 +57,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
-  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface*.
+  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface* and, until one is picked, the look.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.
 - **Radius.**
   `rounded-sm / rounded-md / rounded-lg / rounded-xl` — match the surrounding context, don't introduce new radii; bare `rounded` is the same 4 px as `rounded-sm`, so use `rounded-sm`.
@@ -122,7 +122,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The sidebar is the Sheet where `usePhoneLayout` is true.
   Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header.
   Distinct from desktop's `SidebarRail` (resize handle).
-  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or Settings.
+  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or the Trash.
   Sheet auto-closes on nav-item tap.
 
 ## Accessibility
@@ -178,7 +178,8 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
 
 Shortcuts are drawn by `Kbd` (`src/components/ui/kbd.tsx`) from the catalog's `Ctrl + Shift + F` format: one keycap per alternative, `⌘⇧F` on macOS and `Ctrl+Shift+F` elsewhere, arrows as glyphs.
 A menu row's hint is muted secondary text (`tone="muted"`), not a keycap (#7155).
-Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab, the Quick reference) shows on a fine pointer, and on a touch device only once `useKeyboardHints` has seen a hardware keyboard.
+Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab, the Quick reference's key tables) shows on a fine pointer, and on a touch device only once `useKeyboardHints` has seen a hardware keyboard.
+The two gestures nothing on screen shows, swiping a line and holding one, are told once, in `GestureCoachMark` (mounted by `useWelcomeGate`), once the caret has left the first line written, nothing is open over the view, no field has the focus and no line is held.
 A list's cursor paints only once a key has moved it, and focus the app moves on its own (a view's primary element, a sheet's filter, the welcome dialog's button) draws no ring (`focusVisible: false`); Tab does.
 
 To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys`, `category`, `description`, optional `condition`), wire the handler at the call site, add i18n labels under `shortcuts.*`, and add `aria-keyshortcuts` if the trigger is on a visible button.
@@ -242,6 +243,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A control that must show regardless (a set bookmark) leaves it off.
 - **Button** (`src/components/ui/`) — `loading` while its action runs: it disables the button, marks it `aria-busy` and spins in the icon's place, or over the label when there is no icon, so the button keeps its width.
   Leave the label as it is; never put a `Spinner` in a button by hand.
+  A button that is on takes `aria-pressed` and nothing else: the primitive draws it. One of several values is a `ToggleGroup`.
 - **Alert** (`src/components/ui/`) — a message that stays in the page: `tone="info" | "warning" | "error" | "note"` fixes its tint, its icon and its live role (`error` interrupts, the others wait their turn), then an optional `title`, the body and an `action` at the end (`<Button variant="alert" size="sm">`).
   `size="sm"` is one line above a list; `live={false}` is for a box inside another live region, or one that holds a list to work through.
   A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.
@@ -255,11 +257,12 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
+  Icon and label are 8 px apart by themselves, so a row's icon takes no class. `tone="destructive"` is the row that deletes; `checked` is the choice in force, with a check at its end. A line between groups is `Separator`.
   A row that opens a submenu ends in `MenuRowChevron`.
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.
 - **ToggleGroup** (`src/components/ui/`) — the segmented control for picking one of a few values (`type="single"`): a `radiogroup` whose arrow keys move the selection.
-  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do.
+  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do; its `description` is a line under the name.
   Its `sm` size is 28 px on a fine pointer, for a row of `xs` buttons and `sm` selects (the Incoming links controls); both sizes are 36 px on a coarse one.
   On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four segments fills the room its row leaves it, in equal segments; elsewhere segments hug their labels (#7155).
   A lone on/off choice is a `Switch`.
@@ -289,6 +292,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
 - **Column widths** (`src/index.css`) — three: `max-w-reading` (about 84 characters a line at every *Note text size*: 574, 656 or 738 px) for the page editor, the journal and whatever follows the notes; `max-w-settings` (736 px, whatever the text size) for Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
   In a pane of 1200 px and more (`usePaneAtLeast`), the journal's Day keeps `--side-room` (408 px) free at the right for its tasks (`tasks-beside:`), and its title, formatting toolbar and notes centre in what is left.
+  From 1328 px, its Week leaves the reading column for seven day columns and a 240 px task list (`WeekColumns`), as wide as the pane like Month's grid.
   Month and Graph run full width, as canvases.
   A view's title starts its column's edge.
 - **ListViewState** (`src/components/common/`) — wraps list + empty + loading + error states.
@@ -304,7 +308,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
-  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
+  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, a warm ink in the Spore print look, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.

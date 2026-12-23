@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+// Android on-device check of the reminders while Agaric is not on screen
+// (#7613): AlarmManager announces them, set by `useAndroidReminders` each time
+// the app leaves the screen.
+//
+// It dates a task tomorrow and fails unless leaving the app sets one alarm for
+// it, the alarm is there again after a restart of the phone, finishing the task
+// takes it away, and, with the app closed and the clock moved past the reminder
+// time, the task is announced, once, and not again when the app is opened.
+//
+// It moves the device's clock a day ahead and leaves it there, so it runs last.
+// Needs one booted emulator whose image allows `adb root`, without a lock, on
+// adb. Run by `.github/workflows/android-launch-smoke.yml`.
+//
+// Usage: node scripts/android-e2e-reminders.mjs
+
+import {
+  ACTIVITY,
+  adb,
+  appOnTop,
+  fail,
+  KEYCODE_ESCAPE,
+  KEYCODE_HOME,
+  PKG,
+  pidOf,
+  sleep,
+  tap,
+  waitFor,
+} from './android-device.mjs'
+import { english } from './android-ui-labels.mjs'
+
+const ADD_BLOCK = english('action.addBlock')
+const CAPTURE = english('quickCapture.saveButton')
+const MENU = english('sidebar.openMenu')
+const SETTINGS = english('sidebar.settings')
+const REMINDERS_TAB = english('settings.tabNotifications')
+const REMIND_ME = english('notifications.enableLabel')
+const DUE = english('block.dueDate').split('{{')[0]
+// A checkbox is named with its task's text after this.
+const COMPLETE = english('block.taskComplete').replace('{{state}}', 'TODO')
+const REOPEN = english('block.taskReopen').replace('{{state}}', 'DONE')
+const KEYCODE_ENTER = '66'
+const KEYCODE_MOVE_END = '123'
+const ALARM_TIMEOUT_MS = 20_000
+const BOOT_TIMEOUT_MS = 240_000
+/** Longer than the backend's minute tick, which would announce the task again. */
+const PAST_A_TICK_MS = 75_000
+
+const TASK = `agaricreminder${Date.now()}`
+
+const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
+const onTask = (nodes) => nodes.find((n) => n.label.includes(TASK) && !n.label.startsWith(COMPLETE))
+const starting = (start) => (nodes) => nodes.find((n) => n.label.startsWith(start))
+const key = (code) => adb(['shell', 'input', 'keyevent', code])
+const type = (text) => adb(['shell', 'input', 'text', `'${text.replaceAll(' ', '%s')}'`])
+const open = (action) =>
+  adb(['shell', 'am', 'start', '-W', '-n', ACTIVITY, '-a', `${PKG}.action.${action}`])
+
+/**
+ * The reminders AlarmManager holds: every alarm of the notification plugin's
+ * publisher. The dump names some alarms again, with their type before the tag.
+ */
+function alarms() {
+  const dump = adb(['shell', 'dumpsys', 'alarm'])
+  const pending = dump.slice(0, dump.search(/^\s*Top Alarms:/m))
+  return [...pending.matchAll(/^\s*tag=\*walarm\*:\S*TimedNotificationPublisher/gm)].length
+}
+
+async function expectAlarms(count, when, timeout = ALARM_TIMEOUT_MS) {
+  const deadline = Date.now() + timeout
+  let held = alarms()
+  while (held !== count && Date.now() < deadline) {
+    await sleep(1000)
+    held = alarms()
+  }
+  if (held !== count) {
+    const dump = adb(['shell', 'dumpsys', 'alarm']).split('\n')
+    const own = dump.filter((line) => line.includes(PKG))
+    fail(`${held} reminders were set ${when}, not ${count}`, own.slice(0, 40).join('\n'))
+  }
+  console.log(`OK: ${count} reminders set ${when}`)
+}
+
+async function leave() {
+  key(KEYCODE_HOME)
+  for (let t = 0; t < 10 && appOnTop(); t++) await sleep(500)
+  if (appOnTop()) fail('the app was still on screen after Home')
+}
+
+/** How many notifications on the device carry the task's title. */
+const announced = () =>
+  adb(['shell', 'dumpsys', 'notification', '--noredact'])
+    .split('NotificationRecord(')
+    .filter((record) => record.includes(`pkg=${PKG} `) && record.includes(TASK)).length
+
+async function restartPhone() {
+  adb(['reboot'])
+  const deadline = Date.now() + BOOT_TIMEOUT_MS
+  await sleep(5000)
+  adb(['wait-for-device'])
+  const booted = () =>
+    adb(['shell', 'getprop', 'sys.boot_completed'], { allowFail: true }).trim() === '1'
+  while (!booted()) {
+    if (Date.now() > deadline) fail('the phone did not come back after adb reboot')
+    await sleep(2000)
+  }
+  adb(['shell', 'wm', 'dismiss-keyguard'])
+}
+
+async function main() {
+  adb(['wait-for-device'])
+  adb(['shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'])
+  // Quick capture holds what an earlier script typed until the app is gone.
+  adb(['shell', 'am', 'force-stop', PKG])
+
+  open('today')
+  await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+  tap(await waitFor('no menu button', labelled(MENU)))
+  tap(await waitFor(`the menu never showed '${SETTINGS}'`, labelled(SETTINGS)))
+  tap(await waitFor(`Settings never showed '${REMINDERS_TAB}'`, labelled(REMINDERS_TAB)))
+  tap(await waitFor(`no switch '${REMIND_ME}'`, labelled(REMIND_ME)))
+  await waitFor(`'${REMIND_ME}' did not turn on`, (nodes) =>
+    nodes.find((n) => n.label === REMIND_ME && n.checked),
+  )
+
+  open('capture')
+  await waitFor('Quick capture did not open with the cursor in its field', (nodes) =>
+    labelled(CAPTURE)(nodes) ? nodes.find((n) => n.typing) : undefined,
+  )
+  type(`[ ] ${TASK}`)
+  await waitFor('the task was not typed', (nodes) => nodes.find((n) => n.label.includes(TASK)))
+  tap(await waitFor('no capture button', labelled(CAPTURE)))
+  open('today')
+  await waitFor(`'${TASK}' never reached the journal`, (nodes) =>
+    labelled(ADD_BLOCK)(nodes) && starting(COMPLETE)(nodes) ? onTask(nodes) : undefined,
+  )
+  // A tap can land while the keyboard moves the page, so it repeats until the
+  // cursor is in the task.
+  await waitFor('the task did not open for editing', (nodes) => {
+    const task = onTask(nodes)
+    const field = nodes.find((n) => n.typing)
+    if (task && field && field.top <= task.y && task.y <= field.bottom) return field
+    if (task) tap(task)
+  })
+  key(KEYCODE_MOVE_END)
+  type(' /due')
+  tap(await waitFor('the slash menu never offered DUE', starting('DUE')))
+  await waitFor('the date picker did not open with the cursor in its field', (nodes) =>
+    nodes.find((n) => n.typing && !n.label.includes(TASK)),
+  )
+  type('tomorrow')
+  key(KEYCODE_ENTER)
+  // The date's name starts with the word on it, as in `Tomorrow, Due …`.
+  await waitFor('the task got no due date', (nodes) => nodes.find((n) => n.label.includes(DUE)))
+  key(KEYCODE_ESCAPE)
+
+  await leave()
+  await expectAlarms(1, 'after leaving the app')
+  await restartPhone()
+  await expectAlarms(1, 'after a restart of the phone', BOOT_TIMEOUT_MS)
+
+  open('today')
+  tap(await waitFor('the task had no checkbox', starting(COMPLETE)))
+  await waitFor('the task was not finished', starting(REOPEN))
+  await leave()
+  await expectAlarms(0, 'with the task finished')
+
+  open('today')
+  tap(await waitFor('the finished task had no checkbox', starting(REOPEN)))
+  await waitFor('the task was not opened again', starting(COMPLETE))
+  await leave()
+  await expectAlarms(1, 'with the task open again')
+
+  for (let t = 0; t < 10 && pidOf(); t++) {
+    adb(['shell', 'am', 'kill', PKG])
+    await sleep(1000)
+  }
+  if (pidOf()) fail('am kill left the process running, so a closed app was not checked')
+  if (announced() !== 0) fail('the task was announced before its date')
+  adb(['root'])
+  // `adb root` answers before the connection drops.
+  await sleep(2000)
+  adb(['wait-for-device'])
+  adb(['shell', 'settings', 'put', 'global', 'auto_time', '0'])
+  // Tomorrow at 11:00, past the default reminder time and the hour Android may add.
+  const [today, offset] = adb(['shell', 'date', '+%Y-%m-%d_%z']).trim().split('_')
+  const eleven = Date.parse(`${today}T11:00:00${offset}`) / 1000 + 24 * 3600
+  adb(['shell', 'date', `@${eleven}`])
+  for (let t = 0; t < 30 && announced() === 0; t++) await sleep(2000)
+  if (announced() !== 1) {
+    fail(
+      `the task was announced ${announced()} times with the app closed`,
+      adb(['shell', 'dumpsys', 'alarm'])
+        .split('\n')
+        .filter((line) => line.includes(PKG))
+        .slice(0, 40)
+        .join('\n'),
+    )
+  }
+  console.log('OK: the task was announced on its date with the app closed')
+
+  open('today')
+  await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+  await sleep(PAST_A_TICK_MS)
+  if (announced() !== 1) fail(`opening the app made it ${announced()} announcements, not 1`)
+  console.log('OK: opening the app did not announce it again')
+}
+
+await main()

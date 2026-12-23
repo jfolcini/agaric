@@ -14,7 +14,7 @@
  */
 
 import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { MoreVertical, RotateCcw, Trash2 } from 'lucide-react'
+import { History, MoreVertical, RotateCcw, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,11 +59,13 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
+import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 export function TrashView(): React.ReactElement {
   const { t } = useTranslation()
+  const setView = useNavigationStore((st) => st.setView)
   const callbacks = useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
@@ -512,6 +514,14 @@ export function TrashView(): React.ReactElement {
           })}
       />
 
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {t('trash.editHistoryHint')}
+        <Button variant="outline" size="sm" onClick={() => setView('history')}>
+          <History />
+          {t('trash.editHistoryButton')}
+        </Button>
+      </p>
+
       {/* An empty bin says it in its empty state. */}
       {blocks.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -563,7 +573,7 @@ export function TrashView(): React.ReactElement {
                 {t('trash.restoreAllHeaderButton')}
               </PopoverMenuItem>
               <PopoverMenuItem
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive"
+                tone="destructive"
                 onClick={() => {
                   setMoreMenuOpen(false)
                   setConfirmEmptyTrash(true)

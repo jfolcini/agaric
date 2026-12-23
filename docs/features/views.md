@@ -5,9 +5,8 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
-Templates is not in the sidebar: it opens from Settings › General.
-Tags and Advanced Query open from buttons in the Pages header (in its ⋮ menu in a narrow window).
-History opens from Settings › Data › *Open edit history*, or for one page from its menu.
+Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
+History opens from the *Edit history* button in the Trash, or for one page from its menu.
 Every view is space-scoped — switching the active space refreshes what each shows.
 See [spaces.md](spaces.md) for the partition model.
 
@@ -114,11 +113,12 @@ Trash deletes items for good after 90 days, and says so under its title and when
   Every purge asks first, and so does restoring more than five items at once.
 - A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
+- **Edit history**, under the header, opens [History](#history), for something you changed rather than deleted.
 
 ## History
 
 Global operation log — every edit Agaric has applied, in reverse chronological order.
-Opened from Settings › Data › *Open edit history*.
+Opened from the Trash's *Edit history* button.
 
 - **Page history**: the page menu's *Page history* opens the view scoped to that page.
   It names the page, lists and restores that page's operations only, and *Show all pages* goes back to the whole log.
@@ -151,7 +151,7 @@ Pages marked as templates.
 - **Start a page from a template**: *Start from* in the [New page dialog](#pages).
   The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
   One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
-- **Insert a template**: in any block, type `/template` and pick one.
+- **Insert a template**: in any block, type `/template` and pick one; the picker's last row, *Manage templates…*, opens this view.
   The template's blocks, with their task states, priorities, dates and properties, are added after the current block's siblings; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.
@@ -201,10 +201,10 @@ Settings are rows, with the label and description on the left and the control on
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, note typeface, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
-  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised; also the OS permission and a test notification.
+  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also the OS permission and a test notification.
   - **Spaces** — the space this device opens in (*Open on launch*: last used or one space), and create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
   - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
@@ -220,7 +220,7 @@ Settings are rows, with the label and description on the left and the control on
   - **Sync & devices** — once a device is paired, a status card (state, last sync, paired devices) that shows status only; then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import, export, the Markdown mirror (desktop), the daily snapshot (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.
 - **Help**
-  - **About** — *Report a bug*, debug mode, show the welcome again, update check.
+  - **About** — *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)), then the background-work metrics: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
@@ -315,7 +315,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
-On the first launch on a phone, or a tablet with no keyboard, a card also explains the block gestures (swipe, hold) and the capture button, once.
+On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.
 
 ## Explanations and button names
 

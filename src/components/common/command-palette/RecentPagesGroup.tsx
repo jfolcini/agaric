@@ -15,6 +15,7 @@ import type React from 'react'
 import type { useTranslation } from 'react-i18next'
 
 import { CommandGroup, CommandItem } from '@/components/ui/command'
+import { displayPageTitle } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 import type { RecentPage } from '@/stores/recent-pages'
 
@@ -35,6 +36,7 @@ export function RecentPagesGroup({
     <CommandGroup heading={t('palette.recentTitle')} data-testid="palette-recents-group">
       {recents.map((page) => {
         const isBookmarked = bookmarkedIds.has(page.id)
+        const title = displayPageTitle(page.title)
         return (
           <CommandItem
             key={page.id}
@@ -57,7 +59,7 @@ export function RecentPagesGroup({
             ) : (
               <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
-            <span className="flex-1 truncate">{page.title}</span>
+            <span className="flex-1 truncate">{title}</span>
             {/* Inline bookmark-toggle button. Stops
                 propagation so the row's onSelect does not
                 also fire and navigate the user away. On touch it sits
@@ -80,8 +82,8 @@ export function RecentPagesGroup({
               )}
               aria-label={
                 isBookmarked
-                  ? t('bookmarks.remove', { title: page.title })
-                  : t('palette.bookmarkPage', { title: page.title })
+                  ? t('bookmarks.remove', { title })
+                  : t('palette.bookmarkPage', { title })
               }
               data-testid={`palette-recent-bookmark-${page.id}`}
             >

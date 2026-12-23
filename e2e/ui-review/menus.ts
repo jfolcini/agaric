@@ -213,6 +213,8 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
   // What these type stays in a block, so they come after every other shot of the page.
   await shot('tag-picker', () => typeInNewBlock(page, layout, '@de'), picker)
   await dismiss(page, layout)
+  await shot('link-picker-empty', () => typeInNewBlock(page, layout, '[['), picker)
+  await dismiss(page, layout, 3)
   await shot('link-picker', () => typeInNewBlock(page, layout, '[[pro'), picker)
   await dismiss(page, layout, 3)
   // Last: its dialog keeps the focus Escape would need.

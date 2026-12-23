@@ -483,7 +483,8 @@ impl LoroEngine {
         };
         self.move_block_impl(block_id, node, target, tree_slot)
     }
-    /// Resolve a move's reparent target. `None` request → tree root. A `Some`
+    /// Resolve a move's reparent target. `None` request → tree root, which
+    /// ends any wait for an absent parent. A `Some`
     /// parent that is not yet in the engine → keep the current parent (record
     /// the intent in `pending_parent`) and return `None` so the slot logic
     /// skips. `Some(parent)` present → that node.
@@ -493,7 +494,10 @@ impl LoroEngine {
         new_parent_id: Option<&str>,
     ) -> Option<TreeParentId> {
         match new_parent_id {
-            None => Some(TreeParentId::Root),
+            None => {
+                self.pending_parent.remove(block_id);
+                Some(TreeParentId::Root)
+            }
             Some(pid) => {
                 if let Some(parent_node) = self.node_for(pid) {
                     self.pending_parent.remove(block_id);

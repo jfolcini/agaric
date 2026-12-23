@@ -108,6 +108,7 @@ export const editor: Record<string, string> = {
   'slash.templateInserted': 'Vorlage eingefügt',
   'slash.templateInsertFailed': 'Die Vorlage konnte nicht eingefügt werden',
   'slash.templatePicker': 'Vorlagenauswahl',
+  'slash.manageTemplates': 'Vorlagen verwalten…',
   'slash.selectTemplate': 'Vorlage auswählen',
   'slash.calloutFailed': 'Der Hinweisblock konnte nicht eingefügt werden',
   'slash.numberedListFailed': 'Die nummerierte Liste konnte nicht eingefügt werden',
@@ -122,6 +123,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.properties': 'Eigenschaften',
   'slashCommand.categories.templates': 'Vorlagen',
   'slashCommand.categories.queries': 'Abfragen',
+  'slashCommand.categories.help': 'Hilfe',
   'slashCommand.categories.repeat': 'Wiederholung',
   'slashCommand.categories.repeat.cadence': 'Wiederholung — Rhythmus',
   'slashCommand.categories.repeat.anchoring': 'Wiederholung — Bezugspunkt',
@@ -165,6 +167,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.meeting':
     'Besprechungsseite mit Aufnahme, Transkript und Zusammenfassung erstellen und von diesem Block aus verknüpfen.',
   'slashCommand.description.emoji': 'Emoji zum Einfügen auswählen.',
+  'slashCommand.description.help': 'Tastenkürzel und Syntax anzeigen.',
   'slashCommand.description.priorityHigh': 'Priorität auf hoch setzen.',
   'slashCommand.description.priorityMedium': 'Priorität auf mittel setzen.',
   'slashCommand.description.priorityLow': 'Priorität auf niedrig setzen.',
@@ -220,8 +223,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnNumberedList': 'Block in einen nummerierten Listenpunkt umwandeln.',
   'slashCommand.description.turnBulletList': 'Block in einen Aufzählungspunkt umwandeln.',
   'slashCommand.description.turnCallout': 'Block in einen Infokasten umwandeln.',
-  'editor.emptyBlockPlaceholder':
-    'Tippe / für Befehle, [[ für Links, @ für Tags, {{ für eine Abfrage · Shift+Enter für einen Zeilenumbruch',
+  'editor.emptyBlockPlaceholder': 'Tippe / für Befehle, [[ für Links, @ für Tags',
+  'editor.emptyBlockPlaceholderTouch': 'Tippe / für mehr',
   'block.swipe.releaseToDelete': 'Zum Löschen loslassen',
   'block.swipe.deleted': 'Block gelöscht',
   'editor.unknownNodeType':

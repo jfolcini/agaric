@@ -155,7 +155,7 @@ Logseq 2.0 turned this into its strongest domain. Agaric is behind, not ahead.
 | Effort tracking | Arbitrary custom properties | `/effort`, a fixed select (`EFFORT_COMMANDS` in `src/lib/slash-commands.ts`); `effort` is now a removable, non-built-in definition | Done |
 | Overdue accumulation | Via embedded queries | DuePanel overdue section + the `UnfinishedTasks` rollover | Better |
 | Deadline warning period | `:scheduled/future-days` | **No setting, by decision** (#7155): today's *Tasks* panel lists every open task under *Overdue*, *Today*, *This week*, *Later* and *No date* tabs, so no window hides an upcoming one (`src/components/agenda/task-buckets.ts`, `docs/features/journal-and-agenda.md`) | Design choice |
-| Task / deadline notifications | Plugins only | **Built in, off by default, desktop and Android, while the app runs** (#4806, `ReminderSettings` in `src-tauri/src/reminders.rs`): one notification per open task on its `due_date`, in the interface language, on a high-importance channel on Android (#7305). Nothing with the app closed, for `scheduled_date`, ahead of time or as catch-up | Better |
+| Task / deadline notifications | Plugins only | **Built in, off by default, desktop while the app runs, Android also with it closed** (#4806, #7613, `ReminderSettings` in `src-tauri/src/reminders.rs`): one notification per open task on its `due_date`, in the interface language, on a high-importance channel on Android (#7305). Nothing on desktop with the app closed, for `scheduled_date`, ahead of time or as catch-up | Better |
 | Calendar integration | Plugins only | **Absent, deliberately reverted** (migration 0091). No CalDAV, no ICS | Gap |
 
 ## 9. Daily Journal

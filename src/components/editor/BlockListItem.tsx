@@ -591,6 +591,8 @@ function BlockListItemInner({
         id={textId}
         className={cn(
           'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
+          // With nothing under the title, the button over the row's corner is beside its last line.
+          'not-coarse:in-data-week-columns:has-[+.reschedule-btn:last-child]:pr-6',
           contentClassName,
         )}
       >
@@ -620,7 +622,11 @@ function BlockListItemInner({
               // made every row two targets tall.
               className={cn(
                 'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
-                calendarOnly ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
+                calendarOnly
+                  ? // A week's column is too narrow for it beside a page's name: it lies over the
+                    // row's corner, not on an empty line of its own.
+                    'hover-reveal aria-expanded:opacity-100 not-coarse:in-data-week-columns:absolute not-coarse:in-data-week-columns:right-3 not-coarse:in-data-week-columns:bottom-1.5 not-coarse:in-data-week-columns:bg-background'
+                  : 'not-coarse:hidden',
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
@@ -662,7 +668,7 @@ function BlockListItemInner({
             // shortens before it wraps onto a line of its own. The padding,
             // taken back by the margin, holds the link's focus ring (a 2 px
             // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
+            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:-ml-[5px] two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
             breadcrumbClassName,
           )}
         >

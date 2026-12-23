@@ -597,21 +597,15 @@ export const common: Record<string, string> = {
   // Agaric's icon shows, above Today and Search. Keep it under about 20 characters.
   'launcherShortcut.newNote': 'New note',
 
-  // Translators: dialog shown once on phones and tablets to teach touch gestures: title, intro,
-  // close button, then three rows, each a title and a description.
-  // Mobile touch-gesture discoverability: the first-run coach-mark
-  // overlay (`gestures.coachmark.*` chrome + `gestures.*.title/desc` rows).
-  'gestures.coachmark.title': 'Touch gestures',
-  'gestures.coachmark.description':
-    'Agaric has a few hidden touch gestures. Here are the essentials.',
+  // Translators: sheet shown once on phones and tablets, after the first line is written, to teach
+  // touch gestures: title, close button, then two rows, each a title and a description.
+  'gestures.coachmark.title': 'Two gestures worth knowing',
   'gestures.coachmark.dismiss': 'Got it',
-  'gestures.swipe.title': 'Swipe a block',
+  'gestures.swipe.title': 'Swipe a line',
   'gestures.swipe.desc':
     'Swipe right to indent, short-swipe left to outdent, or swipe further left to reveal delete.',
-  'gestures.longPress.title': 'Hold a block',
-  'gestures.longPress.desc': 'Hold a block, then drag to move it — or let go to open its menu.',
-  'gestures.quickCapture.title': 'Quick-capture button',
-  'gestures.quickCapture.desc': 'Tap the floating pen button to jot a note into your journal.',
+  'gestures.longPress.title': 'Hold a line',
+  'gestures.longPress.desc': 'Hold a line, then drag to move it, or let go to open its menu.',
 
   // Translators: default buttons of ConfirmDialog; "Confirm" is also its default title.
   'dialog.cancel': 'Cancel',
@@ -1210,6 +1204,16 @@ export const common: Record<string, string> = {
   'integrity.rebuilt': 'Caches rebuilt',
   'integrity.rebuildFailed': 'Could not rebuild the caches',
 
+  // Translators: first row of Settings › About, and the button that opens what it names: the
+  // reference of shortcuts and syntax. Without a keyboard the reference is the "Writing guide", which
+  // guideDescription also introduces.
+  'help.referenceTitle': 'Shortcuts and syntax',
+  'help.referenceDescription': 'Every keyboard shortcut, and what you can type in a line.',
+  'help.guideTitle': 'Writing guide',
+  'help.guideDescription': 'What you can type in a line, and what it becomes.',
+  'help.referenceButton': 'Open',
+  'help.referenceButtonLabel': 'Open {{name}}',
+
   // Translators: Settings › About, "Report a bug" row: label, description, and the button that
   // opens the bug report dialog.
   'help.reportBugTitle': 'Report a bug',
@@ -1315,7 +1319,7 @@ export const common: Record<string, string> = {
   // Translators: desktop header button that opens the command palette (Ctrl+K): its short visible
   // label and screen-reader label.
   // Desktop header button that opens the Ctrl+K palette; the shortcut shows in its tooltip.
-  'headerSearch.label': 'Search',
+  'headerSearch.label': 'Go to…',
 
   // Translators: phone search sheet (a panel sliding up from the bottom) with two tabs: the open
   // page or all pages. Screen-reader label of the header icon that opens it, hidden title and

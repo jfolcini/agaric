@@ -139,9 +139,7 @@ export function ToolbarFrame({
           const showDivider = prev != null && item.group !== prev.group
           return (
             <span key={`o-${item.key}`}>
-              {showDivider && (
-                <hr className="my-1 h-px border-0 bg-border" data-testid="overflow-group-divider" />
-              )}
+              {showDivider && <Separator className="my-1" data-testid="overflow-group-divider" />}
               {render(item, 'overflow')}
             </span>
           )

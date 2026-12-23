@@ -107,11 +107,11 @@ export interface MermaidDiagramProps {
 
 export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElement {
   const { t } = useTranslation()
-  // Subscribe to the app's canonical theme source so any theme change re-runs
+  // Subscribe to the app's canonical theme source so any theme or look change re-runs
   // the render effect below. `useTheme`'s own effect applies the
   // documentElement theme classes first, so the tokens read at render time are
   // the new theme's. `isDark` also distinguishes the two sides of 'auto'.
-  const { theme, isDark } = useTheme()
+  const { theme, isDark, look } = useTheme()
   const [svg, setSvg] = useState<string | null>(null)
   const [error, setError] = useState<UiCopy | null>(null)
   const [loading, setLoading] = useState(true)
@@ -159,7 +159,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
     return () => {
       cancelled = true
     }
-  }, [code, renderId, theme, isDark])
+  }, [code, renderId, theme, isDark, look])
 
   if (loading) {
     return (

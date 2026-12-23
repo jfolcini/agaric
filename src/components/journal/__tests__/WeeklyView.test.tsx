@@ -12,17 +12,23 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
+import { de } from 'date-fns/locale/de'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import type { DayEntry } from '@/lib/date-utils'
+import { i18n } from '@/lib/i18n'
+import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
 import { useJournalStore } from '@/stores/journal'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
 
 // ── Mock useBatchCounts ─────────────────────────────────────────────
 const mockBatchCounts = vi.hoisted(() => ({
@@ -36,13 +42,13 @@ vi.mock('@/hooks/useBatchCounts', () => ({
 }))
 
 // ── Mock useOpenTasks ───────────────────────────────────────────────
-const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[] }))
+const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[], loading: false, failed: false }))
 vi.mock('@/hooks/useOpenTasks', () => ({
   useOpenTasks: (enabled: boolean) => ({
     tasks: enabled ? openTasks.tasks : [],
     titles: new Map([['OTHER', 'Projects']]),
-    loading: false,
-    failed: false,
+    loading: openTasks.loading,
+    failed: openTasks.failed,
   }),
 }))
 
@@ -99,12 +105,22 @@ vi.mock('@/components/journal/DaySection', () => ({
 
 // ── Mock RescheduleDropZone ─────────────────────────────────────────
 vi.mock('@/components/journal/RescheduleDropZone', () => ({
-  RescheduleDropZone: ({ dateStr, children }: { dateStr: string; children: React.ReactNode }) => (
-    <div data-testid={`reschedule-drop-zone-${dateStr}`}>{children}</div>
+  RescheduleDropZone: ({
+    dateStr,
+    className,
+    children,
+  }: {
+    dateStr: string
+    className?: string
+    children: React.ReactNode
+  }) => (
+    <div data-testid={`reschedule-drop-zone-${dateStr}`} className={className}>
+      {children}
+    </div>
   ),
 }))
 
-vi.mocked(invoke)
+const mockedInvoke = vi.mocked(invoke)
 
 import { WeeklyView } from '@/components/journal/WeeklyView'
 
@@ -128,7 +144,7 @@ function makeDayEntry(d: Date): DayEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  openTasks.tasks = []
+  Object.assign(openTasks, { tasks: [], loading: false, failed: false })
   mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
@@ -415,5 +431,198 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     renderWeek()
     expect(screen.queryByRole('region', { name: 'Overdue' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'No date' })).not.toBeInTheDocument()
+  })
+})
+
+describe('WeeklyView — seven columns (#7591)', () => {
+  // The week is Jan 13 to 19, 2025, and today its Wednesday.
+  const LINKED = '01HZ00000000000000000LINKD'
+  let firstBlocks: Record<string, ReturnType<typeof makeBlockRow>> = {}
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: FIXED_DATE })
+    firstBlocks = {}
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        first_child_for_blocks: () => firstBlocks,
+        batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
+      }),
+    )
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+    useJournalStore.setState({ mode: 'weekly' })
+    return () => vi.useRealTimers()
+  })
+
+  const task = (id: string, due: string | null, page = 'OTHER') =>
+    makeBlock({
+      id,
+      content: `Task ${id}`,
+      todo_state: 'TODO',
+      due_date: due,
+      scheduled_date: null,
+      page_id: page,
+    })
+  const renderColumns = (onAddBlock: (day: string) => Promise<boolean> = async () => true) =>
+    render(<WeeklyView columns makeDayEntry={makeDayEntry} onAddBlock={onAddBlock} />)
+  const column = (day: string) => screen.getByTestId(`reschedule-drop-zone-2025-01-${day}`)
+  const textsIn = (el: HTMLElement) =>
+    within(el)
+      .queryAllByTestId('day-task')
+      .map((row) => row.textContent)
+  const openedDay = () => {
+    const { mode, currentDate } = useJournalStore.getState()
+    return [mode, format(currentDate, 'yyyy-MM-dd')]
+  }
+
+  it('has a column a day, with its weekday and number, and mounts no notes', async () => {
+    const { container } = renderColumns()
+    expect(screen.queryAllByTestId(/^day-section-/)).toHaveLength(0)
+    const heads = screen.getAllByRole('button', { name: /^Go to daily view/ })
+    expect(heads.map((head) => head.textContent)).toEqual([
+      'Mon13',
+      'Tue14',
+      'Wed15',
+      'Thu16',
+      'Fri17',
+      'Sat18',
+      'Sun19',
+    ])
+    // Today alone has the disc and the tint.
+    expect(heads.map((head) => head.querySelector('.bg-foreground')?.textContent)).toEqual([
+      undefined,
+      undefined,
+      '15',
+      ...Array.from({ length: 4 }),
+    ])
+    expect(heads[3]).toHaveAccessibleName('Go to daily view for Thu, Jan 16, 2025')
+    expect(column('15')).toHaveClass('bg-accent/30')
+    expect(column('16')).not.toHaveClass('bg-accent/30')
+    // The side says that it is empty, and keeps its place.
+    expect(screen.getByTestId('week-side')).toHaveTextContent('No tasks here.')
+    expect(screen.queryByRole('region', { name: 'No date' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it.each(['loading', 'failed'] as const)('does not say that there are none while %s', (state) => {
+    openTasks[state] = true
+    renderColumns()
+    expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
+  })
+
+  it('opens the day from its head', async () => {
+    const user = userEvent.setup()
+    renderColumns()
+    await user.click(within(column('17')).getByRole('button', { name: /^Go to daily view/ }))
+    expect(openedDay()).toEqual(['daily', '2025-01-17'])
+  })
+
+  it('says which day is today', () => {
+    renderColumns()
+    const current = screen
+      .getAllByRole('button', { name: /^Go to daily view/ })
+      .filter((head) => head.getAttribute('aria-current') === 'date')
+    expect(current.map((head) => head.closest('section')?.id)).toEqual(['journal-2025-01-15'])
+  })
+
+  it('lists the day’s own tasks and others’, naming only the others’ page', () => {
+    openTasks.tasks = [
+      task('OTHERS', '2025-01-16'),
+      task('OWN', '2025-01-16', 'page-2025-01-16'),
+      task('LATE', '2025-01-14'),
+      task('NOW', '2025-01-15'),
+    ]
+    renderColumns()
+    expect(textsIn(column('15'))).toEqual(['Task NOWProjects'])
+    expect(textsIn(column('16'))).toEqual(['Task OTHERSProjects', 'Task OWN'])
+    expect(textsIn(column('14'))).toEqual(['Task LATEYesterdayProjects'])
+    expect(
+      within(column('16')).getByRole('list', { name: 'Tasks for Thu, Jan 16, 2025' }),
+    ).toBeInTheDocument()
+  })
+
+  it('has what is overdue and undated at the side, those of the week’s notes too', async () => {
+    openTasks.tasks = [
+      task('OLD', '2025-01-02', 'page-2025-01-14'),
+      task('OLDER', '2025-01-01'),
+      task('UNDATED', null, 'page-2025-01-14'),
+      task('LOOSE', null),
+    ]
+    const { container } = renderColumns()
+    const overdue = screen.getByRole('region', { name: 'Overdue' })
+    const noDate = screen.getByRole('region', { name: 'No date' })
+    expect(within(overdue).getByRole('heading')).toHaveTextContent('Overdue 2')
+    expect(within(overdue).getByRole('heading')).toHaveClass('text-alert-error-foreground')
+    expect(textsIn(overdue)[1]).toContain('13d ago')
+    expect(within(noDate).getByRole('heading')).toHaveTextContent('No date 2')
+    expect(textsIn(noDate)).toHaveLength(2)
+    expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
+    // A source to drag from, not a day to drop on.
+    expect(overdue.closest('[data-testid^="reschedule-drop-zone"]')).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('shows the first words of a day’s notes, which open it', async () => {
+    const user = userEvent.setup()
+    firstBlocks = {
+      'page-2025-01-14': makeBlockRow({ id: 'NOTE', content: '# **Called** Ana\nthen left' }),
+    }
+    renderColumns()
+    const words = await within(column('14')).findByRole('button', { name: 'Called Ana' })
+    // The head opens the day too, and is the one tab stop for it.
+    expect(words).toHaveAttribute('tabindex', '-1')
+    await user.click(words)
+    expect(openedDay()).toEqual(['daily', '2025-01-14'])
+  })
+
+  it('names what the first words link to, renamed too, beside other tasks', async () => {
+    openTasks.tasks = [task('OTHERS', '2025-01-14')]
+    firstBlocks = {
+      'page-2025-01-14': makeBlockRow({ id: 'NOTE', content: `Met [[${LINKED}]]` }),
+    }
+    useResolveStore.setState({ cache: new Map(), version: 0 })
+    renderColumns()
+    await within(column('14')).findByText('Met Ana')
+    act(() => useResolveStore.getState().set(LINKED, 'Anna', false))
+    expect(within(column('14')).getByText('Met Anna')).toBeInTheDocument()
+  })
+
+  it('writes the weekdays in the language of the app', async () => {
+    registerDateLocale('qaa', de)
+    try {
+      await act(() => i18n.changeLanguage('qaa'))
+      renderColumns()
+      expect(within(column('15')).getByRole('heading')).toHaveTextContent('Mi.15')
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+      __unregisterDateLocaleForTests('qaa')
+    }
+  })
+
+  it('leaves out first words that a listed task says, or that there are none of', async () => {
+    openTasks.tasks = [task('FIRST', '2025-01-16', 'page-2025-01-16')]
+    firstBlocks = {
+      'page-2025-01-14': makeBlockRow({ id: 'NOTE', content: 'Words' }),
+      'page-2025-01-16': makeBlockRow({ id: 'FIRST', content: 'Task FIRST' }),
+      'page-2025-01-17': makeBlockRow({ id: 'PICTURE', content: '![](attachment:X)' }),
+      'page-2025-01-18': makeBlockRow({ id: 'EMPTY', content: '' }),
+    }
+    renderColumns()
+    await screen.findByText('Words')
+    expect(screen.getAllByText('Task FIRST')).toHaveLength(1)
+    // A head and a "+".
+    expect(within(column('17')).getAllByRole('button')).toHaveLength(2)
+    expect(within(column('18')).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it.each([
+    ['opens the day with it', true, ['daily', '2025-01-18']],
+    ['stays when it adds none', false, ['weekly', '2025-01-15']],
+  ])('"+" adds a block and %s', async (_name, added, opened) => {
+    const user = userEvent.setup()
+    const onAddBlock = vi.fn(async () => added)
+    renderColumns(onAddBlock)
+    await user.click(within(column('18')).getByRole('button', { name: 'Add block' }))
+    expect(onAddBlock).toHaveBeenCalledExactlyOnceWith('2025-01-18')
+    await waitFor(() => expect(openedDay()).toEqual(opened))
   })
 })

@@ -106,6 +106,7 @@ export const editor: Record<string, string> = {
   'slash.templateInserted': 'Modelo inserido',
   'slash.templateInsertFailed': 'Não foi possível inserir o modelo',
   'slash.templatePicker': 'Selecionar modelo',
+  'slash.manageTemplates': 'Gerenciar modelos…',
   'slash.selectTemplate': 'Selecione um modelo',
   'slash.calloutFailed': 'Não foi possível inserir o destaque',
   'slash.numberedListFailed': 'Não foi possível inserir a lista numerada',
@@ -120,6 +121,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.properties': 'Propriedades',
   'slashCommand.categories.templates': 'Modelos',
   'slashCommand.categories.queries': 'Consultas',
+  'slashCommand.categories.help': 'Ajuda',
   'slashCommand.categories.repeat': 'Repetição',
   'slashCommand.categories.repeat.cadence': 'Repetição — frequência',
   'slashCommand.categories.repeat.anchoring': 'Repetição — ponto de partida',
@@ -162,6 +164,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.meeting':
     'Crie uma página de reunião com a gravação, a transcrição e o resumo, vinculada a este bloco.',
   'slashCommand.description.emoji': 'Escolha um emoji para inserir.',
+  'slashCommand.description.help': 'Mostre os atalhos e a sintaxe.',
   'slashCommand.description.priorityHigh': 'Defina a prioridade como alta.',
   'slashCommand.description.priorityMedium': 'Defina a prioridade como média.',
   'slashCommand.description.priorityLow': 'Defina a prioridade como baixa.',
@@ -217,8 +220,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnBulletList':
     'Transforme o bloco em um item de lista com marcadores.',
   'slashCommand.description.turnCallout': 'Transforme o bloco em uma caixa de informação.',
-  'editor.emptyBlockPlaceholder':
-    'Digite / para comandos, [[ para vincular, @ para etiquetar, {{ para uma consulta · Shift+Enter para quebrar a linha',
+  'editor.emptyBlockPlaceholder': 'Digite / para comandos, [[ para vincular, @ para etiquetar',
+  'editor.emptyBlockPlaceholderTouch': 'Digite / para mais',
   'block.swipe.releaseToDelete': 'Solte para excluir',
   'block.swipe.deleted': 'Bloco excluído',
   'editor.unknownNodeType':

@@ -1,11 +1,13 @@
 /**
  * NotificationsTab — the Tasks & reminders tab: the OS reminders for due tasks.
  *
- * Reminders: the desktop backend fires one OS notification per open
- * task on its due date, at the reminder time chosen here, while the app is
- * running. Both preferences are device-local and live in the backend's
- * `app_settings` (`commands.getReminderSettings` / `setReminderSettings`),
- * because the maintenance job that fires them reads them without the webview.
+ * Reminders: the backend fires one OS notification per open task on its due
+ * date, at the reminder time chosen here, while the app is running; Android
+ * announces them itself while the app is not on screen
+ * (`useAndroidReminders`), so its switch says something else. Both preferences
+ * are device-local and live in the backend's `app_settings`
+ * (`commands.getReminderSettings` / `setReminderSettings`), because the
+ * maintenance job that fires them reads them without the webview.
  *
  * Affordances:
  *  - "Remind me about due tasks" — the master switch; off means nothing fires.
@@ -39,6 +41,7 @@ import type { ReminderSettings } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isAndroid } from '@/lib/platform'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 
 /** Mirrors `ReminderSettings::default()` in `src-tauri/src/reminders.rs`. */
@@ -142,7 +145,11 @@ export function NotificationsTab(): React.ReactElement {
               ref={enabledSwitch}
               id="notifications-enabled"
               label={t('notifications.enableLabel')}
-              description={t('notifications.enableDescription')}
+              description={t(
+                isAndroid()
+                  ? 'notifications.enableDescriptionAndroid'
+                  : 'notifications.enableDescription',
+              )}
               checked={enabled}
               onCheckedChange={(checked) => void save({ enabled: checked, time })}
               data-testid="notifications-enabled-switch"

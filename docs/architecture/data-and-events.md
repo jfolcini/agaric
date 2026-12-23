@@ -641,6 +641,7 @@ Writing files, it renders through the reader pool and adds nothing to `commit_an
   That narrows the window in which a save from another editor is written over to the gap between that stat and the rename; it does not close it.
 - **Writes keep the file's bytes** (`splice.rs`).
   A write replaces only the lines of the blocks whose render reads differently from the file (content, properties, depth, anchor or list number), located by the newest shadow's `line_ids`; every other line, the front matter included when it reads the same, keeps its bytes.
+  In a file whose every line ends in CRLF, the replaced lines end in CRLF too.
   A result that would not read back as the render, block for block, is replaced by the render.
 - **Ingest** (`ingest.rs`).
   A file that differs from the newest shadow is read once two ticks read the same bytes: UTF-8 required, a BOM dropped, line ends normalised, an empty file refused.
