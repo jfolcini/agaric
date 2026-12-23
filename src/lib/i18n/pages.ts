@@ -111,6 +111,9 @@ export const pages: Record<string, string> = {
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',
   'journal.dayCellBacklinkCount_one': '{{count}} reference',
   'journal.dayCellBacklinkCount_other': '{{count}} references',
+  // Translators: Journal Month view: under the two tasks a day shows, how many more it has.
+  'journal.dayCellMoreTasks_one': '{{count}} more',
+  'journal.dayCellMoreTasks_other': '{{count}} more',
 
   // Translators: PageHeader (title bar of an open page): screen-reader name (aria-label) of the
   // editable page title.
