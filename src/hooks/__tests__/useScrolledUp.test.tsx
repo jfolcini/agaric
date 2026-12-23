@@ -1,7 +1,7 @@
 /** The direction the view was last scrolled in, for a bar that slides away. */
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useScrolledUp } from '@/hooks/useScrolledUp'
 
@@ -27,8 +27,9 @@ function scrollTo(testId: string, top: number): void {
 
 const direction = () => screen.getByRole('status').textContent
 
+let unmount: () => void
 beforeEach(() => {
-  render(<Probe />)
+  ;({ unmount } = render(<Probe />))
 })
 
 describe('useScrolledUp', () => {
@@ -67,6 +68,8 @@ describe('useScrolledUp', () => {
 
   it("takes a scroll down that a tap led to for the app's, and one up for a way back", () => {
     const scroller = screen.getByTestId('scroller')
+    // A row that keeps its click to itself, too.
+    scroller.addEventListener('click', (e) => e.stopPropagation())
     const tap = () => {
       fireEvent.touchStart(scroller)
       fireEvent.click(scroller)
@@ -86,5 +89,22 @@ describe('useScrolledUp', () => {
     fireEvent.touchStart(screen.getByTestId('popup-list'))
     scrollTo('popup-list', 144)
     expect(direction()).toBe('up')
+  })
+
+  it('stops listening once the bar is gone', () => {
+    unmount()
+    const removed = vi.spyOn(document, 'removeEventListener')
+    const added = vi.spyOn(document, 'addEventListener')
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    const listeners = (calls: typeof added.mock.calls) =>
+      calls.map(
+        ([type, , options]) => `${type} ${String((options as { capture?: boolean })?.capture)}`,
+      )
+
+    render(<Probe />).unmount()
+
+    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
   })
 })

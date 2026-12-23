@@ -211,6 +211,20 @@ frontend	src/hooks/useLandOnSetting.ts	ConditionalExpression	5	1	if (panel === n
 frontend	src/hooks/useLandOnSetting.ts	StringLiteral	25	1	row.dataset['landed'] = ''
 # useUndoShortcuts: no block has the `''` id, nor any other text in its place; the `??` is for the type of `Map.get`
 frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	40	1	shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
+# useTray: a catch that only logs.
+frontend	src/hooks/useTray.ts	BlockStatement	26	1	.catch((err: unknown) => {
+frontend	src/hooks/useTray.ts	BlockStatement	15	1	} catch (err) {
+# useScrolledUp: travel under the slop, none included, has returned above, so the two are never equal.
+frontend	src/hooks/useScrolledUp.ts	EqualityOperator	18	1	if (userActed || top < prev) setUp(top < prev)
+frontend	src/hooks/useScrolledUp.ts	EqualityOperator	36	1	if (userActed || top < prev) setUp(top < prev)
+# useScrolledUp: `passive` only promises the browser that the listener never cancels, which it does not.
+frontend	src/hooks/useScrolledUp.ts	BooleanLiteral	73	1	document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+frontend	src/hooks/useScrolledUp.ts	BooleanLiteral	68	1	document.addEventListener(type, onInput, { capture: true, passive: true })
+# useDraftAutosave: the editor's ref and the page store's `editInFlight` are the same for as long as the block is mounted, and the rest are made from them once.
+frontend	src/hooks/useDraftAutosave.ts	ArrayDeclaration	1	1	[editInFlight, readBaseline],
+frontend	src/hooks/useDraftAutosave.ts	ArrayDeclaration	4	1	}, [baseOf, isEditorEmpty, readBaseline, readLive, rovingEditorRef])
+# useKeepRunning: TanStack leaves queries out only for `active` and `inactive`, so any other word reads all, as `all` does.
+frontend	src/hooks/useKeepRunning.ts	StringLiteral	14	1	refetchType: 'all',
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
