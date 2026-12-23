@@ -36,7 +36,9 @@ import {
   useGraphSimulation,
 } from '@/hooks/useGraphSimulation'
 import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -49,6 +51,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { requireActiveScope } from '@/lib/space-scope'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -216,6 +219,9 @@ export function GraphView(): React.ReactElement {
   // (bypass the fresh-cache early-exit) without changing the cache key, TTL, or
   // eviction.
   const lastInvalidationRef = useRef(invalidationKey)
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
+  const onPhone = isTouch && phoneLayout
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<UiCopy | null>(null)
   // The error branch rendered an `EmptyState` with no `action`,
@@ -554,11 +560,15 @@ export function GraphView(): React.ReactElement {
           outside it, so the crash leaves it. */}
       <div
         // The control ends the bar's actions row, or a row of its own once the
-        // two do not fit side by side (a phone).
-        className="flex flex-wrap items-end justify-end gap-1.5 coarse:gap-y-4"
+        // two do not fit side by side. On a phone it follows the Filters button,
+        // with the added filters' line under both.
+        className={cn(
+          'flex flex-wrap items-end gap-1.5 coarse:gap-y-4',
+          onPhone ? 'justify-between' : 'justify-end',
+        )}
         data-testid="graph-tag-filter"
       >
-        <div className="min-w-0 flex-1 basis-80">
+        <div className={onPhone ? 'contents' : 'min-w-0 flex-1 basis-80'}>
           <FeatureErrorBoundary name="GraphFilterBar">
             <GraphFilterBar
               filters={filters}

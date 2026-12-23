@@ -12,11 +12,13 @@ import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import {
   cycleRowTaskPriority,
+  moveTasks,
   moveToToday,
   setRowTaskDates,
   setRowTaskState,
 } from '@/hooks/block-value-write'
-import type { TaskDates } from '@/hooks/useBlockReschedule'
+import type { RescheduleField, TaskDates } from '@/hooks/useBlockReschedule'
+import { NO_DATE } from '@/hooks/useDropDay'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
 import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
@@ -244,6 +246,93 @@ describe('setRowTaskDates', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('journal.rescheduleFailed'))
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
     expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+})
+
+describe('moveTasks', () => {
+  const OTHER = SEED_IDS.BLOCK_GS_2
+  const DAY = dayFromToday(40)
+  const said = dayInSentence(DAY)
+  const DUE = '2026-06-01'
+  const PLAN = '2026-05-20'
+  const datesOf = (blockId: string) => {
+    const { due_date, scheduled_date } = dispatch('get_block', { blockId }) as BlockRow
+    return [due_date, scheduled_date]
+  }
+  function dated(blockId: string, due: string | null, plan: string | null): BlockRow {
+    dispatch('set_todo_state', { blockId, state: 'TODO', skipOccurrence: false })
+    dispatch('set_due_date', { blockId, date: due })
+    dispatch('set_scheduled_date', { blockId, date: plan })
+    return dispatch('get_block', { blockId }) as BlockRow
+  }
+
+  it.each<[RescheduleField[], string, (string | null)[], string]>([
+    [['due_date'], DAY, [DAY, PLAN], `is due ${said}`],
+    [['scheduled_date'], DAY, [DUE, DAY], `is scheduled for ${said}`],
+    [['due_date', 'scheduled_date'], DAY, [DAY, DAY], `is due ${said}`],
+    [['scheduled_date'], NO_DATE, [null, null], 'has no date'],
+  ])(
+    'by %j to %s dates it %j and says it %s; Undo puts both back',
+    async (fields, to, dates, words) => {
+      task('TODO')
+      await moveTasks([{ task: dated(BLOCK, DUE, PLAN), fields }], to)
+      expect(datesOf(BLOCK)).toEqual(dates)
+      const { message, undo } = shown()
+      expect(message).toBe(`“Submit report” ${words}`)
+
+      undo()
+      await vi.waitFor(() => expect(datesOf(BLOCK)).toEqual([DUE, PLAN]))
+      expect(latestUndoEntry(PAGE)).toBeUndefined()
+    },
+  )
+
+  it.each([
+    [DAY, [DAY, null], [null, DAY], `2 tasks moved to ${said}`],
+    [NO_DATE, [null, null], [null, null], '2 tasks have no date'],
+  ])('several to %s are one change, taken back by one Undo', async (to, one, two, message) => {
+    const first = dated(BLOCK, DUE, null)
+    const second = dated(OTHER, null, PLAN)
+    await moveTasks(
+      [
+        { task: first, fields: ['due_date'] },
+        { task: second, fields: ['scheduled_date'] },
+      ],
+      to,
+    )
+    expect([datesOf(BLOCK), datesOf(OTHER)]).toEqual([one, two])
+    const toasted = shown()
+    expect(toasted.message).toBe(message)
+    toasted.undo()
+    await vi.waitFor(() =>
+      expect([datesOf(BLOCK), datesOf(OTHER)]).toEqual([
+        [DUE, null],
+        [null, PLAN],
+      ]),
+    )
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it.each<[RescheduleField, string]>([
+    ['due_date', `2 tasks are due ${said}`],
+    ['scheduled_date', `2 tasks are scheduled for ${said}`],
+  ])('says which date it is when %s moved of every task', async (field, message) => {
+    const tasks = [BLOCK, OTHER].map((id) => ({ task: dated(id, DUE, PLAN), fields: [field] }))
+    await moveTasks(tasks, DAY)
+    expect(shown().message).toBe(message)
+  })
+
+  it('writes and says nothing for a task that is there already', async () => {
+    await moveTasks([{ task: dated(BLOCK, DAY, PLAN), fields: [] }], DAY)
+    expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it('says a refused write failed', async () => {
+    const before = dated(BLOCK, DUE, null)
+    refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
+    await moveTasks([{ task: before, fields: ['due_date'] }], DAY)
+    expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('journal.rescheduleFailed'))
+    expect(datesOf(BLOCK)).toEqual([DUE, null])
   })
 })
 

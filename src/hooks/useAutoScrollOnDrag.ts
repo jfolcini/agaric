@@ -14,13 +14,13 @@
  * motion that preference is meant to suppress, and forcing a single jump
  * per pointermove would surprise the user mid-drag instead.
  *
- * @param containerRef - ref to the scrollable container element
- * @param active - whether a drag is currently in progress
- * @param axis - the axis to scroll along
+ * `useAutoScrollUnderPointer` does it for whichever scroll area the pointer is
+ * over, where a drag passes several.
  */
 
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
+import type { Point } from '@/hooks/useDropDay'
 import { shouldReduceMotion } from '@/lib/preferences'
 
 /** Distance in px from viewport edge that triggers auto-scroll. */
@@ -29,13 +29,22 @@ export const SCROLL_ZONE = 50
 /** Maximum scroll speed in px per animation frame (~900px/s at 60fps). */
 export const MAX_SPEED = 15
 
-export function useAutoScrollOnDrag(
-  containerRef: RefObject<HTMLElement | null>,
-  active: boolean,
-  axis: 'x' | 'y' = 'y',
-): void {
+function edgeSpeed(at: number, start: number, end: number): number {
+  const distFromStart = at - start
+  const distFromEnd = end - at
+  if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
+    return -((SCROLL_ZONE - distFromStart) / SCROLL_ZONE) * MAX_SPEED
+  }
+  if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) {
+    return ((SCROLL_ZONE - distFromEnd) / SCROLL_ZONE) * MAX_SPEED
+  }
+  return 0
+}
+
+/** Runs `scroll` with the pointer's place in every frame of a drag. */
+function useScrollFrames(active: boolean, scroll: (pointer: Point) => void): void {
   /** Null until the drag's first move: where the last drag ended says nothing about this one. */
-  const pointer = useRef<number | null>(null)
+  const pointer = useRef<Point | null>(null)
   const rafId = useRef<number | null>(null)
 
   // Track pointer position via a global pointermove listener while dragging
@@ -44,14 +53,14 @@ export function useAutoScrollOnDrag(
     pointer.current = null
 
     const handlePointerMove = (e: PointerEvent) => {
-      pointer.current = axis === 'x' ? e.clientX : e.clientY
+      pointer.current = { x: e.clientX, y: e.clientY }
     }
 
     document.addEventListener('pointermove', handlePointerMove)
     return () => {
       document.removeEventListener('pointermove', handlePointerMove)
     }
-  }, [active, axis])
+  }, [active])
 
   // Run the auto-scroll RAF loop while dragging
   useEffect(() => {
@@ -63,26 +72,7 @@ export function useAutoScrollOnDrag(
     if (shouldReduceMotion()) return
 
     const tick = () => {
-      const container = containerRef.current
-      const at = pointer.current
-      if (!container || at === null) {
-        rafId.current = requestAnimationFrame(tick)
-        return
-      }
-
-      const rect = container.getBoundingClientRect()
-      const distFromStart = at - (axis === 'x' ? rect.left : rect.top)
-      const distFromEnd = (axis === 'x' ? rect.right : rect.bottom) - at
-
-      let speed = 0
-      if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
-        speed = -((SCROLL_ZONE - distFromStart) / SCROLL_ZONE) * MAX_SPEED
-      } else if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) {
-        speed = ((SCROLL_ZONE - distFromEnd) / SCROLL_ZONE) * MAX_SPEED
-      }
-      if (speed !== 0 && axis === 'x') container.scrollLeft += speed
-      else if (speed !== 0) container.scrollTop += speed
-
+      if (pointer.current) scroll(pointer.current)
       rafId.current = requestAnimationFrame(tick)
     }
 
@@ -94,5 +84,51 @@ export function useAutoScrollOnDrag(
         rafId.current = null
       }
     }
-  }, [active, axis, containerRef])
+  }, [active, scroll])
+}
+
+/**
+ * @param containerRef - ref to the scrollable container element
+ * @param active - whether a drag is currently in progress
+ * @param axis - the axis to scroll along
+ */
+export function useAutoScrollOnDrag(
+  containerRef: RefObject<HTMLElement | null>,
+  active: boolean,
+  axis: 'x' | 'y' = 'y',
+): void {
+  const scroll = useCallback(
+    (pointer: Point) => {
+      const container = containerRef.current
+      if (!container) return
+      const rect = container.getBoundingClientRect()
+      if (axis === 'x') {
+        const speed = edgeSpeed(pointer.x, rect.left, rect.right)
+        if (speed !== 0) container.scrollLeft += speed
+      } else {
+        const speed = edgeSpeed(pointer.y, rect.top, rect.bottom)
+        if (speed !== 0) container.scrollTop += speed
+      }
+    },
+    [axis, containerRef],
+  )
+  useScrollFrames(active, scroll)
+}
+
+const SCROLL_AREA = '[data-slot="scroll-area-viewport"]'
+
+/** Scrolls the innermost scroll area under `pointer` that is near an edge and has more past it. */
+function scrollAreaUnder({ x, y }: Point): void {
+  let area = document.elementFromPoint(x, y)?.closest<HTMLElement>(SCROLL_AREA)
+  while (area) {
+    const { scrollTop } = area
+    const rect = area.getBoundingClientRect()
+    area.scrollTop += edgeSpeed(y, rect.top, rect.bottom)
+    if (area.scrollTop !== scrollTop) return
+    area = area.parentElement?.closest<HTMLElement>(SCROLL_AREA)
+  }
+}
+
+export function useAutoScrollUnderPointer(active: boolean): void {
+  useScrollFrames(active, scrollAreaUnder)
 }

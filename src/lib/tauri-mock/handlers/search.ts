@@ -175,39 +175,6 @@ export const searchHandlers = {
     }
   },
 
-  list_unfinished_tasks: (args) => {
-    const a = args as Record<string, unknown>
-    const beforeDate = a['beforeDate'] as string
-    const todoStates = a['todoStates'] as string[]
-    const limit = pageRequestLimit(a['limit'])
-    // Honour `scope: SpaceScope`: drop blocks whose owning page does not
-    // carry `space = ?spaceId`.
-    const spaceId = readActiveSpaceScope('list_unfinished_tasks', a)
-
-    const items = Array.from(blocks.values()).filter((b) => {
-      if (b['deleted_at']) return false
-      if (ownerSpaceOf(b) !== spaceId) return false
-      if (!todoStates.includes((b['todo_state'] as string) ?? '')) return false
-      const date = b['due_date'] ?? b['scheduled_date']
-      if (!date || date >= beforeDate) return false
-      return true
-    })
-
-    items.sort((rowA: Record<string, unknown>, rowB: Record<string, unknown>) => {
-      const dateA = rowA['due_date'] ?? rowA['scheduled_date'] ?? ''
-      const dateB = rowB['due_date'] ?? rowB['scheduled_date'] ?? ''
-      if (dateA !== dateB) return (dateB as string).localeCompare(dateA as string)
-      return (rowB['id'] as string).localeCompare(rowA['id'] as string)
-    })
-
-    return Promise.resolve({
-      items: items.slice(0, limit),
-      next_cursor: null,
-      has_more: items.length > limit,
-      total_count: null,
-    })
-  },
-
   filtered_blocks_query: (args) => {
     const a = args as Row
     const propertyFilters = (a['propertyFilters'] as Row[] | null) ?? []
@@ -230,9 +197,5 @@ export const searchHandlers = {
   },
 } satisfies Pick<
   TypedHandlers,
-  | 'run_advanced_query'
-  | 'search_blocks'
-  | 'search_blocks_partitioned'
-  | 'list_unfinished_tasks'
-  | 'filtered_blocks_query'
+  'run_advanced_query' | 'search_blocks' | 'search_blocks_partitioned' | 'filtered_blocks_query'
 >

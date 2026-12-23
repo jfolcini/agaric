@@ -12,12 +12,13 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
-import type { PlacedTask } from '@/components/agenda/task-buckets'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionHeading } from '@/components/ui/section-heading'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -40,6 +41,8 @@ interface WeekColumnsProps extends TaskListsProps {
   byDay: Map<string, PlacedTask[]>
   overdue: PlacedTask[]
   noDate: PlacedTask[]
+  /** The space has a task, so *No date* stands there to take it. */
+  anyTasks: boolean
   /** The tasks are read: none here means none exist. */
   tasksRead: boolean
   /** Adds an empty block to the day, creating its page if needed; false when it added none. */
@@ -148,8 +151,7 @@ function SideList({
   className?: string
   action?: React.ReactNode
   tasks: PlacedTask[]
-}): React.ReactElement | null {
-  if (tasks.length === 0) return null
+}): React.ReactElement {
   return (
     <section aria-label={heading}>
       <SectionHeading
@@ -172,6 +174,7 @@ export function WeekColumns({
   byDay,
   overdue,
   noDate,
+  anyTasks,
   tasksRead,
   onAddBlock,
   ...lists
@@ -217,14 +220,20 @@ export function WeekColumns({
           className="-mx-3 max-h-[calc(var(--pane-height)-2*var(--pane-gutter))]"
           viewportClassName="px-3 [&>div]:space-y-6"
         >
-          <SideList
-            heading={t('duePanel.tabOverdue')}
-            className="text-alert-error-foreground"
-            action={<MoveToToday className="-me-3" tasks={overdue.map(({ task }) => task)} />}
-            tasks={overdue}
-            {...lists}
-          />
-          <SideList heading={t('duePanel.tabNoDate')} tasks={noDate} {...lists} />
+          {overdue.length > 0 && (
+            <SideList
+              heading={t('duePanel.tabOverdue')}
+              className="text-alert-error-foreground"
+              action={<MoveToToday className="-me-3" tasks={overdue.map(({ task }) => task)} />}
+              tasks={overdue}
+              {...lists}
+            />
+          )}
+          {anyTasks && (
+            <RescheduleDropZone dateStr={NO_DATE} className="-mx-3 px-3 ring-inset">
+              <SideList heading={t('duePanel.tabNoDate')} tasks={noDate} {...lists} />
+            </RescheduleDropZone>
+          )}
           {/* The side stays in a week with neither, so the columns keep their width. */}
           {tasksRead && overdue.length + noDate.length === 0 && (
             <p className="text-sm text-muted-foreground">{t('duePanel.emptyTab')}</p>

@@ -5,7 +5,16 @@
  * reverses it, and the toast's Undo reverses it from the view.
  */
 
-import { RESCHEDULE_FIELDS, rescheduleTask, type TaskDates } from '@/hooks/useBlockReschedule'
+import {
+  fieldsToMove,
+  type PlacedTask,
+  RESCHEDULE_FIELDS,
+  rescheduleTask,
+  type TaskDates,
+  writeDates,
+  type RescheduleField,
+} from '@/hooks/useBlockReschedule'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
@@ -276,4 +285,50 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> 
   ]
   notify(message.filter(Boolean).join(', '), { ...undo })
   return refs.length > 0
+}
+
+/** `moved` is the date that moved of every task, or `null` where not one did of all. */
+function movedMessage(
+  tasks: readonly PlacedTask[],
+  to: string | null,
+  moved: RescheduleField | null,
+): UiCopy {
+  const [first] = tasks
+  if (first && tasks.length === 1) {
+    if (to === null) return t('taskRow.noDate', { text: nameOf(first.task) })
+    return taskDatesMessage(first.task, { [moved ?? 'due_date']: to })
+  }
+  const count = tasks.length
+  if (to === null) return t('taskRow.tasksNoDate', { count })
+  const day = dayInSentence(to)
+  if (moved === null) return t('taskRow.tasksMoved', { count, day })
+  return moved === 'due_date'
+    ? t('taskRow.tasksDue', { count, day })
+    : t('taskRow.tasksScheduled', { count, day })
+}
+
+/**
+ * Give dragged tasks, all of one page, the `data-drop-date` they were let go on.
+ * It is one change: one Undo takes all of them back.
+ */
+export async function moveTasks(lifted: readonly PlacedTask[], day: string): Promise<void> {
+  const to = day === NO_DATE ? null : day
+  const moves = RESCHEDULE_FIELDS.map((field) => ({
+    field,
+    date: to,
+    ids: lifted.flatMap((placed) =>
+      fieldsToMove(placed, to).includes(field) ? [placed.task.id] : [],
+    ),
+  })).filter(({ ids }) => ids.length > 0)
+  const [first] = lifted
+  if (!first || moves.length === 0) return
+  await undoableWrite(first.task, () => writeDates(moves), {
+    done: () =>
+      movedMessage(
+        lifted,
+        to,
+        moves.find(({ ids }) => ids.length === lifted.length)?.field ?? null,
+      ),
+    failed: t('journal.rescheduleFailed'),
+  })
 }

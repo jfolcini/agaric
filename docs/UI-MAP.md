@@ -12,6 +12,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **AppShell** | Persistent chrome (sidebar + header + tab bar + scroll area) around the active view. | `App.tsx` |
 | **BootGate** | Loading / error overlay shown until the DB pool + materializer are ready. | `BootGate.tsx` |
 | **Sidebar** | Left-rail nav. Desktop = persistent collapsible (collapses to a 48 px icon rail). Mobile = Sheet overlay only, opened from the header hamburger. A touch tablet's has a Quick capture row. | `AppSidebar.tsx` |
+| **AppHeader** | The top bar. On a touch phone it also holds a page's or a day's bookmark and ⋮ (`HeaderBar`), and on a page Back and the page's name (`PhonePageBar`). | `App.tsx`, `mobile/PhonePageBar.tsx` |
 | **PhoneNavBar** | A touch phone's bar at the bottom: Journal, Agenda, Capture, Pages, Search. Hides while typing and gives its place to a pinned toolbar or a selection's actions. | `mobile/PhoneNavBar.tsx` |
 | **TabBar** | Hoisted tab strip above the view. Hidden on a touch phone and when only one tab is open. | `TabBar.tsx` |
 | **PageHeader** | Sticky title bar for the page-editor view (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
@@ -111,6 +112,8 @@ Composed from category sub-hooks under `src/components/block-tree/use-block-slas
 ### Drag-and-drop
 
 `useBlockDnD` owns sensors + state. Depth projection on every drag move (horizontal offset ÷ indent-width, clamped to sibling bounds). Offscreen blocks become zero-height placeholders to preserve scroll position. The focused block never virtualises during a drag.
+
+In a view that shows days, `RescheduleDragSourceProvider` lifts the tasks of its lists and `useBlockDnD` the tasks of its notes, off their own day; both show `TaskDragCard` at the pointer, find the day with `useDropDay`, and date the tasks with `moveTasks`.
 
 ## Navigation chrome
 

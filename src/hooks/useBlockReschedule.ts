@@ -15,29 +15,50 @@ export type RescheduleField = (typeof RESCHEDULE_FIELDS)[number]
 /** The dates to write, `YYYY-MM-DD`; `null` clears one, and one left out stays. */
 export type TaskDates = Partial<Record<RescheduleField, string | null>>
 
-/** Beside the block's id in a drag: the fields a drop moves, comma-separated. */
-export const RESCHEDULE_FIELDS_DRAG_TYPE = 'application/x-block-reschedule-fields'
-
 /**
- * `fields` of a task moved to `date`; without them its scheduled date moves
+ * Which of a task's dates move: `fields`, or without them its scheduled date
  * when that is the only one it has, else the due date.
  */
+export function movedFields(
+  task: { [F in RescheduleField]?: BlockRow[F] | undefined },
+  fields: readonly RescheduleField[],
+): readonly RescheduleField[] {
+  if (fields.length > 0) return fields
+  return [task.scheduled_date && !task.due_date ? 'scheduled_date' : 'due_date']
+}
+
+/** A task in a list of a day's, with the dates that put it there: a move changes those. */
+export interface PlacedTask {
+  task: BlockRow
+  fields: RescheduleField[]
+}
+
+/**
+ * The dates that dropping a task on `to` changes (`null`: *No date*, which takes
+ * both). A task that no date put where it was moves its due date, or its
+ * scheduled one if that is all it has. None when it is there already.
+ */
+export function fieldsToMove({ task, fields }: PlacedTask, to: string | null): RescheduleField[] {
+  const moved = to === null ? RESCHEDULE_FIELDS : movedFields(task, fields)
+  return moved.filter((field) => task[field] !== to)
+}
+
+/** `movedFields` of a task, moved to `date`. */
 export function movedDates(
   task: { [F in RescheduleField]?: BlockRow[F] | undefined },
   date: string,
   fields: readonly RescheduleField[] = [],
 ): TaskDates {
-  if (fields.length > 0) return Object.fromEntries(fields.map((field) => [field, date]))
-  return task.scheduled_date && !task.due_date ? { scheduled_date: date } : { due_date: date }
+  return Object.fromEntries(movedFields(task, fields).map((field) => [field, date]))
 }
 
 // Date chips read the native date column from the page store, and no
 // `block:properties-changed` target writes native columns back into it.
-function patchOwningPageStores(blockId: string, dates: TaskDates): void {
+function patchOwningPageStores(blockIds: string[], dates: TaskDates): void {
   forEachPageStore((_pageId, store) => {
-    if (!storeOwnsBlock(store, blockId)) return
+    if (!blockIds.some((id) => storeOwnsBlock(store, id))) return
     store.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...dates } : b)),
+      blocks: s.blocks.map((b) => (blockIds.includes(b.id) ? { ...b, ...dates } : b)),
     }))
   })
 }
@@ -53,30 +74,40 @@ function holdPageLoads(): () => void {
   }
 }
 
+/** One of the dates, written on several tasks of a page. */
+export interface DateWrite {
+  ids: string[]
+  field: RescheduleField
+  date: string | null
+}
+
 /**
- * Write `dates` on a task, and into every mounted page that shows it. Returns
- * the write's ops, which `recordBlockWrite` makes undoable. Throws on failure.
+ * Write tasks' dates, and into every mounted page that shows them. Returns the
+ * writes' ops, which `recordBlockWrite` makes undoable. Throws when none was written.
  */
-export async function rescheduleTask(
-  task: Pick<BlockRow, 'id'>,
-  dates: TaskDates,
-): Promise<OpRef[]> {
+export async function writeDates(writes: readonly DateWrite[]): Promise<OpRef[]> {
   const refs: OpRef[] = []
-  for (const field of RESCHEDULE_FIELDS) {
-    const date = dates[field]
-    if (date === undefined) continue
+  for (const { ids, field, date } of writes) {
     try {
-      const set = unwrap(
-        await commands.setPropertyBatch([task.id], field, date).finally(holdPageLoads()),
-      )
-      if (set.updated === 0) throw new Error(`no block ${task.id} to date`)
+      const set = unwrap(await commands.setPropertyBatch(ids, field, date).finally(holdPageLoads()))
+      if (set.updated === 0) throw new Error(`no block ${ids.join()} to date`)
       refs.push(...set.op_refs)
-      patchOwningPageStores(task.id, { [field]: date })
+      patchOwningPageStores(ids, { [field]: date })
     } catch (err) {
       // The due date is written: its ops go back, so it can still be undone.
       if (refs.length === 0) throw err
-      logger.warn('useBlockReschedule', 'the second date was not written', { id: task.id }, err)
+      logger.warn('useBlockReschedule', 'the second date was not written', { ids }, err)
     }
   }
   return refs
+}
+
+/** `writeDates` for one task. */
+export function rescheduleTask(task: Pick<BlockRow, 'id'>, dates: TaskDates): Promise<OpRef[]> {
+  return writeDates(
+    RESCHEDULE_FIELDS.flatMap((field) => {
+      const date = dates[field]
+      return date === undefined ? [] : [{ ids: [task.id], field, date }]
+    }),
+  )
 }

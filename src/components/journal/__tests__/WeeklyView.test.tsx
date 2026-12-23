@@ -62,14 +62,8 @@ vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
 const movedTasks = () => mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((row) => row.id))
 
 // ── Mock DaySection ─────────────────────────────────────────────────
-// Also surfaces `useRescheduleDragSourceEnabled()` as a data
-// attribute. In production this is read several layers deeper (inside
-// BlockTree → SortableBlock, which WeeklyView never renders directly — it
-// mounts DaySection, which mounts BlockTree). Reading the SAME context here,
-// from a component standing in for that whole subtree, verifies WeeklyView
-// actually wraps its per-day content in `RescheduleDragSourceProvider` (see
-// SortableBlock.reschedule-drag.test.tsx for the row-level drag-payload
-// behavior once that context is enabled).
+// Also surfaces `useRescheduleDragSourceEnabled()`, which in production is read
+// deeper in it, by the notes (`useBlockDnD`).
 vi.mock('@/components/journal/DaySection', () => ({
   DaySection: (props: Record<string, unknown>) => {
     const entry = props['entry'] as DayEntry
@@ -110,23 +104,6 @@ vi.mock('@/components/journal/DaySection', () => ({
       </section>
     )
   },
-}))
-
-// ── Mock RescheduleDropZone ─────────────────────────────────────────
-vi.mock('@/components/journal/RescheduleDropZone', () => ({
-  RescheduleDropZone: ({
-    dateStr,
-    className,
-    children,
-  }: {
-    dateStr: string
-    className?: string
-    children: React.ReactNode
-  }) => (
-    <div data-testid={`reschedule-drop-zone-${dateStr}`} className={className}>
-      {children}
-    </div>
-  ),
 }))
 
 const mockedInvoke = vi.mocked(invoke)
@@ -289,7 +266,7 @@ describe('WeeklyView', () => {
     })
   })
 
-  it('wraps each DaySection in a RescheduleDropZone with the correct dateStr', () => {
+  it('makes each day a place to drop a task on', () => {
     render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={vi.fn()} />)
 
     // Week of Jan 15, 2025 (Wed): Mon Jan 13 - Sun Jan 19
@@ -311,16 +288,7 @@ describe('WeeklyView', () => {
     }
   })
 
-  // The shipped app had no way to REACH the reschedule-by-drag
-  // handler: RescheduleDropZone (above) has accepted the
-  // `application/x-block-reschedule` payload since #2708, but nothing set
-  // it from a row a real user could co-render it with. WeeklyView now wraps
-  // its per-day content in `RescheduleDragSourceProvider` so every day's
-  // block rows (rendered several layers below, via DaySection → BlockTree →
-  // SortableBlock) become native drag sources. See
-  // SortableBlock.reschedule-drag.test.tsx for the row-level drag-payload
-  // assertion once that context is enabled.
-  it('opts every day into being a reschedule drag source (RescheduleDragSourceProvider)', () => {
+  it('lets every day’s notes give their tasks to another day', () => {
     render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={vi.fn()} />)
 
     const sections = screen.getAllByTestId(/^day-section-/)
@@ -413,7 +381,7 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     expect(rowsIn(overdue)).toHaveLength(1)
     expect(overdue.querySelector('[data-date-kind="due"]')).toHaveTextContent('13d ago')
     // A source to drag from, not a day to drop on.
-    expect(overdue.closest('[data-testid^="reschedule-drop-zone"]')).toBeNull()
+    expect(overdue.closest('[data-drop-date]')).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -438,10 +406,16 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     expect(screen.getByRole('region', { name: 'No date' })).toBeInTheDocument()
   })
 
-  it('leaves out an empty Overdue and No date', () => {
+  it('leaves out an empty Overdue, and No date where there is no task to go there', () => {
     openTasks.tasks = [task('This week', '2025-01-16')]
-    renderWeek()
+    const { unmount } = renderWeek()
     expect(screen.queryByRole('region', { name: 'Overdue' })).not.toBeInTheDocument()
+    const noDate = screen.getByRole('region', { name: 'No date' })
+    expect(noDate).toHaveTextContent('No date 0')
+    expect(noDate.closest('[data-drop-date]')).toHaveAttribute('data-drop-date', 'none')
+    unmount()
+    openTasks.tasks = []
+    renderWeek()
     expect(screen.queryByRole('region', { name: 'No date' })).not.toBeInTheDocument()
   })
 })
@@ -573,7 +547,7 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(movedTasks()).toEqual([['OLDER', 'OLD']])
     expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
     // A source to drag from, not a day to drop on.
-    expect(overdue.closest('[data-testid^="reschedule-drop-zone"]')).toBeNull()
+    expect(overdue.closest('[data-drop-date]')).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
   })
 

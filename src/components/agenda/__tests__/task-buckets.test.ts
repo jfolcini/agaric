@@ -5,11 +5,11 @@ import {
   bucketTasks,
   groupByPage,
   isOverdue,
-  type PlacedTask,
   taskDate,
   tasksByDay,
   weekTasks,
 } from '@/components/agenda/task-buckets'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import type { BlockRow } from '@/lib/bindings'
 
 const TODAY = '2026-11-25'

@@ -82,11 +82,11 @@ fn now_ms() -> i64 {
 /// Replicated rows never reach an engine through the op log. A read error
 /// fails the pass: a row stamped below what it holds is an op a replay boot
 /// applies a second time.
-async fn op_log_head(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
+async fn op_log_head(db: impl sqlx::SqliteExecutor<'_>) -> Result<i64, sqlx::Error> {
     let head = sqlx::query_scalar!(
         r#"SELECT MAX(seq) as "max_seq: i64" FROM op_log WHERE is_replicated = 0"#
     )
-    .fetch_one(pool)
+    .fetch_one(db)
     .await?;
     Ok(head.unwrap_or(0))
 }
@@ -728,6 +728,10 @@ pub async fn save_engines_and_advance_cursor(
 /// [`boots_from_saved_rows`](crate::loro::delta::boots_from_saved_rows) marker
 /// set that is all the cursor means; a replay boot first rewinds it to the
 /// lowest row stamp (`recovery::replay::heal_orphaned_apply_cursor`).
+///
+/// A compaction since the pass read `head` can have purged the log up to it and
+/// moved the cursor down with it. The cursor then stays: past the end of the
+/// log, the next boot would report it as corruption.
 async fn advance_cursor_once_drained(
     pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
@@ -740,10 +744,16 @@ async fn advance_cursor_once_drained(
         );
         return;
     }
-    let advanced = match pool.acquire().await {
-        Ok(mut conn) => crate::apply::kernel::advance_apply_cursor(&mut conn, head).await,
-        Err(e) => Err(e.into()),
-    };
+    let advanced = async {
+        // allow-raw-tx: the apply cursor; no op_log write.
+        let mut tx = agaric_store::db::begin_immediate_logged(pool, "loro_apply_cursor").await?;
+        if op_log_head(&mut **tx).await? >= head {
+            crate::apply::kernel::advance_apply_cursor(&mut tx, head).await?;
+        }
+        tx.commit().await?;
+        Ok::<_, AppError>(())
+    }
+    .await;
     if let Err(e) = advanced {
         tracing::warn!(
             error = %e,
@@ -1680,6 +1690,23 @@ mod tests {
             apply_cursor(&pool).await,
             7,
             "boot replay must start after the head even when no engine was written"
+        );
+    }
+
+    /// A compaction between a pass's read of the head and its move of the
+    /// cursor empties the log and takes the cursor down with it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_head_the_log_no_longer_reaches_leaves_the_apply_cursor_6518() {
+        let (pool, _dir) = fresh_pool().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+
+        advance_cursor_once_drained(&pool, &materializer, 7).await;
+        materializer.shutdown();
+
+        assert_eq!(
+            apply_cursor(&pool).await,
+            0,
+            "the cursor must not pass the end of the log"
         );
     }
 

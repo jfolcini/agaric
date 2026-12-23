@@ -23,7 +23,7 @@ The Day view is titled by its weekday, over its date in the *Journal date format
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
 Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
 The Week view is titled by its range and the Month view by its month.
-On a phone the top bar names the date instead.
+On a phone the top bar names the date instead, and has the day's bookmark and ⋮; on a narrow phone the bookmark is the first row of ⋮.
 In the Spore print look each day has a picture at its top right (see [appearance.md](appearance.md#look)).
 
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
@@ -39,9 +39,15 @@ A column has the first words of the day's notes and the open tasks dated that da
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
-On desktop, dragging a task onto another day of the week moves the date it was listed by to that day; the toast offers *Undo*.
-A task in the day's own notes moves its due date, or its scheduled date when it has only that.
-Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
+*No date* is there whenever the space has an open task, in either layout, so a task can go there.
+
+With a mouse, dragging a task in the Week view changes its date, in either layout.
+Drag a list's row from anywhere on it, or a task in the day's notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
+The day under the pointer is outlined, and the week scrolls at its edges.
+Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
+*No date* clears both dates, and takes a task folded or open.
+`Escape`, letting go anywhere else, *Overdue* too, and dropping a task on the day it came from change nothing.
+A toast names the task and its new date, and offers *Undo*.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 

@@ -2,7 +2,7 @@
  * Tests for GraphFilterBar component.
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,6 +55,10 @@ vi.mock('@/components/ui/popover', () => ({
     </div>
   ),
 }))
+
+const device = vi.hoisted(() => ({ touch: false, phone: false }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
 
 const sampleTags = [
   { tag_id: 'tag-1', name: 'Work' },
@@ -110,9 +114,7 @@ describe('GraphFilterBar', () => {
 
     expect(screen.getByRole('button', { name: t('graph.filter.addFilter') })).toBeInTheDocument()
     expect(document.querySelector('[data-slot="filter-pill"]')).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: t('graph.filter.clearAll') }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('filter.clearAll') })).not.toBeInTheDocument()
   })
 
   // PopoverContent must carry an aria-label so screen readers
@@ -161,7 +163,7 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
     )
 
-    expect(screen.getByRole('button', { name: t('graph.filter.clearAll') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('filter.clearAll') })).toBeInTheDocument()
   })
 
   it('calls onFiltersChange with an empty array when Clear all is clicked', async () => {
@@ -174,7 +176,7 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
     )
 
-    await user.click(screen.getByRole('button', { name: t('graph.filter.clearAll') }))
+    await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
     expect(onFiltersChange).toHaveBeenCalledWith([])
   })
 
@@ -993,15 +995,87 @@ describe('GraphFilterBar', () => {
 
       render(<StatefulHarness />)
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: t('graph.filter.clearAll') })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: t('filter.clearAll') })).toBeInTheDocument()
       })
 
-      await user.click(screen.getByRole('button', { name: t('graph.filter.clearAll') }))
+      await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
 
       await waitFor(() => {
         const raw = localStorage.getItem(STORAGE_KEY)
         expect(raw).toBe(JSON.stringify([]))
       })
+    })
+  })
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      device.touch = true
+      device.phone = true
+    })
+    afterEach(() => {
+      device.touch = false
+      device.phone = false
+    })
+
+    it.each([
+      ['a tablet', true, false],
+      ['a narrow window with a mouse', false, true],
+    ])('is the bar, not the sheet, on %s', (_, touch, phone) => {
+      device.touch = touch
+      device.phone = phone
+      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
+      expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
+      expect(screen.queryByTestId('filters-button')).toBeNull()
+    })
+
+    it('switches the journal filter in the sheet and shows the added filters alone', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      const { baseElement } = render(
+        <StatefulHarness
+          initialFilters={[
+            { type: 'excludeJournal', value: true },
+            { type: 'status', values: ['TODO'] },
+          ]}
+          onChange={onChange}
+        />,
+      )
+      const chips = screen.getAllByRole('button', { name: /^Remove / })
+      expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
+        'Remove Status: TODO filter',
+      ])
+      expect(screen.queryByRole('button', { name: 'Add filter' })).toBeNull()
+
+      await user.click(screen.getByRole('button', { name: 'Filters, 2 active' }))
+      expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
+      const toggle = screen.getByRole('switch', { name: 'Exclude journal pages' })
+      expect(toggle).toBeChecked()
+      expect(await axe(baseElement)).toHaveNoViolations()
+      await user.click(toggle)
+      expect(onChange).toHaveBeenLastCalledWith([{ type: 'status', values: ['TODO'] }])
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Filters' })).getByRole('button', {
+          name: 'Remove Status: TODO filter',
+        }),
+      )
+      expect(onChange).toHaveBeenLastCalledWith([])
+      await user.click(toggle)
+      expect(onChange).toHaveBeenLastCalledWith([{ type: 'excludeJournal', value: true }])
+    })
+
+    it('says that links are missing without the sheet', () => {
+      render(
+        <GraphFilterBar
+          filters={[]}
+          onFiltersChange={onFiltersChange}
+          allTags={sampleTags}
+          edgesShown={10}
+          edgesTotal={20}
+          edgesTruncated
+        />,
+      )
+      expect(screen.getByTestId('graph-edges-truncated')).toHaveTextContent(/10/)
+      expect(document.querySelector('[data-slot="filter-bar-line"]')).toBeNull()
     })
   })
 })

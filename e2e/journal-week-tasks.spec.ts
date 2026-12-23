@@ -36,7 +36,7 @@ const row = (list: Locator, text: string): Locator =>
 
 async function dragTo(task: Locator, target: Locator): Promise<void> {
   await task.scrollIntoViewIfNeeded()
-  await task.dragTo(target)
+  await task.dragTo(target, { steps: 10 })
 }
 
 /** With the sidebar open, a week is a list in the one and columns in the other. */

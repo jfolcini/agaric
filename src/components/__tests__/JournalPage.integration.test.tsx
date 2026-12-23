@@ -75,7 +75,8 @@ vi.mock('@/components/editor/SortableBlock', () => ({
   INDENT_WIDTH: 24,
 }))
 
-vi.mock('@dnd-kit/core', () => ({
+vi.mock('@dnd-kit/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dnd-kit/core')>()),
   DndContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DragOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   closestCenter: vi.fn(),

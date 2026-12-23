@@ -83,20 +83,19 @@ test.describe('phone chrome @mobile', () => {
     expect((await box(appHeader(page))).h, 'Search header').toBe(57)
   })
 
-  test('the page header fits one row: title, star and Page actions', async ({ page }) => {
+  test('a page has its star and Page actions in the app header', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Projects')
 
-    const title = await box(page.locator('[aria-label="Page title"]'))
+    const header = await box(appHeader(page))
     const star = await box(page.getByRole('button', { name: 'Bookmark this page', exact: true }))
     const actions = await box(page.getByRole('button', { name: 'Page actions', exact: true }))
     for (const [name, b] of [
       ['star', star],
       ['Page actions', actions],
     ] as const) {
-      expect(b.y, `${name} top`).toBeLessThan(title.y + title.h)
-      expect(b.y + b.h, `${name} bottom`).toBeGreaterThan(title.y)
-      expect(b.x, `${name} sits right of the title`).toBeGreaterThanOrEqual(title.x + title.w)
+      expect(b.y, `${name} top`).toBeGreaterThanOrEqual(header.y)
+      expect(b.y + b.h, `${name} bottom`).toBeLessThanOrEqual(header.y + header.h)
       expect(Math.min(b.w, b.h), `${name} touch target`).toBeGreaterThanOrEqual(44)
     }
   })

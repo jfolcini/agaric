@@ -43,6 +43,7 @@ import {
 } from '@/components/pages/use-tagged-rows'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { tagText } from '@/editor/source-buffer-pickers'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
@@ -220,9 +221,9 @@ function Panel({
   if (isEmpty(query) && footer === undefined) return null
   return (
     <section aria-labelledby={headingId} data-testid={`tagged-${kind}`}>
-      <h2 id={headingId} className="mb-2 text-sm font-semibold">
+      <SectionHeading level={2} size="sub" id={headingId} className="mb-2">
         {heading}
-      </h2>
+      </SectionHeading>
       <ListViewState
         loading={query.isFetching}
         items={query.rows}

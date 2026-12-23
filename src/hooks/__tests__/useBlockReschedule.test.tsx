@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { movedDates, rescheduleTask } from '@/hooks/useBlockReschedule'
+import { fieldsToMove, movedDates, rescheduleTask } from '@/hooks/useBlockReschedule'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -125,5 +125,47 @@ describe('rescheduleTask', () => {
   it('throws when the task is gone, which the command only skips', async () => {
     stubInvoke(mockedInvoke, { set_property_batch: () => ({ updated: 0, op_refs: [] }) })
     await expect(rescheduleTask(TASK, { due_date: '2026-04-15' })).rejects.toThrow('BLOCK_1')
+  })
+})
+
+describe('fieldsToMove', () => {
+  const DUE = '2026-12-04'
+  const PLAN = '2026-12-01'
+  const TO = '2026-12-07'
+  it.each([
+    // [what, scheduled, due, the dates that put it there, dropped on, the dates that move]
+    ['its due day', PLAN, DUE, ['due_date'], TO, ['due_date']],
+    ['its planned day', PLAN, DUE, ['scheduled_date'], TO, ['scheduled_date']],
+    [
+      'a day both dates are',
+      DUE,
+      DUE,
+      ['due_date', 'scheduled_date'],
+      TO,
+      ['due_date', 'scheduled_date'],
+    ],
+    ['No date, undated', null, null, [], TO, ['due_date']],
+    ['its notes, planned for another day', PLAN, null, [], TO, ['scheduled_date']],
+    ['its notes, due another day', null, DUE, [], TO, ['due_date']],
+    ['its notes, with both on other days', PLAN, DUE, [], TO, ['due_date']],
+    ['its due day, to No date', PLAN, DUE, ['due_date'], null, ['due_date', 'scheduled_date']],
+    ['its due day alone, to No date', null, DUE, ['due_date'], null, ['due_date']],
+    ['No date, to No date', null, null, [], null, []],
+    ['its due day, to its planned day', PLAN, DUE, ['due_date'], PLAN, ['due_date']],
+    ['its notes, to the day it is due', PLAN, DUE, [], DUE, []],
+    [
+      'both, to a day one of them is',
+      PLAN,
+      DUE,
+      ['due_date', 'scheduled_date'],
+      DUE,
+      ['scheduled_date'],
+    ],
+  ] as const)('from %s', (_what, scheduled, due, fields, to, moved) => {
+    const placed = {
+      task: makeBlock({ due_date: due, scheduled_date: scheduled }),
+      fields: [...fields],
+    }
+    expect(fieldsToMove(placed, to).toSorted()).toEqual(moved)
   })
 })

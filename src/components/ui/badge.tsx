@@ -11,27 +11,17 @@ import { cn } from '@/lib/utils'
  *
  * Axes:
  *  - `tone`:  visual intent (`default | secondary | destructive | outline |
- *             ghost | link | priority | status`), and what a chip is, said by
- *             its shape: `tag` is a tint, `property` an outline around
- *             `key: value`, `metadata` plain muted text (a type label, a count).
- *  - `size`:  `xs | sm | compact | default | lg` — `default` matches the
- *             original `text-xs` pill, `sm` is the dense `PriorityBadge` md
- *             size, `xs` is the very-dense priority-badge sm size, `compact`
- *             matches the legacy `StatusBadge` chrome (no fixed height), and
- *             `lg` mirrors the priority-badge `lg` header chip.
+ *             ghost | priority`), and what a chip is, said by its shape: `tag`
+ *             is a tint, `property` an outline around `key: value`, `metadata`
+ *             plain muted text (a type label, a count).
+ *  - `size`:  `default` is the `text-xs` pill, `compact` hugs its text, and
+ *             `sm` is the priority cell.
  *
  * Every badge takes `rounded-sm` (`--radius-sm`): a badge carries text, and
  * text never sits in a pill (the radius rule in `src/index.css`).
  *
- * Tone-specific colour data passes through the dedicated props:
- *  - `tone="priority"` → reads `priorityLevel` and delegates to
- * `priorityColor()` (index-based, theme-aware).
- *  - `tone="status"`   → reads `statusState` and applies the matching
- *    `bg-status-*` / `bg-alert-*` token pair.
- *
- * `StatusBadge` and `PriorityBadge` are collapsed into this single primitive
- * so status/priority chrome lives in one place instead of three near-duplicate
- * components.
+ * `tone="priority"` reads `priorityLevel` and takes its colour from
+ * `priorityColor()`.
  */
 
 // A leading icon's box carries whitespace beside its glyph, so it is pulled into
@@ -48,30 +38,18 @@ const badgeVariants = cva(BASE, {
       outline:
         'border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
       ghost: '[a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
-      link: 'text-primary underline-offset-4 [a&]:hover:underline',
-      // `priority` and `status` deliberately omit colour classes — the
-      // wrapping component appends them via `priorityColor()` or the
-      // status-state map below so the tone+state combinations stay in
-      // sync with the design tokens.
+      // Its colour is the level's (`priorityColor()`), appended by the component.
       priority: 'font-semibold leading-none',
-      status: 'font-semibold leading-none',
       // A tag's own colour, where it has one, comes in as `tagColorStyle`.
       tag: 'bg-muted text-muted-foreground',
       property: 'border-border text-muted-foreground',
       metadata: 'font-normal text-muted-foreground',
     },
     size: {
-      // `xs` / `sm` mirror the dense `PriorityBadge` sm/md cells
-      // (fixed height + min-width so single-glyph `P1` is a centred square).
-      xs: 'h-3.5 min-w-3.5 px-0.5 py-0 text-xs',
+      // A fixed height and a least width, so `P1` is a centred square.
       sm: 'h-4 min-w-4 px-1 py-0 text-xs',
-      // `compact` matches the legacy `StatusBadge` chrome (no fixed
-      // height, `px-1 py-0.5` so the badge hugs the text like a label).
       compact: 'px-1 py-0.5 text-xs',
-      // `default` is the original `Badge` pill.
       default: 'px-2 py-0.5 text-xs',
-      // `lg` mirrors the priority-badge `lg` variant (header chip).
-      lg: 'h-6 min-w-6 px-2 py-0 text-sm',
     },
   },
   // Plain text takes no chip padding at any size.
@@ -79,25 +57,9 @@ const badgeVariants = cva(BASE, {
   defaultVariants: { tone: 'default', size: 'default' },
 })
 
-/**
- * StatusBadge state → background/foreground token pair. Kept in this
- * primitive so `tone="status"` callers only pass `statusState`.
- */
-const STATUS_STATE_CLASSES = {
-  DONE: 'bg-status-done text-status-done-foreground',
-  DOING: 'bg-status-active text-status-active-foreground',
-  TODO: 'bg-status-pending text-status-pending-foreground',
-  default: 'bg-status-pending text-status-pending-foreground',
-  overdue: 'bg-alert-warning text-alert-warning-foreground',
-} as const
-
-export type BadgeStatusState = keyof typeof STATUS_STATE_CLASSES
-
 type BadgeOwnProps = VariantProps<typeof badgeVariants> & {
   /** Priority key when `tone='priority'` (e.g. `'1'`, `'A'`). */
   priorityLevel?: string | null
-  /** Status state when `tone='status'`. */
-  statusState?: BadgeStatusState
   asChild?: boolean
   className?: string
 }
@@ -111,7 +73,6 @@ const Badge = ({
   tone,
   size,
   priorityLevel,
-  statusState,
   asChild = false,
   children,
   ...props
@@ -119,14 +80,7 @@ const Badge = ({
   const Comp = asChild ? Slot.Root : 'span'
   const resolvedTone = tone ?? 'default'
 
-  // Append tone-specific colour classes that the CVA recipe deliberately
-  // omits (so `priority`/`status` callers don't have to wire up colours).
-  const toneColor =
-    resolvedTone === 'priority'
-      ? priorityColor(priorityLevel ?? null)
-      : resolvedTone === 'status'
-        ? STATUS_STATE_CLASSES[statusState ?? 'default']
-        : ''
+  const toneColor = resolvedTone === 'priority' ? priorityColor(priorityLevel ?? null) : ''
   const [first, ...rest] = Children.toArray(children)
   const leadingIcon =
     typeof first === 'object' && rest.some((c) => typeof c === 'string' || typeof c === 'number')

@@ -142,7 +142,6 @@ macro_rules! agaric_commands {
             // AND-intersected property + tag query resolved entirely in SQL,
             // each filter a candidate id set.
             $crate::commands::queries::filtered_blocks_query,
-            $crate::commands::queries::list_unfinished_tasks,
             $crate::commands::tags::list_tags_by_prefix,
             // Every tag in the space, no pagination and no clamp (the
             // prefix listing is capped at `MAX_TAGS_PREFIX`).
