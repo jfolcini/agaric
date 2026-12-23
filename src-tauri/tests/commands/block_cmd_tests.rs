@@ -3717,7 +3717,8 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
 /// #2906 no-regression companion: a plain subtree move (NO nested page) must
 /// re-derive `page_id`/`space_id` for every descendant AND still equal a full
 /// canonical rebuild (zero-row diff). A move stays in its space, so `child`
-/// and `grand` carry a stale space (B) for the space step to correct.
+/// and `grand` carry a stale space (B) for the space step to correct, and
+/// `root` none of its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_plain_subtree_matches_full_rebuild_2906() {
     let (pool, _dir) = test_pool().await;
@@ -3773,6 +3774,11 @@ async fn move_plain_subtree_matches_full_rebuild_2906() {
     agaric_store::cache::rebuild_space_ids(&pool).await.unwrap();
     assign_to_space(&pool, child.id.as_str(), TEST_SPACE_B_ID).await;
     assign_to_space(&pool, grand.id.as_str(), TEST_SPACE_B_ID).await;
+    sqlx::query("UPDATE blocks SET space_id = NULL WHERE id = ?")
+        .bind(root.id.as_str())
+        .execute(&pool)
+        .await
+        .unwrap();
 
     // --- MOVE root (with child+grand) from A to B; no flush. ---
     move_block_inner(
