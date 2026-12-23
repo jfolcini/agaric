@@ -88,6 +88,8 @@ export type ColorSwatchPickerProps = AllOrNone<CustomColorProps> &
     value: string | undefined
     /** A swatch was picked. Not called for the swatch already picked. */
     onValueChange: (value: string) => void
+    /** The swatch already picked was pressed: a popover may close. */
+    onPickAgain?: (() => void) | undefined
     /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
     tooltips?: boolean
     'aria-label': string
@@ -99,6 +101,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
     swatches,
     value,
     onValueChange,
+    onPickAgain,
     onClear,
     clearLabel,
     tooltips = false,
@@ -115,7 +118,8 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
           value={value ?? ''}
           // Radix reports pressing the picked swatch again as `''`.
           onValueChange={(next) => {
-            if (next !== '') onValueChange(next)
+            if (next === '') onPickAgain?.()
+            else onValueChange(next)
           }}
           className="flex items-center gap-1 coarse:gap-2"
         >

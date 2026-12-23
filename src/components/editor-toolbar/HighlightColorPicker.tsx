@@ -34,13 +34,15 @@ export function HighlightColorPicker({
   onPick?: (() => void) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
-  // `undefined`: the selection is not in a highlight, so no swatch is picked.
+  // `undefined`: the selection is not in a highlight of one colour, so no swatch is picked.
   const current = useEditorState({
     editor,
-    selector: (ctx): string | undefined =>
-      ctx.editor?.isActive('highlight')
-        ? (asHighlightColor(ctx.editor.getAttributes('highlight')['color']) ?? DEFAULT)
-        : undefined,
+    selector: (ctx): string | undefined => {
+      const color: unknown = ctx.editor?.getAttributes('highlight')['color']
+      return ctx.editor?.isActive('highlight', { color })
+        ? (asHighlightColor(color) ?? DEFAULT)
+        : undefined
+    },
   })
 
   return (
@@ -61,6 +63,7 @@ export function HighlightColorPicker({
             .run()
           onPick?.()
         }}
+        onPickAgain={onPick}
       />
     </div>
   )
