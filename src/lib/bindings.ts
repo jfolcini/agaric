@@ -3487,23 +3487,6 @@ export type PageLinksResponse = {
 };
 
 /**
- *  Boolean facts about a page's contents (Review Round 1: replaces a
- *  `has_property_flags: i64` bitmask). Each field maps 1:1 to an
- *  `EXISTS` subquery in the metadata SELECT. Adding a new flag is
- *  purely additive — new `bool` column, no consumer surprises.
- */
-export type PagePropertyFlags = {
-	/**  Page itself carries a `block_tags` row. */
-	hasTags: boolean,
-	/**  At least one descendant has a non-NULL `todo_state`. */
-	hasTodo: boolean,
-	/**  At least one descendant has a non-NULL `scheduled_date`. */
-	hasScheduled: boolean,
-	/**  At least one descendant has a non-NULL `due_date`. */
-	hasDue: boolean,
-};
-
-/**
  *  Paginated response.
  * 
  *  `total_count` is `Option<i64>` because cursor pagination does not in
@@ -3620,8 +3603,8 @@ export type PageSubtree = {
  *  Row returned by [`list_pages_with_metadata_inner`].
  * 
  *  Carries every `BlockRow` column verbatim so the frontend can read
- *  `id`, `content`, etc. via the same accessors. Four extra metadata
- *  columns drive the new sort modes + density badges.
+ *  `id`, `content`, etc. via the same accessors. Three extra metadata
+ *  columns drive the sort modes and the row's counts.
  */
 export type PageWithMetadataRow = {
 	id: BlockId,
@@ -3651,11 +3634,6 @@ export type PageWithMetadataRow = {
 	 *  excluding the page itself). Always emitted.
 	 */
 	childBlockCount: number,
-	/**
-	 *  Typed flag struct (Review Round 1: replaces the prior
-	 *  `has_property_flags: i64` bitmask — see [`PagePropertyFlags`]).
-	 */
-	flags: PagePropertyFlags,
 };
 
 /**

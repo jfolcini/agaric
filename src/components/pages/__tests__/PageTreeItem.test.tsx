@@ -2,13 +2,11 @@
  * Tests for PageTreeItem component.
  *
  * Validates:
- *  - Renders leaf page with name and file icon
+ *  - Renders leaf page with its name
  *  - Click on leaf triggers onNavigate
  *  - Renders namespace folder with chevron and children
  *  - Expand/collapse toggles children visibility
- *  - forceExpand overrides collapse state
  *  - Renders hybrid node (page + namespace)
- *  - Delete button calls onDelete
  *  - Create-under button calls onCreateUnder
  *  - a11y compliance
  */
@@ -49,8 +47,6 @@ const defaultProps = {
   depth: 0,
   onNavigate: vi.fn(),
   onCreateUnder: vi.fn(),
-  filterText: '',
-  forceExpand: false,
 }
 
 describe('PageTreeItem', () => {
@@ -71,40 +67,6 @@ describe('PageTreeItem', () => {
       await user.click(screen.getByText('My Page'))
       expect(onNavigate).toHaveBeenCalledWith('P1', 'work/My Page')
     })
-
-    it('shows delete button when onDelete is provided', () => {
-      const onDelete = vi.fn()
-      const node = makeLeaf('Deletable', 'Deletable', 'P1')
-      render(<PageTreeItem node={node} {...defaultProps} onDelete={onDelete} />)
-
-      expect(screen.getByRole('button', { name: /Delete Deletable/ })).toBeInTheDocument()
-    })
-
-    it('calls onDelete when delete button is clicked', async () => {
-      const user = userEvent.setup()
-      const onDelete = vi.fn()
-      const node = makeLeaf('Deletable', 'ns/Deletable', 'P1')
-      render(<PageTreeItem node={node} {...defaultProps} onDelete={onDelete} />)
-
-      await user.click(screen.getByRole('button', { name: /Delete ns\/Deletable/ }))
-      expect(onDelete).toHaveBeenCalledWith('P1', 'ns/Deletable')
-    })
-
-    it('does not show delete button when onDelete is not provided', () => {
-      const node = makeLeaf('My Page', 'My Page', 'P1')
-      render(<PageTreeItem node={node} {...defaultProps} />)
-
-      expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument()
-    })
-
-    it('the delete button is a hover-reveal control', () => {
-      const onDelete = vi.fn()
-      const node = makeLeaf('Deletable', 'Deletable', 'P1')
-      render(<PageTreeItem node={node} {...defaultProps} onDelete={onDelete} />)
-
-      const btn = screen.getByRole('button', { name: /Delete Deletable/ })
-      expect(btn).toHaveClass('hover-reveal')
-    })
   })
 
   describe('namespace folder', () => {
@@ -124,26 +86,15 @@ describe('PageTreeItem', () => {
       const node = makeNamespace('ns', 'ns', [child])
       render(<PageTreeItem node={node} {...defaultProps} />)
 
-      // Initially expanded
+      const folder = screen.getByRole('button', { name: 'ns' })
+      expect(folder).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByText('child-page')).toBeInTheDocument()
 
-      // Click to collapse
-      await user.click(screen.getByText('ns'))
+      await user.click(folder)
+      expect(folder).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByText('child-page')).not.toBeInTheDocument()
 
-      // Click again to expand
-      await user.click(screen.getByText('ns'))
-      expect(screen.getByText('child-page')).toBeInTheDocument()
-    })
-
-    it('does not collapse when forceExpand is true', async () => {
-      const user = userEvent.setup()
-      const child = makeLeaf('child-page', 'ns/child-page', 'P1')
-      const node = makeNamespace('ns', 'ns', [child])
-      render(<PageTreeItem node={node} {...defaultProps} forceExpand />)
-
-      // Click namespace button — should not collapse
-      await user.click(screen.getByText('ns'))
+      await user.click(folder)
       expect(screen.getByText('child-page')).toBeInTheDocument()
     })
 
@@ -192,15 +143,14 @@ describe('PageTreeItem', () => {
       const user = userEvent.setup()
       const child = makeLeaf('sub-page', 'work/sub-page', 'P2')
       const node = makeHybrid('work', 'work', 'P1', [child])
-      const { container } = render(<PageTreeItem node={node} {...defaultProps} />)
+      render(<PageTreeItem node={node} {...defaultProps} />)
 
-      // Initially expanded
+      const chevron = screen.getByRole('button', { name: 'Pages in work' })
+      expect(chevron).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByText('sub-page')).toBeInTheDocument()
 
-      // Click the chevron (first button in the row)
-      const chevronBtn = container.querySelector('button')
-      if (chevronBtn === null) throw new Error('expected chevron button to render')
-      await user.click(chevronBtn)
+      await user.click(chevron)
+      expect(chevron).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByText('sub-page')).not.toBeInTheDocument()
     })
   })
@@ -209,10 +159,8 @@ describe('PageTreeItem', () => {
   describe('duplicate-title siblings', () => {
     /**
      * `buildPageTree` emits a real sibling node per colliding page, and
-     * they share a `fullPath`. Both recursive `children.map(...)` call
-     * sites — the namespace branch AND the hybrid branch — must key off
-     * `nodeKey`, or React collapses the two rows onto one key. Pinning
-     * only one arm let the hybrid one ship keyed by `fullPath`.
+     * they share a `fullPath`. The children must key off `nodeKey`, or
+     * React collapses the two rows onto one key.
      */
     function duplicatePair(parent: string): PageTreeNode[] {
       return [
@@ -238,7 +186,7 @@ describe('PageTreeItem', () => {
     function renderCapturingKeyWarnings(node: PageTreeNode): string[] {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
-        render(<PageTreeItem node={node} {...defaultProps} forceExpand />)
+        render(<PageTreeItem node={node} {...defaultProps} />)
         return spy.mock.calls
           .map((args) => String(args[0]))
           .filter((msg) => msg.includes('same key'))
@@ -372,12 +320,12 @@ describe('PageTreeItem', () => {
       }
     })
 
-    it('namespace toggle has aria-label and focus-visible ring tokens', () => {
+    it('namespace toggle has focus-visible ring tokens', () => {
       const child = makeLeaf('child', 'ns/child', 'P1')
       const node = makeNamespace('ns', 'ns', [child])
       render(<PageTreeItem node={node} {...defaultProps} />)
 
-      const toggle = screen.getByLabelText('Toggle ns namespace')
+      const toggle = screen.getByRole('button', { name: 'ns' })
       expect(toggle).toBeInTheDocument()
       for (const cls of ringClasses) {
         expect(toggle.className).toContain(cls)
@@ -389,7 +337,7 @@ describe('PageTreeItem', () => {
       const node = makeHybrid('work', 'work', 'P1', [child])
       render(<PageTreeItem node={node} {...defaultProps} />)
 
-      const toggle = screen.getByLabelText('Toggle work (hybrid namespace)')
+      const toggle = screen.getByRole('button', { name: 'Pages in work' })
       expect(toggle).toBeInTheDocument()
       for (const cls of ringClasses) {
         expect(toggle.className).toContain(cls)

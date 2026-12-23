@@ -276,7 +276,7 @@ describe('PageBrowser', () => {
 
       // Under the unified model NO LONGER bypasses Starred when
       // namespaced pages are present. Starred renders the starred-and-
-      // namespaced page (full title); Pages renders the namespace tree.
+      // namespaced page (full title); Pages renders the folder.
       expect(screen.getByText('Bookmarks')).toBeInTheDocument()
       expect(screen.getByText('Pages', PAGES_SECTION)).toBeInTheDocument()
       // Namespace tree shape intact under Pages.
@@ -299,6 +299,35 @@ describe('PageBrowser', () => {
       // The non-empty "Pages" section keeps its own header.
       expect(container.querySelector('[data-page-section="starred"]')).toBeNull()
       expect(container.querySelector('[data-page-section="pages"]')).not.toBeNull()
+    })
+
+    it('takes a shift-range from and to the row pressed, on a bookmarked page in a folder', async () => {
+      const user = userEvent.setup()
+      bookmark('P2')
+      stubPageList([
+        makePage({ id: 'P1', content: 'garden' }),
+        makePage({ id: 'P2', content: 'work/a' }),
+        makePage({ id: 'P3', content: 'work/b' }),
+      ])
+      render(<PageBrowser />)
+      await screen.findByText('work/a')
+      const boxOf = (title: string) =>
+        within(screen.getByText(title).closest('[role="row"]') as HTMLElement).getByRole('checkbox')
+      const ticked = () =>
+        ['garden', 'a', 'b'].filter(
+          (title) => boxOf(title).getAttribute('data-state') === 'checked',
+        )
+
+      await user.click(boxOf('a'))
+      fireEvent.click(boxOf('b'), { shiftKey: true })
+      expect(ticked()).toEqual(['a', 'b'])
+
+      await user.click(boxOf('a'))
+      await user.click(boxOf('b'))
+      expect(ticked()).toEqual([])
+      await user.click(boxOf('b'))
+      fireEvent.click(boxOf('a'), { shiftKey: true })
+      expect(ticked()).toEqual(['a', 'b'])
     })
 
     it('all-bookmarked hides the Pages header', async () => {
@@ -507,7 +536,7 @@ describe('PageBrowser', () => {
 
       // Starred section renders the starred flat page.
       expect(screen.getByText('Bookmarks')).toBeInTheDocument()
-      // Pages section renders the namespace tree.
+      // Pages section renders the folder.
       expect(screen.getByText('Pages', PAGES_SECTION)).toBeInTheDocument()
       expect(screen.getByText('work')).toBeInTheDocument()
       // The flat starred page lives inside the Starred section group.
@@ -531,16 +560,8 @@ describe('PageBrowser', () => {
       // Pages section renders both an `Inbox` flat row and a `work`
       // namespace root, sorted together alphabetically.
       expect(screen.getByText('Pages', PAGES_SECTION)).toBeInTheDocument()
-      // Walk each rendered page row in DOM order — `Inbox` (option) +
-      // `work` (tree-page wrapper). Alphabetical => Inbox before work.
-      const pageRows = Array.from(
-        container.querySelectorAll('[data-page-item], [data-page-tree-row]'),
-      ) as HTMLElement[]
-      expect(pageRows).toHaveLength(2)
-      // First row: Inbox (option/flat).
-      expect(pageRows[0]?.textContent).toMatch(/Inbox/)
-      // Second row: work (tree wrapper).
-      expect(pageRows[1]?.textContent).toMatch(/work/)
+      const rows = Array.from(container.querySelectorAll('[role="row"]'), (row) => row.id)
+      expect(rows).toEqual(['', 'page-row-P1', 'page-row-folder:work', 'page-row-nested:P2'])
     })
 
     it('a starred-and-namespaced page renders TWICE — once in Bookmarks, once nested in Pages', async () => {
@@ -589,7 +610,7 @@ describe('PageBrowser', () => {
       // `useStarredPages` hook subscription.
       await waitFor(() => expect(screen.queryByText('Bookmarks')).not.toBeInTheDocument())
       expect(screen.getByText('Pages', PAGES_SECTION)).toBeInTheDocument()
-      // The tree-leaf copy is still visible.
+      // The copy in its folder is still there.
       expect(screen.getByText('foo')).toBeInTheDocument()
     })
 
@@ -647,50 +668,17 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText('Inbox')
 
-      // Render order under:
-      //   row 0: Starred header
-      //   row 1: page row `work/foo` (starred flat copy, pageIndex=0)
-      //   row 2: Pages header
-      //   row 3: page row `Inbox` (pageIndex=1)        — alphabetical: I<w
-      //   row 4: tree-page row `work` (pageIndex=2)
-      // pageIndexToRowIndex = [1, 3, 4]
-      // filteredPages.length = 3 (one per visible page row, including
-      // the duplicate `work/foo` in Starred).
-
-      // Initial focus: pageIndex 0 = the starred `work/foo` flat copy.
-      const initiallyFocused = document.querySelector(
-        '[data-page-item][aria-selected="true"]',
-      ) as HTMLElement | null
-      expect(initiallyFocused).not.toBeNull()
-      expect(initiallyFocused?.querySelector('.page-browser-item-title')?.textContent).toMatch(
-        /work\/foo/,
-      )
-
-      // ArrowDown → pageIndex 1 (Inbox flat row inside Pages).
-      fireEvent.keyDown(document, { key: 'ArrowDown' })
-      const second = document.querySelector(
-        '[data-page-item][aria-selected="true"]',
-      ) as HTMLElement | null
-      expect(second?.querySelector('.page-browser-item-title')?.textContent).toBe('Inbox')
-
-      // ArrowDown → pageIndex 2 (the `work` tree-page wrapper). The
-      // wrapper carries the focus ring class but no aria-selected (it
-      // isn't a single selectable cell). Verify via the focused-index ring.
-      fireEvent.keyDown(document, { key: 'ArrowDown' })
-      const treeWrapper = document.querySelector(
-        '[data-page-tree-row][data-page-index="2"]',
-      ) as HTMLElement | null
-      expect(treeWrapper).not.toBeNull()
-      // Cursor class applied via cn() when focusedIndex === pageIndex.
-      expect(treeWrapper).toHaveClass('list-cursor')
-
-      // End → wrap to last page row (the tree-page `work` row,
-      // pageIndex 2). Already there — verify End is a no-op visually.
+      const cursorRow = () => document.querySelector('[role="row"][aria-selected="true"]')?.id
+      const grid = screen.getByRole('grid')
+      expect(cursorRow()).toBe('page-row-P1')
+      for (const id of ['page-row-P2', 'page-row-folder:work', 'page-row-nested:P1']) {
+        fireEvent.keyDown(document, { key: 'ArrowDown' })
+        expect(cursorRow()).toBe(id)
+        expect(grid).toHaveAttribute('aria-activedescendant', id)
+      }
+      fireEvent.keyDown(document, { key: 'Home' })
       fireEvent.keyDown(document, { key: 'End' })
-      const endWrapper = document.querySelector(
-        '[data-page-tree-row][data-page-index="2"]',
-      ) as HTMLElement | null
-      expect(endWrapper).toHaveClass('list-cursor')
+      expect(cursorRow()).toBe('page-row-nested:P1')
     })
 
     it('empty vault renders the EmptyState component (no section chrome)', async () => {
@@ -722,7 +710,7 @@ describe('PageBrowser', () => {
       await screen.findByText('project-a')
 
       // Both sections render under Starred (the starred-and-
-      // namespaced page) and Pages (the namespace tree).
+      // namespaced page) and Pages (in its folder).
       expect(screen.getByText('Bookmarks')).toBeInTheDocument()
       expect(screen.getByText('Pages', PAGES_SECTION)).toBeInTheDocument()
 

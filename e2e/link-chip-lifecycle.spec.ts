@@ -1,6 +1,7 @@
 import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   activeSuggestionList,
@@ -278,7 +279,7 @@ test.describe('link chips follow their target @editor @pages @journal @spaces', 
     await openPagesView(page)
     await showJournalPages(page)
     const row = page.locator('[data-page-item]').filter({ hasText: today })
-    await row.getByRole('button', { name: 'Delete page' }).click()
+    await pickInPageMenu(page, today, 'Delete')
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

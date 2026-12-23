@@ -38,14 +38,6 @@ use super::super::*;
 //     backfilled by migration 0070), not computed here.
 //   - `child_block_count`: COUNT non-deleted blocks whose `page_id`
 //     matches AND id != page_id (descendants only).
-//   - `has_property_flags`: 4-bit bitmask. Initial allowlist per the
-//     plan:
-//       bit 0 (1): page has tags applied directly
-//       bit 1 (2): page has any descendant with a `todo_state`
-//       bit 2 (4): page has any descendant with a `scheduled_date`
-//       bit 3 (8): page has any descendant with a `due_date`
-//     Adding new flags is an additive bit; the frontend renders the
-//     first matched flag as a chip at "regular" density.
 //
 // Cursor strategy reuses the existing `Cursor` slots per the doc
 // comment's "composite overload" guidance (see `pagination/mod.rs:285`):
@@ -102,28 +94,11 @@ pub struct ListPagesWithMetadataFilter {
     pub filters: Vec<FilterPrimitive>,
 }
 
-/// Boolean facts about a page's contents (Review Round 1: replaces a
-/// `has_property_flags: i64` bitmask). Each field maps 1:1 to an
-/// `EXISTS` subquery in the metadata SELECT. Adding a new flag is
-/// purely additive — new `bool` column, no consumer surprises.
-#[derive(Debug, Clone, Serialize, sqlx::FromRow, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PagePropertyFlags {
-    /// Page itself carries a `block_tags` row.
-    pub has_tags: bool,
-    /// At least one descendant has a non-NULL `todo_state`.
-    pub has_todo: bool,
-    /// At least one descendant has a non-NULL `scheduled_date`.
-    pub has_scheduled: bool,
-    /// At least one descendant has a non-NULL `due_date`.
-    pub has_due: bool,
-}
-
 /// Row returned by [`list_pages_with_metadata_inner`].
 ///
 /// Carries every `BlockRow` column verbatim so the frontend can read
-/// `id`, `content`, etc. via the same accessors. Four extra metadata
-/// columns drive the new sort modes + density badges.
+/// `id`, `content`, etc. via the same accessors. Three extra metadata
+/// columns drive the sort modes and the row's counts.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PageWithMetadataRow {
@@ -148,10 +123,6 @@ pub struct PageWithMetadataRow {
     /// COUNT of non-deleted descendants (blocks where `page_id = id`,
     /// excluding the page itself). Always emitted.
     pub child_block_count: i64,
-    /// Typed flag struct (Review Round 1: replaces the prior
-    /// `has_property_flags: i64` bitmask — see [`PagePropertyFlags`]).
-    #[sqlx(flatten)]
-    pub flags: PagePropertyFlags,
 }
 
 impl From<PageWithMetadataRow> for agaric_store::pagination::BlockRow {
@@ -704,19 +675,6 @@ const PAGES_METADATA_COLUMNS: &str = r"SELECT
                pc.last_edited_ms AS last_modified_at,
                pc.inbound_link_count,
                pc.child_block_count,
-               EXISTS(SELECT 1 FROM block_tags WHERE block_id = b.id) AS has_tags,
-               EXISTS(SELECT 1 FROM blocks descendant
-                       WHERE descendant.page_id = b.id
-                         AND descendant.deleted_at IS NULL
-                         AND descendant.todo_state IS NOT NULL) AS has_todo,
-               EXISTS(SELECT 1 FROM blocks descendant
-                       WHERE descendant.page_id = b.id
-                         AND descendant.deleted_at IS NULL
-                         AND descendant.scheduled_date IS NOT NULL) AS has_scheduled,
-               EXISTS(SELECT 1 FROM blocks descendant
-                       WHERE descendant.page_id = b.id
-                         AND descendant.deleted_at IS NULL
-                         AND descendant.due_date IS NOT NULL) AS has_due,
                pc.title_sort_key,
                COALESCE(po.opened_ms, -1) AS opened_ms";
 
@@ -729,8 +687,7 @@ const PAGES_METADATA_COLUMNS: &str = r"SELECT
 /// The query drives from `pages_cache`, which carries its page's `space_id`,
 /// and each sort orders by an index whose prefix is `space_id`. So the plan
 /// reads the space's rows in the requested order and stops after `LIMIT`:
-/// the `blocks` row and the four `has_*` EXISTS probes run for those rows
-/// only, and a cursor page seeks into the index at its key. `CROSS JOIN`
+/// the `blocks` row is read for those rows only, and a cursor page seeks into the index at its key. `CROSS JOIN`
 /// pins `pages_cache` as the outer loop: with `blocks` free to go first the
 /// planner drives from every live page in the vault.
 ///
@@ -856,8 +813,7 @@ pub async fn list_pages_with_metadata_inner(
     let limit_plus_one = req.limit + 1; // probe-for-more pattern
 
     // SELECT shape — every sort key and count is a read from `pages_cache`
-    // or `page_opens`. The `has_*` flags stay 4 EXISTS short-circuits over
-    // the `idx_blocks_page_id` + `idx_block_tags_block_id` indexes.
+    // or `page_opens`.
     //
     // The SQL is hand-written rather than `sqlx::query_as!` because
     // the ORDER BY / WHERE keyset depends on the runtime sort mode;
@@ -884,9 +840,8 @@ pub async fn list_pages_with_metadata_inner(
     // header chip survives the `densityV1` default-on flip (the prior
     // `total_count: None` silently dropped it for every user). The COUNT
     // reuses the SAME space-membership predicate + compiled compound-filter
-    // WHERE clause as the fetch, but DROPS the keyset/cursor terms, the
-    // `page_opens` join and the per-row metadata subqueries (has_*) — so
-    // the count stays index-served and behind the same predicates, keeping
+    // WHERE clause as the fetch, but DROPS the keyset/cursor terms and the
+    // `page_opens` join — so the count stays index-served and behind the same predicates, keeping
     // the 20k-page perf gate (`most_linked_perf_gate_20k_pages`) green. It
     // counts the rows the fetch can return: `pages_cache` rows of the space
     // whose page is live.
