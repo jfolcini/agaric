@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type React from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import {
   QueryResultRowContent,
@@ -9,6 +11,7 @@ import {
 } from '@/components/query/QueryResultRowContent'
 import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
+import { setRowTaskState } from '@/hooks/block-value-write'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
@@ -102,6 +105,7 @@ export function QueryResultTable({
   // this table without the optional `resolveBlockTitle` prop still names the
   // cell after what the cell shows.
   const resolveRefTitle = useRefTitleResolver()
+  const tableId = useId()
   const rows = results.map((block) => ({
     block,
     ...resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle),
@@ -165,23 +169,34 @@ export function QueryResultTable({
                 {columns.map((col) => (
                   <td key={col.key} className="relative px-3 py-1.5 coarse:py-3">
                     {col.key === 'content' ? (
-                      <button
-                        type="button"
-                        className="text-left hover:underline truncate max-w-[300px] block"
-                        // See `resolveBlockDisplay` for why this string is
-                        // safe as a name.
-                        aria-label={title}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleBlockNavigation(block, onNavigate)
-                        }}
-                      >
-                        {displayMarkdown !== null ? (
-                          <QueryResultRowContent content={displayMarkdown} />
-                        ) : (
-                          title
+                      <div className="flex items-center gap-2">
+                        {block.todo_state && (
+                          <TaskMarkerButton
+                            blockId={block.id}
+                            textId={`${tableId}${block.id}`}
+                            todoState={block.todo_state}
+                            onSetTodo={(_, state) => setRowTaskState(block, state)}
+                          />
                         )}
-                      </button>
+                        <button
+                          type="button"
+                          id={`${tableId}${block.id}`}
+                          className="text-left hover:underline truncate max-w-[300px] block"
+                          // See `resolveBlockDisplay` for why this string is
+                          // safe as a name.
+                          aria-label={title}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleBlockNavigation(block, onNavigate)
+                          }}
+                        >
+                          {displayMarkdown !== null ? (
+                            <QueryResultRowContent content={displayMarkdown} />
+                          ) : (
+                            title
+                          )}
+                        </button>
+                      </div>
                     ) : (
                       <ValueCell
                         block={block}

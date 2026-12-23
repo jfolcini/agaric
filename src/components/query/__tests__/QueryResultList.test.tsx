@@ -1,10 +1,14 @@
-import { render, screen, within } from '@testing-library/react'
+import { invoke } from '@tauri-apps/api/core'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { toast } from '@/__tests__/mocks/sonner'
 import { QueryResultList } from '@/components/query/QueryResultList'
+import type { BlockRow } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
@@ -73,7 +77,7 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.getByRole('list')).toBeInTheDocument()
     expect(screen.getByText('First task')).toBeInTheDocument()
     expect(screen.getByText('Second task')).toBeInTheDocument()
   })
@@ -81,7 +85,7 @@ describe('QueryResultList', () => {
   it('renders empty list when no results', () => {
     render(<QueryResultList results={[]} pageTitles={new Map()} />)
 
-    const list = screen.getByRole('listbox')
+    const list = screen.getByRole('list')
     expect(list).toBeInTheDocument()
     expect(list?.children).toHaveLength(0)
   })
@@ -96,11 +100,15 @@ describe('QueryResultList', () => {
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
     for (const state of ['TODO', 'DONE', 'DOING']) {
-      const row = screen.getByRole('option', { name: `${state} ${state} task` })
+      const row = screen.getByRole('listitem', { name: `${state} ${state} task` })
       expect(within(row).getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeInTheDocument()
     }
-    // Drawn, not a control: a button may not sit inside a listbox option.
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // Each checkbox is announced with its own task's text.
+    const checkboxes = screen.getAllByTestId('task-marker')
+    expect(checkboxes).toHaveLength(3)
+    for (const [i, text] of ['TODO task', 'DONE task', 'DOING task'].entries()) {
+      expect(checkboxes[i]).toHaveAccessibleName(new RegExp(`${text}$`))
+    }
   })
 
   it('draws no task checkbox when todo_state is null', () => {
@@ -124,7 +132,7 @@ describe('QueryResultList', () => {
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
     const types = screen
-      .getAllByRole('option')
+      .getAllByRole('listitem')
       .map((row) => within(row).queryByTestId('query-result-type')?.getAttribute('data-type'))
     expect(types).toEqual(['tag', 'page', 'journal', 'block', undefined])
   })
@@ -137,7 +145,7 @@ describe('QueryResultList', () => {
     render(<QueryResultList results={results} pageTitles={new Map()} onNavigate={onNavigate} />)
 
     const item = screen.getByText('Click me')
-    await user.click(item.closest('[role="option"]') as HTMLElement)
+    await user.click(item.closest('li') as HTMLElement)
 
     expect(onNavigate).toHaveBeenCalledWith('P1')
   })
@@ -150,7 +158,7 @@ describe('QueryResultList', () => {
     render(<QueryResultList results={results} pageTitles={new Map()} onNavigate={onNavigate} />)
 
     const item = screen.getByText('No parent')
-    await user.click(item.closest('[role="option"]') as HTMLElement)
+    await user.click(item.closest('li') as HTMLElement)
 
     expect(onNavigate).not.toHaveBeenCalled()
   })
@@ -173,7 +181,7 @@ describe('QueryResultList', () => {
     render(<QueryResultList results={results} pageTitles={new Map([['DAY', '2026-11-11']])} />)
 
     expect(screen.getByText('11/11/2026')).toBeInTheDocument()
-    expect(screen.getByRole('option')).toHaveAccessibleName(/11\/11\/2026$/)
+    expect(screen.getByRole('listitem')).toHaveAccessibleName(/11\/11\/2026$/)
   })
 
   it('does not render page title when pageTitles map lacks page_id', () => {
@@ -221,8 +229,7 @@ describe('QueryResultList', () => {
   it('has no a11y violations', async () => {
     // `parent_id`/`page_id` set and a matching `pageTitles` entry, so
     // the row renders its page-title span. The old fixture set both to
-    // `null`, which suppressed that span and hid the `nested-interactive`
-    // violation `PageLink`'s `role="link"` produced inside `role="option"`.
+    // `null`, which suppressed that span.
     const results = [
       makeBlock({
         id: 'B1',
@@ -251,34 +258,29 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
-    const listbox = screen.getByRole('listbox')
-    await user.click(listbox)
+    await user.tab()
 
     // Initially first item is focused
-    const options = screen.getAllByRole('option')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
-    expect(options[1]).toHaveAttribute('aria-selected', 'false')
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveFocus()
     // The visible cursor is `list-cursor` on the row (tint and edge bar at rest, ring
-    // gated in CSS on the listbox's keyboard focus — not evaluable in jsdom).
-    expect(options[0]).toHaveClass('list-cursor')
-    expect(options[1]).not.toHaveClass('list-cursor')
+    // gated in CSS on the row's keyboard focus — not evaluable in jsdom).
+    expect(rows[0]).toHaveClass('list-cursor')
+    expect(rows[1]).not.toHaveClass('list-cursor')
 
     // ArrowDown moves to second item
     await user.keyboard('{ArrowDown}')
-    expect(options[0]).toHaveAttribute('aria-selected', 'false')
-    expect(options[1]).toHaveAttribute('aria-selected', 'true')
-    expect(options[1]).toHaveClass('list-cursor')
-    expect(options[0]).not.toHaveClass('list-cursor')
+    expect(rows[1]).toHaveFocus()
+    expect(rows[1]).toHaveClass('list-cursor')
+    expect(rows[0]).not.toHaveClass('list-cursor')
 
     // ArrowDown again moves to third item
     await user.keyboard('{ArrowDown}')
-    expect(options[1]).toHaveAttribute('aria-selected', 'false')
-    expect(options[2]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[2]).toHaveFocus()
 
     // ArrowUp moves back to second item
     await user.keyboard('{ArrowUp}')
-    expect(options[1]).toHaveAttribute('aria-selected', 'true')
-    expect(options[2]).toHaveAttribute('aria-selected', 'false')
+    expect(rows[1]).toHaveFocus()
   })
 
   it('navigates on Enter key', async () => {
@@ -291,13 +293,101 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} onNavigate={onNavigate} />)
 
-    const listbox = screen.getByRole('listbox')
-    await user.click(listbox)
+    await user.tab()
 
     await user.keyboard('{ArrowDown}')
     await user.keyboard('{Enter}')
 
     expect(onNavigate).toHaveBeenCalledWith('P2')
+  })
+
+  it('has one row and its checkbox in the Tab order, and the arrow keys go on from either', async () => {
+    const onNavigate = vi.fn()
+    const results = ['A', 'B', 'C'].map((id) =>
+      makeBlock({ id, content: `Task ${id}`, todo_state: 'TODO', page_id: 'P1' }),
+    )
+    const user = userEvent.setup()
+    render(<QueryResultList results={results} pageTitles={new Map()} onNavigate={onNavigate} />)
+    const rows = screen.getAllByRole('listitem')
+    const checkboxes = screen.getAllByTestId('task-marker')
+
+    await user.tab()
+    expect(rows[0]).toHaveFocus()
+    await user.tab()
+    expect(checkboxes[0]).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(rows[1]).toHaveFocus()
+    await user.tab()
+    expect(checkboxes[1]).toHaveFocus()
+    await user.tab()
+    expect(document.body).toHaveFocus()
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it.each(['click', 'Enter', 'Space'])(
+    'a checkbox’s %s sets its task’s state and opens no page',
+    async (how) => {
+      stubInvoke(vi.mocked(invoke), {
+        set_todo_state: ({ blockId }) => ({
+          ...makeBlockRow({ id: blockId as string }),
+          op_refs: [],
+        }),
+        get_property: () => null,
+      })
+      const onNavigate = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <QueryResultList
+          results={[makeBlock({ id: 'A', content: 'Task A', todo_state: 'TODO', page_id: 'P1' })]}
+          pageTitles={new Map()}
+          onNavigate={onNavigate}
+        />,
+      )
+      const checkbox = screen.getByTestId('task-marker')
+      if (how === 'click') await user.click(checkbox)
+      else {
+        checkbox.focus()
+        await user.keyboard(how === 'Enter' ? '{Enter}' : ' ')
+      }
+      await waitFor(() =>
+        expect(vi.mocked(toast)).toHaveBeenCalledWith(
+          t('taskRow.done', { text: 'Task A' }),
+          expect.anything(),
+        ),
+      )
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
+        blockId: 'A',
+        state: 'DONE',
+        skipOccurrence: false,
+      })
+      expect(onNavigate).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps the cursor when a task before it leaves the list', async () => {
+    const [a, b, c] = ['A', 'B', 'C'].map((id) => makeBlock({ id, content: `Task ${id}` }))
+    const user = userEvent.setup()
+    const list = (results: BlockRow[]) => (
+      <QueryResultList results={results} pageTitles={new Map()} />
+    )
+    const { rerender } = render(list([a, b, c] as BlockRow[]))
+    await user.tab()
+    await user.keyboard('{ArrowDown}')
+    rerender(list([b, c] as BlockRow[]))
+    expect(screen.getAllByRole('listitem').map((row) => row.tabIndex)).toEqual([-1, 0])
+  })
+
+  it('Space opens a row without scrolling the page', () => {
+    const onNavigate = vi.fn()
+    render(
+      <QueryResultList
+        results={[makeBlock({ id: 'A', content: 'A note', page_id: 'P1' })]}
+        pageTitles={new Map()}
+        onNavigate={onNavigate}
+      />,
+    )
+    expect(fireEvent.keyDown(screen.getByRole('listitem'), { key: ' ' })).toBe(false)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('P1')
   })
 
   it('wraps around on arrow keys', async () => {
@@ -310,20 +400,19 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
-    const listbox = screen.getByRole('listbox')
-    await user.click(listbox)
+    await user.tab()
 
-    const options = screen.getAllByRole('option')
+    const rows = screen.getAllByRole('listitem')
 
     // ArrowDown past last item wraps to first
     await user.keyboard('{ArrowDown}')
     await user.keyboard('{ArrowDown}')
     await user.keyboard('{ArrowDown}')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[0]).toHaveFocus()
 
     // ArrowUp from first item wraps to last
     await user.keyboard('{ArrowUp}')
-    expect(options[2]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[2]).toHaveFocus()
   })
 
   // =========================================================================
@@ -340,22 +429,21 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
-    const listbox = screen.getByRole('listbox')
-    await user.click(listbox)
+    await user.tab()
 
-    const options = screen.getAllByRole('option')
+    const rows = screen.getAllByRole('listitem')
 
     // Move to second item
     await user.keyboard('{ArrowDown}')
-    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[1]).toHaveFocus()
 
     // End key should jump to last item
     await user.keyboard('{End}')
-    expect(options[2]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[2]).toHaveFocus()
 
     // Home key should jump to first item
     await user.keyboard('{Home}')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[0]).toHaveFocus()
   })
 
   it('PageDown/PageUp navigate through results', async () => {
@@ -366,25 +454,24 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={new Map()} />)
 
-    const listbox = screen.getByRole('listbox')
-    await user.click(listbox)
+    await user.tab()
 
-    const options = screen.getAllByRole('option')
+    const rows = screen.getAllByRole('listitem')
 
     // PageDown should jump forward by 10
     await user.keyboard('{PageDown}')
-    expect(options[10]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[10]).toHaveFocus()
 
     // PageUp should jump back by 10
     await user.keyboard('{PageUp}')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    expect(rows[0]).toHaveFocus()
   })
 
-  it('listbox aria-label resolves via t()', () => {
+  it('list aria-label resolves via t()', () => {
     const results = [makeBlock({ id: 'B1', content: 'i18n test' })]
     render(<QueryResultList results={results} pageTitles={new Map()} />)
-    const listbox = screen.getByRole('listbox', { name: t('query.resultsListLabel') })
-    expect(listbox).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: t('query.resultsListLabel') })
+    expect(list).toBeInTheDocument()
   })
 })
 
@@ -426,7 +513,7 @@ describe('QueryResultList — rich row content (#4719)', () => {
     expect(container.textContent).not.toContain(LINKED_PAGE_ID)
   })
 
-  it('keeps a correct accessible name on the role="option" row', () => {
+  it('keeps a correct accessible name on the row', () => {
     // The visible text is now an element tree, so the name comes from
     // `aria-label`. It resolves the same reference the chip does, so it still
     // CONTAINS the visible text (WCAG 2.5.3) instead of naming the row after
@@ -438,8 +525,8 @@ describe('QueryResultList — rich row content (#4719)', () => {
     // all and would not see it deleted.
     renderLinkedRow()
 
-    const option = screen.getByTestId('query-result-item')
-    expect(option).toHaveAttribute('aria-label', 'follow up on Quarterly Plan')
+    const row = screen.getByTestId('query-result-item')
+    expect(row).toHaveAttribute('aria-label', 'follow up on Quarterly Plan')
   })
 
   it('names the row from aria-label, not from the chip text it abbreviates', () => {
@@ -465,13 +552,13 @@ describe('QueryResultList — rich row content (#4719)', () => {
     expect(screen.getByTestId('block-link-chip')).toHaveTextContent('Quarterly Plan')
     expect(screen.getByTestId('block-link-chip')).not.toHaveTextContent('Work/')
     expect(
-      screen.getByRole('option', { name: 'follow up on Work/Quarterly Plan' }),
+      screen.getByRole('listitem', { name: 'follow up on Work/Quarterly Plan' }),
     ).toBeInTheDocument()
   })
 
   it('names the row with the badge and page it also shows, not the body alone', () => {
     // An `aria-label` REPLACES the contents as the accessible name, and the
-    // `role="option"` contains three visible things. Before the label existed
+    // row contains three visible things. Before the label existed
     // the computed name was "TODO call the plumber My Page"; naming the row
     // after the body alone drops the state and the page from what a screen
     // reader announces.
@@ -541,20 +628,12 @@ describe('QueryResultList — rich row content (#4719)', () => {
       />,
     )
 
-    const option = screen.getByTestId('query-result-item')
-    expect(option).toHaveAttribute('aria-label', 'follow up on Quarterly Plan')
-    expect(option.getAttribute('aria-label')).not.toContain(LINKED_PAGE_ID)
+    const row = screen.getByTestId('query-result-item')
+    expect(row).toHaveAttribute('aria-label', 'follow up on Quarterly Plan')
+    expect(row.getAttribute('aria-label')).not.toContain(LINKED_PAGE_ID)
   })
 
   it('has no a11y violations with a rich row body', async () => {
-    // Guards the NEW markup rather than the old bug, so it is green on the
-    // pre-fix code by construction. It is falsifiable against the plausible
-    // WRONG fix: the content carries a markdown link, and `renderTextInline`
-    // gives an external link `role="link"` unconditionally plus `tabIndex={0}`
-    // when the surface is interactive. Dropping `interactive: false` therefore
-    // puts a focusable link inside the `role="option"` and axe reports
-    // `nested-interactive` (verified — a `[[…]]` chip alone does NOT trip the
-    // rule, since it carries no widget role).
     const { container } = render(
       <QueryResultList
         results={[

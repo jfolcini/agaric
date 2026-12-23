@@ -7,12 +7,12 @@
  * sort, full-text term and summaries, and a value no block has is an empty
  * column rather than a missing one.
  *
- * A card is a button that opens its page and a *Move to…* button whose menu
- * lists the other columns (`moveCard`). Each column has one Tab stop for its
- * cursor card and one for that card's move button; the arrow keys move the
- * cursor. A pointer can also drag the card onto another column, which makes
- * the menu's move: a long press picks it up on touch, so a swipe still
- * scrolls. The keyboard keeps the menu.
+ * A card is a button that opens its page, a task's checkbox, and a *Move to…*
+ * button whose menu lists the other columns. Each column has one Tab stop for
+ * each of these on its cursor card; the arrow keys move the cursor. A pointer can
+ * also drag the card onto another column, which makes the menu's move: a long
+ * press picks it up on touch, so a swipe still scrolls. The keyboard keeps the
+ * menu.
  */
 
 import {
@@ -28,15 +28,14 @@ import {
 } from '@dnd-kit/core'
 import { ArrowRightLeft } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
 import type { BoardColumn } from '@/components/AdvancedQuery/board-columns'
-import { moveCard } from '@/components/AdvancedQuery/board-move'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
-import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
+import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { reorderAccessibility, usePointerDragSensor } from '@/components/layout/reorder-dnd'
 import {
   QueryResultRowContent,
@@ -49,12 +48,14 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { setRowTaskState, writeBlockValue } from '@/hooks/block-value-write'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
 import { pressesFocusedControl, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import type { AggregateSpec, BlockRow, FilterExpr, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { resolveBlockDisplay } from '@/lib/query-result-utils'
+import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /** What every column of one board shares: the query, minus the column's value. */
@@ -129,7 +130,7 @@ function MoveCardMenu({
   )
 }
 
-/** One card: it opens its page, has the move menu, and is the drag's handle. */
+/** One card: it opens its page, has a task's checkbox and the move menu, and is the drag's handle. */
 function BoardCard({
   block,
   column,
@@ -141,6 +142,7 @@ function BoardCard({
   targets,
   onNavigate,
   onMove,
+  onSetTodo,
 }: {
   block: BlockRow
   column: BoardColumn
@@ -152,7 +154,9 @@ function BoardCard({
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
   onMove: (target: MoveTarget) => void
+  onSetTodo: (state: TodoState) => void
 }): React.ReactElement {
+  const textId = useId()
   const drag: CardDrag = { block, from: column, title }
   // dnd-kit's `attributes` are left off: they describe a keyboard pick-up this
   // board does not offer and would take over the roving tab index.
@@ -166,9 +170,23 @@ function BoardCard({
       ref={setNodeRef}
       className={cn('flex items-start rounded-lg border bg-card', isDragging && 'opacity-50')}
     >
+      {block.todo_state && (
+        <div className="mt-3 ml-2.5 flex h-5 items-center text-sm">
+          <TaskMarkerButton
+            blockId={block.id}
+            textId={textId}
+            todoState={block.todo_state}
+            tabIndex={tabIndex}
+            onSetTodo={(_, state) => onSetTodo(state)}
+          />
+        </div>
+      )}
       <button
         type="button"
-        className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-start gap-x-2 gap-y-1 rounded-lg p-3 text-left text-sm transition-colors hover:bg-muted/40 focus-ring-visible coarse:[-webkit-touch-callout:none]"
+        className={cn(
+          'flex min-w-0 flex-1 cursor-pointer flex-col gap-y-1 rounded-lg p-3 text-left text-sm transition-colors hover:bg-muted/40 focus-ring-visible coarse:[-webkit-touch-callout:none]',
+          block.todo_state && 'pl-1.5',
+        )}
         data-testid="query-board-card"
         data-board-card
         data-block-id={block.id}
@@ -180,12 +198,11 @@ function BoardCard({
         }}
         {...listeners}
       >
-        {block.todo_state && <TaskCheckbox state={block.todo_state} />}
-        <span className="line-clamp-3 min-w-0 flex-1">
+        <span id={textId} className="line-clamp-3">
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
         {pageTitle && (
-          <span className="basis-full truncate text-xs text-muted-foreground">{pageTitle}</span>
+          <span className="max-w-full truncate text-xs text-muted-foreground">{pageTitle}</span>
         )}
       </button>
       <MoveCardMenu targets={targets} tabIndex={tabIndex} onMove={onMove} />
@@ -201,6 +218,7 @@ function QueryBoardCards({
   targets,
   onNavigate,
   onMove,
+  onSetTodo,
 }: {
   column: BoardColumn
   label: string
@@ -209,6 +227,7 @@ function QueryBoardCards({
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
   onMove: (block: BlockRow, target: MoveTarget) => void
+  onSetTodo: (block: BlockRow, state: TodoState) => void
 }): React.ReactElement {
   const resolveRefTitle = useRefTitleResolver()
   const listRef = useRef<HTMLUListElement>(null)
@@ -261,6 +280,7 @@ function QueryBoardCards({
             targets={targets}
             onNavigate={onNavigate}
             onMove={(target) => onMove(block, target)}
+            onSetTodo={(state) => onSetTodo(block, state)}
           />
         )
       })}
@@ -273,6 +293,7 @@ function QueryBoardColumn({
   label,
   targets,
   onMove,
+  onSetTodo,
   filter,
   fulltext,
   sort,
@@ -283,6 +304,7 @@ function QueryBoardColumn({
   label: string
   targets: MoveTarget[]
   onMove: (block: BlockRow, target: MoveTarget) => void
+  onSetTodo: (block: BlockRow, state: TodoState) => void
 }): React.ReactElement | null {
   const { t } = useTranslation()
   const { setNodeRef, isOver, active } = useDroppable({
@@ -380,6 +402,7 @@ function QueryBoardColumn({
             targets={targets}
             onNavigate={onNavigate}
             onMove={onMove}
+            onSetTodo={onSetTodo}
           />
           <LoadMoreButton
             hasMore={hasMore}
@@ -417,14 +440,25 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
   // A value outside the options is not one a card can be given.
   const targets = labelled.filter((target) => target.column.kind !== 'other')
 
+  // A card that moves takes its buttons away under the focus.
+  const focusColumn = (id: string) =>
+    boardRef.current?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(id)}"]`)?.focus()
+
   // The menu's pick and a drop both end here.
   const move = (from: BoardColumn, block: BlockRow, target: MoveTarget) => {
-    // The moved card's buttons unmount under the focus. The column it left
-    // takes it, or the one it went to when the last card out of "Other values"
-    // removes that column.
-    const id = from.kind === 'other' ? target.column.id : from.id
-    boardRef.current?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(id)}"]`)?.focus()
-    void moveCard(block, target.column, target.label)
+    // The column it left takes the focus, or the one it went to when the last
+    // card out of "Other values" removes that column.
+    focusColumn(from.kind === 'other' ? target.column.id : from.id)
+    void writeBlockValue(block, target.column, {
+      done: t('advancedQuery.board.moved', { column: target.label }),
+      failed: t('advancedQuery.board.moveFailed'),
+    })
+  }
+
+  const setTodo = (from: BoardColumn, block: BlockRow, state: TodoState) => {
+    // On a board by state the card leaves its column.
+    if (from.kind !== 'other' && from.propertyKey === undefined) focusColumn(from.id)
+    void setRowTaskState(block, state)
   }
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -464,6 +498,7 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
               label={label}
               targets={targets.filter((target) => target.column !== column)}
               onMove={(block, target) => move(column, block, target)}
+              onSetTodo={(block, state) => setTodo(column, block, state)}
               {...query}
             />
           ))}

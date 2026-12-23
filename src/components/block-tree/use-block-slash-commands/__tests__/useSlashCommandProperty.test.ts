@@ -142,30 +142,6 @@ describe('useSlashCommandProperty — TODO state', () => {
     },
   )
 
-  it('warns about unresolved dependencies on /done', async () => {
-    stubPropertySlashInvoke({
-      get_property: (args) => ({
-        key: args['key'] as string,
-        value_text: null,
-        value_num: null,
-        value_date: null,
-        value_ref: 'BLK_OTHER',
-        value_bool: null,
-      }),
-    })
-    const { result } = renderHook(() => useSlashCommandProperty())
-    const { ctx } = makeSyntheticCtx()
-
-    await result.current.exact['done']?.(ctx, { id: 'done', label: 'DONE' })
-    // The dependency check is fire-and-forget (Promise.then). Wait a tick.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
-      'dependency.dependencyWarning',
-      expect.objectContaining({ id: 'dependency-warning' }),
-    )
-  })
-
   it('toasts on TODO failure', async () => {
     stubPropertySlashInvoke({
       set_todo_state: () => {

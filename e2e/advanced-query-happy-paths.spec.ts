@@ -41,7 +41,7 @@ async function addTagLeaf(page: Page, group: Locator, tag: string): Promise<void
 }
 
 function resultRows(page: Page): Locator {
-  return page.getByRole('listbox', { name: 'Query results' }).getByRole('option')
+  return page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
 }
 
 test('a nested AND / OR / NOT tree returns exactly the blocks it selects @search', async ({

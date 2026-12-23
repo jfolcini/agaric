@@ -9,19 +9,23 @@
  *  5. Shows nothing while the first read is in flight
  *  6. Shows source page breadcrumb from batchResolve
  *  7. Click navigates to source page
- *  8. Shows check icon per block
+ *  8. Shows each block's checkbox, which opens the task again
  *  9. "Load more" button when hasMore=true
  *  10. Collapse/expand toggle works
  *  11. Re-fetches on date prop change
  *  12. A11y audit passes (axe)
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
+import { toast } from '@/__tests__/mocks/sonner'
 import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -69,7 +73,7 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('lucide-react', () => ({
   ChevronRight: (props: Record<string, unknown>) => <svg data-testid="chevron-right" {...props} />,
   ChevronDown: (props: Record<string, unknown>) => <svg data-testid="chevron-down" {...props} />,
-  CheckCircle2: (props: Record<string, unknown>) => <svg data-testid="check-circle" {...props} />,
+  Check: (props: Record<string, unknown>) => <svg data-testid="check" {...props} />,
   Loader2: (props: Record<string, unknown>) => <svg data-testid="loader-spinner" {...props} />,
   CalendarDays: (props: Record<string, unknown>) => <svg data-testid="calendar-days" {...props} />,
   CalendarClock: (props: Record<string, unknown>) => (
@@ -377,11 +381,11 @@ describe('DonePanel', () => {
   })
 
   // 8. Shows check icon per block
-  it('shows check icon per block', async () => {
+  it('shows each block’s checkbox, ticked', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [
-        makeBlock({ id: 'B1', content: 'done task one' }),
-        makeBlock({ id: 'B2', content: 'done task two' }),
+        makeBlock({ id: 'B1', content: 'done task one', todo_state: 'DONE' }),
+        makeBlock({ id: 'B2', content: 'done task two', todo_state: 'DONE' }),
       ],
       next_cursor: null,
       has_more: false,
@@ -392,11 +396,43 @@ describe('DonePanel', () => {
 
     await screen.findByRole('button', { name: doneHeader(2) })
 
-    const checkIcons = screen.getAllByTestId('check-circle')
-    expect(checkIcons).toHaveLength(2)
+    expect(screen.getAllByTestId('task-checkbox-done')).toHaveLength(2)
   })
 
   // 9. "Load more" button when hasMore=true
+  it('a checkbox opens its task again, saying so, and does not open its page', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: ({ blockId }) => ({
+        ...makeBlockRow({ id: blockId as string }),
+        op_refs: [],
+      }),
+      get_property: () => null,
+    })
+    mockedQueryByProperty.mockResolvedValue({
+      items: [makeBlock({ id: 'B1', content: 'done task', todo_state: 'DONE', page_id: 'P1' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    const user = userEvent.setup()
+    render(<DonePanel date="2025-06-15" />)
+
+    await user.click(await screen.findByTestId('task-marker'))
+
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        t('taskRow.reopened', { text: 'done task' }),
+        expect.anything(),
+      ),
+    )
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
+      blockId: 'B1',
+      state: 'TODO',
+      skipOccurrence: false,
+    })
+    expect(mockNavigateToPage).not.toHaveBeenCalled()
+  })
+
   it('shows load more button and fetches next page', async () => {
     const user = userEvent.setup()
     const page1 = {

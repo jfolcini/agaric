@@ -225,7 +225,7 @@ A table takes its columns from what the loaded rows hold, until you pick them wi
 *Columns from the results* goes back to the automatic columns.
 *Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.
-In a list, a task's state shows as its checkbox, drawn but not clickable.
+A task's [checkbox](editor.md#markdown-surface) stands before its text, in a list and in a table, and ticks it there.
 
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.

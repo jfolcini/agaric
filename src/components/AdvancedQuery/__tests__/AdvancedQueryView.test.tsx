@@ -781,7 +781,7 @@ describe('AdvancedQueryView', () => {
     routeInvoke(makeResponse({ rows: [makeRow()], totalCount: 1 }))
     render(<AdvancedQueryView onNavigate={onNavigate} />)
 
-    await user.click(await screen.findByRole('option', { name: /Hello world/ }))
+    await user.click(await screen.findByRole('listitem', { name: /Hello world/ }))
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith('PAGE001', 'Parent page')
   })
 

@@ -13,9 +13,7 @@ import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import type { PickerItem } from '@/editor/SuggestionList'
 import type { DocNode } from '@/editor/types'
-import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useUndoStore } from '@/stores/undo'
@@ -119,20 +117,4 @@ export function openDatePicker(ctx: SlashCommandContext, mode: DatePickerMode): 
   ctx.datePickerCursorPos.current = ctx.rovingEditor.editor?.state.selection.$anchor.pos
   ctx.setDatePickerMode(mode)
   ctx.setDatePickerOpen(true)
-}
-
-export function warnIfBlocked(ctx: SlashCommandContext): void {
-  // Single-key PK lookup against the `blocked_by`
-  // row instead of fetching every property on the block.
-  commands
-    .getProperty(ctx.blockId, 'blocked_by')
-    .then(unwrap)
-    .then((row) => {
-      const hasBlockedBy = row != null && row.value_ref != null
-      if (hasBlockedBy)
-        notify.warning(ctx.t('dependency.dependencyWarning'), { id: 'dependency-warning' })
-    })
-    .catch((err) => {
-      logger.warn('useBlockSlashCommands', 'dependency check failed', undefined, err)
-    })
 }

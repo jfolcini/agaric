@@ -50,6 +50,9 @@ export const block: Record<string, string> = {
   'block.taskCompleteTip':
     '{{state}}. Haz clic para completarla (Ctrl+Enter para el estado siguiente)',
   'block.taskReopenTip': '{{state}}. Haz clic para reabrirla',
+  'taskRow.done': 'Completada: «{{text}}»',
+  'taskRow.reopened': 'Reabierta: «{{text}}»',
+  'taskRow.set': '{{text}}: {{state}}',
   'block.taskStateMenu': 'Estado de la tarea',
   'block.priorityCycle': 'Prioridad {{level}}. Haz clic para cambiarla.',
   'block.priorityTip': 'Prioridad {{level}} (haz clic para cambiarla)',

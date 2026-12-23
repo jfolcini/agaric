@@ -4,17 +4,17 @@
  * DonePanel, AgendaResults).
  *
  * A clickable `<li>`, read in one order everywhere:
- *   [checkbox or state icon] → [title] → [metadata chips] → [source page]
+ *   [checkbox] → [title] → [metadata chips] → [source page]
  * On one line, or on two (`two-line`, `index.css`): the title keeps the
  * checkbox's line and the chips and source wrap under it.
  *
  * The leading control and the chips are rendered from typed primitive props
- * (`taskState`, `priority`, `dueDate`, `scheduledDate`, `dependencyBlockId`,
- * `showCompletedIcon`) so that `React.memo` shallow-compare can hit across
+ * (`taskState`, `priority`, `dueDate`, `scheduledDate`, `dependencyBlockId`)
+ * so that `React.memo` shallow-compare can hit across
  * parent re-renders.
  */
 
-import { CalendarDays, CheckCircle2 } from 'lucide-react'
+import { CalendarDays } from 'lucide-react'
 import type React from 'react'
 import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,11 +29,10 @@ import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { StatusIcon } from '@/components/ui/status-icon'
+import { setRowTaskState } from '@/hooks/block-value-write'
 import { type RescheduleField, useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
@@ -122,59 +121,32 @@ function RowDateChipInner({
 const RowDateChip = memo(RowDateChipInner)
 RowDateChip.displayName = 'RowDateChip'
 
-// ── Leading control and metadata chips ────────────────────────────────
-// Rendered from typed primitive props so `React.memo` on `BlockListItem`
-// can shallow-compare them instead of always-fresh ReactNode references.
-
-interface RowLeadProps {
+interface RowCheckboxProps {
   blockId: string | null | undefined
   textId: string
   taskState: string | null | undefined
-  statusIconState: string | null | undefined
-  statusIconShowDone: boolean | undefined
-  showCompletedIcon: boolean | undefined
-  completedIconClassName: string | undefined
+  content: string | null
+  pageId: string | null | undefined
 }
 
-/** What leads the row, before its title: the task checkbox, or a state icon. */
-function RowLead({
-  blockId,
-  textId,
-  taskState,
-  statusIconState,
-  statusIconShowDone,
-  showCompletedIcon,
-  completedIconClassName,
-}: RowLeadProps): React.ReactElement {
-  const setTaskState = useSetRowTaskState()
+/** The row's leading control: a task's checkbox, which writes its state from here. */
+function RowCheckbox({ blockId, textId, taskState, content, pageId }: RowCheckboxProps) {
+  if (!taskState || !blockId) return null
   return (
-    <>
-      {taskState && blockId && (
-        <TaskMarkerButton
-          blockId={blockId}
-          textId={textId}
-          todoState={taskState}
-          onSetTodo={setTaskState}
-        />
-      )}
-
-      {statusIconState !== undefined && (
-        <StatusIcon
-          state={statusIconState}
-          {...(statusIconShowDone !== undefined && { showDone: statusIconShowDone })}
-        />
-      )}
-
-      {showCompletedIcon && (
-        <CheckCircle2
-          className={cn('h-4 w-4 shrink-0 text-status-done-foreground', completedIconClassName)}
-          aria-hidden="true"
-          data-testid="check-circle"
-        />
-      )}
-    </>
+    <TaskMarkerButton
+      blockId={blockId}
+      textId={textId}
+      todoState={taskState}
+      onSetTodo={(id, state) =>
+        setRowTaskState({ id, page_id: pageId ?? null, content, todo_state: taskState }, state)
+      }
+    />
   )
 }
+
+// ── Metadata chips ────────────────────────────────────────────────────
+// Rendered from typed primitive props so `React.memo` on `BlockListItem`
+// can shallow-compare them instead of always-fresh ReactNode references.
 
 interface RowMetadataProps {
   blockId: string | null | undefined
@@ -265,30 +237,14 @@ function RescheduleCalendar({
 }
 
 /**
- * On two lines the title keeps the first, after the leading status icon
- * (the row's only `svg` child) or task checkbox, and the chips and source wrap
- * under it: on one line a 360 px phone squeezed the title to a few characters
- * a line. The leading control hangs in the row's padding (a negative margin as
- * wide as the control and its gap), so the title and the chips under it share
- * one left edge beside it.
+ * On two lines the title keeps the first, after the task checkbox, and the
+ * chips and source wrap under it: on one line a 360 px phone squeezed the title
+ * to a few characters a line. The checkbox hangs in the row's padding (a
+ * negative margin as wide as its 1.125em box, its p-0.5 and the row's gap-2),
+ * so the title and the chips under it share one left edge beside it.
  */
-function leadHangClass({
-  taskState,
-  statusIconState,
-  statusIconShowDone,
-  showCompletedIcon,
-}: Omit<RowLeadProps, 'blockId' | 'textId' | 'completedIconClassName'>): string | undefined {
-  if (taskState) {
-    // The checkbox's 1.125em box and its p-0.5, then the row's gap-2.
-    return 'two-line:pl-[calc(0.75rem+1.875rem)] two-line:[&>.task-marker]:-ml-[1.875rem] two-line:[&>.task-marker]:self-start'
-  }
-  const hasIcon =
-    showCompletedIcon === true ||
-    (statusIconState !== undefined && !(statusIconState === 'DONE' && statusIconShowDone === false))
-  return hasIcon
-    ? 'two-line:pl-[calc(0.75rem+1.5rem)] two-line:[&>svg]:-ml-6 two-line:[&>svg]:self-start two-line:[&>svg]:mt-0.5'
-    : undefined
-}
+const CHECKBOX_HANG_CLASS =
+  'two-line:pl-[calc(0.75rem+1.875rem)] two-line:[&>.task-marker]:-ml-[1.875rem] two-line:[&>.task-marker]:self-start'
 
 // ── BlockListItem ──────────────────────────────────────────────────────
 
@@ -307,13 +263,6 @@ export interface BlockListItemProps {
    * `null` for a block that is not a task, to draw none.
    */
   taskState?: string | null
-  /**
-   * Status icon state (e.g. `'TODO'`, `'DOING'`, `'DONE'`, `'CANCELLED'`).
-   * Pass `null` to render the default TODO circle; omit to skip entirely.
-   */
-  statusIconState?: string | null
-  /** Whether the DONE state status icon is shown. Default `true`. */
-  statusIconShowDone?: boolean
   /** Priority string ('1' / '2' / '3' / custom). Omit / null / empty to skip. */
   priority?: string | null
   /** Extra classes for the priority badge. */
@@ -323,7 +272,7 @@ export interface BlockListItemProps {
   /** Scheduled date chip — ISO YYYY-MM-DD. Omit / null / empty to skip. */
   scheduledDate?: string | null
   /**
-   * Block ID for the checkbox, the inline date editors and an undated task's
+   * Block ID for the checkbox, the inline date editors and an open undated task's
    * calendar button. Separate from the outer `blockId` prop so callers can
    * render them without opting into HTML5 drag and the calendar button a
    * dated row gets on touch (e.g. `AgendaResults`).
@@ -336,14 +285,10 @@ export interface BlockListItemProps {
    * calendar button stands in for it.
    */
   headingDate?: string
-  /** When `true`, renders a leading `CheckCircle2` icon (DonePanel). */
-  showCompletedIcon?: boolean
-  /** Extra classes for the completion icon. */
-  completedIconClassName?: string
   /** When set, mounts a `DependencyIndicator` for this block id. */
   dependencyBlockId?: string
 
-  /** Page ID for the breadcrumb. Hidden when nullish. */
+  /** The block's page, for the breadcrumb and the checkbox's undo. No breadcrumb when nullish. */
   pageId?: string | null
   /** Page title shown in breadcrumb. */
   pageTitle?: string
@@ -387,17 +332,28 @@ export interface BlockListItemProps {
 /**
  * What a row's calendar opens on and moves: the dates its heading says, which
  * have no chip, else the block's own choice of one (`fields` undefined).
+ * `calendarOnly`: the row has no other way to that date, or is an open task that
+ * has none.
  */
 function calendarOf(
+  taskState: string | null | undefined,
   dueDate: string | null | undefined,
   scheduledDate: string | null | undefined,
   headingDate: string | undefined,
-): { calendarDate: string | null | undefined; fields?: RescheduleField[] } {
+): {
+  calendarDate: string | null | undefined
+  fields?: RescheduleField[]
+  calendarOnly: boolean
+} {
   const fields: RescheduleField[] = []
   if (headingDate !== undefined && dueDate === headingDate) fields.push('due_date')
   if (headingDate !== undefined && scheduledDate === headingDate) fields.push('scheduled_date')
-  if (fields.length > 0) return { calendarDate: headingDate, fields }
-  return { calendarDate: dueDate || scheduledDate }
+  if (fields.length > 0) return { calendarDate: headingDate, fields, calendarOnly: true }
+  const calendarDate = dueDate || scheduledDate
+  return {
+    calendarDate,
+    calendarOnly: !calendarDate && !!taskState && !isClosedTaskState(taskState),
+  }
 }
 
 function BlockListItemInner({
@@ -405,8 +361,6 @@ function BlockListItemInner({
   contentMaxLength: _contentMaxLength = 120,
   emptyContentFallback,
   taskState,
-  statusIconState,
-  statusIconShowDone,
   priority,
   priorityBadgeClassName,
   dueDate,
@@ -414,8 +368,6 @@ function BlockListItemInner({
   dueDateBlockId,
   onDateChanged,
   headingDate,
-  showCompletedIcon,
-  completedIconClassName,
   dependencyBlockId,
   pageId,
   pageTitle = '',
@@ -477,8 +429,12 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  const { calendarDate, fields } = calendarOf(dueDate, scheduledDate, headingDate)
-  const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
+  const { calendarDate, fields, calendarOnly } = calendarOf(
+    taskState,
+    dueDate,
+    scheduledDate,
+    headingDate,
+  )
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
     const dateStr = formatDate(date)
@@ -519,12 +475,6 @@ function BlockListItemInner({
   )
 
   const textId = useId()
-  const leadHang = leadHangClass({
-    taskState,
-    statusIconState,
-    statusIconShowDone,
-    showCompletedIcon,
-  })
 
   const row = (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- this li is the focusable, keyboard-navigable list row itself (roving tabindex + Enter/Space activation via onKeyDown); the activation handlers belong on the row, and it can't become a <button> because it is a list item that contains nested interactive controls (date chip, reschedule button)
@@ -538,7 +488,7 @@ function BlockListItemInner({
           // near one touch target tall.
           className: 'gap-2 cursor-pointer two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
         }),
-        leadHang,
+        taskState && CHECKBOX_HANG_CLASS,
         blockId && 'cursor-grab',
         isFocused && 'list-cursor',
         className,
@@ -557,14 +507,12 @@ function BlockListItemInner({
         }
       }}
     >
-      <RowLead
+      <RowCheckbox
         blockId={rowBlockId}
         textId={textId}
         taskState={taskState}
-        statusIconState={statusIconState}
-        statusIconShowDone={statusIconShowDone}
-        showCompletedIcon={showCompletedIcon}
-        completedIconClassName={completedIconClassName}
+        content={content}
+        pageId={pageId}
       />
 
       {/* Block content — full content by default; callers opt into line-clamp

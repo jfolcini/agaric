@@ -75,7 +75,7 @@ Their definitions are fixed: the same in every space, they can't be edited or de
 
 | Key | Type | Used by |
 | --- | --- | --- |
-| `todo_state` | Select (TODO / DOING / DONE / CANCELLED, which is the cycle order) | Editor task cycle and [checkbox](editor.md#markdown-surface); Agenda filter |
+| `todo_state` | Select (TODO / DOING / DONE / CANCELLED, which is the cycle order) | Editor task cycle; the [checkbox](editor.md#markdown-surface) in the editor and in every list of tasks; Agenda filter |
 | `priority` | Select (1 / 2 / 3) | Editor priority cycle; Agenda filter; priority chip |
 | `due_date` | Date | Agenda; *Tasks* panel; date chip |
 | `scheduled_date` | Date | Agenda; *Tasks* panel; date chip |
