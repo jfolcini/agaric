@@ -16,7 +16,7 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
 import type { LucideIcon } from 'lucide-react'
 import { GripVertical } from 'lucide-react'
-import React from 'react'
+import React, { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Checkbox } from '@/components/ui/checkbox'
@@ -95,6 +95,8 @@ GutterButton.displayName = 'GutterButton'
 
 interface BlockGutterControlsProps {
   blockId: string
+  /** The element holding the block's text, so each handle is announced with its own. */
+  textId?: string | undefined
   /** dnd-kit sortable `attributes` — spread onto the drag handle button. */
   dragAttributes?: DraggableAttributes
   /** dnd-kit sortable `listeners` — spread onto the drag handle button. */
@@ -108,12 +110,14 @@ interface BlockGutterControlsProps {
 export const BlockGutterControls = React.memo(
   ({
     blockId,
+    textId,
     dragAttributes,
     dragListeners,
     isSelected,
     onSelect,
   }: BlockGutterControlsProps): React.ReactElement => {
     const { t } = useTranslation()
+    const handleId = useId()
     const isTouch = useIsTouch()
     // Whether a multi-selection is currently in progress anywhere. Multi-select
     // is a rarely-used feature, so the checkbox shouldn't add chrome to the
@@ -181,6 +185,8 @@ export const BlockGutterControls = React.memo(
         icon={GripVertical}
         label={t('block.reorderTip')}
         ariaLabel={t('block.reorder')}
+        id={handleId}
+        aria-labelledby={textId && `${handleId} ${textId}`}
         testId="drag-handle"
         // The drag handle must follow the same per-block hover contract as
         // every other gutter control — hidden at rest (`opacity-0` from

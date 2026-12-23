@@ -219,7 +219,7 @@ describe('Checkbox', () => {
 
     const cb = screen.getByRole('checkbox', { name: 'Accept terms' })
     expect(cb.className).toContain('my-custom')
-    expect(cb.className).toContain('rounded-sm')
+    expect(cb.className).toContain('rounded-[4px]')
   })
 
   // -- a11y -------------------------------------------------------------------

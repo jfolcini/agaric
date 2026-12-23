@@ -829,11 +829,6 @@ export const references: Record<string, string> = {
   // Translators: Group count when the only match is the page's title, not its content.
   'search.matchCountInGroupNameOnly': '1 match (in name)',
 
-  // Translators: Search view: screen-reader labels of a page group's results; {{pageTitle}} = page
-  // title.
-  'search.groupCollapsedLabel': 'Show matches in {{pageTitle}}',
-  'search.groupExpandedLabel': 'Hide matches in {{pageTitle}}',
-
   // Translators: Search view: tooltip and aria-label of the ? button beside the input; also the
   // title of the Search help dialog.
   'search.helpButtonLabel': 'Search help',

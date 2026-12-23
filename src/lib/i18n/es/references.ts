@@ -415,8 +415,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 coincidencia',
   'search.matchCountInGroupPlural': '{{count}} coincidencias',
   'search.matchCountInGroupNameOnly': '1 coincidencia (en el nombre)',
-  'search.groupCollapsedLabel': 'Mostrar las coincidencias en {{pageTitle}}',
-  'search.groupExpandedLabel': 'Ocultar las coincidencias en {{pageTitle}}',
   'search.helpButtonLabel': 'Ayuda de la búsqueda',
   'search.help.description':
     'Conceptos básicos: búsqueda de texto completo paginada en bloques y páginas.',

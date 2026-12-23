@@ -50,6 +50,21 @@ test.describe('capture deep link (#6555) @journal @boot', () => {
     await expect(page.getByText(text, { exact: true })).toBeVisible()
   })
 
+  test('a captured checkbox becomes a task in the journal', async ({ page }) => {
+    await waitForBoot(page)
+    await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: '' })
+    await field(page).fill('- [ ] Call the dentist')
+    await dialog(page).getByRole('button', { name: 'Capture', exact: true }).click()
+    await expect(page.getByText("Captured to today's journal")).toBeVisible()
+    await reopenJournal(page)
+
+    const row = page
+      .getByTestId('sortable-block')
+      .filter({ has: page.getByText('Call the dentist', { exact: true }) })
+    await expect(row).toHaveCount(1)
+    await expect(row.getByTestId('task-marker')).toHaveAccessibleName(/^Task: TODO\./)
+  })
+
   test('a link that launches the app opens Quick Capture once it has booted', async ({ page }) => {
     await page.addInitScript(() =>
       localStorage.setItem('__mockLaunchUrl', 'agaric://capture?text=Captured%20on%20launch'),

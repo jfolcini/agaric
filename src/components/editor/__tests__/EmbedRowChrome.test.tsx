@@ -182,6 +182,7 @@ describe('embedded row chrome', () => {
     const task = embeddedRow('TASK1')
 
     expect(within(task).getByTestId('task-checkbox-todo')).toBeInTheDocument()
+    expect(within(task).getByTestId('task-marker')).toHaveAccessibleName(/Ship the release$/)
     expect(within(task).getByText('P1')).toBeInTheDocument()
     expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20')
     expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19')
@@ -191,6 +192,17 @@ describe('embedded row chrome', () => {
     const note = embeddedRow('NOTE1')
     expect(within(note).queryByTestId('task-marker')).not.toBeInTheDocument()
     expect(within(note).queryByTestId('block-metadata-row')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['TODO', 'bg-alert-error'],
+    ['DONE', 'bg-secondary'],
+  ])('draws a %s task’s past due date with %s', async (state, look) => {
+    const task = graph.get('TASK1') as FakeBlock
+    graph.set('TASK1', { ...task, todo_state: state, due_date: '2000-01-01' })
+    renderEmbed()
+    await screen.findByText('Ship the release')
+    expect(embeddedRow('TASK1').querySelector('.due-date-chip')).toHaveClass(look)
   })
 
   it('draws a list-styled block’s marker', async () => {

@@ -78,7 +78,7 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
-import { taskMarkerNameKey, type TodoState } from '@/lib/task-states'
+import { isClosedTaskState, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
   bumpFlushSeq,
@@ -294,6 +294,8 @@ function gateOf(editor: Editor): ControlsGate {
   return gate
 }
 
+let nextTextId = 0
+
 /**
  * Block mode's component, outside the block's editable text: its box at
  * once, the component in it from `mount` on.
@@ -342,6 +344,7 @@ class Control<P extends BlockInlineControlsProps | PageBlockMetadataProps | Stat
 }
 
 interface Metadata {
+  closed: boolean
   priority: string | null
   dueDate: string | null
   scheduledDate: string | null
@@ -353,6 +356,7 @@ interface Metadata {
 
 const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   a !== null &&
+  a.closed === b.closed &&
   a.priority === b.priority &&
   a.dueDate === b.dueDate &&
   a.scheduledDate === b.scheduledDate &&
@@ -411,6 +415,8 @@ class PageBlockView implements NodeView {
     // the text's first strong letter; the controls carry their own.
     this.dom.dir = 'auto'
     this.contentDOM.className = 'page-block-content'
+    // Not the block's id: two panes can hold one page.
+    this.contentDOM.id = `page-block-text-${nextTextId++}`
     this.dom.append(this.contentDOM)
     this.gutter.show(foldIn(decorations))
     this.show()
@@ -471,6 +477,7 @@ class PageBlockView implements NodeView {
     const attachments = this.tasks.attachmentsOf(id)
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
+      closed: isClosedTaskState(block?.todo_state),
       priority: block?.priority ?? null,
       dueDate: block?.due_date ?? null,
       scheduledDate: block?.scheduled_date ?? null,
@@ -492,6 +499,7 @@ class PageBlockView implements NodeView {
     }
     this.dom.setAttribute('data-todo-state', state)
     const props: BlockInlineControlsProps = {
+      textId: this.contentDOM.id,
       blockId: id,
       todoState: state,
       onSetTodo: this.tasks.setTask,
@@ -540,8 +548,16 @@ class PageBlockView implements NodeView {
   private showMetadata(id: string, metadata: Metadata): void {
     if (sameMetadata(this.shownMetadata, metadata)) return
     this.shownMetadata = metadata
-    const { priority, dueDate, scheduledDate, properties, attachments, inlineImages, refCount } =
-      metadata
+    const {
+      closed,
+      priority,
+      dueDate,
+      scheduledDate,
+      properties,
+      attachments,
+      inlineImages,
+      refCount,
+    } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
     const filteredProperties = properties.filter(({ key }) => !isInternalPropertyKey(key))
@@ -562,6 +578,7 @@ class PageBlockView implements NodeView {
     }
     const props: PageBlockMetadataProps = {
       blockId: id,
+      closed,
       priority,
       dueDate,
       scheduledDate,

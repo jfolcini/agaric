@@ -115,7 +115,7 @@ pub fn task_marker_for(todo_state: &str) -> Option<char> {
 
 /// Split a leading `[c] ` checkbox, or a bare `[c]` that is the whole text, off
 /// `text`, returning the `todo_state` it stands for and the rest.
-pub(super) fn split_task_marker(text: &str) -> Option<(&'static str, &str)> {
+pub fn split_task_marker(text: &str) -> Option<(&'static str, &str)> {
     let mut chars = text.strip_prefix('[')?.chars();
     let marker = chars.next()?;
     let after = chars.as_str().strip_prefix(']')?;

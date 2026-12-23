@@ -4287,6 +4287,7 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
              JOIN blocks b ON b.id = ac.block_id \
              WHERE ac.date IN (SELECT value FROM json_each(?1)) \
                AND b.deleted_at IS NULL \
+               AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED')) \
                AND (?2 IS NULL OR b.space_id = ?2) \
              GROUP BY ac.date, ac.source"
         };

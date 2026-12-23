@@ -29,6 +29,7 @@ import { useViewToolbar, VIEW_TOOLBAR_CLASS } from '@/components/FormattingToolb
 export function EditorSurface({
   editor,
   blockId,
+  textId,
   currentPriority,
   isDragOver,
   onToolbarBlur,
@@ -62,7 +63,7 @@ export function EditorSurface({
       <SelectionBubbleMenu editor={ed} blockId={blockId} />
       <ImageBubbleMenu editor={ed} />
       <TableHandles editor={ed} />
-      <EditorContent editor={ed} />
+      <EditorContent editor={ed} id={textId} />
       {isDragOver && (
         <p className="px-3 pb-1 text-xs text-muted-foreground select-none" aria-live="polite">
           {t('block.attachDropZoneCaption')}
