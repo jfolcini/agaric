@@ -47,7 +47,7 @@ async function openNextMonth(page: Page): Promise<Locator> {
   return page.getByRole('grid', { name: 'Monthly calendar' })
 }
 
-test('Month shows what a day says and what is due, and follows an edit and a tick @journal @tasks', async ({
+test('Month shows what a day says and what is due, and follows an edit and a tick @journal', async ({
   page,
 }) => {
   await waitForBoot(page)
