@@ -109,6 +109,8 @@ describe('PdfSourceChip (#6629)', () => {
 
     const chip = await screen.findByRole('button', { name: chipName })
     expect(chip).toHaveTextContent(t('pdfViewer.source', { filename: 'report.pdf', page: 12 }))
+    // As high as the row's other chips, on a fill that shows on a hovered row.
+    expect(chip).toHaveClass('h-(--block-chip-height)', 'bg-chip')
     // The name is the button's aria-label; a cut filename reveals itself.
     expect(chip).not.toHaveAttribute('title')
     expect(chip.querySelector('[data-slot="truncated-text"]')).toHaveTextContent(

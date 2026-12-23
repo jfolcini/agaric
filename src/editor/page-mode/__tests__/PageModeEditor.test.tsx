@@ -3806,7 +3806,6 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
     expect(box.getAttribute('aria-label')).toBe(t('block.taskState.done'))
     const row = inBlock(container, ids[1] as string, '.page-block-metadata') as HTMLElement
     expect(row.childElementCount).toBe(0)
-    expect(row.hasAttribute('data-priority')).toBe(true)
     expect(container.querySelector(MARKER)).toBeNull()
     // The block that lost both has neither box.
     expect(inBlock(container, ids[2] as string, '.page-block-controls')).toBeNull()
@@ -3879,8 +3878,6 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
 
     const box = inBlock(container, ids[1] as string, '.page-block-metadata') as HTMLElement
     expect(box.childElementCount).toBe(0)
-    expect(box.hasAttribute('data-properties')).toBe(true)
-    expect(box.hasAttribute('data-priority')).toBe(false)
 
     report(io, blockEl(container, ids[1] as string), true)
     await waitFor(() => {

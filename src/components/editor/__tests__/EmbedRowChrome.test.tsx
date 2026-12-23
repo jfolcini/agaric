@@ -196,7 +196,7 @@ describe('embedded row chrome', () => {
 
   it.each([
     ['TODO', 'bg-alert-error'],
-    ['DONE', 'bg-secondary'],
+    ['DONE', 'bg-chip'],
   ])('draws a %s task’s past due date with %s', async (state, look) => {
     const task = graph.get('TASK1') as FakeBlock
     graph.set('TASK1', { ...task, todo_state: state, due_date: '2000-01-01' })

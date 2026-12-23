@@ -20,6 +20,9 @@ export const pages: Record<string, string> = {
   'journal.dayMoveToTrash': 'Move to Trash',
   'journal.dayTasks': 'Tasks for {{date}}',
   'journal.fromOtherPages': 'From other pages',
+  // Translators: on the card under the pointer while several tasks are dragged to a day.
+  'journal.tasksLifted_one': '{{count}} task',
+  'journal.tasksLifted_other': '{{count}} tasks',
 
   // Translators: Journal header: the view-mode tabs (on narrow screens, items of a mode menu and the
   // word on its button). Must be short, the tabs sit side by side. Day / Week / Month show one day,

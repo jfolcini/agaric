@@ -71,6 +71,7 @@ const REAL_BACKEND_SPECS = [
   'deep-link.spec.ts',
   'delete-page-tabs.spec.ts',
   'draft-autosave.spec.ts',
+  'drag-task-dates.spec.ts',
   'due-date-agenda.spec.ts',
   'edited-filter.spec.ts',
   'editor-lifecycle.spec.ts',

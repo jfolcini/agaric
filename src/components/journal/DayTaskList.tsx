@@ -9,10 +9,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
-import type { PlacedTask } from '@/components/agenda/task-buckets'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import type { NavigateToPageFn } from '@/lib/block-events'
 
@@ -66,28 +66,31 @@ export function DayTaskList({
       }}
     >
       <ul aria-label={label} className="-mx-3 list-none p-0">
-        {shown.map(({ task, fields }, index) => (
-          <BlockListItem
-            key={task.id}
-            blockId={task.id}
-            contentClassName="wrap-anywhere"
-            content={task.content}
-            emptyContentFallback={t('duePanel.emptyContent')}
-            taskState={task.todo_state}
-            priority={task.priority}
-            dueDate={task.due_date}
-            scheduledDate={task.scheduled_date}
-            placedBy={fields}
-            {...(headingDate !== undefined && { headingDate })}
-            pageId={task.page_id}
-            hideBreadcrumb={task.page_id === headingPageId}
-            pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
-            className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
-            testId="day-task"
-            isFocused={focusedIndex === index}
-            {...getRowHandlers(task)}
-          />
-        ))}
+        {shown.map((placed, index) => {
+          const { task } = placed
+          return (
+            <BlockListItem
+              key={task.id}
+              blockId={task.id}
+              contentClassName="wrap-anywhere"
+              content={task.content}
+              emptyContentFallback={t('duePanel.emptyContent')}
+              taskState={task.todo_state}
+              priority={task.priority}
+              dueDate={task.due_date}
+              scheduledDate={task.scheduled_date}
+              placed={placed}
+              {...(headingDate !== undefined && { headingDate })}
+              pageId={task.page_id}
+              hideBreadcrumb={task.page_id === headingPageId}
+              pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
+              className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
+              testId="day-task"
+              isFocused={focusedIndex === index}
+              {...getRowHandlers(task)}
+            />
+          )
+        })}
       </ul>
       <LoadMoreButton
         hasMore={tasks.length > limit}

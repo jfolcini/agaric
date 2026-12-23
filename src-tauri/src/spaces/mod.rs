@@ -33,6 +33,8 @@ mod session_save_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod travels_with_a_page_tests;
+#[cfg(test)]
 mod two_device_move_proptest;
 #[cfg(test)]
 mod two_device_move_tests;

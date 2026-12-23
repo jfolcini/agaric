@@ -152,7 +152,7 @@ describe('DateChip', () => {
     })
     expect(fills[0]).toContain('bg-alert-error text-alert-error-foreground')
     expect(fills[1]).toContain('bg-date-due text-date-due-foreground')
-    expect(fills[2]).toContain('bg-secondary text-secondary-foreground')
+    expect(fills[2]).toContain('bg-chip text-chip-foreground')
   })
 
   it('an overdue date says so by a solid flag, not by its colour alone', () => {
@@ -168,7 +168,7 @@ describe('DateChip', () => {
         <DateChip kind="due" closed date={dayFromToday(offset)} />,
       )
       const chip = chipOf(container)
-      expect(chip.className).toContain('bg-secondary text-secondary-foreground')
+      expect(chip.className).toContain('bg-chip text-chip-foreground')
       expect(chip.querySelector('svg')).toHaveAttribute('fill', 'none')
       unmount()
     }
@@ -179,7 +179,7 @@ describe('DateChip', () => {
       const { container, unmount } = render(
         <DateChip kind="scheduled" date={dayFromToday(offset)} />,
       )
-      expect(chipOf(container)).toHaveClass('bg-secondary', 'text-secondary-foreground')
+      expect(chipOf(container)).toHaveClass('bg-chip', 'text-chip-foreground')
       expect(chipOf(container).querySelector('svg')).toHaveAttribute('fill', 'none')
       unmount()
     }

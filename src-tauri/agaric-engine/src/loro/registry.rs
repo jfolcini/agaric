@@ -780,6 +780,52 @@ impl LoroEngineRegistry {
         })
     }
 
+    /// The latest of [`LoroEngine::latest_moved_at_under`] over the
+    /// registered engines. The caller must hold no engine guard.
+    pub fn latest_moved_at_under(&self, block_id: &str) -> Option<i64> {
+        let found = self.probe_engines(|engine| engine.latest_moved_at_under(block_id));
+        found.into_iter().map(|(_, at)| at).max()
+    }
+
+    /// What each registered engine answers to
+    /// [`LoroEngine::moves_a_purge_never_saw`]. The caller must hold no
+    /// engine guard.
+    pub fn moves_a_purge_never_saw(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Vec<(String, String)> {
+        self.probe_engines(|engine| Some(engine.moves_a_purge_never_saw(block_ids)))
+            .into_iter()
+            .flat_map(|(_, moved)| moved)
+            .collect()
+    }
+
+    /// The text this device wrote in each of `block_ids` that the purge of
+    /// the block never saw ([`LoroEngine::unseen_local_edits`]), as
+    /// `(block id, text)`. Of the docs that purged a block, the one a move
+    /// had brought it to last answers: text an earlier doc still holds was
+    /// carried when that doc purged the block. The caller must hold no engine
+    /// guard.
+    pub fn unseen_local_edits(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Vec<(String, String)> {
+        let mut purged: Vec<_> = self
+            .probe_engines(|engine| Some(engine.unseen_local_edits(block_ids)))
+            .into_iter()
+            .flat_map(|(_, purged)| purged)
+            .map(|(block_id, moved_at, text)| (moved_at, block_id, text))
+            .collect();
+        purged.sort_unstable();
+        let last: std::collections::BTreeMap<String, Option<String>> = purged
+            .into_iter()
+            .map(|(_, block_id, text)| (block_id, text))
+            .collect();
+        last.into_iter()
+            .filter_map(|(block_id, text)| Some((block_id, text?)))
+            .collect()
+    }
+
     /// The registered space and block whose engine holds an entry for
     /// `attachment_id`, for an attachment op whose row is gone. The
     /// caller must hold no engine guard.
@@ -1306,6 +1352,72 @@ mod tests {
             r.spaces_containing("BLOCK_NOWHERE").is_empty(),
             "no engine holds an unknown block"
         );
+    }
+
+    /// A purged a page while B, which had not heard, edited a block of it and
+    /// dragged another under it. B's registry names both from its engines.
+    #[test]
+    fn what_a_purge_never_saw_is_read_from_the_engines_7586() {
+        let space = SpaceId::from_trusted(SPACE_A);
+        let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+        a.with_engine(&space, "device-A", |engine| {
+            for (id, kind, text, parent) in [
+                ("P", "page", "Plan", None),
+                ("EDITED", "content", "as synced", Some("P")),
+                ("Q", "page", "Other", None),
+                ("MOVED", "content", "dragged", Some("Q")),
+            ] {
+                engine
+                    .apply_create_block(id, kind, text, parent, 0)
+                    .unwrap();
+            }
+        })
+        .unwrap();
+        let pull = |from: &LoroEngineRegistry, from_id: &str, to: &LoroEngineRegistry, to_id| {
+            let seen = to
+                .with_engine(&space, to_id, |e| e.version_vector())
+                .unwrap();
+            let update = from
+                .with_engine(&space, from_id, |e| e.export_update_since(&seen).unwrap())
+                .unwrap();
+            to.with_engine(&space, to_id, |e| {
+                e.import_with_changed_purged_tagscope(&update).unwrap();
+            })
+            .unwrap();
+        };
+        pull(&a, "device-A", &b, "device-B");
+        b.with_engine(&space, "device-B", |engine| {
+            engine
+                .apply_edit_via_diff_splice("EDITED", "written on B")
+                .unwrap();
+            engine.apply_move_block("MOVED", Some("P"), 1).unwrap();
+        })
+        .unwrap();
+        a.with_engine(&space, "device-A", |e| e.apply_purge_block("P").unwrap())
+            .unwrap();
+        pull(&a, "device-A", &b, "device-B");
+
+        let asked = ["EDITED", "MOVED"].into_iter().collect();
+        assert_eq!(
+            b.unseen_local_edits(&asked),
+            [("EDITED".to_owned(), "written on B".to_owned())]
+        );
+        assert_eq!(
+            b.moves_a_purge_never_saw(&asked),
+            [("MOVED".to_owned(), "P".to_owned())]
+        );
+
+        // A later doc held the block and purged it having seen every text:
+        // the earlier doc's text was carried then, and is not named again.
+        b.with_engine(&SpaceId::from_trusted(SPACE_B), "device-B", |engine| {
+            engine
+                .apply_create_block("EDITED", "content", "carried", None, 0)
+                .unwrap();
+            engine.stamp_moved_at("EDITED", 7).unwrap();
+            engine.apply_purge_block("EDITED").unwrap();
+        })
+        .unwrap();
+        assert_eq!(b.unseen_local_edits(&asked), []);
     }
 
     /// Each doc that holds a block, with the time of the move that put it

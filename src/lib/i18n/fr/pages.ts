@@ -12,6 +12,8 @@ export const pages: Record<string, string> = {
   'journal.dayMoveToTrash': 'Mettre à la corbeille',
   'journal.dayTasks': 'Tâches du {{date}}',
   'journal.fromOtherPages': 'D’autres pages',
+  'journal.tasksLifted_one': '{{count}} tâche',
+  'journal.tasksLifted_other': '{{count}} tâches',
   'journal.today': 'Aujourd’hui',
   'journal.dayTab': 'Jour',
   'journal.weekTab': 'Semaine',

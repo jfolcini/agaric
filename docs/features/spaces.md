@@ -30,6 +30,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; the page's history brings them back ([Properties](properties.md)).
   A move that would remove more values than one revert can restore is refused; move fewer pages at a time.
   A page whose title or alias the destination already uses does not move.
+  A page nested under another page moves alone and becomes a top-level page of the destination; undoing the move puts it back under its parent.
   You stay in the current space; an old tab or recent entry for the moved page says *This page was moved to another space* and is removed.
 
 ## What the user sees
