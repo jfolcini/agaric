@@ -433,6 +433,29 @@ describe('QuickCaptureDialog — text left when it closes', () => {
     expect(field()).toHaveValue('')
   })
 
+  it("asks Android for the keyboard once the field has the page's focus", async () => {
+    const focused: (Element | null)[] = []
+    window.AgaricShareBridge = {
+      takePendingText: () => null,
+      takePendingAction: () => null,
+      setShortcutLabels: () => {},
+      showKeyboard: () => {
+        focused.push(document.activeElement)
+      },
+    }
+    try {
+      render(<Host />)
+      await waitFor(() => expect(focused).toEqual([field()]))
+
+      // Asked for again while it is open, by a shortcut or a share.
+      field().blur()
+      fireEvent.click(screen.getByText('open the link'))
+      await waitFor(() => expect(focused).toEqual([field(), field()]))
+    } finally {
+      delete window.AgaricShareBridge
+    }
+  })
+
   it('a dialog gone before it takes the focus raises nothing', () => {
     const microtasks: VoidFunction[] = []
     const spy = vi

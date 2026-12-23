@@ -30,6 +30,7 @@ Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in t
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a phone, or a tablet with no keyboard, the header's search button opens one sheet with *This page* and *All pages* segments ([Mobile](../SEARCH.md#mobile)).
+  On Android, *Search* behind [Agaric's icon](agent-access.md#what-you-can-do) opens it on *All pages*.
 
 ## Pages
 
@@ -219,7 +220,7 @@ Settings are rows, with the label and description on the left and the control on
   - **Sync & devices** — once a device is paired, a status card (state, last sync, paired devices) that shows status only; then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import, export, the Markdown mirror (desktop), the daily snapshot (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.
 - **Help**
-  - **About** — *Report a bug*, debug mode, show the welcome tour again, update check.
+  - **About** — *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)), then the background-work metrics: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
@@ -311,7 +312,8 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 
 ## First run
 
-On first launch a welcome dialog shows three tips, and offers to import notes, pair a device, or create two sample pages (*Getting Started*, *Quick Tips*); Settings › About › *Show the welcome tour again* opens it again.
+On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
+The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On the first launch on a phone, or a tablet with no keyboard, a card also explains the block gestures (swipe, hold) and the capture button, once.
 
