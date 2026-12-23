@@ -30,6 +30,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { ResultCard } from '@/components/common/ResultCard'
+import { FiltersSheet } from '@/components/filters/FiltersSheet'
 import { SearchHelpDialog } from '@/components/help/SearchHelpDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { FilterChipRow } from '@/components/search/FilterChipRow'
@@ -37,7 +38,11 @@ import { FilterHelperPopover } from '@/components/search/FilterHelperPopover'
 import { SearchHistoryDropdown } from '@/components/search/SearchHistoryDropdown'
 import { SearchReplaceBar, SearchReplaceToggle } from '@/components/search/SearchReplaceBar'
 import { SearchResultGroups } from '@/components/search/SearchResultGroups'
-import { SearchToggleRow, type SearchToggleState } from '@/components/search/SearchToggleRow'
+import {
+  SEARCH_TOGGLES,
+  SearchToggleRow,
+  type SearchToggleState,
+} from '@/components/search/SearchToggleRow'
 import {
   SearchAutocomplete,
   type SearchAutocompleteHandle,
@@ -53,7 +58,10 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { listCardVariants, listHeaderVariants, listRowVariants } from '@/components/ui/list-item'
 import { Separator } from '@/components/ui/separator'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useRetainedText } from '@/hooks/useRetainedText'
 import { displayPageTitle } from '@/lib/date-utils'
@@ -221,6 +229,9 @@ export function SearchPanel(): React.ReactElement {
   // leaks cross-space results.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const spaceIsReady = useSpaceStore((s) => s.isReady)
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
+  const onPhone = isTouch && phoneLayout
 
   const [query, setQuery] = useRetainedText('search')
   // A retained query searches again on mount, so Back from a result shows them.
@@ -609,6 +620,25 @@ export function SearchPanel(): React.ReactElement {
     )
   }
 
+  const chipProps = {
+    filters: ast.filters,
+    onRemove: handleRemoveFilter,
+    onClearAll: handleClearAllFilters,
+  }
+  const filterRow = (
+    <FilterChipRow
+      {...chipProps}
+      addFilter={
+        <FilterHelperPopover
+          onAddTag={handleAddTag}
+          onAddPathInclude={handleAddPathInclude}
+          onAddPathExclude={handleAddPathExclude}
+          onAddFilter={handleAddFilter}
+        />
+      }
+    />
+  )
+
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- not a control: the panel catches the replace shortcut from whatever inside it has focus
     <div
@@ -637,10 +667,30 @@ export function SearchPanel(): React.ReactElement {
         comboboxAttrs={inputComboboxAttrs}
         onHelpClick={() => setHelpOpen(true)}
         regexMode={toggles.isRegex}
+        onPhone={onPhone}
         toggleRow={
           <>
-            <SearchToggleRow toggles={toggles} onChange={setToggles} />
-            <Separator orientation="vertical" className="data-[orientation=vertical]:h-6" />
+            {onPhone ? (
+              <FiltersSheet
+                count={ast.filters.length + SEARCH_TOGGLES.filter(({ key }) => toggles[key]).length}
+              >
+                {SEARCH_TOGGLES.map(({ key, labelKey }) => (
+                  <ToggleRow
+                    key={key}
+                    id={`search-${key}`}
+                    label={t(labelKey)}
+                    checked={toggles[key]}
+                    onCheckedChange={(on) => setToggles({ ...toggles, [key]: on })}
+                  />
+                ))}
+                {filterRow}
+              </FiltersSheet>
+            ) : (
+              <>
+                <SearchToggleRow toggles={toggles} onChange={setToggles} />
+                <Separator orientation="vertical" className="data-[orientation=vertical]:h-6" />
+              </>
+            )}
             <SearchReplaceToggle open={replaceMode.open} onToggle={toggleReplace} />
           </>
         }
@@ -683,19 +733,7 @@ export function SearchPanel(): React.ReactElement {
       <SearchReplaceBar mode={replaceMode} replace={replace} />
 
       {/* chip row projected from the parsed AST. */}
-      <FilterChipRow
-        filters={ast.filters}
-        onRemove={handleRemoveFilter}
-        onClearAll={handleClearAllFilters}
-        addFilter={
-          <FilterHelperPopover
-            onAddTag={handleAddTag}
-            onAddPathInclude={handleAddPathInclude}
-            onAddPathExclude={handleAddPathExclude}
-            onAddFilter={handleAddFilter}
-          />
-        }
-      />
+      {onPhone ? <FilterChipRow {...chipProps} line /> : filterRow}
 
       {query === '' && recentPages.length > 0 && (
         // One list card with its own header row, its rows the results' shape.

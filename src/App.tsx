@@ -895,10 +895,11 @@ function App() {
                   header spans the pane as it does on desktop. A header holding
                   the view's search field (`data-sticky-search`) keeps it at the
                   top; sticky offsets count from inside that padding, hence the
-                  negative `top`. */}
+                  negative `top`. That one row is 44 px high with 36 px controls,
+                  so it needs little padding of its own. */}
               <ViewHeaderOutletSlot
                 insideScroller
-                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10"
+                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5"
               />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div

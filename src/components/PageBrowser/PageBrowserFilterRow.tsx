@@ -59,6 +59,8 @@ export interface PageBrowserFilterRowProps {
    * off the Pages surface.
    */
   showAdvancedFacets?: boolean | undefined
+  /** `FilterBar`'s `line`. */
+  line?: boolean | undefined
 }
 
 /**
@@ -364,6 +366,7 @@ export function PageBrowserFilterRow({
   filterLabel,
   hidePagesFacets,
   showAdvancedFacets,
+  line,
 }: PageBrowserFilterRowProps): React.ReactElement {
   const { t } = useTranslation()
   const hasChips = filters.length > 0
@@ -373,6 +376,7 @@ export function PageBrowserFilterRow({
       className="page-browser-filter-row"
       data-testid="page-browser-filter-row"
       hasChips={hasChips}
+      line={line}
       chips={
         <ul
           aria-label={t('pageBrowser.filter.appliedFiltersLabel')}

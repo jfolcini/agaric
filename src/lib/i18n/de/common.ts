@@ -753,4 +753,7 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Ziehen von {{block}} abgebrochen.',
   'dnd.screenReaderInstructions':
     'Um einen Block aufzunehmen, drücke die Leertaste oder Enter. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder Enter, um den Block an seiner neuen Position abzulegen, oder drücke Escape zum Abbrechen.',
+  'filters.title': 'Filter',
+  'filters.titleWithCount_one': 'Filter, {{count}} aktiv',
+  'filters.titleWithCount_other': 'Filter, {{count}} aktiv',
 }

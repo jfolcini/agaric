@@ -55,6 +55,17 @@ describe('FilterBar', () => {
     expect(addFilter).toHaveFocus()
   })
 
+  it('as a line has the chips alone, and is absent without one', () => {
+    const bar = (hasChips: boolean) => (
+      <FilterBar line hasChips={hasChips} chips={<span>chip</span>} addFilter={<b>add</b>} />
+    )
+    const { container, rerender } = render(bar(true))
+    expect(screen.getByText('chip')).toBeInTheDocument()
+    expect(screen.queryByText('add')).toBeNull()
+    rerender(bar(false))
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('has no a11y violations', async () => {
     const { container } = renderBar(true)
     expect(await axe(container)).toHaveNoViolations()

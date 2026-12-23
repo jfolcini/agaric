@@ -5,7 +5,7 @@
  * the count, the sort dropdown, saved views and the New page button that
  * opens the New page dialog; below it, the named buttons that open Templates and Advanced query.
  * Tags, Graph and Trash are in the app sidebar.
- * A phone gets one row: search, sort as an icon, a ⋮ menu holding
+ * A phone gets one row: search, Filters, sort as an icon, a ⋮ menu holding
  * saved views and the view buttons, and New page as an outlined icon.
  * The search input is the view's primary focus only with a fine pointer, so
  * entering the view on a phone does not raise the keyboard over the list.
@@ -59,6 +59,8 @@ export interface PageBrowserHeaderProps {
   showSortAndViews: boolean
   filterText: string
   onFilterTextChange: (value: string) => void
+  /** A touch phone's Filters button; elsewhere the filters have a row of their own. */
+  filters?: React.ReactNode
   sortOption: SortOption
   onSortChange: (value: SortOption) => void
   /**
@@ -99,6 +101,7 @@ export function PageBrowserHeader({
   showSortAndViews,
   filterText,
   onFilterTextChange,
+  filters,
   sortOption,
   onSortChange,
   totalCount,
@@ -215,6 +218,7 @@ export function PageBrowserHeader({
           placeholder={t('pageBrowser.searchPlaceholder')}
           aria-label={t('pageBrowser.searchPlaceholder')}
         />
+        {filters}
         {showSortAndViews && (
           <>
             {countLabel != null && !isMobile && (
