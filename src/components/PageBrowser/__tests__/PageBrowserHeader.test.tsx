@@ -32,7 +32,7 @@ import {
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { PrimaryFocusProvider, usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { t } from '@/lib/i18n'
-import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { useNavigationStore } from '@/stores/navigation'
 
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: vi.fn(() => false) }))
@@ -238,8 +238,8 @@ describe('PageBrowserHeader', () => {
 
     it('New page opens the New page dialog with no title', async () => {
       const user = userEvent.setup()
-      const opened: string[] = []
-      const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+      const opened: NewPageRequest[] = []
+      const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail)
       window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
       try {
         render(<PageBrowserHeader {...makeProps()} />)
@@ -247,7 +247,7 @@ describe('PageBrowserHeader', () => {
       } finally {
         window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
       }
-      expect(opened).toEqual([''])
+      expect(opened).toEqual([{ title: '', newTab: false }])
     })
 
     /** Focuses the view's registered primary element once, as App does on a view change. */

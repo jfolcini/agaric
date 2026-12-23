@@ -112,7 +112,7 @@
       "error": null,
       "name": "positional_undo_reaches_an_attachment_op",
       "returns": [
-        "undo_page_group#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
+        "undo_page_group#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false#block_id=null"
       ]
     },
     {
@@ -120,7 +120,7 @@
       "error": null,
       "name": "redo_the_rename",
       "returns": [
-        "redo_page_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=true"
+        "redo_page_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=true#block_id=null"
       ]
     },
     {
@@ -134,7 +134,7 @@
       "error": null,
       "name": "undo_the_rename_by_ref",
       "returns": [
-        "undo_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
+        "undo_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false#block_id=null"
       ]
     },
     {
@@ -210,8 +210,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",

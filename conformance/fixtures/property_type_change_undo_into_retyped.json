@@ -102,13 +102,17 @@
       "code": null,
       "error": null,
       "name": "undo_an_older_set_that_fits",
-      "returns": ["undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_an_older_set_that_does_not_fit_restores_it_as_text",
-      "returns": ["undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B3"
+      ]
     }
   ],
   "name": "property_type_change_undo_into_retyped",

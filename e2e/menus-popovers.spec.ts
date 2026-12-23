@@ -26,6 +26,7 @@ import {
   chooseSelectOption,
   expect,
   openPage,
+  openPageInNewTab,
   openSearchView,
   test,
   waitForBoot,
@@ -36,14 +37,14 @@ import {
 // ===========================================================================
 //
 // The TabBar renders on a desktop viewport with two or more tabs; Ctrl+T
-// duplicates the active page into a second tab. The caret left of the tabs
+// opens a page in a second tab. The caret left of the tabs
 // opens the switcher (its filter flow is in tab-switcher.spec.ts).
 
 test.describe('TabBar tab switcher (#1171 surface 1) @pages', () => {
   test('open → switch tab → Escape closes and restores focus to the caret', async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Getting Started')
 
     const tablist = page.getByRole('tablist', { name: 'Editor tabs' })
     await expect(tablist.getByRole('tab', { selected: true })).toHaveCount(1)

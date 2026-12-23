@@ -21,7 +21,8 @@ export function ContainsFilterForm({ ref }: ContainsFilterFormProps): React.Reac
 
   return (
     <SearchInput
-      className="h-7 w-40 text-xs coarse:w-full"
+      size="sm"
+      className="w-40 coarse:w-full"
       placeholder={t('backlink.searchTextPlaceholder')}
       value={containsQuery}
       onChange={(e) => setContainsQuery(e.target.value)}

@@ -115,7 +115,6 @@ describe('AddPropertyPopover', () => {
     render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
 
     const search = screen.getByRole('textbox', { name: 'Search definitions' })
-    expect(search).toHaveClass('h-8')
     expect(search.parentElement).not.toHaveClass('mt-4')
   })
 

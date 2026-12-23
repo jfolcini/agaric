@@ -57,10 +57,6 @@ export const pages: Record<string, string> = {
   'pageHeader.pageTitle': 'Título da página',
   'pageHeader.undoAction': 'Desfazer a última ação na página',
   'pageHeader.redoAction': 'Refazer a última ação na página',
-  'pageHeader.undone': 'Desfeito',
-  'pageHeader.undoFailed': 'Não foi possível desfazer',
-  'pageHeader.redone': 'Refeito',
-  'pageHeader.redoFailed': 'Não foi possível refazer',
   'pageHeader.pageRenamed': 'Página renomeada',
   'pageHeader.renameFailed': 'Não foi possível renomear a página',
   'pageHeader.renameDuplicateTitle': 'Já existe uma página com este título neste espaço',
@@ -359,7 +355,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Crie sua primeira página',
   'pageBrowser.untitled': 'Sem título',
   'pageBrowser.loadMore': 'Carregar mais',
-  'pageBrowser.loading': 'Carregando...',
   'pageBrowser.deletePage': 'Excluir página?',
   'pageBrowser.deleteDescription':
     'Isso excluirá permanentemente a página “{{name}}” e todos os seus blocos filhos. Esta ação não pode ser desfeita.',

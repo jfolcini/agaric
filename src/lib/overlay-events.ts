@@ -52,16 +52,21 @@ export const TOGGLE_SIDEBAR_EVENT = 'agaric:toggleSidebar'
 
 /**
  * Global "open the New page dialog" DOM event; `detail` is the title to
- * pre-fill. Every new-page entry point (sidebar button, `createNewPage`
+ * pre-fill, and whether the page opens in a new tab. Every new-page entry point (sidebar button, `createNewPage`
  * chord, palette command and no-match row, the Pages view) dispatches it, and the
  * always-mounted dialog-state owner (`useAppDialogs`) opens the one dialog.
  * Same one-shot-signal rationale as `SHOW_SHORTCUTS_EVENT`.
  */
 export const OPEN_NEW_PAGE_DIALOG_EVENT = 'agaric:openNewPageDialog'
 
-export function openNewPageDialog(initialTitle = ''): void {
+export interface NewPageRequest {
+  title: string
+  newTab: boolean
+}
+
+export function openNewPageDialog(title = '', { newTab = false } = {}): void {
   window.dispatchEvent(
-    new CustomEvent<string>(OPEN_NEW_PAGE_DIALOG_EVENT, { detail: initialTitle }),
+    new CustomEvent<NewPageRequest>(OPEN_NEW_PAGE_DIALOG_EVENT, { detail: { title, newTab } }),
   )
 }
 

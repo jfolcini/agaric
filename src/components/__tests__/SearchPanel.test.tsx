@@ -2209,8 +2209,7 @@ describe('SearchPanel', () => {
       await waitFor(() => {
         expect(loadMoreBtn).toHaveAttribute('aria-busy', 'true')
       })
-      // The shared primitive renders its identifying spinner testid.
-      expect(loadMoreBtn.querySelector('[data-testid="loader-spinner"]')).not.toBeNull()
+      expect(loadMoreBtn.querySelector('[data-slot="spinner"]')).not.toBeNull()
     })
 
     // Sub-fix 2: aria-live on a separate status div above the listbox,

@@ -958,6 +958,19 @@ export async function openPage(page: Page, title: string) {
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
 }
 
+/** `Ctrl+T`: pick `title` in the page search it opens, which brings the page up in a new tab. */
+export async function openPageInNewTab(page: Page, title: string) {
+  await page.keyboard.press('Control+t')
+  await page.getByTestId('command-palette-input').fill(title)
+  await page
+    .getByTestId('command-palette')
+    .locator('[cmdk-item][data-value^="page:"]')
+    .filter({ hasText: title })
+    .first()
+    .click()
+  await expect(pageTitle(page)).toHaveText(title)
+}
+
 /**
  * Whether a tap 21 px left, right, above and below `el`'s centre reaches it: a
  * 44 px box less a pixel, which a neighbour's text may overhang. Probed with

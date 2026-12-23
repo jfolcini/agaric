@@ -87,7 +87,7 @@
       "error": null,
       "name": "undo_the_option_rename",
       "returns": [
-        "undo_ops#reversed_op_type=rename_property_option#new_op_type=rename_property_option#is_redo=false"
+        "undo_ops#reversed_op_type=rename_property_option#new_op_type=rename_property_option#is_redo=false#block_id=01TESTSPACE000000000000001"
       ]
     }
   ],

@@ -120,14 +120,9 @@ export const pages: Record<string, string> = {
   'pageHeader.pageTitle': 'Page title',
 
   // Translators: PageHeader kebab menu (the "Page actions" menu): items that undo or redo the
-  // latest change to this page; the four short strings are the toasts (brief pop-up messages) after
-  // it.
+  // latest change to this page.
   'pageHeader.undoAction': 'Undo last page action',
   'pageHeader.redoAction': 'Redo last page action',
-  'pageHeader.undone': 'Undone',
-  'pageHeader.undoFailed': 'Undo failed',
-  'pageHeader.redone': 'Redone',
-  'pageHeader.redoFailed': 'Redo failed',
 
   // Translators: Toasts after the page title is edited in the PageHeader. "this space" = the
   // current space, a separate collection of pages.
@@ -651,12 +646,10 @@ export const pages: Record<string, string> = {
   'pageEditor.empty.goToJournal': 'Go to Journal',
 
   // Translators: Pages view: button in the empty state; "Untitled" is the fallback title of a page
-  // with no title; "Load more" is the button at the bottom of the list and "Loading..." its busy
-  // text.
+  // with no title; "Load more" is the button at the bottom of the list.
   'pageBrowser.createFirst': 'Create your first page',
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
-  'pageBrowser.loading': 'Loading...',
 
   // Translators: Pages view: confirmation dialog when deleting a page from the list (title, body,
   // confirm and cancel buttons), the related success toast, and the aria-label of a row's trash

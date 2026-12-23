@@ -3,7 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
-On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
+On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
 History opens from the *Edit history* button in the Trash, or for one page from its menu.
@@ -93,7 +93,7 @@ A dedicated builder for queries too complex for the search box.
   A column shows its count and the summaries, loads more on its own, and keeps the query's sort; Tab moves between columns, the arrow keys within one, and Enter opens the card's page.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
-  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too.
+  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
   A card cannot be moved into *Other values*.
   A saved view remembers the layout.
 - **Saved views** keep a query to load, rename or delete later.
@@ -258,7 +258,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   See [editor.md](editor.md).
 - **Outline**: a slide-out sheet, opened from the page menu, showing the page's heading hierarchy, each heading with its links, tags and block refs by title and its formatting rendered.
 - **References** below the page's own content, after a rule: *Incoming links*, *Incoming mentions* and *Outgoing links*, then a muted *words · blocks · created* line; see [tags-and-links.md](tags-and-links.md#references).
-- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template, Canvas); Edit (Undo last page action, Redo last page action, Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
+- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
   Then *Export*, a submenu that opens in place on a desktop and drills in on a phone's menu sheet: Copy app link (the page's `agaric://page/<id>` link; see [agent-access.md](agent-access.md#agaric-deep-links)), Copy as Markdown, Save as Markdown file (see [import-export.md](import-export.md#per-page-export)) and Print… (not on Android; see [appearance.md](appearance.md)).
   Delete page sits alone at the bottom.
 - **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out; each zoom is a Back / Forward step ([Back and Forward](#back-and-forward)).

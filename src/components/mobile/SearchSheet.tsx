@@ -207,7 +207,6 @@ export function SearchSheet(): React.ReactElement | null {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="mt-3"
                       onClick={() => setMode('all-pages')}
                       data-testid="search-sheet-in-page-empty-switch"
                     >

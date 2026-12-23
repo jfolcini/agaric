@@ -57,10 +57,6 @@ export const pages: Record<string, string> = {
   'pageHeader.pageTitle': 'Titre de la page',
   'pageHeader.undoAction': 'Annuler la dernière action sur la page',
   'pageHeader.redoAction': 'Rétablir la dernière action sur la page',
-  'pageHeader.undone': 'Annulé',
-  'pageHeader.undoFailed': 'Échec de l’annulation',
-  'pageHeader.redone': 'Rétabli',
-  'pageHeader.redoFailed': 'Échec du rétablissement',
   'pageHeader.pageRenamed': 'Page renommée',
   'pageHeader.renameFailed': 'Impossible de renommer la page',
   'pageHeader.renameDuplicateTitle': 'Une page portant ce titre existe déjà dans cet espace',
@@ -365,7 +361,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Créer votre première page',
   'pageBrowser.untitled': 'Sans titre',
   'pageBrowser.loadMore': 'Charger plus',
-  'pageBrowser.loading': 'Chargement...',
   'pageBrowser.deletePage': 'Supprimer la page\u00A0?',
   'pageBrowser.deleteDescription':
     'La page “{{name}}” et tous ses blocs enfants seront supprimés définitivement. Cette action est irréversible.',

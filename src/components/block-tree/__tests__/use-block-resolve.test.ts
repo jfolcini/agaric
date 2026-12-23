@@ -88,6 +88,15 @@ beforeEach(() => {
 // ── Resolve callbacks ──────────────────────────────────────────────────
 
 describe('resolveBlockTitle', () => {
+  it('names the references in a cached title', () => {
+    const page = '01KP36KDG2ABCDEFGHJKMNPQRS'
+    useResolveStore.getState().set(page, 'My Page', false)
+    useResolveStore.getState().set('BLOCK_A', `See \uE000${page}\uE001`, false)
+
+    const { result } = renderHook(() => useBlockResolve())
+    expect(result.current.resolveBlockTitle('BLOCK_A')).toBe('See My Page')
+  })
+
   it('returns cached title when the block is in the store', () => {
     useResolveStore.getState().set('BLOCK_A', 'My Page', false)
 
@@ -2958,6 +2967,19 @@ describe('searchBlockRefs — resolve-store space guard (#853)', () => {
   function blocksResponse(items: Array<ReturnType<typeof blockHit>>) {
     return { items, next_cursor: null, has_more: false, total_count: null }
   }
+
+  it('labels a row with the text its block shows', async () => {
+    const page = '01KP36KDG2ABCDEFGHJKMNPQRS'
+    useResolveStore.getState().set(page, 'My Page', false)
+    mockedSearchBlocks.mockResolvedValueOnce(
+      blocksResponse([blockHit('BR1', `A **bold** [[${page}]]\nmore`)]),
+    )
+
+    const { result } = renderHook(() => useBlockResolve())
+    await expect(result.current.searchBlockRefs('bold')).resolves.toMatchObject([
+      { id: 'BR1', label: 'A bold My Page' },
+    ])
+  })
 
   it('does not seed the resolve store for the NEW space with an old-space response', async () => {
     useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })

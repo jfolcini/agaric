@@ -105,7 +105,7 @@
       "error": null,
       "name": "depth_zero_counts_within_the_named_page",
       "returns": [
-        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B5"
       ]
     }
   ],
@@ -162,8 +162,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",

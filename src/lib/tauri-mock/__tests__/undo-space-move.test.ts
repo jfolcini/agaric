@@ -84,7 +84,7 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
     expect(membership()).toBe(SPACE_B)
 
-    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })
     expect(group).toHaveLength(1)
 
     expect(membership()).toBe(SPACE_A)
@@ -100,7 +100,7 @@ describe('undoing a cross-space move (#5057)', () => {
     birth['is_replicated'] = true
 
     expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
-    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })
     expect(group).toHaveLength(1)
 
     expect(membership()).toBe(SPACE_A)
@@ -118,7 +118,7 @@ describe('undoing a cross-space move (#5057)', () => {
     // birth, which the undo walk stops at: reverting it would leave the page
     // in no space, which is what the Ctrl+Z path no longer does. The group is
     // empty, as on the backend.
-    expect(dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })).toEqual([])
+    expect(dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })).toEqual([])
     expect(membership()).toBe(SPACE_B)
 
     // A ref-addressed undo still reaches it. `from_value: null` means "no

@@ -110,7 +110,7 @@
       "error": null,
       "name": "undo_the_add",
       "returns": [
-        "undo_op#reversed_op_type=add_attachment#new_op_type=delete_attachment#is_redo=false"
+        "undo_op#reversed_op_type=add_attachment#new_op_type=delete_attachment#is_redo=false#block_id=null"
       ]
     },
     {
@@ -118,7 +118,7 @@
       "error": null,
       "name": "redo_the_add",
       "returns": [
-        "redo_page_op#reversed_op_type=delete_attachment#new_op_type=add_attachment#is_redo=true"
+        "redo_page_op#reversed_op_type=delete_attachment#new_op_type=add_attachment#is_redo=true#block_id=B2"
       ]
     },
     {
@@ -126,7 +126,7 @@
       "error": null,
       "name": "undo_the_redo",
       "returns": [
-        "undo_op#reversed_op_type=add_attachment#new_op_type=delete_attachment#is_redo=false"
+        "undo_op#reversed_op_type=add_attachment#new_op_type=delete_attachment#is_redo=false#block_id=null"
       ]
     }
   ],

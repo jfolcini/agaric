@@ -26,7 +26,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
 import type React from 'react'
@@ -48,7 +48,11 @@ import { i18n, t } from '@/lib/i18n'
 import { loadLocale, setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
+import {
+  type NewPageRequest,
+  OPEN_NEW_PAGE_DIALOG_EVENT,
+  TOGGLE_SIDEBAR_EVENT,
+} from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { typedDay } from '@/lib/typed-day'
 import { useJournalStore } from '@/stores/journal'
@@ -248,6 +252,7 @@ beforeEach(() => {
       list_all_tags_in_space: () => tagsOfSpace,
       // A page row that stays chosen for a moment is read ahead.
       load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+      record_page_open: () => null,
     }),
   )
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
@@ -722,7 +727,7 @@ describe('CommandPalette — partitioned query', () => {
     const header = await screen.findByTestId('palette-page-header-DAY')
     expect(header).toHaveTextContent(/^11\/11\/2026$/)
     await userEvent.click(header)
-    expect(navigateToPage).toHaveBeenCalledWith('DAY', '2026-11-11')
+    expect(navigateToPage).toHaveBeenCalledWith('DAY', '2026-11-11', undefined)
   })
 
   // With no snippet, a row shows the text its block renders, not the Markdown.
@@ -988,7 +993,7 @@ describe('CommandPalette — click semantics', () => {
       expect(screen.getByTestId('palette-page-header-PAGE_A')).toBeInTheDocument()
     })
     await userEvent.keyboard('{Enter}')
-    expect(navigateToPage).toHaveBeenCalledWith('PAGE_A', 'Alpha')
+    expect(navigateToPage).toHaveBeenCalledWith('PAGE_A', 'Alpha', undefined)
   })
 
   it.each([{ metaKey: true }, { ctrlKey: true }])(
@@ -1014,6 +1019,89 @@ describe('CommandPalette — click semantics', () => {
       expect(useCommandPaletteStore.getState().open).toBe(false)
     },
   )
+
+  describe('opened for a new tab (Ctrl+T)', () => {
+    /** The palette with one page and one block on screen, over one open tab. */
+    async function openForNewTab(newTab = true) {
+      seedOneTab()
+      mockedSearchBlocksPartitioned.mockResolvedValue(
+        partitionedResp(
+          [makePageRow('PAGE_A', 'Alpha')],
+          [makeBlockRow('BLOCK_42', 'alpha note', 'PAGE_A')],
+        ),
+      )
+      render(<CommandPalette />)
+      openPalette()
+      act(() => useCommandPaletteStore.setState({ newTab }))
+      fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'alpha' } })
+      await screen.findByTestId('palette-block-BLOCK_42')
+    }
+    const openTabs = () => useTabsStore.getState().tabs.map((tab) => tab.pageStack.at(-1)?.pageId)
+
+    it('opens the page in front, in a new tab', async () => {
+      await openForNewTab()
+      fireEvent.click(screen.getByTestId('palette-page-header-PAGE_A'))
+
+      expect(openTabs()).toEqual(['CUR', 'PAGE_A'])
+      expect(useTabsStore.getState().activeTabIndex).toBe(1)
+      expect(useCommandPaletteStore.getState()).toMatchObject({ open: false, newTab: false })
+    })
+
+    it('opens a block result in front, on the block', async () => {
+      await openForNewTab()
+      fireEvent.click(screen.getByTestId('palette-block-BLOCK_42'))
+
+      expect(openTabs()).toEqual(['CUR', 'PAGE_A'])
+      expect(useTabsStore.getState().activeTabIndex).toBe(1)
+      expect(useNavigationStore.getState().selectedBlockId).toBe('BLOCK_42')
+    })
+
+    it('leaves Ctrl+click opening behind', async () => {
+      await openForNewTab()
+      fireEvent.click(screen.getByTestId('palette-page-header-PAGE_A'), { ctrlKey: true })
+
+      expect(openTabs()).toEqual(['CUR', 'PAGE_A'])
+      expect(useTabsStore.getState().activeTabIndex).toBe(0)
+    })
+
+    it.each([
+      { newTab: true, footer: t('palette.footerHintOpenNewTab'), hints: 0 },
+      { newTab: false, footer: t('palette.footerHintNewTab'), hints: 2 },
+    ])('names its keys with newTab $newTab', async ({ newTab, footer, hints }) => {
+      await openForNewTab(newTab)
+      expect(screen.getByTestId('palette-footer-hint')).toHaveTextContent(footer)
+
+      screen.getByTestId('palette-page-header-PAGE_A').setAttribute('aria-selected', 'true')
+      fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
+      const menu = await screen.findByTestId('palette-action-menu')
+      expect(within(menu).queryAllByText(/↵|Enter/)).toHaveLength(hints)
+    })
+
+    it('passes the new tab on to the New page dialog', async () => {
+      const asked: NewPageRequest[] = []
+      const listener = (e: Event) => asked.push((e as CustomEvent<NewPageRequest>).detail)
+      window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+      try {
+        render(<CommandPalette />)
+        openPalette()
+        act(() => useCommandPaletteStore.setState({ newTab: true }))
+        fireEvent.change(screen.getByTestId('command-palette-input'), {
+          target: { value: 'Harbour' },
+        })
+        fireEvent.click(await screen.findByTestId('palette-create-page'))
+
+        openPalette()
+        act(() => useCommandPaletteStore.setState({ newTab: true, mode: 'commands' }))
+        fireEvent.click(await screen.findByTestId('palette-cmd-create-new-page'))
+      } finally {
+        window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+      }
+      expect(asked).toEqual([
+        { title: 'Harbour', newTab: true },
+        { title: '', newTab: true },
+      ])
+    })
+  })
 
   it('a Ctrl+click on a recent page opens it in a background tab', async () => {
     seedRecentPagesStore([{ pageId: 'PAGE_R', title: 'Recent', visitedAt: '2026-05-19T00:00:00Z' }])
@@ -1069,7 +1157,7 @@ describe('CommandPalette — click semantics', () => {
     // modifier keys). Firing keyDown on the input bubbles up through
     // the wrapper handler before cmdk's internal Enter handler fires.
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
-    expect(navigateToPage).toHaveBeenCalledWith('PAGE_A', 'Alpha')
+    expect(navigateToPage).toHaveBeenCalledWith('PAGE_A', 'Alpha', undefined)
     expect(useTabsStore.getState().tabs).toHaveLength(1)
   })
 })
@@ -1254,7 +1342,7 @@ describe('CommandPalette — [[page]] autocomplete', () => {
       useTabsStore.setState({ navigateToPage })
       await openRowMenu()
       fireEvent.click(screen.getByTestId('palette-action-open'))
-      expect(navigateToPage.mock.calls).toEqual([['PAGE_A', 'Alpha']])
+      expect(navigateToPage.mock.calls).toEqual([['PAGE_A', 'Alpha', undefined]])
       expect(useRecentPagesStore.getState().recentPages.map((page) => page.pageId)).toEqual([
         'PAGE_A',
       ])
@@ -1598,7 +1686,7 @@ describe('CommandPalette — commands mode', () => {
   // The command opens the New page dialog; the page is made there.
   it('selecting "create-new-page" closes the palette and opens the New page dialog', async () => {
     const opened: string[] = []
-    const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     try {
       render(<CommandPalette />)
@@ -2267,7 +2355,7 @@ describe('CommandPalette —  regressions', () => {
       expect(screen.getByTestId('palette-page-header-PAGE_X')).toBeInTheDocument()
     })
     await userEvent.keyboard('{Enter}')
-    expect(navigateToPage).toHaveBeenCalledWith('PAGE_X', 'Xenial')
+    expect(navigateToPage).toHaveBeenCalledWith('PAGE_X', 'Xenial', undefined)
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
@@ -2653,7 +2741,7 @@ describe('CommandPalette — Create page when nothing matches', () => {
 
   it('closes the palette and opens the New page dialog holding the query', async () => {
     const opened: string[] = []
-    const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     try {
       await typeQuery('  Roadmap 2027 ')

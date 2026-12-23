@@ -96,8 +96,11 @@ export function ModeChipRow({
  * `<kbd>`-rendered chord chips match Raycast / Linear.
  */
 export function PaletteFooterHint({
+  newTab,
   t,
 }: {
+  /** Enter opens in a new tab here, so no chord for one is named. */
+  newTab: boolean
   t: ReturnType<typeof useTranslation>['t']
 }): React.ReactElement {
   return (
@@ -109,13 +112,15 @@ export function PaletteFooterHint({
           the glyph chips are decorative → aria-hidden. */}
       <span className="inline-flex items-center gap-1">
         <Kbd keys="Enter" aria-hidden="true" />
-        {t('palette.footerHintOpen')}
+        {newTab ? t('palette.footerHintOpenNewTab') : t('palette.footerHintOpen')}
       </span>
-      <span className="inline-flex items-center gap-1">
-        {/* The new-tab handler takes Ctrl or ⌘; `Kbd` shows the one this platform uses. */}
-        <Kbd keys="Ctrl + Enter" aria-hidden="true" />
-        {t('palette.footerHintNewTab')}
-      </span>
+      {!newTab && (
+        <span className="inline-flex items-center gap-1">
+          {/* The new-tab handler takes Ctrl or ⌘; `Kbd` shows the one this platform uses. */}
+          <Kbd keys="Ctrl + Enter" aria-hidden="true" />
+          {t('palette.footerHintNewTab')}
+        </span>
+      )}
       <span className="inline-flex items-center gap-1">
         <Kbd keys="Esc" aria-hidden="true" />
         {t('palette.footerHintClose')}

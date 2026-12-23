@@ -29,6 +29,7 @@ import { SpaceAccentBadge } from '@/components/common/SpaceAccentBadge'
 import { BookmarksSection } from '@/components/layout/BookmarksSection'
 import { SpaceSwitcher } from '@/components/layout/SpaceSwitcher'
 import { IconButton } from '@/components/ui/icon-button'
+import { Kbd } from '@/components/ui/kbd'
 import {
   Sidebar,
   SidebarContent,
@@ -46,6 +47,7 @@ import {
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useTrashCount } from '@/hooks/useTrashCount'
 import { formatRelativeTime } from '@/lib/format-relative-time'
+import { getShortcutKeys } from '@/lib/keyboard-config'
 import {
   type NavItem,
   SETTINGS_NAV_ITEM,
@@ -118,6 +120,18 @@ function syncStateWords(
 
 const LAST_SYNCED_ID = 'sidebar-last-synced'
 const SYNC_STATUS_ID = 'sidebar-sync-status'
+
+/** Mounted each time the tooltip opens, so it names the key as it is bound then. */
+function NewPageTooltip() {
+  const { t } = useTranslation()
+  const keys = getShortcutKeys('createNewPage')
+  return (
+    <>
+      {t('sidebar.newPage')}
+      {keys !== '' && <Kbd keys={keys} className="ml-1" aria-hidden="true" />}
+    </>
+  )
+}
 
 function CollapseButton() {
   const { t } = useTranslation()
@@ -335,7 +349,7 @@ function AppSidebarInner({
           <SidebarMenuItem>
             <SidebarMenuButton
               variant="outline"
-              tooltip={t('sidebar.newPageTooltip')}
+              tooltip={{ children: <NewPageTooltip /> }}
               onClick={() => {
                 onNewPage()
                 dismissOnMobile()

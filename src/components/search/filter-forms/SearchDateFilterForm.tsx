@@ -140,6 +140,7 @@ export function SearchDateFilterForm({
         {shape === 'days' && (
           <>
             <Input
+              size="sm"
               type="number"
               min={1}
               value={days}
@@ -173,6 +174,7 @@ export function SearchDateFilterForm({
                 </SelectContent>
               </Select>
               <Input
+                size="sm"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}

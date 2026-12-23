@@ -36,7 +36,7 @@ import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
-import { useResolveStore } from '@/stores/resolve'
+import { shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 export type EmbedTargetState =
@@ -115,7 +115,7 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       }
       const title = resolveStoreTitle(row.block_type, row.title)
       if (row.deleted) {
-        settle({ status: 'deleted', title })
+        settle({ status: 'deleted', title: shownTitle(title) })
         return
       }
 

@@ -26,7 +26,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { SheetBody } from '@/components/ui/sheet'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
@@ -277,9 +276,8 @@ export function MeetingDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
               {t('action.cancel')}
             </Button>
-            <Button type="submit" disabled={saving || spaceId === null}>
-              {saving && <Spinner />}
-              {saving ? t('meeting.creating') : t('meeting.create')}
+            <Button type="submit" loading={saving} disabled={spaceId === null}>
+              {t('meeting.create')}
             </Button>
           </Footer>
         </form>

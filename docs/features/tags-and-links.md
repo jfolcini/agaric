@@ -20,7 +20,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Click it to open the tag's page.
 - **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches.
 - **Managing tags**: the Tags view creates a tag (*Add tag*), and each row recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
-- **Notes on a tag**: a tag's page opens on **Notes**; **Add notes** starts them.
+- **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
+- **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.
   A page already titled that way becomes the tag's notes when the tag exists.
 - **`Tag/` titles belong to tags**: creating a page titled `Tag/…` (in any case), or renaming a page to such a title, is refused with a hint to create the tag instead, and so is renaming a tag's notes out of `Tag/`.
@@ -30,7 +31,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   `[[Tag/a/b]]` makes `a/b`, nested under `a`.
   A name with spaces is dashed (`[[Tag/deep work]]` makes `deep-work`), and you are told.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
-- **Properties for tagged blocks**: a tag's page names the properties its blocks should have, like Logseq's classes.
+- **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
+  The section is closed at first and then stays as you leave it, on every tag's page of this device.
   Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
@@ -42,9 +44,10 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
   One toast Undo takes every block back.
   The value must fit the key's type, the Trash, template pages and saved views are left alone, and a change to more blocks than one Undo can take back is refused.
-- **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline.
+- **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline; a panel with nothing in it is left out.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, and each expands to show its children.
+  A tag on nothing shows one line instead, which says how to use it.
   **Search everything under #tag** opens Search on `under:#tag`, which also finds blocks that inherit the tag or carry a tag nested under it.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
@@ -89,7 +92,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `[[#Heading]]` names a block of the current page.
   When no block matches, the link goes to the page, and `[[#Heading]]` stays text.
   An Obsidian `^name` anchor never matches, since import drops those markers.
-- **Block reference**: renders as a one-line chip with the target block's title.
+- **Block reference**: renders as a one-line chip with the first line of the target block, its formatting left out and the pages, tags and blocks it links by name.
   It shows no children and no live content; to show a block's content on another page, use an **embed** (below).
 - **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**.
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
@@ -228,7 +231,7 @@ In a list, a task's state shows as its checkbox, drawn but not clickable.
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.
 The field fills the cell and the table keeps its place around it; several values, or a date with a time, open over the table, on a phone as a sheet.
-A toast offers Undo, and the block's own page can undo it too.
+A toast offers Undo, and so does the block's own page when it was already open.
 The content and page cells stay links, and keys the app keeps for itself are shown, not edited.
 
 ## Pitfalls to know

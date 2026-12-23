@@ -23,7 +23,6 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 export interface SessionRevertControlsProps {
@@ -65,21 +64,14 @@ export function SessionRevertControls({
             size="sm"
             className="shrink-0"
             onClick={onClick}
-            disabled={isReverting}
-            aria-busy={isReverting}
+            loading={isReverting}
             aria-label={t('agentAccess.revertSession.buttonAriaLabel', {
               count: opCount,
             })}
             data-testid="mcp-activity-revert-session"
           >
-            {isReverting ? (
-              <Spinner />
-            ) : (
-              <>
-                <Undo2 />
-                <span>{t('agentAccess.revertSession.button')}</span>
-              </>
-            )}
+            <Undo2 />
+            {t('agentAccess.revertSession.button')}
           </Button>
         </TooltipTrigger>
         <TooltipContent>

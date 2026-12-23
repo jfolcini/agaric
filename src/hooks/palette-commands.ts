@@ -84,6 +84,7 @@ import { pageOnScreen } from '@/stores/page-on-screen'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import type { SettingsTab } from '@/types/settings-tab'
 
 export type PaletteCommandCategory = 'navigate' | 'action'
@@ -354,8 +355,9 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     // page dialog.
     shortcutId: 'createNewPage',
     run: ({ onClose }) => {
+      const { newTab } = useCommandPaletteStore.getState()
       onClose()
-      openNewPageDialog()
+      openNewPageDialog('', { newTab })
     },
   },
   {

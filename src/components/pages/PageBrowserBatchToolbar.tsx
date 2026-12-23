@@ -50,6 +50,7 @@ import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -671,13 +672,14 @@ export function PageBrowserBatchToolbar({
 
           {propertyKey !== '' &&
             (isDateKey ? (
-              <input
+              <Input
+                size="sm"
                 type="date"
                 value={propertyValue}
                 onChange={(e) => setPropertyValue(e.target.value)}
                 aria-label={t('pageBrowser.batch.datePlaceholder')}
                 data-testid="page-batch-property-date"
-                className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+                className="w-auto"
               />
             ) : (
               <Select value={propertyValue} onValueChange={setPropertyValue}>

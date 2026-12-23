@@ -190,7 +190,6 @@ export function AddPropertyPopover({
           void handleAddFromDef(match)
         }}
         aria-label={t('pageProperty.searchLabel')}
-        className="h-8"
       />
       <ScrollArea className="max-h-[min(240px,40vh)]">
         {filteredDefs.map((def) => (
@@ -262,7 +261,6 @@ export function AddPropertyPopover({
               onChange={(e) => setNewDefOptions(e.target.value)}
               placeholder={t('properties.newSelectOptions')}
               aria-label={t('properties.newSelectOptions')}
-              className="h-8"
             />
           )}
           {newDefType !== 'boolean' && (
