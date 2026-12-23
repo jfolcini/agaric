@@ -88,6 +88,8 @@ export const settings: Record<string, string> = {
   'settings.lookLabel': 'Aspecto',
   'settings.lookHelp':
     'Colores, letra y una imagen junto a cada día del diario. El claro u oscuro sigue al tema.',
+  'settings.lookPlainOnly':
+    'Los aspectos están desactivados mientras tu sistema pida más contraste o sus propios colores.',
   'settings.lookUnavailable': 'Los aspectos funcionan con Claro, Oscuro y Sistema.',
   'settings.lookPlain': 'Sencillo',
   'settings.lookPlainHelp': 'Tinta sobre papel',

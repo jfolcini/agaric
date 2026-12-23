@@ -90,6 +90,8 @@ export const settings: Record<string, string> = {
   'settings.lookLabel': 'Visual',
   'settings.lookHelp':
     'Cores, letra e uma imagem ao lado de cada dia do diário. Claro ou escuro segue o tema.',
+  'settings.lookPlainOnly':
+    'Os visuais ficam desligados enquanto o seu sistema pedir mais contraste ou cores próprias.',
   'settings.lookUnavailable': 'Os visuais funcionam com Claro, Escuro e Sistema.',
   'settings.lookPlain': 'Simples',
   'settings.lookPlainHelp': 'Tinta sobre papel',

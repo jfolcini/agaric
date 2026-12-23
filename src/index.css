@@ -965,7 +965,8 @@
 :root:where([data-look='spore']) {
   --font-note: var(--font-literata);
   --radius: 0.375rem;
-  --elevation-resting: none;
+  /* Not `none`, which would void the ring it shares a `box-shadow` with. */
+  --elevation-resting: 0 0 #0000;
   --graph-node: oklch(0.6 0.04 65);
 }
 :is(:root, .theme-light):where([data-look='spore']:not(.dark)) {

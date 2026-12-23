@@ -90,6 +90,8 @@ export const settings: Record<string, string> = {
   'settings.lookLabel': 'Aussehen',
   'settings.lookHelp':
     'Farben, Schrift und ein Bild neben jedem Journaltag. Hell oder dunkel folgt dem Design.',
+  'settings.lookPlainOnly':
+    'Das Aussehen ist aus, solange dein System mehr Kontrast oder eigene Farben verlangt.',
   'settings.lookUnavailable': 'Das Aussehen gilt für Hell, Dunkel und Systemstandard.',
   'settings.lookPlain': 'Schlicht',
   'settings.lookPlainHelp': 'Tinte auf Papier',

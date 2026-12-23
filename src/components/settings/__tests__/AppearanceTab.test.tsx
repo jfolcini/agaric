@@ -13,7 +13,7 @@
 
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { AppearanceTab } from '@/components/settings/AppearanceTab'
@@ -24,6 +24,7 @@ import { PREFERENCES, readPreference } from '@/lib/preferences'
 const KEY = 'agaric-tooltip-delay'
 
 afterEach(async () => {
+  vi.unstubAllGlobals()
   await act(async () => {
     await i18n.changeLanguage('en')
   })
@@ -213,6 +214,18 @@ describe('AppearanceTab — look cards (#7594)', () => {
     expect(group()).toHaveAccessibleDescription('Looks work with Light, Dark and System.')
     // Dracula has no look, so its typeface is Inter.
     expect(typeface('Inter')).toBeChecked()
+  })
+
+  it('cannot be picked under more contrast or forced colours, and says why', () => {
+    localStorage.setItem(LOOK_KEY, 'spore')
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: query.includes('prefers-contrast') }),
+    )
+    render(<AppearanceTab />)
+    expect(card('Plain')).toBeDisabled()
+    expect(card('Spore print')).toBeDisabled()
+    expect(card('Spore print')).toBeChecked()
+    expect(group()).toHaveAccessibleDescription(t('settings.lookPlainOnly'))
   })
 
   it('draws the Light, Dark and System cards in the look, and no other', () => {

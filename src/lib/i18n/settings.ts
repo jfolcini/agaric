@@ -163,6 +163,8 @@ export const settings: Record<string, string> = {
   'settings.lookLabel': 'Look',
   'settings.lookHelp':
     'Colours, type and a picture beside each journal day. Light or dark follows the theme.',
+  'settings.lookPlainOnly':
+    'Looks are off while your system asks for more contrast or its own colours.',
   'settings.lookUnavailable': 'Looks work with Light, Dark and System.',
   'settings.lookPlain': 'Plain',
   'settings.lookPlainHelp': 'Ink on paper',

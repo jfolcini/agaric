@@ -28,25 +28,24 @@ const PRINT = Array.from({ length: 72 }, (_, i) => {
 
 export function LookCards(): React.ReactElement {
   const { t } = useTranslation()
-  const { picked, setLook } = useLook()
+  const { picked, plainOnly, setLook } = useLook()
   const { theme, isDark } = useTheme()
-  const available = theme === 'light' || theme === 'dark' || theme === 'auto'
+  const themed = theme === 'light' || theme === 'dark' || theme === 'auto'
+  let help = t('settings.lookHelp')
+  if (!themed) help = t('settings.lookUnavailable')
+  else if (plainOnly) help = t('settings.lookPlainOnly')
   return (
     <SettingRow
       stacked
       label={<span id="look-label">{t('settings.lookLabel')}</span>}
-      description={
-        <span id="look-description">
-          {available ? t('settings.lookHelp') : t('settings.lookUnavailable')}
-        </span>
-      }
+      description={<span id="look-description">{help}</span>}
     >
       <ToggleGroup
         type="single"
         variant="cards"
         aria-labelledby="look-label"
         aria-describedby="look-description"
-        disabled={!available}
+        disabled={!themed || plainOnly}
         value={picked}
         onValueChange={(next) => {
           const look = LOOK_NAMES.find((name) => name === next)

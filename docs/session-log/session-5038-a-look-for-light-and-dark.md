@@ -23,6 +23,8 @@ First of four PRs for #7594. *Look* in Settings › Appearance › *Make it your
 
 The "P3 against the focus ring" comparison measured a chip's most colourful token, which on cream is the ring's own tone. It measures the chip's fill.
 
+- `--elevation-resting` is `0 0 #0000`, not `none`: in a list of shadows `none` voids them all, so the block being edited lost its outline.
+
 ## Reds
 
 `just falsify`, one change at a time, each red on its own assertion:
@@ -34,7 +36,10 @@ The "P3 against the focus ring" comparison measured a chip's most colourful toke
 | the create, tag, scheduled and property fills left to Light | same | 1.00 to 1.08 against the page |
 | the dark link left to Dark | same | the link is not the look's blue |
 | the look kept on Dracula | `useTheme` | `spore`, expected `plain` |
-| more contrast, then forced colours, dropped from the Plain rule; its listener dropped | same | `spore`, expected `plain` |
+| more contrast, then forced colours, dropped from the Plain rule | same | the media query asked is another |
+| its listener dropped | same | `spore`, expected `plain` |
+| `--elevation-resting: none`, as the issue has it | `settings-appearance.spec.ts` | the edited block's `box-shadow` is `none` |
+| the cards left on under more contrast; the reason dropped | `AppearanceTab` | enabled; the other help text |
 | paper printed in the look; the look not put back after | same | `data-look` around `beforeprint` |
 | the look dropped from the Android push | same | no second push |
 | the look dropped from the diagram's effect | `MermaidDiagram` | one render, expected two |
@@ -56,3 +61,7 @@ The "P3 against the focus ring" comparison measured a chip's most colourful toke
 ## Checks
 
 The unit suite's related files (nearly all of it), the appearance, settings, contrast, print and journal-day specs, and the screenshot tour run whole with the look on, light and dark, phone and desktop.
+
+## Review
+
+An independent session re-ran the reds and the gates. Its findings: the lost outline and the cards that took a pick under more contrast without showing it, both fixed here with a red; two rows of the table above named the wrong assertion, corrected; the help text names the journal's picture, which is the next PR's, kept as the issue words it.

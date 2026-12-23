@@ -248,6 +248,10 @@ test.describe('Settings › Appearance @settings @search', () => {
     await openPage(page, 'Projects')
     await expect(note).toHaveCSS('font-family', /^"Literata Variable"/)
     await expect.poll(ink).toEqual(await painted(page, 'oklch(0.25 0.024 50)'))
+    // The block being edited keeps its outline, though nothing at rest has a shadow.
+    await note.click()
+    await expect(page.locator('.block-editing')).toHaveCSS('box-shadow', /inset/)
+    await page.keyboard.press('Escape')
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect.poll(ground).toEqual(brown)
     await expect.poll(ink).toEqual(await painted(page, 'oklch(0.915 0.022 85)'))

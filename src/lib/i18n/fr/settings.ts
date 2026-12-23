@@ -89,6 +89,8 @@ export const settings: Record<string, string> = {
   'settings.lookLabel': 'Habillage',
   'settings.lookHelp':
     'Couleurs, police et une image à côté de chaque jour du journal. Clair ou sombre suit le thème.',
+  'settings.lookPlainOnly':
+    'Les habillages sont désactivés tant que votre système demande plus de contraste ou ses propres couleurs.',
   'settings.lookUnavailable': 'Les habillages fonctionnent avec Clair, Sombre et Système.',
   'settings.lookPlain': 'Sobre',
   'settings.lookPlainHelp': 'Encre sur papier',

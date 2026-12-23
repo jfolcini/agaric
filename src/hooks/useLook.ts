@@ -39,9 +39,16 @@ export function useLook(): {
   picked: Look
   /** What Light and Dark show: Plain under more contrast and forced colours. */
   look: Look
+  /** More contrast or forced colours are on, so no pick shows. */
+  plainOnly: boolean
   setLook: (look: Look) => void
 } {
   const [stored, setLook] = usePreference(PREFERENCES.look)
   const plainOnly = useSyncExternalStore(subscribePlainOnly, isPlainOnly)
-  return { picked: resolveLook(stored, false), look: resolveLook(stored, plainOnly), setLook }
+  return {
+    picked: resolveLook(stored, false),
+    look: resolveLook(stored, plainOnly),
+    plainOnly,
+    setLook,
+  }
 }

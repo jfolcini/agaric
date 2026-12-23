@@ -16,6 +16,7 @@ Both are drawn on the Plain look.
 
 Light and dark follow the theme.
 With Solarized, Dracula or One Dark Pro the two cards are off, and your pick comes back with Light, Dark or System.
+They are off as well while the system asks for more contrast or its own colours.
 A typeface you pick yourself wins over the look's.
 
 ## Note typeface
