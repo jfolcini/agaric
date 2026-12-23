@@ -89,9 +89,13 @@ describe('NewTaggedPage', () => {
     await user.type(await findField(), 'Tag/book{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.pageTitleReserved'))
-    expect(await findField()).toHaveValue('Tag/book')
-    await user.type(await findField(), 's')
+    const field = await findField()
+    expect(field).toHaveValue('Tag/book')
+    expect(field).toBeInvalid()
+    expect(field).toHaveAccessibleDescription(t('tags.pageTitleReserved'))
+    await user.type(field, 's')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(field).toBeValid()
   })
 
   it('makes nothing of a blank title', async () => {

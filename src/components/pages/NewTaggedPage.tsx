@@ -10,11 +10,12 @@
 
 import { Plus } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { TAGGED_ITEMS_KEY } from '@/components/pages/use-tagged-rows'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
+import { FieldError } from '@/components/ui/field-error'
 import { type CreatedPage, usePageCreation } from '@/hooks/usePageCreation'
 import { isInvalidOperation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -36,6 +37,7 @@ export function NewTaggedPage({
 }: NewTaggedPageProps): React.ReactElement {
   const { t } = useTranslation()
   const [title, setTitle] = useState('')
+  const errorId = useId()
   const { createPage, createError, clearCreateError } = usePageCreation()
 
   const settle = (pageId: string, tagged: boolean): void => {
@@ -85,6 +87,8 @@ export function NewTaggedPage({
           className="h-full min-w-0 flex-1 rounded-sm bg-transparent px-1 text-foreground outline-none placeholder:text-muted-foreground focus-ring-visible"
           placeholder={t('taggedItems.new')}
           aria-label={t('taggedItems.newPage', { name: tagName })}
+          aria-invalid={createError !== null}
+          aria-describedby={createError === null ? undefined : errorId}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value)
@@ -101,9 +105,9 @@ export function NewTaggedPage({
         />
       </label>
       {createError !== null && (
-        <p role="alert" className="px-3 pb-2 text-sm text-destructive">
+        <FieldError id={errorId} className="mt-0 px-3 pb-2">
           {createError}
-        </p>
+        </FieldError>
       )}
     </div>
   )
