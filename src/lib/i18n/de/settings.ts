@@ -23,10 +23,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Debug-Modus',
   'settings.debugMode.description':
     'Zeigt technische Fehlercodes in den Fehlermeldungen von Dialogen und Panels an, etwa bei einer fehlgeschlagenen Kopplung. Lass dies im Alltag ausgeschaltet; schalte es ein, um den Code festzuhalten, wenn du ein Problem meldest.',
-  'settings.showWelcomeTour.title': 'Willkommenstour erneut anzeigen',
+  'settings.showWelcomeTour.title': 'Willkommensfenster erneut anzeigen',
   'settings.showWelcomeTour.description':
-    'Öffnet das Willkommensfenster des ersten Starts erneut, einschließlich der Option, die Beispielseiten zu erstellen.',
-  'settings.showWelcomeTour.button': 'Tour anzeigen',
+    'Öffnet das Willkommensfenster des ersten Starts erneut, mit seiner Beispielseite.',
+  'settings.showWelcomeTour.button': 'Anzeigen',
   'settings.tabGeneral': 'Allgemein',
   'settings.tabSpaces': 'Bereiche',
   'settings.spaces.description':
@@ -412,7 +412,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
   'settings.search.history': 'Verlauf Versionen rückgängig',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
-  'settings.search.welcomeTour': 'Hilfe Einführung Tutorial',
+  'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',
   'settings.search.status': 'Integrität Prüfung Reparatur Probleme',
 }

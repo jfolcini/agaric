@@ -12,7 +12,7 @@
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 
 /**
- * Global "show the welcome tour again" DOM event.
+ * Global "show the welcome again" DOM event.
  *
  * Dispatched on `window` by {@link resetOnboarding} so the App shell — which
  * gate-mounts the lazy `WelcomeModal` from a `useState` read of the
