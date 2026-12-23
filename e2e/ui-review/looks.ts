@@ -2,7 +2,7 @@
 
 import { expect, type Page } from '@playwright/test'
 
-import { navigateToView, openSettingsTab, pairOnePeer } from '../helpers'
+import { focusBlock, navigateToView, openSettingsTab, pairOnePeer } from '../helpers'
 import {
   focusText,
   goToPage,
@@ -40,6 +40,11 @@ const SIZE_SHOTS: Partial<Record<SetName, readonly Shots[]>> = {
     day,
     roadmap,
     ({ page, shot }) => shot('pages', () => navigateToView(page, 'Pages')),
+    ({ page, layout, shot }) =>
+      shot('editing', async () => {
+        await goToPage(page, layout, ROADMAP)
+        await focusBlock(page, 0)
+      }),
   ],
   'landscape-light': [
     day,

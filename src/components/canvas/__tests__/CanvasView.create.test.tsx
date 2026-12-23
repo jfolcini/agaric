@@ -308,7 +308,7 @@ describe('CanvasView new cards: ending the edit', () => {
 
   it('a card left blank on a page with nothing to undo: the next undo is the write before it', async () => {
     const { pageId, alpha, beta } = await openBoard()
-    // A write of an earlier visit, which this one has no undo entry for.
+    // A write from elsewhere, such as an agent's, which the page has no undo entry for.
     aSecondLater()
     setText(beta, 'canvas_rect', '[400,200,240,120]')
     aSecondLater()
@@ -324,12 +324,12 @@ describe('CanvasView new cards: ending the edit', () => {
     expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
   })
 
-  it('a card left blank after the page was left and reopened: the next undo is the action before', async () => {
+  it('a card left blank after the undo stack was reset: the next undo is the action before', async () => {
     const { pageId, alpha, beta } = await openBoard()
     aSecondLater()
     await nudgeAlpha(pageId)
-    // Leaving the page clears its undo stack; the nudge is reached positionally.
-    useUndoStore.getState().clearPage(pageId)
+    // Another writer's op resets the stack; the nudge is reached positionally.
+    useUndoStore.getState().reanchorAfterRemoteOps(pageId)
     aSecondLater()
 
     fireEvent.keyDown(viewport(), { key: 'n' })

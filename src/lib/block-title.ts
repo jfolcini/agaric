@@ -15,9 +15,13 @@
  * `block_type` decides the shape, and {@link resolveStoreTitle} is the ONLY
  * place that decision is made:
  *
- *   - `content` → {@link normalizeBlockRefTitle}: first line, Untitled-
- *     substituted, capped to {@link TITLE_MAX_LEN}. A block ref is a chip;
- *     a chip shows one short line.
+ *   - `content` → {@link normalizeBlockRefTitle}: the first line as the block
+ *     shows it, without its Markdown marks, Untitled-substituted, capped to
+ *     {@link TITLE_MAX_LEN}. A block ref is a chip; a chip shows one short
+ *     line. A reference in that line stays its target's id between two
+ *     private-use characters, since the target can be renamed or not be loaded
+ *     yet; {@link fillTitleRefs} names it when the title is read. A page's own
+ *     title may hold a `[[ULID]]`, which must reach its editor as it is.
  *   - `page` / `tag` → {@link untitledOr}: Untitled-substituted and
  *     otherwise VERBATIM — un-split and un-capped.
  *
@@ -76,7 +80,10 @@
  * mistake, one field over.
  */
 
+import { parse } from '@/editor/markdown-serializer'
 import { t as translate } from '@/lib/i18n'
+import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'
+import { getPageDisplayName } from '@/lib/page-display'
 
 /**
  * The stored title's cap, shared so the seed and every consumer stay in sync
@@ -96,8 +103,41 @@ export function untitledOr(title: string | null): string {
 }
 
 /**
- * First line of `content`, Untitled-substituted if that first line is
- * blank or `content` is null. Content starting with `"\n"` — a real block
+ * A reference in a stored block title: its target's id between U+E000 and
+ * U+E001, after a `/` when it is a page link, which shows the title's last part.
+ */
+const TITLE_REF = /\uE000(\/?)([0-9A-Z]{26})\uE001/g
+
+/** The text a block shows for `line`, each reference in it as a {@link TITLE_REF}. */
+function shownLine(line: string): string {
+  const { text } = findTextPieces(
+    parse(line) as MarkdownNode,
+    (id) => `\uE000${id}\uE001`,
+    (id) => `\uE000/${id}\uE001`,
+  )
+  // A line that shows no text (a rule, an opening code fence) keeps its source.
+  return text || line
+}
+
+/**
+ * A stored title as it is shown: each reference in it by the title `titleOf`
+ * finds, and by `…` where it finds none or that title holds a reference itself.
+ */
+export function fillTitleRefs(title: string, titleOf: (id: string) => string | undefined): string {
+  return title.replace(TITLE_REF, (_, link: string, id: string) => {
+    const target = titleOf(id)?.replace(TITLE_REF, '…') ?? '…'
+    return link ? getPageDisplayName(target, 'leaf').label : target
+  })
+}
+
+/** The ids of the references in a stored title. */
+export function titleRefIds(title: string): string[] {
+  return [...title.matchAll(TITLE_REF)].map((m) => m[2] as string)
+}
+
+/**
+ * First line of `content` as the block shows it, Untitled-substituted if that
+ * first line is blank or `content` is null. Content starting with `"\n"` — a real block
  * with real text on its second line — has an EMPTY first line, so this
  * (deliberately, matching the `((` picker row) resolves to "Untitled", not to the
  * second line's text: a chip shows one line, and there's no non-blank candidate
@@ -108,14 +148,13 @@ export function blockFirstLineOr(content: string | null): string {
   // the carriage return on the stored title, and that title is
   // PERSISTED and read by every consumer — including the aria-label a screen
   // reader announces — rather than feeding one picker label.
-  return untitledOr(content?.split('\n')[0]?.replace(/\r$/, '') ?? null)
+  return untitledOr(shownLine(content?.split('\n')[0]?.replace(/\r$/, '') ?? ''))
 }
 
 /**
- * `s.slice(0, n)` cuts on a UTF-16 CODE UNIT boundary, so when index `n-1`
- * lands on the HIGH half of a surrogate pair (any astral character — emoji,
- * most CJK extension ideographs, musical symbols) the slice keeps an
- * unpaired high surrogate. That is not a rendering nicety: an unpaired
+ * A cut on a UTF-16 CODE UNIT boundary, when the unit before it is the HIGH
+ * half of a surrogate pair (any astral character: emoji, most CJK extension
+ * ideographs, musical symbols), keeps an unpaired high surrogate. That is not a rendering nicety: an unpaired
  * surrogate is not valid Unicode, serialises to U+FFFD (`EF BF BD`), and
  * shows the user a literal replacement box at the end of the title.
  *
@@ -131,8 +170,7 @@ export function blockFirstLineOr(content: string | null): string {
  * `Intl.Segmenter`, which would change the cap's meaning from code units
  * to graphemes and with it every stored title's length).
  */
-function sliceWithoutOrphanSurrogate(s: string, end: number): string {
-  const cut = s.slice(0, end)
+function withoutOrphanSurrogate(cut: string): string {
   const last = cut.charCodeAt(cut.length - 1)
   // 0xD800–0xDBFF is the high-surrogate range; a high surrogate at the very
   // end of the cut means its low half was left behind on the other side.
@@ -141,14 +179,16 @@ function sliceWithoutOrphanSurrogate(s: string, end: number): string {
 
 /**
  * The canonical resolve-store block title: first line only, Untitled-
- * substituted, capped to {@link TITLE_MAX_LEN} chars. Apply this ONCE at
+ * substituted, capped to {@link TITLE_MAX_LEN} chars, a reference counting as
+ * one and never cut. Apply this ONCE at
  * every seed call site — see the module docblock above for why "once, at
  * the seed" (not at render) is load-bearing.
  */
 export function normalizeBlockRefTitle(content: string | null): string {
   const firstLine = blockFirstLineOr(content)
-  return firstLine.length > TITLE_MAX_LEN
-    ? `${sliceWithoutOrphanSurrogate(firstLine, TITLE_MAX_LEN - 3)}...`
+  const units = firstLine.match(/\uE000\/?[0-9A-Z]{26}\uE001|./gs) ?? []
+  return units.length > TITLE_MAX_LEN
+    ? `${withoutOrphanSurrogate(units.slice(0, TITLE_MAX_LEN - 3).join(''))}...`
     : firstLine
 }
 

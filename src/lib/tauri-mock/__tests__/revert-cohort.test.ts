@@ -102,7 +102,7 @@ describe('#3331 — soft-delete lifecycle reversal walks the cohort', () => {
   it('undo_page_group of a subtree delete_block restores the whole cohort', () => {
     dispatch('delete_block', { blockId: P })
 
-    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })
     expect(group).toHaveLength(1)
 
     expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())

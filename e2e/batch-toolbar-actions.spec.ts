@@ -57,20 +57,16 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
 
   test('batch delete moves three blocks to Trash and undo brings them back', async ({ page }) => {
     const ids = [GS_1, GS_3, GS_5]
-    await selectBlocks(page, ids)
+    const deleteBatch = async () => {
+      await selectBlocks(page, ids)
+      await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
+      const dialog = activeAlertDialog(page)
+      await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).click()
+      await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(2)
+      for (const id of ids) await expect(row(page, id)).toHaveCount(0)
+    }
 
-    await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
-
-    await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(2)
-    for (const id of ids) await expect(row(page, id)).toHaveCount(0)
-
-    await navigateToView(page, 'Trash')
-    await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(3)
-    for (const id of ids) await expect(page.locator(`#trash-item-${id}`)).toBeVisible()
-
-    await openPage(page, PAGE)
-    await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(2)
+    await deleteBatch()
     await blurEditors(page)
     await page.keyboard.press('Control+z')
     await expect(
@@ -80,6 +76,11 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     await reopenPage(page, PAGE)
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(5)
     for (const id of ids) await expect(row(page, id)).toBeVisible()
+
+    await deleteBatch()
+    await navigateToView(page, 'Trash')
+    await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(3)
+    for (const id of ids) await expect(page.locator(`#trash-item-${id}`)).toBeVisible()
   })
 
   test('batch Cycle priority sets P1 on every selected block', async ({ page }) => {

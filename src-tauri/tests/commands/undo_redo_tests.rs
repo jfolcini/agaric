@@ -2212,7 +2212,7 @@ async fn full_cycle_create_edit_undo_redo() {
         "content should be modified after edit"
     );
 
-    // Undo the edit (depth=0 = most recent)
+    // Undo the edit (the most recent)
     let undo = undo_op_inner(
         &pool,
         DEV,
@@ -3714,7 +3714,7 @@ async fn undo_op_reverses_delete_block() {
     let deleted = get_block_inner(&pool, child.id.clone()).await.unwrap();
     assert!(deleted.deleted_at.is_some(), "child should be deleted");
 
-    // Undo the delete (depth=0)
+    // Undo the delete
     let result = undo_op_inner(
         &pool,
         DEV,
@@ -3819,7 +3819,7 @@ async fn undo_op_reverses_move_block() {
         "block should be under parent_b after move"
     );
 
-    // Undo the move (depth=0)
+    // Undo the move
     let result = undo_op_inner(
         &pool,
         DEV,
@@ -3907,7 +3907,7 @@ async fn undo_op_reverses_add_tag() {
             .unwrap();
     assert_eq!(count_before, 1, "tag should be applied before undo");
 
-    // Undo the add_tag (depth=0)
+    // Undo the add_tag
     let result = undo_op_inner(
         &pool,
         DEV,
@@ -3992,7 +3992,7 @@ async fn undo_op_reverses_set_property() {
         "importance property should be set to high"
     );
 
-    // Undo the set_property (depth=0) — should produce delete_property since it was the first set
+    // Undo the set_property — should produce delete_property since it was the first set
     let result = undo_op_inner(
         &pool,
         DEV,
@@ -4162,30 +4162,6 @@ async fn sequential_undo_from_multiple_devices() {
     assert_eq!(
         total_ops, 6,
         "expected exactly 6 ops (2 creates + 2 edits + 2 undos), got {total_ops}"
-    );
-}
-
-// ======================================================================
-// undo_page_group_inner – input validation
-// ======================================================================
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_group_rejects_negative_depth() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let result = undo_page_group_inner(&pool, DEV, &mat, "nonexistent-page".into(), -1, 0).await;
-
-    assert!(result.is_err(), "negative depth should be rejected");
-    let err = result.unwrap_err();
-    let msg = err.to_string();
-    assert!(
-        msg.contains("depth must be non-negative"),
-        "error should mention depth validation, got: {msg}"
-    );
-    assert!(
-        matches!(err, AppError::Validation { .. }),
-        "error should be Validation variant, got: {err:?}"
     );
 }
 
@@ -5631,7 +5607,7 @@ async fn undo_page_group_single_op_group_degenerates() {
     mat.shutdown();
 }
 
-/// An empty group (seed depth past the page's undoable-op count) is a clean
+/// An empty group (no undoable op since the bound) is a clean
 /// no-op: no reverse ops, live state untouched (the IMMEDIATE tx rolls back).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_page_group_empty_group_is_noop() {
@@ -5656,13 +5632,13 @@ async fn undo_page_group_empty_group_is_noop() {
         .unwrap()
         .len();
 
-    // depth = 50 seeds well past the single available op → no group.
+    // Every op of the page is older than the bound → no group.
     let results = undo_page_group_inner(
         &pool,
         DEV,
         &mat,
         created.id.clone().into_string(),
-        50,
+        i64::MAX,
         1_000_000,
     )
     .await
@@ -5744,7 +5720,7 @@ async fn undo_page_group_rolls_back_on_non_reversible() {
         .unwrap()
         .len();
 
-    // depth 0 seeds at the purge op (newest); the group also spans the edit +
+    // The group seeds at the purge op (newest); the group also spans the edit +
     // create. The non-reversible purge must abort the whole batch.
     let result = undo_page_group_inner(
         &pool,
@@ -5781,8 +5757,7 @@ async fn undo_page_group_rolls_back_on_non_reversible() {
 
 /// #2190 DIFFERENTIAL: the fused batch enumeration must select EXACTLY the op
 /// set `find_undo_group` sizes — same same-device rule, same chained (not
-/// seed-anchored) `window_ms` gap, same `is_undo = 0` exclusion, same depth
-/// seeding.
+/// seed-anchored) `window_ms` gap, same `is_undo = 0` exclusion.
 ///
 /// Fixture (newest-first undoable stream, all on one page, window = 1000 ms):
 ///   [raw is_undo=1 op]            ← excluded from the stream entirely
@@ -5865,7 +5840,7 @@ async fn undo_page_group_enumeration_matches_find_undo_group_differential() {
 
     let page_id = created.id.clone().into_string();
 
-    // ── depth 0: both sides must agree on group A = {e4, e3} ─────────────
+    // ── first undo: both sides must agree on group A = {e4, e3} ─────────────
     let size_a = find_undo_group_inner(&pool, &page_id, 0, WINDOW)
         .await
         .unwrap();
@@ -5887,7 +5862,7 @@ async fn undo_page_group_enumeration_matches_find_undo_group_differential() {
     let after_a = get_block_inner(&pool, created.id.clone()).await.unwrap();
     assert_eq!(after_a.content, Some("v2".into()), "undoing e4,e3 → v2");
 
-    // ── depth 0 again: group B = {e2, e1} ────────────────────────────────
+    // ── second undo: group B = {e2, e1} ────────────────────────────────
     // The first batch took group A out of the stream on both sides.
     let size_b = find_undo_group_inner(&pool, &page_id, 0, WINDOW)
         .await
@@ -7555,7 +7530,7 @@ async fn undo_op_rejects_ref_reversed_by_group_undo_2468() {
         seq: newest_op_seq(&pool, DEV, "edit_block", created.id.as_str()).await,
     };
 
-    // Positional undo at depth 0 reverses the edit (the root's create is the
+    // Positional undo reverses the edit (the root's create is the
     // page's birth, never a group member).
     let positional =
         undo_page_group_inner(&pool, DEV, &mat, created.id.clone().into_string(), 0, 0)
@@ -8136,7 +8111,7 @@ async fn restore_page_to_op_ignores_replicated_op_in_sweep_2549() {
 /// `undo_page_group_inner` (and by construction the identical
 /// `find_undo_group_inner` CTE) must exclude replicated audit rows from
 /// `ordered_ops`. A replicated row that is NEWER than every local op would
-/// otherwise seed the walk (rn = 1 for depth = 0), flow into
+/// otherwise seed the walk (rn = 1), flow into
 /// `revert_ops_in_tx`, and be rejected wholesale by
 /// `reject_replicated_targets` — making group undo unusable. With the filter,
 /// the row is invisible: the two local edits form the group and both revert.
@@ -8173,7 +8148,7 @@ async fn undo_page_group_skips_replicated_rows_2549() {
 
     // A REPLICATED (foreign, never-applied) edit on the same block with a
     // LATER created_at than both local edits: without the
-    // `is_replicated = 0` filter it seeds the walk at depth 0 and the whole
+    // `is_replicated = 0` filter it seeds the walk and the whole
     // group undo is rejected by `reject_replicated_targets`.
     append_replicated_op(
         &pool,
@@ -8334,7 +8309,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
 }
 
 // ---------------------------------------------------------------------------
-// A `list_page_history` position is NOT a positional undo depth
+// A `list_page_history` position is NOT a position in the undo stream
 //
 // `list_page_history` carries no `is_undo = 0` and no `is_replicated = 0`
 // filter; the positional-undo queries carry both. The two walks
@@ -8344,7 +8319,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
 //
 // The consumer that did exactly that was `undoDeleteOfImpl`
 // (`src/stores/undo.ts`), the swipe-delete toast's Undo: it took the delete's
-// INDEX in the history list and passed it as the undo depth. It is now
+// INDEX in the history list and passed it as an undo depth. It is now
 // ref-addressed — it reads `(device_id, seq)` off the `HistoryEntry` it
 // selected and calls `undo_op`.
 //
@@ -8369,12 +8344,11 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
 /// Fixture for the test below. A page with two children and an edit; then the
 /// swipe's `delete_block`; then ONE undo of the earlier edit, whose `is_undo =
 /// 1` reverse row lands ABOVE the delete. That single row is the whole skew:
-/// the delete is at history index 1 and at undo depth 0.
+/// the delete is at history index 1 and the newest op undo can take.
 ///
 /// Returns `(page_id, child2_id, delete_ref, delete_index)`, where
-/// `delete_index` is exactly the number the frontend used to hand to the
-/// positional undo as its depth.
-async fn seed_history_index_vs_undo_depth_4328(
+/// `delete_index` is the delete's index in the history list.
+async fn seed_history_index_vs_undo_order_4328(
     pool: &SqlitePool,
     mat: &Materializer,
 ) -> (String, String, OpRef, usize) {
@@ -8462,7 +8436,7 @@ async fn swipe_delete_undo_targets_the_delete_by_ref_after_one_undo_4328() {
     let mat = Materializer::new(pool.clone());
 
     let (_page_id, child2, delete_ref, delete_index) =
-        seed_history_index_vs_undo_depth_4328(&pool, &mat).await;
+        seed_history_index_vs_undo_order_4328(&pool, &mat).await;
     assert_eq!(delete_index, 1, "#4328 fixture must be skewed by one");
 
     let result = undo_op_inner(&pool, DEV, &mat, delete_ref.clone())
@@ -9989,9 +9963,8 @@ async fn page_undo_stops_at_the_pages_birth_5259() {
         seq
     });
 
-    // Ctrl+Z again (the frontend advances the depth by the ops reverted):
-    // nothing left to undo.
-    let second = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), 1, 60_000)
+    // Ctrl+Z again: nothing left to undo.
+    let second = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), 0, 60_000)
         .await
         .unwrap();
     assert!(second.is_empty(), "past the content the group is empty");
