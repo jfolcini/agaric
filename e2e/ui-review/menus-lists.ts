@@ -17,7 +17,7 @@ import {
   pickTagAction,
 } from '../helpers'
 import { dismiss, goToPage, journalMode, ROADMAP, type Scene, SETTINGS_TABS } from './app'
-import { linkFrom, seedShowcase } from './seed'
+import { seedShowcase, writer } from './seed'
 import { answerWith } from './states'
 
 const box = (page: Page, title: string) =>
@@ -75,7 +75,7 @@ async function selectionMenus({ page, layout, shot }: Scene): Promise<void> {
 /** What opens over the journal, the lists and the settings, by itself on a desktop. */
 export async function listMenus(scene: Scene): Promise<void> {
   const { page, layout, shot } = scene
-  await seedShowcase(page)
+  const { roadmap } = await seedShowcase(page)
   const dialog = { crop: activeDialog(page) }
   const popover = { crop: activePopover(page), around: 40 }
   const confirm = { crop: activeAlertDialog(page) }
@@ -295,11 +295,11 @@ export async function listMenus(scene: Scene): Promise<void> {
     )
     await dismiss(page, layout)
   }
-  await filterMenus(scene)
+  await filterMenus(scene, roadmap)
 }
 
 /** Each view's own *Add filter* menu, and one form of each kind. */
-async function filterMenus({ page, layout, shot }: Scene): Promise<void> {
+async function filterMenus({ page, layout, shot }: Scene, roadmap: string): Promise<void> {
   // One layer on a phone, where the Filters sheet below stays open.
   const close = () => dismiss(page, layout, layout === 'phone' ? 1 : 2)
   const popover = { crop: activePopover(page), around: 40 }
@@ -330,7 +330,8 @@ async function filterMenus({ page, layout, shot }: Scene): Promise<void> {
   await navigateToView(page, 'Advanced query')
   await shotMenu('query-add-filter')
   await shotForm('filter-form-date', 'Due date')
-  await linkFrom(page, 'Reading list', ROADMAP, 6)
+  // References shows its filter controls from six links up.
+  await writer(page).pageOf('More links', `[[${roadmap}]]`, `[[${roadmap}]]`)
   await goToPage(page, layout, ROADMAP)
   const references = page.getByTestId('linked-references')
   await shotMenu('references-add-filter', references)

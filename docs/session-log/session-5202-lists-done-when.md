@@ -4,7 +4,7 @@
 
 What was missing:
 
-- `just ui-review` lost most of the `menus-lists` scene, every filter menu among it. The tour's vault purges the mock's own pages, and the shots of the selected blocks (#7763) and of the references' filters opened *Getting Started*, one of those. They use the roadmap page now, and `linkFrom` (`e2e/ui-review/seed.ts`) writes the links, since `seedLinksTo` puts them under another purged page.
+- `just ui-review` lost most of the `menus-lists` scene, every filter menu but the Agenda's among it. The tour's vault purges the mock's own pages, and the shots of the selected blocks (#7763) and of the references' filters opened *Getting Started*, one of those. They use the roadmap page now, whose id `seedShowcase` returns; the scene writes its own links to it, since `seedLinksTo` puts them under another purged page.
 - On the phone the scene closed the selection's sheets with `Escape`. Any key turns the keyboard hints on, which the tour refuses on a phone. It uses `dismiss`.
 - `docs/PAGES.md` still said "orphaned pages".
 
