@@ -1,13 +1,14 @@
 import { startOfWeek } from 'date-fns'
 import type React from 'react'
 import { type ButtonHTMLAttributes, useEffect, useMemo, useState } from 'react'
-import type { CalendarDay, Modifiers } from 'react-day-picker'
+import { type CalendarDay, type Modifiers, useDayPicker } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
 import { Calendar, type CalendarPicker } from '@/components/ui/calendar'
 import { PopoverContent } from '@/components/ui/popover'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
+import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { unwrap } from '@/lib/app-error'
@@ -68,7 +69,7 @@ const DOT_MODIFIERS = [
 
 /** Custom DayButton that renders real DOM dot indicators below the date number. */
 function CalendarDayButton({
-  day: _day,
+  day,
   modifiers,
   children,
   className,
@@ -80,7 +81,11 @@ function CalendarDayButton({
   const dots = DOT_MODIFIERS.filter((d) => modifiers[d.key])
 
   return (
-    <button className={cn(className, 'relative')} {...props}>
+    <button
+      className={cn(className, 'relative', DROP_DAY_CLASS)}
+      data-drop-date={formatDate(day.date)}
+      {...props}
+    >
       {children}
       {dots.length > 0 && (
         <span
@@ -98,6 +103,23 @@ function CalendarDayButton({
       )}
     </button>
   )
+}
+
+/** The arrows, which a dragged task turns by staying on them. */
+function PreviousMonthButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  const { previousMonth, goToMonth } = useDayPicker()
+  const ref = useDropHold(() => previousMonth && goToMonth(previousMonth))
+  return <button ref={ref} {...props} />
+}
+function NextMonthButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  const { nextMonth, goToMonth } = useDayPicker()
+  const ref = useDropHold(() => nextMonth && goToMonth(nextMonth))
+  return <button ref={ref} {...props} />
+}
+const CALENDAR_COMPONENTS = {
+  DayButton: CalendarDayButton,
+  PreviousMonthButton,
+  NextMonthButton,
 }
 
 export interface JournalCalendarDropdownProps {
@@ -201,7 +223,7 @@ export function JournalCalendarDropdown({
           hasScheduled: datesWithScheduled,
           hasProperty: datesWithProperty,
         }}
-        components={{ DayButton: CalendarDayButton }}
+        components={CALENDAR_COMPONENTS}
         className={cn(
           'transition-opacity',
           phoneLayout && 'mx-auto w-fit p-0',

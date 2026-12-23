@@ -41,14 +41,6 @@ Notes are not edited in the columns, and the two counts of the list's day header
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
-With a mouse, dragging a task in the Week view changes its date, in either layout.
-Drag a list's row from anywhere on it, or a task in the day's notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
-The day under the pointer is outlined, and the week scrolls at its edges.
-Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
-*No date* clears both dates, and takes a task folded or open.
-`Escape`, letting go anywhere else, *Overdue* too, and dropping a task on the day it came from change nothing.
-A toast names the task and its new date, and offers *Undo*.
-
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date link or picker, or an agent ([spaces.md](spaces.md)).
@@ -72,6 +64,23 @@ Clicking a week number in the picker opens that week.
 
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
 On a touch screen, swiping left or right over the days changes the month.
+
+## Dragging a task to another day
+
+With a mouse, dragging a task changes its date. The day under the pointer is outlined, and the view scrolls at its edges.
+
+| View | What you drag | Where it can go |
+| --- | --- | --- |
+| **Week** | A row of a list, or a task in the notes | A day, or *No date*, folded or open |
+| **Agenda**, grouped by date | A row | The heading or a row of a date, or *No date* |
+| **Day** | A row of *Tasks*, or a task in the notes | The tab or the heading of the day shown, *No date*, or the ‹ › arrows for the day before and after |
+| Each of them, and Stream | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
+
+A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
+Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
+Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
+`Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing.
+A toast names the task and its new date, and offers *Undo*.
 
 ## Tasks panel (Day view)
 

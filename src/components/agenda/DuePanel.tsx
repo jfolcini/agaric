@@ -18,6 +18,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
+import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
 import { PanelUnread } from '@/components/agenda/PanelUnread'
@@ -27,6 +28,7 @@ import {
   byDateThenPriority,
   taskDate,
   groupByPage,
+  placedInPanel,
   TASK_BUCKETS,
   type TaskBucket,
 } from '@/components/agenda/task-buckets'
@@ -42,6 +44,7 @@ import { SectionCount } from '@/components/ui/section-count'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
+import { DROP_DAY_CLASS, NO_DATE } from '@/hooks/useDropDay'
 import { useDuePanelData } from '@/hooks/useDuePanelData'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useToday } from '@/hooks/useToday'
@@ -144,11 +147,20 @@ export function DuePanel({
     untitledLabel: t('block.untitled'),
   })
 
-  const buckets = useMemo(() => {
+  const dates = useMemo(() => {
     if (!fromToday) return null
     const weekEnd = formatDate(endOfWeek(new Date(`${date}T00:00:00`), { weekStartsOn }))
-    return bucketTasks(blocks, openTasks, { day: date, today: todayStr, weekEnd })
-  }, [fromToday, blocks, openTasks, date, todayStr, weekStartsOn])
+    return { day: date, today: todayStr, weekEnd }
+  }, [fromToday, date, todayStr, weekStartsOn])
+  const buckets = useMemo(
+    () => dates && bucketTasks(blocks, openTasks, dates),
+    [dates, blocks, openTasks],
+  )
+  const placed = useMemo(
+    () =>
+      new Map([...blocks, ...openTasks].map((row) => [row.id, placedInPanel(row, date, dates)])),
+    [blocks, openTasks, date, dates],
+  )
 
   const dayRows = useMemo(
     () => blocks.toSorted(byDateThenPriority((row) => taskDate(row) ?? date)),
@@ -255,6 +267,11 @@ export function DuePanel({
     return anyLoading || readFailed ? <PanelUnread /> : null
   }
 
+  /** The day a tab stands for, where a task can be dropped; `null` for a tab that is no one day. */
+  const tabDay = (value: Tab): string | null =>
+    value === 'today' ? date : value === 'noDate' ? NO_DATE : null
+  const listDay = buckets && tabDay(tab)
+
   /** A tab's name, its heading's too: the shown day's own is named after that day. */
   const tabLabel = (value: Tab): string =>
     value === 'today' ? formatNearDay(date, todayStr) : t(BUCKET_LABEL_KEYS[value])
@@ -287,6 +304,7 @@ export function DuePanel({
         dataIndex={virtual.index}
         style={virtual.style}
         blockId={block.id}
+        placed={placed.get(block.id)}
         content={block.content}
         contentMaxLength={120}
         emptyContentFallback={t('duePanel.emptyContent')}
@@ -324,7 +342,12 @@ export function DuePanel({
     // container carries no `tabIndex`; keydown bubbles up from the row.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
     <div
-      className={cn('due-panel-content mt-1 space-y-2', COLUMN_FILL_CLASS)}
+      className={cn(
+        'due-panel-content mt-1 space-y-2 rounded-lg',
+        COLUMN_FILL_CLASS,
+        DROP_DAY_CLASS,
+      )}
+      {...(listDay !== null && { 'data-drop-date': listDay })}
       ref={listRef}
       onKeyDown={(e) => {
         if (navHandleKeyDown(e)) e.preventDefault()
@@ -345,6 +368,13 @@ export function DuePanel({
             className="due-panel-blocks relative m-0 list-none p-0"
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
+            {groups && (
+              <DropDayBoxes
+                rows={virtualRows}
+                measurements={virtualizer.measurementsCache}
+                dayOf={(group) => (group.kind === 'bucket' ? tabDay(group.bucket) : undefined)}
+              />
+            )}
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const row = virtualRows[virtualRow.index]
               if (!row) return null
@@ -490,8 +520,9 @@ export function DuePanel({
                   <TabsTrigger
                     key={value}
                     value={value}
-                    className="px-0 tasks-beside:justify-self-start"
+                    className={cn('px-0 tasks-beside:justify-self-start', DROP_DAY_CLASS)}
                     data-testid={`due-panel-tab-${value}`}
+                    data-drop-date={tabDay(value) ?? undefined}
                   >
                     <SectionCount label={tabLabel(value)} count={tabCount(value)} />
                   </TabsTrigger>

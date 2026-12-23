@@ -31,6 +31,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
 import { useToday } from '@/hooks/useToday'
 import { getDateLocale } from '@/lib/date-locale'
 import {
@@ -89,6 +90,14 @@ export function JournalControls(): React.ReactElement {
     })),
   )
   const [calendarOpen, setCalendarOpen] = useState(false)
+  // A dragged task opens the calendar for one drop. That reads its day on the same event, first.
+  const openForDrop = useDropHold(() => {
+    setCalendarOpen(true)
+    document.addEventListener('pointerup', () => setCalendarOpen(false), { once: true })
+  })
+  /** The day an arrow goes to, where a task can be dropped. */
+  const dayAtStep = (days: number) =>
+    mode === 'daily' ? formatDate(addDays(currentDate, days)) : undefined
   function goPrev() {
     if (mode === 'daily') setCurrentDate(subDays(currentDate, 1))
     else if (mode === 'weekly') setCurrentDate(subWeeks(currentDate, 1))
@@ -259,7 +268,8 @@ export function JournalControls(): React.ReactElement {
                 shortcut={previousShortcut}
                 onClick={goPrev}
                 disabled={!canGoPrev}
-                className={STEP}
+                className={cn(STEP, DROP_DAY_CLASS)}
+                data-drop-date={dayAtStep(-1)}
               >
                 <ChevronLeft />
               </IconButton>
@@ -271,6 +281,7 @@ export function JournalControls(): React.ReactElement {
                 chip) the standalone icon below takes over. */}
               <PopoverTrigger asChild>
                 <Button
+                  ref={openForDrop}
                   variant="ghost"
                   size="xs"
                   // `shrink` (the Button base is `shrink-0`): what the row cannot
@@ -303,7 +314,8 @@ export function JournalControls(): React.ReactElement {
                 shortcut={nextShortcut}
                 onClick={goNext}
                 disabled={!canGoNext}
-                className={STEP}
+                className={cn(STEP, DROP_DAY_CLASS)}
+                data-drop-date={dayAtStep(1)}
               >
                 <ChevronRight />
               </IconButton>
@@ -343,6 +355,7 @@ export function JournalControls(): React.ReactElement {
           {hidesDateNav && (
             <PopoverTrigger asChild>
               <IconButton
+                ref={openForDrop}
                 variant="ghost"
                 size="icon-xs"
                 ariaLabel={t('journal.openCalendar')}

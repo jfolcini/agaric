@@ -506,6 +506,18 @@ describe('useAutoScrollUnderPointer', () => {
     expect(page.scrollTop).toBe(MAX_SPEED)
   })
 
+  it('scrolls sideways only an area with a scrollbar for it', () => {
+    const hidden = area(300)
+    hold(hidden, 800, 300)
+    expect(hidden.scrollLeft).toBe(0)
+    const tabs = area(300)
+    tabs.style.overflowX = 'scroll'
+    const page = area(300, tabs)
+    page.style.overflowX = 'scroll'
+    hold(tabs, 800, 300)
+    expect([tabs.scrollLeft, tabs.scrollTop, page.scrollLeft]).toEqual([MAX_SPEED, 0, 0])
+  })
+
   it('has nothing to scroll with the pointer off the window', () => {
     expect(() => hold(null, 900, 300)).not.toThrow()
   })

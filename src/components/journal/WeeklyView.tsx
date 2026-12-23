@@ -14,7 +14,6 @@ import { weekTasks } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DaySection } from '@/components/journal/DaySection'
 import { DayTaskList } from '@/components/journal/DayTaskList'
-import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
@@ -89,14 +88,10 @@ export function WeeklyView({
     [tasks, entries, today],
   )
   const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
-  return (
-    <RescheduleDragSourceProvider>
-      {columns ? (
-        <WeekColumns {...shared} tasksRead={!loading && !failed} />
-      ) : (
-        <WeekList {...shared} onPageDeleted={onPageDeleted} />
-      )}
-    </RescheduleDragSourceProvider>
+  return columns ? (
+    <WeekColumns {...shared} tasksRead={!loading && !failed} />
+  ) : (
+    <WeekList {...shared} onPageDeleted={onPageDeleted} />
   )
 }
 
