@@ -628,7 +628,7 @@ describe('useBlockFlush — split path (#3278)', () => {
     // parse check private to this file.
     // …and against the mount-time baseline, read BEFORE unmount().
     expect(mockShouldSplitOnBlur).toHaveBeenCalledWith('line1\nline2', '')
-    expect(mockSplitBlockFn).toHaveBeenCalledWith('BLK', 'line1\nline2')
+    expect(mockSplitBlockFn).toHaveBeenCalledWith('BLK', 'line1\nline2', { baseText: '' })
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
 
     // The in-flight split is published; `consumePendingSplit`

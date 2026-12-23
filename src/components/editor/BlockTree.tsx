@@ -128,6 +128,7 @@ import {
 } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndoWhile } from '@/stores/undo-holds'
 import { runUnmountFlush } from '@/stores/unmount-flush'
 import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
@@ -814,7 +815,7 @@ export function BlockTree({
   // "Turn into" from the block context menu: converts the right-clicked block
   // (which may differ from the focused block) by rewriting its markdown through
   // the shared `convertBlockContent`, as the `/turn` slash command does.
-  const handleTurnInto = useCallback(
+  const turnInto = useCallback(
     async (blockId: string, blockType: BlockTypeToken, calloutType?: string) => {
       const editorHere = () => {
         const editor = rovingEditorRef.current
@@ -852,7 +853,7 @@ export function BlockTree({
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
       // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const written = edit(blockId, newContent, { revertOnFailure: true })
+      const written = edit(blockId, newContent, { baseText: text, revertOnFailure: true })
       // Not once the write answers: what is typed meanwhile would be lost, and
       // the editor may be on another block by then.
       editor?.mount(blockId, newContent)
@@ -886,6 +887,10 @@ export function BlockTree({
       await load()
     },
     [pageStore, load, edit, splitBlock, rootParentId, t],
+  )
+  const handleTurnInto = useCallback(
+    (...args: Parameters<typeof turnInto>) => holdUndoWhile(rootParentId, () => turnInto(...args)),
+    [rootParentId, turnInto],
   )
 
   // Duplicate a block and its subtree, inserting the copy right after the

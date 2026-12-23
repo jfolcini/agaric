@@ -439,7 +439,9 @@ describe('useEditorBlur', () => {
 
       // The mount-time baseline is read BEFORE unmount() resets it.
       expect(mockShouldSplitOnBlur).toHaveBeenCalledWith(multiParagraph, 'existing content')
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph, {
+        baseText: 'existing content',
+      })
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
@@ -585,7 +587,7 @@ describe('useEditorBlur', () => {
 
       // Early persist should have fired
       expect(mockGetMarkdown).toHaveBeenCalled()
-      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text')
+      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text', { baseText: '' })
       // But editor stays mounted because portal is visible
       expect(mockUnmount).not.toHaveBeenCalled()
     })
@@ -623,7 +625,7 @@ describe('useEditorBlur', () => {
 
       // Step 3 should NOT have called edit() because content needs splitting
       // Step 5 should handle it via splitBlock instead
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph, { baseText: '' })
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
@@ -676,7 +678,7 @@ describe('useEditorBlur', () => {
       // re-edit the identical content. `edit()` is what fires the undo nudge
       // in the store, so one edit() == one undo nudge.
       expect(mockEdit).toHaveBeenCalledTimes(1)
-      expect(mockEdit).toHaveBeenCalledWith('B1', typed)
+      expect(mockEdit).toHaveBeenCalledWith('B1', typed, { baseText: '' })
       expect(mockSplitBlock).not.toHaveBeenCalled()
       // The editor is still torn down (state cleanup), the draft discarded and
       // focus cleared — only the duplicate edit() is skipped.
@@ -716,7 +718,7 @@ describe('useEditorBlur', () => {
       })
 
       expect(mockEdit).toHaveBeenCalledTimes(2)
-      expect(mockEdit).toHaveBeenNthCalledWith(1, 'B1', 'first')
+      expect(mockEdit).toHaveBeenNthCalledWith(1, 'B1', 'first', { baseText: '' })
       expect(mockEdit).toHaveBeenNthCalledWith(2, 'B1', 'first then more', { baseText: '' })
     })
 
@@ -854,7 +856,7 @@ describe('useEditorBlur', () => {
         popup.remove()
         blur()
 
-        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text')
+        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text', { baseText: '' })
       })
 
       it('writes an unchanged document once', async () => {
@@ -865,7 +867,7 @@ describe('useEditorBlur', () => {
         await act(async () => {})
         blur()
 
-        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text')
+        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text', { baseText: '' })
       })
 
       it('writes again once the document changed', () => {
@@ -1814,7 +1816,7 @@ describe('useEditorBlur', () => {
         value_bool: null,
       })
       // The committed content has the succeeded property line stripped.
-      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '')
+      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '', { baseText: 'existing content' })
       // The discard is gated on the WHOLE commit flow's outcome (a promise).
       expect(mockDiscardDraft).toHaveBeenCalledTimes(1)
       const [outcome] = mockDiscardDraft.mock.calls[0] as [Promise<boolean> | undefined]
@@ -1851,7 +1853,7 @@ describe('useEditorBlur', () => {
       await flushMicrotasks()
 
       expect(mockSetProperty).toHaveBeenCalledTimes(1)
-      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '')
+      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '', { baseText: 'context:: home' })
     })
 
     it('on a REJECTED property write keeps the line literal (no strip, nothing lost)', async () => {
@@ -1883,8 +1885,8 @@ describe('useEditorBlur', () => {
       // Data-loss invariant: a failed write writes its line back over the
       // text written on the leave.
       expect(mockEdit.mock.calls).toEqual([
-        ['B1', ''],
-        ['B1', 'context:: home'],
+        ['B1', '', { baseText: 'existing content' }],
+        ['B1', 'context:: home', { baseText: '' }],
       ])
       expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith('Kept as text: context:: home')
       // The commit flow still resolves true — the literal text IS durable.
@@ -1990,7 +1992,9 @@ describe('useEditorBlur', () => {
       expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('B1', 'TODO', false)
       // The marker is stripped: edit() persists the cleaned content, NOT the
       // raw `- [ ] task` string a plain (unfolded) blur would have saved.
-      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', 'task')
+      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', 'task', {
+        baseText: 'existing content',
+      })
       expect(pageStore?.getState().blocks[0]?.todo_state).toBe('TODO')
       // The draft discard is gated on the checkbox commit's own outcome —
       // not skipped just because this branch didn't exist before #3278.
@@ -2031,8 +2035,8 @@ describe('useEditorBlur', () => {
       // The marker survives: the raw content is written back over the text
       // written on the leave, so the box stays re-parseable.
       expect(mockEdit.mock.calls).toEqual([
-        ['B1', 'task'],
-        ['B1', '- [ ] task'],
+        ['B1', 'task', { baseText: 'existing content' }],
+        ['B1', '- [ ] task', { baseText: 'task' }],
       ])
       expect(pageStore?.getState().blocks[0]?.todo_state).toBeNull()
     })

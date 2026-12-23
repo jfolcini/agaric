@@ -184,7 +184,7 @@ export function useEditorBlur(params: {
           if (alreadyWritten) {
             earlyPersistOutcome = prior.outcome
           } else {
-            const outcome = edit(blockId, content)
+            const outcome = edit(blockId, content, { baseText: '' })
             earlyPersistOutcome = outcome
             const written = { doc: rovingEditorRef.current.editor?.state.doc, outcome }
             earlyPersistRef.current = written

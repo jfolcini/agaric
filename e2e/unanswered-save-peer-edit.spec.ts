@@ -198,7 +198,7 @@ test.describe('a save sent under an unanswered one keeps a peer’s edit (#7625)
     )
   })
 
-  test('a slash command after two saves has the last word', async ({ page }) => {
+  test('a slash command after two saves', async ({ page }) => {
     const save = await firstSaveUnanswered(page, 'stored')
 
     await page.clock.install()
@@ -213,8 +213,11 @@ test.describe('a save sent under an unanswered one keeps a peer’s edit (#7625)
     await save.answer()
 
     await expect.poll(() => save.later()).toContain(`${text}! two /heading`)
-    // Before the block is left: leaving it saves the editor's text once more.
-    await expect.poll(() => storedContent(page, BLOCK)).toBe(`# ${text}! two `)
+    // The marker goes after what the peer put at the same place.
+    await expect.poll(() => storedContent(page, BLOCK)).toBe(`Peer: # ${text}! two `)
+    await blurEditors(page)
+    await reopenPage(page, PAGE)
+    expect(await storedContent(page, BLOCK)).toBe(`Peer: # ${text}! two `)
   })
 
   test('a peer’s edit that lands between the two saves', async ({ page }) => {

@@ -7,6 +7,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import {
   CONTENT_COMMIT_DEBOUNCE_MS,
@@ -41,9 +42,8 @@ describe('useDebouncedContentCommit base text (#6533)', () => {
     vi.useRealTimers()
   })
 
-  it('sends the stored text as the base, then the text it committed', async () => {
-    const { handle, state } = makeHandle('stored', 'stored one')
-    const edit = vi.fn<Props['edit']>().mockResolvedValue(true)
+  /** The hook on `handle`'s editor; the function returned makes it commit. */
+  function renderCommit(handle: RovingEditorHandle, edit: Props['edit']) {
     const { result } = renderHook(() =>
       useDebouncedContentCommit({
         isFocused: true,
@@ -52,12 +52,18 @@ describe('useDebouncedContentCommit base text (#6533)', () => {
         edit,
       }),
     )
-    const commit = async () => {
+    return async () => {
       act(() => result.current.schedule())
       await act(async () => {
         await vi.advanceTimersByTimeAsync(CONTENT_COMMIT_DEBOUNCE_MS)
       })
     }
+  }
+
+  it('sends the stored text as the base, then the text it committed', async () => {
+    const { handle, state } = makeHandle('stored', 'stored one')
+    const edit = vi.fn<Props['edit']>().mockResolvedValue(true)
+    const commit = renderCommit(handle, edit)
 
     await commit()
     state.markdown = 'stored one two'
@@ -67,5 +73,39 @@ describe('useDebouncedContentCommit base text (#6533)', () => {
       ['B1', 'stored one', { baseText: 'stored' }],
       ['B1', 'stored one two', { baseText: 'stored one' }],
     ])
+  })
+
+  it('leaves the baseline of text a command put in the editor before the commit answered', async () => {
+    const { handle, state } = makeHandle('stored', 'stored one')
+    const answer = deferred<boolean>()
+    const commit = renderCommit(
+      handle,
+      vi.fn<Props['edit']>(() => answer.promise),
+    )
+    await commit()
+
+    state.stored = '# stored one'
+    state.markdown = '# stored one'
+    await act(async () => answer.resolve(true))
+
+    expect(handle.storedMarkdown).toBe('# stored one')
+  })
+
+  it('ends on the later of two commits sent before the first answered', async () => {
+    const { handle, state } = makeHandle('stored', 'stored one')
+    const first = deferred<boolean>()
+    const second = deferred<boolean>()
+    const commit = renderCommit(
+      handle,
+      vi.fn<Props['edit']>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise),
+    )
+    await commit()
+    state.markdown = 'stored one two'
+    await commit()
+
+    await act(async () => first.resolve(true))
+    expect(handle.storedMarkdown).toBe('stored one')
+    await act(async () => second.resolve(true))
+    expect(handle.storedMarkdown).toBe('stored one two')
   })
 })
