@@ -1643,6 +1643,81 @@ pub async fn cascade_soft_delete_subtree(
     .rows_affected())
 }
 
+#[cfg(test)]
+mod check_property_write_tests {
+    use super::*;
+
+    const HERE: &str = "01HZ000000000000000000SPC1";
+    const THERE: &str = "01HZ000000000000000000SPC2";
+    const SOURCE: &str = "01HZ00000000000000000000B1";
+    const NEAR: &str = "01HZ00000000000000000000B2";
+    const FAR: &str = "01HZ00000000000000000000B3";
+
+    /// What a paste asks before its first write: a reference has to name a
+    /// block, alone or as any item of a list, and one of the block's own space.
+    #[tokio::test]
+    async fn a_reference_is_taken_only_to_a_block_of_the_same_space() {
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for id in [HERE, THERE, SOURCE, NEAR, FAR] {
+            sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'page', '')")
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        for space in [HERE, THERE] {
+            sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+                .bind(space)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        for (id, space) in [(SOURCE, HERE), (NEAR, HERE), (FAR, THERE)] {
+            sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ?")
+                .bind(space)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let one = |target: &str| PropertyValueFields {
+            value_ref: Some(BlockId::from_trusted(target)),
+            ..Default::default()
+        };
+        let list = |targets: &[&str]| PropertyValueFields {
+            value_list: Some(PropertyList(
+                targets
+                    .iter()
+                    .map(|id| PropertyListItem::Text((*id).to_owned()))
+                    .collect(),
+            )),
+            ..Default::default()
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        for (value, multiple, taken) in [
+            (one(NEAR), false, true),
+            (one(FAR), false, false),
+            (one("some old text"), false, false),
+            (list(&[NEAR, SOURCE]), true, true),
+            (list(&[NEAR, FAR]), true, false),
+        ] {
+            let declared = PropertyDeclaration {
+                value_type: "ref".to_owned(),
+                options: None,
+                multiple,
+            };
+            let asked = format!("{value:?}");
+            let answer =
+                check_property_write(&mut conn, SOURCE, "related", value, Some(&declared)).await;
+            assert_eq!(answer.is_ok(), taken, "{asked}: {answer:?}");
+            assert!(
+                matches!(answer, Ok(()) | Err(AppError::Validation { .. })),
+                "{asked}: {answer:?}"
+            );
+        }
+    }
+}
+
 // ===========================================================================
 // Tests — `validate_property_value` matrix
 // ===========================================================================
