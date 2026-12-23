@@ -311,6 +311,8 @@ class DragController {
 
   update(view: EditorView, previous: EditorState): void {
     this.grip.update(view, previous)
+    // The drop's slot counts blocks, and a block a peer added shifts them.
+    if (this.dragging && view.state.doc !== previous.doc) this.track()
   }
 
   destroy(): void {

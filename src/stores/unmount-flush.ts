@@ -43,6 +43,7 @@ import {
   readFlushSeq,
 } from '@/stores/inline-property-commit'
 import { trackPageFlush } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 // Saves that land only once an IPC answers (the checkbox and property
 // branches, a paste into the block), by block id. Until then a
@@ -205,6 +206,8 @@ async function commitTyped(
   invokeSync: <T>(fn: () => T) => T,
 ): Promise<boolean> {
   const { blockId, loaded, changed, edit, pageStore, rootParentId, dedupe } = deps
+  // The user can switch spaces while a step saves.
+  const spaceId = useSpaceStore.getState().currentSpaceId
   const folded = classified.kind === 'checkbox' ? classified.cleanContent : changed
   const added = addedInlineProperties(loaded, folded)
   let content = stripPropertyLines(folded, new Set(added.map((prop) => prop.lineIndex)))
@@ -248,6 +251,7 @@ async function commitTyped(
       edit: write,
       pageStore,
       rootParentId,
+      spaceId,
     })
     if (!current()) return true
   }
@@ -260,5 +264,6 @@ async function commitTyped(
     textSaved: lastWrite,
     mySeq,
     edit: write,
+    spaceId,
   })
 }

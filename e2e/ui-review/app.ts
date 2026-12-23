@@ -118,16 +118,21 @@ export async function dismiss(page: Page, layout: Layout, presses = 2): Promise<
   )
   for (let i = 0; i < presses; i++) {
     const open = await layers.count()
-    if (open === 0) {
-      if (layout === 'phone') return
+    if (layout === 'desktop') {
       await page.keyboard.press('Escape')
+      // A layer that is still closing takes the next press too.
+      if (open > 0) {
+        await expect
+          .poll(() => layers.count(), { timeout: 1_500 })
+          .toBeLessThan(open)
+          .catch((err: unknown) => console.warn(`ui-review: dismiss: ${String(err)}`))
+      }
       continue
     }
-    // A tap while the layer still slides in can miss, and an Escape right after
-    // another goes to the layer that is still closing: up to three.
+    if (open === 0) return
+    // A tap while the layer still slides in can miss: up to three.
     const closed = expect(async () => {
-      if (layout === 'desktop') await page.keyboard.press('Escape')
-      else await page.touchscreen.tap((page.viewportSize()?.width ?? 0) - 3, 2)
+      await page.touchscreen.tap((page.viewportSize()?.width ?? 0) - 3, 2)
       await expect.poll(() => layers.count(), { timeout: 1_500 }).toBeLessThan(open)
     }).toPass({ timeout: 4_000 })
     await closed.catch((err: unknown) => console.warn(`ui-review: dismiss: ${String(err)}`))

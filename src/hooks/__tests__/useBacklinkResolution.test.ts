@@ -32,6 +32,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import { renderBlockLink } from '@/components/RichContentRenderer/marks/blockLink'
 import { renderBlockRef } from '@/components/RichContentRenderer/marks/blockRef'
 import { renderTagRef } from '@/components/RichContentRenderer/marks/tagRef'
@@ -308,6 +309,84 @@ describe('useBacklinkResolution', () => {
       expect(result.current.resolveBlockTitle(ULID_A)).toBe('New Title')
     })
     expect(useResolveStore.getState().resolveTitle(ULID_A)).toBe('New Title')
+  })
+
+  it('clearCache keeps a broken link broken until the backend answers again', async () => {
+    mockedBatchResolve.mockResolvedValueOnce([])
+    const groups = [makeGroup([{ id: 'B1', content: `See [[${ULID_A}]]` }])]
+    const { result, rerender } = renderHook(({ g }) => useBacklinkResolution(g), {
+      initialProps: { g: groups },
+    })
+    await waitFor(() => {
+      expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted')
+    })
+
+    // The refetch brings the same groups, so the resolve pass does not run.
+    act(() => {
+      result.current.clearCache()
+    })
+    expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted')
+
+    const answer = deferred<unknown[]>()
+    mockedBatchResolve.mockReturnValueOnce(answer.promise)
+    rerender({ g: [...groups] })
+    expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted')
+    await act(async () => {
+      answer.resolve([{ id: ULID_A, title: 'Back', block_type: 'page', deleted: false }])
+    })
+    expect(result.current.resolveBlockStatus(ULID_A)).toBe('active')
+    expect(result.current.resolveBlockTitle(ULID_A)).toBe('Back')
+  })
+
+  it('asks again for a broken link out of view only after a clearCache', async () => {
+    mockedBatchResolve.mockResolvedValue([])
+    const showing = (ulid: string) => [makeGroup([{ id: 'B1', content: `See [[${ulid}]]` }])]
+    const { result, rerender } = renderHook(({ g }) => useBacklinkResolution(g), {
+      initialProps: { g: showing(ULID_A) },
+    })
+    await waitFor(() => expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted'))
+    rerender({ g: showing(ULID_B) })
+    await waitFor(() => expect(result.current.resolveBlockStatus(ULID_B)).toBe('deleted'))
+    rerender({ g: showing(ULID_A) })
+    expect(mockedBatchResolve.mock.calls.map(([ids]) => ids)).toEqual([[ULID_A], [ULID_B]])
+
+    act(() => result.current.clearCache())
+    rerender({ g: showing(ULID_B) })
+    await waitFor(() => expect(result.current.resolveBlockStatus(ULID_A)).toBe('active'))
+    rerender({ g: showing(ULID_A) })
+    expect(mockedBatchResolve.mock.calls.map(([ids]) => ids)).toEqual([
+      [ULID_A],
+      [ULID_B],
+      [ULID_B],
+      [ULID_A],
+    ])
+    await waitFor(() => expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted'))
+  })
+
+  it('a clearCache while a forced pass runs is not ended by the answer to that pass', async () => {
+    const row = (title: string) => ({ id: ULID_A, title, block_type: 'page', deleted: false })
+    mockedBatchResolve.mockResolvedValueOnce([row('First')])
+    const groups = [makeGroup([{ id: 'B1', content: `See [[${ULID_A}]]` }])]
+    const { result, rerender } = renderHook(({ g }) => useBacklinkResolution(g), {
+      initialProps: { g: groups },
+    })
+    await waitFor(() => expect(result.current.resolveBlockTitle(ULID_A)).toBe('First'))
+
+    const answer = deferred<unknown[]>()
+    mockedBatchResolve.mockReturnValueOnce(answer.promise)
+    act(() => result.current.clearCache())
+    rerender({ g: [...groups] })
+    act(() => result.current.clearCache())
+    await act(async () => answer.resolve([row('Second')]))
+    expect(result.current.resolveBlockTitle(ULID_A)).toBe('Second')
+
+    mockedBatchResolve.mockResolvedValueOnce([row('Third')])
+    rerender({ g: [...groups] })
+    await waitFor(() => expect(result.current.resolveBlockTitle(ULID_A)).toBe('Third'))
+
+    // Answered: the next pass reads the store.
+    rerender({ g: [...groups] })
+    expect(mockedBatchResolve).toHaveBeenCalledTimes(3)
   })
 
   it('clearCache does not clear the shared store for other consumers', async () => {

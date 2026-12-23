@@ -79,9 +79,12 @@ export function SearchModeGroups({
                     listbox options would violate ARIA. SnippetHighlight
                     is the pure renderer extracted in . */}
                 {block.snippet != null && block.snippet.length > 0 ? (
-                  <SnippetHighlight snippet={block.snippet} className="truncate bidi-plaintext" />
+                  <SnippetHighlight
+                    snippet={block.snippet}
+                    className="truncate font-note bidi-plaintext"
+                  />
                 ) : (
-                  <span className="truncate bidi-plaintext">
+                  <span className="truncate font-note bidi-plaintext">
                     {renderRichContent(block.content ?? '', {
                       inline: true,
                       interactive: false,
