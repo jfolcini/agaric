@@ -4,7 +4,9 @@
 
 `viewQueryBlock` turns a view's payload into the line and the list of what it leaves out, and the menu only shows its answer. It tries the search syntax first and the coded form next, as *Build query* does. The coded form has no place for search words, so a view with both has no line.
 
-`filterToQueryText` takes the words, writes them before the conditions, and keeps the text only when both read back. So words that read as a filter have no text, and an `OR` on either side is in parentheses. A group of one condition no longer gets any: `(state:TODO)` reads as a word, and a query on *Any* with one condition and words would have had no block. *Build query* saves such a group as text now, too.
+`filterToQueryText` takes the words, writes them before the conditions, and keeps the text only when both read back. So words that read as a filter have no text, and an `OR` on either side is in parentheses. A group of one condition no longer gets any: `(state:TODO)` reads as a word, and a query on *Any* with one condition and words would have had no block. *Build query* saves a group of one inside another as text now, too; the results are the same.
+
+A paste reads its line as Markdown, so `__init__` came out as bold and the block found nothing. Such a line is copied escaped, as the editor stores it typed; a `[[Page]]`, which a paste makes a link either way, takes the coded form in a condition and has no line among words.
 
 Summaries is the word the form uses for the issue's sums. A board is named with its groups, as the view has both.
 

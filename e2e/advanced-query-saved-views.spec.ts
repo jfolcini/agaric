@@ -231,6 +231,35 @@ test.describe('Copy as query block @search @editor @pages', () => {
     await finishAndCompare(page, 'quokka tea', ['quokka lunch'], resultRows(page))
   })
 
+  test('search words that hold Markdown find the same block after a paste, in block and page mode', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [
+      { content: 'numbat code in \\_\\_init\\_\\_ here', todo: 'TODO' },
+    ])
+    await page.getByRole('searchbox', { name: 'Full-text search' }).fill('__init__')
+    // A pasted query block holds the words too, and is no task.
+    await addStates(page, 'TODO')
+    await expect(resultRows(page)).toHaveText([/numbat code/])
+    const line = await copyView(page, PLAIN)
+
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(page, COPIES)
+    await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+    await saveBlock(page)
+    await expect(pasted(page)).toHaveText([/numbat code/])
+
+    await seedPage(page, 'Page copies', [
+      [0, ''],
+      [0, 'after'],
+    ])
+    await openInPageMode(page, 'Page copies', 2)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).first().click()
+    await pasteText(page.locator(PAGE_EDITOR), line)
+    await page.locator(`${PAGE_EDITOR} [data-page-block]`).last().click()
+    await expect(pasted(page)).toHaveText([/numbat code/])
+  })
+
   test('a view with a NOT is pasted in page mode in the coded form, newest first', async ({
     page,
   }) => {

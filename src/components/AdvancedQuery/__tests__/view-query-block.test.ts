@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { viewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
+import { needsBlockPath } from '@/editor/extensions/html-paste'
+import { parseLine, serialize } from '@/editor/markdown-serializer'
 import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
 import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import { unescapeQueryText } from '@/lib/query-text'
 import type { SavedQuerySpec } from '@/stores/advancedQuery'
 
 const TODO: FilterPrimitive = { type: 'State', values: ['TODO'], is_null: false, exclude: false }
@@ -22,6 +25,25 @@ const view = (spec: Partial<SavedQuerySpec>): SavedQuerySpec => ({
 /** What a `v2:` line holds. */
 const coded = (line: string | undefined) =>
   decodeInlineQueryPayload(line?.slice('{{query '.length, -2) ?? '')
+
+/** The query a block reads once `line` is pasted, which reads it as Markdown (`pasteOneLine`). */
+function pastedQuery(line: string | undefined): string {
+  if (line === undefined || needsBlockPath(line)) return 'rewritten by the block path'
+  const stored = serialize({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: parseLine(line) }],
+  })
+  return unescapeQueryText(stored.slice('{{query '.length, -2))
+}
+
+const property = (value: string): FilterExpr =>
+  all(
+    leaf({
+      type: 'HasProperty',
+      key: 'fn',
+      predicate: { type: 'Eq', value: { type: 'Text', value } },
+    }),
+  )
 
 describe('viewQueryBlock', () => {
   it('writes conditions the search syntax can say as readable text, words first', () => {
@@ -89,6 +111,40 @@ describe('viewQueryBlock', () => {
   it('has no line for words beside conditions only the coded form holds', () => {
     expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: 'budget' }))).toBeNull()
     expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: '  ' }))).not.toBeNull()
+  })
+
+  it.each([
+    '__init__',
+    '_draft_',
+    '$$x$$',
+    '**bold** plan',
+    'a*b*c',
+    'https://a.b/_x_',
+    '`code`',
+    '^^x^^',
+    '<https://a.b>',
+  ])('keeps the words %s through a paste', (fulltext) => {
+    const block = viewQueryBlock(view({ filter: all(), fulltext }))
+    expect(pastedQuery(block?.line)).toBe(fulltext)
+  })
+
+  it('writes a tag as its chip', () => {
+    const tag = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+    expect(viewQueryBlock(view({ filter: all(leaf({ type: 'Tag', tag })) }))?.line).toBe(
+      `{{query #[${tag}]}}`,
+    )
+  })
+
+  it('keeps a value that holds Markdown through a paste, as readable text', () => {
+    const block = viewQueryBlock(view({ filter: property('__init__.py') }))
+    expect(block?.line).toBe(String.raw`{{query prop:fn=\_\_init\_\_.py}}`)
+    expect(pastedQuery(block?.line)).toBe('prop:fn=__init__.py')
+  })
+
+  it('writes a value naming a page, which a paste makes a link, in the coded form, and has no line for such words', () => {
+    const filter = property('[[Quick]]')
+    expect(coded(viewQueryBlock(view({ filter }))?.line)).toEqual({ filter, table: false })
+    expect(viewQueryBlock(view({ filter: all(), fulltext: '[[Quick]]' }))).toBeNull()
   })
 
   it('has no line for search words that read as a filter', () => {
