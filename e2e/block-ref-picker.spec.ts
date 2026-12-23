@@ -17,7 +17,7 @@ import {
  *
  * The (( trigger opens a search-based picker that searches block content
  * via the `search_blocks` IPC command. Selecting an item inserts a
- * block_ref chip (violet chip with data-testid="block-ref-chip").
+ * block_ref chip (the chip with data-testid="block-ref-chip").
  *
  * Note: The picker requires at least 2 characters of query text to
  * return search results (searchBlockRefs guards with q.length < 2).
