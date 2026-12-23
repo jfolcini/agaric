@@ -21,3 +21,5 @@ With it, after #7609 (decided by the maintainer): the number on a phone's *Filte
 ## Verification
 
 Each rule was broken once and seen red. In the CSS: the overlap, the room at the top, the cut and its slide in step with the header, the scroll padding, where the bars stand, the keyboard's hold, each of the two bars, `visibility`. In `useScrollPast`: the slop, the row's own height, the app's scrolls, Enter, a mouse's Back button, an inner list. In the tabs store: switching, going back, closing, deleting, reopening, each while another view shows, the top of the stack. The drag, the picker and the tablet's toolbar were red on the first version of the branch, and the row that comes with a view on the second. In the strip: the page just left. The mock lane ran whole.
+
+`graph-restore` opens a page first now: the first page left brings the row, the graph gets a row's height less room, and it centres anew as on any resize.
