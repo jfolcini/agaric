@@ -30,6 +30,7 @@ const stableDnDReturn = {
   activeId: null,
   overId: null,
   projected: null,
+  liftedTasks: [],
   visibleItems: [] as FlatBlock[],
   sensors: [],
   handleDragStart: vi.fn(),

@@ -120,6 +120,8 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **DnD sensors split by pointer type.**
   Desktop = `PointerSensor`, distance threshold (start drag immediately on a few pixels of movement).
   Touch = `TouchSensor` on the whole block row, delay threshold (400 ms hold) — otherwise every scroll gesture would start a drag.
+- **A day that takes a dragged task** is a `data-drop-date` element with `DROP_DAY_CLASS` (`src/hooks/useDropDay.ts`), inside a `RescheduleDragSourceProvider`.
+  The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
 - **`onPointerDown`, never `onMouse*`.**

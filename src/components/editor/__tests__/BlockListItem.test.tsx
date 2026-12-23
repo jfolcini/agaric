@@ -1,9 +1,3 @@
-// @vitest-environment jsdom
-// The dragStart assertion relies on `fireEvent.dragStart(li, { dataTransfer })`
-// passing the test's dataTransfer reference through to the component. jsdom honours
-// this; happy-dom's DragEvent constructor reconstructs a fresh DataTransfer and
-// discards the test's object, so component mutations never surface back.
-
 /**
  * Tests for BlockListItem component.
  *
@@ -26,7 +20,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -130,7 +124,7 @@ vi.mock('@/components/pages/PageLink', () => ({
 
 import { toast } from 'sonner'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import { dayFromToday, formatFullDate } from '@/lib/date-utils'
@@ -485,63 +479,6 @@ describe('BlockListItem', () => {
 
     expect(screen.getByText('**bold** and [[link]]')).toBeInTheDocument()
   })
-
-  // 20. Draggable: li is not draggable when blockId is not provided
-  it('is not draggable when blockId is omitted', () => {
-    render(
-      <ul>
-        <BlockListItem {...defaultProps()} />
-      </ul>,
-    )
-
-    const li = screen.getByRole('listitem')
-    expect(li).not.toHaveAttribute('draggable', 'true')
-  })
-
-  // 21. Draggable: li is draggable when blockId is provided
-  it('is draggable when blockId is provided', () => {
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-123' })} />
-      </ul>,
-    )
-
-    const li = screen.getByRole('listitem')
-    expect(li).toHaveAttribute('draggable', 'true')
-  })
-
-  // 22. Draggable: has cursor-grab class when blockId is provided
-  it('has cursor-grab class when blockId is provided', () => {
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-123' })} />
-      </ul>,
-    )
-
-    const li = screen.getByRole('listitem')
-    expect(li.className).toContain('cursor-grab')
-  })
-
-  // 23. Draggable: onDragStart sets correct MIME type and blockId
-  it('sets reschedule MIME type and blockId on dragStart', () => {
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-xyz' })} />
-      </ul>,
-    )
-
-    const li = screen.getByRole('listitem')
-    const setData = vi.fn()
-    const dataTransfer = {
-      setData,
-      effectAllowed: 'uninitialized',
-    }
-
-    fireEvent.dragStart(li, { dataTransfer })
-
-    expect(setData).toHaveBeenCalledWith('application/x-block-reschedule', 'block-xyz')
-    expect(dataTransfer.effectAllowed).toBe('move')
-  })
 })
 
 // ─── isFocused prop ────────────────────────────────────────────────────────
@@ -744,10 +681,9 @@ describe('BlockListItem — the calendar of an undated task', () => {
     expect(screen.getByTestId('reschedule-btn')).toHaveClass('not-coarse:hidden')
   })
 
-  it('is there without drag, and dates the block and tells the list', async () => {
+  it('is there without a list that placed it, and dates the block and tells the list', async () => {
     const onDateChanged = vi.fn()
     renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', onDateChanged })
-    expect(screen.getByRole('listitem')).toHaveAttribute('draggable', 'false')
 
     await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
     act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
@@ -759,7 +695,7 @@ describe('BlockListItem — the calendar of an undated task', () => {
     ['it has a due date', { dueDate: '2025-06-15' }],
     ['it has a scheduled date', { scheduledDate: '2025-06-15' }],
     ['it is no task', { taskState: null }],
-  ])('is absent from a row without drag when %s', (_name, overrides) => {
+  ])('is absent from a row no list placed when %s', (_name, overrides) => {
     renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', ...overrides })
     expect(screen.queryByTestId('reschedule-btn')).not.toBeInTheDocument()
   })
@@ -1056,7 +992,7 @@ describe('BlockListItem — one task row (#7040)', () => {
       dueDate: '2099-08-09',
       scheduledDate: '2099-08-01',
       headingDate: '2099-08-04',
-      placedBy: ['scheduled_date'],
+      placed: { task: makeBlock(), fields: ['scheduled_date'] },
     })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
@@ -1187,7 +1123,9 @@ describe('BlockListItem — one task row (#7040)', () => {
     })
 
     it('Tomorrow moves the scheduled date of a row its list placed by it', async () => {
-      const user = await openMenu({ placedBy: ['scheduled_date'] })
+      const user = await openMenu({
+        placed: { task: makeBlock({ id: 'BLOCK1' }), fields: ['scheduled_date'] },
+      })
       await user.click(screen.getByRole('menuitem', { name: 'Tomorrow' }))
       await waitFor(() => expect(mockSet).toHaveBeenCalled())
       expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'scheduled_date', dayFromToday(1)]])

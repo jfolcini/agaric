@@ -20,7 +20,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ── Module mocks (must be before imports) ────────────────────────────────
 
-vi.mock('@dnd-kit/core', () => ({
+vi.mock('@dnd-kit/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dnd-kit/core')>()),
+  closestCenter: () => [{ id: 'CLOSEST' }],
   PointerSensor: 'PointerSensor',
   TouchSensor: 'TouchSensor',
   KeyboardSensor: 'KeyboardSensor',
@@ -89,6 +91,12 @@ vi.mock('@/hooks/useIsTouch', () => ({
   useIsTouch: vi.fn(() => false),
 }))
 
+const takesTasks = vi.hoisted(() => ({ current: false }))
+vi.mock('@/hooks/useRescheduleDragSource', () => ({
+  useRescheduleDragSourceEnabled: () => takesTasks.current,
+}))
+vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
+
 vi.mock('@/lib/logger', () => ({
   logger: {
     warn: vi.fn(),
@@ -102,6 +110,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { slotAmongAll, useBlockDnD } from '@/components/block-tree/use-block-dnd'
+import { moveTasks } from '@/hooks/block-value-write'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { logger } from '@/lib/logger'
 import { capturePreDragFocus, consumePreDragFocus } from '@/lib/pre-drag-focus'
@@ -167,7 +176,7 @@ function makeDefaultParams(
 
 /** Create a minimal DragStartEvent-like object. */
 function makeDragStartEvent(id: string) {
-  return { active: { id } } as { active: { id: string } }
+  return { active: { id }, activatorEvent: { type: 'pointerdown', target: null } }
 }
 
 /** Create a minimal DragMoveEvent-like object. */
@@ -2061,6 +2070,141 @@ describe('useBlockDnD', () => {
       expect(params.moveBlocks).toHaveBeenCalledWith(['A', 'B'], null, 2)
       expect(params.setFocused).toHaveBeenCalledWith('A')
     })
+  })
+})
+
+describe('a drag to another day (#7616)', () => {
+  const WED = '2099-01-07'
+  const THU = '2099-01-08'
+  const blocks = [
+    makeBlock({ id: 'A', todo_state: 'TODO', due_date: WED, scheduled_date: THU }),
+    makeBlock({ id: 'B', todo_state: 'TODO', due_date: null, scheduled_date: THU }),
+    makeBlock({ id: 'LINE', todo_state: null }),
+  ]
+  const days = new Map<string, HTMLElement>()
+  let under: Element | null = null
+
+  beforeEach(() => {
+    takesTasks.current = true
+    days.clear()
+    for (const [i, date] of [WED, THU].entries()) {
+      const el = document.createElement('div')
+      el.dataset['dropDate'] = date
+      // Wednesday is 0 to 100 px down the page, Thursday under it.
+      el.getBoundingClientRect = () => new DOMRect(0, i * 100, 100, 100)
+      document.body.append(el)
+      days.set(date, el)
+    }
+    document.elementFromPoint = () => under
+    return () => {
+      takesTasks.current = false
+      for (const el of days.values()) el.remove()
+    }
+  })
+
+  const day = (date: string) => days.get(date) as HTMLElement
+  function lift(
+    id: string,
+    { type = 'pointerdown', selected }: { type?: string; selected?: string[] } = {},
+  ) {
+    const params = makeDefaultParams({
+      blocks,
+      collapsedVisible: blocks,
+      ...(selected && { selectedBlockIds: selected }),
+    })
+    const { result } = renderHook(() => useBlockDnD(params))
+    act(() =>
+      result.current.handleDragStart({
+        active: { id },
+        activatorEvent: { type, target: day(WED) },
+      } as never),
+    )
+    const collide = (y: number) =>
+      result.current.collisionDetection({ pointerCoordinates: { x: 10, y } } as never)
+    return { result, params, collide }
+  }
+  type Lifted = ReturnType<typeof lift>
+  function dropOver(el: Element | null, { result }: Lifted, id = 'A', over: string | null = null) {
+    under = el
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1 }))
+      result.current.handleDragEnd(makeDragEndEvent(id, over) as never)
+    })
+  }
+
+  it('changes the dates of the task that are the day it left, and reorders nothing', () => {
+    const drag = lift('A')
+    dropOver(day(THU), drag, 'A', 'B')
+    expect(moveTasks).toHaveBeenCalledExactlyOnceWith(
+      [{ task: blocks[0], fields: ['due_date'] }],
+      THU,
+    )
+    expect(drag.params.reorder).not.toHaveBeenCalled()
+    expect(drag.params.moveToParent).not.toHaveBeenCalled()
+    expect(drag.result.current.dropSettles).toBe(false)
+    expect(drag.result.current.liftedTasks).toEqual([])
+  })
+
+  it('takes the tasks selected with it, and no other', () => {
+    const drag = lift('A', { selected: ['A', 'B', 'LINE'] })
+    expect(drag.result.current.liftedTasks.map(({ task }) => task.id)).toEqual(['A', 'B'])
+    dropOver(day(THU), drag)
+    expect(vi.mocked(moveTasks).mock.calls[0]?.[0]).toEqual([
+      { task: blocks[0], fields: ['due_date'] },
+      { task: blocks[1], fields: [] },
+    ])
+    expect(lift('A', { selected: ['B', 'LINE'] }).result.current.liftedTasks).toHaveLength(1)
+  })
+
+  it('goes nowhere on its own day or off every day', () => {
+    dropOver(day(WED), lift('A'))
+    dropOver(document.body, lift('A'))
+    expect(moveTasks).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a line that is no task', 'LINE', {}],
+    ['a line dragged with tasks selected', 'LINE', { selected: ['A', 'LINE'] }],
+    ['a drag from the keyboard', 'A', { type: 'keydown' }],
+  ])('%s gives no day a task', (_name, id, options) => {
+    const drag = lift(id, options)
+    expect(drag.result.current.liftedTasks).toEqual([])
+    dropOver(day(THU), drag, id)
+    expect(moveTasks).not.toHaveBeenCalled()
+  })
+
+  it('takes no tasks where no day does', () => {
+    takesTasks.current = false
+    const drag = lift('A')
+    expect(drag.result.current.liftedTasks).toEqual([])
+    under = day(THU)
+    expect(drag.collide(150)).toEqual([{ id: 'CLOSEST' }])
+  })
+
+  it('lands among the notes only on their own day, and beside it', () => {
+    const { collide } = lift('LINE')
+    under = day(WED)
+    expect(collide(50)).toEqual([{ id: 'CLOSEST' }])
+    under = document.body
+    expect(collide(0)).toEqual([{ id: 'CLOSEST' }])
+    expect(collide(100)).toEqual([{ id: 'CLOSEST' }])
+    expect(collide(-1)).toEqual([])
+    expect(collide(101)).toEqual([])
+    under = day(THU)
+    expect(collide(50)).toEqual([])
+  })
+
+  it('gives the edited block its focus back', () => {
+    const drag = lift('A')
+    capturePreDragFocus('B')
+    act(() =>
+      drag.result.current.handleDragStart({
+        active: { id: 'A' },
+        activatorEvent: { type: 'pointerdown', target: day(WED) },
+      } as never),
+    )
+    dropOver(day(THU), drag)
+    expect(drag.params.setFocused).toHaveBeenLastCalledWith('B')
   })
 })
 

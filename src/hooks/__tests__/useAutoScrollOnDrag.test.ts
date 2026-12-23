@@ -14,7 +14,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MAX_SPEED, SCROLL_ZONE, useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
+import {
+  MAX_SPEED,
+  SCROLL_ZONE,
+  useAutoScrollOnDrag,
+  useAutoScrollUnderPointer,
+} from '@/hooks/useAutoScrollOnDrag'
 
 // ── RAF mock ────────────────────────────────────────────────────────────
 
@@ -456,5 +461,52 @@ describe('useAutoScrollOnDrag', () => {
       localStorage.clear()
       window.matchMedia = originalMatchMedia
     }
+  })
+})
+
+describe('useAutoScrollUnderPointer', () => {
+  /** A scroll area of 100 to 600 px down the page, with `more` px to scroll. */
+  function area(more: number, inside?: HTMLElement): HTMLElement {
+    const el = document.createElement('div')
+    el.dataset['slot'] = 'scroll-area-viewport'
+    el.getBoundingClientRect = () => new DOMRect(0, 100, 800, 500)
+    for (const side of ['scrollTop', 'scrollLeft']) {
+      let at = 0
+      Object.defineProperty(el, side, {
+        get: () => at,
+        set: (v: number) => {
+          at = Math.max(0, Math.min(more, v))
+        },
+      })
+    }
+    if (inside) el.append(inside)
+    return el
+  }
+  function hold(on: Element | null, clientX: number, clientY: number): void {
+    document.elementFromPoint = () => on
+    const { unmount } = renderHook(() => useAutoScrollUnderPointer(true))
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY }))
+      flushRAF()
+    })
+    unmount()
+  }
+
+  it('scrolls the innermost area at whose edge the pointer is', () => {
+    const inner = area(300)
+    const page = area(300, inner)
+    hold(inner, 400, 600)
+    expect([inner.scrollTop, page.scrollTop]).toEqual([MAX_SPEED, 0])
+  })
+
+  it('scrolls the area around one that is at its end', () => {
+    const inner = area(0)
+    const page = area(300, inner)
+    hold(inner, 400, 600)
+    expect(page.scrollTop).toBe(MAX_SPEED)
+  })
+
+  it('has nothing to scroll with the pointer off the window', () => {
+    expect(() => hold(null, 900, 300)).not.toThrow()
   })
 })

@@ -1,20 +1,17 @@
-/** Tests for DayTaskList: its rows, its one tab stop, its steps, and a drag from it onto a day. */
+/** Tests for DayTaskList: its rows, its one tab stop, and its steps. */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import type { PlacedTask } from '@/components/agenda/task-buckets'
 import { DayTaskList } from '@/components/journal/DayTaskList'
-import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
-import type { RescheduleField } from '@/hooks/useBlockReschedule'
+import type { PlacedTask, RescheduleField } from '@/hooks/useBlockReschedule'
 import { t } from '@/lib/i18n'
 
-const mockedInvoke = vi.mocked(invoke)
 const TITLES = new Map([['PAGE_1', 'Projects']])
 
 function placed(
@@ -35,28 +32,9 @@ function placed(
   }
 }
 
-/** A drag's data, kept as a browser keeps it. */
-function dataTransfer() {
-  const data = new Map<string, string>()
-  return {
-    get types() {
-      return [...data.keys()]
-    },
-    setData: (type: string, value: string) => void data.set(type, value),
-    getData: (type: string) => data.get(type) ?? '',
-    effectAllowed: '',
-    dropEffect: '',
-  }
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
-  mockedInvoke.mockImplementation(
-    mockInvokeCommands({
-      get_block: () => makeBlockRow({ id: 'T', due_date: null, scheduled_date: null }),
-      set_property_batch: () => ({ updated: 1, op_refs: [] }),
-    }),
-  )
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands({}))
 })
 
 describe('DayTaskList', () => {
@@ -173,37 +151,4 @@ describe('DayTaskList', () => {
     fireEvent.click(document.querySelector('[data-slot="sheet-overlay"]') as Element)
     expect(onNavigateToPage).not.toHaveBeenCalled()
   })
-
-  const DATES = { due: '2099-01-05', scheduled: '2099-01-02' }
-  it.each([
-    ['its scheduled day', DATES, ['scheduled_date'], ['scheduled_date']],
-    ['its due day', DATES, ['due_date'], ['due_date']],
-    [
-      'a list both dates put it in',
-      DATES,
-      ['due_date', 'scheduled_date'],
-      ['due_date', 'scheduled_date'],
-    ],
-    ['the undated', {}, [], ['due_date']],
-  ] as const)(
-    'dragged from %s to a day, moves the dates that put it there',
-    async (_name, dates, fields, moved) => {
-      render(
-        <>
-          <DayTaskList label="From" titles={TITLES} tasks={[placed('T', dates, [...fields])]} />
-          <RescheduleDropZone dateStr="2099-01-03">Saturday</RescheduleDropZone>
-        </>,
-      )
-      const drag = { dataTransfer: dataTransfer() }
-      fireEvent.dragStart(screen.getByTestId('day-task'), drag)
-      fireEvent.drop(screen.getByTestId('reschedule-drop-zone-2099-01-03'), drag)
-      const setters = () =>
-        mockedInvoke.mock.calls.filter(([command]) => command.startsWith('set_'))
-      await waitFor(() =>
-        expect(setters()).toEqual(
-          moved.map((key) => ['set_property_batch', { blockIds: ['T'], key, value: '2099-01-03' }]),
-        ),
-      )
-    },
-  )
 })
