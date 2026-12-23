@@ -352,9 +352,9 @@ test('on a phone the table scrolls inside its own area @pages', async ({ page })
   expect(await inner.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100)
 })
 
-test.describe('with a finger', () => {
+test.describe('with a finger @pages', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  test('a tap anywhere in a row’s height opens its page @pages', async ({ page }) => {
+  test('a tap anywhere in a row’s height opens its page', async ({ page }) => {
     await waitForBoot(page)
     const book = await createTag(page, 'book', [RATING])
     await tag(page, await createPage(page, 'Dune'), book)
