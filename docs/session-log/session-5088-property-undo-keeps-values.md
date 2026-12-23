@@ -12,6 +12,8 @@ Tests, each red on `main`'s code and with the count turned back into the flag (`
 - `a_key_stays_through_as_many_moves_out_as_moves_in_5841`, the walk alone: `("phase", "a")` against `("area", "a")`.
 - `conformance/fixtures/property_key_merge_twice_undo.json`, the smallest script a person could run, on one block, through the commands and through the mock: `old` under `project` and `mine` gone.
 
-The undo-all half of the random test now redoes every undo and expects the script's end state, in SQL and in the doc. Seven more mutants of the three changed lines (`==` to `!=`, the guard to `true` and to `false`, `-=` to `+=` and `/=`, `+=` to `-=` and `*=`) die in the engine crate's own tests, five of them only in the new one; cargo-mutants is not installed here, so they went through `just falsify` by hand.
+The undo-all half of the random test now redoes every undo and expects the script's end state, in SQL and in the doc. Seen red with redo's commit turned into `drop(tx)` in `redo_page_op_inner`: "after redoing everything", the seed against the script's end. Seven more mutants of the three changed lines (`==` to `!=`, the guard to `true` and to `false`, `-=` to `+=` and `/=`, `+=` to `-=` and `*=`) die in the engine crate's own tests, five of them only in the new one; cargo-mutants is not installed here, so they went through `just falsify` by hand.
 
-Ran: the random test at 5000 cases five times (25000 cases, none red), `just check-fe`, `just check-be`, the conformance fixtures on the backend and on the mock.
+Ran: the random test at 5000 cases five times (25000 cases, none red), `just check-fe`, `just check-be`, the conformance fixtures on the backend and on the mock. `PROPTEST_CASES` does nothing here, since the test's config sets `cases: CASES`: the runs were of a test binary built with `const CASES: u32 = 5000`, the constant put back to 64 before anything else was built. Each took about 690 s alone, against 8 s for 64 cases.
+
+The independent review found no defect in the code and one in this log: it did not say how the 25000 cases were run, which the paragraph above now does. The reviewer ran 3000 more cases the same way, none red.
