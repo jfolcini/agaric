@@ -1,4 +1,4 @@
-# Session 5111 — a held finger lifts a task row
+# Session 5161 — a held finger lifts a task row
 
 #7616, its last part, on sessions 5079, 5089 and 5110: holding a task's row lifts it, moving carries it, letting go where it was opens its menu. The same targets as with a mouse.
 
