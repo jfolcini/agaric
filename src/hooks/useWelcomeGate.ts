@@ -6,7 +6,7 @@
  * user who has finished onboarding never mounts the modal — and therefore
  * never fetches its chunk — on boot. What changed: the gate is now
  * *state*, and `resetOnboarding()` (Settings → Help → "Show the welcome
- * tour again") flips it back on via the `SHOW_WELCOME_EVENT` window event.
+ * again") flips it back on via the `SHOW_WELCOME_EVENT` window event.
  *
  * `remountKey` exists because `WelcomeModal` derives its `open` state from
  * its own `useState(() => !isOnboardingDone())` initializer. Once the modal

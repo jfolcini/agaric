@@ -40,10 +40,10 @@ export const settings: Record<string, string> = {
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
   // Re-entry into the first-run welcome tour.
-  'settings.showWelcomeTour.title': 'Show the welcome tour again',
+  'settings.showWelcomeTour.title': 'Show the welcome again',
   'settings.showWelcomeTour.description':
-    'Re-open the first-run welcome window, including the option to create the sample pages.',
-  'settings.showWelcomeTour.button': 'Show tour',
+    'Open the first-run welcome window again, with its example page.',
+  'settings.showWelcomeTour.button': 'Show welcome',
 
   // Translators: Settings tab names, listed in the Settings side rail (a dropdown on phones);
   // keep them short. Spaces = separate workspaces such as Work and Personal.
@@ -135,7 +135,7 @@ export const settings: Record<string, string> = {
   'settings.languageHelp': 'System follows your device language.',
   'settings.languageSystem': 'System',
 
-  // Translators: Settings › Appearance: Theme dropdown (color scheme) and its options. "System" =
+  // Translators: Settings › Appearance: Theme (color scheme) and its options, one card each. "System" =
   // follow the device's light/dark setting. Solarized, Dracula and One Dark Pro are names of
   // popular color schemes; keep the names, translate only "Light" / "Dark".
   'settings.themeLabel': 'Theme',
@@ -153,6 +153,20 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Small',
   'settings.fontSizeMedium': 'Medium',
   'settings.fontSizeLarge': 'Large',
+
+  // Translators: Settings › Appearance: heading of the card where people pick how their own notes
+  // look; then "Note typeface" (the font of note text): label, description, and the cards, each
+  // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
+  // device's own font. The sample is shown in each font, in little room: two words.
+  'settings.makeItYours': 'Make it yours',
+  'settings.noteFontLabel': 'Note typeface',
+  'settings.noteFontHelp':
+    'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'System',
+  'settings.noteFontSample': 'Your notes',
 
   // Translators: Settings › Appearance: Custom CSS row (your own stylesheet): label and
   // description, screen-reader label of the text box, and a button that opens the online list
@@ -632,6 +646,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',
   'settings.search.tooltipDelay': 'hover hints',
@@ -654,7 +669,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'backup copy restore',
   'settings.search.history': 'history versions undo',
   'settings.search.reportBug': 'feedback problem error crash',
-  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.welcomeTour': 'help introduction tutorial tour',
   'settings.search.updates': 'version upgrade release',
   'settings.search.status': 'integrity check repair problems',
 }

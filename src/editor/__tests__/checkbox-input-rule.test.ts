@@ -592,4 +592,35 @@ describe('CheckboxInputRule — typed path under BulletList shadowing (#1494)', 
     // Structure stays a bulletList; the second item keeps the literal text.
     expect(editor.state.doc.child(0).type.name).toBe('bulletList')
   })
+
+  it('"[ ] " typed in an only item that holds a nested list keeps the nested list', async () => {
+    const onCheckbox = vi.fn()
+    editor = buildEditor(onCheckbox, [
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              { type: 'paragraph' },
+              {
+                type: 'bulletList',
+                content: [
+                  {
+                    type: 'listItem',
+                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'nested' }] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    editor.commands.setTextSelection(3)
+    typeChars(editor, '[ ] ')
+    await flush()
+    expect(editor.state.doc.textContent).toBe('[ ] nested')
+    expect(onCheckbox).not.toHaveBeenCalled()
+  })
 })

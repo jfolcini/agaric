@@ -48,6 +48,7 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { setRowTaskState, writeBlockValue } from '@/hooks/block-value-write'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
@@ -198,7 +199,7 @@ function BoardCard({
         }}
         {...listeners}
       >
-        <span id={textId} className="line-clamp-3">
+        <span id={textId} className="line-clamp-3 font-note">
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
         {pageTitle && (
@@ -351,12 +352,9 @@ function QueryBoardColumn({
       tabIndex={-1}
     >
       <header className="flex flex-wrap items-center gap-2 px-1">
-        <h3 className="text-sm font-medium">{label}</h3>
-        {totalCount != null && (
-          <span className="text-xs text-muted-foreground" data-testid="query-board-column-count">
-            {totalCount}
-          </span>
-        )}
+        <SectionHeading level={3} size="sub" count={totalCount ?? undefined}>
+          {label}
+        </SectionHeading>
         {aggregateResults != null && aggregateResults.length > 0 && (
           <AggregateSummary
             results={aggregateResults}

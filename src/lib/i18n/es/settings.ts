@@ -21,10 +21,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Modo de depuración',
   'settings.debugMode.description':
     'Muestra códigos de error técnicos en los mensajes de error de diálogos y paneles, como un emparejamiento fallido. Déjalo desactivado para el uso diario; actívalo para anotar el código al informar de un problema.',
-  'settings.showWelcomeTour.title': 'Volver a mostrar el recorrido de bienvenida',
+  'settings.showWelcomeTour.title': 'Volver a mostrar la bienvenida',
   'settings.showWelcomeTour.description':
-    'Vuelve a abrir la ventana de bienvenida del primer inicio, con la opción de crear las páginas de ejemplo.',
-  'settings.showWelcomeTour.button': 'Mostrar recorrido',
+    'Vuelve a abrir la ventana de bienvenida del primer inicio, con su página de ejemplo.',
+  'settings.showWelcomeTour.button': 'Mostrar bienvenida',
   'settings.tabGeneral': 'General',
   'settings.tabSpaces': 'Espacios',
   'settings.spaces.description':
@@ -84,6 +84,15 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Pequeño',
   'settings.fontSizeMedium': 'Mediano',
   'settings.fontSizeLarge': 'Grande',
+  'settings.makeItYours': 'A tu gusto',
+  'settings.noteFontLabel': 'Tipo de letra de las notas',
+  'settings.noteFontHelp':
+    'Tus notas y los títulos de páginas y días. Los botones, los menús y el código conservan el suyo.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'Sistema',
+  'settings.noteFontSample': 'Tus notas',
   'settings.customCssLabel': 'CSS personalizado',
   'settings.customCssHelp':
     'Tu propia hoja de estilos, aplicada después de la de la aplicación. Solo los tokens documentados se mantienen entre versiones; los selectores, los nombres de clase y la estructura de la página pueden cambiar. Si oculta la aplicación, abre agaric://settings/safe-mode para desactivarla.',
@@ -376,6 +385,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
   'settings.search.motion': 'movimiento efectos transiciones',
   'settings.search.tooltipDelay': 'ayuda al pasar el ratón',
@@ -398,7 +408,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.history': 'historial versiones deshacer',
   'settings.search.reportBug': 'comentarios problema error fallo',
-  'settings.search.welcomeTour': 'ayuda introducción tutorial',
+  'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',
   'settings.search.updates': 'versión nueva',
   'settings.search.status': 'integridad comprobar reparar problemas',
 }

@@ -12,6 +12,7 @@ import {
   emitMockEvent,
   expect,
   navigateToView,
+  openPage,
   openSettingsTab,
   test,
   waitForBoot,
@@ -60,6 +61,36 @@ test.describe('custom CSS @settings', () => {
 
     await offSwitch(page).press('Space')
     await expect.poll(() => background(page)).toBe(CUSTOM)
+  })
+
+  test('a stylesheet’s fonts win over the note typeface picked in Settings', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('agaric:note-font', 'literata')
+      localStorage.setItem('agaric-custom-css', ':root { --font-sans: Sheet Sans; }')
+    })
+    await page.reload()
+    const button = page.getByTestId('header-search-button')
+    await expect(button).toHaveCSS('font-family', '"Sheet Sans"')
+
+    await openPage(page, 'Projects')
+    const note = page.getByTestId('block-static').first()
+    // The picked face for the notes, falling back to the sheet's.
+    await expect(note).toHaveCSS('font-family', '"Literata Variable", "Sheet Sans"')
+
+    await openAppearance(page)
+    await stylesheet(page).fill(':root { --font-note: Sheet Serif; }')
+    await openPage(page, 'Projects')
+    await expect(note).toHaveCSS('font-family', '"Sheet Serif"')
+
+    // With no typeface picked, `--font-sans` sets the notes too.
+    await openAppearance(page)
+    await stylesheet(page).fill(':root { --font-sans: Sheet Sans; }')
+    await page
+      .getByRole('radiogroup', { name: 'Note typeface' })
+      .getByRole('radio', { name: 'Inter', exact: true })
+      .click()
+    await openPage(page, 'Projects')
+    await expect(note).toHaveCSS('font-family', '"Sheet Sans"')
   })
 
   test('a stored stylesheet applies from boot, and not while switched off', async ({ page }) => {

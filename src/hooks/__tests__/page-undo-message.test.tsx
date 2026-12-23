@@ -82,8 +82,14 @@ const drawn = () =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-const undo = () => act(() => performPageUndo(PAGE))
-const redo = () => act(() => performPageRedo(PAGE))
+/** A step ends with its message drawn: Sonner cannot take away one it has yet to draw. */
+const step = async (take: typeof performPageUndo) => {
+  const taken = await act(() => take(PAGE))
+  await drawn()
+  return taken
+}
+const undo = () => step(performPageUndo)
+const redo = () => step(performPageRedo)
 const press = async (name: string) =>
   await userEvent.click(within(messages()[0] as HTMLElement).getByRole('button', { name }))
 

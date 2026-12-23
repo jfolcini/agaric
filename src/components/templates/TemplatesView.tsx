@@ -164,7 +164,7 @@ export function TemplatesView(): React.ReactElement {
       // `create_page_in_space` RESOLVES an existing title to that
       // page instead of creating one, so stamping the returned id would turn
       // an ordinary page into a template. Same pre-check as the welcome
-      // flow's `ensureSamplePage`.
+      // flow's `ensurePage`.
       const taken = unwrap(await commands.resolvePageTitle(name, requireActiveScope(activeSpaceId)))
       if (taken.page_id !== null) {
         notify.error(t('templates.titleTaken', { name }))
@@ -288,7 +288,7 @@ export function TemplatesView(): React.ReactElement {
                         >
                           <span className="text-sm font-medium truncate">{tpl.content}</span>
                           {tpl.preview && (
-                            <span className="text-xs text-muted-foreground truncate">
+                            <span className="font-note text-xs text-muted-foreground truncate">
                               {renderRichContent(tpl.preview, { inline: true, ...richCallbacks })}
                             </span>
                           )}

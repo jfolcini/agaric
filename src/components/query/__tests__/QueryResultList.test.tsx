@@ -394,7 +394,9 @@ describe('QueryResultList', () => {
       const { rerender } = render(list(rows))
       await user.tab()
       await user.keyboard(`${keys}{Tab}`)
-      expect(document.activeElement).toBe(screen.getAllByTestId('task-marker')[gone === 'B' ? 1 : 2])
+      expect(document.activeElement).toBe(
+        screen.getAllByTestId('task-marker')[gone === 'B' ? 1 : 2],
+      )
       rerender(list(rows.filter((row) => row.id !== gone)))
       expect(screen.getByText(`Task ${next}`).closest('li')).toHaveFocus()
     },

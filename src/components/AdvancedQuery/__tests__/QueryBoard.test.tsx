@@ -118,7 +118,7 @@ describe('QueryBoard', () => {
       'TODO card T2 Roadmap',
     ])
     expect(cards('DONE')).toHaveLength(1)
-    expect(within(column('TODO')).getByTestId('query-board-column-count')).toHaveTextContent('2')
+    expect(within(column('TODO')).getByRole('heading', { name: 'TODO 2' })).toBeInTheDocument()
     expect(
       screen.getAllByTestId('query-board-column').map((c) => c.getAttribute('aria-label')),
     ).toEqual(['TODO', 'DOING', 'DONE', 'CANCELLED', t('advancedQuery.board.noValue')])
@@ -132,7 +132,7 @@ describe('QueryBoard', () => {
     expect(
       await within(doing).findByText(t('advancedQuery.board.emptyColumn', { column: 'DOING' })),
     ).toBeInTheDocument()
-    expect(within(doing).getByTestId('query-board-column-count')).toHaveTextContent('0')
+    expect(within(doing).getByRole('heading', { name: 'DOING 0' })).toBeInTheDocument()
     expect(cards('DOING')).toHaveLength(0)
   })
 

@@ -8,6 +8,7 @@ import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { IconButton } from '@/components/ui/icon-button'
 import { MetricCard } from '@/components/ui/metric-card'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleRow } from '@/components/ui/toggle-row'
 
@@ -30,6 +31,21 @@ export function Headings(): ReactElement {
           </IconButton>
         }
       />
+      <SectionHeading level={2} size="section">
+        Part of a dialog
+      </SectionHeading>
+      <SectionHeading
+        level={2}
+        size="sub"
+        count={2}
+        action={
+          <Button size="sm" variant="outline">
+            Sync all
+          </Button>
+        }
+      >
+        Paired devices
+      </SectionHeading>
       <SectionGroupHeader>Section</SectionGroupHeader>
       <CollapsiblePanelHeader isCollapsed={false} onToggle={() => undefined}>
         Open panel

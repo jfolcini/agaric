@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test'
 
 import {
+  clearConsoleErrors,
   createPageFromPagesView,
   expect,
+  getConsoleErrors,
+  ipc,
   navigateToView,
   reopenPage,
   selectEditorRange,
@@ -16,7 +19,8 @@ import {
  * here (`__setMockLatency`); with no delay these keys never raced the saves.
  * Each test types with no pause, then reads the rows, and again after leaving
  * the surface and coming back. The journal day and the page editor each mount
- * their own block tree.
+ * their own block tree. A merge from the block menu moves the caret once it is
+ * saved, unless the user has gone to another block by then.
  */
 
 const rows = (page: Page) => page.locator('[data-testid="sortable-block"]')
@@ -167,4 +171,118 @@ test.describe('keys typed while a page saves Enter, a merge or Add block @editor
     typeAcrossMerge(page, newPage))
   test('keys typed after Add block go to the new block', ({ page }) =>
     typeAcrossAddBlock(page, newPage))
+})
+
+test.describe('a merge or Enter that saves slowly @editor', () => {
+  async function openThreeRows(page: Page): Promise<void> {
+    await newPage.open(page)
+    await page.keyboard.type('one')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('two')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('three')
+    await expect(rows(page)).toHaveText(['one', 'two', 'three'])
+  }
+
+  async function mergeFromMenu(page: Page): Promise<void> {
+    await rows(page).nth(1).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Move & arrange' }).click()
+    await page.getByRole('menuitem', { name: 'Merge with previous' }).click()
+  }
+
+  async function mergeSecondRow(page: Page): Promise<void> {
+    await openThreeRows(page)
+    await setMockLatency(page, 600)
+    await mergeFromMenu(page)
+  }
+
+  const FAILED_AFTER_MOVING_ON = [
+    { by: 'a merge from the menu', command: 'merge_blocks', start: mergeFromMenu },
+    {
+      by: 'a Backspace merge',
+      command: 'merge_blocks',
+      start: async (page: Page) => {
+        await selectEditorRange(page, 0, 0)
+        await page.keyboard.press('Backspace')
+      },
+    },
+    {
+      by: 'an Enter mid-line',
+      command: 'split_block',
+      start: async (page: Page) => {
+        await selectEditorRange(page, 3, 3)
+        await page.keyboard.press('Enter')
+      },
+    },
+  ]
+
+  test('puts the caret in the merged block', async ({ page }) => {
+    await mergeSecondRow(page)
+    await expect(editor(page)).toHaveText('onetwo')
+    await expect(editor(page)).toBeFocused()
+  })
+
+  test('leaves the caret in the block the user went to meanwhile', async ({ page }) => {
+    await mergeSecondRow(page)
+    await rows(page).filter({ hasText: 'three' }).click()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.press('End')
+    // The merge answers within this pause between keys.
+    await page.keyboard.type('xyz', { delay: 400 })
+    await setMockLatency(page, 0)
+    await expectRows(page, newPage, ['onetwo', 'threexyz'])
+  })
+
+  const failCommand = (page: Page, command: string) =>
+    page.evaluate(
+      (cmd) =>
+        (
+          window as unknown as { __injectMockError: (cmd: string, message: string) => void }
+        ).__injectMockError(cmd, 'disk full'),
+      command,
+    )
+
+  for (const { by, command, start } of FAILED_AFTER_MOVING_ON) {
+    test(`${by} that fails once the user went to another block keeps what they and a peer had typed`, async ({
+      page,
+    }) => {
+      await openThreeRows(page)
+      await rows(page).nth(1).click()
+      await expect(editor(page)).toHaveText('two')
+      await page.keyboard.press('End')
+      await page.keyboard.type(' unsaved')
+      await setMockLatency(page, 600)
+      await failCommand(page, command)
+      const id = await rows(page).nth(1).getAttribute('data-block-id')
+      await start(page)
+      await rows(page).filter({ hasText: 'three' }).click()
+      // Only the refused command is late: the save it leads to is not in a race with the reopen.
+      await setMockLatency(page, 0)
+      await ipc(page, 'edit_block', { blockId: id, toText: 'PEER two' })
+      await expectRows(page, newPage, ['one', 'PEER two unsaved', 'three'])
+      expect(getConsoleErrors(page).join()).toContain('disk full')
+      clearConsoleErrors(page)
+    })
+  }
+
+  test('an Enter that fails once the user went back to its block keeps what they typed there', async ({
+    page,
+  }) => {
+    await openThreeRows(page)
+    await rows(page).nth(1).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' unsaved')
+    await setMockLatency(page, 2000)
+    await failCommand(page, 'split_block')
+    await selectEditorRange(page, 3, 3)
+    await page.keyboard.press('Enter')
+    await rows(page).filter({ hasText: /^two$/ }).click()
+    await expect(editor(page)).toHaveText('two')
+    await page.keyboard.press('End')
+    await page.keyboard.type('XYZ')
+    await setMockLatency(page, 0)
+    await expect.poll(() => getConsoleErrors(page).join()).toContain('disk full')
+    clearConsoleErrors(page)
+    await expectRows(page, newPage, ['one', 'twoXYZ', 'three'])
+  })
 })

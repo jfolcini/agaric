@@ -84,6 +84,7 @@ const REAL_BACKEND_SPECS = [
   'enter-during-pull.spec.ts',
   'escape-keeps-text.spec.ts',
   'escape-right-after-enter-cleans-blank.spec.ts',
+  'example-page.spec.ts',
   'features-coverage.spec.ts',
   'font-size-scaling.spec.ts',
   'graph-happy-paths.spec.ts',
