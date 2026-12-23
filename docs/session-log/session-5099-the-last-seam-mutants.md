@@ -1,10 +1,10 @@
-# Session 5097 — The last of the seam's mutants
+# Session 5099 — The last of the seam's mutants
 
 Third and last PR for #7587: `registry.rs`, `loro_apply.rs` and `loro_sync.rs`, which waited for #7586.
 
 ## What the survivors showed
 
-The run was made as session 5095 describes: one build with every mutant behind a switch, then `cargo mutants` on what survived. Of 502 mutants 40 survived, none of them a bug. The tests now see what a user or another device would lose:
+The run was made as session 5095b describes: one build with every mutant behind a switch, then `cargo mutants` on what survived. Of 502 mutants 40 survived, none of them a bug. The tests now see what a user or another device would lose:
 
 - **Imports.** A new space's page projected before the space's own block lands in no space. A tag or a ref whose target is in a space that syncs later never appears. An import that cannot save the blocks it kept from a peer's purge must fail and leave its slot for the next boot.
 - **Moves and purges.** An undone move of a nested page leaves its old parent on it. A move or a repair ranks a group in another order than the doc's. A purge leaves its text in the search index.
@@ -20,6 +20,6 @@ What stays alive changes a log line or a metric, repeats work with the same resu
 
 ## The weekly lane
 
-The three files are in `examine_globs`, which completes the list in #7587. At about 62 s per engine mutant (session 5095) a shard holds about 80 in its 90 minutes, so the engine goes from 18 shards to 22, of at most 72 mutants each. `agaric-sync` goes from 3 to 4, of 80 each, whose tests are shorter.
+The three files are in `examine_globs`, which completes the list in #7587. At about 62 s per engine mutant (session 5095b) a shard holds about 80 in its 90 minutes, so the engine goes from 18 shards to 22, of at most 72 mutants each. `agaric-sync` goes from 3 to 4, of 80 each, whose tests are shorter.
 
 Ran: the engine and sync suites, the app tests for restore, undo and recovery, and clippy.
