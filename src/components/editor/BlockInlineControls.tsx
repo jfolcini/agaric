@@ -95,7 +95,7 @@ export interface BlockMetadataRowProps {
   /** Opens this block's references: block mode zooms it. Takes the row's own id. */
   onOpenReferences?: ((blockId: string) => void) | undefined
   /**
-   * Draws every chip with no control, as an embedded row does: the
+   * Draws every chip with no control that edits, as an embedded row does: the
    * row shows the block's metadata, and its own page is where it changes.
    */
   readOnly?: boolean | undefined

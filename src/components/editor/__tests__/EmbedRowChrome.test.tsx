@@ -190,7 +190,10 @@ describe('embedded row chrome', () => {
     expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20, 2099')
     expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19, 2099')
     expect(await within(task).findByTestId('property-chip')).toHaveTextContent('2h')
-    expect(await within(task).findByText('work')).toHaveAttribute('data-variant', 'tag')
+    expect(await within(task).findByRole('button', { name: 'work' })).toHaveAttribute(
+      'data-variant',
+      'tag',
+    )
 
     // A plain note carries none of it.
     const note = embeddedRow('NOTE1')
@@ -215,13 +218,14 @@ describe('embedded row chrome', () => {
     expect(await within(embeddedRow('ITEM1')).findByTestId('list-marker')).toHaveTextContent('•')
   })
 
-  it('keeps the chips read-only: the checkbox is the row’s only control', async () => {
+  it('keeps the chips read-only: beside the checkbox, only the tag is a control, which opens it', async () => {
     renderEmbed()
     await screen.findByText('Ship the release')
     const task = embeddedRow('TASK1')
     await within(task).findByTestId('property-chip')
+    await within(task).findByRole('button', { name: 'work' })
     const buttons = within(task).getAllByRole('button')
-    expect(buttons).toHaveLength(1)
+    expect(buttons).toHaveLength(2)
     expect(buttons[0]).toHaveAttribute('data-testid', 'task-marker')
   })
 
