@@ -33,9 +33,9 @@ function pastable(line: string): string | null {
 }
 
 /**
- * The line for the saved view `payload`, or why no line
- * holds its words: the coded form has no place for them. Throws, as
- * opening the view does, when the payload cannot be read.
+ * The line for the saved view `payload`, or why no line holds its words: the
+ * coded form has no place for them. Throws, as opening the view does, when the
+ * payload cannot be read.
  */
 export function viewQueryBlock(payload: unknown): ViewQueryBlock | ViewUnfit {
   const spec = parseQuerySpec(payload)
