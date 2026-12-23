@@ -65,7 +65,7 @@ function seedPage(): void {
 function undoNewest(): UndoGroupResp {
   const group = dispatch('undo_page_group', {
     pageId: PAGE,
-    depth: 0,
+    since: 0,
     windowMs: 0,
   }) as UndoGroupResp
   expect(group).toHaveLength(1)
