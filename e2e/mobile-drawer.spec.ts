@@ -104,23 +104,40 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
   })
 })
 
-test("a tapped row's icon makes its move once, before the drawer has left @mobile", async ({
-  page,
-}) => {
+for (const { row, icon, moves } of [
+  { row: 'Tags', icon: '.lucide-tag', moves: ['icon-swing'] },
+  // The longest: its last step starts after the walk has begun.
+  { row: 'Graph', icon: '.lucide-network', moves: ['icon-fill', 'icon-walk', 'icon-fill'] },
+]) {
+  test(`the icon of a tapped ${row} row moves once, before the drawer has left @mobile`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const drawer = await openMobileSidebar(page)
+    const ended = page.evaluate(
+      (selector) =>
+        new Promise<string[]>((resolve) => {
+          const names: string[] = []
+          document.addEventListener('animationend', (e) => {
+            const target = e.target as Element
+            if (target.closest(selector)) names.push(e.animationName)
+            if (target.matches('[data-mobile="true"][data-state="closed"]')) resolve(names)
+          })
+        }),
+      icon,
+    )
+    await drawer.getByRole('button', { name: row, exact: true }).tap()
+    expect(await ended).toEqual(moves)
+    await expect(drawer).toHaveCount(0)
+  })
+}
+
+test('Sync leaves the drawer open, so a tap does not mark it @mobile', async ({ page }) => {
   await waitForBoot(page)
   const drawer = await openMobileSidebar(page)
-  const moves = page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        const names: string[] = []
-        document.addEventListener('animationend', (e) => {
-          const target = e.target as Element
-          if (target.matches('.lucide-tag')) names.push(e.animationName)
-          if (target.matches('[data-mobile="true"][data-state="closed"]')) resolve(names)
-        })
-      }),
-  )
-  await drawer.getByRole('button', { name: 'Tags', exact: true }).tap()
-  expect(await moves).toEqual(['icon-swing'])
-  await expect(drawer).toHaveCount(0)
+  // By its markup: with no device paired the tap opens a window, which hides the drawer's roles.
+  const sync = drawer.locator('[data-sidebar="menu-button"]', { hasText: 'Sync' })
+  await sync.tap()
+  await expect(page.getByRole('dialog', { name: 'No devices paired' })).toBeVisible()
+  await expect(sync).not.toHaveAttribute('data-tapped')
 })

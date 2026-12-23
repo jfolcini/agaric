@@ -6,8 +6,6 @@
  *  - Renders page-root and zoom-projection empty states with safe actions
  *  - Renders SortableBlock for each visible item
  * Semantic tree structure: ul/li with aria attributes
- * Expand animation class applied to children of just-expanded block
- *  - No animation on initial render or collapse
  *  - Axe a11y audit passes
  */
 

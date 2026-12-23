@@ -3482,6 +3482,10 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 /* A row tapped in the drawer moves within the time the drawer takes to leave. */
 [data-tapped] {
   --duration-icon: calc(var(--duration-moderate) / 4);
+  /* Its walk has a second step, so it is the longest. */
+  & > .lucide-network {
+    --duration-icon: calc(var(--duration-moderate) / 7);
+  }
 }
 .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
   transform-box: view-box;

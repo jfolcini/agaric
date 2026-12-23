@@ -13,7 +13,6 @@
  *  - Full render when onscreen
  *  - aria-level / aria-setsize / aria-posinset / aria-expanded
  *  - Drop indicator visibility (projected + overId + activeId)
- *  - Animation class gating on isAnimating
  *  - axe a11y
  *
  * Per-block action callbacks and reference resolvers no longer flow
