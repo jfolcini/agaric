@@ -32,7 +32,6 @@ import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui
 import { Spinner } from '@/components/ui/spinner'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { MatchOffset, SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
-import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 export interface SearchResultBlockRowProps {
@@ -181,7 +180,7 @@ function SearchResultBlockRowImpl({
         {/* Pictures: a button may not stand inside an option. */}
         <TaskRowMarks
           task={null}
-          closed={isClosedTaskState(row.todo_state)}
+          taskState={row.todo_state}
           priority={row.priority}
           dueDate={row.due_date}
           scheduledDate={row.scheduled_date}

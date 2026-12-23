@@ -15,7 +15,6 @@ import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyb
 import type { BlockRow } from '@/lib/bindings'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
-import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 export interface QueryResultListProps {
@@ -175,7 +174,7 @@ export function QueryResultList({
               </span>
               <TaskRowMarks
                 task={block}
-                closed={isClosedTaskState(block.todo_state)}
+                taskState={block.todo_state}
                 priority={block.priority}
                 dueDate={block.due_date}
                 scheduledDate={block.scheduled_date}

@@ -106,7 +106,7 @@ interface TaskRowMarksProps {
   /** The task the marks change; `null` draws them as pictures. */
   task: RowTask | null
   /** A finished or cancelled task's dates are not late. */
-  closed: boolean
+  taskState: string | null | undefined
   priority: string | null | undefined
   dueDate: string | null | undefined
   scheduledDate: string | null | undefined
@@ -117,13 +117,14 @@ interface TaskRowMarksProps {
 
 function TaskRowMarksInner({
   task,
-  closed,
+  taskState,
   priority,
   dueDate,
   scheduledDate,
   onDateChanged,
   tabIndex,
 }: TaskRowMarksProps): React.ReactElement {
+  const closed = isClosedTaskState(taskState)
   const dateChip = (kind: DateKind, date: string) =>
     task ? (
       <RowDateChip

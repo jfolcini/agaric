@@ -39,7 +39,6 @@ import { setRowTaskState } from '@/hooks/block-value-write'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
-import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -301,7 +300,7 @@ function BacklinkRowInner({
         </span>
         <TaskRowMarks
           task={block}
-          closed={isClosedTaskState(block.todo_state)}
+          taskState={block.todo_state}
           priority={block.priority}
           dueDate={block.due_date}
           scheduledDate={block.scheduled_date}

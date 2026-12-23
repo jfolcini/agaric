@@ -26,7 +26,7 @@ function renderMarks(task: typeof TASK | null, over: Partial<typeof TASK> = {}, 
     <div>
       <TaskRowMarks
         task={task}
-        closed={false}
+        taskState="TODO"
         priority={priority}
         dueDate={due_date}
         scheduledDate={scheduled_date}
@@ -84,7 +84,7 @@ describe('TaskRowMarks', () => {
       <ul onKeyDown={onKeyDown}>
         <TaskRowMarks
           task={TASK}
-          closed={false}
+          taskState="TODO"
           priority={null}
           dueDate={DUE}
           scheduledDate={null}
@@ -106,7 +106,7 @@ describe('TaskRowMarks', () => {
         <li tabIndex={0}>
           <TaskRowMarks
             task={TASK}
-            closed={false}
+            taskState="TODO"
             priority={null}
             dueDate={dueDate}
             scheduledDate={null}

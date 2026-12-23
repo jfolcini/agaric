@@ -57,7 +57,7 @@ import { pressesFocusedControl, useListKeyboardNavigation } from '@/hooks/useLis
 import type { AggregateSpec, BlockRow, FilterExpr, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { resolveBlockDisplay } from '@/lib/query-result-utils'
-import { isClosedTaskState, type TodoState } from '@/lib/task-states'
+import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /** What every column of one board shares: the query, minus the column's value. */
@@ -211,7 +211,7 @@ function BoardCard({
             {/* Pictures: the card is one button. */}
             <TaskRowMarks
               task={null}
-              closed={isClosedTaskState(block.todo_state)}
+              taskState={block.todo_state}
               priority={block.priority}
               dueDate={block.due_date}
               scheduledDate={block.scheduled_date}

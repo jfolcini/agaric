@@ -425,7 +425,7 @@ function BlockListItemInner({
 
       <TaskRowMarks
         task={task}
-        closed={isClosedTaskState(taskState)}
+        taskState={taskState}
         priority={priority}
         dueDate={dueDate === headingDate ? null : dueDate}
         scheduledDate={scheduledDate === headingDate ? null : scheduledDate}
