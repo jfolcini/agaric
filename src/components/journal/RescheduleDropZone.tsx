@@ -3,7 +3,8 @@
  *
  * Wraps a DaySection in the weekly view. Accepts blocks dragged
  * via native drag with 'application/x-block-reschedule' data type.
- * On drop, calls setDueDate to reschedule the task to this day. A row dragged
+ * On drop, moves the dates that put the row where it was (`placedBy`), or a
+ * block of the notes' own choice of one, to this day. A row dragged
  * from this day is not taken: a press on its text that moves a little is a
  * drag too, and would date the task.
  *
@@ -31,7 +32,11 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useBlockReschedule } from '@/hooks/useBlockReschedule'
+import {
+  RESCHEDULE_FIELDS,
+  RESCHEDULE_FIELDS_DRAG_TYPE,
+  useBlockReschedule,
+} from '@/hooks/useBlockReschedule'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
@@ -83,8 +88,10 @@ export function RescheduleDropZone({
       setIsOver(false)
       const blockId = e.dataTransfer.getData(RESCHEDULE_DRAG_TYPE)
       if (!blockId) return
+      const placedBy = e.dataTransfer.getData(RESCHEDULE_FIELDS_DRAG_TYPE).split(',')
+      const fields = RESCHEDULE_FIELDS.filter((field) => placedBy.includes(field))
       try {
-        await reschedule(blockId, dateStr)
+        await reschedule(blockId, dateStr, fields.length > 0 ? fields : undefined)
         notify.success(t('journal.rescheduled', { date: dateStr }))
       } catch (err) {
         reportIpcError('RescheduleDropZone', 'journal.rescheduleFailed', err, t, {

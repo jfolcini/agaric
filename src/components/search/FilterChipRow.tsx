@@ -131,17 +131,7 @@ export function FilterChipRow({
           )
         })}
         addFilter={addFilter}
-        clearAll={
-          <button
-            type="button"
-            onClick={onClearAll}
-            // Same reason as the pills' onMouseDown above.
-            onMouseDown={(e) => e.preventDefault()}
-            className="text-xs text-muted-foreground hover:text-foreground underline rounded-sm focus-ring-visible"
-          >
-            {t('search.clearAll')}
-          </button>
-        }
+        onClearAll={onClearAll}
       />
       {/* Shared visible + programmatic error surface for invalid chips.
           `role="alert"` announces newly-invalid filters (matches InPageFind's

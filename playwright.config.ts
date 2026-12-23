@@ -29,7 +29,6 @@ const REAL_BACKEND_SPECS = [
   'advanced-query-linked-from.spec.ts',
   'advanced-query-saved-views.spec.ts',
   'agenda-advanced.spec.ts',
-  'agenda-count-after-write.spec.ts',
   'agenda-filter-builder.spec.ts',
   'agenda-projected-repeat.spec.ts',
   'agenda-sort-group.spec.ts',
@@ -114,6 +113,7 @@ const REAL_BACKEND_SPECS = [
   'journal-title-format.spec.ts',
   'journal-undo.spec.ts',
   'journal-week-empty-day-add-block.spec.ts',
+  'journal-week-tasks.spec.ts',
   'keyboard-chords-page.spec.ts',
   'kind-change-undo.spec.ts',
   'link-chip-lifecycle.spec.ts',
@@ -256,6 +256,7 @@ const REAL_BACKEND_SPECS = [
   'unsaved-text-kept.spec.ts',
   'voice-typing.spec.ts',
   'week-cross-day-clipboard.spec.ts',
+  'week-tasks-after-write.spec.ts',
 ]
 
 const LISTED = REAL_BACKEND_SPECS.map((spec) => `**/${spec}`)

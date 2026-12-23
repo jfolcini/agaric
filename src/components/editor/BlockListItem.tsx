@@ -30,7 +30,12 @@ import { Badge } from '@/components/ui/badge'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { setRowTaskState } from '@/hooks/block-value-write'
-import { type RescheduleField, useBlockReschedule } from '@/hooks/useBlockReschedule'
+import {
+  RESCHEDULE_FIELDS,
+  RESCHEDULE_FIELDS_DRAG_TYPE,
+  type RescheduleField,
+  useBlockReschedule,
+} from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useWeekStart } from '@/hooks/useWeekStart'
@@ -285,6 +290,8 @@ export interface BlockListItemProps {
    * calendar button stands in for it.
    */
   headingDate?: string
+  /** The dates that put the row where it is: a drag or the row's calendar moves these. */
+  placedBy?: readonly RescheduleField[]
   /** When set, mounts a `DependencyIndicator` for this block id. */
   dependencyBlockId?: string
 
@@ -330,29 +337,32 @@ export interface BlockListItemProps {
 }
 
 /**
- * What a row's calendar opens on and moves: the dates its heading says, which
- * have no chip, else the block's own choice of one (`fields` undefined).
- * `calendarOnly`: the row has no other way to that date, or is an open task that
- * has none.
+ * What a row's calendar opens on and moves: the dates that put the row where it
+ * is, else those its heading says, which have no chip, else the block's own
+ * choice of one (`fields` undefined). `calendarOnly`: the row shows that date
+ * nowhere else, or is an open task that has none.
  */
 function calendarOf(
   taskState: string | null | undefined,
-  dueDate: string | null | undefined,
-  scheduledDate: string | null | undefined,
+  dates: Record<RescheduleField, string | null | undefined>,
   headingDate: string | undefined,
+  placedBy: readonly RescheduleField[] | undefined,
 ): {
   calendarDate: string | null | undefined
-  fields?: RescheduleField[]
+  fields?: readonly RescheduleField[]
   calendarOnly: boolean
 } {
-  const fields: RescheduleField[] = []
-  if (headingDate !== undefined && dueDate === headingDate) fields.push('due_date')
-  if (headingDate !== undefined && scheduledDate === headingDate) fields.push('scheduled_date')
-  if (fields.length > 0) return { calendarDate: headingDate, fields, calendarOnly: true }
-  const calendarDate = dueDate || scheduledDate
+  const fields = placedBy?.length
+    ? placedBy
+    : RESCHEDULE_FIELDS.filter((field) => headingDate && dates[field] === headingDate)
+  const [first] = fields
+  const calendarDate = first ? dates[first] : dates.due_date || dates.scheduled_date
   return {
     calendarDate,
-    calendarOnly: !calendarDate && !!taskState && !isClosedTaskState(taskState),
+    ...(first && { fields }),
+    calendarOnly: calendarDate
+      ? calendarDate === headingDate
+      : !!taskState && !isClosedTaskState(taskState),
   }
 }
 
@@ -368,6 +378,7 @@ function BlockListItemInner({
   dueDateBlockId,
   onDateChanged,
   headingDate,
+  placedBy,
   dependencyBlockId,
   pageId,
   pageTitle = '',
@@ -431,9 +442,9 @@ function BlockListItemInner({
   const rowBlockId = dueDateBlockId ?? blockId
   const { calendarDate, fields, calendarOnly } = calendarOf(
     taskState,
-    dueDate,
-    scheduledDate,
+    { due_date: dueDate, scheduled_date: scheduledDate },
     headingDate,
+    placedBy,
   )
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
@@ -503,6 +514,9 @@ function BlockListItemInner({
       onDragStart={(e) => {
         if (blockId) {
           e.dataTransfer.setData('application/x-block-reschedule', blockId)
+          if (placedBy?.length) {
+            e.dataTransfer.setData(RESCHEDULE_FIELDS_DRAG_TYPE, placedBy.join(','))
+          }
           e.dataTransfer.effectAllowed = 'move'
         }
       }}
@@ -593,7 +607,7 @@ function BlockListItemInner({
             // shortens before it wraps onto a line of its own. The padding,
             // taken back by the margin, holds the link's focus ring (a 2 px
             // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
+            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
             breadcrumbClassName,
           )}
         >

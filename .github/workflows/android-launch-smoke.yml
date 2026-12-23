@@ -7,8 +7,8 @@ name: Android launch smoke
 # then checks the system-bar insets (`android-e2e-safe-area.mjs`, #4301), that
 # a typed block survives a force-stop (`android-e2e-persist.mjs`, #6553),
 # that the app opened again right after Back stays open (same script), and that
-# the icon's shortcuts and another app's text selection open the right thing
-# (`android-e2e-entry-points.mjs`, #7613).
+# the icon's shortcuts, the quick settings tile and another app's text selection
+# open the right thing (`android-e2e-entry-points.mjs`, #7613).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`

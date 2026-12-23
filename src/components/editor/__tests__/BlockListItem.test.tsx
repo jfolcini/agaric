@@ -1140,6 +1140,22 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(mockSetScheduledDate).not.toHaveBeenCalled()
   })
 
+  it('opens on and moves the date its list placed it by, which its heading need not say (#7591)', async () => {
+    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
+    // Planned for a day gone by and due later, so listed today.
+    renderTask({
+      dueDate: '2099-08-09',
+      scheduledDate: '2099-08-01',
+      headingDate: '2099-08-04',
+      placedBy: ['scheduled_date'],
+    })
+    await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
+    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 5)))
+    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-05'))
+    expect(mockSetDueDate).not.toHaveBeenCalled()
+  })
+
   it('moves both dates when its heading says both, or the row would stay under it', async () => {
     mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
     mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })

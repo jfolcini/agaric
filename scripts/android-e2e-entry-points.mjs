@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Android on-device check of the ways into the app besides its icon (#7613):
-// the three shortcuts behind a long press on the icon, and *Agaric* in another
-// app's text selection menu.
+// the three shortcuts behind a long press on the icon, the quick settings tile,
+// and *Agaric* in another app's text selection menu.
 //
 // The launcher and the selection menu are other apps' UI, so this starts what
 // they start: the intents `dumpsys shortcut` lists, and `ACTION_PROCESS_TEXT`.
@@ -45,8 +45,11 @@ const SHORTCUTS = [
   { label: english('journal.today'), opens: 'today' },
   { label: english('sidebar.search'), opens: 'search' },
 ]
+const TILE = `${PKG}/.QuickCaptureTileService`
 /** `Intent.FLAG_ACTIVITY_CLEAR_TASK`: it would destroy the running app and the text in it. */
 const FLAG_ACTIVITY_CLEAR_TASK = 0x8000
+/** The first bind starts the app's process. */
+const TILE_TIMEOUT_MS = 20_000
 const KEYBOARD_TIMEOUT_MS = 10_000
 /** Long enough after Home for the activity to stop, so `am kill` takes the process. */
 const BACKGROUND_MS = 3000
@@ -103,6 +106,18 @@ async function goHome() {
   adb(['shell', 'input', 'keyevent', KEYCODE_HOME])
   for (let t = 0; t < 10 && appOnTop(); t++) await sleep(500)
   if (appOnTop()) fail('the app was still on screen after Home')
+}
+
+/** Android runs a tile only while the quick settings panel is open, and drops a click on it before. */
+async function openTilePanel() {
+  adb(['shell', 'cmd', 'statusbar', 'expand-settings'])
+  const deadline = Date.now() + TILE_TIMEOUT_MS
+  const running =
+    /ServiceRecord\{[^}]*QuickCaptureTileService\}(?:(?!ServiceRecord)[^])*?\n\s+app=ProcessRecord/
+  while (!running.test(adb(['shell', 'dumpsys', 'activity', 'services', TILE]))) {
+    if (Date.now() > deadline) fail('Android did not start the tile with the panel open')
+    await sleep(500)
+  }
 }
 
 async function expectKeyboard(when) {
@@ -179,6 +194,22 @@ async function main() {
     }
     console.log(`OK: '${label}' opens ${opens} with the app closed, behind another and in front`)
   }
+
+  adb(['shell', 'cmd', 'statusbar', 'add-tile', TILE])
+  for (const where of ['closed', 'behind another app', 'in front']) {
+    await leaveForPages()
+    if (where === 'closed') await stop()
+    if (where === 'behind another app') await goHome()
+    const when = `with the app ${where}`
+    await openTilePanel()
+    adb(['shell', 'cmd', 'statusbar', 'click-tile', TILE])
+    await waitFor(`the tile ${when} did not open Quick capture`, OPENED.capture)
+    await expectKeyboard(when)
+  }
+  adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
+  console.log(
+    'OK: the quick settings tile opens Quick capture with the app closed, behind another and in front',
+  )
 
   // The activity Android rebuilds is handed the intent that first started it.
   const captureAction = shortcuts[0]?.action
