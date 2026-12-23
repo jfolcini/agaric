@@ -37,6 +37,7 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
+  --default-transition-timing-function: var(--ease-out);
   /* `max-w-reading`: the line length of block text, about 84 characters at every *Note text size* (#7595). */
   --container-reading: calc(41 * var(--agaric-font-size, 1rem));
   /* `max-w-settings`: Settings' panel, which stays put while its own page changes the text size. */
@@ -3458,22 +3459,6 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
-/* ── Block expand animation ────────────────────────────────── */
-.block-children-enter {
-  animation: block-children-appear var(--duration-normal) var(--ease-out);
-}
-
-@keyframes block-children-appear {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ── Icon micro-animations ─────────────────────────────────── */
 /* An icon that shows what its control does moves while the control is pointed
    at or reached by the keyboard: the bin's lid lifts, an outbound arrow leaves
@@ -3494,6 +3479,10 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 [data-sidebar='sidebar'] {
   --duration-icon: calc(4 * var(--duration-moderate));
 }
+/* A row tapped in the drawer moves within the time the drawer takes to leave. */
+[data-tapped] {
+  --duration-icon: calc(var(--duration-moderate) / 4);
+}
 .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
   transform-box: view-box;
   transform-origin: 21px 6px;
@@ -3504,7 +3493,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   transition: transform calc(0.75 * var(--duration-icon)) var(--ease-out);
 }
 :is(button, a, [role='link'], [role='menuitem']):not(:disabled, [aria-disabled='true']) {
-  &:is(:focus-visible, [data-highlighted]),
+  &:is(:focus-visible, [data-highlighted], [data-tapped]),
   :root:not([data-touch]) &:hover {
     & > .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
       transform: translateY(-1.5px) rotate(14deg);

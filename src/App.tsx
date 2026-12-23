@@ -710,7 +710,8 @@ function App() {
   useScrollRestore(mainContentEl, viewKey)
 
   // ── View change fade ─────────────────────────────────────────────
-  // Started by hand: one page after another changes no element here.
+  // Started by hand: one page after another changes no element here, and a `key`
+  // on the pane would remount the page editor.
   const viewRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const view = viewRef.current

@@ -7,7 +7,7 @@
  * `Input.dispatchTouchEvent`), so any document touch listener sees a real finger.
  *
  * Also: a narrow window's Agenda row, and which touch screens get the drawer
- * rather than the pinned sidebar.
+ * rather than the pinned sidebar, and the move a tapped row's icon makes.
  */
 
 import { devices } from '@playwright/test'
@@ -102,4 +102,25 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
     await expect(page.locator('[data-slot="sidebar"]:not([data-mobile])')).toBeInViewport()
     await expect(page.getByTestId('mobile-sidebar-trigger')).toHaveCount(0)
   })
+})
+
+test("a tapped row's icon makes its move once, before the drawer has left @mobile", async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const drawer = await openMobileSidebar(page)
+  const moves = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const names: string[] = []
+        document.addEventListener('animationend', (e) => {
+          const target = e.target as Element
+          if (target.matches('.lucide-tag')) names.push(e.animationName)
+          if (target.matches('[data-mobile="true"][data-state="closed"]')) resolve(names)
+        })
+      }),
+  )
+  await drawer.getByRole('button', { name: 'Tags', exact: true }).tap()
+  expect(await moves).toEqual(['icon-swing'])
+  await expect(drawer).toHaveCount(0)
 })

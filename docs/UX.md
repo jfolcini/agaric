@@ -74,7 +74,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Animation.**
   `var(--duration-fast | --duration-normal | --duration-moderate)` for durations, and `--duration-icon` for a button icon's move; `var(--ease-out | --ease-in-out)` for easings.
   Reduced-motion overrides apply globally.
-  The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal`, so the Animations setting reaches all of them.
+  The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal` (and a `transition-*` without a curve `--ease-out`), so the Animations setting reaches all of them.
   An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`.
 - **Indent width.**
   `var(--indent-width)` — narrower in a phone's window (under `md`, the phone rule's width).

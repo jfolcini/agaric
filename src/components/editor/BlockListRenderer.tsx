@@ -15,7 +15,7 @@ import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { FileText, Focus } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useBlockActions } from '@/components/block-tree/use-block-actions'
@@ -277,41 +277,6 @@ export function BlockListRenderer({
   // Mirrors the collapsedIds / foldableSet Set pattern used in this file.
   const selectedSet = useMemo(() => new Set(selectedBlockIds), [selectedBlockIds])
 
-  // ── Expand animation ──────────────────────────────────────
-  // Track previous collapsedIds to detect which parents were just expanded.
-  // Children of those parents get a CSS enter animation.
-  const prevCollapsedRef = useRef(collapsedIds)
-  const animatingBlockIds = useMemo(() => {
-    // oxlint-disable-next-line react/refs -- `prevCollapsedRef` is read same-render (compared against the current `collapsedIds` to detect just-expanded parents) but written only from the effect below, never during render; see #4406 and frontend.md's ref-directive buckets
-    const prev = prevCollapsedRef.current
-    if (prev === collapsedIds) return new Set<string>()
-
-    // IDs that were collapsed before but are no longer collapsed → just expanded
-    const justExpanded = new Set<string>()
-    for (const id of prev) {
-      if (!collapsedIds.has(id)) justExpanded.add(id)
-    }
-    if (justExpanded.size === 0) return new Set<string>()
-
-    // Collect descendants of each just-expanded parent in the flat list
-    const animated = new Set<string>()
-    for (let i = 0; i < visibleItems.length; i++) {
-      const block = visibleItems[i]
-      if (!block || !justExpanded.has(block.id)) continue
-      const parentDepth = block.depth
-      for (let j = i + 1; j < visibleItems.length; j++) {
-        const child = visibleItems[j]
-        if (!child || child.depth <= parentDepth) break
-        animated.add(child.id)
-      }
-    }
-    return animated
-  }, [collapsedIds, visibleItems])
-
-  useEffect(() => {
-    prevCollapsedRef.current = collapsedIds
-  }, [collapsedIds])
-
   // ── Sibling aria props ─────────────────────────────────────
   // The single-pass grouping lives in `@/lib/outline-aria` so an
   // embedded subtree computes `aria-setsize` / `aria-posinset` with the SAME
@@ -395,7 +360,6 @@ export function BlockListRenderer({
                       rovingEditor={rovingEditor}
                       hasChildren={foldableSet.has(block.id)}
                       isCollapsed={collapsedIds.has(block.id)}
-                      isAnimating={animatingBlockIds.has(block.id)}
                       siblingSetsize={aria?.setsize}
                       siblingPosinset={aria?.posinset}
                       properties={blockProperties[block.id]}
