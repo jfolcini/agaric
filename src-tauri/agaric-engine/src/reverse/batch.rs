@@ -574,10 +574,8 @@ async fn fetch_prior_text_batch(
     // surrounding `SELECT ? AS idx, op_type, payload FROM (…)` so the
     // ordering binds locally. Same shape applies to every per-type
     // batch fetch below.
-    // C5: chunk so each UNION-ALL statement binds at most
-    // `chunk_size * 7 ≤ MAX_SQL_PARAMS`. The bound `idx`
-    // is the GLOBAL output position (`base + j`) so results map straight
-    // back into `out` regardless of chunk boundaries.
+    // C5: chunked. The bound `idx` is the GLOBAL output position
+    // (`base + j`) so results map straight back into `out` regardless of chunk boundaries.
     let chunk_size = TEXT_CHUNK;
     let mut out: Vec<Option<(String, String)>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
@@ -703,8 +701,6 @@ async fn fetch_prior_property_batch(
     if idxs.is_empty() {
         return Ok(Vec::new());
     }
-    // Chunked so each UNION-ALL statement binds at most
-    // `chunk_size * 8 ≤ MAX_SQL_PARAMS`.
     let chunk_size = PROPERTY_CHUNK;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
@@ -1099,10 +1095,8 @@ pub async fn get_op_records_batch(
         i64,
         Option<String>,
     );
-    // C5: chunk so each statement binds at most
-    // `chunk_size * 3 ≤ MAX_SQL_PARAMS`. The bound
-    // `idx` is the GLOBAL `refs` position (`base + j`) so rows map back
-    // into `out` regardless of chunk boundaries.
+    // C5: chunked. The bound `idx` is the GLOBAL `refs` position
+    // (`base + j`) so rows map back into `out` regardless of chunk boundaries.
     let chunk_size = OP_RECORD_CHUNK;
     let mut out: Vec<Option<OpRecord>> = vec![None; refs.len()];
     for (chunk_no, chunk) in refs.chunks(chunk_size).enumerate() {

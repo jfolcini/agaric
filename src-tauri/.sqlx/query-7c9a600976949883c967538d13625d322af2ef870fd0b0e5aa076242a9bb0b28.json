@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM materializer_retry_queue WHERE block_id = ? AND task_kind = ? AND last_error = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "7c9a600976949883c967538d13625d322af2ef870fd0b0e5aa076242a9bb0b28"
+}

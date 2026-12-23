@@ -587,7 +587,7 @@ pub async fn project_set_property_to_sql(
 /// `block_tag_inherited`, `block_links`, `agenda_cache`, `tags_cache`,
 /// `pages_cache`, `attachments`, `block_drafts`, `fts_blocks`,
 /// `page_aliases`, `projected_agenda_cache`, and `blocks` — lives in
-/// `apply_purge_block_tx`. This projection handles only the per-
+/// `apply::loro_apply::purge_block_sql_cascade`. This projection handles only the per-
 /// block-id rows in the three tables the engine knows about
 /// (`blocks`, `block_properties`, `block_tags`); the cascade caller
 /// invokes the engine's `apply_purge_block` for the seed plus every

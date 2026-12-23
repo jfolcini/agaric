@@ -2204,10 +2204,14 @@ pub(super) async fn fan_out_swept_tombstones(
     }
 }
 
-/// What an import's refresh of `block_tag_inherited` covers: `None` for the
-/// whole vault, else the roots of the subtrees to recompute. No root is
-/// nothing to refresh.
-struct TagRefresh(Option<Vec<agaric_core::ulid::BlockId>>);
+/// What an import's refresh of `block_tag_inherited` covers, and the marker of
+/// the retry row it owes.
+struct TagRefresh {
+    /// `None` for the whole vault, else the roots of the subtrees to
+    /// recompute. No root is nothing to refresh.
+    roots: Option<Vec<agaric_core::ulid::BlockId>>,
+    marker: String,
+}
 
 impl TagRefresh {
     /// The import's own scope: the whole vault when it could not be resolved
@@ -2219,27 +2223,35 @@ impl TagRefresh {
         tag_scope: agaric_engine::loro::engine::TagScope,
         tagged: Vec<agaric_core::ulid::BlockId>,
     ) -> Self {
-        match tag_scope {
-            agaric_engine::loro::engine::TagScope::Global => Self(None),
+        let roots = match tag_scope {
+            agaric_engine::loro::engine::TagScope::Global => None,
             agaric_engine::loro::engine::TagScope::Subtrees(mut roots) => {
                 roots.extend(tagged);
-                Self(Some(roots))
+                Some(roots)
             }
+        };
+        Self {
+            roots,
+            marker: agaric_engine::materializer::inbound_tag_inheritance_marker(),
         }
     }
 
     fn owed(&self) -> bool {
-        self.0.as_ref().is_none_or(|roots| !roots.is_empty())
+        self.roots.as_ref().is_none_or(|roots| !roots.is_empty())
     }
 
     /// Seed the retry row that covers this refresh, in the projection's
-    /// transaction. One owed already is an earlier import's that never ran,
-    /// so this refresh widens to the whole vault: it clears that row.
+    /// transaction. One owed already is over other blocks, so this refresh
+    /// takes it over and widens to the whole vault.
     async fn seed(&mut self, tx: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
         if self.owed()
-            && agaric_engine::materializer::seed_inbound_tag_inheritance_rebuild_tx(tx).await?
+            && agaric_engine::materializer::seed_inbound_tag_inheritance_rebuild_tx(
+                tx,
+                &self.marker,
+            )
+            .await?
         {
-            self.0 = None;
+            self.roots = None;
         }
         Ok(())
     }
@@ -2264,13 +2276,13 @@ async fn refresh_tag_inheritance(pool: &SqlitePool, tags: TagRefresh) {
         return;
     }
     let refreshed: Result<(), AppError> = async {
-        match tags.0 {
+        match &tags.roots {
             None => agaric_store::tag_inheritance::rebuild_all(pool).await?,
             Some(roots) => {
                 let mut tag_tx =
                     agaric_store::db::begin_immediate_logged(pool, "tag_inheritance_subtrees")
                         .await?;
-                for root in &roots {
+                for root in roots {
                     agaric_store::tag_inheritance::recompute_subtree_inheritance(
                         &mut tag_tx,
                         root.as_str(),
@@ -2280,7 +2292,7 @@ async fn refresh_tag_inheritance(pool: &SqlitePool, tags: TagRefresh) {
                 tag_tx.commit().await?;
             }
         }
-        agaric_engine::materializer::clear_inbound_tag_inheritance_rebuild(pool).await
+        agaric_engine::materializer::clear_inbound_tag_inheritance_rebuild(pool, &tags.marker).await
     }
     .await;
     if let Err(err) = refreshed {

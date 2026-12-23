@@ -5396,6 +5396,59 @@ async fn duplicate_block_points_a_declared_ref_at_the_original_target() {
     );
 }
 
+/// Text under a key made a reference since would be written as a reference to
+/// no block and dropped, so the copy is refused, as a next occurrence's is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn duplicate_block_refuses_text_under_a_key_that_is_a_reference_now() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Dup").await;
+    let original = dup_child(&pool, &mat, &page, "asks someone").await;
+    let child = dup_child(&pool, &mat, &original, "and a line under it").await;
+    set_property_inner(
+        &pool,
+        DEV,
+        &mat,
+        child.as_str().into(),
+        "reviewer".into(),
+        Some("Ana".into()),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    // As a sync brings it: declaring it here is refused over the stored text.
+    sqlx::query(
+        "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+         VALUES (?, 'reviewer', 'ref', 'T') \
+         ON CONFLICT (space_id, key) DO UPDATE SET value_type = 'ref'",
+    )
+    .bind(TEST_SPACE_ID)
+    .execute(&pool)
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let result = duplicate_block_inner(&pool, DEV, &mat, original.clone()).await;
+
+    let Err(AppError::Validation { message, .. }) = result else {
+        panic!("a copy that loses a value must be refused, got {result:?}");
+    };
+    assert!(
+        message.contains("`reviewer` holds the text"),
+        "the refusal names the value: {message}"
+    );
+    let live: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE page_id = ?")
+        .bind(page.as_str())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(live, 3, "the page, the block and its line, and no copy");
+}
+
 /// A value accepted when it was written is copied even if its key no longer
 /// offers it: a priority level from before the levels were fixed or a
 /// retired select option must not make Duplicate fail.

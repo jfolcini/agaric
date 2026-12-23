@@ -925,7 +925,7 @@ async fn the_inbound_tag_rebuild_seed_reports_a_row_already_owed() {
     let (pool, _dir) = test_pool().await;
     let mut conn = pool.acquire().await.unwrap();
 
-    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn, "first")
         .await
         .unwrap();
     assert!(!owed, "the first seed finds nothing owed");
@@ -933,12 +933,69 @@ async fn the_inbound_tag_rebuild_seed_reports_a_row_already_owed() {
         global_retry_kinds(&pool).await,
         (vec!["RebuildTagInheritanceCache".to_owned()], 1),
     );
-    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn, "second")
         .await
         .unwrap();
     assert!(owed, "the second seed finds the first one's row");
     drop(conn);
 
-    clear_inbound_tag_inheritance_rebuild(&pool).await.unwrap();
+    clear_inbound_tag_inheritance_rebuild(&pool, "second")
+        .await
+        .unwrap();
     assert_eq!(global_retry_kinds(&pool).await, (Vec::new(), 0));
+}
+
+/// A rebuild that failed after the seed covers a change this import's refresh
+/// may not reach, so the clear leaves the row it is owed under.
+#[tokio::test]
+async fn the_inbound_tag_rebuild_clear_leaves_a_rebuild_that_failed_since() {
+    let (pool, _dir) = test_pool().await;
+    let mut conn = pool.acquire().await.unwrap();
+    seed_inbound_tag_inheritance_rebuild_tx(&mut conn, "import")
+        .await
+        .unwrap();
+    drop(conn);
+    retry_queue::record_failure(
+        &pool,
+        &MaterializeTask::RebuildTagInheritanceCache,
+        "database is locked",
+        &super::super::metrics::QueueMetrics::default(),
+    )
+    .await
+    .unwrap();
+
+    clear_inbound_tag_inheritance_rebuild(&pool, "import")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (vec!["RebuildTagInheritanceCache".to_owned()], 1),
+        "the failed rebuild is still owed"
+    );
+}
+
+/// Two imports in flight share the row: the one that found it owed refreshes
+/// the whole cache later, so the first one's clear leaves it.
+#[tokio::test]
+async fn the_inbound_tag_rebuild_stays_owed_until_the_last_import_clears_it() {
+    let (pool, _dir) = test_pool().await;
+    let [first, second] = [(); 2].map(|()| inbound_tag_inheritance_marker());
+    let mut conn = pool.acquire().await.unwrap();
+    seed_inbound_tag_inheritance_rebuild_tx(&mut conn, &first)
+        .await
+        .unwrap();
+    seed_inbound_tag_inheritance_rebuild_tx(&mut conn, &second)
+        .await
+        .unwrap();
+    drop(conn);
+
+    clear_inbound_tag_inheritance_rebuild(&pool, &first)
+        .await
+        .unwrap();
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (vec!["RebuildTagInheritanceCache".to_owned()], 1),
+        "the second import has not refreshed yet"
+    );
 }

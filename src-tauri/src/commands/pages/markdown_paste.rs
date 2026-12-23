@@ -278,7 +278,7 @@ fn reopen_and_move(blocks: &mut [import::ParsedBlock], days: i64) {
 /// refused, if one would: a value its key's definition no longer admits, a
 /// reference to a block that has moved to another space, or a date moved past
 /// the last one.
-async fn check_copied_properties(
+pub(super) async fn check_copied_properties(
     conn: &mut sqlx::SqliteConnection,
     page_id: &BlockId,
     lines: &PropertyLines,

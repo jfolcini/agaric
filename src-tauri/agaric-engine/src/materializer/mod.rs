@@ -47,8 +47,8 @@ pub use coordinator::INBOUND_REBUILD_DEBOUNCE;
 pub use dispatch::CommitOp;
 pub use dispatch::FULL_CACHE_REBUILD_TASKS;
 pub use dispatch::{
-    clear_inbound_tag_inheritance_rebuild, seed_inbound_sync_rebuilds_tx,
-    seed_inbound_tag_inheritance_rebuild_tx,
+    clear_inbound_tag_inheritance_rebuild, inbound_tag_inheritance_marker,
+    seed_inbound_sync_rebuilds_tx, seed_inbound_tag_inheritance_rebuild_tx,
 };
 // The `move_same_page` hint producer; the local move command is its caller. It
 // lives next to `invalidations_for_op`'s `MoveBlock` arm because the condition
