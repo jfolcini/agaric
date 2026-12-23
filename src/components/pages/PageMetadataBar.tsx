@@ -12,15 +12,11 @@ import { getAppLocaleTag } from '@/lib/date-locale'
 import { ulidToDate } from '@/lib/format'
 import type { FlatBlock } from '@/lib/tree-utils'
 
-/** Count total words across all blocks by splitting content on whitespace. */
+/** Count the words of all blocks, leaving out Markdown markers standing alone (`##`, `>`, `|`). */
 export function countWords(blocks: FlatBlock[]): number {
   let total = 0
-  for (const block of blocks) {
-    const content = block.content
-    if (!content) continue
-    const trimmed = content.trim()
-    if (trimmed.length === 0) continue
-    total += trimmed.split(/\s+/).length
+  for (const { content } of blocks) {
+    total += (content ?? '').split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
   }
   return total
 }

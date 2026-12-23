@@ -564,6 +564,30 @@ describe('useJournalBlockCreation', () => {
   })
 })
 
+describe('useJournalBlockCreation — the caret in a templated day', () => {
+  it('goes to the first blank block, in the order the day shows them', async () => {
+    const row = (id: string, content: string, parent: string, position: number) =>
+      makeBlockRow({ id, content, parent_id: parent, position })
+    const heading = row('HEADING', '## Notes', 'PNEW', 1)
+    stubInvoke({
+      create_page_in_space: () => 'PNEW',
+      first_child_for_blocks: () => ({ PNEW: heading }),
+      load_page_subtree: () => ({
+        blocks: [row('LAST', '', 'PNEW', 2), row('UNDER', '', 'HEADING', 1), heading],
+        truncated: false,
+        total: 3,
+      }),
+    })
+    const { result } = setup()
+
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15')
+    })
+
+    expect(useBlockStore.getState().focusedBlockId).toBe('UNDER')
+  })
+})
+
 describe('useJournalBlockCreation — blank last block', () => {
   // PageBlockStoreProvider declares `children` as required; the cast keeps the
   // createElement call free of an explicit children prop.

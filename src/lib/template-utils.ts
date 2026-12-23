@@ -92,6 +92,17 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
   return { template, duplicateWarning }
 }
 
+/** The ids of the space's page templates and of its journal template. */
+export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<string>> {
+  const [pages, journal] = await Promise.all([
+    loadTemplatePages(spaceId),
+    loadJournalTemplate(spaceId),
+  ])
+  const ids = new Set(pages.map((page) => page.id))
+  if (journal.template) ids.add(journal.template.id)
+  return ids
+}
+
 /**
  * Load template pages with a preview of their first child's content.
  * Returns the page data plus a truncated preview string.

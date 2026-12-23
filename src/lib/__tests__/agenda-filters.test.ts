@@ -25,6 +25,13 @@ import {
   unionRanges,
 } from '@/lib/agenda-filters'
 import type { BlockRow, TagCacheRow } from '@/lib/bindings'
+import { loadTemplatePageIds } from '@/lib/template-utils'
+
+// The template pages are read by `query_by_property` too; these tests count the agenda's own.
+vi.mock('@/lib/template-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/template-utils')>()),
+  loadTemplatePageIds: vi.fn(async () => new Set()),
+}))
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -69,6 +76,30 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+describe('template pages', () => {
+  const rows = [
+    makeBlock({ id: 'IN_TEMPLATE', page_id: 'TEMPLATE', todo_state: 'TODO' }),
+    makeBlock({ id: 'IN_PAGE', page_id: 'PAGE', todo_state: 'TODO' }),
+  ]
+
+  it('leaves their tasks out, with a filter and without one', async () => {
+    vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set(['TEMPLATE']))
+    stubAgenda({
+      filtered_blocks_query: () => page(rows),
+      list_undated_tasks: () => page(rows),
+    })
+
+    const unfiltered = await executeAgendaFilters([], 'SPACE_1')
+    expect(unfiltered.blocks.map((b) => b.id)).toEqual(['IN_PAGE'])
+    const filtered = await executeAgendaFilters(
+      [{ dimension: 'status', values: ['TODO'] }],
+      'SPACE_1',
+    )
+    expect(filtered.blocks.map((b) => b.id)).toEqual(['IN_PAGE'])
+    vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set())
+  })
 })
 
 // ---------------------------------------------------------------------------

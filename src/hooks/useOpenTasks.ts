@@ -11,7 +11,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
-import { loadTemplatePages } from '@/lib/template-utils'
+import { loadTemplatePageIds } from '@/lib/template-utils'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
@@ -49,7 +49,7 @@ async function listOpenTasks(spaceId: string, isStale: () => boolean): Promise<B
     items.push(...resp.items)
     cursor = resp.next_cursor
   } while (cursor != null)
-  const templates = new Set((await loadTemplatePages(spaceId)).map((page) => page.id))
+  const templates = await loadTemplatePageIds(spaceId)
   return items.filter((task) => !templates.has(task.page_id ?? ''))
 }
 

@@ -242,9 +242,11 @@ export function PdfViewerDialog({
   const teardown = useCallback(() => {
     if (viewerRef.current) {
       try {
-        viewerRef.current.cleanup()
+        // Not `cleanup()`: only a change of document removes the highlight tool's
+        // listeners, which would otherwise take the next reader's selections.
+        viewerRef.current.setDocument(null)
       } catch (err) {
-        logger.warn('PdfViewerDialog', 'viewer cleanup threw', undefined, err)
+        logger.warn('PdfViewerDialog', 'closing the viewer document threw', undefined, err)
       }
       viewerRef.current = null
     }

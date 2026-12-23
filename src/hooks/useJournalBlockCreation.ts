@@ -2,7 +2,7 @@
  * useJournalBlockCreation — orchestrates the daily-journal page-create +
  * block-insert flow used by JournalPage's "add block" affordances and the
  * auto-create-on-mount path. The journal template is the backend's: a new
- * day is born with it, and this hook only focuses its first block.
+ * day is born with it, and this hook only places the caret in it.
  *
  * Kept out of `JournalPage.tsx` to keep the page component slim while preserving the
  * single-function ordering that handles atomic create-page-then-block,
@@ -35,6 +35,8 @@ import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { parkEmptyPageSubtree } from '@/lib/prefetch-page-subtree'
+import { requireActiveScope } from '@/lib/space-scope'
+import { buildFlatTree } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { getPageStore } from '@/stores/page-blocks'
@@ -57,6 +59,25 @@ export interface UseJournalBlockCreationResult {
   handleAddBlock: (dateStr: string) => Promise<boolean>
   /** Forget `dateStr`'s locally-created page once it has been deleted. */
   forgetCreatedPage: (dateStr: string) => void
+}
+
+/**
+ * Where the caret goes in a day born with a template: its first blank block, which is what a
+ * line holding only `{{cursor}}` becomes, else its first block.
+ */
+async function templateCaretBlock(
+  pageId: string,
+  first: BlockRow | undefined,
+  spaceId: string | null,
+): Promise<string | undefined> {
+  if (!first?.content || spaceId == null) return first?.id
+  try {
+    const { blocks } = unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId)))
+    return buildFlatTree(blocks, pageId).find((block) => !block.content)?.id ?? first.id
+  } catch (err) {
+    logger.warn('useJournalBlockCreation', 'reading the new day failed', { pageId }, err)
+    return first.id
+  }
 }
 
 /** The pages map of a space this journal has created no page in. */
@@ -156,6 +177,7 @@ export function useJournalBlockCreation({
           } catch (err) {
             logger.warn('useJournalBlockCreation', 'first-child probe failed', { pageId }, err)
           }
+          const caretId = await templateCaretBlock(pageId, first, currentSpaceId)
           // A day the backend left empty (no journal template): BlockTree's
           // first load takes this instead of a `load_page_subtree` round trip.
           // Only after a successful probe: parking an empty subtree for a day
@@ -173,15 +195,13 @@ export function useJournalBlockCreation({
               pageId as string,
             ),
           }))
-          // The caret lands on the template's first block, as it did when
-          // this hook inserted the template itself.
-          if (first) {
+          if (caretId) {
             // Route through setFocused (not a raw setState
             // partial) so the focus/selection mutual-exclusivity
             // invariant holds: setFocused atomically clears
             // selectedBlockIds/selectionAnchorId/selectionFocusId along
             // with setting focus.
-            useBlockStore.getState().setFocused(first.id)
+            useBlockStore.getState().setFocused(caretId)
           }
         } else {
           // The day's BlockTree is still creating its first block: that block

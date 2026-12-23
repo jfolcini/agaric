@@ -2572,7 +2572,7 @@ describe('JournalPage', () => {
       expect(screen.queryByTestId('journal-template-preview')).not.toBeInTheDocument()
     })
 
-    it('is not looked up outside the daily view, which alone shows it', async () => {
+    it('is not read outside the daily view, which alone shows it', async () => {
       useJournalStore.setState({ mode: 'weekly' })
       mockTemplate()
 
@@ -2586,8 +2586,8 @@ describe('JournalPage', () => {
       })
       const lookups = mockedInvoke.mock.calls.filter(
         ([cmd, args]) =>
-          cmd === 'query_by_property' &&
-          (args as { request?: { key?: string } } | undefined)?.request?.key === 'journal-template',
+          cmd === 'load_page_subtree' &&
+          (args as { rootBlockId?: string } | undefined)?.rootBlockId === 'TPL',
       )
       expect(lookups).toHaveLength(0)
     })

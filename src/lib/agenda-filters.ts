@@ -23,6 +23,7 @@ import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { paginationLimit, type SafeLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { isClosedTaskState, TASK_STATES } from '@/lib/task-states'
+import { loadTemplatePageIds } from '@/lib/template-utils'
 
 /**
  * Per-page limit for agenda queries — pinned to `PageRequest::new`'s
@@ -130,14 +131,15 @@ function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
 /**
  * Fetch ONE window of the unfiltered agenda: one page per non-exhausted
  * source (due_date / scheduled_date / undated tasks), merged and
- * deduplicated by block id. `hasMore` is true while any source has more
+ * deduplicated by block id, less those of template pages. `hasMore` is true while any source has more
  * pages; the composite cursor records where each source resumes.
  */
 async function fetchUnfilteredAgendaPage(
   state: UnfilteredCursorState,
   spaceId: string,
 ): Promise<ExecuteFiltersResult> {
-  const [dueResp, schedResp, undatedResp] = await Promise.all([
+  const [templates, dueResp, schedResp, undatedResp] = await Promise.all([
+    loadTemplatePageIds(spaceId),
     state.due !== undefined
       ? commands
           .queryByProperty(
@@ -209,7 +211,8 @@ async function fetchUnfilteredAgendaPage(
     next.undated = undatedResp.next_cursor
   }
   const cursor = encodeUnfilteredCursor(next)
-  return { blocks: merged, hasMore: cursor !== null, cursor }
+  const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+  return { blocks, hasMore: cursor !== null, cursor }
 }
 
 /**
@@ -563,7 +566,7 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
 
 /**
  * Dispatch ONE logical page of `filtered_blocks_query`, applying the
- * residual post-filters and advancing past backend pages whose every
+ * residual post-filters, leaving out the blocks of template pages, and advancing past backend pages whose every
  * row the residual rejects.
  *
  * Without the walk, a page fully consumed by the residual would return
@@ -575,9 +578,7 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
  *
  * Terminates: every iteration either returns or advances the backend
  * keyset cursor by a full page (`next_cursor` comes from a non-empty
- * raw page whenever `has_more` is true). When `postFilters` is empty
- * the loop body runs exactly once (an empty raw page implies
- * `has_more: false`).
+ * raw page whenever `has_more` is true).
  */
 async function fetchFilteredBlocksWindow(
   propertyFilters: PropertyFilter[],
@@ -586,6 +587,11 @@ async function fetchFilteredBlocksWindow(
   spaceId: string,
   initialCursor?: string,
 ): Promise<{ blocks: BlockRow[]; hasMore: boolean; cursor: string | null }> {
+  const templates = await loadTemplatePageIds(spaceId)
+  const predicates: BlockPostFilter[] = [
+    ...postFilters,
+    (block) => !templates.has(block.page_id ?? ''),
+  ]
   let cursor = initialCursor
   for (;;) {
     const resp = unwrap(
@@ -598,7 +604,7 @@ async function fetchFilteredBlocksWindow(
         AGENDA_QUERY_LIMIT,
       ),
     )
-    const blocks = applyPostFilters(resp.items, postFilters)
+    const blocks = applyPostFilters(resp.items, predicates)
     if (blocks.length > 0 || !resp.has_more || resp.next_cursor === null) {
       return { blocks, hasMore: resp.has_more, cursor: resp.next_cursor }
     }
