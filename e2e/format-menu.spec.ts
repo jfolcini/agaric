@@ -40,7 +40,7 @@ async function selectClaim(page: Page): Promise<void> {
 async function pressInFormat(
   page: Page,
   name: string,
-  part: 'toolbar' | 'group' = 'toolbar',
+  part: 'toolbar' | 'radiogroup' = 'toolbar',
 ): Promise<void> {
   await page
     .getByTestId('formatting-toolbar')
@@ -49,7 +49,7 @@ async function pressInFormat(
   const partName = part === 'toolbar' ? 'Format' : 'Highlight colour'
   await activePopover(page)
     .getByRole(part, { name: partName, exact: true })
-    .getByRole('button', { name, exact: true })
+    .getByRole(part === 'toolbar' ? 'button' : 'radio', { name, exact: true })
     .click()
   // The menu stays open for the next mark, and this Escape closes it alone.
   await page.keyboard.press('Escape')
@@ -93,7 +93,7 @@ test.describe('Format menu marks @editor @markdown', () => {
       ['Purple highlight', 'the ==🟣claim== here'],
       ['Default highlight', 'the ==claim== here'],
     ] as const) {
-      await pressInFormat(page, name, 'group')
+      await pressInFormat(page, name, 'radiogroup')
       await saveBlock(page, 'Escape')
       await expect.poll(() => storedText(page)).toBe(marked)
       await focusBlockById(page, GS_1)

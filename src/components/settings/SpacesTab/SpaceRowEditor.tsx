@@ -5,13 +5,21 @@
  * per `space.id`, not once per row mount.
  */
 
-import { SpaceAccentPicker } from '@/components/settings/SpacesTab/SpaceAccentPicker'
+import { useTranslation } from 'react-i18next'
+
 import {
   SpaceDeleteBlockedHint,
   SpaceDeleteButton,
 } from '@/components/settings/SpacesTab/SpaceDeleteButton'
 import { SpaceNameEditor } from '@/components/settings/SpacesTab/SpaceNameEditor'
-import type { SpaceRow } from '@/lib/bindings'
+import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
+import { unwrap } from '@/lib/app-error'
+import { commands, type SpaceRow } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
+import { accentTokenSwatches } from '@/lib/tag-colors'
+
+const LOG_MODULE = 'components/settings/SpacesTab/SpaceRowEditor'
 
 export interface SpaceRowEditorProps {
   space: SpaceRow
@@ -33,6 +41,27 @@ export function SpaceRowEditor({
   onRefresh,
   emptiness,
 }: SpaceRowEditorProps): React.JSX.Element {
+  const { t } = useTranslation()
+
+  const recolour = async (token: string) => {
+    try {
+      unwrap(
+        await commands.setProperty(space.id, 'accent_color', {
+          value_text: token,
+          value_num: null,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        }),
+      )
+    } catch (err) {
+      logger.error(LOG_MODULE, 'accent color update failed', { spaceId: space.id }, err)
+      notify.error(t('space.accentFailed'))
+      return
+    }
+    await onRefresh()
+  }
+
   return (
     <div data-slot="space-manage-row" className="flex flex-col gap-2 border-b py-3 last:border-b-0">
       <div className="flex items-center gap-2">
@@ -46,11 +75,15 @@ export function SpaceRowEditor({
         />
       </div>
       <SpaceDeleteBlockedHint emptiness={emptiness} isLastSpace={isLastSpace} />
-      <SpaceAccentPicker
-        spaceId={space.id}
-        initialAccent={space.accent_color}
-        onRefresh={onRefresh}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">{t('space.accentColorLabel')}:</span>
+        <ColorSwatchPicker
+          aria-label={t('space.accentColorLabel')}
+          swatches={accentTokenSwatches(t)}
+          value={space.accent_color ?? undefined}
+          onValueChange={(token) => void recolour(token)}
+        />
+      </div>
     </div>
   )
 }

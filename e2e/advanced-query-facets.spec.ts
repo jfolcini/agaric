@@ -15,6 +15,7 @@ import {
   expect,
   ipc,
   navigateToView,
+  pickOption,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -124,7 +125,7 @@ test.describe('Advanced query block facets @search', () => {
     page,
   }) => {
     let pop = await openFacet(page, root(page), /^Due date/)
-    await pop.getByRole('combobox', { name: 'Condition' }).selectOption({ label: 'on' })
+    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'on')
     await pop.getByLabel('Date', { exact: true }).fill('2030-01-10')
     await pop.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(leaf(page, 'due = 2030-01-10')).toBeVisible()
@@ -132,14 +133,14 @@ test.describe('Advanced query block facets @search', () => {
     await removeLeaf(page, 'due = 2030-01-10')
 
     pop = await openFacet(page, root(page), /^Due date/)
-    await pop.getByRole('combobox', { name: 'Condition' }).selectOption({ label: 'is unset' })
+    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'is unset')
     await pop.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(leaf(page, 'due unset')).toBeVisible()
     await expectRows(page, ['notebook', 'beta', 'gamma', 'delta', 'epsilon'])
     await removeLeaf(page, 'due unset')
 
     pop = await openFacet(page, root(page), /^Scheduled/)
-    await pop.getByRole('combobox', { name: 'Condition' }).selectOption({ label: 'between' })
+    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'between')
     await pop.getByLabel('From date').fill('2030-01-15')
     await pop.getByLabel('To date').fill('2030-02-15')
     await pop.getByRole('button', { name: 'Apply', exact: true }).click()
