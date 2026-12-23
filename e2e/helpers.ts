@@ -728,9 +728,41 @@ export async function openMobileSidebar(page: Page): Promise<Locator> {
   return sheet
 }
 
+/** What a touch phone's bottom bar goes to; its drawer has the rest. */
+const PHONE_NAV_CELLS: ReadonlySet<string> = new Set(['Journal', 'Agenda', 'Pages', 'Search'])
+
+/** A touch phone's bottom bar, once no field's focus hides it, as the keyboard put away leaves it. */
+export async function phoneNavBar(page: Page): Promise<Locator> {
+  const bar = page.getByTestId('phone-nav-bar')
+  // More than once: a menu that closes gives the focus back to the editor a moment later.
+  await expect(async () => {
+    if (!(await bar.isVisible())) {
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      })
+    }
+    await expect(bar).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  return bar
+}
+
 /**
- * Navigate to a top-level view at mobile widths: hamburger → drawer → tap the
- * destination → wait for the drawer to dismiss itself.
+ * One retried step: a page just made focuses its first block late, which hides the bar again.
+ * The click's limit is one no click that landed reaches, or a second try would look for the
+ * bar behind the sheet the first one opened.
+ */
+async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
+  await expect(async () => {
+    const bar = await phoneNavBar(page)
+    await bar.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
+  }).toPass({ timeout: 20_000 })
+}
+
+/**
+ * Navigate to a top-level view at mobile widths. A touch phone's bottom bar has
+ * Journal, Agenda and Pages, and Search as a sheet that leads on to the view.
+ * The rest, and everything in a narrow mouse window: hamburger → drawer → tap
+ * the destination → wait for the drawer to dismiss itself.
  *
  * Waiting for the dismissal matters twice over: the drawer covers most of the
  * viewport, so any measurement taken before it closes measures the drawer; and
@@ -738,6 +770,22 @@ export async function openMobileSidebar(page: Page): Promise<Locator> {
  * regression that leaves it open fails here rather than silently downstream.
  */
 export async function navigateMobile(page: Page, view: string) {
+  // Hidden where a view's own Back takes its place.
+  await expect(page.getByTestId('mobile-sidebar-trigger')).toBeAttached()
+  if (PHONE_NAV_CELLS.has(view) && (await page.getByTestId('phone-nav-bar').count()) > 0) {
+    const cell = page.getByTestId('phone-nav-bar').locator('button', { hasText: view })
+    const there = (await cell.getAttribute('aria-current')) !== null
+    // On an open page, scrolled down, the lit cell goes to its top first.
+    if (view === 'Pages' && there) {
+      await page.locator('#main-content').evaluate((el) => el.scrollTo(0, 0))
+    }
+    await tapPhoneNavCell(page, view)
+    if (view === 'Search' && !there) {
+      await page.getByTestId('palette-escalation-footer').click()
+      await expect(page.getByTestId('search-sheet')).toHaveCount(0)
+    }
+    return
+  }
   const sheet = await openMobileSidebar(page)
   await sheet.getByRole('button', { name: sidebarItemName(view), exact: true }).click()
   await expect(sheet).toHaveCount(0)
@@ -1016,6 +1064,31 @@ export async function expect44(el: Locator, name: string): Promise<void> {
   ])
 }
 
+/** Open a touch phone's search sheet, on *All pages*, from the bottom bar, and let it slide in. */
+export async function openSearchSheet(page: Page): Promise<Locator> {
+  await tapPhoneNavCell(page, 'Search')
+  const sheet = page.getByTestId('search-sheet')
+  await expect(sheet).toBeVisible()
+  await expect(page.getByTestId('search-sheet-segment-all-pages')).toHaveAttribute(
+    'data-state',
+    'on',
+  )
+  return sheet
+}
+
+/** Open the search sheet on *This page*, from the ⋮ menu of the page or journal day. */
+export async function openFindInPageMobile(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Page actions', exact: true }).first().click()
+  await page
+    .getByRole('menu', { name: 'Page actions' })
+    .getByRole('menuitem', { name: 'Find in page', exact: true })
+    .click()
+  const sheet = page.getByTestId('search-sheet')
+  await expect(sheet.getByTestId('in-page-find-input')).toBeVisible()
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
+  return sheet
+}
+
 /**
  * Navigate to the page editor for a given page title at a MOBILE / coarse-
  * pointer viewport (iPhone-class, ≤ md breakpoint).
@@ -1023,33 +1096,13 @@ export async function expect44(el: Locator, name: string): Promise<void> {
  * The desktop sidebar (`[data-slot="sidebar"]`) is `hidden` below the `md`
  * breakpoint, so `openPage`'s "click the Pages button, then the page title"
  * path is unreachable on a 390px touch context — its `getByText(title).click()`
- * fails with "element is not visible". The mobile chrome instead exposes the
- * unified search sheet (`search-sheet-trigger`); its all-pages segment mounts
- * the command palette, whose page-header result row calls `navigateToPage`
- * exactly like the desktop sidebar click does.
- *
- * Flow: tap the sheet trigger → force the all-pages (palette) segment on (the
- * sheet defaults to in-page on page-style views like Journal) → type the page
- * title → click the matching page-header row → assert the editor's
- * `[aria-label="Page title"]` is visible. The seeded "Getting Started" /
- * "Quick Notes" pages are reachable this way at 390px.
+ * fails with "element is not visible". The bottom bar's Search instead opens the
+ * unified search sheet on its all-pages segment, the command palette, whose
+ * page-header result row calls `navigateToPage` exactly like the desktop
+ * sidebar click does.
  */
 export async function openPageMobile(page: Page, title: string) {
-  const trigger = page.getByTestId('search-sheet-trigger')
-  await expect(trigger).toBeVisible()
-  await trigger.click()
-
-  const sheet = page.getByTestId('search-sheet')
-  await expect(sheet).toBeVisible()
-
-  // Force the all-pages (palette) segment — page-style views (Journal) default
-  // to in-page, which has no cross-page search. The palette is where page-title
-  // navigation lives.
-  const allPagesSegment = page.getByTestId('search-sheet-segment-all-pages')
-  if ((await allPagesSegment.getAttribute('data-state')) !== 'on') {
-    await allPagesSegment.click()
-    await expect(allPagesSegment).toHaveAttribute('data-state', 'on')
-  }
+  const sheet = await openSearchSheet(page)
 
   const paletteInput = page.getByTestId('command-palette-input')
   await expect(paletteInput).toBeVisible()
@@ -2491,4 +2544,13 @@ export async function answerUpdateCheck(page: Page, answer: Record<string, unkno
         ? Promise.resolve(w.__updateCheckAnswer)
         : original(cmd, args, opts)
   }, answer)
+}
+
+/** The bottom of the caret, and the top of the toolbar pinned on the keyboard. */
+export function caretAndToolbar(page: Page): Promise<{ caret: number; toolbar: number }> {
+  return page.evaluate(() => {
+    const caret = window.getSelection()?.getRangeAt(0).getBoundingClientRect().bottom
+    const bar = document.querySelector('[data-testid="formatting-toolbar"][data-pinned]')
+    return { caret: caret ?? Infinity, toolbar: bar?.getBoundingClientRect().top ?? -Infinity }
+  })
 }

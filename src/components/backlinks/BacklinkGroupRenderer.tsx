@@ -2,7 +2,7 @@
  * BacklinkGroupRenderer -- renders grouped backlink blocks with collapsible headers.
  *
  * Each group shows a page title header with expand/collapse toggle and a list of
- * block items: rich content, plus a type badge for non-content blocks.
+ * block items: rich content, a task's checkbox, a type badge for non-content blocks.
  *
  * ## Sort asymmetry (deliberate)
  *
@@ -20,7 +20,7 @@
 
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type React from 'react'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -29,9 +29,11 @@ import {
   GROUP_LIST_CLASS,
 } from '@/components/common/CollapsibleGroupList'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
+import { setRowTaskState } from '@/hooks/block-value-write'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
@@ -156,6 +158,7 @@ function BacklinkRowInner({
   renderChildren,
 }: BacklinkRowProps): React.ReactElement {
   const { t } = useTranslation()
+  const textId = useId()
   const childrenRef = useRef<HTMLDivElement>(null)
   const onBlockClickRef = useRef(onBlockClick)
   // oxlint-disable-next-line react/refs -- render-phase mirrors: the row handlers read theirs on user action, and the rich-content memo below calls the tag/resolve ones while rendering, so each must hold this render's value; the refs keep a parent's fresh closures from re-parsing the row, and a rewrite in this `.tsx` file can switch the React Compiler on; see #4406
@@ -272,7 +275,18 @@ function BacklinkRowInner({
           {block.block_type}
         </Badge>
       )}
-      <span className="linked-reference-item-text text-block-sm flex-1 truncate bidi-plaintext">
+      {block.todo_state && (
+        <TaskMarkerButton
+          blockId={block.id}
+          textId={textId}
+          todoState={block.todo_state}
+          onSetTodo={(_, state) => setRowTaskState(block, state)}
+        />
+      )}
+      <span
+        id={textId}
+        className="linked-reference-item-text text-block-sm flex-1 truncate bidi-plaintext"
+      >
         {richContent}
       </span>
       {childrenExpanded && renderChildren && (

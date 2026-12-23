@@ -293,21 +293,17 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Vorheriger Tab',
   'tabs.reorderInstructions':
     'Um einen Tab zu verschieben, drücke die Leertaste, um ihn aufzunehmen, verschiebe ihn mit den Pfeiltasten nach links und rechts und drücke erneut die Leertaste, um ihn abzulegen. Drücke Escape zum Abbrechen.',
-  'quickCapture.fabLabel': 'Schnellerfassung',
+  'quickCapture.openButton': 'Schnellerfassung',
+  'phoneNav.label': 'Hauptnavigation',
   'launcherShortcut.newNote': 'Neue Notiz',
-  'gestures.coachmark.title': 'Touch-Gesten',
-  'gestures.coachmark.description':
-    'Agaric hat einige versteckte Touch-Gesten. Hier sind die wichtigsten.',
+  'gestures.coachmark.title': 'Zwei Gesten, die sich lohnen',
   'gestures.coachmark.dismiss': 'Verstanden',
-  'gestures.swipe.title': 'Block wischen',
+  'gestures.swipe.title': 'Eine Zeile wischen',
   'gestures.swipe.desc':
     'Wische nach rechts zum Einrücken, kurz nach links zum Ausrücken oder weiter nach links, um Löschen einzublenden.',
-  'gestures.longPress.title': 'Block gedrückt halten',
+  'gestures.longPress.title': 'Eine Zeile gedrückt halten',
   'gestures.longPress.desc':
-    'Halte einen Block gedrückt und ziehe ihn dann, um ihn zu verschieben — oder lass los, um sein Menü zu öffnen.',
-  'gestures.quickCapture.title': 'Schnellerfassungs-Button',
-  'gestures.quickCapture.desc':
-    'Tippe auf den schwebenden Stift-Button, um schnell eine Notiz in dein Journal zu schreiben.',
+    'Halte eine Zeile gedrückt und ziehe sie, um sie zu verschieben, oder lass los, um ihr Menü zu öffnen.',
   'dialog.cancel': 'Abbrechen',
   'dialog.cannotUndo': 'Das kann nicht rückgängig gemacht werden.',
   'dialog.confirm': 'Bestätigen',
@@ -665,6 +661,12 @@ export const common: Record<string, string> = {
   'integrity.rebuildButton': 'Caches neu erstellen',
   'integrity.rebuilt': 'Caches neu erstellt',
   'integrity.rebuildFailed': 'Die Caches konnten nicht neu erstellt werden',
+  'help.referenceTitle': 'Tastenkürzel und Syntax',
+  'help.referenceDescription': 'Alle Tastenkürzel und was du in einer Zeile tippen kannst.',
+  'help.guideTitle': 'Schreibhilfe',
+  'help.guideDescription': 'Was du in einer Zeile tippen kannst und was daraus wird.',
+  'help.referenceButton': 'Öffnen',
+  'help.referenceButtonLabel': '{{name}} öffnen',
   'help.reportBugTitle': 'Fehler melden',
   'help.reportBugDescription':
     'Ein Problem gefunden? Schick uns, was passiert ist, und — wenn du möchtest — die aktuellen Protokolle deines Geräts.',

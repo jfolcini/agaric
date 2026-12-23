@@ -66,7 +66,7 @@ export function BlockBatchActionMenu({
       <div
         // Above the block list, which stacks its rows at z-10, and opaque: rows
         // scroll under it and must not show through.
-        className="batch-toolbar sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-lg border bg-background p-3 mb-2 shadow-(--shadow-resting)"
+        className="batch-toolbar sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-3 mb-2 shadow-(--shadow-resting)"
         data-testid="batch-toolbar"
       >
         <span className="text-sm font-medium tabular-nums">
@@ -94,21 +94,20 @@ export function BlockBatchActionMenu({
           ))}
         </div>
 
-        {/* #1734 — Priority parity with the bulk context menu: cycle priority
-            across the whole selection from the discoverable toolbar. */}
+        {/* Icons alone: a word more wraps the bar onto another row. */}
         {onBatchSetPriority ? (
-          <Button
+          <IconButton
             variant="outline"
-            size="xs"
+            size="icon-xs"
+            tooltip={t('contextMenu.cyclePrioritySelected')}
+            ariaLabel={t('contextMenu.cyclePrioritySelected')}
             disabled={batchInProgress}
             onClick={() => void onBatchSetPriority()}
           >
-            <Signal className="mr-1" />
-            {t('contextMenu.cyclePrioritySelected')}
-          </Button>
+            <Signal />
+          </IconButton>
         ) : null}
 
-        {/* An icon alone: a word more wraps the bar onto another row. */}
         <IconButton
           variant="outline"
           size="icon-xs"
@@ -132,7 +131,7 @@ export function BlockBatchActionMenu({
 
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-xs"
           onClick={() => onClearSelection()}
           aria-label={t('history.clearSelectionButton')}
         >

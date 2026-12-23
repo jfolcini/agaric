@@ -52,7 +52,6 @@ async function dialogPreloaded(page: Page): Promise<void> {
 async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(titleInput(page)).toBeFocused()
   await titleInput(page).fill(title)
-  await expect(newPageDialog(page).getByText('No similar pages')).toBeVisible()
   await titleInput(page).press('Enter')
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }

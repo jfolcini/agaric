@@ -31,7 +31,7 @@ import type { AgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import {
@@ -166,6 +166,7 @@ export function AgendaResults({
 
   // ── Keyboard navigation ────────────────────────────────────
   const listRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(listRef)
   // Scroll container ref for the
   // virtualizer. Distinct from `listRef` (the keyboard-nav container
   // that holds the result-count `role="status"` and the

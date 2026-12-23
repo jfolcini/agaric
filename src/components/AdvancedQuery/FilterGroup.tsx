@@ -166,7 +166,7 @@ function NegateToggle({
     // The height of the All / Any segments beside it: 32 px, 36 px on a coarse pointer.
     <Button
       type="button"
-      variant={negated ? 'destructive' : 'outline'}
+      variant="outline"
       size="sm"
       aria-pressed={negated}
       aria-label={t('advancedQuery.builder.negate')}

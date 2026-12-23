@@ -80,6 +80,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const DAY = 'PAGE_DAY'
 /** 25 November 2026, a Wednesday. */
@@ -492,6 +493,20 @@ describe('DayPageEditor', () => {
         expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
       })
       expect(onDeleteRequest).toHaveBeenCalledTimes(1)
+    })
+
+    it('its Find in page row opens the search sheet on the day once the menu has closed', async () => {
+      useSearchSheetStore.setState({ open: false, mode: 'all-pages' })
+      const user = userEvent.setup()
+      renderDay()
+
+      const menu = await openMenu(user)
+      await user.click(within(menu).getByRole('menuitem', { name: t('findInPage.toolbarLabel') }))
+
+      await waitFor(() => {
+        expect(useSearchSheetStore.getState()).toMatchObject({ open: true, mode: 'in-page' })
+      })
+      expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
     })
 
     it('its Properties… row opens the day page’s properties once the menu has closed', async () => {

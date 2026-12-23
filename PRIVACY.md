@@ -73,7 +73,7 @@ Off unless you turn it on, and desktop only (Settings › Agent access). Agents 
 
 - **Microphone:** only while you record a voice note. The recording is saved as an attachment in your notes and syncs to your paired devices like any other attachment.
 - **Camera:** only while you scan a pairing QR code. The image is read on the device and not kept.
-- **Notifications:** task reminders on desktop, made on your device from your own notes. No push service is involved.
+- **Notifications:** task reminders, made on your device from your own notes. No push service is involved.
 
 ## Deleting your data
 

@@ -149,6 +149,7 @@ describe('setTodoState', () => {
         ...(needsDate && { repeat_needs_date: true }),
         op_refs: [],
       }),
+      get_property: () => null,
     })
 
     const set = await setTodoState('BLOCK_1', 'DONE')
@@ -160,6 +161,62 @@ describe('setTodoState', () => {
         'No next occurrence: the repeat needs a due or scheduled date.',
       )
     }
+  })
+
+  it.each([
+    ['DONE', 'BLOCK_DEP', 1],
+    ['DONE', null, 0],
+    ['TODO', 'BLOCK_DEP', 0],
+    ['CANCELLED', 'BLOCK_DEP', 0],
+    [null, 'BLOCK_DEP', 0],
+  ])('set to %s while waiting for %s: %i dependency warning', async (state, dep, warnings) => {
+    const read = vi.fn((key: string) =>
+      key === 'blocked_by' && dep ? makePropertyRow({ key, value_ref: dep }) : null,
+    )
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: () => ({ ...makeBlockRow({ id: 'BLOCK_1' }), op_refs: [] }),
+      get_property: ({ key }) => read(key as string),
+    })
+
+    await setTodoState('BLOCK_1', state)
+
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    if (state === 'DONE') await waitFor(() => expect(read).toHaveReturned())
+    await act(async () => {})
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledTimes(warnings)
+    if (warnings > 0) {
+      expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
+        t('dependency.dependencyWarning'),
+        expect.objectContaining({ id: 'dependency-warning' }),
+      )
+    }
+  })
+
+  it('completes a task whose dependency cannot be read, and logs it', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: () => ({
+        ...makeBlockRow({ id: 'BLOCK_1', todo_state: 'DONE' }),
+        op_refs: [],
+      }),
+      get_property: () => {
+        throw new Error('pool busy')
+      },
+    })
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    expect((await setTodoState('BLOCK_1', 'DONE')).todo_state).toBe('DONE')
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        'repeat-utils',
+        'dependency check failed',
+        { blockId: 'BLOCK_1' },
+        expect.any(Error),
+      ),
+    )
+    warn.mockRestore()
   })
 
   it('rejects a refused write without a toast', async () => {

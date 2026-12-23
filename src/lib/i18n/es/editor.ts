@@ -123,6 +123,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.properties': 'Propiedades',
   'slashCommand.categories.templates': 'Plantillas',
   'slashCommand.categories.queries': 'Consultas',
+  'slashCommand.categories.help': 'Ayuda',
   'slashCommand.categories.repeat': 'Repetición',
   'slashCommand.categories.repeat.cadence': 'Repetición — frecuencia',
   'slashCommand.categories.repeat.anchoring': 'Repetición — punto de partida',
@@ -165,6 +166,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.meeting':
     'Crea una página de reunión con su grabación, transcripción y resumen, enlazada desde este bloque.',
   'slashCommand.description.emoji': 'Elige un emoji para insertarlo.',
+  'slashCommand.description.help': 'Muestra los atajos y la sintaxis.',
   'slashCommand.description.priorityHigh': 'Establece la prioridad en alta.',
   'slashCommand.description.priorityMedium': 'Establece la prioridad en media.',
   'slashCommand.description.priorityLow': 'Establece la prioridad en baja.',
@@ -223,8 +225,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnBulletList':
     'Convierte el bloque en un elemento de lista con viñetas.',
   'slashCommand.description.turnCallout': 'Convierte el bloque en un cuadro informativo.',
-  'editor.emptyBlockPlaceholder':
-    'Escribe / para comandos, [[ para enlazar, @ para etiquetar, {{ para una consulta · Shift+Enter para un salto de línea',
+  'editor.emptyBlockPlaceholder': 'Escribe / para comandos, [[ para enlazar, @ para etiquetar',
+  'editor.emptyBlockPlaceholderTouch': 'Escribe / para más',
   'block.swipe.releaseToDelete': 'Suelta para eliminar',
   'block.swipe.deleted': 'Bloque eliminado',
   'editor.unknownNodeType':

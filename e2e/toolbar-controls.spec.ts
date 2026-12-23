@@ -30,7 +30,7 @@
  *   "Meetings" — MTG_1/MTG_2 carry custom `context` / `project` properties.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -49,6 +49,15 @@ import {
 } from './helpers'
 
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
+
+/** A button's inset line and fill, read once nothing on the page moves: the fill fades. */
+async function settledLook(button: Locator): Promise<string> {
+  await button.page().waitForFunction(() => document.getAnimations().length === 0)
+  return await button.evaluate((el) => {
+    const { boxShadow, backgroundColor } = getComputedStyle(el)
+    return `${boxShadow} ${backgroundColor}`
+  })
+}
 
 /** Press `name` in the toolbar's More, where the rarer inserts are. */
 async function pressInMore(page: Page, name: string): Promise<void> {
@@ -98,6 +107,46 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     const badge = firstBlock.locator('[data-testid="priority-badge"]')
     await expect(badge).toBeVisible()
     await expect(badge).toHaveText('P1')
+
+    // The button holds the dot and "P1" with room on both sides.
+    const [button, text] = await page
+      .getByRole('button', { name: 'Cycle priority' })
+      .evaluate((el) =>
+        [el, el.firstElementChild].map((part) => part?.getBoundingClientRect().toJSON()),
+      )
+    expect(text.left).toBeGreaterThanOrEqual(button.left + 4)
+    expect(text.right).toBeLessThanOrEqual(button.right - 4)
+  })
+
+  test('Bold that is on keeps its look under the pointer, and a hovered Italic does not take it', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    const toolbar = page.getByTestId('formatting-toolbar')
+    await toolbar.getByRole('button', { name: 'Format', exact: true }).click()
+    const bold = page.getByRole('button', { name: 'Bold', exact: true })
+    const italic = page.getByRole('button', { name: 'Italic', exact: true })
+    await bold.click()
+    await expect(bold).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(0, 0)
+    const atRest = await settledLook(bold)
+    await bold.hover()
+    expect(await settledLook(bold)).toBe(atRest)
+    await italic.hover()
+    expect(await settledLook(italic)).not.toBe(atRest)
+  })
+
+  test('a set bookmark is a filled icon without a box, and answers the pointer', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Bookmark this page', exact: true }).click()
+    const bookmark = page.locator('button[data-starred="true"]')
+    await expect(bookmark).toHaveCount(1)
+    await page.mouse.move(0, 0)
+    const atRest = await settledLook(bookmark)
+    expect(atRest).toMatch(/ rgba\(0, 0, 0, 0\)$/)
+    await bookmark.hover()
+    expect(await settledLook(bookmark)).not.toBe(atRest)
   })
 
   test('Set due date in the Date menu opens the date picker, which gives the caret back', async ({
@@ -584,7 +633,7 @@ test.describe('Inline controls — gutter (#1170) @editor @attachments', () => {
 // not a PNG, but `URL.createObjectURL` still yields a valid URL, so the
 // `image-resize-wrapper` mounts (the <img> simply won't decode). A width/alignment
 // preset updates StaticBlock state, which re-renders the toolbar with
-// `aria-pressed=true` on the chosen button — the assertion we use here (it does
+// `aria-checked=true` on the chosen segment — the assertion we use here (it does
 // not depend on the image decoding). The byte read is also
 // gated by an IntersectionObserver, and GS_1 is the first block (in view), so
 // the wrapper should mount. If this group proves flaky in a real run it can be
@@ -607,12 +656,12 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     return toolbar
   }
 
-  test('a width preset marks itself pressed (image_width change)', async ({ page }) => {
+  test('a width preset marks itself chosen (image_width change)', async ({ page }) => {
     const toolbar = await revealImageToolbar(page)
     // Default width is 100; pick the 50% preset and assert it becomes active.
     const preset = toolbar.getByTestId('image-resize-50')
     await preset.click()
-    await expect(preset).toHaveAttribute('aria-pressed', 'true')
+    await expect(preset).toBeChecked()
   })
 
   test('each size and alignment preset is stored on the block, and the last kept on return', async ({
@@ -622,11 +671,13 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
       ['Large (75%)', 'image_width', '75'],
       ['Full (100%)', 'image_width', '100'],
       ['Small (25%)', 'image_width', '25'],
+      // Centre is where an image starts, and choosing it again stores nothing.
+      ['Align left', 'image_alignment', 'left'],
       ['Align center', 'image_alignment', 'center'],
       ['Align right', 'image_alignment', 'right'],
     ] as const) {
       const toolbar = await revealImageToolbar(page)
-      await toolbar.getByRole('button', { name, exact: true }).click()
+      await toolbar.getByRole('radio', { name, exact: true }).click()
       await expect
         .poll(
           async () =>
@@ -646,13 +697,10 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
       'right',
     )
     const toolbar = await revealImageToolbar(page)
-    await expect(toolbar.getByRole('button', { name: 'Small (25%)', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(toolbar.getByRole('radio', { name: 'Small (25%)', exact: true })).toBeChecked()
   })
 
-  test('an alignment marks itself pressed (image_alignment change)', async ({ page }) => {
+  test('an alignment marks itself chosen (image_alignment change)', async ({ page }) => {
     const toolbar = await revealImageToolbar(page)
     // Default alignment is center; pick left and assert it becomes active.
     const leftAlign = toolbar.getByTestId('image-align-left')
@@ -662,13 +710,13 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     // `onPointerLeave`, which closes the hover-gated toolbar and detaches the
     // button before the assertion — a race that loses on slower CI runners. The
     // alignment itself is durable (the image row's `data-alignment` reflects it),
-    // so assert that first, then re-reveal the toolbar to confirm the button now
-    // marks itself pressed.
+    // so assert that first, then re-reveal the toolbar to confirm the segment now
+    // marks itself chosen.
     await expect(page.getByTestId('attachment-section').first()).toHaveAttribute(
       'data-alignment',
       'left',
     )
     await revealImageToolbar(page)
-    await expect(toolbar.getByTestId('image-align-left')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolbar.getByTestId('image-align-left')).toBeChecked()
   })
 })

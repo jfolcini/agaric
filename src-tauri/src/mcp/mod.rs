@@ -161,9 +161,10 @@ impl agents::McpAgentMode {
 /// - `active_connections`: incremented by each per-connection task on
 ///   entry and decremented on exit via an RAII guard. `get_mcp_status`
 ///   reads this for the Settings activity-feed badge.
-/// - `task_running`: set `true` while the accept loop owns the socket.
-///   `mcp_set_enabled` consults this to decide whether a re-spawn is
-///   needed after the marker file is toggled on.
+/// - `task_running`: `true` from the spawn of a serve task until that task
+///   ends, so it covers the time before the task binds. `mcp_set_enabled`
+///   consults this to decide whether a re-spawn is needed after the marker
+///   file is toggled on, and waits on it after a disable.
 /// - `enabled`: the MCP enable/disable gate consulted by the accept loop on every iteration
 ///   *and* immediately after each accepted socket. Set to `false` by
 ///   [`shutdown`] (called from `mcp_set_enabled(false)`) to make the
@@ -226,7 +227,7 @@ impl McpLifecycle {
         self.active_connections.load(Ordering::Acquire)
     }
 
-    /// `true` while the accept loop owns the listener.
+    /// `true` from the spawn of a serve task until that task ends.
     pub fn is_running(&self) -> bool {
         self.task_running.load(Ordering::Acquire)
     }
@@ -973,9 +974,8 @@ pub fn spawn_mcp_task<R: tauri::Runtime>(
 /// Spawn the MCP task against a caller-supplied server and socket path, so
 /// integration tests can drive bind + accept + dispatch on a tempdir socket.
 ///
-/// When `lifecycle` is `Some`, the serve loop sets `task_running = true` on
-/// entry and back to `false` on exit so `get_mcp_status` reflects the accept
-/// loop's state; each per-connection task increments / decrements
+/// When `lifecycle` is `Some`, `task_running` is `true` from this call until
+/// the spawned task ends; each per-connection task increments / decrements
 /// `active_connections` and `select!`s on the disconnect signal.
 pub fn spawn_mcp_task_with_server<RO, RW>(
     socket_path: PathBuf,
@@ -986,35 +986,26 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
     RW: server::ToolRegistry,
 {
     let server = Arc::new(server);
+    // Armed and marked running here, not at the task's first poll: a disable
+    // that lands in between must find a task to wait for, and must close a
+    // gate the task does not open again. A previous disable left `enabled`
+    // false and the shutdown level true; both are reset before the bind, so
+    // a bind failure does not leave the gate shut.
+    if let Some(ref lc) = lifecycle {
+        lc.enabled.store(true, std::sync::atomic::Ordering::Release);
+        lc.shutdown_signal.send_replace(false);
+        lc.task_running
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
     tauri::async_runtime::spawn(async move {
-        // A previous disable cleared `enabled` to `false` and left
-        // it that way (so the prior accept loop observed the gate and
-        // exited). Reset before binding so the fresh accept loop is
-        // not torn down on its first iteration. Done before bind so a
-        // bind failure does not leave the gate stuck at `false`.
-        if let Some(ref lc) = lifecycle {
-            lc.enabled.store(true, std::sync::atomic::Ordering::Release);
-            // Reset the level-triggered shutdown gate too, so a
-            // prior shutdown's stored `true` does not immediately tear
-            // down the freshly-spawned accept loop.
-            lc.shutdown_signal.send_replace(false);
-        }
         match bind_socket(&socket_path).await {
             Ok(socket) => {
-                if let Some(ref lc) = lifecycle {
-                    lc.task_running
-                        .store(true, std::sync::atomic::Ordering::Release);
-                }
                 if let Err(e) = server::serve(socket, server, lifecycle.clone()).await {
                     tracing::error!(
                         target: "mcp",
                         error = %e,
                         "MCP serve loop exited with error",
                     );
-                }
-                if let Some(ref lc) = lifecycle {
-                    lc.task_running
-                        .store(false, std::sync::atomic::Ordering::Release);
                 }
             }
             Err(AppError::InvalidOperation(msg)) => {
@@ -1028,6 +1019,10 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
                     "failed to bind MCP socket",
                 );
             }
+        }
+        if let Some(ref lc) = lifecycle {
+            lc.task_running
+                .store(false, std::sync::atomic::Ordering::Release);
         }
     });
 }

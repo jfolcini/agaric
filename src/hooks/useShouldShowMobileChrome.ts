@@ -1,6 +1,6 @@
 /**
  * useShouldShowMobileChrome — whether the touch-only entry points show
- * (`SearchSheetTrigger`, the quick-capture button, the gesture coach-mark).
+ * (`SearchSheetTrigger`, the gesture coach-mark).
  *
  * On a touch device only (`useIsTouch()`): a narrow mouse window keeps the
  * desktop chrome.

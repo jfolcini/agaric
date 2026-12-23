@@ -6,6 +6,8 @@
 //! their own order. A write keeps those bytes for every block the render did
 //! not change, and takes the render's lines only for the blocks that differ.
 //!
+//! A file whose lines all end in CRLF keeps them on every line it is written.
+//!
 //! A file can also hold a block that does not read as its render at all, as
 //! one written by another editor that Agaric reads in its own way. Given the
 //! render the file was last written from, its `base`, a write keeps such a
@@ -85,7 +87,16 @@ pub fn splice(
         lines.extend(&new.lines[segment.body_end..segment.end]);
         ids.resize(lines.len(), None);
     }
-    let text = lines.join("\n");
+    let mut text = lines.join("\n");
+    // A file whose every line ends in CRLF keeps its line ends: the render's
+    // lines, which end in LF, take the file's.
+    let crlf = old.lines.len() > 1
+        && old.lines[..old.lines.len() - 1]
+            .iter()
+            .all(|line| line.ends_with('\r'));
+    if crlf {
+        text = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
     match Laid::of(&text, &ids) {
         Some(written) if written.reads_as(&new, front_unchanged, &unchanged) => (text, ids),
         _ => rendered(),

@@ -4,9 +4,9 @@
  * top bar drops its label so the title shows once. A phone's header keeps the
  * name; the in-content h1 stays its heading for assistive tech.
  *
- * Two column widths: 736 px (`max-w-reading`) for the page editor, the journal
- * and Settings, which is centred; 960 px (`max-w-list`) for the lists. Each
- * width has one title edge. Graph stays full width, as a canvas.
+ * Three column widths: 656 px at Medium (`max-w-reading`) for the page editor
+ * and the journal; 736 px (`max-w-settings`) for Settings, centred on the same
+ * axis; 960 px (`max-w-list`) for the lists. Each width has one title edge. Graph stays full width, as a canvas.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
@@ -24,7 +24,9 @@ import {
   waitForBoot,
 } from './helpers'
 
-const READING_WIDTH = 736
+/** At Medium; `reading-room.spec.ts` measures the other sizes. */
+const READING_WIDTH = 656
+const SETTINGS_WIDTH = 736
 const LIST_WIDTH = 960
 
 const LIST_VIEWS: TopLevelView[] = [
@@ -104,17 +106,19 @@ test.describe('the view shell at 1440 px @pages @journal @settings @graph @searc
     )
   })
 
-  test('the journal, a page and Settings share one centred 736 px column', async ({ page }) => {
+  test('the journal and a page share one centred 656 px column, and Settings its axis', async ({
+    page,
+  }) => {
     await waitForBoot(page)
     await openView(page, 'Settings')
     const settings = await titleGeometry(page, 'Settings')
-    expect(settings.width).toBe(READING_WIDTH)
+    expect(settings.width).toBe(SETTINGS_WIDTH)
     await expectCentred(page, settings, 'Settings')
     const panel = await box(
       page.locator('[role="tabpanel"][data-testid^="settings-panel-"]'),
       'panel',
     )
-    expect(panel.width, 'Settings panel').toBe(READING_WIDTH)
+    expect(panel.width, 'Settings panel').toBe(SETTINGS_WIDTH)
     expect(panel.x, 'Settings panel edge').toBe(settings.x)
     await expect(page.getByTestId('header-label')).toBeHidden()
 
@@ -122,7 +126,7 @@ test.describe('the view shell at 1440 px @pages @journal @settings @graph @searc
     const pageHeader = page.locator('[data-testid="view-header-outlet"]:visible .page-header')
     const column = await box(pageHeader, 'page header')
     expect(column.width, 'page column').toBe(READING_WIDTH)
-    expect(Math.round(settings.x), 'Settings title edge').toBe(Math.round(column.x))
+    await expectCentred(page, column, 'page column')
 
     // Under 1200 px of pane: in a wider one the day keeps room for its tasks.
     await page.setViewportSize({ width: 1360, height: 900 })
@@ -164,7 +168,7 @@ test('Settings stays centred on a wide window @settings', async ({ page }) => {
   await waitForBoot(page)
   await openView(page, 'Settings')
   const settings = await titleGeometry(page, 'Settings')
-  expect(settings.width).toBe(READING_WIDTH)
+  expect(settings.width).toBe(SETTINGS_WIDTH)
   await expectCentred(page, settings, 'Settings')
 })
 

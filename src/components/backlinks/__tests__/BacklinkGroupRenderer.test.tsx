@@ -12,6 +12,7 @@
  *  - a11y compliance with axe
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Component, type ReactNode } from 'react'
@@ -30,9 +31,12 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { BacklinkGroupRenderer } from '@/components/backlinks/BacklinkGroupRenderer'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 vi.mock('@/components/pages/PageLink', () => ({
   PageLink: ({
@@ -81,6 +85,29 @@ beforeEach(() => {
 })
 
 describe('BacklinkGroupRenderer', () => {
+  it('ticks a task by its checkbox, without opening the row, and draws none for a block that is none', async () => {
+    await answerInvokeFromMock(vi.mocked(invoke))
+    const read = () => dispatch('get_block', { blockId: SEED_IDS.BLOCK_GS_1 }) as BlockRow
+    dispatch('set_todo_state', { blockId: read().id, state: 'TODO', skipOccurrence: false })
+    const handleBlockClick = vi.fn()
+    const { container } = render(
+      <BacklinkGroupRenderer
+        groups={[makeGroup('P1', 'My Page', [read(), makeBlock({ id: 'B2', content: 'a note' })])]}
+        expandedGroups={{ P1: true }}
+        onToggleGroup={vi.fn()}
+        handleBlockClick={handleBlockClick}
+        handleBlockKeyDown={vi.fn()}
+        {...defaultResolvers}
+      />,
+    )
+    const checkbox = screen.getByTestId('task-marker')
+    expect(checkbox).toHaveAccessibleName(new RegExp(`${read().content?.slice(0, 7)}`))
+    await userEvent.setup().click(checkbox)
+    await waitFor(() => expect(read().todo_state).toBe('DONE'))
+    expect(handleBlockClick).not.toHaveBeenCalled()
+    expect((await axe(container)).violations).toEqual([])
+  })
+
   it('renders group header with title and block count', () => {
     const groups = [makeGroup('P1', 'My Page', [makeBlock({ id: 'B1', content: 'block content' })])]
 

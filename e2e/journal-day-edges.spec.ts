@@ -114,7 +114,9 @@ for (const width of [1100, 1440, 1680]) {
         'Overdue heading': (await textEnds(panel(page).getByRole('heading', { level: 2 }))).left,
         'Completed page heading': (await textEnds(page.locator('.done-panel-group-header'))).left,
         checkbox: (await ends(row.locator('.task-checkbox'))).left,
-        'Completed check': (await ends(page.locator('.done-panel-check'))).left,
+        'Completed check': (
+          await ends(page.locator('.done-panel [data-testid="task-checkbox-done"]'))
+        ).left,
       })
       expectOn(taskText, {
         'Tasks name': (await textEnds(tasks)).left,

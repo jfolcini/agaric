@@ -9,7 +9,15 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { expect, expect44, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  expect,
+  expect44,
+  navigateToView,
+  openSearchSheet,
+  openSettingsTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const { defaultBrowserType: _browser, ...pixel7 } = devices['Pixel 7']
 
@@ -228,13 +236,8 @@ test.describe('a segmented toggle in a flex column @search @mobile', () => {
 
   test('does not stretch down the column', async ({ page }) => {
     await waitForBoot(page)
-    await page.getByTestId('search-sheet-trigger').click()
-    const sheet = page.getByTestId('search-sheet')
-    await expect(sheet).toBeVisible()
     // All pages gives the sheet a fixed height, room a `grow` would take.
-    const allPages = page.getByTestId('search-sheet-segment-all-pages')
-    await allPages.click()
-    await expect(allPages).toHaveAttribute('aria-checked', 'true')
+    const sheet = await openSearchSheet(page)
     expect(await height(sheet.getByRole('radiogroup').first())).toBe(36)
   })
 })

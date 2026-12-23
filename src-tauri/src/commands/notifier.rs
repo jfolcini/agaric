@@ -9,14 +9,16 @@
 //! *when* and the fired ledger while this module owns only the *how*.
 //! [`get_reminder_settings`] / [`set_reminder_settings`] expose that job's
 //! device-local preferences to the Settings tab, and [`set_reminder_text`]
-//! takes its notification's words in the UI language.
+//! takes its notification's words in the UI language. [`hand_over_reminders`]
+//! names the reminders Android announces while the app is not on screen.
 //!
-//! ## Why a "fire now" command rather than native scheduling
+//! ## Why the desktop fires now rather than scheduling
 //!
-//! `tauri-plugin-notification` does expose a `schedule` API, but it is
-//! implemented on Android only — on desktop a scheduled notification fires
-//! immediately — so the desktop scheduler recomputes and fires from the
-//! database on the maintenance tick instead.
+//! `tauri-plugin-notification`'s `schedule` API is implemented on Android only:
+//! on desktop a scheduled notification fires immediately. The web layer sets
+//! Android's alarms, because of the plugin's commands only `batch` stores what
+//! it schedules, and an alarm that is not stored is gone after a restart and
+//! cannot be cancelled.
 //!
 //! ## Permissions
 //!
@@ -36,7 +38,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::commands::sanitize_internal_error;
 use crate::db::{ReadPool, WritePool};
-use crate::reminders::{self, ReminderSettings, ReminderText};
+use crate::reminders::{self, ReminderSettings, ReminderText, ScheduledReminder};
 use agaric_core::error::AppError;
 
 /// Payload describing the notification to fire for a due / scheduled task.
@@ -174,7 +176,7 @@ const REMINDER_CHANNEL_ID: &str = "reminders";
 /// Create the reminder channel. Creating one that exists changes nothing the
 /// user set, only its name, so it runs before every notification instead of
 /// tracking a first run, and a language change renames the channel at the next
-/// one. Only a device shows the result: CI has no Android emulator.
+/// one.
 #[cfg(target_os = "android")]
 fn create_reminder_channel<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -230,6 +232,48 @@ pub async fn set_reminder_text(
     reminders::set_text(&pool.0, &text)
         .await
         .map_err(sanitize_internal_error)
+}
+
+/// The dispatcher the reminders announce through.
+pub(crate) fn reminder_notifier<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Box<reminders::NotifyFn> {
+    Box::new(move |notification| {
+        let app = app.clone();
+        Box::pin(async move { notify_task_inner(&app, &notification).await })
+    })
+}
+
+/// Tauri command, for Android: the reminders its `AlarmManager` is to announce
+/// from now on, for the caller to set through the plugin's `batch`. `cancelled`
+/// are the numbers of the alarms the caller has just cancelled. See
+/// [`reminders::hand_over`].
+#[tauri::command]
+#[specta::specta]
+#[tracing::instrument(skip(app, pool), err(level = "info"))]
+pub async fn hand_over_reminders<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    pool: tauri::State<'_, WritePool>,
+    cancelled: Vec<i32>,
+    on_screen: bool,
+) -> Result<Vec<ScheduledReminder>, AppError> {
+    // An alarm posts to the channel without going through `notify_task_inner`.
+    #[cfg(target_os = "android")]
+    {
+        let text = reminders::get_text(&pool.0)
+            .await
+            .map_err(sanitize_internal_error)?;
+        create_reminder_channel(&app, &text.channel_name).map_err(sanitize_internal_error)?;
+    }
+    reminders::hand_over(
+        &pool.0,
+        chrono::Local::now(),
+        &cancelled,
+        on_screen,
+        &*reminder_notifier(app),
+    )
+    .await
+    .map_err(sanitize_internal_error)
 }
 
 /// Upper bound on how long we wait for the dedicated notification thread to

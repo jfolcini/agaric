@@ -25,11 +25,13 @@ export const shortcuts: Record<string, string> = {
   'keyboard.descriptionHeader': 'Description',
 
   // Translators: "Essential" table at the top of the help sheet, a quick-start list for new
-  // users: its heading, then what each basic key does (undo, typing "/", "[[", "@", search).
-  // "Essential" group surfaced at the top of the help
-  // sheet so new users discover the five core triggers (undo, slash,
-  // link, tag, search) before the long per-category list.
+  // users: its heading, then what each basic key does (Enter, Tab, Ctrl+Enter, Ctrl+K, undo,
+  // typing "/", "[[" and "@", search).
   'keyboard.category.essential': 'Essential',
+  'keyboard.essential.newLine': 'Start a new line',
+  'keyboard.essential.indent': 'Move a line in',
+  'keyboard.essential.task': 'Make a line a task',
+  'keyboard.essential.find': 'Find anything',
   'keyboard.essential.undo': 'Undo your last change',
   'keyboard.essential.slash': 'Open the command menu',
   'keyboard.essential.link': 'Link to another page',

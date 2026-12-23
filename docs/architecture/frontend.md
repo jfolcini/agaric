@@ -92,6 +92,7 @@ BootGate
           ViewDispatcher → one of the views
     SidePane
   SearchOverlays
+  PhoneNavBar             (bottom bar; touch phone only)
   KeyboardShortcuts, WelcomeModal, BugReportDialog,
   QuickCaptureDialog, NewPageDialog, MeetingDialog, …  (lazy)
   AppToaster

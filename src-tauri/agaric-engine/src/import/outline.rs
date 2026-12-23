@@ -396,8 +396,8 @@ pub fn read_pasted_text(text: &str) -> ParseOutput {
     // The front matter fence and its line count are measured on the normalized text,
     // so this runs before `source_outline`, whose own pass then finds nothing to do.
     let normalized = without_bom(text).replace("\r\n", "\n").replace('\r', "\n");
-    let front =
-        front_matter_fence(&normalized).and_then(|(_, len)| normalized.split_at_checked(len));
+    let front = foreign_front_matter_fence(&normalized)
+        .and_then(|(_, len)| normalized.split_at_checked(len));
     let pasted_front = front.is_some();
     let body = match front {
         Some((head, rest)) => format!("{}{rest}", "\n".repeat(head.matches('\n').count())),

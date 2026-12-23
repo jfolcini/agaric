@@ -4,7 +4,7 @@
  * block date picker are bottom sheets, and the block long-press menu and the
  * page ⋮ menu are bottom-sheet lists. Each must sit on the bottom edge and span
  * the width, and a tall one stops at the header. Toasts sit at the bottom too,
- * beside the floating capture button and clear of the soft keyboard and the
+ * above the bottom bar and clear of the soft keyboard and the
  * field being typed in; while a bottom sheet is open they move to the top, off
  * its buttons. The search sheet keeps one close button, and
  * no sheet has a grab bar.
@@ -29,9 +29,11 @@ import {
   ipc,
   navigateMobile,
   navigateToView,
+  openFindInPageMobile,
   openMobileSidebar,
   openPage,
   openPageMobile,
+  openSearchSheet,
   saveBlock,
   settleBackend,
   test,
@@ -143,6 +145,16 @@ async function toastOnSearch(page: Page): Promise<Locator> {
   return toast
 }
 
+async function expectToastAboveBar(page: Page, toast: Locator): Promise<void> {
+  const bar = await box(page.getByTestId('phone-nav-bar'))
+  await expect
+    .poll(async () => {
+      const t = await box(toast)
+      return Math.round(bar.y - (t.y + t.height))
+    })
+    .toBe(8)
+}
+
 test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @search @settings', () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -232,9 +244,7 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
   })
 
   test('the search sheet has one close button and no grab bar', async ({ page }) => {
-    await page.getByTestId('search-sheet-trigger').tap()
-    const sheet = page.getByTestId('search-sheet')
-    await expect(sheet.getByTestId('in-page-find-input')).toBeVisible()
+    const sheet = await openFindInPageMobile(page)
     await expect(sheet.getByRole('button', { name: /^Close/ })).toHaveCount(1)
     await expectSquareNoHandle(page)
   })
@@ -242,8 +252,9 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
   test('the scope toggle keeps one segment high and the results take the rest of the sheet', async ({
     page,
   }) => {
+    // The Pages list offers nothing to find in: its *This page* is an empty state.
     await navigateMobile(page, 'Pages')
-    await page.getByTestId('search-sheet-trigger').click()
+    await openSearchSheet(page)
     await expect(page.getByTestId('command-palette-input')).toBeVisible()
 
     const layout = () =>
@@ -320,18 +331,13 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
   })
 
   // Raised on Search, where a toast once covered the search field.
-  test('a toast sits beside the floating button, on its line, with a 44 px close', async ({
+  test('a toast sits 8 px above the bottom bar, as wide as the screen allows, with a 44 px close', async ({
     page,
   }) => {
     const toast = await toastOnSearch(page)
-    const header = await box(page.locator('header').first())
-    const fab = await box(page.getByTestId('quick-capture-fab'))
-    await expect.poll(async () => (await box(toast)).y).toBeGreaterThan(header.y + header.height)
-    const t = await box(toast)
-    // On the button's bottom line and just left of it: it costs width, not height.
-    expect(Math.abs(t.y + t.height - (fab.y + fab.height))).toBeLessThanOrEqual(1)
-    expect(fab.x - (t.x + t.width)).toBeGreaterThanOrEqual(0)
-    expect(fab.x - (t.x + t.width)).toBeLessThanOrEqual(12)
+    await expectToastAboveBar(page, toast)
+    const GUTTER = 16
+    expect(Math.round((await box(toast)).width)).toBe(390 - 2 * GUTTER)
 
     // The 24 px close button answers a tap anywhere in a 44 px square around it.
     const close = toast.locator('[data-close-button]')
@@ -351,15 +357,6 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
       )
       expect(hit, `tap at ${Math.round(x)},${Math.round(y)} reaches the close button`).toBe(true)
     }
-  })
-
-  test('a toast takes the full width while the floating button hides', async ({ page }) => {
-    const toast = await toastOnSearch(page)
-    // A focused text field hides the button.
-    await page.getByPlaceholder('Search blocks...').focus()
-    await expect(page.getByTestId('quick-capture-fab')).toHaveAttribute('data-shown', 'false')
-    const GUTTER = 16
-    await expect.poll(async () => Math.round((await box(toast)).width)).toBe(390 - 2 * GUTTER)
   })
 
   test("a toast's close button sits inside it, on its text's line", async ({ page }) => {
@@ -423,14 +420,7 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
     await page.evaluate(() =>
       (window as unknown as { __clearMockErrors: () => void }).__clearMockErrors(),
     )
-    const toast = await toastOnSearch(page)
-    const fab = await box(page.getByTestId('quick-capture-fab'))
-    await expect
-      .poll(async () => {
-        const b = await box(toast)
-        return Math.round(b.y + b.height)
-      })
-      .toBe(Math.round(fab.y + fab.height))
+    await expectToastAboveBar(page, await toastOnSearch(page))
   })
 })
 
@@ -443,7 +433,7 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     userAgent: iPhone13.userAgent,
   })
 
-  test('the header search opens while a confirm sheet slides away', async ({ page }) => {
+  test('the drawer opens while a confirm sheet slides away', async ({ page }) => {
     await waitForBoot(page)
     for (const blockId of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3]) {
       await ipc(page, 'delete_block', { blockId })
@@ -462,10 +452,10 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     await expect(page.locator('.trash-restore-all-confirm[data-state="closed"]')).toHaveCount(1)
 
-    // A bare tap: Playwright's own would wait until nothing lay on the trigger.
-    const { x, y } = await centerOf(page.getByTestId('search-sheet-trigger'), 'search trigger')
+    // A bare tap: Playwright's own would wait until nothing lay on the button.
+    const { x, y } = await centerOf(page.getByTestId('mobile-sidebar-trigger'), 'menu button')
     await page.touchscreen.tap(x, y)
-    await expect(page.getByTestId('search-sheet')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New page', exact: true })).toBeVisible()
   })
 
   test('a confirm sheet slides away with its question still on it', async ({ page }) => {
@@ -548,7 +538,6 @@ test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @ed
     const header = page.locator('header').first()
     await expect(page.getByTestId('mobile-sidebar-trigger')).toBeVisible()
     await expect(header.getByRole('button', { name: 'Back', exact: true })).toBeHidden()
-    await expect(header.getByTestId('search-sheet-trigger')).toBeVisible()
     // Room for the 44 px targets (`--phone-header-h`).
     expect((await box(header)).height).toBeGreaterThanOrEqual(56)
     await page.getByRole('button', { name: 'Page actions' }).tap()
@@ -610,12 +599,8 @@ test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @ed
     await expect(page.locator('.agenda-results-scroll')).toHaveCount(0)
   })
 
-  test('a toast sits beside the floating button, not under it', async ({ page }) => {
-    const toast = await toastOnSearch(page)
-    const fab = await box(page.getByTestId('quick-capture-fab'))
-    await expect.poll(async () => overlaps(await box(toast), fab)).toBe(false)
-    const t = await box(toast)
-    expect(fab.x - (t.x + t.width)).toBeGreaterThanOrEqual(0)
+  test('a toast sits above the bottom bar', async ({ page }) => {
+    await expectToastAboveBar(page, await toastOnSearch(page))
   })
 })
 

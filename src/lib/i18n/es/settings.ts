@@ -85,6 +85,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mediano',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'A tu gusto',
+  'settings.lookLabel': 'Aspecto',
+  'settings.lookHelp':
+    'Colores, letra y una imagen junto a cada día del diario. El claro u oscuro sigue al tema.',
+  'settings.lookPlainOnly':
+    'Los aspectos están desactivados mientras tu sistema pida más contraste o sus propios colores.',
+  'settings.lookUnavailable': 'Los aspectos funcionan con Claro, Oscuro y Sistema.',
+  'settings.lookPlain': 'Sencillo',
+  'settings.lookPlainHelp': 'Tinta sobre papel',
+  'settings.lookSpore': 'Esporada',
+  'settings.lookSporeHelp': 'Crema, letra de libro',
   'settings.accentLabel': 'Color de acento',
   'settings.accentHelp':
     'Botones, iconos, enlaces y filas seleccionadas. Si tu sistema pide más contraste, se usan los colores del tema.',
@@ -143,6 +153,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Recordarme las tareas que vencen',
   'notifications.enableDescription':
     'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, a la hora de recordatorio indicada abajo, mientras Agaric está en ejecución o minimizado. Los recordatorios son por dispositivo.',
+  'notifications.enableDescriptionAndroid':
+    'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, hacia la hora de recordatorio indicada abajo, aunque Agaric esté cerrado. Android puede entregar un recordatorio hasta una hora tarde, y más tarde con el ahorro de batería. Los cambios hechos en otro dispositivo cuentan después de abrir Agaric aquí. Los recordatorios son por dispositivo.',
   'notifications.stopOnClose': 'Los recordatorios se detienen al cerrar Agaric.',
   'notifications.keepRunning': 'Seguir en ejecución',
   'notifications.reminderTimeLabel': 'Hora del recordatorio',
@@ -383,6 +395,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.look': 'seta hongo crema papel imagen estilo apariencia',
   'settings.search.accent': 'acento botones enlaces',
   'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
@@ -406,6 +419,7 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'espejo markdown archivos',
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.history': 'historial versiones deshacer',
+  'settings.search.reference': 'ayuda teclas teclado markdown formato guía manual chuleta',
   'settings.search.reportBug': 'comentarios problema error fallo',
   'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',
   'settings.search.updates': 'versión nueva',

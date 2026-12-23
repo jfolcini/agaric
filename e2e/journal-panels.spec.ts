@@ -70,9 +70,7 @@ test.describe('Done panel @journal', () => {
     await expect(donePanel.locator('.done-panel-group-header-row')).toContainText('Projects')
     await expect(donePanel.getByText('Update dependencies')).toBeVisible()
 
-    // The completed-icon marker (`showCompletedIcon` / `completedIconClassName`
-    // on BlockListItem) renders on every Done-panel row.
-    await expect(donePanel.locator('.done-panel-check').first()).toBeVisible()
+    await expect(donePanel.getByTestId('task-checkbox-done').first()).toBeVisible()
   })
 
   test('a Done panel whose read failed says so, and Retry loads it', async ({ page }) => {

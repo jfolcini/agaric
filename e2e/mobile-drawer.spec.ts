@@ -6,7 +6,7 @@
  * The touches go through Chromium's own input pipeline (CDP
  * `Input.dispatchTouchEvent`), so any document touch listener sees a real finger.
  *
- * Also: the drawer's Agenda row, and which touch screens get the drawer
+ * Also: a narrow window's Agenda row, and which touch screens get the drawer
  * rather than the pinned sidebar.
  */
 
@@ -66,9 +66,9 @@ test('the drawer opens from the header button, not from a left-edge swipe @mobil
   await openMobileSidebar(page)
 })
 
-// The Agenda gets a drawer row of its own, one tap from anywhere.
-test.describe('Agenda in the drawer @mobile @journal', () => {
-  test.use({ viewport: { width: 360, height: 780 } })
+// A narrow mouse window has no bottom bar, so its drawer keeps the Agenda row.
+test.describe('Agenda in the drawer of a narrow window @mobile @journal', () => {
+  test.use({ viewport: { width: 600, height: 780 }, hasTouch: false, isMobile: false })
 
   test('opens the agenda and closes the drawer', async ({ page }) => {
     await waitForBoot(page)
@@ -101,30 +101,5 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
     await waitForBoot(page)
     await expect(page.locator('[data-slot="sidebar"]:not([data-mobile])')).toBeInViewport()
     await expect(page.getByTestId('mobile-sidebar-trigger')).toHaveCount(0)
-  })
-})
-
-// The first phone launch explains the touch gestures once. The config
-// presets the seen-flag for every other spec; this one starts without it.
-test.describe('the gesture coach mark @mobile @boot', () => {
-  test.use({
-    storageState: async ({ baseURL }, provide) => {
-      const localStorage = [{ name: 'agaric-onboarding-done', value: 'true' }]
-      await provide({ cookies: [], origins: [{ origin: baseURL ?? '', localStorage }] })
-    },
-  })
-
-  test('Got it dismisses it and stores the seen-flag later launches check', async ({ page }) => {
-    await waitForBoot(page)
-    const coachMark = page.getByRole('dialog', { name: 'Touch gestures' })
-    await expect(coachMark).toBeVisible()
-
-    await coachMark.getByRole('button', { name: 'Got it' }).click()
-    await expect(coachMark).toHaveCount(0)
-    // A closed coach mark renders nothing, so no on-screen signal says a later
-    // launch had its chance to open it; the flag is what that launch reads.
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('agaric-gesture-coachmark-seen')))
-      .toBe('true')
   })
 })

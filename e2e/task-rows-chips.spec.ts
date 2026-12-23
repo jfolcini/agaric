@@ -16,6 +16,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import {
+  activePopover,
   expect,
   ipc,
   navigateToView,
@@ -116,7 +117,7 @@ function paint(el: Locator): Promise<{ fill: number; border: number; radius: str
 async function openAgenda(page: Page, phone: boolean): Promise<void> {
   if (phone) {
     await page.getByRole('button', { name: /^Journal view mode/ }).click()
-    await page.getByRole('button', { name: 'Agenda', exact: true }).click()
+    await activePopover(page).getByRole('button', { name: 'Agenda', exact: true }).click()
   } else {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
   }
@@ -142,7 +143,7 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
       page,
     }) => {
       const row = page.getByTestId('due-panel-item').filter({ hasText: task })
-      // Mid-screen, clear of the floating capture button at the bottom corner.
+      // Mid-screen, clear of the bottom bar.
       await row.evaluate((li) => li.scrollIntoView({ block: 'center' }))
       const m = await rowBoxes(row, task)
       // The checkbox sits on the title's line, left of it.

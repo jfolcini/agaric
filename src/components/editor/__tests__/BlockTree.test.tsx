@@ -13,12 +13,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { releaseActiveEmbed, setActiveEmbed } from '@/components/editor/embed/active-embed'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, removePreference } from '@/lib/preferences'
 import { RECENT_SLASH_CATEGORY } from '@/lib/slash-commands'
@@ -35,6 +36,7 @@ let capturedSearchTags: ((query: string) => PickerItem[] | Promise<PickerItem[]>
 let capturedSearchPages: ((query: string) => PickerItem[] | Promise<PickerItem[]>) | undefined
 let capturedOnCreatePage: ((label: string) => Promise<string>) | undefined
 let capturedOnNavigate: ((id: string) => void) | undefined
+let capturedPlaceholder: string | undefined
 let capturedSearchSlashCommands:
   | ((query: string) => PickerItem[] | Promise<PickerItem[]>)
   | undefined
@@ -96,12 +98,14 @@ const mockSplitAtCaret = vi.fn(() => mockSplitAtCaretReturn)
 // headless `editorHost` and the `editorSurface` component). SortableBlock is
 // mocked in this suite, so the editor UI is never rendered here; return the same
 // mock handle as before, with a null host/surface.
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 vi.mock('@/components/editor/useLazyRovingEditor', () => ({
   useLazyRovingEditor: (opts: {
     searchTags?: (query: string) => PickerItem[] | Promise<PickerItem[]>
     searchPages?: (query: string) => PickerItem[] | Promise<PickerItem[]>
     onCreatePage?: (label: string) => Promise<string>
     onNavigate?: (id: string) => void
+    placeholder?: string
     searchSlashCommands?: (query: string) => PickerItem[] | Promise<PickerItem[]>
     onSlashCommand?: (item: PickerItem) => void
   }) => {
@@ -109,6 +113,7 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
     capturedSearchPages = opts.searchPages
     capturedOnCreatePage = opts.onCreatePage
     capturedOnNavigate = opts.onNavigate
+    capturedPlaceholder = opts.placeholder
     capturedSearchSlashCommands = opts.searchSlashCommands
     capturedOnSlashCommand = opts.onSlashCommand
     return {
@@ -413,6 +418,7 @@ vi.mock('@dnd-kit/core', () => ({
   closestCenter: vi.fn(),
   KeyboardSensor: vi.fn(),
   PointerSensor: vi.fn(),
+  TouchSensor: vi.fn(),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
   MeasuringStrategy: { Always: 'always' },
@@ -657,6 +663,18 @@ afterEach(() => {
 function stubMediaRecorder(canRecord: boolean): void {
   vi.stubGlobal('MediaRecorder', { isTypeSupported: () => canRecord })
 }
+
+it.each([
+  ['a desktop', false, 'Type / for commands, [[ to link, @ to tag'],
+  ['a touch screen', true, 'Type / for more'],
+])('an empty block says in one short line what can be typed, on %s', (_, touch, hint) => {
+  vi.mocked(useIsTouch).mockReturnValue(touch)
+  onTestFinished(() => void vi.mocked(useIsTouch).mockReturnValue(false))
+  stubBlockTree({ load_page_subtree: () => emptySubtree })
+  renderBlockTree()
+
+  expect(capturedPlaceholder).toBe(hint)
+})
 
 describe('BlockTree picker wiring', () => {
   it('passes searchTags to useRovingEditor', async () => {
@@ -1561,7 +1579,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('')
 
-    expect(results).toHaveLength(39)
+    expect(results).toHaveLength(40)
     expect(results?.map((r) => r.id)).toEqual([
       'todo',
       'doing',
@@ -1603,6 +1621,7 @@ describe('BlockTree slash command wiring', () => {
       'voice',
       'meeting',
       'emoji',
+      'help',
     ])
   })
 
@@ -1620,7 +1639,7 @@ describe('BlockTree slash command wiring', () => {
       const typed = await capturedSearchSlashCommands?.('voice')
 
       expect(empty?.map((r) => r.id)).not.toContain('voice')
-      expect(empty).toHaveLength(38)
+      expect(empty).toHaveLength(39)
       expect(typed?.map((r) => r.id)).not.toContain('voice')
     } finally {
       removePreference(PREFERENCES.recentCommandsSlash, 'SPACE_TEST')

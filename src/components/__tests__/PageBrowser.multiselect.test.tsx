@@ -126,17 +126,16 @@ describe('PageBrowser multi-select', () => {
   })
 
   it.each([
-    ['above the list', false, Node.DOCUMENT_POSITION_FOLLOWING],
-    ['below the list on a phone', true, Node.DOCUMENT_POSITION_PRECEDING],
-  ])('the toolbar stands %s, once', async (_where, onPhone, listFromToolbar) => {
+    ['above the list', false],
+    ['at the foot of a phone’s screen', true],
+  ])('the toolbar stands %s, once', async (_where, onPhone) => {
     phone = onPhone
     const user = userEvent.setup()
     render(<PageBrowser />)
     await screen.findByText('Alpha')
     await user.click(selectCheckbox('P1'))
     const toolbar = await screen.findByRole('toolbar')
-    expect(toolbar.compareDocumentPosition(screen.getByRole('grid'))).toBe(listFromToolbar)
-    expect(toolbar.closest('.sticky') !== null).toBe(onPhone)
+    expect(toolbar.classList.contains('fixed')).toBe(onPhone)
   })
 
   it('shift-click selects a contiguous range', async () => {

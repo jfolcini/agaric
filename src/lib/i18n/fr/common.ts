@@ -292,21 +292,17 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Onglet précédent',
   'tabs.reorderInstructions':
     'Pour déplacer un onglet, appuyez sur la barre d’espace pour le saisir, utilisez les flèches gauche et droite pour le déplacer, puis appuyez de nouveau sur la barre d’espace pour le déposer. Appuyez sur Échap pour annuler.',
-  'quickCapture.fabLabel': 'Capture rapide',
+  'quickCapture.openButton': 'Capture rapide',
+  'phoneNav.label': 'Navigation principale',
   'launcherShortcut.newNote': 'Nouvelle note',
-  'gestures.coachmark.title': 'Gestes tactiles',
-  'gestures.coachmark.description':
-    'Agaric propose quelques gestes tactiles cachés. Voici l’essentiel.',
+  'gestures.coachmark.title': 'Deux gestes à connaître',
   'gestures.coachmark.dismiss': 'Compris',
-  'gestures.swipe.title': 'Balayer un bloc',
+  'gestures.swipe.title': 'Balayer une ligne',
   'gestures.swipe.desc':
     'Balayez vers la droite pour augmenter le retrait, brièvement vers la gauche pour le diminuer, ou plus loin vers la gauche pour afficher la suppression.',
-  'gestures.longPress.title': 'Maintenir un bloc',
+  'gestures.longPress.title': 'Maintenir une ligne',
   'gestures.longPress.desc':
-    'Maintenez un bloc appuyé, puis faites-le glisser pour le déplacer — ou relâchez pour ouvrir son menu.',
-  'gestures.quickCapture.title': 'Bouton de capture rapide',
-  'gestures.quickCapture.desc':
-    'Touchez le bouton flottant en forme de stylo pour noter une idée dans votre journal.',
+    'Maintenez une ligne appuyée, puis faites-la glisser pour la déplacer, ou relâchez pour ouvrir son menu.',
   'dialog.cancel': 'Annuler',
   'dialog.cannotUndo': 'Cette action est irréversible.',
   'dialog.confirm': 'Confirmer',
@@ -667,6 +663,13 @@ export const common: Record<string, string> = {
   'integrity.rebuildButton': 'Reconstruire les caches',
   'integrity.rebuilt': 'Caches reconstruits',
   'integrity.rebuildFailed': 'Impossible de reconstruire les caches',
+  'help.referenceTitle': 'Raccourcis et syntaxe',
+  'help.referenceDescription':
+    'Tous les raccourcis clavier, et ce que vous pouvez taper dans une ligne.',
+  'help.guideTitle': 'Guide d’écriture',
+  'help.guideDescription': 'Ce que vous pouvez taper dans une ligne, et ce que cela devient.',
+  'help.referenceButton': 'Ouvrir',
+  'help.referenceButtonLabel': 'Ouvrir {{name}}',
   'help.reportBugTitle': 'Signaler un bug',
   'help.reportBugDescription':
     'Vous avez trouvé un problème\u00A0? Envoyez-nous ce qui s’est passé et — si vous le souhaitez — les journaux d’activité récents de votre appareil.',

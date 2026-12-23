@@ -49,7 +49,7 @@ function currentMatchText(page: import('@playwright/test').Page): Promise<string
   })
 }
 
-/** Where two buttons' looks differ: border, fill and ink, or `same`. */
+/** Where two buttons' looks differ: inset line, fill and ink, or `same`. */
 async function cueDiff(
   a: import('@playwright/test').Locator,
   b: import('@playwright/test').Locator,
@@ -57,7 +57,7 @@ async function cueDiff(
   const cue = (btn: import('@playwright/test').Locator) =>
     btn.evaluate((el) => {
       const style = getComputedStyle(el)
-      return `${style.borderTopWidth} ${style.borderTopColor} ${style.backgroundColor} ${style.color}`
+      return `${style.boxShadow} ${style.backgroundColor} ${style.color}`
     })
   const [left, right] = [await cue(a), await cue(b)]
   return left === right ? 'same' : `${left} | ${right}`

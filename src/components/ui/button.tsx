@@ -10,8 +10,11 @@ import { cn } from '@/lib/utils'
 // A leading icon's box carries whitespace beside its glyph, so it is pulled into
 // the start padding (`data-leading-icon`); a margin, not padding, so a caller's
 // own `px-*` still holds.
+// A button that is on (`aria-pressed`) has one look in every variant, under the
+// pointer or not: the fill alone barely differs from a hover, so the inset line
+// is the 3:1 cue, as on a `ToggleGroup`'s checked segment.
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,transform,scale] active:scale-[0.97] focus-ring-visible disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&)_svg]:size-4 data-leading-icon:[&>svg:first-child]:-ms-0.5',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,transform,scale] active:scale-[0.97] focus-ring-visible disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed aria-invalid:border-destructive aria-pressed:bg-secondary aria-pressed:text-foreground aria-pressed:inset-ring aria-pressed:inset-ring-foreground dark:aria-pressed:bg-secondary [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&)_svg]:size-4 data-leading-icon:[&>svg:first-child]:-ms-0.5',
   {
     variants: {
       variant: {
@@ -19,7 +22,7 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
         outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/70',
+          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/70 aria-pressed:border-foreground aria-pressed:inset-ring-0 dark:aria-pressed:border-foreground',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
         ghost:

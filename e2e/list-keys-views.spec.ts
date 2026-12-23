@@ -227,13 +227,13 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     ])
     await openPage(page, 'Meetings')
 
-    const list = page.getByRole('listbox', { name: 'Query results' })
-    const rows = list.getByRole('option')
+    const list = page.getByRole('list', { name: 'Query results' })
+    const rows = list.getByRole('listitem')
     await expect(rows.filter({ hasText: 'queried in' })).toHaveCount(2)
     const count = 6
     await expect(rows).toHaveCount(count)
 
-    await list.focus()
+    await rows.first().focus()
     await page.keyboard.press('End')
     await expectCursorAt(page, rows, count - 1)
     await page.keyboard.press('Home')
