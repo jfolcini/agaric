@@ -115,7 +115,13 @@ describe('#216 A — keyboard-aware add-property picker', () => {
   // reliable way to assert which branch (Sheet vs Popover) renders.
   it('renders the picker in a Popover off a phone', () => {
     renderWithTooltip(
-      <AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />,
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
     )
     expect(document.querySelector('[data-slot="sheet-content"]')).toBeNull()
     expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -124,7 +130,13 @@ describe('#216 A — keyboard-aware add-property picker', () => {
   it('renders the picker in a bottom Sheet on a phone', () => {
     mockUsePhoneLayout.mockReturnValue(true)
     renderWithTooltip(
-      <AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />,
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
     )
     expect(screen.getByRole('dialog', { name: 'Add property' })).toHaveAttribute(
       'data-slot',

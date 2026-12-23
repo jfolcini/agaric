@@ -10,7 +10,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -55,6 +55,16 @@ export function useBlockAutoCreateFirstBlock({
   // effect once the space hydrates (the page load does not).
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
 
+  // The page on screen. Its store outlives it, so the store's own page cannot
+  // tell a late reply that the user has left.
+  const shownPageRef = useRef<typeof pageStore | null>(null)
+  useLayoutEffect(() => {
+    shownPageRef.current = pageStore
+    return () => {
+      shownPageRef.current = null
+    }
+  }, [pageStore])
+
   useEffect(() => {
     if (!enabled) return
     if (loading || blocksLength > 0 || !rootParentId) return
@@ -97,7 +107,7 @@ export function useBlockAutoCreateFirstBlock({
             },
           ],
         })
-        useBlockStore.getState().setFocused(result.id)
+        if (shownPageRef.current === pageStore) useBlockStore.getState().setFocused(result.id)
         return result.id
       })
       .catch((err: unknown): null => {

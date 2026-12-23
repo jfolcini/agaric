@@ -1083,11 +1083,17 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
 // `--block-ref-foreground` (`--color-link`), on whatever the note's text sits
 // on: the page, a card, a popover's preview, a table's header, the sidebar, a
 // hovered row, a callout, and a canvas card in a colour. Light and Dark's pair;
-// every theme takes theirs under more contrast, and its own otherwise.
+// every theme takes theirs under more contrast, and its own otherwise. Spore
+// print's own is below, with what else it promises.
 // ─────────────────────────────────────────────────────────────────────────
 
+const LINK_CASES = [
+  ...DEFAULT_LOOK_CASES,
+  ...THEMES.slice(2, -2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
+]
+
 describe('blue-green links read on every ground (#7593)', () => {
-  it.each(DEFAULT_LOOK_CASES)('$label — link text', ({ theme, highContrast }) => {
+  it.each(LINK_CASES)('$label — link text', ({ theme, highContrast }) => {
     const link = resolveToken(theme, highContrast, 'block-ref-foreground')
     const card = resolveToken(theme, highContrast, 'card')
     const grounds = [

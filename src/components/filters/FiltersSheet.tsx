@@ -1,6 +1,6 @@
 /**
  * FiltersSheet — a phone's filters (#7609): one button in the view's row of
- * controls, with the number of filters that are on, and the bottom sheet it
+ * controls, with the number of filters the user set, and the bottom sheet it
  * opens. The view passes the sheet's content: its switches and its `FilterBar`.
  * The added filters also show under the row, as `FilterBar`'s `line`.
  */
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/sheet'
 
 export interface FiltersSheetProps {
-  /** How many of the filters and switches in the sheet are on. */
+  /** How many filters the user set. What is on from the start does not count. */
   count: number
   children: React.ReactNode
 }

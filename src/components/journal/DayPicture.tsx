@@ -104,21 +104,24 @@ export function DayPicture({
   }, [inPlace, draw, look, date, isDark, place])
 
   // The fade follows the head of the tasks column, which stands lower under a taller
-  // heading. It is stuck where it starts, so a scroll does not move it.
+  // heading. It is stuck where it starts, so a scroll does not move it; the heading does
+  // move, while the recent pages are away, so its place is read from the layout.
   useLayoutEffect(() => {
     const box = boxRef.current
     const head = document.querySelector('[data-testid="day-tasks"]')
     const scroller = document.getElementById('main-content')
-    if (!inPlace || place !== 'tasks' || !box || !head || !scroller) return
+    const pane = scroller?.parentElement
+    if (!inPlace || place !== 'tasks' || !box || !head || !scroller || !pane || !outlet) return
     const follow = () => {
-      const top = head.getBoundingClientRect().top - box.getBoundingClientRect().top
+      const inPane = head.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      const top = inPane + pane.offsetTop - outlet.offsetTop
       box.style.setProperty('--tasks-head', `${top}px`)
     }
     follow()
     const observer = new ResizeObserver(follow)
     observer.observe(scroller)
     return () => observer.disconnect()
-  }, [inPlace, place, date])
+  }, [inPlace, place, date, outlet])
 
   if (draw == null || place == null || !inPlace) return null
   const box = (

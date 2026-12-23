@@ -83,7 +83,7 @@ export async function commitPageProperties(
     edit: async (_, text) => {
       // Every line refused: the text stays as it is saved.
       if (text === written) return
-      refs.push(...(await api.edit(id, text)))
+      refs.push(...(await api.edit(id, text, written)))
       save.writes += 1
       written = text
     },

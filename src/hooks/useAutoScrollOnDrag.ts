@@ -29,8 +29,9 @@ export const SCROLL_ZONE = 50
 /** Maximum scroll speed in px per animation frame (~900px/s at 60fps). */
 export const MAX_SPEED = 15
 
-function edgeSpeed(at: number, start: number, end: number): number {
-  const distFromStart = at - start
+/** `covered` px at the start are under something, and as good as the edge. */
+function edgeSpeed(at: number, start: number, end: number, covered = 0): number {
+  const distFromStart = Math.max(at - start - covered, Math.min(at - start, 0))
   const distFromEnd = end - at
   if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
     return -((SCROLL_ZONE - distFromStart) / SCROLL_ZONE) * MAX_SPEED
@@ -39,6 +40,12 @@ function edgeSpeed(at: number, start: number, end: number): number {
     return ((SCROLL_ZONE - distFromEnd) / SCROLL_ZONE) * MAX_SPEED
   }
   return 0
+}
+
+/** How far to scroll `area` in a frame for a pointer at `y`: the row of recent pages covers its top. */
+export function edgeSpeedY(area: HTMLElement, y: number): number {
+  const { top, bottom } = area.getBoundingClientRect()
+  return edgeSpeed(y, top, bottom, Number.parseFloat(getComputedStyle(area).scrollPaddingTop) || 0)
 }
 
 /** Runs `scroll` with the pointer's place in every frame of a drag. */
@@ -102,12 +109,12 @@ export function useAutoScrollOnDrag(
     (pointer: Point) => {
       const container = containerRef.current
       if (!container) return
-      const rect = container.getBoundingClientRect()
       if (axis === 'x') {
+        const rect = container.getBoundingClientRect()
         const speed = edgeSpeed(pointer.x, rect.left, rect.right)
         if (speed !== 0) container.scrollLeft += speed
       } else {
-        const speed = edgeSpeed(pointer.y, rect.top, rect.bottom)
+        const speed = edgeSpeedY(container, pointer.y)
         if (speed !== 0) container.scrollTop += speed
       }
     },
@@ -128,11 +135,11 @@ function scrollAreaUnder({ x, y }: Point): void {
     ?.closest<HTMLElement>(SCROLL_AREA)
   while (area) {
     const { scrollTop, scrollLeft } = area
-    const rect = area.getBoundingClientRect()
-    area.scrollTop += edgeSpeed(y, rect.top, rect.bottom)
+    area.scrollTop += edgeSpeedY(area, y)
     // Without a scrollbar for it, the sideways overflow is hidden, not scrolled.
     if (area.style.overflowX === 'scroll') {
-      area.scrollLeft += edgeSpeed(x, rect.left, rect.right)
+      const { left, right } = area.getBoundingClientRect()
+      area.scrollLeft += edgeSpeed(x, left, right)
     }
     if (area.scrollTop !== scrollTop || area.scrollLeft !== scrollLeft) return
     area = area.parentElement?.closest<HTMLElement>(SCROLL_AREA)

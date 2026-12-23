@@ -9,8 +9,14 @@
  * store.
  */
 
-import type { McpAgent, McpAgentMode, ValidationCode } from '@/lib/bindings'
+import {
+  EVENT_SYNC_PAIRED,
+  type McpAgent,
+  type McpAgentMode,
+  type ValidationCode,
+} from '@/lib/bindings'
 import { compareNocase, compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { emitEvent } from '@/lib/tauri-mock/events'
 import {
   type TypedHandlers,
   appErrorRejection,
@@ -25,8 +31,8 @@ import {
   fakeId,
   mcpAgents,
   mcpEnabled,
-  pairingPeerReveal,
   peerRefs,
+  pendingPairing,
   syncQuarantine,
 } from '@/lib/tauri-mock/seed'
 
@@ -57,33 +63,34 @@ function mockQrSvg(): string {
 /** #4549 — the `app_settings` key `get_sync_relay_settings_inner` reads; `'1'` = on. */
 const INTERNET_RELAY_KEY = 'sync.internet_relay'
 
-// How many `list_peer_refs` reads must elapse after a
-// `confirm_pairing` before the mock materializes the pinned peer row.
-//
-// Three, because the joiner makes exactly two reads before its poll loop
-// starts ticking and BOTH must still be peer-free:
-//   1. the authoritative baseline snapshot `PairingDialog` takes inside
-//      `executePair`'s `call`, immediately after `confirm_pairing`
-//      resolves. A peer present here lands in the baseline set, so the
-//      success effect can never see it as new and the wait DEADLOCKS
-//      until the 5-minute TTL.
-//   2. the immediate fetch `usePollingQuery` fires the instant `enabled`
-//      flips true (`usePollingQuery`'s effect calls `load()` before arming
-//      its interval). A peer present here resolves the wait in the same
-//      frame it opened, as if success were claimed the moment `pair()`
-//      returned.
-// The third read is the first 2s interval tick, and that is where the
-// peer legitimately appears — one full poll interval of honest waiting.
-//
-// ASSUMPTION this count depends on: the counter is mutated
-// on READ, so `3` silently encodes "the pairing dialog is the only caller
-// of `list_peer_refs` during the wait". True today — `DeviceManagement`'s
-// load is mount/close-driven and `useSyncTrigger` / `App.tsx`
-// are event-driven — but any added interval refresh of the device list
-// consumes a read, shifting the reveal one tick earlier and turning the
-// E2E spec's "waiting state persists" assertion into an instant success.
-// Add a reader, re-derive this number. Mock-only; no production risk.
-const PAIRING_PEER_REVEAL_READS = 3
+/** How long after a `confirm_pairing` the other device "answers": a wait worth showing. */
+const PAIRING_ANSWER_MS = 2000
+
+/** The other device answers: its row is bound and the backend says the pairing completed. */
+function completePairing(): void {
+  const peerId = fakeId()
+  peerRefs.set(peerId, {
+    peer_id: peerId,
+    last_hash: null,
+    last_sent_hash: null,
+    streamed_at: null,
+    synced_at: null,
+    reset_count: 0,
+    last_reset_at: null,
+    cert_hash: 'mock-cert-hash',
+    // The mock's local override is unset, exactly as a real
+    // freshly-paired row's is — the name below is the one the peer
+    // supplied over the wire, which is what the device list now renders
+    // instead of a truncated UUID. Keeping the override null is what
+    // makes the mock exercise the interesting half of the precedence.
+    device_name: null,
+    remote_device_name: 'Paired Device',
+    last_address: null,
+    endpoint_id: null,
+    unpaired_by_peer_at_ms: null,
+  })
+  emitEvent(EVENT_SYNC_PAIRED, { type: 'paired', remote_device_id: peerId })
+}
 
 // `list_peer_refs` is `ORDER BY synced_at DESC` on the backend; SQLite sorts
 // NULLs last under DESC, so a never-synced peer sorts after every synced one.
@@ -144,27 +151,12 @@ function validAgentName(raw: string): string {
 // single-process browser mock — there is no peer transport for a wrong
 // passphrase to fail against. If a sync/connect mock handler ever grows a
 // notion of a remote peer, THAT is where a wrong-passphrase failure belongs,
-// not here. What the mock does model is a peer row eventually appearing in
-// the `peerRefs` store, mimicking the real TOFU pin on first authenticated
-// connection, so the FE's post-confirm `list_peer_refs` poll — the honest
-// "did the peer actually appear" signal — has something to observe under dev
-// mode / E2E.
-//
-// What this mock therefore DOES represent: the SHAPE of a successful
-// outcome — a peer that was absent when the proof was armed and present a
-// couple of reads later, which is the only evidence the FE is allowed to
-// treat as success. What it does NOT represent: any judgement about the
-// passphrase. Every input, right or wrong, empty or garbage, reaches the
-// same success path here. Dev mode and E2E consequently exercise the
-// waiting state and its success resolution; they cannot exercise
-// rejection. That path is covered at the unit layer
+// not here. Every input, right or wrong, empty or garbage, pairs: a moment
+// after the confirm, never inside it, a peer row appears and `sync:paired`
+// goes out, the one signal the FE may treat as success. Dev mode and E2E
+// consequently exercise the waiting state and its success resolution; they
+// cannot exercise rejection. That path is covered at the unit layer
 // (`PairingDialog.test.tsx`, via the `useSyncStore` error signal).
-//
-// The reveal is deliberately NOT synchronous inside `confirm_pairing`.
-// See `PAIRING_PEER_REVEAL_READS` above for why both of the joiner's
-// pre-tick reads must still be peer-free — a synchronous insert breaks
-// the flow in BOTH directions (instant false success, or a permanently
-// deadlocked wait, depending on which side of the baseline read it lands).
 //
 // `confirm_pairing` also does NOT require a prior `start_pairing` call on
 // this device: such a guard would be satisfiable only by a device that had
@@ -173,43 +165,14 @@ function validAgentName(raw: string): string {
 // word is empty" is a pure client-side affordance and never reaches this
 // handler.
 export const syncHandlers = {
-  list_peer_refs: () => {
-    // A `confirm_pairing` arms a pending reveal; the peer
-    // materializes here, on a LATER read, never inside the confirm call.
-    if (pairingPeerReveal.readsRemaining > 0) {
-      pairingPeerReveal.readsRemaining -= 1
-      if (pairingPeerReveal.readsRemaining === 0) {
-        const peerId = fakeId()
-        peerRefs.set(peerId, {
-          peer_id: peerId,
-          last_hash: null,
-          last_sent_hash: null,
-          streamed_at: null,
-          synced_at: null,
-          reset_count: 0,
-          last_reset_at: null,
-          cert_hash: 'mock-cert-hash',
-          // The mock's local override is unset, exactly as a real
-          // freshly-paired row's is — the name below is the one the peer
-          // supplied over the wire, which is what the device list now renders
-          // instead of a truncated UUID. Keeping the override null is what
-          // makes the mock exercise the interesting half of the precedence.
-          device_name: null,
-          remote_device_name: 'Paired Device',
-          last_address: null,
-          endpoint_id: null,
-          unpaired_by_peer_at_ms: null,
-        })
-      }
-    }
-    // `ORDER BY synced_at DESC`, and SQLite sorts NULLs last under DESC. The
-    // mock answered insertion order until `query_peer_refs.json` pinned the
-    // sort; `toSorted` is stable, so ties keep insertion order.
-    // Copies, as the wire delivers: a live row that `update_peer_name` or
-    // `set_peer_address` mutates keeps its identity, so a memoized row render
-    // keeps showing the old values.
-    return Array.from(peerRefs.values(), (row) => ({ ...row })).toSorted(bySyncedAtDesc)
-  },
+  // `ORDER BY synced_at DESC`, and SQLite sorts NULLs last under DESC. The
+  // mock answered insertion order until `query_peer_refs.json` pinned the
+  // sort; `toSorted` is stable, so ties keep insertion order.
+  // Copies, as the wire delivers: a live row that `update_peer_name` or
+  // `set_peer_address` mutates keeps its identity, so a memoized row render
+  // keeps showing the old values.
+  list_peer_refs: () =>
+    Array.from(peerRefs.values(), (row) => ({ ...row })).toSorted(bySyncedAtDesc),
   delete_peer_ref: (args) => {
     const a = args as Record<string, unknown>
     const peerId = a['peerId'] as string
@@ -224,11 +187,8 @@ export const syncHandlers = {
   start_pairing: () => {
     // The HOST half is a pairing act too.
     clearUnpairedFlagsOnPairingAct()
-    // Deliberately NOT arming `pairingPeerReveal`. The host's peer does arrive
-    // by TOFU as well, but a reveal only materializes on the THIRD
-    // `list_peer_refs` read (`PAIRING_PEER_REVEAL_READS`), so the one-read
-    // fixture beside this cannot tell an armed reveal from an unarmed one.
-    // Leaving it unarmed keeps the mock from asserting a claim nothing tests.
+    // No device ever answers the mock's host half: a spec that needs one emits
+    // `sync:paired` itself.
     // The mock binds no endpoint, so its code is the passphrase-only v1 shape.
     return {
       passphrase: 'alpha bravo charlie delta',
@@ -237,13 +197,8 @@ export const syncHandlers = {
     }
   },
   confirm_pairing: () => {
-    // Arms this device's local proof, exactly as the backend does.
-    // In particular it does not pin a peer: the real TOFU pin happens later,
-    // on the first authenticated connection, and the joiner learns about it
-    // only by re-reading `list_peer_refs`. Arming a pending reveal (rather
-    // than inserting the row here) keeps the mock from claiming a pin inside
-    // the confirm call — see `PAIRING_PEER_REVEAL_READS`.
-    pairingPeerReveal.readsRemaining = PAIRING_PEER_REVEAL_READS
+    clearTimeout(pendingPairing.timer)
+    pendingPairing.timer = setTimeout(completePairing, PAIRING_ANSWER_MS)
     // And the one durable write anything READS.
     clearUnpairedFlagsOnPairingAct()
   },
@@ -251,12 +206,8 @@ export const syncHandlers = {
     // Cancelling disarms this device's pending-pairing marker on
     // the real backend (`cancel_pairing_inner` deletes the row), so nothing
     // can pair against it afterwards. The mock's stand-in for that armed
-    // marker is the pending peer reveal above, so cancel must clear it too.
-    // Left as `returnUndefined`, the mock would keep counting down and pin
-    // a peer several `list_peer_refs` reads AFTER the user cancelled —
-    // dev mode and E2E would show a device pairing itself out of a
-    // cancelled attempt.
-    pairingPeerReveal.readsRemaining = 0
+    // marker is the answer still to come, so cancel must stop it too.
+    clearTimeout(pendingPairing.timer)
   },
 
   start_sync: (args) => {

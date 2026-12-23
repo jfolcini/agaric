@@ -114,8 +114,9 @@ test('the strip is gone on Settings and back on the next view @pages @settings',
     animations: 'disabled',
   })
 
+  // The page left for another view is one to go back to.
   await navigateToView(page, 'Journal')
-  await expect(recentChips(page)).toHaveText(['Getting Started'])
+  await expect(recentChips(page)).toHaveText(['Quick Notes', 'Getting Started'])
 })
 
 // S4: a phone keeps no strip; the palette's recents are how it returns
