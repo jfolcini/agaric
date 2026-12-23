@@ -105,7 +105,7 @@ export interface PageSaveApi {
   removeBatch: (ids: readonly string[]) => Promise<{ deletedAt: number; refs: OpRef[] }>
   /** The page's live blocks, read again after a restore. */
   tree: () => Promise<TreeRow[]>
-  /** The same, read before a delete: what page mode shows and holds stays as it is. */
+  /** The same, read before a delete or a restore: what page mode shows and holds stays as it is. */
   liveRows: () => Promise<TreeRow[]>
 }
 
@@ -503,8 +503,9 @@ async function run(op: SaveOp, state: PageSaveState, api: PageSaveApi): Promise<
       return refs
     }
     case 'restore': {
+      const live = new Set((await api.liveRows()).map((row) => row.id))
       const refs = await api.restore(op.id, op.deletedAt)
-      await reread(state, api, op.id)
+      await reread(state, api, op.id, live)
       return refs
     }
     case 'move': {
@@ -551,19 +552,25 @@ function deleted(state: PageSaveState, id: string, deletedAt: number): void {
  * Take what restoring `restored` brought back, as saved and into the tree
  * where the backend has it: the blocks page mode deleted, and the ancestors it
  * did not know right above the block (deleted elsewhere), which the save then
- * deletes again unless the document shows them. One above a block page mode
- * knows is a peer's, holding that block: deleting it would take the block
- * along. Nothing else of the read: what changed elsewhere is the remote
- * patch's to bring in, against the tree as page mode last knew it.
+ * deletes again unless the document shows them. One in `live`, the blocks from
+ * before the restore, is a peer's that took the block in, and one above a block
+ * page mode knows is a peer's, holding that block: deleting either would take
+ * a peer's blocks along. Nothing else of the read: what changed elsewhere is
+ * the remote patch's to bring in, against the tree as page mode last knew it.
  */
-async function reread(state: PageSaveState, api: PageSaveApi, restored: string): Promise<void> {
+async function reread(
+  state: PageSaveState,
+  api: PageSaveApi,
+  restored: string,
+  live: ReadonlySet<string>,
+): Promise<void> {
   const rows = await api.tree()
   const fresh = treeFromRows(state.pageId, rows)
   const { tree } = state
   const back = new Set<string>()
   for (
     let up = fresh.parentOf.get(restored);
-    up !== undefined && !tree.parentOf.has(up);
+    up !== undefined && !tree.parentOf.has(up) && !live.has(up);
     up = fresh.parentOf.get(up)
   ) {
     back.add(up)

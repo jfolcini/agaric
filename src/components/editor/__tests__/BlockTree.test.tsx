@@ -3404,8 +3404,8 @@ describe('BlockTree heading slash command execution', () => {
     // Mock edit_block call — #2468: resolves a WithOps envelope (op_refs).
     // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
-      edit_block: () => ({
-        ...makeBlockRow({ id: 'A', content: '' }),
+      edit_block: (args) => ({
+        ...makeBlockRow({ id: 'A', content: args['toText'] as string }),
         op_refs: [{ device_id: 'dev1', seq: 3 }],
       }),
     })
@@ -3418,7 +3418,7 @@ describe('BlockTree heading slash command execution', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'A',
         toText: '# My heading text',
-        baseText: null,
+        baseText: 'My heading text',
       })
     })
 
@@ -3444,8 +3444,8 @@ describe('BlockTree heading slash command execution', () => {
 
     // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
-      edit_block: () => ({
-        ...makeBlockRow({ id: 'A', content: '' }),
+      edit_block: (args) => ({
+        ...makeBlockRow({ id: 'A', content: args['toText'] as string }),
         op_refs: [{ device_id: 'dev1', seq: 3 }],
       }),
     })
@@ -3458,7 +3458,7 @@ describe('BlockTree heading slash command execution', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'A',
         toText: '### Small heading',
-        baseText: null,
+        baseText: 'Small heading',
       })
     })
 
@@ -3483,8 +3483,8 @@ describe('BlockTree heading slash command execution', () => {
 
     // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
-      edit_block: () => ({
-        ...makeBlockRow({ id: 'A', content: '' }),
+      edit_block: (args) => ({
+        ...makeBlockRow({ id: 'A', content: args['toText'] as string }),
         op_refs: [{ device_id: 'dev1', seq: 3 }],
       }),
     })
@@ -3497,7 +3497,7 @@ describe('BlockTree heading slash command execution', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'A',
         toText: '## Medium',
-        baseText: null,
+        baseText: 'Medium',
       })
     })
   })
@@ -4145,7 +4145,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'b1',
         toText: '# hello world',
-        baseText: null,
+        baseText: 'hello world',
       })
     })
     // The editor is remounted with the converted content so the conversion is
@@ -4174,7 +4174,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'b1',
         toText: '# hello',
-        baseText: null,
+        baseText: 'hello',
       })
     })
     // The mounted editor (on b2) is untouched.
@@ -4273,6 +4273,42 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
         .pages.get('PAGE_1')
         ?.undoStack.map((e) => e.refs),
     ).toEqual([[styleRef]])
+  })
+
+  it('an undo pressed before Turn into has written the list style takes back both writes', async () => {
+    const editRef = { device_id: 'dev1', seq: 8 }
+    const styleRef = { device_id: 'dev1', seq: 9 }
+    const style = deferred<(typeof styleRef)[]>()
+    vi.mocked(setListStyle).mockReturnValueOnce(style.promise)
+    const undone = vi.fn()
+    stubBlockTree({
+      edit_block: (args) => ({
+        ...makeBlockRow({ id: 'b1', content: args['toText'] as string }),
+        op_refs: [editRef],
+      }),
+      undo_ops: (args) => {
+        undone(args['ops'])
+        return []
+      },
+    })
+    useUndoStore.setState({ pages: new Map() })
+    pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
+    useBlockStore.setState({ focusedBlockId: 'b2' })
+    mockActiveBlockId = 'b2'
+    renderBlockTree()
+    await waitFor(() => {
+      expect(capturedBlockActions?.onTurnInto).toBeDefined()
+    })
+
+    await act(async () => {
+      const turned = capturedBlockActions?.onTurnInto?.('b1', 'h1')
+      await vi.waitFor(() => expect(setListStyle).toHaveBeenCalledWith('b1', 'none'))
+      const undo = useUndoStore.getState().undo('PAGE_1')
+      style.resolve([styleRef])
+      await Promise.all([turned, undo])
+    })
+
+    expect(undone).toHaveBeenCalledExactlyOnceWith([styleRef, editRef])
   })
 
   // Turn into must notify the undo store the same way every other
@@ -5984,7 +6020,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
           blockId: 'NEW',
           toText: 'context:: home',
-          baseText: null,
+          baseText: '',
         })
       })
       await act(async () => {})

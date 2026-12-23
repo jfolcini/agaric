@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   resolveNavOptions,
+  useKeepListFocus,
   useListKeyboardNavigation,
   useRovingRowFocus,
 } from '@/hooks/useListKeyboardNavigation'
@@ -971,5 +972,63 @@ describe('useRovingRowFocus', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
     previous.remove()
     row.remove()
+  })
+})
+
+describe('useKeepListFocus', () => {
+  // The week as a list: a day with its note's blocks and its tasks, then *Overdue*.
+  function mountWeek(focused: string) {
+    const week = document.createElement('div')
+    week.innerHTML = `
+      <section id="day">
+        <ul class="block-tree"><li id="block"><p tabindex="-1"></p></li></ul>
+        <ul><li tabindex="0" id="task-1"></li><li tabindex="0" id="task-2"></li></ul>
+      </section>
+      <section id="overdue"><button type="button"></button></section>
+      <ul>
+        <li id="heading"><button type="button"></button></li>
+        <li tabindex="0" id="task-3"></li>
+      </ul>`
+    document.body.append(week)
+    const { rerender } = renderHook(() => useKeepListFocus({ current: week }))
+    week.querySelector<HTMLElement>(focused)?.focus()
+    expect(week.contains(document.activeElement)).toBe(true)
+    return {
+      afterRemoving(removed: string) {
+        week.querySelector(removed)?.remove()
+        rerender()
+        return document.activeElement?.id
+      },
+    }
+  }
+  afterEach(() => document.body.replaceChildren())
+
+  it('gives the focus on in a list that sits in a note’s block, as a query’s results do', () => {
+    document.body.innerHTML = `
+      <ul class="block-tree"><li>
+        <ul id="results"><li tabindex="0" id="row-1"></li><li tabindex="0" id="row-2"></li></ul>
+      </li></ul>`
+    const results = document.querySelector<HTMLElement>('#results')
+    const { rerender } = renderHook(() => useKeepListFocus({ current: results }))
+    const row = document.querySelector<HTMLElement>('#row-1')
+    row?.focus()
+    row?.remove()
+    rerender()
+    expect(document.activeElement?.id).toBe('row-2')
+  })
+
+  it.each([
+    ['a row', '#task-1', '#task-1', 'task-2'],
+    ['a section with the heading it holds', '#overdue button', '#overdue', 'task-3'],
+    ['a heading that is an item of the list', '#heading button', '#heading', 'task-3'],
+  ])('gives the focus of %s that left to the row after it', (_what, focused, removed, next) => {
+    expect(mountWeek(focused).afterRemoving(removed)).toBe(next)
+  })
+
+  it.each([
+    ['a note’s block', '#block'],
+    ['the day with its note, as another week shows', '#day'],
+  ])('leaves the focus alone when %s left with it', (_what, removed) => {
+    expect(mountWeek('#block p').afterRemoving(removed)).toBe('')
   })
 })

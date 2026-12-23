@@ -38,6 +38,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { clearTaskStates } from '@/stores/page-blocks'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 /**
  * A heading, a code block, a quote or a callout is not a list: these commands
@@ -63,18 +64,22 @@ async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Pro
   }
 }
 
-async function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
-  const stripped = readCurrentContent(ctx).replace(/^#{1,6}\s/, '')
-  const newContent = `${'#'.repeat(level)} ${stripped}`
-  if (!(await applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed'))) return
-  await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
+function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
+  return holdUndoWhile(ctx.rootParentId, async () => {
+    const stripped = readCurrentContent(ctx).replace(/^#{1,6}\s/, '')
+    const newContent = `${'#'.repeat(level)} ${stripped}`
+    if (!(await applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed'))) return
+    await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
+  })
 }
 
-async function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
-  // A callout's variant replaces the marker it had, as the toolbar's does.
-  const newContent = `> [!${calloutType.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`
-  if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
-  await clearListStyleFor(ctx, 'slash.calloutFailed')
+function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
+  return holdUndoWhile(ctx.rootParentId, async () => {
+    // A callout's variant replaces the marker it had, as the toolbar's does.
+    const newContent = `> [!${calloutType.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`
+    if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
+    await clearListStyleFor(ctx, 'slash.calloutFailed')
+  })
 }
 
 async function handleToggleBlock(
@@ -156,18 +161,20 @@ async function handleTurnInto(ctx: SlashCommandContext, item: PickerItem): Promi
   if (type) await turnInto(ctx, type)
 }
 
-async function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void> {
-  const newContent = convertBlockContent(readCurrentContent(ctx), type)
-  if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) return
-  const style = listStyleForBlockType(type)
-  try {
-    notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
-  } catch (err) {
-    logger.error('useSlashCommandStructural', 'setListStyle (turn-into) failed', undefined, err)
-    notify.error(ctx.t('slash.turnIntoFailed'))
-    return
-  }
-  if (style !== 'none') await clearTaskStates(ctx.pageStore, [ctx.blockId])
+function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void> {
+  return holdUndoWhile(ctx.rootParentId, async () => {
+    const newContent = convertBlockContent(readCurrentContent(ctx), type)
+    if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) return
+    const style = listStyleForBlockType(type)
+    try {
+      notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
+    } catch (err) {
+      logger.error('useSlashCommandStructural', 'setListStyle (turn-into) failed', undefined, err)
+      notify.error(ctx.t('slash.turnIntoFailed'))
+      return
+    }
+    if (style !== 'none') await clearTaskStates(ctx.pageStore, [ctx.blockId])
+  })
 }
 
 async function handleDivider(ctx: SlashCommandContext): Promise<void> {

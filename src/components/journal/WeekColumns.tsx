@@ -214,10 +214,10 @@ export function WeekColumns({
         })}
       </div>
       {/* Not on the scroll area itself: it sets its own `position`. */}
-      <div data-testid="week-side" className="sticky top-0 w-60 shrink-0 self-start">
+      <div data-testid="week-side" className="sticky top-(--recents-h) w-60 shrink-0 self-start">
         <ScrollArea
           // The rows' tint and focus ring reach 12 px past their text (`DayTaskList`).
-          className="-mx-3 max-h-[calc(var(--pane-height)-2*var(--pane-gutter))]"
+          className="-mx-3 max-h-[calc(var(--pane-height)-var(--recents-h)-2*var(--pane-gutter))]"
           viewportClassName="px-3 [&>div]:space-y-6"
         >
           {overdue.length > 0 && (

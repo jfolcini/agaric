@@ -882,7 +882,7 @@
   --task-custom: oklch(0.72 0.11 60);
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
-  --block-ref-foreground: oklch(0.73 0.17 300);
+  --block-ref-foreground: oklch(0.77 0.17 300);
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */
@@ -3394,6 +3394,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   --tw-duration: var(--duration-moderate);
   transition-duration: var(--duration-moderate);
 }
+/* A placeholder shows once its content has taken a while, so a view that has it
+ * at hand flashes none. `animate-pulse` keeps the wait. */
+@utility appear-late {
+  --animate-pulse:
+    appear-late 1ms var(--duration-normal) backwards, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: appear-late 1ms var(--duration-normal) backwards;
+}
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+}
 @utility ease-smooth {
   transition-timing-function: var(--ease-out);
 }
@@ -3431,6 +3443,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 @keyframes task-fill {
   from {
     background-color: transparent;
+  }
+}
+
+/* ── A new view ────────────────────────────────────────────────
+ * Not from 0: it is on screen in its first frame. */
+.view-enter {
+  animation: view-appear var(--duration-fast) var(--ease-out);
+}
+
+@keyframes view-appear {
+  from {
+    opacity: 0.3;
   }
 }
 
@@ -3861,6 +3885,73 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   min-height: 100% !important;
 }
 
+/* ── The row of recent pages ──────────────────────────────────
+ * `QuickAccessBar` slides under the top bar as the reader scrolls down, and the view's
+ * header moves up with it. The scroller begins behind them, a row's height higher, with
+ * as much more room at its top, and its pane, whose top follows them, cuts it off. So the
+ * scroller never changes, and the text stays where it is. The pane cuts by `overflow`: a
+ * `clip-path` would also cut what is `fixed` in here, such as the toolbar at a tablet's foot.
+ * What sticks in the scroller would stick behind them: a bar of the text stands at
+ * `--recents-foot`, where the row ends now, and a column beside the text at `--recents-h`,
+ * so that it does not move.
+ * `--recents-shift` is what slides, and all the rest follows from it: a row that comes or goes
+ * with its view changes `--recents-h`, and nothing may slide for that. */
+@property --recents-shift {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+:root {
+  --recents-h: 0px;
+  --recents-foot: 0px;
+}
+[data-slot='sidebar-inset']:has(> [data-recents]) {
+  --recents-h: calc(2.25rem + 1px);
+  --recents-shift: 0px;
+  --recents-foot: calc(var(--recents-h) + var(--recents-shift));
+  transition: --recents-shift var(--duration-moderate) var(--ease-out);
+  @variant coarse {
+    --recents-h: calc(2.75rem + 1px);
+  }
+
+  > :is([data-recents], [data-slot='view-header-outlet']) {
+    translate: 0 var(--recents-shift);
+  }
+  > [data-recents] {
+    height: var(--recents-h);
+    clip-path: inset(calc(-1 * var(--recents-shift)) 0 0);
+    transition: visibility var(--duration-moderate);
+  }
+  > [data-slot='main-content'] {
+    margin-top: var(--recents-shift);
+  }
+  > [data-slot='main-content'] > [data-slot='scroll-area-viewport'] {
+    margin-top: calc(-1 * var(--recents-foot));
+    scroll-padding-top: var(--recents-h);
+    &::-webkit-scrollbar-track {
+      margin-top: var(--recents-h);
+    }
+    > div::before {
+      content: '';
+      flex: none;
+      height: var(--recents-h);
+    }
+  }
+}
+/* Away while the reader goes down, and while the text's own bar stands at the top; not
+ * while the keyboard is on it. */
+[data-slot='sidebar-inset']:has(
+    > [data-recents='down'],
+    > [data-recents='up']
+      ~ [data-slot='main-content']
+      :is(.formatting-toolbar:not([data-pinned]), .batch-toolbar)
+  ):not(:has(> [data-recents] :focus-visible)) {
+  --recents-shift: calc(-1 * var(--recents-h));
+  > [data-recents] {
+    visibility: hidden;
+  }
+}
+
 /* ── Snippet match highlighting ─────────────────────────────
  *
  * `.search-result-mark` wraps each FTS5 match span inside the
@@ -3916,7 +4007,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
   :is(
     [data-slot='sidebar'],
-    [data-slot='sidebar-inset'] > header,
+    [data-slot='sidebar-inset'] > :is(header, [data-recents]),
     [data-slot='scroll-area-scrollbar'],
     [data-sonner-toaster],
     [role='toolbar']:not([data-slot='breadcrumb'] > *),
@@ -3939,6 +4030,11 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
+  }
+  [data-slot='sidebar-inset'] {
+    --recents-h: 0px !important;
+    --recents-shift: 0px !important;
+    --recents-foot: 0px !important;
   }
   /* No heading is the last line of a sheet, and nothing atomic is cut in two. */
   :is(h1, h2, h3, h4, h5, h6) {

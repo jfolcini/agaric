@@ -48,6 +48,7 @@ function makeLiveHandle(overrides: Partial<RovingEditorHandle> = {}): RovingEdit
     markCommitted: vi.fn(),
     storedMarkdown: '',
     readAsTyped: vi.fn(),
+    mountCount: 0,
     ...overrides,
   }
 }
@@ -130,7 +131,11 @@ describe('useLazyRovingEditor (#2939)', () => {
       stub.mount('BLK_1', 'x')
     })
     await waitFor(() => expect(capturedOnReady).not.toBeNull())
-    const live = makeLiveHandle({ activeBlockId: 'BLK_LIVE', storedMarkdown: 'stored' })
+    const live = makeLiveHandle({
+      activeBlockId: 'BLK_LIVE',
+      storedMarkdown: 'stored',
+      mountCount: 2,
+    })
     const cb = vi.fn()
     // In the adopting act, before the render that swaps the facade.
     act(() => {
@@ -146,6 +151,7 @@ describe('useLazyRovingEditor (#2939)', () => {
     expect(stub.editor).toBe(live.editor)
     expect(stub.activeBlockId).toBe('BLK_LIVE')
     expect(stub.storedMarkdown).toBe('stored')
+    expect(stub.mountCount).toBe(2)
   })
 
   it('ignores an onReady whose editor is not yet live (waits for a real editor)', async () => {

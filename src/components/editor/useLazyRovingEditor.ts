@@ -170,6 +170,9 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
         const handle = live()
         return handle ? handle.storedMarkdown : (pendingMountRef.current?.markdown ?? '')
       },
+      get mountCount() {
+        return live()?.mountCount ?? 0
+      },
       setOnUpdate(cb: (() => void) | null) {
         const handle = live()
         if (handle) handle.setOnUpdate(cb)

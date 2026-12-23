@@ -2,7 +2,8 @@
  * PageFilters — where the Pages filters are: a row of their own under the
  * header, or on a touch phone a `FiltersSheet` in the header's row and the
  * added filters on one line under it. The journal filter, on from the start, is
- * a switch in the sheet, so the phone's chips are the filters the user added.
+ * a switch in the sheet, so the phone's chips, and the number on its button, are
+ * the filters the user added.
  */
 
 import type React from 'react'
@@ -36,8 +37,7 @@ export function PageFilters({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   if (!(isTouch && phoneLayout)) {
-    // With no pages there is nothing to filter, unless a filter is what emptied the list. A phone's
-    // button stays: the list is empty too while it reloads, under the open sheet.
+    // With no pages there is nothing to filter, unless a filter is what emptied the list.
     const shown = hasPages || props.filters.length > 0
     return place === 'body' && shown ? <PageBrowserFilterRow {...props} /> : null
   }
@@ -54,8 +54,9 @@ export function PageFilters({
     />
   )
   if (place === 'body') return row
+  // Here without pages too: the list is empty while it reloads, under the open sheet.
   return (
-    <FiltersSheet count={filters.length}>
+    <FiltersSheet count={added.length}>
       <ToggleRow
         id="pages-exclude-journal"
         label={t('pageBrowser.filter.facetExcludeJournalPages')}

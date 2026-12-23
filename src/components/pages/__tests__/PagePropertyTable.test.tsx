@@ -603,6 +603,24 @@ describe('PagePropertyTable add property flow', () => {
     })
   })
 
+  it('Enter on the name of a property the page has adds no other one', async () => {
+    const user = userEvent.setup()
+    setupMock(
+      [makeProp('work', { value_text: 'x' })],
+      [makeDef('work', 'text'), makeDef('homework', 'text')],
+    )
+    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
+    await openAddPicker()
+    const search = await screen.findByLabelText(t('pageProperty.searchLabel'))
+    expect(screen.getByText('Homework')).toBeInTheDocument()
+    await user.type(search, 'work{Enter}')
+
+    expect(
+      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'homework' })),
+    ).not.toBeInTheDocument()
+    expect(search).toBeInTheDocument()
+  })
+
   // Text/select defs no longer persist an empty `value_text` on add;
   // see the "draft rows" describe block below for full coverage against the
   // real tauri-mock. This test only pins that a plain text def renders an

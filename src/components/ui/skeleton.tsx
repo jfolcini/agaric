@@ -6,7 +6,7 @@ const Skeleton = ({ ref, className, ...props }: React.ComponentProps<'div'>) => 
   <div
     ref={ref}
     data-slot="skeleton"
-    className={cn('motion-safe:animate-pulse rounded-md bg-muted', className)}
+    className={cn('appear-late motion-safe:animate-pulse rounded-md bg-muted', className)}
     {...props}
   />
 )

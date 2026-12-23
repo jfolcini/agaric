@@ -28,6 +28,11 @@ describe('Skeleton', () => {
     expect(el.className).toContain('motion-safe:animate-pulse')
   })
 
+  it('waits before it shows, so content at hand flashes none', () => {
+    render(<Skeleton data-testid="skeleton" />)
+    expect(screen.getByTestId('skeleton')).toHaveClass('appear-late')
+  })
+
   it('merges custom className', () => {
     render(<Skeleton data-testid="skeleton" className="h-4 w-full" />)
     const el = screen.getByTestId('skeleton')

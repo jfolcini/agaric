@@ -341,14 +341,17 @@ export function useRovingRowFocus<T extends HTMLElement>(
  * leaves a list of open ones: the browser drops the focus on `<body>`, and the
  * row now in its place takes it. Rows are the list's `<li tabindex>`. A heading
  * with a button goes too, an `<li>` without one or with the `<section>` it heads,
- * and the row after it, else the last one, takes its focus.
+ * and the row after it, else the last one, takes its focus. A note's block in the
+ * list keeps its focus out of this: the block tree moves it itself.
  */
 export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
   const held = useRef<{ row: Element; index: number } | null>(null)
   useEffect(() => {
     const remember = (e: FocusEvent) => {
       const row = (e.target as Element).closest('li, section')
-      if (!row || !listRef.current?.contains(row)) {
+      // The list can sit in a block itself, as a query's results do.
+      const note = row?.closest('.block-tree') ?? null
+      if (!row || !listRef.current?.contains(row) || listRef.current.contains(note)) {
         held.current = null
         return
       }

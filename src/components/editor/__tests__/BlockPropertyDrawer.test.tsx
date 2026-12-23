@@ -1038,6 +1038,23 @@ describe('BlockPropertyDrawer', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
+  it('Enter on the name of a property the block has adds no other one', async () => {
+    const user = userEvent.setup()
+    setupMock(
+      [makeProp('work', { value_text: 'x' })],
+      [makeDef('work', 'text'), makeDef('homework', 'text')],
+    )
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add property' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    const search = await screen.findByLabelText(t('pageProperty.searchLabel'))
+    expect(screen.getByText('Homework')).toBeInTheDocument()
+    await user.type(search, 'work{Enter}')
+
+    expect(screen.queryByTestId('property-value-input-homework')).not.toBeInTheDocument()
+    expect(search).toBeInTheDocument()
+  })
+
   it('persists a text draft with a valid value_text on save', async () => {
     const user = userEvent.setup()
     setupMock([], [makeDef('assignee', 'text')])

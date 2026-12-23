@@ -446,6 +446,7 @@ export function BlockPropertyDrawer({
                 tooltip-explained disabled state so the layout doesn't jump. */}
             <AddPropertyPopover
               definitions={availableDefs}
+              heldKeys={[...existingKeys]}
               onAdd={handleAddFromDef}
               disabled={loading}
               disabledTooltip={t('properties.loadingPropertiesDisabled')}

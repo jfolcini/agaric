@@ -558,7 +558,7 @@ describe('executeAgendaFilters', () => {
       })
     })
 
-    it('Overdue → two AND PropertyFilters: due_date<today + todo_state!=DONE', async () => {
+    it('Overdue → AND PropertyFilters: due_date<today + todo_state neither closed state', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2025-03-15T12:00:00'))
 
@@ -579,7 +579,7 @@ describe('executeAgendaFilters', () => {
       expect(result.blocks).toHaveLength(1)
       const call = filteredCalls()[0] as Record<string, unknown>
       const propertyFilters = call['propertyFilters'] as Array<Record<string, unknown>>
-      expect(propertyFilters).toHaveLength(2)
+      expect(propertyFilters).toHaveLength(3)
       expect(propertyFilters[0]).toMatchObject({
         key: 'due_date',
         operator: 'lt',
@@ -589,6 +589,11 @@ describe('executeAgendaFilters', () => {
         key: 'todo_state',
         operator: 'neq',
         valueText: 'DONE',
+      })
+      expect(propertyFilters[2]).toMatchObject({
+        key: 'todo_state',
+        operator: 'neq',
+        valueText: 'CANCELLED',
       })
     })
 
@@ -623,11 +628,17 @@ describe('executeAgendaFilters', () => {
         due_date: '2025-03-10',
         todo_state: 'DONE',
       })
+      const overdueCancelled = makeBlock({
+        id: 'overdue-cancelled',
+        due_date: '2025-03-10',
+        todo_state: 'CANCELLED',
+      })
       const todayDone = makeBlock({ id: 'today-done', due_date: '2025-03-15', todo_state: 'DONE' })
       const todayTodo = makeBlock({ id: 'today-todo', due_date: '2025-03-15', todo_state: 'TODO' })
 
       stubAgenda({
-        filtered_blocks_query: () => page([overdueTodo, overdueDone, todayDone, todayTodo]),
+        filtered_blocks_query: () =>
+          page([overdueTodo, overdueDone, overdueCancelled, todayDone, todayTodo]),
       })
 
       const result = await executeAgendaFilters(
@@ -636,7 +647,7 @@ describe('executeAgendaFilters', () => {
       )
 
       // SQL fetches the superset `due_date < 2025-03-16` — exactly one
-      // date filter, and NO unconditional todo_state != DONE filter
+      // date filter, and NO unconditional todo_state filter
       // (that would wrongly hide DONE tasks due today).
       const call = filteredCalls()[0] as Record<string, unknown>
       const propertyFilters = call['propertyFilters'] as Array<Record<string, unknown>>
@@ -647,9 +658,9 @@ describe('executeAgendaFilters', () => {
         valueDate: '2025-03-16',
       })
 
-      // Residual union semantics client-side: overdue non-DONE and
-      // everything due today survive; an overdue DONE block (outside
-      // both the Today range and Overdue's non-DONE predicate) is dropped.
+      // Residual union semantics client-side: overdue open tasks and
+      // everything due today survive; an overdue closed task (outside
+      // both the Today range and Overdue's open predicate) is dropped.
       expect(result.blocks.map((b) => b.id)).toEqual(['overdue-todo', 'today-done', 'today-todo'])
     })
 
@@ -708,7 +719,7 @@ describe('executeAgendaFilters', () => {
       vi.setSystemTime(new Date('2025-03-15T12:00:00'))
 
       // Single-select Overdue compiles to `b.todo_state IS NOT NULL AND
-      // b.todo_state != 'DONE'` on the backend — a NULL-state block with
+      // b.todo_state != ?` per closed state on the backend — a NULL-state block with
       // a past due date is excluded. The Overdue+Today residual must
       // reproduce that exactly, while still admitting NULL-state blocks
       // that fall inside the range arm.
@@ -947,7 +958,7 @@ describe('executeAgendaFilters', () => {
       )
     })
 
-    it('Overdue → two AND PropertyFilters on scheduled_date + todo_state', async () => {
+    it('Overdue → AND PropertyFilters: scheduled_date<today + todo_state neither closed state', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2025-03-15T12:00:00'))
 
@@ -955,7 +966,7 @@ describe('executeAgendaFilters', () => {
 
       const call = filteredCalls()[0] as Record<string, unknown>
       const propertyFilters = call['propertyFilters'] as Array<Record<string, unknown>>
-      expect(propertyFilters).toHaveLength(2)
+      expect(propertyFilters).toHaveLength(3)
       expect(propertyFilters[0]).toMatchObject({
         key: 'scheduled_date',
         operator: 'lt',
@@ -965,6 +976,11 @@ describe('executeAgendaFilters', () => {
         key: 'todo_state',
         operator: 'neq',
         valueText: 'DONE',
+      })
+      expect(propertyFilters[2]).toMatchObject({
+        key: 'todo_state',
+        operator: 'neq',
+        valueText: 'CANCELLED',
       })
     })
   })
