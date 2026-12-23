@@ -25,7 +25,7 @@ export type TreeToken = object
 
 let lastInteracted: TreeToken | null = null
 
-/** Record that `token`'s tree was just interacted with (focus / pointer). */
+/** Record that `token`'s tree was just interacted with (a block focused or dragged). */
 export function markTreeInteracted(token: TreeToken): void {
   lastInteracted = token
 }

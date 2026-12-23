@@ -48,6 +48,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-chip: var(--chip);
+  --color-chip-foreground: var(--chip-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -85,15 +87,8 @@
   --color-priority-high-foreground: var(--priority-high-foreground);
   --color-priority-normal: var(--priority-normal);
   --color-priority-normal-foreground: var(--priority-normal-foreground);
-  /* Operation type colors */
-  --color-op-create: var(--op-create);
-  --color-op-create-foreground: var(--op-create-foreground);
-  --color-op-edit: var(--op-edit);
-  --color-op-edit-foreground: var(--op-edit-foreground);
+  /* History's Moved label, its text */
   --color-op-move: var(--op-move);
-  --color-op-move-foreground: var(--op-move-foreground);
-  --color-op-tag: var(--op-tag);
-  --color-op-tag-foreground: var(--op-tag-foreground);
   /* Date source colors */
   --color-date-due: var(--date-due);
   --color-date-due-foreground: var(--date-due-foreground);
@@ -131,9 +126,6 @@
   --color-block-ref-foreground: var(--block-ref-foreground);
   /* Page links and URLs: the hue of a block reference's text, so every reference reads as one kind */
   --color-link: var(--block-ref-foreground);
-  /* Repeat indicator */
-  --color-indicator-repeat: var(--indicator-repeat);
-  --color-indicator-repeat-foreground: var(--indicator-repeat-foreground);
   /* Star/favourite */
   --color-star: var(--star);
   /* Sync status */
@@ -214,14 +206,11 @@
   --background: oklch(0.99 0.004 70);
   --foreground: oklch(0.2 0.008 70);
   --card: oklch(0.99 0.004 70);
-  --card-foreground: oklch(0.2 0.008 70);
   --popover: oklch(0.99 0.004 70);
-  --popover-foreground: oklch(0.2 0.008 70);
   /* Ink, not red: a red control fill made every default button read as a
    * destructive one. The red lives in --brand (#5332). 16.6:1. */
   --primary: oklch(0.22 0.01 70);
   --primary-foreground: oklch(0.985 0.004 70);
-  --secondary: oklch(0.965 0.006 70);
   --secondary-foreground: oklch(0.3 0.01 70);
   --muted: oklch(0.965 0.006 70);
   /* 5.2:1 on --muted, 4.7:1 on --accent, 5.6:1 on --background. */
@@ -259,10 +248,8 @@
   --tab-indicator: var(--primary);
   --radius: 0.5rem;
   --sidebar: oklch(0.975 0.005 70);
-  --sidebar-foreground: oklch(0.2 0.008 70);
   /* Active nav fill; hover uses half of it, so the two stay apart. */
   --sidebar-accent: oklch(0.93 0.008 70);
-  --sidebar-accent-foreground: oklch(0.2 0.01 70);
   --sidebar-border: oklch(0.91 0.008 70);
   /* Semantic badge colors */
   --status-done: oklch(0.94 0.06 155);
@@ -278,21 +265,12 @@
   --priority-urgent-foreground: var(--background);
   --priority-high: oklch(0.88 0.01 70);
   --priority-high-foreground: var(--foreground);
-  --priority-normal: var(--secondary);
-  --priority-normal-foreground: var(--secondary-foreground);
   /* #929 — paired foreground for the DONE checkbox glyph (was a hardcoded
      text-white). White reads on the light themes' darker green; the dark
      themes lift --task-done, so `.dark` gives them a dark glyph (#6528). */
   --task-done-foreground: oklch(1 0 0);
-  /* Operation type colors */
-  --op-create: oklch(0.97 0.02 163);
-  --op-create-foreground: oklch(0.52 0.15 163);
-  --op-edit: oklch(0.97 0.02 260);
-  --op-edit-foreground: oklch(0.49 0.17 264);
-  --op-move: oklch(0.97 0.03 304);
-  --op-move-foreground: oklch(0.5 0.17 303);
-  --op-tag: oklch(0.97 0.02 85);
-  --op-tag-foreground: oklch(0.55 0.16 55);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.5 0.17 303);
   /* Date source colors. The due amber is also what `dueDateColor` gives a date
    * due today, apart from the overdue red and the yellow search match (#7040). */
   --date-due: oklch(0.95 0.04 75);
@@ -336,18 +314,9 @@
   --highlight-green: oklch(0.9 0.09 145);
   --highlight-blue: oklch(0.89 0.07 245);
   --highlight-purple: oklch(0.88 0.08 305);
-  --highlight-red-foreground: oklch(0 0 0);
-  --highlight-orange-foreground: oklch(0 0 0);
-  --highlight-yellow-foreground: oklch(0 0 0);
-  --highlight-green-foreground: oklch(0 0 0);
-  --highlight-blue-foreground: oklch(0 0 0);
-  --highlight-purple-foreground: oklch(0 0 0);
   /* Block reference chip */
   --block-ref: oklch(0.925 0.028 215);
   --block-ref-foreground: oklch(0.43 0.075 222);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.94 0.03 272);
-  --indicator-repeat-foreground: oklch(0.46 0.24 277);
   /* Star/favourite */
   --star: oklch(0.655 0.184 86.047);
   /* Sync status */
@@ -400,17 +369,25 @@
   --duration-icon: calc(2 * var(--duration-moderate));
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  /* Typography scale tokens */
-  --text-xs: 0.75rem; /* 12px */
-  --text-sm: 0.875rem; /* 14px */
-  --text-base: 1rem; /* 16px */
-  --text-lg: 1.125rem; /* 18px */
-  --text-xl: 1.25rem; /* 20px */
-  --text-2xl: 1.5rem; /* 24px */
-  --text-3xl: 1.875rem; /* 30px */
-  /* Line-height scale (paired with text sizes) */
-  --leading-tight: 1.25;
-  --leading-normal: 1.5;
+}
+
+/* ── Tokens that follow another in every theme ─────────────────────── */
+/* On each theme's own element, so a theme card in Settings resolves them too;
+ * every dark theme wears `.dark`. */
+:root,
+.dark,
+.theme-solarized-light,
+.theme-light {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  /* A wash, not a fill: it shows on a hovered row as on the page. */
+  --chip: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --chip-foreground: var(--foreground);
+  --priority-normal: var(--chip);
+  --priority-normal-foreground: var(--chip-foreground);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent-foreground: var(--accent-foreground);
 }
 
 /* ── Agaric dark theme ─────────────────────────────────────────────── */
@@ -424,14 +401,11 @@
    * The popover sits a step above the card it opens over (#7040); both stay
    * below --muted (L 0.3). */
   --card: oklch(0.235 0.006 70);
-  --card-foreground: oklch(0.955 0.004 70);
   --popover: oklch(0.27 0.006 70);
-  --popover-foreground: oklch(0.955 0.004 70);
   /* Ink inverts: light controls with near-black labels, held below the text's
    * near-white so a filled button is not the brightest thing on screen. 11.8:1. */
   --primary: oklch(0.86 0.008 70);
   --primary-foreground: oklch(0.2 0.006 70);
-  --secondary: oklch(0.3 0.007 70);
   --secondary-foreground: oklch(0.955 0.004 70);
   --muted: oklch(0.3 0.007 70);
   /* 5.5:1 on --muted, 5.1:1 on --accent, 7.4:1 on --background. */
@@ -455,9 +429,7 @@
   /* One step below --background, as in the other dark themes, so the
    * sidebar reads as its own pane rather than a bordered strip of canvas. */
   --sidebar: oklch(0.16 0.005 70);
-  --sidebar-foreground: oklch(0.955 0.004 70);
   --sidebar-accent: oklch(0.28 0.008 70);
-  --sidebar-accent-foreground: oklch(0.955 0.004 70);
   --sidebar-border: oklch(0.28 0.007 70);
   /* Semantic badge colors */
   --status-done: oklch(0.25 0.05 155);
@@ -467,16 +439,8 @@
   --status-pending: oklch(0.28 0.04 90);
   --status-pending-foreground: oklch(0.85 0.08 95);
   --priority-high: oklch(0.4 0.008 70);
-  /* Operation type colors: lifted off --background, or the badge is a hole in
-   * its row (#7040). */
-  --op-create: oklch(0.26 0.04 163);
-  --op-create-foreground: oklch(0.77 0.18 163);
-  --op-edit: oklch(0.26 0.04 260);
-  --op-edit-foreground: oklch(0.71 0.17 255);
-  --op-move: oklch(0.26 0.04 304);
-  --op-move-foreground: oklch(0.71 0.17 302);
-  --op-tag: oklch(0.26 0.04 85);
-  --op-tag-foreground: oklch(0.83 0.19 84);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.71 0.17 302);
   /* Date source colors */
   --date-due: oklch(0.31 0.055 55);
   --date-due-foreground: oklch(0.84 0.13 66);
@@ -518,18 +482,9 @@
   --highlight-green: oklch(0.42 0.08 145);
   --highlight-blue: oklch(0.42 0.08 245);
   --highlight-purple: oklch(0.42 0.08 305);
-  --highlight-red-foreground: oklch(0.955 0.004 70);
-  --highlight-orange-foreground: oklch(0.955 0.004 70);
-  --highlight-yellow-foreground: oklch(0.955 0.004 70);
-  --highlight-green-foreground: oklch(0.955 0.004 70);
-  --highlight-blue-foreground: oklch(0.955 0.004 70);
-  --highlight-purple-foreground: oklch(0.955 0.004 70);
   /* Block reference chip */
   --block-ref: oklch(0.32 0.04 215);
   --block-ref-foreground: oklch(0.81 0.085 212);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.22 0.03 279);
-  --indicator-repeat-foreground: oklch(0.67 0.18 274);
   /* Star/favourite */
   --star: oklch(0.85 0.2 86.047);
   /* Sync status */
@@ -572,14 +527,11 @@
   --background: oklch(0.97 0.02 85); /* base3 */
   --foreground: oklch(0.36 0.02 210); /* base01, darkened to lead the muted text */
   --card: oklch(0.97 0.02 85);
-  --card-foreground: oklch(0.36 0.02 210);
   --popover: oklch(0.97 0.02 85);
-  --popover-foreground: oklch(0.36 0.02 210);
   /* Solarized blue, dark enough that its light label and the blue as text on
    * the page clear 4.5:1 (#6528). */
   --primary: oklch(0.53 0.13 235);
   --primary-foreground: oklch(0.97 0.02 85);
-  --secondary: oklch(0.93 0.03 85); /* base2 */
   --secondary-foreground: oklch(0.51 0.02 210); /* base00 */
   --muted: oklch(0.93 0.03 85);
   /* 5.9:1 on --background, 4.8:1 on the active nav row (#744). */
@@ -597,9 +549,7 @@
    * 0.56 clears 3:1 on --background, --accent, --sidebar and --sidebar-accent. */
   --icon: oklch(0.56 0.13 235);
   --sidebar: oklch(0.93 0.03 85);
-  --sidebar-foreground: oklch(0.36 0.02 210);
   --sidebar-accent: oklch(0.9 0.04 235);
-  --sidebar-accent-foreground: oklch(0.45 0.13 235);
   --sidebar-border: oklch(0.88 0.03 85);
   /* Semantic badge colors */
   --status-done: oklch(0.9 0.08 125);
@@ -609,15 +559,8 @@
   --status-pending: oklch(0.92 0.1 85);
   --status-pending-foreground: oklch(0.5 0.14 80);
   --priority-high: oklch(0.87 0.035 85);
-  /* Operation type colors */
-  --op-create: oklch(0.93 0.05 155);
-  --op-create-foreground: oklch(0.45 0.14 135);
-  --op-edit: oklch(0.93 0.05 235);
-  --op-edit-foreground: oklch(0.45 0.13 235);
-  --op-move: oklch(0.92 0.05 295);
-  --op-move-foreground: oklch(0.44 0.14 285);
-  --op-tag: oklch(0.93 0.07 85);
-  --op-tag-foreground: oklch(0.5 0.14 80);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.44 0.14 285);
   /* Date source colors */
   --date-due: oklch(0.93 0.06 80);
   --date-due-foreground: oklch(0.5 0.1 75);
@@ -651,9 +594,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.9 0.06 295);
   --block-ref-foreground: oklch(0.44 0.14 285);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.92 0.06 275);
-  --indicator-repeat-foreground: oklch(0.46 0.15 275);
   /* Star/favourite */
   --star: oklch(0.6 0.14 80);
   /* Sync status */
@@ -670,12 +610,9 @@
   /* #1097: lift card/popover above --background (L 0.22) for elevation;
    * sits below --muted (base02, L 0.3). */
   --card: oklch(0.27 0.04 210);
-  --card-foreground: oklch(0.83 0.01 195);
   --popover: oklch(0.27 0.04 210);
-  --popover-foreground: oklch(0.83 0.01 195);
   --primary: oklch(0.61 0.13 235); /* blue */
   --primary-foreground: oklch(0.22 0.04 210);
-  --secondary: oklch(0.3 0.04 210); /* base02 */
   --secondary-foreground: oklch(0.83 0.01 195);
   --muted: oklch(0.3 0.04 210);
   /* base0 lifted 0.62 → 0.69: on the lifted --popover (L 0.27) base0 was 4.1:1,
@@ -695,9 +632,7 @@
   --graph-journal: oklch(0.56 0.13 279); /* violet */
   --icon: oklch(0.61 0.13 235); /* blue */
   --sidebar: oklch(0.2 0.04 210);
-  --sidebar-foreground: oklch(0.83 0.01 195);
   --sidebar-accent: oklch(0.3 0.04 210);
-  --sidebar-accent-foreground: oklch(0.75 0.12 235);
   --sidebar-border: oklch(0.28 0.04 210);
   /* Semantic badge colors */
   --status-done: oklch(0.28 0.06 135);
@@ -707,15 +642,8 @@
   --status-pending: oklch(0.3 0.06 85);
   --status-pending-foreground: oklch(0.82 0.14 85);
   --priority-high: oklch(0.4 0.04 210);
-  /* Operation type colors */
-  --op-create: oklch(0.28 0.05 135);
-  --op-create-foreground: oklch(0.78 0.14 135);
-  --op-edit: oklch(0.28 0.05 235);
-  --op-edit-foreground: oklch(0.78 0.12 235);
-  --op-move: oklch(0.28 0.05 295);
-  --op-move-foreground: oklch(0.76 0.14 285);
-  --op-tag: oklch(0.3 0.06 85);
-  --op-tag-foreground: oklch(0.82 0.14 85);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.76 0.14 285);
   /* Date source colors */
   --date-due: oklch(0.32 0.06 72);
   --date-due-foreground: oklch(0.78 0.13 72);
@@ -747,9 +675,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.06 295);
   --block-ref-foreground: oklch(0.76 0.14 285);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.28 0.06 275);
-  --indicator-repeat-foreground: oklch(0.7 0.15 275);
   /* Star/favourite */
   --star: oklch(0.7 0.15 80);
   /* Sync status */
@@ -780,12 +705,9 @@
   /* #1097: lift card/popover above --background (L 0.28) for elevation;
    * sits below --muted (current-line, L 0.37). */
   --card: oklch(0.32 0.03 275);
-  --card-foreground: oklch(0.96 0.01 90);
   --popover: oklch(0.32 0.03 275);
-  --popover-foreground: oklch(0.96 0.01 90);
   --primary: oklch(0.72 0.18 295); /* purple */
   --primary-foreground: oklch(0.28 0.03 275);
-  --secondary: oklch(0.37 0.03 275); /* current-line */
   --secondary-foreground: oklch(0.96 0.01 90);
   --muted: oklch(0.37 0.03 275);
   /* 4.5:1 on --muted and --accent, which 0.70 missed at 3.9:1 and 4.0:1 (#6160). */
@@ -801,9 +723,7 @@
   --graph-journal: oklch(0.88 0.09 205); /* cyan: purple is the ring */
   --icon: oklch(0.72 0.18 295); /* purple */
   --sidebar: oklch(0.25 0.03 275);
-  --sidebar-foreground: oklch(0.96 0.01 90);
   --sidebar-accent: oklch(0.37 0.03 275);
-  --sidebar-accent-foreground: oklch(0.85 0.18 335);
   --sidebar-border: oklch(0.33 0.03 275);
   /* Semantic badge colors */
   --status-done: oklch(0.35 0.08 145);
@@ -813,15 +733,8 @@
   --status-pending: oklch(0.35 0.08 110);
   --status-pending-foreground: oklch(0.94 0.16 110);
   --priority-high: oklch(0.46 0.03 275);
-  /* Operation type colors */
-  --op-create: oklch(0.32 0.08 145);
-  --op-create-foreground: oklch(0.87 0.23 145);
-  --op-edit: oklch(0.32 0.08 275);
-  --op-edit-foreground: oklch(0.85 0.13 275);
-  --op-move: oklch(0.32 0.08 335);
-  --op-move-foreground: oklch(0.82 0.18 335);
-  --op-tag: oklch(0.32 0.08 110);
-  --op-tag-foreground: oklch(0.94 0.16 110);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.82 0.18 335);
   /* Date source colors */
   --date-due: oklch(0.38 0.08 70);
   --date-due-foreground: oklch(0.86 0.13 70);
@@ -853,9 +766,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.37 0.08 335);
   --block-ref-foreground: oklch(0.82 0.18 335);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.35 0.08 295);
-  --indicator-repeat-foreground: oklch(0.78 0.18 295);
   /* Star/favourite */
   --star: oklch(0.94 0.16 110);
   /* Sync status */
@@ -872,12 +782,9 @@
   /* #1097: lift card/popover above --background (L 0.29) for elevation;
    * sits below --muted (selection, L 0.35). */
   --card: oklch(0.33 0.02 260);
-  --card-foreground: oklch(0.86 0.02 255);
   --popover: oklch(0.33 0.02 260);
-  --popover-foreground: oklch(0.86 0.02 255);
   --primary: oklch(0.73 0.13 235); /* blue */
   --primary-foreground: oklch(0.29 0.02 260);
-  --secondary: oklch(0.35 0.02 260); /* selection */
   --secondary-foreground: oklch(0.86 0.02 255);
   --muted: oklch(0.35 0.02 260);
   /* 0.65 → 0.73: on the lifted --popover (L 0.33) 0.65 was 3.8:1, and 0.70
@@ -895,9 +802,7 @@
   --graph-journal: oklch(0.71 0.15 318); /* purple */
   --icon: oklch(0.73 0.13 235); /* blue */
   --sidebar: oklch(0.25 0.02 260);
-  --sidebar-foreground: oklch(0.86 0.02 255);
   --sidebar-accent: oklch(0.35 0.02 260);
-  --sidebar-accent-foreground: oklch(0.78 0.12 235);
   --sidebar-border: oklch(0.32 0.02 260);
   /* Semantic badge colors */
   --status-done: oklch(0.33 0.06 135);
@@ -907,15 +812,8 @@
   --status-pending: oklch(0.33 0.06 80);
   --status-pending-foreground: oklch(0.81 0.12 80);
   --priority-high: oklch(0.45 0.02 260);
-  /* Operation type colors */
-  --op-create: oklch(0.32 0.05 135);
-  --op-create-foreground: oklch(0.77 0.13 135);
-  --op-edit: oklch(0.32 0.05 235);
-  --op-edit-foreground: oklch(0.78 0.12 235);
-  --op-move: oklch(0.32 0.07 300);
-  --op-move-foreground: oklch(0.7 0.17 300);
-  --op-tag: oklch(0.32 0.06 80);
-  --op-tag-foreground: oklch(0.81 0.12 80);
+  /* History's Moved label, its text */
+  --op-move: oklch(0.76 0.14 300);
   /* Date source colors */
   --date-due: oklch(0.36 0.06 60);
   --date-due-foreground: oklch(0.74 0.11 60);
@@ -947,9 +845,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
   --block-ref-foreground: oklch(0.73 0.17 300);
-  /* Repeat indicator */
-  --indicator-repeat: oklch(0.33 0.06 260);
-  --indicator-repeat-foreground: oklch(0.72 0.12 265);
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */
@@ -983,12 +878,9 @@
   --background: oklch(0.972 0.014 88);
   --foreground: oklch(0.25 0.024 50);
   --card: oklch(0.985 0.01 88);
-  --card-foreground: var(--foreground);
   --popover: oklch(0.99 0.008 88);
-  --popover-foreground: var(--foreground);
   --primary: oklch(0.29 0.034 45);
   --primary-foreground: oklch(0.975 0.014 88);
-  --secondary: oklch(0.942 0.019 86);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.942 0.019 86);
   --muted-foreground: oklch(0.475 0.032 62);
@@ -1000,18 +892,10 @@
   --input: oklch(0.875 0.026 84);
   --icon: oklch(0.42 0.035 55);
   --sidebar: oklch(0.945 0.021 86);
-  --sidebar-foreground: var(--foreground);
   --sidebar-accent: oklch(0.9 0.03 83);
-  --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: oklch(0.875 0.026 84);
   --priority-high: oklch(0.855 0.036 80);
   /* Light's own pale fills are as light as the cream page, so they vanish on it. */
-  --op-create: var(--muted);
-  --op-create-foreground: oklch(0.49 0.13 163);
-  --op-edit: var(--muted);
-  --op-move: var(--muted);
-  --op-tag: var(--muted);
-  --op-tag-foreground: oklch(0.52 0.16 55);
   --date-scheduled: var(--muted);
   --date-property: var(--muted);
   --date-due: oklch(0.925 0.05 78);
@@ -1036,12 +920,9 @@
   --background: oklch(0.205 0.012 60);
   --foreground: oklch(0.915 0.022 85);
   --card: oklch(0.245 0.014 60);
-  --card-foreground: var(--foreground);
   --popover: oklch(0.28 0.016 60);
-  --popover-foreground: var(--foreground);
   --primary: oklch(0.87 0.032 84);
   --primary-foreground: oklch(0.21 0.02 50);
-  --secondary: oklch(0.305 0.018 60);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.305 0.018 60);
   --muted-foreground: oklch(0.735 0.03 78);
@@ -1053,9 +934,7 @@
   --input: oklch(0.3 0.018 60);
   --icon: oklch(0.8 0.035 75);
   --sidebar: oklch(0.175 0.012 58);
-  --sidebar-foreground: var(--foreground);
   --sidebar-accent: oklch(0.29 0.02 60);
-  --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: oklch(0.3 0.018 60);
   --priority-high: oklch(0.42 0.026 65);
   --date-due: oklch(0.33 0.045 70);
@@ -1102,7 +981,6 @@
     --accent: color-mix(in oklab, var(--accent-seed) 12%, var(--background));
     --accent-foreground: var(--foreground);
     --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
-    --sidebar-accent-foreground: var(--foreground);
     --block-ref: color-mix(in oklab, var(--accent-seed) 16%, var(--background));
     --block-ref-foreground: var(--accent-ink);
   }
@@ -1206,6 +1084,7 @@
 :root {
   --block-lane: calc(var(--agaric-font-size, 1rem) + 0.5rem);
   --block-checkbox: calc(var(--agaric-font-size, 1rem) + 0.25rem);
+  --block-chip-height: calc(var(--agaric-font-size, 1rem) * 1.25);
   --block-gap: 0.25rem;
   --block-inset: 0.75rem;
   --block-hang: calc(var(--block-lane) + var(--block-gap) + var(--block-inset));
@@ -1385,6 +1264,11 @@
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* The theme's ink, or its accent, washed so the text under it stays readable. */
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 25%, transparent);
   }
 
   /* Safe-area insets, indirected through variables rather than read as
@@ -1842,9 +1726,8 @@
 /* The priority badge and date chips sit under the text, lined up with it,
    muted and smaller than block mode's: text, not pills. Muted by the token, as
    a closed task is; the priority and an overdue or today date keep their colour
-   (`dueDateColor` gives a later date `bg-secondary`). The badge keeps its line
-   box, which the empty row's height below counts on. A solid P1 keeps its fill:
-   its label is the page colour. */
+   (`dueDateColor` gives a later date `bg-chip`). A solid P1 keeps its fill: its
+   label is the page colour. */
 .page-mode-editor .page-block-metadata {
   @apply select-none;
 }
@@ -1853,14 +1736,19 @@
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip, .scheduled-chip, .repeat-indicator, .priority-badge > span) {
+  :is(
+    .due-date-chip,
+    .scheduled-chip,
+    .repeat-indicator,
+    .pdf-source-chip,
+    .priority-badge > span
+  ) {
   @apply bg-transparent px-0 font-normal;
   font-size: calc(var(--agaric-font-size, 1rem) * 0.6875);
-  line-height: calc(var(--agaric-font-size, 1rem) * 0.75);
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip.bg-secondary, .scheduled-chip, .repeat-indicator) {
+  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator, .pdf-source-chip) {
   @apply text-muted-foreground;
 }
 .page-mode-editor .page-block-metadata .priority-badge > .bg-priority-urgent {
@@ -1882,20 +1770,10 @@
   @apply opacity-100;
 }
 /* Until the row mounts (`page-tasks.ts`), its empty box keeps its height, so
-   nothing moves as it mounts: the row's top margin, and a date chip's height
-   (its icon and padding), or the badge's (its text and two paddings), whichever
-   is taller. */
+   nothing moves as it mounts: the row's top margin, and a chip's height. */
 .page-mode-editor .page-block-metadata:empty {
   margin-top: 0.125rem;
-  min-height: calc(var(--agaric-font-size, 1rem) * 0.875 + 0.25rem);
-}
-/* A property chip's and the priority badge's text scales with the font, its
-   padding and border do not. */
-.page-mode-editor .page-block-metadata:empty:is([data-properties], [data-priority]) {
-  min-height: max(
-    calc(var(--agaric-font-size, 1rem) * 0.75 + 0.375rem),
-    calc(var(--agaric-font-size, 1rem) * 0.875 + 0.25rem)
-  );
+  min-height: var(--block-chip-height);
 }
 /* A closed task reads as block mode's, struck and muted, but not while edited;
    muted by the token rather than by opacity, which leaves it 3.4:1. */
@@ -2326,29 +2204,26 @@
 
 /* A coloured highlight (#6759), editing and reading alike: the editor's and
    the renderer's `<mark>` carry `data-highlight-color`. */
+mark[data-highlight-color] {
+  color: var(--highlight-foreground);
+}
 mark[data-highlight-color='red'] {
   background-color: var(--highlight-red);
-  color: var(--highlight-red-foreground);
 }
 mark[data-highlight-color='orange'] {
   background-color: var(--highlight-orange);
-  color: var(--highlight-orange-foreground);
 }
 mark[data-highlight-color='yellow'] {
   background-color: var(--highlight-yellow);
-  color: var(--highlight-yellow-foreground);
 }
 mark[data-highlight-color='green'] {
   background-color: var(--highlight-green);
-  color: var(--highlight-green-foreground);
 }
 mark[data-highlight-color='blue'] {
   background-color: var(--highlight-blue);
-  color: var(--highlight-blue-foreground);
 }
 mark[data-highlight-color='purple'] {
   background-color: var(--highlight-purple);
-  color: var(--highlight-purple-foreground);
 }
 
 /* #5745 — the block *Read aloud* is speaking: the highlight token, tinted under the text.
@@ -2948,10 +2823,7 @@ pre code.hljs {
   /* Text goes to the default theme's ink, or its near-white, in every theme. */
   :root {
     --foreground: oklch(0.2 0.008 70);
-    --card-foreground: var(--foreground);
-    --popover-foreground: var(--foreground);
     --secondary-foreground: oklch(0.3 0.01 70);
-    --sidebar-foreground: var(--foreground);
     --muted-foreground: oklch(0.38 0.012 70);
   }
   .dark {
@@ -2978,10 +2850,10 @@ pre code.hljs {
 
   /* Token-coverage gap. Until this block landed, the
    * `prefers-contrast: more` query only re-keyed the per-space accent
-   * palette; the StatusBadge / repeat indicator chips kept
+   * palette; the StatusBadge chips kept
    * their normal-contrast values. The result was that users in
    * high-contrast mode saw boosted accents but the same washed-out
-   * status / indicator surfaces as everyone else. Boost chroma and
+   * status surfaces as everyone else. Boost chroma and
    * push lightness toward the extremes (darker fg / lighter bg in light
    * mode, lighter fg / brighter bg in dark mode) — same `oklch()`
    * recipe as the accent block above, hue preserved so the semantic
@@ -2996,9 +2868,6 @@ pre code.hljs {
     --status-active-foreground: oklch(0.22 0.16 250);
     --status-pending: oklch(0.9 0.12 90);
     --status-pending-foreground: oklch(0.35 0.18 88);
-
-    --indicator-repeat: oklch(0.88 0.08 272);
-    --indicator-repeat-foreground: oklch(0.34 0.3 277);
   }
 
   /* Dark theme — push backgrounds slightly brighter (away from the
@@ -3010,13 +2879,10 @@ pre code.hljs {
     --status-active-foreground: oklch(0.9 0.14 250);
     --status-pending: oklch(0.34 0.1 90);
     --status-pending-foreground: oklch(0.94 0.16 95);
-
-    --indicator-repeat: oklch(0.3 0.08 279);
-    --indicator-repeat-foreground: oklch(0.82 0.26 274);
   }
 
   /* A11Y-HC1 — second-pass token-coverage gap. The audit flagged that
-   * `--alert-*`, `--op-*`, `--date-*`,
+   * `--alert-*`, `--op-move`, `--date-*`,
    * `--task-*`, `--block-ref(-foreground)`, `--highlight`, and
    * `--sync-*` were still on their default values inside
    * `prefers-contrast: more`, so a11y users saw the same washed-out
@@ -3049,15 +2915,8 @@ pre code.hljs {
     --alert-note-foreground: oklch(0.3 0.18 305);
     --alert-note-border: oklch(0.5 0.16 305);
 
-    /* Diff operation chips. */
-    --op-create: oklch(0.93 0.13 163);
-    --op-create-foreground: oklch(0.35 0.2 163);
-    --op-edit: oklch(0.92 0.1 260);
-    --op-edit-foreground: oklch(0.3 0.25 264);
-    --op-move: oklch(0.92 0.12 304);
-    --op-move-foreground: oklch(0.32 0.25 303);
-    --op-tag: oklch(0.94 0.12 85);
-    --op-tag-foreground: oklch(0.45 0.2 55);
+    /* *Moved* in History. */
+    --op-move: oklch(0.32 0.25 303);
 
     /* Date source chips. */
     --date-due: oklch(0.92 0.1 75);
@@ -3111,15 +2970,8 @@ pre code.hljs {
     --alert-note-foreground: oklch(0.96 0.06 305);
     --alert-note-border: oklch(0.65 0.2 305);
 
-    /* Diff operation chips. */
-    --op-create: oklch(0.26 0.08 163);
-    --op-create-foreground: oklch(0.9 0.25 163);
-    --op-edit: oklch(0.26 0.07 260);
-    --op-edit-foreground: oklch(0.85 0.22 255);
-    --op-move: oklch(0.26 0.08 304);
-    --op-move-foreground: oklch(0.85 0.22 302);
-    --op-tag: oklch(0.26 0.08 85);
-    --op-tag-foreground: oklch(0.95 0.22 84);
+    /* *Moved* in History. */
+    --op-move: oklch(0.85 0.22 302);
 
     /* Date source chips. */
     --date-due: oklch(0.38 0.1 55);
@@ -3146,16 +2998,6 @@ pre code.hljs {
     /* Sync status pips. */
     --sync-idle: oklch(0.82 0.22 162);
     --sync-active: oklch(0.88 0.24 70);
-  }
-}
-
-/* ── Fallback: browsers without container query support ────────────── */
-@supports not (container-type: inline-size) {
-  [data-slot='card-header']:has([data-slot='card-action']) {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: start;
   }
 }
 

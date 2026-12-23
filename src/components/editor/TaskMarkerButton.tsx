@@ -88,7 +88,7 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
   return (
     <div
       className={cn(
-        'task-checkbox size-[1em] rounded-[4px] border-2 coarse:size-[1.125em]',
+        'task-checkbox size-[1em] shrink-0 rounded-[4px] border-2 coarse:size-[1.125em]',
         style.className,
       )}
       data-testid={style.testId}

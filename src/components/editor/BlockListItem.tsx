@@ -38,11 +38,12 @@ import {
 } from '@/hooks/block-value-write'
 import {
   movedDates,
+  type PlacedTask,
   RESCHEDULE_FIELDS,
-  RESCHEDULE_FIELDS_DRAG_TYPE,
   type RescheduleField,
 } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
+import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { dayFromToday, displayPageTitle, formatDate } from '@/lib/date-utils'
@@ -56,6 +57,11 @@ import { useResolveStore } from '@/stores/resolve'
 const Calendar = lazy(() =>
   import('@/components/ui/calendar').then((m) => ({ default: m.Calendar })),
 )
+
+/** A key on a control in the row is not the row's, but Escape still ends a drag. */
+function keepFromRow(e: React.KeyboardEvent): void {
+  if (e.key !== 'Escape') e.stopPropagation()
+}
 
 // ── Inline editable date chip ─────────────────────────────────────────
 // A row's `DateChip` as the trigger of a Popover + DateChipEditor, so a due
@@ -87,7 +93,7 @@ function RowDateChipInner({
       closed={closed}
       className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
       onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={keepFromRow}
       // The focus its editor hands back would open the chip's tooltip, over the title.
       onFocus={(e) => {
         if (focusReturning.current) e.preventDefault()
@@ -102,7 +108,7 @@ function RowDateChipInner({
       {task && (
         <PopoverContent
           align="start"
-          className="w-64 max-w-[calc(100vw-2rem)]"
+          className="w-64"
           data-testid={`${kind}-date-popover`}
           onCloseAutoFocus={() => {
             focusReturning.current = true
@@ -264,7 +270,7 @@ export interface BlockListItemProps {
   /**
    * Block ID for the checkbox, the priority badge, the inline date editors, the
    * menu's changes and an open undated task's calendar button. Separate from the outer `blockId` prop so callers can
-   * render them without opting into HTML5 drag and the calendar button a
+   * render them without opting into dragging and the calendar button a
    * dated row gets on touch (e.g. `AgendaResults`).
    */
   dueDateBlockId?: string | null
@@ -275,8 +281,11 @@ export interface BlockListItemProps {
    * calendar button stands in for it.
    */
   headingDate?: string
-  /** The dates that put the row where it is: a drag or the row's calendar moves these. */
-  placedBy?: readonly RescheduleField[]
+  /**
+   * The task and the dates that put the row where it is: a drag, where a day
+   * takes it (`useRescheduleDragSource`), or the row's calendar moves these.
+   */
+  placed?: PlacedTask
   /** When set, mounts a `DependencyIndicator` for this block id. */
   dependencyBlockId?: string
 
@@ -300,7 +309,7 @@ export interface BlockListItemProps {
   breadcrumbClassName?: string
   /** data-testid for the `<li>`. */
   testId?: string
-  /** Block ID — when provided, enables native HTML5 drag for rescheduling. */
+  /** Block ID — when provided, the row has a calendar button on touch. */
   blockId?: string
   /** Whether this item is focused via keyboard navigation. */
   isFocused?: boolean
@@ -331,14 +340,14 @@ function calendarOf(
   taskState: string | null | undefined,
   dates: Record<RescheduleField, string | null | undefined>,
   headingDate: string | undefined,
-  placedBy: readonly RescheduleField[] | undefined,
+  placed: PlacedTask | undefined,
 ): {
   calendarDate: string | null | undefined
   fields?: readonly RescheduleField[]
   calendarOnly: boolean
 } {
-  const fields = placedBy?.length
-    ? placedBy
+  const fields = placed?.fields.length
+    ? placed.fields
     : RESCHEDULE_FIELDS.filter((field) => headingDate && dates[field] === headingDate)
   const [first] = fields
   const calendarDate = first ? dates[first] : dates.due_date || dates.scheduled_date
@@ -409,7 +418,7 @@ function BlockListItemInner({
   dueDateBlockId,
   onDateChanged,
   headingDate,
-  placedBy,
+  placed,
   dependencyBlockId,
   pageId,
   pageTitle = '',
@@ -479,7 +488,7 @@ function BlockListItemInner({
     [rowBlockId, pageId, content, taskState],
   )
   const dates = { due_date: dueDate, scheduled_date: scheduledDate }
-  const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placedBy)
+  const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placed)
 
   const moveTo = async (date: string): Promise<void> => {
     if (task && (await setRowTaskDates(task, movedDates(dates, date, fields)))) onDateChanged?.()
@@ -495,12 +504,14 @@ function BlockListItemInner({
   // Tab order.
   const rovingTabIndex = isFocused === false ? -1 : 0
   const rowRef = useRovingRowFocus<HTMLLIElement>(isFocused)
+  const { setNodeRef, onPointerDown, isLifted } = useTaskDragSource(placed)
   const setRowRef = useCallback(
     (node: HTMLLIElement | null) => {
       rowRef.current = node
+      setNodeRef(node)
       liRef?.(node)
     },
-    [rowRef, liRef],
+    [rowRef, setNodeRef, liRef],
   )
 
   const textId = useId()
@@ -518,7 +529,7 @@ function BlockListItemInner({
           className: 'gap-2 cursor-pointer two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
         }),
         taskState && CHECKBOX_HANG_CLASS,
-        blockId && 'cursor-grab',
+        isLifted && 'opacity-50',
         isFocused && 'list-cursor',
         className,
       )}
@@ -531,16 +542,7 @@ function BlockListItemInner({
         if (e.currentTarget.contains(e.target as Node)) onClick?.()
       }}
       onKeyDown={onKeyDown}
-      draggable={!!blockId}
-      onDragStart={(e) => {
-        if (blockId) {
-          e.dataTransfer.setData('application/x-block-reschedule', blockId)
-          if (placedBy?.length) {
-            e.dataTransfer.setData(RESCHEDULE_FIELDS_DRAG_TYPE, placedBy.join(','))
-          }
-          e.dataTransfer.effectAllowed = 'move'
-        }
-      }}
+      onPointerDown={onPointerDown}
     >
       <RowCheckbox task={task} textId={textId} />
 
@@ -590,7 +592,7 @@ function BlockListItemInner({
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={keepFromRow}
               data-testid="reschedule-btn"
             >
               <CalendarDays className="h-4 w-4" />

@@ -113,6 +113,8 @@ Composed from category sub-hooks under `src/components/block-tree/use-block-slas
 
 `useBlockDnD` owns sensors + state. Depth projection on every drag move (horizontal offset ÷ indent-width, clamped to sibling bounds). Offscreen blocks become zero-height placeholders to preserve scroll position. The focused block never virtualises during a drag.
 
+In a view that shows days, `RescheduleDragSourceProvider` lifts the tasks of its lists and `useBlockDnD` the tasks of its notes, off their own day; both show `TaskDragCard` at the pointer, find the day with `useDropDay`, and date the tasks with `moveTasks`.
+
 ## Navigation chrome
 
 - **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; Templates opens from the Pages header and the template picker), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.

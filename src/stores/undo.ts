@@ -117,13 +117,16 @@ interface PageUndoState {
 export interface HistoryStep extends UndoResult {
   /** The op type of the change made by hand: a redo's result names the undo's instead. */
   changeType: string
+  /** The blocks the step changed, which can be on, or be, other pages. */
+  blockIds: string[]
   /** Changes in the step. Several of one kind on one block, as typing saves them, are one. */
   changeCount: number
 }
 
 function historyStep(results: UndoResult[], changeType: string): HistoryStep {
   const changes = new Set(results.map((r) => `${r.reversed_op_type}:${r.block_id}`))
-  return { ...(results[0] as UndoResult), changeType, changeCount: changes.size }
+  const blockIds = [...new Set(results.flatMap((r) => r.block_id ?? []))]
+  return { ...(results[0] as UndoResult), changeType, blockIds, changeCount: changes.size }
 }
 
 /** The change behind a redone op: a redo brings a created block back with a `restore_block`. */

@@ -259,7 +259,7 @@ describe('HistoryItemCore', () => {
       />,
     )
     expect(screen.getByText('_draft_')).toBeInTheDocument()
-    expect(screen.getByTestId('history-type-badge')).toHaveClass('bg-op-tag')
+    expect(screen.getByTestId('history-type-badge')).toHaveClass('text-alert-warning-foreground')
   })
 
   it('renders a rename_property_key row as old → new, in plain text and the property tone', () => {
@@ -273,7 +273,7 @@ describe('HistoryItemCore', () => {
       />,
     )
     expect(screen.getByText('_draft_ → final')).toBeInTheDocument()
-    expect(screen.getByTestId('history-type-badge')).toHaveClass('bg-op-tag')
+    expect(screen.getByTestId('history-type-badge')).toHaveClass('text-alert-warning-foreground')
   })
 
   it('renders a rename_property_option row as key: old → new, in plain text and the property tone', () => {
@@ -288,7 +288,7 @@ describe('HistoryItemCore', () => {
       />,
     )
     expect(screen.getByText('_stage_: review → in_review')).toBeInTheDocument()
-    expect(screen.getByTestId('history-type-badge')).toHaveClass('bg-op-tag')
+    expect(screen.getByTestId('history-type-badge')).toHaveClass('text-alert-warning-foreground')
   })
 
   it('renders a rewrite_properties row as from → into, in plain text and the property tone', () => {
@@ -307,7 +307,7 @@ describe('HistoryItemCore', () => {
       />,
     )
     expect(screen.getByText('_stage_ → phase')).toBeInTheDocument()
-    expect(screen.getByTestId('history-type-badge')).toHaveClass('bg-op-tag')
+    expect(screen.getByTestId('history-type-badge')).toHaveClass('text-alert-warning-foreground')
   })
 
   it('hides the diff-toggle button when onToggleDiff is not supplied', () => {

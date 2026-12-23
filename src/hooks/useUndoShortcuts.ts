@@ -33,7 +33,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { forEachLivePageStoreGroup, getPageStore } from '@/stores/page-blocks'
-import { renamePage } from '@/stores/page-rename'
+import { refreshTitles, renamePage } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -147,6 +147,10 @@ function notifyNothingLeft(pageId: string): void {
 
 type Direction = 'undo' | 'redo'
 
+let presses = 0
+/** The newest press that found nothing left and said so; one before it that finishes later says nothing. */
+let nothingLeftPress = 0
+
 /** What the message's button would take: the newest step to redo after an undo, and the reverse. */
 function buttonTarget(pageId: string, direction: Direction): unknown {
   if (direction === 'redo') return latestUndoEntry(pageId)
@@ -184,14 +188,23 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   // point before the first `await` and the space the user decided to undo IN.
   // See `@/stores/page-rename`.
   const spaceId = useSpaceStore.getState().currentSpaceId
+  const press = ++presses
   const before = blocksOf(pageId)
   const step = await useUndoStore.getState()[direction](pageId)
-  if (step === NOTHING_LEFT) notifyNothingLeft(pageId)
+  if (step === NOTHING_LEFT) {
+    nothingLeftPress = press
+    notifyNothingLeft(pageId)
+  }
   if (step === NOTHING_LEFT || !step) return false
   const target = buttonTarget(pageId, direction)
   await refreshAfterUndoRedo(pageId, spaceId)
+  // What is no block of this page can be a page or tag renamed with it.
+  const elsewhere = step.blockIds.filter(
+    (id) => id !== pageId && !before?.has(id) && !blocksOf(pageId)?.has(id),
+  )
+  if (elsewhere.length > 0) await refreshTitles(elsewhere, spaceId)
   const stands = () => buttonTarget(pageId, direction) === target
-  if (target === undefined || !stands()) return true
+  if (target === undefined || press < nothingLeftPress || !stands()) return true
 
   // The step may have taken the block off the page, or emptied it.
   const textIn = (blocks: typeof before) =>

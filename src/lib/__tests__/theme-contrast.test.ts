@@ -275,6 +275,9 @@ const HIGH_CONTRAST_LIGHT = highContrastBody(':root:not(.dark)')
 const HIGH_CONTRAST_DARK = highContrastBody('.dark')
 const HIGH_CONTRAST_EVERY_ELEMENT = highContrastBody('*')
 
+/** The tokens that follow another one in every theme; no theme sets them itself. */
+const FOLLOWERS = '.theme-light'
+
 function cascade(theme: Theme, highContrast: boolean): string[] {
   const highContrastLayers = theme.dark
     ? [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_DARK, HIGH_CONTRAST_ROOT]
@@ -284,13 +287,17 @@ function cascade(theme: Theme, highContrast: boolean): string[] {
     themeBlock(theme.selector),
     ...(theme.dark ? [themeBlock('.dark')] : []),
     themeBlock(':root'),
+    themeBlock(FOLLOWERS),
   ]
 }
 
-function resolveToken(theme: Theme, highContrast: boolean, token: string): Oklch {
-  return evaluate(resolveDeclaration(theme, highContrast, token), (name) =>
-    resolveToken(theme, highContrast, name),
-  )
+/** A wash (`--chip`) is taken over `ground`, the page unless the caller says. */
+function resolveToken(theme: Theme, highContrast: boolean, token: string, ground?: Oklch): Oklch {
+  const css = resolveDeclaration(theme, highContrast, token)
+  const under = css.includes('transparent')
+    ? (ground ?? resolveToken(theme, highContrast, 'background'))
+    : ground
+  return evaluate(css, (name) => resolveToken(theme, highContrast, name, ground), under)
 }
 
 /**
@@ -360,7 +367,7 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
   { pair: 'P2 chip', fg: 'priority-high-foreground', bg: 'priority-high', min: AA_NORMAL },
   { pair: 'P3 chip', fg: 'priority-normal-foreground', bg: 'priority-normal', min: AA_NORMAL },
   // Also every scheduled date: colour is for urgency.
-  { pair: 'future due chip', fg: 'secondary-foreground', bg: 'secondary', min: AA_NORMAL },
+  { pair: 'future due chip', fg: 'chip-foreground', bg: 'chip', min: AA_NORMAL },
   { pair: 'today due chip', fg: 'date-due-foreground', bg: 'date-due', min: AA_NORMAL },
   {
     pair: 'search match',
@@ -767,6 +774,42 @@ describe('a diagram’s slices, sections and branches read in every theme', () =
   })
 })
 
+describe('a neutral chip shows on a hovered row (#7602)', () => {
+  const CHIP_EDGE = 1.12
+  const ROWS = [
+    ['accent', 0.5],
+    ['muted', 0.5],
+    ['accent', 1],
+  ] as const
+  it.each(
+    THEME_CASES.flatMap(({ label, theme, highContrast }) =>
+      ROWS.map(([hover, share]) => ({ label, theme, highContrast, hover, share })),
+    ),
+  )('$label — on $hover at $share', ({ theme, highContrast, hover, share }) => {
+    const page = resolveToken(theme, highContrast, 'background')
+    const row = mixOklab(resolveToken(theme, highContrast, hover), share, page)
+    const chip = resolveToken(theme, highContrast, 'chip', row)
+    expect(contrastRatio(chip, row)).toBeGreaterThanOrEqual(CHIP_EDGE)
+    const text = resolveToken(theme, highContrast, 'chip-foreground')
+    expect(contrastRatio(text, chip)).toBeGreaterThanOrEqual(AA_NORMAL)
+  })
+})
+
+describe('selected body text shows and stays readable (#7602)', () => {
+  const share = Number(
+    /::selection \{\s*background-color: color-mix\(in oklab, var\(--primary\) (\d+)%/.exec(
+      CSS_SOURCE,
+    )?.[1],
+  )
+  it.each(THEME_CASES)('$label', ({ theme, highContrast }) => {
+    const page = resolveToken(theme, highContrast, 'background')
+    const selected = mixOklab(resolveToken(theme, highContrast, 'primary'), share / 100, page)
+    expect(contrastRatio(selected, page)).toBeGreaterThanOrEqual(1.3)
+    const text = resolveToken(theme, highContrast, 'foreground')
+    expect(contrastRatio(text, selected)).toBeGreaterThanOrEqual(AA_NORMAL)
+  })
+})
+
 describe('priority is an ink scale apart from every status hue (#7040)', () => {
   it.each(THEME_CASES)(
     '$label — P1, P2 and P3 carry no hue and step down from solid',
@@ -1058,7 +1101,11 @@ function accentToken(theme: Theme, seed: string, token: string): Oklch {
     const value = new RegExp(`--${token}:\\s*([^;]+);`).exec(css)?.[1]
     if (value !== undefined) return evaluate(value, (name) => accentToken(theme, seed, name))
   }
-  return evaluate(resolveDeclaration(theme, false, token), (name) => accentToken(theme, seed, name))
+  return evaluate(
+    resolveDeclaration(theme, false, token),
+    (name) => accentToken(theme, seed, name),
+    resolveToken(theme, false, 'background'),
+  )
 }
 
 const ACCENT_PAIRS = [
@@ -1150,13 +1197,23 @@ const CROSS_PAIRS = [
   { pair: 'star on the page', fg: 'star', bg: 'background', min: NON_TEXT },
   { pair: 'custom task state dot', fg: 'task-custom', bg: 'background', min: NON_TEXT },
   { pair: '==highlight== text', fg: 'highlight-foreground', bg: 'highlight', min: AA_NORMAL },
-] as const
+  ...HIGHLIGHT_COLORS.map(({ id }) => ({
+    pair: `${id} highlight text`,
+    fg: 'highlight-foreground',
+    bg: `highlight-${id}`,
+    min: AA_NORMAL,
+  })),
+  // History's labels: the neutral chip, its word in the colour of what was done.
+  ...['alert-tip-foreground', 'alert-info-foreground', 'op-move', 'alert-warning-foreground'].map(
+    (fg) => ({ pair: `History label in --${fg}`, fg, bg: 'muted', min: AA_NORMAL }),
+  ),
+]
 
 const PINNED = new Set([...THEME_PAIRS, ...CROSS_PAIRS].map(({ fg, bg }) => `${fg} on ${bg}`))
 
 const FOREGROUND_BASES = [
   ...new Set(
-    THEMES.flatMap(({ selector }) =>
+    [...THEMES.map(({ selector }) => selector), FOLLOWERS].flatMap((selector) =>
       [...themeBlock(selector).matchAll(/--([\w-]+)-foreground\s*:/g)].map((m) => m[1] ?? ''),
     ),
   ),
@@ -1183,12 +1240,8 @@ const ALL_PAIR_CASES = [false, true].flatMap((highContrast) =>
 describe('every foreground token clears WCAG on its background in every theme (#6528)', () => {
   it('the generator finds the chip tokens the hand-picked list missed', () => {
     const generated = GENERATED_PAIRS.map(({ fg }) => fg)
-    expect(generated).toContain('op-tag-foreground')
+    expect(generated).toContain('status-done-foreground')
     expect(generated).toContain('primary-foreground')
-    // Each highlight colour is measured in every theme.
-    for (const color of HIGHLIGHT_COLORS) {
-      expect(generated).toContain(`highlight-${color.id}-foreground`)
-    }
     // Pinned above with the 3:1 glyph threshold, so not re-measured at 4.5.
     expect(generated).not.toContain('task-done-foreground')
   })
@@ -1284,7 +1337,7 @@ describe('Spore print keeps its links and its pale fills apart from the page (#7
     expect(unreadable).toEqual([])
   })
 
-  it.each(['op-create', 'op-edit', 'op-move', 'op-tag', 'date-scheduled', 'date-property'])(
+  it.each(['date-scheduled', 'date-property'])(
     'Light — --%s stands off the page as far as a plain chip',
     (fill) => {
       const { theme } = SPORE_CASES[0] ?? {}

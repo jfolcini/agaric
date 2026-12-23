@@ -1390,4 +1390,10 @@ export const common: Record<string, string> = {
   // and the arrow keys are keyboard keys.
   'dnd.screenReaderInstructions':
     'To pick up a block, press space or enter. While dragging, use the arrow keys to move the block up, down, or change its indent level. Press space or enter again to drop the block in its new position, or press escape to cancel.',
+
+  // Translators: phone, on Pages, Search and Graph: the button that opens the sheet with the
+  // view's filters, and the sheet's title. {{count}} = how many filters are switched on.
+  'filters.title': 'Filters',
+  'filters.titleWithCount_one': 'Filters, {{count}} active',
+  'filters.titleWithCount_other': 'Filters, {{count}} active',
 }

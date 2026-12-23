@@ -295,7 +295,7 @@ export function dueDateColor(dateStr: string): string {
   const todayStr = getTodayString()
   if (dateStr < todayStr) return 'bg-alert-error text-alert-error-foreground'
   if (dateStr === todayStr) return 'bg-date-due text-date-due-foreground'
-  return 'bg-secondary text-secondary-foreground'
+  return 'bg-chip text-chip-foreground'
 }
 
 /** Check if a string is a YYYY-MM-DD date page title. */

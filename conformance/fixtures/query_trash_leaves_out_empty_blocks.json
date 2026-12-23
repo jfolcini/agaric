@@ -1,5 +1,5 @@
 {
-  "description": "The Trash and its count leave out a deleted block with no text, children, files, properties or tags (#7604): S2 is empty and gone from both, S3 is empty but holds a property, S4 is empty but holds the child S5, S6 has text, S7 is empty but has the tag S8. `includeEmpty`, which only Empty Trash passes, lists S2 again.",
+  "description": "The Trash and its count leave out a deleted block with no text, children, files, properties, tags, task state, priority or dates (#7604): S2 holds only a line break and is gone from both, S3 is empty but holds a property, S4 is empty but holds the child S5, S6 has text, S7 is empty but has the tag S8. `includeEmpty`, which only Empty Trash passes, lists S2 again.",
   "expected": {
     "block_tags": [
       {
@@ -23,7 +23,7 @@
       },
       {
         "block_type": "content",
-        "content": "",
+        "content": "\n",
         "deleted_at": "DELETED",
         "due_date": null,
         "id": "B2",
@@ -283,7 +283,7 @@
       },
       {
         "block_type": "content",
-        "content": "",
+        "content": "\n",
         "id": "S2",
         "parent_id": "S1",
         "position": 1

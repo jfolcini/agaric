@@ -675,7 +675,7 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
         r#"SELECT COUNT(*) FROM blocks b
            WHERE b.deleted_at IS NOT NULL
              AND b.space_id = ?1
-             AND (TRIM(COALESCE(b.content, '')) <> ''
+             AND (TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
                   OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
                   OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
                   OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)

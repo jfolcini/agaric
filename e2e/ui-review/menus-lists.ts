@@ -9,6 +9,7 @@ import {
   ipc,
   navigateToView,
   openAddFilter,
+  openFiltersSheet,
   openSettingsTab,
   pairOnePeer,
   touchLongPress,
@@ -166,6 +167,7 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
   await shot('search-help', () => page.getByTestId('search-help-button').click(), dialog)
   await dismiss(page, layout, 1)
   await shot('search-chips', () => search.fill('review edited:7d edited:soon'))
+  if (layout === 'phone') await shot('search-filters-sheet', () => openFiltersSheet(page))
   await shot('search-add-filter', () => page.getByTestId('add-filter-button').click(), popover)
   await shot(
     'search-edited-form',

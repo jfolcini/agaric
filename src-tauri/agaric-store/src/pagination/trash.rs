@@ -69,7 +69,7 @@ pub async fn list_trash(
                 b.deleted_at < ?2 OR (b.deleted_at = ?2 AND b.id > ?3)))
            AND (?5 IS NULL OR b.space_id = ?5)
            AND (?6
-                OR TRIM(COALESCE(b.content, '')) <> ''
+                OR TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
                 OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
                 OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
                 OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)

@@ -49,6 +49,7 @@ import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { accentTokenSwatches, resolveTagBackground, tagColorStyle } from '@/lib/tag-colors'
+import { renameNested } from '@/stores/nested-rename'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -305,6 +306,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
           void renameTagPagePartner('tag', renameTarget.name, trimmed, spaceId)
         }
         notify.success(t('tags.renameSuccess'))
+        void renameNested({ blockType: 'tag', from: renameTarget.name, to: trimmed, spaceId })
       } catch (error) {
         logger.warn(
           'TagList',

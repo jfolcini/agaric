@@ -39,9 +39,15 @@ A column has the first words of the day's notes and the open tasks dated that da
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
-On desktop, dragging a task onto another day of the week moves the date it was listed by to that day; the toast offers *Undo*.
-A task in the day's own notes moves its due date, or its scheduled date when it has only that.
-Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
+*No date* is there whenever the space has an open task, in either layout, so a task can go there.
+
+With a mouse, dragging a task in the Week view changes its date, in either layout.
+Drag a list's row from anywhere on it, or a task in the day's notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
+The day under the pointer is outlined, and the week scrolls at its edges.
+Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
+*No date* clears both dates, and takes a task folded or open.
+`Escape`, letting go anywhere else, *Overdue* too, and dropping a task on the day it came from change nothing.
+A toast names the task and its new date, and offers *Undo*.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
@@ -97,6 +103,8 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
+- *Move to today*, at the right of the *Overdue* heading in *Tasks*, the Agenda (grouped by date) and the Week view, gives the tasks listed there today's date in place of the one that has passed, due or scheduled.
+  Repeating tasks stay where they are. The toast says how many moved and how many did not, and its *Undo* takes all of them back.
 
 ## Completed panel (Day view)
 

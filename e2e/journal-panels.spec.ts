@@ -16,8 +16,7 @@ import {
 
 /**
  * E2E tests for journal daily-view panels that agenda-advanced.spec.ts never
- * exercised: the Done panel, the Due panel's tabs on today's page,
- * the RescheduleDropZone (native HTML5 drag target in weekly view), and
+ * exercised: the Done panel, the Due panel's tabs on today's page, and
  * projected repeat occurrences.
  *
  * Seed data (`src/lib/tauri-mock/seed.ts`) relevant here:
@@ -26,8 +25,7 @@ import {
  *     parent is PAGE_PROJECTS, not today's own daily page), so it is the
  *     one seeded item the Done panel is expected to show without any setup.
  *   PAGE_PROJECTS also owns BLOCK_OVERDUE_1 "Submit report" — TODO, P1,
- *     due_date = yesterday: the one seeded item under today's Overdue, and the
- *     block this file drags onto the RescheduleDropZone.
+ *     due_date = yesterday: the one seeded item under today's Overdue.
  *
  * Both panels only render in daily mode (DaySection.tsx: `mode === 'daily'`),
  * and the JournalPage mounts exactly one mode's view at a time (daily /
@@ -43,11 +41,6 @@ function localDateStr(d: Date): string {
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
 }
-
-// Seed id — see src/lib/tauri-mock/seed.ts SEED_IDS.BLOCK_OVERDUE_1
-// ("Submit report", child of PAGE_PROJECTS, TODO, due_date = yesterday).
-const BLOCK_OVERDUE_1 = SEED_IDS.BLOCK_OVERDUE_1
-const RESCHEDULE_DRAG_TYPE = 'application/x-block-reschedule'
 
 // ===========================================================================
 // 1. Done panel
@@ -180,82 +173,7 @@ test.describe('Today’s tabs @journal', () => {
 })
 
 // ===========================================================================
-// 3. Reschedule drop zone
-// ===========================================================================
-//
-// RescheduleDropZone (journal/RescheduleDropZone.tsx) is a NATIVE HTML5 drag
-// target (`onDragOver`/`onDrop` reading `e.dataTransfer`), not a dnd-kit
-// pointer-drag surface — the existing `dragBlock`/`dragBlockWithOffset`
-// helpers (block-dnd-*.spec.ts) drive dnd-kit's synthetic-pointer protocol and
-// do not apply here.
-//
-// It also only mounts in WEEKLY mode (WeeklyView.tsx wraps every day's
-// DaySection in one), while the only draggable rows that set the
-// `application/x-block-reschedule` MIME type (BlockListItem.tsx `onDragStart`)
-// live in DuePanel / DonePanel / AgendaResults — all of
-// which are DAILY- or AGENDA-mode-only (DaySection.tsx gates them on
-// `mode === 'daily'`; JournalPage.tsx mounts exactly one mode's view at a
-// time). There is therefore no single screen where a real drag GESTURE could
-// run start-to-finish through the DOM today — the source and the target never
-// co-render. This test instead dispatches a real `DataTransfer`-carrying
-// native `dragover`/`drop` DOM event straight at the drop zone (Chromium
-// supports constructing `DataTransfer` directly), exercising the exact same
-// `handleDrop` -> `setRowTaskDates` path a real drag
-// would, without fabricating the result.
-test.describe('Reschedule drop zone @journal', () => {
-  test.beforeEach(async ({ page }) => {
-    await waitForBoot(page)
-  })
-
-  test("dropping a task on a day's RescheduleDropZone updates its due date", async ({ page }) => {
-    await installIpcRecorder(page)
-
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const todayStr = localDateStr(new Date())
-    const dropZoneTestId = `reschedule-drop-zone-${todayStr}`
-    const dropZone = page.getByTestId(dropZoneTestId)
-    await expect(dropZone).toBeVisible()
-
-    await page.evaluate(
-      ({ testId, blockId, mime }) => {
-        const el = document.querySelector(`[data-testid="${testId}"]`)
-        if (!el) throw new Error(`drop zone ${testId} not found`)
-        const dt = new DataTransfer()
-        dt.setData(mime, blockId)
-        el.dispatchEvent(
-          new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }),
-        )
-        el.dispatchEvent(
-          new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
-        )
-      },
-      { testId: dropZoneTestId, blockId: BLOCK_OVERDUE_1, mime: RESCHEDULE_DRAG_TYPE },
-    )
-
-    await expect(page.locator('[data-sonner-toast]').getByText(/” is due today$/)).toBeVisible()
-
-    // BLOCK_OVERDUE_1 has a due date and no scheduled one, so the due date moves.
-    const calls = await getInvokeCalls(page, 'set_property_batch')
-    expect(calls).toContainEqual(
-      expect.objectContaining({ blockIds: [BLOCK_OVERDUE_1], key: 'due_date', value: todayStr }),
-    )
-
-    // Resulting-state verification (not just the IPC call): switch to
-    // today's daily view and confirm the task actually moved — it drops out
-    // of Overdue (the only seeded overdue item, so the section unmounts) and
-    // shows up in the Due panel as due today instead.
-    await page.getByRole('tab', { name: 'Daily view' }).click()
-    await expect(
-      page.getByTestId('due-panel').getByRole('heading', { name: 'Overdue', exact: true }),
-    ).toHaveCount(0)
-    await expect(page.getByTestId('due-panel').getByText('Submit report')).toBeVisible({
-      timeout: 5000,
-    })
-  })
-})
-
-// ===========================================================================
-// 4. Projected repeat occurrences — MOCK-BLOCKED (documented, not faked)
+// 3. Projected repeat occurrences — MOCK-BLOCKED (documented, not faked)
 // ===========================================================================
 //
 // DuePanel (agenda/DuePanel.tsx) renders dashed "Projected" entries

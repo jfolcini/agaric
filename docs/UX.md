@@ -127,6 +127,8 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **DnD sensors split by pointer type.**
   Desktop = `PointerSensor`, distance threshold (start drag immediately on a few pixels of movement).
   Touch = `TouchSensor` on the whole block row, delay threshold (400 ms hold) — otherwise every scroll gesture would start a drag.
+- **A day that takes a dragged task** is a `data-drop-date` element with `DROP_DAY_CLASS` (`src/hooks/useDropDay.ts`), inside a `RescheduleDragSourceProvider`.
+  The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
 - **`onPointerDown`, never `onMouse*`.**
@@ -287,7 +289,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A setting that does nothing on this device is not rendered, and its row in `src/lib/settings-index.ts` is `desktopOnly`.
 - **SectionHeading** (`src/components/ui/`) — the title of a part of a view, a dialog or a settings panel: `size="section"` (16 px) or `"sub"` (14 px), with an optional `count` and an `action` at the end of its row.
   `level` is its place in the outline, not its look.
-  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`.
+  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`, which takes an `action` too.
 - **ListItem** / **listRowVariants** / **listCardVariants** / **listHeaderVariants** (`src/components/ui/`) — every table-like list (Pages, Trash, History, Search results, Tags, Templates, Properties, Agenda) is one card (`listCardVariants`: `--card`, 1px `--border`, `lg` radius) on its scroll container, only while it has rows, never one per row.
   Rows inside sit flush and square, separated by a full-width hairline (`list-row`) with none after the last; hover fills, and the keyboard cursor, painted only once a key has moved it (at rest it would read as a selection), adds a 2px `--ring` edge bar so it holds in dark and high contrast. 44px on a coarse pointer.
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.
@@ -305,6 +307,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **PriorityBadge** (`src/components/editor/`) — the priority a click steps to the next one: on a block and in a task row.
 - **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it; a phone shows a menu with items as a bottom sheet.
+- **metaChipVariants** (`src/components/ui/meta-chip.ts`) — the small chips of a block or a task row: priority, date, repeat, a PDF's place, `+N`. One height, 20 px at Medium text and growing with it. The neutral one is a wash of the text's colour (`--chip`), so it shows on a hovered row.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's top bar names the view and the `<h1>` stays for assistive tech.
@@ -363,6 +366,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
   `FilterBar` with `FilterPill`s, and a dropdown sort.
+  A touch phone gives a view one row of controls: Pages, Search and Graph put their filters and their switches in a `FiltersSheet` (#7609), whose button counts the ones that are on.
+  The filters the user added also show as removable chips on one line under the row (`FilterBar`'s `line`), which scrolls sideways and is absent without one.
 - **Inline tokens.**
   A page link and a URL look alike: text in the link colour (`--color-link`, a block reference's hue) with its underline, at the weight of the text around it; only a URL's ↗ tells them apart, as it leaves the app.
   A block reference is a tinted chip in the same hue, as it shows another block's text; a tag is a muted pill, a label rather than a link; the link that lists a row in Incoming links wears a hairline outline (`ref-chip-anchor`).

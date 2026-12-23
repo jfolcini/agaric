@@ -525,11 +525,11 @@ describe('dueDateColor', () => {
   })
 
   it('returns neutral classes for the day after today', () => {
-    expect(dueDateColor('2026-04-11')).toBe('bg-secondary text-secondary-foreground')
+    expect(dueDateColor('2026-04-11')).toBe('bg-chip text-chip-foreground')
   })
 
   it('returns neutral classes for far-future dates', () => {
-    expect(dueDateColor('2099-12-31')).toBe('bg-secondary text-secondary-foreground')
+    expect(dueDateColor('2099-12-31')).toBe('bg-chip text-chip-foreground')
   })
 })
 

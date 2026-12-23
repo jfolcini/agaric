@@ -8,6 +8,8 @@
  *     container, so the drag reads like Notion/Logseq's translucent row ghost
  *     rather than a bare pill. A short drop-settle animation plays when the
  *     row lands (respecting `prefers-reduced-motion`).
+ *   - Off the day the drag began on, in its place, the card of the tasks that a
+ *     drop there would date
  *
  * Extracted from BlockTree.tsx for file organization.
  */
@@ -17,7 +19,9 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TaskDragCard } from '@/components/journal/TaskDragCard'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { useResolveStore } from '@/stores/resolve'
@@ -28,6 +32,10 @@ interface BlockDndOverlayProps {
   activeId: string | null
   /** Number of blocks being dragged (active block + its descendant subtree). */
   count?: number
+  /** The tasks a drop on another day dates. */
+  liftedTasks: readonly PlacedTask[]
+  /** Whether the ghost eases into its place at the drop. */
+  settles: boolean
 }
 
 /**
@@ -48,6 +56,8 @@ export function BlockDndOverlay({
   projected,
   activeId,
   count = 1,
+  liftedTasks,
+  settles,
 }: BlockDndOverlayProps): React.ReactElement {
   const { t } = useTranslation()
   const { resolveBlockTitle, resolveBlockStatus, resolveTagName, resolveTagStatus } =
@@ -103,10 +113,16 @@ export function BlockDndOverlay({
           cursor at the projected indent (Notion/Logseq style). For a subtree
           drag we add a small count badge so the user knows how much is moving
           (R8 #407). A short drop-settle animation eases the ghost into place. */}
-      <DragOverlay dropAnimation={dropSettleAnimation()}>
-        {activeBlock ? (
+      <DragOverlay
+        dropAnimation={settles ? dropSettleAnimation() : null}
+        // What is under the pointer names the day (`useDropDay`).
+        className="pointer-events-none"
+      >
+        {projected === null && liftedTasks.length > 0 ? (
+          <TaskDragCard tasks={liftedTasks.map(({ task }) => task)} />
+        ) : activeBlock ? (
           <div
-            className="sortable-block-overlay pointer-events-none"
+            className="sortable-block-overlay"
             data-testid="sortable-block-overlay"
             aria-hidden="true"
             style={{ paddingLeft: `calc(var(--indent-width) * ${depth})` }}

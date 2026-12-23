@@ -69,6 +69,7 @@ The Trash view lists root-only soft-deleted blocks; restore brings the whole sub
 Hard purge cascades via foreign-key `ON DELETE CASCADE` across every dependent table (`block_properties`, `block_tags`, `block_links`, `block_tag_refs`, `page_link_cache`, …) — no enumerated DELETE list to maintain.
 A purge that arrives by sync deletes one tree node, and every block under it dies with it; the import first moves out the blocks this device created that the delete is causally concurrent with, under a new soft-deleted page in the same doc (`agaric-engine/src/loro/engine/keep.rs`, #6561).
 The purged rows wait in `sync_deferred_purges` for the sweep that ends the pull, beside the blocks an import left in two space docs (a page two devices moved, #7586), and stay editable until it runs; the sweep keeps what was written on them meanwhile the same way: blocks created under them, and blocks a local edit marked (`sync_deferred_purges.edited`), while a block an engine still holds goes back where its engine has it (`agaric-sync/src/sync_protocol/deferred_keep.rs`).
+What the purge left of a page that only moved to another space then follows it there (#7586, [CRDT and recovery](crdt-and-recovery.md)), and the kept-text notice names the Trash pages that still hold a block once the sweep has run.
 Those are engine operations with no op-log records, so History and undo do not see them.
 
 Soft-pointer columns (`block_properties.value_ref`) `CASCADE` on hard delete to keep the exactly-one-value-column CHECK valid.

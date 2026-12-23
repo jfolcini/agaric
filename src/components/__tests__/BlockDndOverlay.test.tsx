@@ -55,12 +55,17 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
   useTagClickHandler: vi.fn(() => vi.fn()),
 }))
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
+
+/** A drag where no day takes tasks. */
+const NO_DAYS = { liftedTasks: [], settles: true }
 
 describe('BlockDndOverlay', () => {
   it('renders the ghost when activeBlock is provided', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Hello world' }}
         projected={{ depth: 1 }}
         activeId="BLK001"
@@ -73,6 +78,7 @@ describe('BlockDndOverlay', () => {
   it('ghost renders the dragged block content text (#923)', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Hello world' }}
         projected={{ depth: 1 }}
         activeId="BLK001"
@@ -87,6 +93,7 @@ describe('BlockDndOverlay', () => {
   it('ghost renders a [[ULID]] page link as a resolved pill, not a raw ULID', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: `follow up on [[${LINKED_PAGE_ID}]]` }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -106,6 +113,7 @@ describe('BlockDndOverlay', () => {
   it('ghost keeps a non-collapsing box for an empty block', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: '   ' }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -119,6 +127,7 @@ describe('BlockDndOverlay', () => {
   it('ghost indents by the projected depth via --indent-width (#923)', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Nested' }}
         projected={{ depth: 2 }}
         activeId="BLK001"
@@ -134,6 +143,7 @@ describe('BlockDndOverlay', () => {
     dropAnimationCalls.length = 0
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Hello world' }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -150,8 +160,34 @@ describe('BlockDndOverlay', () => {
     expect(anim?.easing).toBe('cubic-bezier(0.16, 1, 0.3, 1)')
   })
 
+  describe('with tasks that a day takes', () => {
+    const lifted = ['First', 'Second'].map((content) => ({
+      task: makeBlock({ id: content, content, todo_state: 'TODO' }),
+      fields: [],
+    }))
+    const drag = { activeBlock: { content: 'First' }, activeId: 'First', settles: true }
+
+    it('is their card off the day they came from, and the ghost on it', () => {
+      const { rerender } = render(
+        <BlockDndOverlay {...drag} liftedTasks={lifted} projected={null} />,
+      )
+      expect(screen.getByTestId('task-drag-card')).toHaveTextContent('2 tasks')
+      expect(screen.queryByTestId('sortable-block-overlay')).not.toBeInTheDocument()
+      rerender(<BlockDndOverlay {...drag} liftedTasks={lifted.slice(0, 1)} projected={null} />)
+      expect(screen.getByTestId('task-drag-card')).toHaveTextContent('First')
+      rerender(<BlockDndOverlay {...drag} liftedTasks={lifted} projected={{ depth: 0 }} />)
+      expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
+      expect(screen.getByTestId('sortable-block-overlay')).toHaveTextContent('First')
+    })
+
+    it('does not fly back to the row it left', () => {
+      render(<BlockDndOverlay {...drag} liftedTasks={[]} projected={null} settles={false} />)
+      expect(dropAnimationCalls.at(-1)).toBeNull()
+    })
+  })
+
   it('renders nothing inside DragOverlay when activeBlock is null', () => {
-    render(<BlockDndOverlay activeBlock={null} projected={null} activeId={null} />)
+    render(<BlockDndOverlay {...NO_DAYS} activeBlock={null} projected={null} activeId={null} />)
 
     expect(screen.queryByTestId('sortable-block-overlay')).not.toBeInTheDocument()
   })
@@ -159,6 +195,7 @@ describe('BlockDndOverlay', () => {
   it('renders SR live region when activeId and projected are set', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Block' }}
         projected={{ depth: 2 }}
         activeId="BLK001"
@@ -173,6 +210,7 @@ describe('BlockDndOverlay', () => {
   it('announces a subtree drag via i18n (pluralised) — #1727', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Parent' }}
         projected={{ depth: 3 }}
         activeId="BLK001"
@@ -188,6 +226,7 @@ describe('BlockDndOverlay', () => {
   it('shows the count badge for a subtree drag (count > 1)', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Parent' }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -201,6 +240,7 @@ describe('BlockDndOverlay', () => {
   it('omits the count badge for a single-block drag (count = 1)', () => {
     render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Leaf' }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -212,7 +252,7 @@ describe('BlockDndOverlay', () => {
   })
 
   it('does not render SR live region when activeId is null', () => {
-    render(<BlockDndOverlay activeBlock={null} projected={null} activeId={null} />)
+    render(<BlockDndOverlay {...NO_DAYS} activeBlock={null} projected={null} activeId={null} />)
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -220,6 +260,7 @@ describe('BlockDndOverlay', () => {
   it('has no a11y violations', async () => {
     const { container } = render(
       <BlockDndOverlay
+        {...NO_DAYS}
         activeBlock={{ content: 'Test block' }}
         projected={{ depth: 0 }}
         activeId="BLK001"
@@ -232,7 +273,7 @@ describe('BlockDndOverlay', () => {
 
   it('has no a11y violations when inactive', async () => {
     const { container } = render(
-      <BlockDndOverlay activeBlock={null} projected={null} activeId={null} />,
+      <BlockDndOverlay {...NO_DAYS} activeBlock={null} projected={null} activeId={null} />,
     )
 
     const results = await axe(container)

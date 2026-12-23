@@ -8,6 +8,7 @@ import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { InlinePropertyChip } from '@/components/properties/InlinePropertyChip'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
+import { metaChipVariants } from '@/components/ui/meta-chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -220,7 +221,7 @@ function RepeatIndicator({ repeatValue }: { repeatValue: string }): React.ReactE
   const label = formatRepeatLabel(repeatValue, t)
   return (
     <output
-      className="repeat-indicator flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-block-chip font-medium leading-none select-none bg-indicator-repeat text-indicator-repeat-foreground"
+      className={cn(metaChipVariants({ tone: 'neutral' }), 'repeat-indicator')}
       aria-label={t('block.repeats', { value: label })}
     >
       <Repeat className="size-[calc(var(--agaric-font-size,1rem)*0.75)] flex-shrink-0" />
@@ -229,13 +230,8 @@ function RepeatIndicator({ repeatValue }: { repeatValue: string }): React.ReactE
   )
 }
 
-/**
- * The `+N` chip after the property chips: outlined, as a property is
- * (`Badge`'s `property` tone, whose icon size these chips cannot take: theirs
- * follows the font-size setting).
- */
-const OVERFLOW_CHIP =
-  'inline-flex items-center flex-shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-block-chip font-medium leading-none text-muted-foreground select-none'
+/** The `+N` chip after the property chips: outlined, as a property is. */
+const OVERFLOW_CHIP = metaChipVariants({ tone: 'outline' })
 
 /** A count (attachments, references): plain muted text, as `Badge`'s `metadata` tone is. */
 const COUNT_CHIP =
@@ -307,7 +303,7 @@ function InlineProperties({
             >
               +{filteredProperties.length - inlinePropLimit}
               <ChevronRight
-                className="size-[calc(var(--agaric-font-size,1rem)*0.75)] ml-0.5 opacity-60"
+                className="size-[calc(var(--agaric-font-size,1rem)*0.75)] opacity-60"
                 aria-hidden="true"
               />
             </button>

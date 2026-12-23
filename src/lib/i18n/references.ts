@@ -259,7 +259,6 @@ export const references: Record<string, string> = {
   // and the popover's buttons and dimension dropdown.
   'graph.filter.addFilter': 'Add filter',
   'graph.filter.addFilterPopoverLabel': 'Add a graph filter',
-  'graph.filter.clearAll': 'Clear all',
   'graph.filter.apply': 'Apply',
   'graph.filter.cancel': 'Cancel',
   'graph.filter.selectDimension': 'Select a dimension',

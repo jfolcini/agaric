@@ -6,22 +6,27 @@
  */
 
 import type React from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { type PlacedTask, weekTasks } from '@/components/agenda/task-buckets'
+import { MoveToToday } from '@/components/agenda/MoveToToday'
+import { weekTasks } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DaySection } from '@/components/journal/DaySection'
 import { DayTaskList } from '@/components/journal/DayTaskList'
+import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import { NO_DATE } from '@/hooks/useDropDay'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
-import { RescheduleDragSourceProvider } from '@/hooks/useRescheduleDragSource'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
+import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 interface WeeklyViewProps {
@@ -33,30 +38,34 @@ interface WeeklyViewProps {
   onPageDeleted?: ((dateStr: string) => void) | undefined
 }
 
-/** A folded list after the seven days: a source to drag from, not a day to drop on. */
+/** A folded list after the seven days. */
 function FoldedTasks({
   heading,
   className,
+  action,
   tasks,
   ...list
 }: {
   heading: string
   className?: string
+  action?: React.ReactNode
 } & Pick<
   React.ComponentProps<typeof DayTaskList>,
   'tasks' | 'titles' | 'onNavigateToPage'
->): React.ReactElement | null {
+>): React.ReactElement {
   const [open, setOpen] = useState(false)
-  if (tasks.length === 0) return null
   return (
     <section aria-label={heading}>
-      <CollapsiblePanelHeader
-        isCollapsed={!open}
-        onToggle={() => setOpen((prev) => !prev)}
-        {...(className !== undefined && { className })}
-      >
-        <SectionCount label={heading} count={tasks.length} />
-      </CollapsiblePanelHeader>
+      <div className="flex items-center gap-2">
+        <CollapsiblePanelHeader
+          isCollapsed={!open}
+          onToggle={() => setOpen((prev) => !prev)}
+          className={cn('flex-1', className)}
+        >
+          <SectionCount label={heading} count={tasks.length} />
+        </CollapsiblePanelHeader>
+        {action}
+      </div>
       {open && <DayTaskList tasks={tasks} label={heading} {...list} />}
     </section>
   )
@@ -79,11 +88,15 @@ export function WeeklyView({
     () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
     [tasks, entries, today],
   )
-  const shared = { entries, today, titles, ...lists, ...handlers }
-  return columns ? (
-    <WeekColumns {...shared} tasksRead={!loading && !failed} />
-  ) : (
-    <WeekList {...shared} onPageDeleted={onPageDeleted} />
+  const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
+  return (
+    <RescheduleDragSourceProvider>
+      {columns ? (
+        <WeekColumns {...shared} tasksRead={!loading && !failed} />
+      ) : (
+        <WeekList {...shared} onPageDeleted={onPageDeleted} />
+      )}
+    </RescheduleDragSourceProvider>
   )
 }
 
@@ -94,6 +107,7 @@ function WeekList({
   byDay,
   overdue,
   noDate,
+  anyTasks,
   onNavigateToPage,
   onAddBlock,
   onPageDeleted,
@@ -105,62 +119,67 @@ function WeekList({
   // A task written in one of the week's notes is there already.
   const notes = new Set(entries.map((e) => e.pageId))
   const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
+  const lateElsewhere = overdue.filter(elsewhere)
+  const weekRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(weekRef)
 
   return (
-    // Opts every day's `BlockTree` rows (via `SortableBlock`) into being native
-    // HTML5 drag sources, as the task rows are — see `useRescheduleDragSource.tsx`
-    // for why this rides a context instead of a prop.
-    <RescheduleDragSourceProvider>
-      <div className="space-y-6">
-        {entries.map((entry) => {
-          const { dateStr, displayDate, pageId } = entry
-          const isToday = dateStr === today
-          const dayTasks = (byDay.get(dateStr) ?? []).filter(
-            ({ task }) => pageId == null || task.page_id !== pageId,
-          )
-          return (
-            <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
-              <DaySection
-                entry={entry}
-                headingLevel={isToday ? 'h2' : 'h3'}
-                compact
-                mode="weekly"
-                agendaCountsBySource={agendaCountsBySource}
-                backlinkCounts={backlinkCounts}
-                onNavigateToPage={onNavigateToPage}
-                onAddBlock={onAddBlock}
-                onPageDeleted={onPageDeleted}
-                lazyMount
-                otherTasks={
-                  dayTasks.length > 0 ? (
-                    <DayTaskList
-                      tasks={dayTasks}
-                      titles={titles}
-                      label={t('journal.dayTasks', { date: displayDate })}
-                      // On a day gone by the chip says that the task is late.
-                      headingDate={dateStr >= today ? dateStr : undefined}
-                      onNavigateToPage={onNavigateToPage}
-                    />
-                  ) : undefined
-                }
-              />
-            </RescheduleDropZone>
-          )
-        })}
+    <div ref={weekRef} className="space-y-6">
+      {entries.map((entry) => {
+        const { dateStr, displayDate, pageId } = entry
+        const isToday = dateStr === today
+        const dayTasks = (byDay.get(dateStr) ?? []).filter(
+          ({ task }) => pageId == null || task.page_id !== pageId,
+        )
+        return (
+          <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
+            <DaySection
+              entry={entry}
+              headingLevel={isToday ? 'h2' : 'h3'}
+              compact
+              mode="weekly"
+              agendaCountsBySource={agendaCountsBySource}
+              backlinkCounts={backlinkCounts}
+              onNavigateToPage={onNavigateToPage}
+              onAddBlock={onAddBlock}
+              onPageDeleted={onPageDeleted}
+              lazyMount
+              otherTasks={
+                dayTasks.length > 0 ? (
+                  <DayTaskList
+                    tasks={dayTasks}
+                    titles={titles}
+                    label={t('journal.dayTasks', { date: displayDate })}
+                    // On a day gone by the chip says that the task is late.
+                    headingDate={dateStr >= today ? dateStr : undefined}
+                    onNavigateToPage={onNavigateToPage}
+                  />
+                ) : undefined
+              }
+            />
+          </RescheduleDropZone>
+        )
+      })}
+      {lateElsewhere.length > 0 && (
         <FoldedTasks
           heading={t('duePanel.tabOverdue')}
           className="text-alert-error-foreground"
-          tasks={overdue.filter(elsewhere)}
+          action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
+          tasks={lateElsewhere}
           titles={titles}
           onNavigateToPage={onNavigateToPage}
         />
-        <FoldedTasks
-          heading={t('duePanel.tabNoDate')}
-          tasks={noDate.filter(elsewhere)}
-          titles={titles}
-          onNavigateToPage={onNavigateToPage}
-        />
-      </div>
-    </RescheduleDragSourceProvider>
+      )}
+      {anyTasks && (
+        <RescheduleDropZone dateStr={NO_DATE}>
+          <FoldedTasks
+            heading={t('duePanel.tabNoDate')}
+            tasks={noDate.filter(elsewhere)}
+            titles={titles}
+            onNavigateToPage={onNavigateToPage}
+          />
+        </RescheduleDropZone>
+      )}
+    </div>
   )
 }

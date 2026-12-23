@@ -757,4 +757,7 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Movimentação de {{block}} cancelada.',
   'dnd.screenReaderInstructions':
     'Para pegar um bloco, pressione a barra de espaço ou Enter. Enquanto arrasta, use as teclas de seta para mover o bloco para cima, para baixo ou mudar o nível de recuo. Pressione a barra de espaço ou Enter novamente para soltar o bloco na nova posição, ou pressione Esc para cancelar.',
+  'filters.title': 'Filtros',
+  'filters.titleWithCount_one': 'Filtros, {{count}} ativo',
+  'filters.titleWithCount_other': 'Filtros, {{count}} ativos',
 }

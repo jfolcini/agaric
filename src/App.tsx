@@ -17,6 +17,7 @@ import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
+import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -818,14 +819,17 @@ function App() {
                 ) : (
                   <>
                     <HeaderBarSlot />
-                    {/* A phone's bar names the view. From `md` up the view's
+                    {/* A phone's bar names the view. Elsewhere the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
                         heading, so this stays a plain span (S3, #7040).
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
+                      className={cn(
+                        'font-medium max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!',
+                        !phoneLayout && 'hidden',
+                      )}
                       data-testid="header-label"
                     >
                       {headerLabel}
@@ -895,10 +899,11 @@ function App() {
                   header spans the pane as it does on desktop. A header holding
                   the view's search field (`data-sticky-search`) keeps it at the
                   top; sticky offsets count from inside that padding, hence the
-                  negative `top`. */}
+                  negative `top`. That one row is 44 px high with 36 px controls,
+                  so it needs little padding of its own. */}
               <ViewHeaderOutletSlot
                 insideScroller
-                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10"
+                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5"
               />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
@@ -1016,6 +1021,8 @@ function App() {
       )}
       {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}
       <RepeatCancelDialog />
+      {/* Asked by `renameNested` after a rename; the renamed page may be gone by then. */}
+      <NestedRenameDialog />
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}

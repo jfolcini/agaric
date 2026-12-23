@@ -17,6 +17,7 @@ import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { metaChipVariants, NEUTRAL_CHIP } from '@/components/ui/meta-chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToday } from '@/hooks/useToday'
 import { DATE_ICONS } from '@/lib/date-icons'
@@ -29,8 +30,6 @@ const KIND = {
   due: { chipClass: 'due-date-chip', labelKey: 'block.dueDate' },
   scheduled: { chipClass: 'scheduled-chip', labelKey: 'block.scheduledDate' },
 } as const satisfies Record<DateKind, { chipClass: string; labelKey: string }>
-
-const NEUTRAL = 'bg-secondary text-secondary-foreground'
 
 interface DateChipProps extends Omit<React.ComponentProps<'button'>, 'type' | 'children'> {
   kind: DateKind
@@ -74,13 +73,8 @@ export function DateChip({
   const today = useToday()
   const { text, label, name, daysLate } = chipWords(date, today, closed, labelKey, t)
   const overdue = kind === 'due' && daysLate > 0
-  const color = kind === 'scheduled' || closed ? NEUTRAL : dueDateColor(date)
-  const classes = cn(
-    chipClass,
-    'inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-block-chip font-medium leading-none tabular-nums select-none',
-    color,
-    className,
-  )
+  const color = kind === 'scheduled' || closed ? NEUTRAL_CHIP : dueDateColor(date)
+  const classes = cn(chipClass, metaChipVariants({ tone: 'coloured' }), color, className)
   const icon = (
     <Icon
       className="size-[calc(var(--agaric-font-size,1rem)*0.875)] flex-shrink-0"
