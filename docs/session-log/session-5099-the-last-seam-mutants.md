@@ -24,3 +24,6 @@ The review showed those two, which the first draft had accepted: "only repeats w
 The three files are in `examine_globs`, which completes the list in #7587. At about 62 s per engine mutant (session 5095b) a shard holds about 80 in its 90 minutes, so the engine goes from 18 shards to 22, of at most 72 mutants each. `agaric-sync` goes from 3 to 4, of 80 each, whose tests are shorter.
 
 Ran: the engine and sync suites, the app tests for restore, undo and recovery, and clippy.
+
+CI went red once on `e2e/checkbox-typing.spec.ts`: it read a block from the backend before the block's
+create had landed, and a poll whose read throws fails at once. The read now answers `missing` until then.

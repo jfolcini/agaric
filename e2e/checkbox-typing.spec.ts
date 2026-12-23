@@ -1,4 +1,15 @@
-import { expect, focusBlock, openPage, reopenPage, saveBlock, test, waitForBoot } from './helpers'
+import type { Page } from '@playwright/test'
+
+import {
+  expect,
+  focusBlock,
+  ipc,
+  openPage,
+  reopenPage,
+  saveBlock,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E for the typed checkbox: typing `[/] ` at the start
@@ -12,26 +23,20 @@ import { expect, focusBlock, openPage, reopenPage, saveBlock, test, waitForBoot 
 
 const PAGE = 'Getting Started'
 
-interface InvokeWindow extends Window {
-  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> }
-}
-
-/** Re-read the PERSISTED row for `blockId` straight from the backend. */
-async function persistedBlock(
-  page: import('@playwright/test').Page,
-  blockId: string,
-): Promise<{ content: string; todo_state: string | null }> {
-  return page.evaluate(async (id) => {
-    const invoke = (window as unknown as InvokeWindow).__TAURI_INTERNALS__.invoke
-    return (await invoke('get_block', { blockId: id })) as {
-      content: string
-      todo_state: string | null
-    }
-  }, blockId)
+/**
+ * The task state the backend holds for `blockId`, or `missing` until the
+ * block's create lands: a poll whose read throws fails at once.
+ */
+async function persistedState(page: Page, blockId: string): Promise<string | null> {
+  try {
+    return (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state
+  } catch {
+    return 'missing'
+  }
 }
 
 /** Open a fresh EMPTY block after block 0 and return its live editor and id. */
-async function freshBlock(page: import('@playwright/test').Page) {
+async function freshBlock(page: Page) {
   const first = await focusBlock(page, 0)
   await first.press('End')
   await first.press('Enter')
@@ -57,7 +62,7 @@ test.describe('Typed checkboxes (#5160 D6) @editor', () => {
     await editor.pressSequentially('[/] ')
 
     // The marker is consumed and the state persisted, before any text follows.
-    await expect.poll(async () => (await persistedBlock(page, blockId)).todo_state).toBe('DOING')
+    await expect.poll(() => persistedState(page, blockId)).toBe('DOING')
     await expect(editor).not.toContainText('[/]')
     await editor.pressSequentially('wip')
     await expect(editor).toHaveText('wip')
@@ -68,9 +73,7 @@ test.describe('Typed checkboxes (#5160 D6) @editor', () => {
 
     await editor.pressSequentially('- [-] ')
 
-    await expect
-      .poll(async () => (await persistedBlock(page, blockId)).todo_state)
-      .toBe('CANCELLED')
+    await expect.poll(() => persistedState(page, blockId)).toBe('CANCELLED')
     await expect(editor).not.toContainText('[-]')
   })
 
@@ -87,7 +90,7 @@ test.describe('Typed checkboxes (#5160 D6) @editor', () => {
     await editor.pressSequentially('- [ ] ')
 
     await expect(editor).toHaveText('hello world')
-    await expect.poll(async () => (await persistedBlock(page, blockId)).todo_state).toBe('TODO')
+    await expect.poll(() => persistedState(page, blockId)).toBe('TODO')
     await saveBlock(page, 'Escape')
 
     await reopenPage(page, PAGE)
