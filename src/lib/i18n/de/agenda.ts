@@ -57,7 +57,7 @@ export const agenda: Record<string, string> = {
   'dependency.dependencyWarning':
     'Diese Aufgabe hat Abhängigkeiten, die möglicherweise noch nicht erledigt sind',
   'dateChip.editDate': 'Datum bearbeiten',
-  'dateChip.placeholder': 'today, +3d, Apr 15',
+  'dateChip.placeholder': 'today, fri, 3d, Apr 15',
   'dateChip.inputLabel': 'Datum eingeben',
   'dateChip.today': 'Heute',
   'dateChip.tomorrow': 'Morgen',
@@ -111,7 +111,6 @@ export const agenda: Record<string, string> = {
   'datePicker.pressEnter': 'zum Übernehmen Enter drücken',
   'datePicker.dueTitle': 'Fälligkeitsdatum',
   'datePicker.scheduledTitle': 'Geplantes Datum',
-  'datePicker.clearDate': 'Datum entfernen',
   'agenda.day.empty': 'Nichts geschrieben am {{date}}.',
   'agenda.day.addBlock': 'Block hinzufügen',
 }

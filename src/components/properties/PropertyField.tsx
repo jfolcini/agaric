@@ -14,16 +14,15 @@
 import type { LucideIcon } from 'lucide-react'
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DateField } from '@/components/properties/DateField'
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { Button } from '@/components/ui/button'
-import { FieldError } from '@/components/ui/field-error'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
-import { useDateInput } from '@/hooks/useDateInput'
 import { cn } from '@/lib/utils'
 
 export interface PropertyFieldProps {
@@ -39,13 +38,13 @@ export interface PropertyFieldProps {
   label: string
   /** The stored value. A new one shows at once, except over text being typed. */
   value: string
-  /** HTML input type (e.g. "date", "text"). Defaults to the browser default (text). */
+  /** HTML input type, or "date" for the date editor. Defaults to the browser default (text). */
   inputType?: string
   /** Accessible label for the input element. */
   ariaLabel: string
   /** Optional stable selector applied as `data-testid` on the value input (for E2E specs). */
   testId?: string | undefined
-  /** Called with the changed value when the input loses focus or Enter is pressed. */
+  /** Called with the changed value: when the input loses focus or Enter is pressed, or a date is picked. */
   onSave: (value: string) => void
   /** When provided, renders the X (remove) button. Omit or pass null/undefined to hide it. */
   onRemove?: (() => void) | null | undefined
@@ -72,7 +71,6 @@ export function PropertyField({
   forceSaveOnBlur = false,
 }: PropertyFieldProps): React.ReactElement {
   const { t } = useTranslation()
-  const errorId = useId()
   const [draft, setDraft] = useState(value)
   const [editing, setEditing] = useState(false)
   const [lastValue, setLastValue] = useState(value)
@@ -88,44 +86,24 @@ export function PropertyField({
   const isDate = inputType === 'date'
   const isRepeat = propKey === 'repeat'
 
-  // Date input hook — always called, values used only when isDate
-  const {
-    inputValue: dateValue,
-    datePreview,
-    dateError,
-    isParsing,
-    handleChange: handleDateChange,
-    handleBlur: handleDateBlur,
-    handleFocus: handleDateFocus,
-  } = useDateInput({ initialValue: value, onSave: isDate ? save : undefined })
-
-  const input = (
+  const input = isDate ? (
+    <DateField value={value} ariaLabel={ariaLabel} testId={testId} onPick={save} />
+  ) : (
     <Input
       size="sm"
       className={cn((isRepeat || unfit) && 'flex-1')}
-      type={isDate ? 'text' : inputType}
+      type={inputType}
       aria-label={ariaLabel}
-      aria-invalid={dateError}
-      aria-describedby={dateError ? errorId : undefined}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
-      {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { value: draft })}
-      placeholder={isDate ? t('property.datePlaceholder') : undefined}
-      onBlur={
-        isDate
-          ? handleDateBlur
-          : () => {
-              setEditing(false)
-              save(draft)
-            }
-      }
-      onChange={
-        isDate
-          ? handleDateChange
-          : (e) => {
-              setEditing(true)
-              setDraft(e.target.value)
-            }
-      }
+      value={draft}
+      onBlur={() => {
+        setEditing(false)
+        save(draft)
+      }}
+      onChange={(e) => {
+        setEditing(true)
+        setDraft(e.target.value)
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
       }}
@@ -140,11 +118,7 @@ export function PropertyField({
       <div className="flex-1">
         {/* when the row is the `repeat` property, wrap the Input
             and its ⓘ help trigger in a flex container, as a value
-            that doesn't fit wraps it with its mark. For all other rows
-            (including dates, where `BuiltinDateFields.test` queries
-            `input.parentElement?.querySelector('.text-muted-foreground')`
-            to find the preview), keep the bare Input so the existing
-            DOM structure stays intact. */}
+            that doesn't fit wraps it with its mark. */}
         {isRepeat ? (
           <div className="flex items-center gap-1">
             {input}
@@ -182,13 +156,6 @@ export function PropertyField({
         ) : (
           input
         )}
-        {isDate && isParsing && (
-          <p className="text-xs text-muted-foreground mt-0.5">{t('property.dateParsing')}</p>
-        )}
-        {isDate && datePreview && (
-          <p className="text-xs text-muted-foreground mt-0.5">{datePreview}</p>
-        )}
-        {dateError && <FieldError id={errorId}>{t('property.dateParseError')}</FieldError>}
       </div>
       {onRemove && (
         <Button
