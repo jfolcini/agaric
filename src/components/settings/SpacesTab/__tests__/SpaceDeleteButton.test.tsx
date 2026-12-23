@@ -9,8 +9,8 @@
  *  - A disabled button's reason opens from the ⓘ beside it.
  *  - When emptiness=null (probe in flight): button disabled.
  *  - On IPC failure: toast.error fires and dialog stays open.
- *  - The confirmation counts the space's Trash, which the delete strands;
- *    it does not open while the count fails.
+ *  - The confirmation counts the space's Trash, which the delete strands, and
+ *    its saved views, which go with it; it does not open while a count fails.
  *  - SpaceDeleteBlockedHint renders only when emptiness=false &&
  *    !isLastSpace; otherwise returns null.
  */
@@ -30,6 +30,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { encodeSavedView } from '@/lib/saved-views'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -52,13 +53,23 @@ beforeEach(() => {
   mockedInvoke.mockImplementation(backend())
 })
 
-/** `delete_block` succeeds; `count_trash` answers `trashed` for SPACE_1's scope alone. */
-function backend(trashed = 0) {
+const ONE_VIEW = encodeSavedView({ kind: 'query', spec: {} })
+
+/** `delete_block` succeeds; SPACE_1 alone holds `trashed` items in its Trash and `views` saved views. */
+function backend(trashed = 0, views = 0) {
   return async (cmd: string, args?: unknown) => {
+    const { scope } = (args ?? {}) as { scope?: { kind: string; space_id: string } }
+    const inSpace1 = scope?.kind === 'active' && scope.space_id === 'SPACE_1'
     if (cmd === 'delete_block') return { affected_count: 1 }
-    if (cmd === 'count_trash') {
-      const { scope } = args as { scope: { kind: string; space_id: string } }
-      return scope.kind === 'active' && scope.space_id === 'SPACE_1' ? trashed : 0
+    if (cmd === 'count_trash') return inSpace1 ? trashed : 0
+    if (cmd === 'query_by_property') {
+      const items = Array.from({ length: inSpace1 ? views : 0 }, (_, i) => ({ id: `VIEW_${i}` }))
+      return { items, next_cursor: null, has_more: false }
+    }
+    if (cmd === 'get_batch_properties') {
+      const { blockIds } = args as { blockIds: string[] }
+      const row = { key: 'saved_view', value_text: ONE_VIEW }
+      return Object.fromEntries(blockIds.map((id) => [id, [row]]))
     }
     return null
   }
@@ -273,36 +284,69 @@ describe('SpaceDeleteButton', () => {
     expect(dialog).not.toHaveTextContent(t('sidebar.trash'))
   })
 
-  it('does not ask to confirm while its Trash cannot be counted', async () => {
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'count_trash') throw new Error('IPC offline')
-      return null
-    })
-    const user = userEvent.setup()
-    renderWithProvider(
-      <SpaceDeleteButton
-        spaceId="SPACE_1"
-        spaceName="Personal"
-        isLastSpace={false}
-        emptiness
-        onRefresh={() => {}}
-      />,
-    )
+  it.each([
+    [0, 1, "It has no pages. Its 1 saved view is deleted with it. You can't undo this."],
+    [0, 3, "It has no pages. Its 3 saved views are deleted with it. You can't undo this."],
+    [
+      2,
+      1,
+      "Its 1 saved view is deleted with it. 2 items in its Trash go with it. You can't undo this.",
+    ],
+  ])(
+    'the confirmation of a space with %i item(s) in its Trash and %i saved view(s) names both (#7696)',
+    async (trashed, views, text) => {
+      mockedInvoke.mockImplementation(backend(trashed, views))
+      const user = userEvent.setup()
+      renderWithProvider(
+        <SpaceDeleteButton
+          spaceId="SPACE_1"
+          spaceName="Personal"
+          isLastSpace={false}
+          emptiness
+          onRefresh={() => {}}
+        />,
+      )
 
-    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.deleteFailed'))
-    })
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
-    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'components/settings/SpacesTab/SpaceDeleteButton',
-      'trash count failed',
-      { spaceId: 'SPACE_1' },
-      expect.any(Error),
-    )
-  })
+      expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(text)
+    },
+  )
+
+  it.each(['count_trash', 'query_by_property'])(
+    'does not ask to confirm while %s fails, so nothing it deletes goes unsaid',
+    async (failing) => {
+      const answer = backend()
+      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+        if (cmd === failing) throw new Error('IPC offline')
+        return answer(cmd, args)
+      })
+      const user = userEvent.setup()
+      renderWithProvider(
+        <SpaceDeleteButton
+          spaceId="SPACE_1"
+          spaceName="Personal"
+          isLastSpace={false}
+          emptiness
+          onRefresh={() => {}}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+
+      await waitFor(() => {
+        expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.deleteFailed'))
+      })
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
+      expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+        'components/settings/SpacesTab/SpaceDeleteButton',
+        'counting what goes with the space failed',
+        { spaceId: 'SPACE_1' },
+        expect.any(Error),
+      )
+    },
+  )
 
   it('counts the Trash of the space it is now given', async () => {
     mockedInvoke.mockImplementation(backend(3))
@@ -415,9 +459,9 @@ describe('SpaceDeleteButton', () => {
   })
 
   it('surfaces toast.error on deleteBlock IPC failure', async () => {
-    mockedInvoke.mockImplementation(async (cmd: string) => {
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd === 'delete_block') throw new Error('IPC offline')
-      return 0
+      return backend()(cmd, args)
     })
     const user = userEvent.setup()
     renderWithProvider(
@@ -450,14 +494,14 @@ describe('SpaceDeleteButton', () => {
     // A slow (never-resolving until we allow it) IPC keeps the handler in its
     // pending window so a second click must be ignored by the isPending guard.
     let resolveDelete: (() => void) | undefined
-    mockedInvoke.mockImplementation(async (cmd: string) => {
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd === 'delete_block') {
         await new Promise<void>((res) => {
           resolveDelete = res
         })
         return { affected_count: 1 }
       }
-      return null
+      return backend()(cmd, args)
     })
     const user = userEvent.setup()
     renderWithProvider(

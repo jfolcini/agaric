@@ -355,7 +355,9 @@ describe('useSyncTrigger', () => {
   // ran: with the peer switched off it still resolves. The answer to a press of
   // Sync is the session's terminal update on the channel it opened.
   describe('a pressed Sync answers with the session it started (#6551)', () => {
-    const terminal = (state: 'complete' | 'error' | 'in_progress'): SyncProgressUpdate => ({
+    const terminal = (
+      state: 'complete' | 'error' | 'in_progress' | 'not_found',
+    ): SyncProgressUpdate => ({
       kind: 'sync',
       state,
       remote_device_id: 'PEER_PRESS_123',
@@ -527,6 +529,39 @@ describe('useSyncTrigger', () => {
       expect([...pressedSyncPeers]).toEqual([])
     })
 
+    it('says by name that a peer the daemon did not find is not on this network, and stops waiting (#7629)', async () => {
+      const { result, run, send } = await pressSync()
+      await act(async () => {
+        send(terminal('not_found'))
+        await run
+      })
+
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+        'Pixel 8 was not found on this network',
+        expect.objectContaining({ id: 'sync-peer-away:PEER_PRESS_123' }),
+      )
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(result.current.syncing).toBe(false)
+      expect(useSyncStore.getState()).toMatchObject({
+        state: 'waiting',
+        waitingFor: 'PEER_PRESS_123',
+      })
+    })
+
+    it('says nothing of a peer not found once a resume superseded the press', async () => {
+      const { run, send } = await pressSync()
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await act(async () => {
+        send(terminal('not_found'))
+        await run
+      })
+
+      expect(toast.info).not.toHaveBeenCalled()
+    })
+
     it('leaves a failure `sync:error` already reported, and a cancel, to that event', async () => {
       const { run, send } = await pressSync()
       // What `useSyncEvents` does with the failure's `sync:error`, which arrives first.
@@ -592,6 +627,27 @@ describe('useSyncTrigger', () => {
 
     expect(useSyncStore.getState().state).toBe('error')
     expect(useSyncStore.getState().error).toBe('Connection timed out')
+  })
+
+  it('tells nobody that a scheduled tick did not find a peer; the status waits for it (#7629)', async () => {
+    mockListPeerRefs.mockResolvedValue([makePeerRow({ peer_id: 'PEER_AWAY' })])
+    const { result } = renderHook(() => useSyncTrigger())
+    await act(async () => {
+      await result.current.syncAll()
+    })
+
+    act(() => {
+      mockStartSync.mock.lastCall?.[1]?.({
+        kind: 'sync',
+        state: 'not_found',
+        remote_device_id: 'PEER_AWAY',
+        ops_received: 0,
+        ops_sent: 0,
+      })
+    })
+
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(useSyncStore.getState()).toMatchObject({ state: 'waiting', waitingFor: 'PEER_AWAY' })
   })
 
   it('drops an `offline` the network has come back from on a scheduled tick', async () => {

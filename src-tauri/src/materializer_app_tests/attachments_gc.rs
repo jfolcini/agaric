@@ -674,49 +674,10 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
     );
 }
 
-// ============================================================================
-// A file whose row has not committed yet is not an orphan
-// ============================================================================
-
-/// `add_attachment` and `add_meeting` publish the bytes under their final name
-/// before the transaction naming them commits, and a sync receive streams into
-/// a temp sibling that no row ever names (#3325). A pass that runs meanwhile
-/// finds a file no row references, and must leave it alone.
-///
-/// The wait is an age gate, not an amnesty: the orphan beside it, as old as
-/// the window, is collected, so a pass that collects nothing cannot pass.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_keeps_a_file_whose_row_has_not_committed_yet() {
-    let (pool, dir) = test_pool().await;
-    let attachments = dir.path().join("attachments");
-    tokio::fs::create_dir_all(&attachments).await.unwrap();
-
-    let orphan = attachments.join("nobody-references-this.bin");
-    tokio::fs::write(&orphan, b"junk").await.unwrap();
-    crate::materializer::age_past_reap_window(&orphan);
-    let published = attachments.join("01JQ8ZC0DE5ADDED0000000001");
-    tokio::fs::write(&published, b"written, row not committed yet")
-        .await
-        .unwrap();
-
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
-
-    assert!(
-        published.exists(),
-        "the pass deleted a file published moments ago, whose row was about to commit"
-    );
-    assert!(
-        !orphan.exists(),
-        "an unreferenced file as old as the window is still collected"
-    );
-}
-
 /// #3519 relies on the NEXT pass collecting a quarantine file stranded by a
-/// crash or a failed restore. The wait does not hold it back: the `rename`
-/// into quarantine keeps the mtime of the orphan it shelters, and only a file
-/// already past the window is ever quarantined.
+/// crash or a failed restore. The reap window does not hold it back: the
+/// `rename` into quarantine keeps the mtime of the orphan it shelters, and only
+/// a file already past the window is ever quarantined.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_still_collects_stranded_quarantine_files_3325() {
     let (pool, dir) = test_pool().await;

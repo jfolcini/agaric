@@ -78,7 +78,7 @@ Each sort reads its rows in order from an index and stops at the page size inste
 
 ## Page rows
 
-A page row shows the title, starting at the row's padding; then a metadata column of `inbound_link_count` (link icon), `child_block_count` (list icon) and relative time, each in a fixed slot and named in a tooltip, so the column holds still from row to row; then the select and bookmark controls. What else a page offers is in the row's menu (`usePageRowMenu.tsx`). The virtualizer estimates every row at `PAGE_ROW_HEIGHT` (next to `HEADER_ROW_HEIGHT` in `src/components/PageBrowser.tsx`); `measureElement` corrects it to the rendered height.
+A page row shows the page's icon, if it has one, and the title, starting at the row's padding; then a metadata column of `inbound_link_count` (link icon), `child_block_count` (list icon) and relative time, each in a fixed slot and named in a tooltip, so the column holds still from row to row; then the select and bookmark controls. What else a page offers is in the row's menu (`usePageRowMenu.tsx`). The virtualizer estimates every row at `PAGE_ROW_HEIGHT` (next to `HEADER_ROW_HEIGHT` in `src/components/PageBrowser.tsx`); `measureElement` corrects it to the rendered height.
 
 A page in a folder is the same row, indented by its depth and named by the last part of its path. A page that holds pages, and a folder that is no page, carry an arrow and the number of pages under them, counted over the whole space (`usePageBrowserFolders`, from the page index) so the number does not grow as the list loads, nor shrink in a search. The folded folders are a preference of the space (`PREFERENCES.pagesFolded`); a search shows every match, folded or not. The page's *Pages tree* (`PageTreeItem`) is another list and keeps its own rows.
 

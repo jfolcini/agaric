@@ -160,12 +160,9 @@ describe('AddFilterPopover', () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TAGS' })
-    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-      if (cmd === 'list_tags_by_prefix') {
-        const { prefix } = args as { prefix: string }
-        return [
-          { tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null },
-        ].filter((tag) => tag.name.startsWith(prefix))
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_all_tags_in_space') {
+        return [{ tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null }]
       }
       return null
     })
@@ -184,12 +181,9 @@ describe('AddFilterPopover', () => {
   it('filters the tag picker by name and reports an empty result honestly', async () => {
     const user = userEvent.setup()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TAGS' })
-    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-      if (cmd === 'list_tags_by_prefix') {
-        const { prefix } = args as { prefix: string }
-        return [
-          { tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null },
-        ].filter((tag) => tag.name.startsWith(prefix))
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_all_tags_in_space') {
+        return [{ tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null }]
       }
       return null
     })
@@ -470,6 +464,7 @@ describe('AddFilterPopover', () => {
     })
 
     it('offers the advanced facets when showAdvancedFacets is set', async () => {
+      mockedInvoke.mockImplementation(mockInvokeCommands({ list_all_tags_in_space: () => [] }))
       const user = userEvent.setup()
       render(<AddFilterPopover onAddFilter={vi.fn()} showAdvancedFacets />)
       await openPopover(user)
@@ -1069,7 +1064,7 @@ describe('AddFilterPopover', () => {
             { id: 'PAGE_A', content: 'Roadmap' },
             { id: 'PAGE_B', content: 'Backlog' },
           ]
-        if (cmd === 'list_tags_by_prefix')
+        if (cmd === 'list_all_tags_in_space')
           return [{ tag_id: '01JTAGURGENT', name: 'urgent', usage_count: 1, updated_at: null }]
         return null
       })

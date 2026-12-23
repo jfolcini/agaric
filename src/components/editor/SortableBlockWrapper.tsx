@@ -76,8 +76,6 @@ export interface SortableBlockWrapperProps {
   // ── Tree / collapse state ──────────────────────────────────────────
   hasChildren: boolean
   isCollapsed: boolean
-  /** True when this row is a descendant of a just-expanded parent. */
-  isAnimating: boolean
   /**
    * Precomputed aria-setsize / aria-posinset for the sibling group.
    *
@@ -112,7 +110,6 @@ function SortableBlockWrapperInner({
   rovingEditor,
   hasChildren,
   isCollapsed,
-  isAnimating,
   siblingSetsize,
   siblingPosinset,
   properties,
@@ -248,7 +245,6 @@ function SortableBlockWrapperInner({
         // The row takes the focus; `SortableBlock` draws its ring around the
         // block's frame (`group-focus/row`): checkbox, text and chips, clear of the gutter.
         isCursor && 'group/row focus:outline-hidden',
-        isAnimating && 'block-children-enter',
         // Committed faint row-level drop-over tint so the whole
         // landing row reads as the target (Notion/Logseq idiom), not just the
         // 5px bar. Gated on the existing `showDropIndicator`, independent of

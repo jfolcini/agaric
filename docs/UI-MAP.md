@@ -56,12 +56,12 @@ App
 │       └── ScrollArea
 │           └── ViewDispatcher → one of the Views below
 ├── PhoneNavBar                  (bottom bar; touch phone only)
+├── KeyboardShortcuts            (? hotkey)
+├── QuickCaptureDialog           (global hotkey)
 ├── Suspense
-│   ├── KeyboardShortcuts        (lazy, ? hotkey)
 │   ├── WelcomeModal             (lazy, first-run)
 │   ├── GestureCoachMark         (lazy, touch, after the first line written)
-│   ├── BugReportDialog          (lazy)
-│   └── QuickCaptureDialog       (lazy, global hotkey)
+│   └── BugReportDialog          (lazy)
 └── Toaster
 ```
 

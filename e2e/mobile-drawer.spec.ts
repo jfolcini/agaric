@@ -7,7 +7,7 @@
  * `Input.dispatchTouchEvent`), so any document touch listener sees a real finger.
  *
  * Also: a narrow window's Agenda row, and which touch screens get the drawer
- * rather than the pinned sidebar.
+ * rather than the pinned sidebar, and the move a tapped row's icon makes.
  */
 
 import { devices } from '@playwright/test'
@@ -102,4 +102,42 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
     await expect(page.locator('[data-slot="sidebar"]:not([data-mobile])')).toBeInViewport()
     await expect(page.getByTestId('mobile-sidebar-trigger')).toHaveCount(0)
   })
+})
+
+for (const { row, icon, moves } of [
+  { row: 'Tags', icon: '.lucide-tag', moves: ['icon-swing'] },
+  // The longest: its last step starts after the walk has begun.
+  { row: 'Graph', icon: '.lucide-network', moves: ['icon-fill', 'icon-walk', 'icon-fill'] },
+]) {
+  test(`the icon of a tapped ${row} row moves once, before the drawer has left @mobile`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const drawer = await openMobileSidebar(page)
+    const ended = page.evaluate(
+      (selector) =>
+        new Promise<string[]>((resolve) => {
+          const names: string[] = []
+          document.addEventListener('animationend', (e) => {
+            const target = e.target as Element
+            if (target.closest(selector)) names.push(e.animationName)
+            if (target.matches('[data-mobile="true"][data-state="closed"]')) resolve(names)
+          })
+        }),
+      icon,
+    )
+    await drawer.getByRole('button', { name: row, exact: true }).tap()
+    expect(await ended).toEqual(moves)
+    await expect(drawer).toHaveCount(0)
+  })
+}
+
+test('Sync leaves the drawer open, so a tap does not mark it @mobile', async ({ page }) => {
+  await waitForBoot(page)
+  const drawer = await openMobileSidebar(page)
+  // By its markup: with no device paired the tap opens a window, which hides the drawer's roles.
+  const sync = drawer.locator('[data-sidebar="menu-button"]', { hasText: 'Sync' })
+  await sync.tap()
+  await expect(page.getByRole('dialog', { name: 'No devices paired' })).toBeVisible()
+  await expect(sync).not.toHaveAttribute('data-tapped')
 })

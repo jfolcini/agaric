@@ -471,6 +471,8 @@ const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
   load_page_subtree: () => Promise.reject(new Error('test: load suppressed')),
   list_all_pages_in_space: () => [],
   list_all_tags_in_space: () => [],
+  // The query builder's tag list, once it has been open for the search's debounce.
+  list_tags_by_prefix: () => [],
   list_blocks: () => emptyPage,
   list_page_aliases_by_prefix: () => [],
   list_attachments: () => [],
@@ -4287,7 +4289,14 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
       }),
       undo_ops: (args) => {
         undone(args['ops'])
-        return []
+        return (args['ops'] as (typeof editRef)[]).map((ref) => ({
+          reversed_op: ref,
+          reversed_op_type: 'edit_block',
+          block_id: 'b1',
+          new_op_ref: { ...ref, seq: ref.seq + 10 },
+          new_op_type: 'edit_block',
+          is_redo: false,
+        }))
       },
     })
     useUndoStore.setState({ pages: new Map() })

@@ -140,6 +140,7 @@ const REAL_BACKEND_SPECS = [
   'new-page-from-template.spec.ts',
   'outgoing-links.spec.ts',
   'page-alias-add.spec.ts',
+  'page-icon.spec.ts',
   'page-kebab.spec.ts',
   'page-link-create.spec.ts',
   'page-link-prefetch.spec.ts',

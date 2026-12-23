@@ -382,3 +382,31 @@ test('Back closes the slash menu and stays on the page @mobile @editor', async (
   await expect(pageTitle(page)).toHaveText('Quick Notes')
   await expect(editor).toBeFocused()
 })
+
+test.describe('before the welcome is answered @mobile @boot', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test("the icon's New note closes the welcome for that start only; Start writing closes it for good (#7665)", async ({
+    page,
+  }) => {
+    const welcomeOn = (start: Page) => start.getByRole('dialog', { name: 'Welcome to Agaric' })
+    await bindShareBridge(page)
+    await waitForBoot(page)
+    await expect(welcomeOn(page)).toBeVisible()
+
+    await comeBackWith(page, { action: 'capture' })
+    await expect(page.getByRole('textbox', { name: 'Quick capture content' })).toBeFocused()
+    await expect(welcomeOn(page)).toHaveCount(0)
+
+    // A start is a new page on this browser's storage.
+    const second = await page.context().newPage()
+    await waitForBoot(second)
+    await welcomeOn(second).getByRole('button', { name: 'Start writing' }).click()
+    await expect(welcomeOn(second)).toHaveCount(0)
+
+    const third = await page.context().newPage()
+    await waitForBoot(third)
+    await third.waitForLoadState('networkidle')
+    await expect(welcomeOn(third)).toHaveCount(0)
+  })
+})

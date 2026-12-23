@@ -975,11 +975,13 @@ mod tests {
                 .await
                 .unwrap();
         }
-        // It rang, so it is not among the cancelled ones.
-        let after = hand_over(&pool, local(TODAY, "11:00"), &[], false, &*sink)
-            .await
-            .unwrap();
-        assert_eq!(titles(&after), [""; 0]);
+        // It rang at the instant it was due, so it is not among the cancelled ones.
+        for time in ["09:00", "11:00"] {
+            let after = hand_over(&pool, local(TODAY, time), &[], false, &*sink)
+                .await
+                .unwrap();
+            assert_eq!(titles(&after), [""; 0]);
+        }
         assert_eq!(sent.lock().unwrap().len(), 0, "Android announced it");
     }
 

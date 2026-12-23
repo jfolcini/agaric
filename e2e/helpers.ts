@@ -1847,9 +1847,15 @@ export async function dragBlock(page: Page, source: Locator, target: Locator): P
 // it before lifting. Do not lower without checking it.
 export const TOUCH_HOLD_MS = 550
 
+interface TouchPoint {
+  x: number
+  y: number
+}
+
+/** `others` are the places of more fingers on the screen. */
 interface TouchPipeline {
-  start: (x: number, y: number) => Promise<void>
-  move: (x: number, y: number) => Promise<void>
+  start: (x: number, y: number, ...others: TouchPoint[]) => Promise<void>
+  move: (x: number, y: number, ...others: TouchPoint[]) => Promise<void>
   end: () => Promise<void>
 }
 
@@ -1860,18 +1866,17 @@ export async function withTouch(
   const cdp = await page.context().newCDPSession(page)
   const dispatch = async (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
-    x?: number,
-    y?: number,
+    fingers: TouchPoint[] = [],
   ): Promise<void> => {
     await cdp.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: x === undefined || y === undefined ? [] : [{ x, y }],
+      touchPoints: fingers.map((at, id) => ({ ...at, id })),
     })
   }
   try {
     await run({
-      start: (x, y) => dispatch('touchStart', x, y),
-      move: (x, y) => dispatch('touchMove', x, y),
+      start: (x, y, ...others) => dispatch('touchStart', [{ x, y }, ...others]),
+      move: (x, y, ...others) => dispatch('touchMove', [{ x, y }, ...others]),
       end: () => dispatch('touchEnd'),
     })
   } finally {

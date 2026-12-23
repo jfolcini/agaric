@@ -149,13 +149,14 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
 })
 
 test.describe('Batch actions on more blocks than one batch command takes @editor', () => {
-  const BULK_WRITE_MS = 60_000
+  // The undo writes one op per block on an unoptimised build, over a minute on a slow runner.
+  const BULK_WRITE_MS = 180_000
 
   test('Select All on 5,001 blocks sets TODO and deletes every one, and Undo brings them back', async ({
     page,
   }) => {
     // Seeding and each bulk step write every block, one op at a time on the bridge.
-    test.setTimeout(300_000)
+    test.setTimeout(480_000)
     await waitForBoot(page)
     const title = 'Over one batch'
     const pageId = await seedBlocks(page, title, 5001)

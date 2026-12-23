@@ -149,6 +149,7 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'attachments',
         'bookmark',
         'saved_view',
+        'icon',
         'tag_properties',
         'pdf_attachment',
         'pdf_page',

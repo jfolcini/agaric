@@ -180,6 +180,11 @@ describe('renameNested', () => {
       { kind: 'validation', message: 'taken', code: 'DuplicatePageTitle' },
       'The pages under it keep their names: one of the new titles is taken',
     ],
+    [
+      "taken by a tag's page",
+      { kind: 'validation', message: 'taken', code: 'TagPageTitleTaken' },
+      'The pages under it keep their names: one of the new titles is taken',
+    ],
     ['else', { kind: 'database', message: 'x' }, 'The pages under it could not be renamed'],
   ])('says the others keep their names when the batch is refused: %s', async (_n, err, toast) => {
     vi.spyOn(logger, 'warn').mockImplementation(() => undefined)

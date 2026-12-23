@@ -176,7 +176,8 @@ export const common: Record<string, string> = {
   // the reasons and a hint explaining why it is disabled, the screen-reader label of the (i)
   // button beside it that shows the reason, its ConfirmDialog ({{name}} = the space name;
   // {{count}} = number of items in that space's Trash, which nothing lists once the space is
-  // gone), and an error toast.
+  // gone, or, in the two "Views" texts, of its saved views; {{trash}} = the text about the
+  // Trash, two whole sentences), and an error toast.
   'space.deleteSpaceLabel': 'Delete space',
   'space.deleteSpaceTooltipDisabled':
     'Delete every page in this space first — spaces can only be deleted when empty.',
@@ -190,6 +191,14 @@ export const common: Record<string, string> = {
     "{{count}} item in its Trash goes with it. You can't undo this.",
   'space.deleteConfirmTrashDescription_other':
     "{{count}} items in its Trash go with it. You can't undo this.",
+  'space.deleteConfirmViewsDescription_one':
+    "It has no pages. Its {{count}} saved view is deleted with it. You can't undo this.",
+  'space.deleteConfirmViewsDescription_other':
+    "It has no pages. Its {{count}} saved views are deleted with it. You can't undo this.",
+  'space.deleteConfirmViewsTrashDescription_one':
+    'Its {{count}} saved view is deleted with it. {{trash}}',
+  'space.deleteConfirmViewsTrashDescription_other':
+    'Its {{count}} saved views are deleted with it. {{trash}}',
   'space.deleteFailed': 'Failed to delete space',
 
   // Translators: error toasts in Settings › Spaces.
