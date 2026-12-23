@@ -1,4 +1,4 @@
-# Session 5095 — A tag or a file added to a block of a page purged elsewhere is kept
+# Session 5115 — A tag or a file added to a block of a page purged elsewhere is kept
 
 One more box on #7586, from a decision the maintainer made while its second PR was in review: a tag or an attachment that an offline device adds to an existing block of a page another device deletes for good must be kept, like text written on a page awaiting its purge (#7637).
 
