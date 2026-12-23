@@ -2,7 +2,7 @@
  * A block's metadata chips stay on their own row under its text
  * at every width, the leading controls (task checkbox, drag handle) sit on the
  * FIRST line of a wrapped block, and the page editor and the journal's block
- * views are capped at the 46rem reading width, centred in the content pane, with
+ * views are capped at the reading width, centred in the content pane, with
  * their header actions ending at the column's edge. On desktop a
  * depth-0 task's checkbox starts where the heading above the tree does, its
  * control lane hanging left of it, clear of the sidebar's resize rail.

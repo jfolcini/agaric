@@ -340,7 +340,7 @@ export function SettingsView(): React.ReactElement {
       {/* #1108 — grouped settings layout. A vertical rail on the left holds
           the tabs bucketed into labeled sections (Workspace / Integrations /
           Data & Sync / Help); the title and the active tab's panel take the
-          reading column to its right. */}
+          column to its right. */}
       <div className="flex items-start gap-6">
         {/* The whole rail is one tablist; each section is a labeled group of
             tabs so screen-reader users hear the grouping without the tabs

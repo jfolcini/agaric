@@ -1487,6 +1487,12 @@
   }
   margin-top: var(--heading-room, 0px);
 }
+/* Keeps that room in the row's height, which its placeholder takes over off
+   screen. On the placeholder too: a row that changed `display` as it is drawn
+   would lose the scroll position the browser holds for it. */
+.block-tree > li {
+  display: flow-root;
+}
 
 /* Match static block padding and min-height so text doesn't jump on focus/blur.
    On touch a shorter editor made a tap that blurred it grow the block, and the

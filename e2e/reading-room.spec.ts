@@ -151,6 +151,30 @@ test.describe('room above headings @editor @pages', () => {
     expect(await pitch()).toBe(shown)
   })
 
+  test('a heading at the top of the screen is still there in Page mode, its room above it', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const rows = Array.from(
+      { length: 40 },
+      (_, i) => [0, i % 8 === 4 ? `## Head ${i}` : `row ${i}`] as const,
+    )
+    await seedPage(page, TITLE, [...rows])
+    await openPageByTitle(page, TITLE)
+    const heading = page.getByRole('heading', { name: 'Head 12', exact: true })
+    await heading.waitFor()
+    const pane = page.locator('#main-content')
+    const top = async () => (await box(heading)).y - (await box(pane)).y
+    // The heading's own text at the top, the room above it scrolled away.
+    await pane.evaluate((el, y) => el.scrollBy(0, y), (await top()) - 6)
+    expect(await top()).toBeCloseTo(6, 0)
+
+    await page.keyboard.press('Control+e')
+    await expect(page.getByTestId('page-mode-editor')).toBeVisible()
+    await expect(page.getByTestId('mode-swap-outgoing')).toHaveCount(0)
+    expect(Math.abs((await top()) - 6)).toBeLessThanOrEqual(4)
+  })
+
   test('a drop above and one below a heading show their line there, and land there', async ({
     page,
   }) => {
