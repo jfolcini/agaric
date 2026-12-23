@@ -1,4 +1,4 @@
-# Session 5053 — unused parts are gone
+# Session 5067 — unused parts are gone
 
 The half of PR 9 of the design-system sweep (#7602) that does not touch `src/index.css`.
 
