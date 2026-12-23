@@ -34,6 +34,6 @@ The reviewer found five things. A first cut marked the unseen text at the import
 
 Mutants on the changed lines (`cargo mutants --in-diff`, each crate against its own tests): the sync crate left none missed. The engine crate's first pass left 23, each then killed by a test in that crate or removed with its site: a guard nothing could observe, a filter the next check already made, an ordering helper replaced by a sort on the purge's lamport time. A second pass over those functions missed none. The lines the review round changed after that were shown red by `just falsify` and not run through mutants again.
 
-Ran: the workspace's Rust tests on the rebased tree before the review round, the move, keep and sweep suites after it, `just clippy`, the doc-link check and `just gen-sqlx` (no diff). Not run: three devices, the snapshot catch-up path end to end, and the bridge and WebdriverIO lanes, which are CI's.
+Ran: the workspace's Rust tests on the rebased tree before the review round, the move, keep and sweep suites after it, `just clippy`, the doc-link check and `just gen-sqlx`. Not run: three devices, the snapshot catch-up path end to end, and the bridge and WebdriverIO lanes, which are CI's.
 
 Session 5017 announced this log as 5018. The numbering window had moved above that by the time it was written, so it took the next free number, twice: a log merged under the first one while this branch was in review.
