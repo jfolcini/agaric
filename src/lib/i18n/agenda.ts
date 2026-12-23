@@ -11,8 +11,8 @@ export const agenda: Record<string, string> = {
   // page) that lists the tasks completed that day. The number of those tasks follows it.
   'donePanel.title': 'Completed',
 
-  // Translators: DonePanel. "Load more" button under the list, its text while loading, and its
-  // screen-reader labels. "→" separates a page title from the task in each row (keep an arrow
+  // Translators: DonePanel. "Load more" button under the list and its screen-reader
+  // labels. "→" separates a page title from the task in each row (keep an arrow
   // pointing in your reading direction). "Untitled" = name shown for a page with no title.
   // "Completed items" = screen-reader name of the panel; {{title}} = a page title.
   'donePanel.loadMore': 'Load more',
@@ -77,8 +77,8 @@ export const agenda: Record<string, string> = {
     'Sorted and grouped within the tasks loaded so far — load more to cover the whole agenda.',
 
   // Translators: Agenda tab of the Journal: "Load more" buttons at the bottom of the task list and
-  // of the list of projected occurrences (upcoming dates of repeating tasks), the button text while
-  // loading, and their screen-reader labels.
+  // of the list of projected occurrences (upcoming dates of repeating tasks), and their
+  // screen-reader labels.
   'agenda.loadMore': 'Load more',
   // Translators: Name shown for a page that has no title.
   'agenda.untitled': 'Untitled',
@@ -201,8 +201,8 @@ export const agenda: Record<string, string> = {
   'agendaFilter.valuedSubsumedByIsSet': "No effect — the property is already filtered as 'is set'",
   'agendaFilter.subsumedInfoLabel': 'Why the {{label}} filter has no effect',
 
-  // Translators: DuePanel: "Load more" button under the list, its text while loading, and its
-  // screen-reader labels; then a toast (brief pop-up message) when the panel cannot load.
+  // Translators: DuePanel: "Load more" button under the list and its screen-reader
+  // labels; then a toast (brief pop-up message) when the panel cannot load.
   // "→" separates a page title from the task in each row (keep an arrow pointing in your
   // reading direction). "Untitled" = name shown for a page with no title.
   'duePanel.loadMore': 'Load more',

@@ -248,7 +248,7 @@ function VoiceNoteRecorder({
     idle: { label: t('voiceNote.record'), icon: <Mic />, onClick: () => void startRecording() },
     starting: { label: t('voiceNote.record'), icon: <Mic />, onClick: undefined },
     recording: { label: t('voiceNote.stop'), icon: <Square />, onClick: stopRecording },
-    saving: { label: t('voiceNote.saving'), icon: <Square />, onClick: undefined },
+    saving: { label: t('voiceNote.stop'), icon: <Square />, onClick: undefined },
     failed: { label: t('voiceNote.retry'), icon: <RotateCcw />, onClick: retrySave },
   }[phase]
 

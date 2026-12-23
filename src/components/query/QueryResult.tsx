@@ -449,8 +449,7 @@ export function QueryResult({
                 size="sm"
                 onClick={fetchResults}
                 aria-label={t('action.retry')}
-                disabled={loading || loadingMore}
-                aria-busy={loading || loadingMore}
+                loading={loading || loadingMore}
               >
                 {t('action.retry')}
               </Button>

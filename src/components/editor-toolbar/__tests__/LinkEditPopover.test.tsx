@@ -23,8 +23,8 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 // ── Mock UI components ───────────────────────────────────────────────────
-// Input and Button render real <input> / <button> elements, but we mock them
-// to avoid any Radix/CSS dependencies while preserving behaviour.
+// Button renders a real <button>, but we mock it to avoid any Radix/CSS
+// dependencies while preserving behaviour.
 
 vi.mock('@/components/ui/button', () => ({
   Button: ({

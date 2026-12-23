@@ -150,7 +150,6 @@ export function QuickCaptureRow(): React.ReactElement | null {
               data-testid="quick-capture-shortcut-input"
             />
             <Button
-              size="sm"
               onClick={() => {
                 void handleSave()
               }}
@@ -160,7 +159,6 @@ export function QuickCaptureRow(): React.ReactElement | null {
               {t('keyboard.settings.saveButton')}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={handleCancel}
               disabled={pending}

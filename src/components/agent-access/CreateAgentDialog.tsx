@@ -224,7 +224,7 @@ export function CreateAgentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('agentAccess.agents.cancel')}
             </Button>
-            <Button type="submit" disabled={!canSubmit} aria-busy={submitting}>
+            <Button type="submit" disabled={!canSubmit} loading={submitting}>
               {t('agentAccess.agents.create')}
             </Button>
           </Footer>
