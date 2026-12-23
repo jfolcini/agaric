@@ -152,6 +152,7 @@ import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
 import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -503,15 +504,18 @@ function PageModeDocument({
   )
   useEffect(() => pageStore.subscribe(() => lists.tasksChanged()), [pageStore, lists])
   const [attachments] = useState(() => new PageAttachments(openedWithAttachments))
-  // The blocks' reference counts, read for the page as block mode reads them; a new read
-  // redraws the rows that show them.
+  // The blocks' reference counts and attached tags, read for the page as block mode reads them;
+  // a new read redraws the rows that show them.
   const refCounts = useBlockRefCounts(pageId)
   const refCountsRef = useRef(refCounts)
+  const blockTags = usePageBlockTags()
+  const blockTagsRef = useRef(blockTags)
   const [rowListeners] = useState(() => new Set<() => void>())
   useEffect(() => {
     refCountsRef.current = refCounts
+    blockTagsRef.current = blockTags
     for (const listener of rowListeners) listener()
-  }, [refCounts, rowListeners])
+  }, [refCounts, blockTags, rowListeners])
   const restingDay = use(RestingDayContext)
   const restingDayRef = useRef(restingDay)
   useEffect(() => {
@@ -626,6 +630,11 @@ function PageModeDocument({
         propertiesOf: (id: string) => properties.of(id),
         attachmentsOf: (id: string) => attachments.of(id),
         refCountOf: (id: string) => refCountsRef.current[id] ?? 0,
+        tagsOf: (id: string) =>
+          tagsBesideText(
+            blockTagsRef.current[id],
+            pageStore.getState().blocksById.get(id)?.content ?? '',
+          ),
         restingDayOf: () => restingDayRef.current,
         subscribe: (listener: () => void) => {
           rowListeners.add(listener)

@@ -1267,10 +1267,9 @@ async fn list_backlinks_happy_path() {
 /// and `list_backlinks_grouped_inner` rejects only an EMPTY id, so a
 /// malformed one bound a string that matched nothing and came back as an
 /// empty grouped response: an agent reads "this block has no backlinks"
-/// and does not retry. `BlockId::from_string` rejects it instead. The
-/// lowercase arm is the other half of the pair — that constructor must
-/// still uppercase, or the fix would trade a false negative for a
-/// regression on the case the boundary normalisation existed to serve.
+/// and does not retry. It is looked up as a page's name instead, and refused
+/// when no page has it. The lowercase arm is the other half of the pair: an
+/// id must still be uppercased.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_backlinks_malformed_block_id_errors_rather_than_empty() {
     let (tools, mat, _dir) = mk_tools().await;
@@ -1297,14 +1296,12 @@ async fn list_backlinks_malformed_block_id_errors_rather_than_empty() {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, AppError::Ulid(_)),
-            "block_id {bad:?} must surface as AppError::Ulid, got {err:?}"
+            matches!(err, AppError::Validation { .. }),
+            "block_id {bad:?} must be refused, got {err:?}"
         );
     }
 
-    // Lowercase still resolves: `canonical_ulid` compares against the
-    // uppercased input, so dropping `normalize_ulid_arg` here changed
-    // nothing for the case an agent actually mangles.
+    // Lowercase still resolves, the case an agent actually mangles.
     let lower = target.id.as_str().to_lowercase();
     assert_ne!(lower, target.id.as_str(), "test setup: id has letters");
     let via_lower = tools
@@ -4311,6 +4308,97 @@ async fn resolve_answers_a_shared_name_with_its_lowest_id_6278() {
         .await
         .expect_err("the space must be named");
     assert!(matches!(err, AppError::Ulid(_)), "got {err:?}");
+}
+
+/// The read tools promise a page's title or alias in place of its id, as the
+/// write tools do: `resolve` and the primer say so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_reads_take_the_page_by_name() {
+    let (tools, mat, _dir) = mk_tools().await;
+    let space = mk_space(&tools.pool, "S").await;
+    let page = mk_named(&tools, &mat, &space, "page", "Garden").await;
+    let source = mk_named(&tools, &mat, &space, "page", "Compost").await;
+    create_block_inner(
+        &tools.pool,
+        DEV,
+        &mat,
+        "content".into(),
+        format!("Feeds [[{page}]]"),
+        Some(BlockId::from_trusted(&source)),
+        None,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    for (tool, field) in [
+        ("get_page", "page_id"),
+        ("get_page_markdown", "page_id"),
+        ("list_backlinks", "block_id"),
+    ] {
+        let by = |arg: &str| {
+            let args = json!({ field: arg, "space_id": space });
+            let tools = &tools;
+            async move { tools.call_tool(tool, args, &test_ctx()).await }
+        };
+        let by_id = by(&page).await.expect("by id");
+        assert_eq!(by("garden").await.expect("by title"), by_id, "{tool}");
+        let err = by("Greenhouse").await.expect_err("no such page");
+        assert!(
+            matches!(err, AppError::Validation { .. }),
+            "{tool}: got {err:?}"
+        );
+    }
+    let backlinks = tools
+        .call_tool(
+            "list_backlinks",
+            json!({"block_id": "Garden", "space_id": space}),
+            &test_ctx(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(backlinks["groups"][0]["page_title"], "Compost");
+}
+
+/// A dated block says little without its page: an agent listing what is due
+/// names where each task lives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn get_agenda_rows_carry_their_page_title() {
+    let (tools, mat, _dir) = mk_tools().await;
+    let space = mk_space(&tools.pool, "S").await;
+    let page = mk_named(&tools, &mat, &space, "page", "Garden").await;
+    let task = create_block_inner(
+        &tools.pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "Order seed potatoes".into(),
+        Some(BlockId::from_trusted(&page)),
+        None,
+    )
+    .await
+    .unwrap();
+    crate::commands::set_due_date_inner(
+        &tools.pool,
+        DEV,
+        &mat,
+        task.id.as_str().into(),
+        Some("2099-01-03".into()),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let result = tools
+        .call_tool(
+            "get_agenda",
+            json!({"start_date": "2099-01-01", "end_date": "2099-01-05", "space_id": space}),
+            &test_ctx(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(result["items"].as_array().unwrap().len(), 1);
+    assert_eq!(result["items"][0]["page_title"], "Garden");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

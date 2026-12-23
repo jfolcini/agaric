@@ -168,7 +168,7 @@ export function AgendaResults({
   // ── Keyboard navigation ────────────────────────────────────
   const listRef = useRef<HTMLDivElement>(null)
   useKeepListFocus(listRef)
-  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
+  const { setListEl, scroller, scrollMargin } = useListScroller()
 
   // The groups keep this order.
   const sortedBlocks = useMemo(
@@ -273,7 +273,7 @@ export function AgendaResults({
     itemHeight: 56,
     focusedIndex,
     listRef,
-    scrollParentRef,
+    scroller,
     scrollMargin,
   })
 

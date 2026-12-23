@@ -189,6 +189,23 @@ test.describe('Settings › Appearance @settings @search', () => {
     }
   })
 
+  test('with more contrast, the Light card in a dark app has the text of the Light theme', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ contrast: 'more' })
+    await openAppearance(page)
+    const inks = (el: Element) =>
+      ['--foreground', '--muted-foreground'].map((token) =>
+        getComputedStyle(el).getPropertyValue(token),
+      )
+    await pickTheme(page, 'Light')
+    const own = await page.locator('html').evaluate(inks)
+    await pickTheme(page, 'Dark')
+    await expect.poll(() => page.locator('html').evaluate(inks)).not.toEqual(own)
+    const preview = themeCard(page, 'Light').locator('[data-slot="theme-preview"]').first()
+    expect(await preview.evaluate(inks)).toEqual(own)
+  })
+
   test('a theme and a note typeface reach the notes, and are kept after leaving Settings', async ({
     page,
   }) => {

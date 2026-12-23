@@ -67,6 +67,7 @@ import { isOnBlockRefChip } from '@/hooks/useBlockRefPeek'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useBlockTagChips } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertyDefForEdit } from '@/hooks/usePropertyDefForEdit'
 import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
@@ -306,6 +307,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
  */
 function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
   const pageRestingDay = use(RestingDayContext)
+  const tagIds = useBlockTagChips(props.blockId, props.content)
   const {
     blockId,
     content,
@@ -514,6 +516,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             scheduledDate={scheduledDate === restingDay ? null : scheduledDate}
             onOpenDatePicker={onOpenDatePicker}
             properties={properties}
+            tagIds={tagIds}
             filteredProperties={filteredProperties}
             maxInlineProperties={maxInlineProperties}
             attachmentCount={attachmentCount}

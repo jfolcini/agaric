@@ -2853,6 +2853,7 @@ mark[data-highlight-color='purple'] {
   }
 
   /* Text goes to the default theme's ink, or its near-white, in every theme. */
+  .theme-light,
   :root {
     --foreground: oklch(0.2 0.008 70);
     --secondary-foreground: oklch(0.3 0.01 70);

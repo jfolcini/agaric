@@ -104,11 +104,11 @@ async function auditClean(container: Element): Promise<void> {
 }
 
 describe('AgentList — empty', () => {
-  it('shows the empty state with the migration sentence and Add agent', async () => {
+  it('shows the empty state with what to do next and Add agent', async () => {
     const { container } = render(<AgentList bridge={BRIDGE} />)
 
     expect(await screen.findByText('No agents yet')).toBeInTheDocument()
-    expect(screen.getByText(/replace that client's agaric-ro and agaric-rw entries/)).toBeVisible()
+    expect(screen.getByText(/copy its config into that client/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add agent' })).toBeInTheDocument()
     expect(screen.queryAllByTestId('mcp-agent-row')).toHaveLength(0)
     await auditClean(container)

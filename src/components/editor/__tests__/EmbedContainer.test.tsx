@@ -112,6 +112,7 @@ function served<T>(command: string, answer: () => T): T | Promise<never> {
 function installBackend(): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
+      list_block_tags_in_page: () => [],
       batch_resolve: (args) => {
         const ids = (args['ids'] as string[]) ?? []
         return served('batch_resolve', () =>
