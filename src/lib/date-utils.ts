@@ -14,6 +14,7 @@ import {
   startOfWeek,
 } from 'date-fns'
 
+import { NEUTRAL_CHIP } from '@/components/ui/meta-chip'
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
 
@@ -286,8 +287,7 @@ export function getCalendarMonthRange(date: Date): { startDate: string; endDate:
  *
  * Past → alert-error (overdue), today → the due-date amber, apart from the
  * ink P2 chip beside it, future → neutral, like the scheduled chip:
- * only overdue and today carry a hue. `secondary`, not `muted`: muted text
- * on `--muted` is under 4.5:1.
+ * only overdue and today carry a hue.
  * Used by the inline due-date chip in `BlockInlineControls` and the agenda
  * results list.
  */
@@ -295,7 +295,7 @@ export function dueDateColor(dateStr: string): string {
   const todayStr = getTodayString()
   if (dateStr < todayStr) return 'bg-alert-error text-alert-error-foreground'
   if (dateStr === todayStr) return 'bg-date-due text-date-due-foreground'
-  return 'bg-chip text-chip-foreground'
+  return NEUTRAL_CHIP
 }
 
 /** Check if a string is a YYYY-MM-DD date page title. */
