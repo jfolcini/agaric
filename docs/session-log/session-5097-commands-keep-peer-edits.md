@@ -16,6 +16,7 @@ Three review notes from #7631, #7562 and #7566 that were still true on `main`. A
 **Edited assertions**
 
 - `unanswered-save-peer-edit`: *a slash command after two saves* pinned the loss (`# …`, without `Peer: `). It keeps both now, also after the block is left.
+- `block-undo-chains-page-undo`: *after /h2…* holds the answer of the heading's save, no longer of every `edit_block`: the typing goes out first.
 - Unit tests that pinned an `edit`, `edit_block` or `splitBlock` call have the base in it, and stubs answer with the text they were sent, which the store now adopts.
 
 **Red first:** the new tests, run on `main`'s code.
