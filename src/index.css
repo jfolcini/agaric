@@ -957,6 +957,17 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
+/* The page before the script puts a theme and look on it: the ground of the default
+ * look, or every start would flash white. */
+:root:not([data-look]) {
+  --background: oklch(0.972 0.014 88);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look]) {
+    --background: oklch(0.205 0.012 60);
+  }
+}
+
 /* ── Look: Spore print ─────────────────────────────────────────────── */
 /* `useTheme` sets `data-look`, and a theme card for Light or Dark wears it too.
  * `:where()` keeps the blocks level with a custom stylesheet's `:root`, which
@@ -1342,11 +1353,16 @@
     );
   mask-composite: intersect;
 }
-/* From the scroller's corner, past its padding; full behind the bookmark's row alone. */
+/* From the scroller's corner, past its padding; full above the first note alone,
+ * which has the day's heading over it only where that is shown. */
 [data-day-picture='phone'] {
   top: calc(-1 * var(--pane-gutter));
   right: calc(-1 * var(--pane-gutter));
-  mask-image: linear-gradient(#000 3rem, var(--under-text) 4rem);
+  mask-image: linear-gradient(#000, var(--under-text) var(--pane-gutter));
+
+  @media (width >= 48rem) {
+    mask-image: linear-gradient(#000 3rem, var(--under-text) 4rem);
+  }
 }
 
 /* Settings' panel is centred on the page editor's axis, and its tab

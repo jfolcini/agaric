@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
 export type AddFilterItem = {
@@ -81,6 +82,8 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
         align="start"
         className={cn('w-80', form ? 'space-y-2' : 'p-1')}
         aria-label={t('filters.addFilter')}
+        // Its close is still running when the next button is pressed.
+        onCloseAutoFocus={keepFocusThatMovedOn}
       >
         {form ? (
           <>

@@ -19,7 +19,7 @@ import { applyContentEdit } from '@/components/block-tree/use-block-slash-comman
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
-import { useBlockReschedule } from '@/hooks/useBlockReschedule'
+import { rescheduleTask } from '@/hooks/useBlockReschedule'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { t } from '@/lib/i18n'
 import {
@@ -155,6 +155,10 @@ beforeEach(() => {
     set_due_date: ({ blockId, date }) => lands(blockId as string, { due_date: date as string }),
     set_scheduled_date: ({ blockId, date }) =>
       lands(blockId as string, { scheduled_date: date as string }),
+    set_property_batch: async ({ blockIds, key, value }) => {
+      await lands((blockIds as string[])[0] as string, { [key as string]: value })
+      return { updated: 1, op_refs: [] }
+    },
     get_block: ({ blockId }) => makeBlockRow({ ...(backend.find((r) => r.id === blockId) as Row) }),
     set_todo_state_batch: async ({ blockIds, state }) => {
       await answer.promise
@@ -212,9 +216,6 @@ async function typeCheckbox(): Promise<void> {
   await drained()
 }
 
-const reschedule = (blockId: string) =>
-  renderHook(() => useBlockReschedule()).result.current.reschedule(blockId, '2026-01-05')
-
 const WRITES: [string, () => Promise<unknown>][] = [
   ['remove', () => store.getState().remove('A')],
   ['removeMany', () => store.getState().removeMany(['A', 'B'])],
@@ -229,8 +230,11 @@ const WRITES: [string, () => Promise<unknown>][] = [
   ['a typed checkbox', typeCheckbox],
   ['a picked due date', () => pickDate('due')],
   ['a picked scheduled date', () => pickDate('schedule')],
-  ['a rescheduled due date', () => reschedule('A')],
-  ['a rescheduled scheduled date', () => reschedule('C')],
+  ['a rescheduled due date', () => rescheduleTask({ id: 'A' }, { due_date: '2026-01-05' })],
+  [
+    'a rescheduled scheduled date',
+    () => rescheduleTask({ id: 'C' }, { scheduled_date: '2026-01-05' }),
+  ],
 ]
 
 describe.each(WRITES)('%s against a load', (_name, write) => {

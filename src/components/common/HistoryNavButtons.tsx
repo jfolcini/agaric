@@ -1,7 +1,8 @@
 /**
  * HistoryNavButtons — the header's Back / Forward, shown on every view except
- * a touch phone. A phone has none: Android's system back walks the same history
- * (`back-handlers.ts`), and the row's width goes to the journal stepper. A narrow
+ * a touch phone. There Android's system back walks the same history
+ * (`back-handlers.ts`), and the row's width goes to the journal stepper; an open
+ * page's bar has Back alone (`PhoneBackButton`). A narrow
  * desktop window keeps them: it has no system back. Hidden, not
  * unmounted, so the e2e specs can still drive the phone's `goBack` through it.
  *
@@ -14,23 +15,46 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
-import { selectNavHistory, useNavigationStore } from '@/stores/navigation'
+import { type NavHistory, selectNavHistory, useNavigationStore } from '@/stores/navigation'
 import { canStep, navigateBack, navigateForward } from '@/stores/navigation-history'
 import { useResolveStore } from '@/stores/resolve'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
+
+function useNavHistory(): NavHistory {
+  const spaceKey = useSpaceStore((s) => s.currentSpaceId ?? LEGACY_SPACE_KEY)
+  // Deleted pages are stepped over, so deleting one can leave an arrow with nowhere to go.
+  useResolveStore((s) => s.version)
+  return useNavigationStore((s) => selectNavHistory(s, spaceKey))
+}
+
+/** A phone page's Back, which stands in the menu button's place while there is a step back. */
+export function PhoneBackButton(): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (!canStep(useNavHistory(), -1)) return null
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      data-bar-back
+      className="-ml-3"
+      aria-label={t('nav.back')}
+      onClick={navigateBack}
+    >
+      <ArrowLeft aria-hidden="true" />
+    </Button>
+  )
+}
 
 export function HistoryNavButtons(): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
-  const spaceKey = useSpaceStore((s) => s.currentSpaceId ?? LEGACY_SPACE_KEY)
-  const history = useNavigationStore((s) => selectNavHistory(s, spaceKey))
-  // Deleted pages are stepped over, so deleting one can leave an arrow with nowhere to go.
-  useResolveStore((s) => s.version)
+  const history = useNavHistory()
   const backKeys = getShortcutKeys('navigateBack')
   const forwardKeys = getShortcutKeys('navigateForward')
 

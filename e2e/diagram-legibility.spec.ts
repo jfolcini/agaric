@@ -17,6 +17,7 @@ import {
   seedSearchBlocks,
   test,
   waitForBoot,
+  storeTheme,
 } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
@@ -35,7 +36,16 @@ const WIDE_FLOWCHART =
   '```mermaid\ngraph LR\n  Inbox --> Triage --> Today --> Doing --> Review --> Done\n  Triage --> Someday[Someday / maybe]\n  Doing --> Blocked[Blocked on someone]\n  Blocked --> Doing\n  Review --> Weekly[Weekly retrospective]\n  Done --> Archived[Archived for later reference] --> Reopened[Reopened next quarter]\n```'
 const TALL_FLOWCHART = `\`\`\`mermaid\ngraph TD\n${Array.from({ length: 14 }, (_, i) => `  S${i}[Step ${i}] --> S${i + 1}[Step ${i + 1}]`).join('\n')}\n\`\`\``
 
-const THEMES = ['light', 'dark', 'solarized-light', 'solarized-dark', 'dracula', 'one-dark-pro']
+const THEMES = [
+  'light',
+  'dark',
+  'spore-light',
+  'spore-dark',
+  'solarized-light',
+  'solarized-dark',
+  'dracula',
+  'one-dark-pro',
+]
 
 const VIEWPORTS = {
   phone: { width: 390, height: 844 },
@@ -286,11 +296,11 @@ function measureShapesAndLabels(page: Page) {
   })
 }
 
-for (const theme of ['light', 'dark']) {
+for (const theme of ['light', 'dark', 'spore-light', 'spore-dark']) {
   test(`every node has a border and edge labels sit on the page background (${theme}) @editor @mobile`, async ({
     page,
   }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await openSeeded(page, 'desktop', [FLOWCHART, CLASS_DIAGRAM])
     await expect(page.locator('[data-testid="mermaid-diagram"] svg')).toHaveCount(2)
 
@@ -306,7 +316,7 @@ for (const theme of THEMES) {
   test(`mermaid follows the tokens and meets the contrast targets in the ${theme} theme @editor @mobile`, async ({
     page,
   }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await openSeeded(page, 'desktop', [FLOWCHART, SEQUENCE])
     await expect(page.locator('[data-testid="mermaid-diagram"] svg')).toHaveCount(2)
 

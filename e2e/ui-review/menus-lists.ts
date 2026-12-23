@@ -5,6 +5,7 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activeDialog,
+  activeMenu,
   activePopover,
   chooseSelectOption,
   ipc,
@@ -116,6 +117,15 @@ export async function listMenus(scene: Scene): Promise<void> {
         .first()
         .click(),
     popover,
+  )
+  await dismiss(page, layout)
+  await shot(
+    'task-row-menu',
+    async () => {
+      // On a phone too: CDP touch fires no native `contextmenu`.
+      await page.getByTestId('agenda-results-item').first().click({ button: 'right' })
+    },
+    { crop: activeMenu(page), around: 60 },
   )
   await dismiss(page, layout)
 

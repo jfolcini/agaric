@@ -1123,18 +1123,6 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &["pages", "blocks"],
             )
         }
-        "list_unfinished_tasks" => {
-            let resp = list_unfinished_tasks_inner(
-                pool,
-                arg_req(args, "beforeDate"),
-                arg_or(args, "todoStates"),
-                opt_arg(args, "cursor").and_then(|v| v.as_str().map(str::to_owned)),
-                opt_arg(args, "limit").and_then(|v| v.as_i64()),
-                &arg_req::<SpaceScope>(args, "scope"),
-            )
-            .await?;
-            page_result(&serde_json::to_value(&resp).expect("serialize PageResponse"))
-        }
         "list_undated_tasks" => {
             let resp = list_undated_tasks_inner(
                 pool,
@@ -3277,7 +3265,7 @@ mod reader_delegation_tests {
     // (`commands/tag_properties.rs`), the preview after a `blocks` and a
     // `property_definitions` lookup. The write it previews is
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 74;
+    const SWEPT_ARM_COUNT: usize = 73;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

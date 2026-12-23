@@ -447,7 +447,7 @@ export function PageBrowserBatchToolbar({
       const count =
         propertyKey === 'todo_state'
           ? (await setTodoStateBatch(selectedIds, value)).updated
-          : unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value))
+          : unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value)).updated
       closePickers()
       onClearSelection()
       onMutated()

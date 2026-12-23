@@ -1,5 +1,5 @@
 /**
- * A task's state set outside its page, against the tauri-mock dispatch and read
+ * A task's state, dates and priority set outside its page, against the tauri-mock dispatch and read
  * back from it: what the toast says, and what its Undo and the page's own undo
  * take back.
  */
@@ -7,11 +7,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
-import { setRowTaskState } from '@/hooks/block-value-write'
+import { cycleRowTaskPriority, setRowTaskDates, setRowTaskState } from '@/hooks/block-value-write'
+import type { TaskDates } from '@/hooks/useBlockReschedule'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
+import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -140,6 +142,108 @@ describe('setRowTaskState', () => {
       t('blockTree.setTaskStateFailed'),
     )
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+})
+
+describe('setRowTaskDates', () => {
+  const TODAY = dayFromToday(0)
+  const LATER = dayFromToday(40)
+
+  it.each<[TaskDates, string]>([
+    [{ due_date: TODAY }, '“Submit report” is due today'],
+    [{ due_date: dayFromToday(1) }, '“Submit report” is due tomorrow'],
+    [{ due_date: LATER }, `“Submit report” is due ${dayInSentence(LATER)}`],
+    [{ scheduled_date: TODAY }, '“Submit report” is scheduled for today'],
+    [{ due_date: TODAY, scheduled_date: TODAY }, '“Submit report” is due today'],
+    [{ due_date: null }, '“Submit report” has no due date'],
+    [{ scheduled_date: null }, '“Submit report” has no scheduled date'],
+  ])('%j says %s, and Undo puts back exactly that', async (dates, message) => {
+    task('TODO')
+    dispatch('set_due_date', { blockId: BLOCK, date: '2026-06-01' })
+    dispatch('set_scheduled_date', { blockId: BLOCK, date: '2026-05-20' })
+    dispatch('set_priority', { blockId: BLOCK, level: '2' })
+    const before = read()
+
+    await expect(setRowTaskDates(before, dates)).resolves.toBe(true)
+    expect(read()).toMatchObject({ ...dates, priority: '2' })
+    const said = shown()
+    expect(said.message).toBe(message)
+
+    said.undo()
+    await vi.waitFor(() =>
+      expect(read()).toMatchObject({
+        due_date: '2026-06-01',
+        scheduled_date: '2026-05-20',
+        priority: '2',
+      }),
+    )
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it('two dates are one step of the page’s own undo', async () => {
+    await setRowTaskDates(task('TODO'), { due_date: TODAY, scheduled_date: TODAY })
+    await useUndoStore.getState().undo(PAGE)
+    expect(read()).toMatchObject({ due_date: null, scheduled_date: null })
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it('with the second of two dates refused, the first can still be undone', async () => {
+    const row = task('TODO')
+    const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property_batch')
+    const written = setRowTaskDates(row, { due_date: TODAY, scheduled_date: TODAY })
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    held[0]?.()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]?.(new Error('disk I/O error'))
+    expect(await written).toBe(true)
+    expect(read()).toMatchObject({ due_date: TODAY, scheduled_date: null })
+    const { message, undo } = shown()
+    expect(message).toBe('“Submit report” is due today')
+    undo()
+    await vi.waitFor(() => expect(read().due_date).toBeNull())
+  })
+
+  it('says a refused write failed, and that it was not written', async () => {
+    const before = task('TODO')
+    refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
+    await expect(setRowTaskDates(before, { due_date: TODAY })).resolves.toBe(false)
+    expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('journal.rescheduleFailed'))
+    expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+})
+
+describe('cycleRowTaskPriority', () => {
+  it.each<[string | null, string | null, string]>([
+    [null, '1', '“Submit report” is priority 1'],
+    ['1', '2', '“Submit report” is priority 2'],
+    ['3', null, '“Submit report” has no priority'],
+  ])('%s steps to %s and says so, and Undo puts it back', async (from, to, message) => {
+    const before = task('TODO')
+    dispatch('set_priority', { blockId: BLOCK, level: from })
+
+    await cycleRowTaskPriority(before)
+    expect(read().priority).toBe(to)
+    const said = shown()
+    expect(said.message).toBe(message)
+
+    said.undo()
+    await vi.waitFor(() => expect(read().priority).toBe(from))
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it('a second click before the row is drawn again steps on', async () => {
+    const before = task('TODO')
+    await Promise.all([cycleRowTaskPriority(before), cycleRowTaskPriority(before)])
+    expect(read().priority).toBe('2')
+  })
+
+  it('says a refused write failed', async () => {
+    const before = task('TODO')
+    refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
+    await cycleRowTaskPriority(before)
+    expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockTree.setPriorityFailed'))
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
 })

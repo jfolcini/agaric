@@ -71,7 +71,7 @@ test.describe('journal on a phone @journal @mobile @pages', () => {
     const day = page.locator('section[id^="journal-"]').first()
     await expect(day.getByRole('button', { name: 'Delete page', exact: true })).toHaveCount(0)
 
-    const more = day.getByRole('button', { name: 'Page actions', exact: true })
+    const more = page.getByRole('button', { name: 'Page actions', exact: true })
     await more.click()
     await activeSheet(page)
       .getByRole('menu', { name: 'Page actions' })
@@ -84,31 +84,6 @@ test.describe('journal on a phone @journal @mobile @pages', () => {
     await expect(confirm).toHaveCount(0)
     await expect(more).toBeFocused()
     await expect(page.getByText('Morning standup notes go here')).toBeVisible()
-  })
-
-  test('the day’s bookmark sits in its checkboxes’ column, its ⋮ on the right content edge', async ({
-    page,
-  }) => {
-    await waitForBoot(page)
-    const day = page.locator('section[id^="journal-"]').first()
-    // A column is a centre line, as the icons and the checkbox differ in width;
-    // unrounded, so a sub-pixel offset fails too.
-    const centreX = async (el: Locator) => {
-      const b = await el.boundingBox()
-      if (b == null) throw new Error('no box')
-      return b.x + b.width / 2
-    }
-    const icon = (button: Locator) => button.locator('svg').first()
-
-    expect(
-      await centreX(icon(day.getByRole('button', { name: 'Bookmark this page', exact: true }))),
-    ).toBe(await centreX(day.getByTestId('task-checkbox-todo').first()))
-    const more = await icon(
-      day.getByRole('button', { name: 'Page actions', exact: true }),
-    ).boundingBox()
-    if (more == null) throw new Error('no box')
-    // The view's 16 px gutter.
-    expect(more.x + more.width).toBe((page.viewportSize()?.width ?? 0) - 16)
   })
 
   test('one View button opens Group by and Sort by in a sheet', async ({ page }) => {

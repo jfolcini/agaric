@@ -966,7 +966,10 @@ describe('DuePanel', () => {
 
       render(<DuePanel date="2026-04-27" />)
 
-      expect(await screen.findByText('P1')).toBeInTheDocument()
+      // The task rows' own badge, as a picture.
+      const badge = await screen.findByTestId('priority-badge')
+      expect(badge).toHaveTextContent('P1')
+      expect(badge.tagName).toBe('SPAN')
     })
 
     it('has no a11y violations with projected entries', async () => {

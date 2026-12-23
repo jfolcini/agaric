@@ -1,52 +1,43 @@
 /**
- * useBlockReschedule — typed wrappers around setDueDate / setScheduledDate.
- *
- * Centralizes the per-block reschedule IPC calls so consumers don't
- * call the generated bindings directly. Each callback wraps the IPC
- * with structured logger.warn on failure (no silent .catch()) and
- * re-throws so callers retain their existing error handling.
- *
- * Pairs with usePropertySave and useBatchAttachments. `reschedule()`
- * owns the "decide due vs scheduled, then setX" decision for
- * `BlockListItem` and `RescheduleDropZone`.
+ * The one write of a task's due and scheduled dates from outside the editor: a
+ * task row, its menu, a drop on another day, the property drawer.
  */
-
-import { useCallback } from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import type { BlockRow, OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
 export const RESCHEDULE_FIELDS = ['due_date', 'scheduled_date'] as const
 export type RescheduleField = (typeof RESCHEDULE_FIELDS)[number]
 
+/** The dates to write, `YYYY-MM-DD`; `null` clears one, and one left out stays. */
+export type TaskDates = Partial<Record<RescheduleField, string | null>>
+
 /** Beside the block's id in a drag: the fields a drop moves, comma-separated. */
 export const RESCHEDULE_FIELDS_DRAG_TYPE = 'application/x-block-reschedule-fields'
 
-export interface UseBlockRescheduleReturn {
-  /** Set or clear (date=null) the due_date property for a block. Throws on failure (callers should handle). */
-  setDueDate: (blockId: string, date: string | null) => Promise<void>
-  /** Set or clear (date=null) the scheduled_date property for a block. Throws on failure. */
-  setScheduledDate: (blockId: string, date: string | null) => Promise<void>
-  /**
-   * Move a block's `fields` to `date`. Without them the scheduled date moves
-   * when it is the block's only one, else the due date; the due date too when
-   * `getBlock` fails.
-   *
-   * Each written field is patched into every mounted page store that owns the
-   * block. Throws if a setter fails, leaving that field in those stores alone.
-   */
-  reschedule: (blockId: string, date: string, fields?: readonly RescheduleField[]) => Promise<void>
+/**
+ * `fields` of a task moved to `date`; without them its scheduled date moves
+ * when that is the only one it has, else the due date.
+ */
+export function movedDates(
+  task: { [F in RescheduleField]?: BlockRow[F] | undefined },
+  date: string,
+  fields: readonly RescheduleField[] = [],
+): TaskDates {
+  if (fields.length > 0) return Object.fromEntries(fields.map((field) => [field, date]))
+  return task.scheduled_date && !task.due_date ? { scheduled_date: date } : { due_date: date }
 }
 
 // Date chips read the native date column from the page store, and no
 // `block:properties-changed` target writes native columns back into it.
-function patchOwningPageStores(blockId: string, field: RescheduleField, date: string): void {
+function patchOwningPageStores(blockId: string, dates: TaskDates): void {
   forEachPageStore((_pageId, store) => {
     if (!storeOwnsBlock(store, blockId)) return
     store.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: date } : b)),
+      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...dates } : b)),
     }))
   })
 }
@@ -62,49 +53,30 @@ function holdPageLoads(): () => void {
   }
 }
 
-async function defaultField(blockId: string): Promise<RescheduleField> {
-  try {
-    const block = unwrap(await commands.getBlock(blockId))
-    return block.scheduled_date && !block.due_date ? 'scheduled_date' : 'due_date'
-  } catch (err) {
-    logger.warn(
-      'useBlockReschedule',
-      'reschedule getBlock lookup failed; falling back to setDueDate',
-      { blockId },
-      err,
-    )
-    return 'due_date'
+/**
+ * Write `dates` on a task, and into every mounted page that shows it. Returns
+ * the write's ops, which `recordBlockWrite` makes undoable. Throws on failure.
+ */
+export async function rescheduleTask(
+  task: Pick<BlockRow, 'id'>,
+  dates: TaskDates,
+): Promise<OpRef[]> {
+  const refs: OpRef[] = []
+  for (const field of RESCHEDULE_FIELDS) {
+    const date = dates[field]
+    if (date === undefined) continue
+    try {
+      const set = unwrap(
+        await commands.setPropertyBatch([task.id], field, date).finally(holdPageLoads()),
+      )
+      if (set.updated === 0) throw new Error(`no block ${task.id} to date`)
+      refs.push(...set.op_refs)
+      patchOwningPageStores(task.id, { [field]: date })
+    } catch (err) {
+      // The due date is written: its ops go back, so it can still be undone.
+      if (refs.length === 0) throw err
+      logger.warn('useBlockReschedule', 'the second date was not written', { id: task.id }, err)
+    }
   }
-}
-
-export function useBlockReschedule(): UseBlockRescheduleReturn {
-  const setDue = useCallback(async (blockId: string, date: string | null) => {
-    try {
-      unwrap(await commands.setDueDate(blockId, date).finally(holdPageLoads()))
-    } catch (err) {
-      logger.warn('useBlockReschedule', 'setDueDate failed', { blockId, date }, err)
-      throw err
-    }
-  }, [])
-
-  const setScheduled = useCallback(async (blockId: string, date: string | null) => {
-    try {
-      unwrap(await commands.setScheduledDate(blockId, date).finally(holdPageLoads()))
-    } catch (err) {
-      logger.warn('useBlockReschedule', 'setScheduledDate failed', { blockId, date }, err)
-      throw err
-    }
-  }, [])
-
-  const reschedule = useCallback(
-    async (blockId: string, date: string, fields?: readonly RescheduleField[]): Promise<void> => {
-      for (const field of fields ?? [await defaultField(blockId)]) {
-        await (field === 'due_date' ? setDue : setScheduled)(blockId, date)
-        patchOwningPageStores(blockId, field, date)
-      }
-    },
-    [setDue, setScheduled],
-  )
-
-  return { setDueDate: setDue, setScheduledDate: setScheduled, reschedule }
+  return refs
 }

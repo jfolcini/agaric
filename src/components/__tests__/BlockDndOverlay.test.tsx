@@ -142,9 +142,12 @@ describe('BlockDndOverlay', () => {
 
     const anim = dropAnimationCalls.at(-1) as {
       duration?: number
+      easing?: string
     } | null
     expect(anim).not.toBeNull()
     expect(typeof anim?.duration).toBe('number')
+    // `--ease-out`, which lands without overshooting.
+    expect(anim?.easing).toBe('cubic-bezier(0.16, 1, 0.3, 1)')
   })
 
   it('renders nothing inside DragOverlay when activeBlock is null', () => {

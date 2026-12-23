@@ -10,7 +10,7 @@ After a parallel `git stash` / `reset` / `checkout` sweeps up another agent's ed
 
 ### Stacked PRs merge bottom-up and get no CI
 
-A PR opened against another PR's branch merges into that branch, not `main`; if the base PR already merged, the child's content never reaches `main`. Merge oldest first and check each landed (`git log origin/main -- <path>`). `ci.yml` runs only on PRs based on `main`, so a stacked PR's green rollup is the review bot alone. Recovery: `git rebase --onto origin/main <the base branch's last SHA>` (a plain rebase replays the squash-merged base's commits), force-push, and repoint with `gh api /repos/<owner>/<repo>/pulls/<N> -X PATCH -f base=main` (`gh pr edit` no-ops here or fails on a Projects (classic) GraphQL error; change the body with the same PATCH, `-f body=…` or `--input` a JSON file).
+A PR opened against another PR's branch merges into that branch, not `main`; if the base PR already merged, the child's content never reaches `main`. Merge oldest first and check each landed (`git log origin/main -- <path>`). `ci.yml` and the review bot run only on PRs based on `main`, so a stacked PR's green rollup means nothing. Recovery: `git rebase --onto origin/main <the base branch's last SHA>` (a plain rebase replays the squash-merged base's commits), force-push, and repoint with `gh api /repos/<owner>/<repo>/pulls/<N> -X PATCH -f base=main` (`gh pr edit` no-ops here or fails on a Projects (classic) GraphQL error; change the body with the same PATCH, `-f body=…` or `--input` a JSON file), then add `re-review`.
 
 ### Scratch files read back after a long wait
 

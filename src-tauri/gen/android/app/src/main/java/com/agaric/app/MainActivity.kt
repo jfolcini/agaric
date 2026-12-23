@@ -191,6 +191,8 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     attachedWebView = webView
+    // A webview is white until its page paints, over the window's own ground.
+    webView.setBackgroundColor(getColor(R.color.page))
     // Registered once per webview creation. `addJavascriptInterface` binds
     // `ThemeBridge` to THIS webview instance, so it survives every later
     // navigation — see the class doc's "WEB -> NATIVE call" note.

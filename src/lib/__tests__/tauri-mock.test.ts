@@ -4275,26 +4275,6 @@ describe('scope-filter parity', () => {
   })
 
   // -------------------------------------------------------------------------
-  // list_unfinished_tasks (backend: list_unfinished_tasks)
-  // -------------------------------------------------------------------------
-  it('list_unfinished_tasks honours active scope', async () => {
-    const { blockId: foreignBlockId } = seedForeignFixture({
-      asTask: { todo_state: 'TODO', due_date: '2026-04-10' },
-    })
-    const result = invoke('list_unfinished_tasks', {
-      beforeDate: '2026-04-15',
-      todoStates: ['TODO'],
-      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-    }) as
-      | { items: Array<Record<string, unknown>> }
-      | Promise<{
-          items: Array<Record<string, unknown>>
-        }>
-    const r = await result
-    expect(r.items.map((b) => b['id'])).not.toContain(foreignBlockId)
-  })
-
-  // -------------------------------------------------------------------------
   // list_undated_tasks (backend: list_undated_tasks)
   // -------------------------------------------------------------------------
   it('list_undated_tasks honours active scope', () => {

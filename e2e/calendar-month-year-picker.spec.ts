@@ -56,6 +56,10 @@ test('the month name and the year open their pickers, and a day picked after ope
   const picker = await openDatePicker(page)
   const monthButton = picker.getByRole('button', { name: / · Choose month$/ })
   const yearButton = picker.getByRole('button', { name: / · Choose year$/ })
+  const middle = async (button: Locator) => (await centerOf(button, 'calendar button')).y
+  expect(await middle(monthButton)).toBe(
+    await middle(picker.getByRole('button', { name: 'Go to the Next Month' })),
+  )
   // The dot legend describes the days, so it is hidden while a picker shows.
   const legend = picker.getByTestId('calendar-legend')
   await expect(legend).toBeVisible()

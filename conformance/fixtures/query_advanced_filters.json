@@ -151,14 +151,6 @@
       "cursor": null,
       "error": null,
       "has_more": false,
-      "name": "agenda_unfinished_before_march",
-      "rows": ["B2"],
-      "total_count": null
-    },
-    {
-      "cursor": null,
-      "error": null,
-      "has_more": false,
       "name": "agenda_undated_tasks",
       "rows": ["B5"],
       "total_count": null
@@ -360,19 +352,6 @@
       "command": "run_advanced_query",
       "comment": "#6051 — `space` is `blocks.space_id`, the space of the block's page, so every seeded block holds it.",
       "name": "advanced_has_property_space_reads_space_id"
-    },
-    {
-      "args": {
-        "beforeDate": "2026-03-01",
-        "limit": 100,
-        "scope": {
-          "kind": "active",
-          "space_id": "$SPACE"
-        },
-        "todoStates": ["TODO"]
-      },
-      "command": "list_unfinished_tasks",
-      "name": "agenda_unfinished_before_march"
     },
     {
       "args": {

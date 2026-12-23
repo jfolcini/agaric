@@ -13,18 +13,19 @@ import {
   type TopLevelView,
   VIEW_HEADING,
   waitForBoot,
+  storeTheme,
 } from './helpers'
 
 const VIEWS = Object.keys(VIEW_HEADING) as TopLevelView[]
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
   for (const view of VIEWS) {
     test(`the ${view} view has no axe violations in the ${theme} theme @pages @settings @journal @search @graph @editor`, async ({
       page,
     }) => {
       // axe reads colours, which a fade in progress makes wrong.
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+      await page.addInitScript(storeTheme, theme)
       await waitForBoot(page)
       await navigateToView(page, view)
       await expectViewLoaded(page, view)

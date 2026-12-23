@@ -2352,7 +2352,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     const editor = await editorIn(container)
     await inBlock(container, ids[0] as string, '.due-date-chip')
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
-      if (cmd === 'set_due_date') throw new Error('database locked')
+      if (cmd === 'set_property_batch') throw new Error('database locked')
       return dispatch(cmd, args)
     })
 

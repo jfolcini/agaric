@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Tag, Unlink } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
@@ -54,6 +54,24 @@ describe('AddFilterMenu', () => {
     await user.click(screen.getByRole('button', { name: 'No links' }))
     expect(onSelect).toHaveBeenCalledTimes(1)
     await gone()
+    await waitFor(() => expect(trigger()).toHaveFocus())
+  })
+
+  it('leaves the focus with what took it while the menu closed', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <input aria-label="Next" />
+        <AddFilterMenu items={items} />
+      </>,
+    )
+    const next = screen.getByRole('textbox', { name: 'Next' })
+    await user.click(trigger())
+    // `fireEvent`, since the menu gives its focus back a timer after the press.
+    fireEvent.click(await screen.findByRole('button', { name: 'No links' }))
+    act(() => next.focus())
+    await user.keyboard('typed')
+    expect(next).toHaveValue('typed')
   })
 
   it('a row with a form turns the menu into it, under a back arrow', async () => {

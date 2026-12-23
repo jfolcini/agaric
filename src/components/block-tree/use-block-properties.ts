@@ -22,7 +22,7 @@ import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { PRIORITY_CYCLE } from '@/lib/priority-levels'
+import { nextPriority } from '@/lib/priority-levels'
 import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
@@ -66,11 +66,6 @@ export async function setBlockPriority(
     logger.error('BlockTree', 'Failed to set priority', { blockId, priority: level }, err)
     notify.error(i18n.t('blockTree.setPriorityFailed'))
   }
-}
-
-/** The priority after `current` in `PRIORITY_CYCLE`; one off the cycle steps to none. */
-function nextPriority(current: string | null): string | null {
-  return PRIORITY_CYCLE[(PRIORITY_CYCLE.indexOf(current) + 1) % PRIORITY_CYCLE.length] ?? null
 }
 
 /**

@@ -7,7 +7,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
-import { expect, test, waitForBoot } from './helpers'
+import { expect, storeTheme, test, waitForBoot } from './helpers'
 
 const fill = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor)
 
@@ -22,12 +22,12 @@ async function expectHoverDiffersFromActive(page: Page, active: Locator, other: 
   expect(hoverFill).not.toBe(activeFill)
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
   test.describe(`active nav item vs hover (${theme}) @settings`, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+      await page.addInitScript(storeTheme, theme)
       await waitForBoot(page)
     })
 

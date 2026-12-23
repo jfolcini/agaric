@@ -1147,6 +1147,7 @@ jobs:
             --shard=${{ matrix.shard }}/2 \
             --reporter=blob \
             --reporter=dot \
+            --reporter=./scripts/vitest-stall-reporter.mjs \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}-2.json \
             --coverage \
             --coverage.reporter=json \
