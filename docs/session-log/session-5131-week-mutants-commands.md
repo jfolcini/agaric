@@ -18,7 +18,7 @@ That paste takes 40 seconds in a test, so it is not committed. `a_new_page_and_a
 
 ## How it ran
 
-One build per mutant would have been hours. A throwaway program rewrote the listed lines so that one build holds every mutant behind an environment variable, a first run of all 4253 tests noted which mutants each test reaches, and each mutant then met only those tests.
+One build per mutant would have been hours. A throwaway program rewrote the listed lines so that one build holds every mutant behind an environment variable, a first run of all 4253 tests noted which mutants each test reaches, and each mutant then met only those tests. Sixteen went through the real `cargo mutants` as well, each against the tests expected to kill it: the four killed here, four of `pending_len`, four the program had first rewritten differently from the tool, and four others killed before. It caught all sixteen.
 
 ## Seen red
 
