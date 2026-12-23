@@ -98,6 +98,15 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     const badge = firstBlock.locator('[data-testid="priority-badge"]')
     await expect(badge).toBeVisible()
     await expect(badge).toHaveText('P1')
+
+    // The button holds the dot and "P1" with room on both sides.
+    const [button, text] = await page
+      .getByRole('button', { name: 'Cycle priority' })
+      .evaluate((el) =>
+        [el, el.firstElementChild].map((part) => part?.getBoundingClientRect().toJSON()),
+      )
+    expect(text.left).toBeGreaterThanOrEqual(button.left + 4)
+    expect(text.right).toBeLessThanOrEqual(button.right - 4)
   })
 
   test('Set due date in the Date menu opens the date picker, which gives the caret back', async ({
