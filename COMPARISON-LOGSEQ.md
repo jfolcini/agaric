@@ -18,8 +18,8 @@ Rows below say which one they mean where it matters.
 | | Logseq | Agaric |
 | --- | --- | --- |
 | Where notes live | File version: Markdown or Org files, which any tool can read. DB version: a SQLite database | A SQLite database. A Markdown mirror folder is optional and desktop only |
-| Sync | DB version: through a server, over the internet, end-to-end encrypted, with real-time collaboration between users. Paid, for Open Collective backers and sponsors, or self-hosted. File version: Logseq Sync, an end-to-end encrypted paid beta for the same contributors, or any file-sync tool | Directly between your own paired devices. They pair on one local network, or by QR code or pairing code through an opt-in relay run by a third party (n0, iroh's maintainers); after that they sync from anywhere through that relay while both apps are open. Free, with no account and no server of the project's. Android syncs only in the foreground. Single user |
-| Phones | File version in the App Store and on F-Droid. DB version: an Android APK with its releases on GitHub; on iOS, native apps are in testing with backers | Android as a sideloaded APK. No iOS |
+| Sync | DB version: through a server, over the internet, end-to-end encrypted by default, with real-time collaboration between users. Paid, for Open Collective backers and sponsors, or self-hosted. File version: Logseq Sync, an end-to-end encrypted paid beta for the same contributors, or any file-sync tool | Directly between your own paired devices. They pair on one local network, or by QR code or pairing code through an opt-in relay run by a third party (n0, iroh's maintainers); after that they sync from anywhere through that relay while both apps are open. Free, with no account and no server of the project's. Android syncs only in the foreground. Single user |
+| Phones | File version in the App Store and on F-Droid. DB version: an Android APK with its releases on GitHub; native apps for iOS and Android are in alpha testing | Android as a sideloaded APK. No iOS |
 | Extending it | A plugin API and marketplace, custom CSS and JS, a CLI, a local HTTP API, an MCP server | No plugins or scripting. A custom stylesheet, rebindable keys, and an MCP server |
 | Data model | DB version: tags are classes with inherited properties; properties are typed and can hold several values | A tag has a page of notes, names the properties its blocks are offered, with no defaults, and shows them as a table; tags nest by `/` in the name. Properties are typed, and any type but boolean can hold several values |
 | Who makes it | A team funded by its backers, with a large community | One maintainer |
@@ -122,4 +122,4 @@ Logseq, read in November and December 2026:
 - The source at tag 2.0.4, where those pages say nothing, and `docs/adr/0016-markdown-mirror.md` in it
 - The App Store and F-Droid listings
 
-Not confirmed from those sources, and so not claimed above: how the file version's search handles CJK text, whether a Google Play listing exists (none was found), and whether testing of the native Android app has begun.
+Not confirmed from those sources, and so not claimed above: how the file version's search handles CJK text, and whether a Google Play listing exists (none was found).

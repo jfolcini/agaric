@@ -89,7 +89,7 @@ Settings › Data has two ways in. The *Obsidian vault* button imports a copy of
 
 - A vault kept in place is not rewritten: a file changes only when its page changes in Agaric, and then only in the lines of the blocks that changed; an edit made in the folder is read back in, and many files changed at once ask first. `.obsidian/`, attachments and the files the import does not take stay as they are.
 - A YAML list is kept item for item, except under a key defined to hold one value, where its items are joined by a comma.
-- `.canvas` and `.base` files are not imported, and no video file is taken as an attachment.
+- `.canvas` and `.base` files are not imported, and video files are skipped (a `.webm` is taken as audio).
 - Dataview, Templater and other plugin code blocks stay as text.
 - A comment block becomes a comment callout: its text is kept and marked as an aside, but shown. A `%%comment%%` inside a sentence stays text.
 - A link becomes an id. Every text surface (export, copy, *Edit as Markdown*, the mirror) writes it back as `[[Title]]`.

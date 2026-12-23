@@ -8,8 +8,10 @@ Every row was read again: the Agaric cells against the code and the feature docs
 
 **The points.** Logseq 2.0 gained one point each in search, sync, data integrity and mobile, and the file version one in search. Agaric's stayed: what it gained this month falls in categories where it was ahead already or where what holds it back is unchanged. The two are now level, and the page says so.
 
-**Traps.** Absence is weak evidence: where a source was only silent, the cell says so or makes no claim. The release assets and the source answered several things the Logseq docs do not (the Android APK, the find in the page, property history). The scorecard reads a status by its first word, so "Partial vs 2.0; better vs OG" counts as behind.
+**Traps.** Absence is weak evidence: where a source was only silent, the cell says so or makes no claim. The release assets and the source answered several things the Logseq docs do not (the Android APK, the find in the page, property history). Logseq's `db-version.md` lags its roadmap and its source: encryption can be turned off per graph, and Android is in alpha testing, neither of which it says. The scorecard reads a status by its first word, so "Partial vs 2.0; better vs OG" counts as behind.
 
 The summary pages were kept to the length they had. `README.md` was left to the session that works on its pictures.
+
+An independent review checked a sample of the claims, every changed status and point included. Its eight findings, all wording, were confirmed at source and fixed; no status or point moved.
 
 **Ran:** `node scripts/comparison-scorecard.mjs --check` (stale before, passes after `--write`) and the pre-commit hooks on the changed files. Markdown only, so no test suite.
