@@ -46,7 +46,7 @@ describe('useListScroller', () => {
     placeAt(list, 90.4)
     const { result, unmount } = renderHook(() => useListScroller())
     act(() => result.current.setListEl(list))
-    expect(result.current.scrollParentRef.current).toBe(scroller)
+    expect(result.current.scroller).toBe(scroller)
     expect(result.current.scrollMargin).toBe(70)
 
     placeAt(list, 190)
@@ -60,7 +60,7 @@ describe('useListScroller', () => {
   it('has no scroller where no scroll area is around the list', () => {
     const { result } = renderHook(() => useListScroller())
     act(() => result.current.setListEl(document.createElement('ul')))
-    expect(result.current.scrollParentRef.current).toBeNull()
+    expect(result.current.scroller).toBeNull()
     expect(result.current.scrollMargin).toBe(0)
   })
 })
