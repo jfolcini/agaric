@@ -1849,11 +1849,12 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
     assert_eq!(seq, b_edit.seq, "should return device B's edit seq");
 }
 
-/// When there is NO local-device head among a multi-device frontier, the
-/// tie-break must be deterministic: `max` on the full `(device_id, seq)` key,
-/// not the causally meaningless `max(seq)`. This branch does not occur during
-/// normal local crash recovery (the local device owns a head whenever it has a
-/// draft to recover); it is a defensive DAG-frontier heuristic, so we assert
+/// M6: when there is NO local-device head among a multi-device
+/// frontier, the tie-break must be deterministic — `max` on the full
+/// `(device_id, seq)` key — rather than the old causally-meaningless
+/// `max(seq)`. This branch does not occur during normal local crash
+/// recovery (the local device owns a head whenever it has a draft to
+/// recover); it is a defensive DAG-frontier heuristic, so we assert
 /// reproducibility, not causal correctness.
 #[tokio::test]
 async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic() {

@@ -351,7 +351,7 @@ export function HistoryItemCore({
         )}
       </div>
       {/* Diff toggle — only when the parent supplies an `onToggleDiff`
-          handler. `BlockHistoryItem` omits it and drives
+          handler.  Part B `BlockHistoryItem` omits it and drives
           expansion from the whole-row click target instead. */}
       {entry.op_type === 'edit_block' && onToggleDiff && (
         <Button

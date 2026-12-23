@@ -92,6 +92,7 @@ pub struct LoroCatchupSent {
 /// means the initiator's version vector is unreachable, so an
 /// `ExportMode::updates(from_vv)` delta could not be applied. A full snapshot
 /// merges cleanly against any receiver state.
+///
 #[tracing::instrument(skip_all, err)]
 pub async fn try_offer_loro_snapshot_catchup(
     send: &mut SendStream,
