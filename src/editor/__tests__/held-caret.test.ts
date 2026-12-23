@@ -92,13 +92,62 @@ describe('holdCaret', () => {
     expect(editor.state.selection).toMatchObject({ from: 9, to: 9 })
   })
 
-  it('leaves the block alone when it became a heading of the same text', async () => {
-    const { roving, stored } = await editA('one two', 5)
+  it.each([
+    ['before what changed', 'one two', { from: 3, to: 4 }, 'one 2', { from: 3, to: 4 }],
+    ['right before it', 'one two', { from: 5, to: 5 }, 'one 2', { from: 5, to: 5 }],
+    ['behind a marker taken out', '[ ] one two', { from: 8, to: 9 }, 'one two', { from: 4, to: 5 }],
+    ['right behind it', '[ ] one', { from: 5, to: 5 }, 'one', { from: 1, to: 1 }],
+    ['behind a word put in', 'one two', { from: 7, to: 7 }, 'one or two', { from: 10, to: 10 }],
+    ['in what went', 'one\nkey:: value', { from: 8, to: 8 }, 'one', { from: 4, to: 4 }],
+    [
+      'in what went, by its last letter',
+      'one\nkey:: e',
+      { from: 11, to: 11 },
+      'one',
+      { from: 4, to: 4 },
+    ],
+    ['half in what went', 'one two', { from: 2, to: 6 }, 'one', { from: 4, to: 4 }],
+    ['half in what went, at its start', '[ ] one', { from: 2, to: 7 }, 'one', { from: 4, to: 4 }],
+    [
+      'in a second paragraph that went',
+      'one\n\ntwo',
+      { from: 7, to: 7 },
+      'one',
+      { from: 4, to: 4 },
+    ],
+    ['in a block made a heading', 'one two', { from: 5, to: 5 }, '# one two', { from: 5, to: 5 }],
+    [
+      'in a task whose marker went',
+      '- [ ] one two',
+      { from: 5, to: 8 },
+      'one two',
+      { from: 5, to: 8 },
+    ],
+    [
+      'in other text of the same length',
+      'one two',
+      { from: 3, to: 3 },
+      'any six',
+      { from: 8, to: 8 },
+    ],
+    [
+      'in the same text in two blocks',
+      'onetwo',
+      { from: 6, to: 6 },
+      'one\n\ntwo',
+      { from: 8, to: 8 },
+    ],
+  ])('puts a selection %s', async (_where, held, selection, now, expected) => {
+    const { editor, roving, stored } = await editA(held, 1)
+    editor.commands.setTextSelection(selection)
+    expect(editor.state.selection).toMatchObject(selection)
     const reopen = holdCaret()
     roving.unmount()
-    stored('# one two')
+    stored(now)
 
-    expect(reopen?.()).toBeNull()
+    expect(reopen?.()).toBe(editor)
+    expect(roving.getMarkdown()).toBe(now)
+    expect(editor.state.selection).toMatchObject(expected)
   })
 
   it('reopens a blank block, whose text may be stored as null', async () => {
@@ -109,16 +158,14 @@ describe('holdCaret', () => {
 
     expect(reopen?.()).toBe(editor)
     expect(roving.activeBlockId).toBe('A')
+    expect(roving.getMarkdown()).toBe('')
   })
 
-  it.each([
-    ['its text changed', 'one two three'],
-    ['it was deleted', undefined],
-  ])('leaves the block alone when %s meanwhile', async (_why, content) => {
+  it('opens nothing when the block was deleted meanwhile', async () => {
     const { roving, stored } = await editA('one two', 5)
     const reopen = holdCaret()
     roving.unmount()
-    stored(content)
+    stored(undefined)
 
     expect(reopen?.()).toBeNull()
     expect(roving.activeBlockId).toBeNull()
