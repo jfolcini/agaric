@@ -170,6 +170,12 @@ export const UPSTREAMS = {
     if (found.length === 0) throw new Error(`Cargo.lock has no ${crate}`)
     return { version: found.at(-1) }
   },
+  // `library/ubuntu@22.04`: the digest the tag points to now.
+  async docker(arg, http) {
+    const [repo, tag] = arg.split('@')
+    const r = await http.json(`https://hub.docker.com/v2/repositories/${repo}/tags/${tag}`)
+    return { version: r.digest, publishedAt: r.tag_last_pushed, exact: true }
+  },
   // The AppImage tools tauri-bundler's `prepare_tools` downloads, as named at
   // the tag of the Tauri CLI package-lock.json resolves. Not a version line:
   // any difference means the CLI now fetches a file pins.txt does not verify.
@@ -279,7 +285,8 @@ export async function staleRows(pins, http, { now = Date.now(), ctx = {} } = {})
         ? (now - Date.parse(latest.publishedAt)) / DAY_MS
         : Infinity
       if (latest.exact) {
-        row.status = latest.version === pin.version ? 'current' : 'stale'
+        const moved = ageDays < COOLDOWN_DAYS ? 'cooling' : 'stale'
+        row.status = latest.version === pin.version ? 'current' : moved
       } else if (scheme === 'rust-nightly') {
         const pinAge = (now - Date.parse(`${pin.version}T00:00:00Z`)) / DAY_MS
         row.status = pinAge > NIGHTLY_MAX_AGE_DAYS ? 'stale' : 'current'

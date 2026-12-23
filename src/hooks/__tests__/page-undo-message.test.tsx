@@ -82,11 +82,11 @@ const drawn = () =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-/** Until its message is drawn: happy-dom's frames can run first, and dismissing one not drawn yet does nothing. */
-const step = async (perform: typeof performPageUndo) => {
-  const done = await act(() => perform(PAGE))
+/** A step ends with its message drawn: Sonner cannot take away one it has yet to draw. */
+const step = async (take: typeof performPageUndo) => {
+  const taken = await act(() => take(PAGE))
   await drawn()
-  return done
+  return taken
 }
 const undo = () => step(performPageUndo)
 const redo = () => step(performPageRedo)
