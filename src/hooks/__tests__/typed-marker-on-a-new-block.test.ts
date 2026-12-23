@@ -1,6 +1,6 @@
 /**
- * A checkbox, a list marker or `/todo` typed into new blocks the backend does
- * not hold yet: Enter pressed twice holds the second create until the first
+ * A checkbox, a list marker, `/todo` or a priority key typed into new blocks the
+ * backend does not hold yet: Enter pressed twice holds the second create until the first
  * one answers. All run on the real page store, over the tauri mock's backend,
  * which refuses a write to a block it does not hold.
  */
@@ -11,6 +11,7 @@ import { expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { answerInvokeFromMock, deferred } from '@/__tests__/helpers/invoke'
+import { setBlockPriority } from '@/components/block-tree/use-block-properties'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -50,6 +51,9 @@ const slashTodo: Marker = (pageStore) => (blockId) => {
   return () => void exact['todo']?.(ctx, { id: 'todo', label: 'TODO' })
 }
 
+const priorityKey: Marker = (pageStore) => (blockId) => () =>
+  void setBlockPriority(pageStore, PAGE, blockId, '1')
+
 /** Types the marker in each block, as the one roving editor moves on. */
 function typeIn(blockIds: readonly string[], marker: ReturnType<Marker>): void {
   const { result, rerender } = renderHook(marker, { initialProps: blockIds[0] as string })
@@ -61,6 +65,8 @@ function typeIn(blockIds: readonly string[], marker: ReturnType<Marker>): void {
 
 const storedState = (blockId: string) =>
   (dispatch('get_block', { blockId }) as { todo_state: string | null }).todo_state
+const storedPriority = (blockId: string) =>
+  (dispatch('get_block', { blockId }) as { priority: string | null }).priority
 const storedStyle = (blockId: string) =>
   (dispatch('get_property', { blockId, key: LIST_STYLE_KEY }) as { value_text: string } | null)
     ?.value_text
@@ -83,6 +89,7 @@ it.each([
   ['checkboxes', checkbox, storedState, 'TODO'],
   ['list markers', listMarker, storedStyle, 'bullet'],
   ['/todo commands', slashTodo, storedState, 'TODO'],
+  ['priority keys', priorityKey, storedPriority, '1'],
 ])('%s typed before their blocks are created are kept', async (_, marker, stored, value) => {
   const enters = [deferred<void>(), deferred<void>()]
   const gates = enters.map((enter) => enter.promise)

@@ -4,7 +4,7 @@ Found while a red CI run of #7743 was traced: Enter twice, then `[ ] `, lost the
 
 The second Enter's create waits for the first one's answer, and the marker's write did not wait for either: the backend refused it, as it held no such block yet. A guard dropped the marker of the next line too, while the write of the one before was unanswered.
 
-Both hooks now write through the page store's `optimisticWrite`, which queues per block, so the guard is gone, and which now waits for its block's create to be answered, not only sent. That covers every other write on it: a priority set by its key, a move.
+Both hooks now write through the page store's `optimisticWrite`, which queues per block, so the guard is gone, and which now waits for its block's create to be answered, not only sent. That covers every other write on it, a move or a priority step. The priority keys (`Ctrl+Shift+1` to `3`) wrote on their own and failed the same way, so they are on it too.
 
 `/todo` lost its task the same way on a line with no other text. A slash command saves the line's draft first, and that save waited for the create, but an empty line has nothing to save. The flush (`flushActiveDraft`) now waits for the create either way, for every command that starts with it.
 
