@@ -1,4 +1,4 @@
-# Session 5098 — A saved query is copied into a page as a query block
+# Session 5119 — A saved query is copied into a page as a query block
 
 #7619. A view in Query's *Saved views* menu has *Copy as query block*, beside *Rename* and *Delete*. The line it puts on the clipboard finds the blocks the view finds; what a block cannot hold is said, in the toast or, where nothing could be copied, on the row itself.
 
