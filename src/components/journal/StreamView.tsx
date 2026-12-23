@@ -82,8 +82,9 @@ export function StreamView({
 }: StreamViewProps): React.ReactElement {
   const { t } = useTranslation()
   const { journalDateFormat } = useJournalDateFormat()
-  const { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder } = useStreamDates()
   const [hideEmptyDays] = usePreference(PREFERENCES.streamHideEmptyDays)
+  const { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder } =
+    useStreamDates(hideEmptyDays)
   const [dayHeaders] = usePreference(PREFERENCES.streamDayHeaders)
 
   const { createdPages, handleAddBlock, forgetCreatedPage } = useJournalBlockCreation({

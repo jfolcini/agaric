@@ -269,7 +269,7 @@ describe('moveTasks', () => {
   it.each<[RescheduleField[], string, (string | null)[], string]>([
     [['due_date'], DAY, [DAY, PLAN], `is due ${said}`],
     [['scheduled_date'], DAY, [DUE, DAY], `is scheduled for ${said}`],
-    [['due_date', 'scheduled_date'], DAY, [DAY, DAY], `is due ${said}`],
+    [['due_date', 'scheduled_date'], DAY, [DAY, DAY], `moved to ${said}`],
     [['scheduled_date'], NO_DATE, [null, null], 'has no date'],
   ])(
     'by %j to %s dates it %j and says it %s; Undo puts both back',
@@ -319,6 +319,20 @@ describe('moveTasks', () => {
     const tasks = [BLOCK, OTHER].map((id) => ({ task: dated(id, DUE, PLAN), fields: [field] }))
     await moveTasks(tasks, DAY)
     expect(shown().message).toBe(message)
+  })
+
+  it.each<[string, string, RescheduleField[]]>([
+    ['the other date of one of the tasks moved too', PLAN, ['due_date', 'scheduled_date']],
+    ['one of the tasks was planned for that day already', DAY, ['scheduled_date']],
+  ])('names no one date when %s', async (_case, plan, fields) => {
+    await moveTasks(
+      [
+        { task: dated(BLOCK, DUE, null), fields: ['due_date'] },
+        { task: dated(OTHER, DUE, plan), fields },
+      ],
+      DAY,
+    )
+    expect(shown().message).toBe(`2 tasks moved to ${said}`)
   })
 
   it('writes and says nothing for a task that is there already', async () => {

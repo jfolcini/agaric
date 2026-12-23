@@ -2675,19 +2675,15 @@ async fn undo_group_size(
                  OR ( \
                      ol.op_type IN ('delete_attachment', 'rename_attachment') \
                      AND ( \
-                         EXISTS ( \
-                             SELECT 1 FROM attachments a \
+                         EXISTS (SELECT 1 FROM attachments a \
                              WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
-                             AND a.block_id IN (SELECT id FROM page_blocks) \
-                         ) \
+                             AND a.block_id IN (SELECT id FROM page_blocks)) \
                          OR ( \
                              ol.op_type = 'delete_attachment' \
-                             AND EXISTS ( \
-                                 SELECT 1 FROM op_log src_add \
+                             AND EXISTS (SELECT 1 FROM op_log src_add \
                                  WHERE src_add.op_type = 'add_attachment' \
                                  AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks) \
-                             ) \
+                                 AND src_add.block_id IN (SELECT id FROM page_blocks)) \
                          ) \
                      ) \
                  ) \
@@ -2702,9 +2698,13 @@ async fn undo_group_size(
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq \
-                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1 \
-                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq)) \
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND ( \
+                   WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0 \
+                       UNION ALL SELECT u.device_id, u.seq, t.times + 1 FROM taken_back t \
+                       JOIN op_log u ON u.rowid = (SELECT n.rowid FROM op_log n WHERE n.is_undo = 1 \
+                           AND n.reverses_device_id = t.device_id AND n.reverses_seq = t.seq \
+                           ORDER BY n.created_at DESC, n.seq DESC LIMIT 1)) \
+                   SELECT MAX(times) % 2 FROM taken_back) = 0) \
          ), \
          walk(rn, device_id, created_at, count_so_far) AS ( \
              SELECT rn, device_id, created_at, 1 \
@@ -2855,7 +2855,9 @@ pub async fn undo_page_group_inner(
 ///   take back, so the newest op still standing seeds the group.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
 ///   An undo reverted from the History view has no such stand-in (`is_undo` is
-///   set on its reverse), so the op it undid is back in.
+///   set on its reverse), so the op it undid is back in, and out again once
+///   that revert is reverted too: every second time an undo is taken back, it
+///   holds.
 ///
 /// A delete whose bytes the orphan GC reclaimed is refused by
 /// `require_reverse_attachment_bytes` and aborts the whole group.
@@ -2883,19 +2885,15 @@ async fn enumerate_undo_group_in_tx(
                  OR (
                      ol.op_type IN ('delete_attachment', 'rename_attachment')
                      AND (
-                         EXISTS (
-                             SELECT 1 FROM attachments a
+                         EXISTS (SELECT 1 FROM attachments a
                              WHERE a.id = json_extract(ol.payload, '$.attachment_id')
-                             AND a.block_id IN (SELECT id FROM page_blocks)
-                         )
+                             AND a.block_id IN (SELECT id FROM page_blocks))
                          OR (
                              ol.op_type = 'delete_attachment'
-                             AND EXISTS (
-                                 SELECT 1 FROM op_log src_add
+                             AND EXISTS (SELECT 1 FROM op_log src_add
                                  WHERE src_add.op_type = 'add_attachment'
                                  AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks)
-                             )
+                                 AND src_add.block_id IN (SELECT id FROM page_blocks))
                          )
                      )
                  )
@@ -2910,9 +2908,13 @@ async fn enumerate_undo_group_in_tx(
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq
-                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1
-                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
+                   WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0
+                       UNION ALL SELECT u.device_id, u.seq, t.times + 1 FROM taken_back t
+                       JOIN op_log u ON u.rowid = (SELECT n.rowid FROM op_log n WHERE n.is_undo = 1
+                           AND n.reverses_device_id = t.device_id AND n.reverses_seq = t.seq
+                           ORDER BY n.created_at DESC, n.seq DESC LIMIT 1))
+                   SELECT MAX(times) % 2 FROM taken_back) = 0)
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
              SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = 1

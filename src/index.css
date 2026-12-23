@@ -908,10 +908,16 @@
  * comes later and wins. A colour neither block names is Light's or Dark's own. */
 :root:where([data-look='spore']) {
   --font-note: var(--font-literata);
-  --radius: 0.375rem;
   /* Not `none`, which would void the ring it shares a `box-shadow` with. */
   --elevation-resting: 0 0 #0000;
   --graph-node: oklch(0.6 0.04 65);
+}
+/* The corners are on the cards of *Look* too, where the other look is around them. */
+:is(:root, .theme-light, .dark):where([data-look='spore']) {
+  --radius: 0.375rem;
+}
+:is(.theme-light, .dark):where([data-look='plain']) {
+  --radius: 0.5rem;
 }
 :is(:root, .theme-light):where([data-look='spore']:not(.dark)) {
   --background: oklch(0.972 0.014 88);
@@ -3746,7 +3752,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
     background-color: Highlight;
   }
   /* A transparent border is forced to the text colour like any other, which
-     would underline every tab but the chosen one. */
+     would draw a line over every page tab but the chosen one. */
   [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
     border-color: Canvas;
   }

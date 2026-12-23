@@ -168,6 +168,21 @@ describe('overlayBackHandler', () => {
     }
   })
 
+  it.each([
+    ['ignores a menu inside a popover that is closing', 'closed', false],
+    ['consumes the press for a menu inside an open popover', 'open', true],
+  ])('%s', (_case, state, consumed) => {
+    const popover = document.createElement('div')
+    popover.setAttribute('role', 'dialog')
+    popover.setAttribute('data-state', state)
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    popover.append(menu)
+    document.body.append(popover)
+
+    expect(overlayBackHandler()).toBe(consumed)
+  })
+
   it('ignores closed overlays and open non-overlay surfaces', () => {
     const closedDialog = document.createElement('div')
     closedDialog.setAttribute('role', 'dialog')

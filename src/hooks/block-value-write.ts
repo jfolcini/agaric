@@ -287,7 +287,7 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> 
   return refs.length > 0
 }
 
-/** `moved` is the date that moved of every task, or `null` where not one did of all. */
+/** `moved` is the one date that moved, of every task; `null` where that is not one and the same. */
 function movedMessage(
   tasks: readonly PlacedTask[],
   to: string | null,
@@ -296,7 +296,9 @@ function movedMessage(
   const [first] = tasks
   if (first && tasks.length === 1) {
     if (to === null) return t('taskRow.noDate', { text: nameOf(first.task) })
-    return taskDatesMessage(first.task, { [moved ?? 'due_date']: to })
+    return moved === null
+      ? t('taskRow.moved', { text: nameOf(first.task), day: dayInSentence(to) })
+      : taskDatesMessage(first.task, { [moved]: to })
   }
   const count = tasks.length
   if (to === null) return t('taskRow.tasksNoDate', { count })
@@ -322,13 +324,14 @@ export async function moveTasks(lifted: readonly PlacedTask[], day: string): Pro
     ),
   })).filter(({ ids }) => ids.length > 0)
   const [first] = lifted
-  if (!first || moves.length === 0) return
+  const [move, ...others] = moves
+  if (!first || !move) return
   await undoableWrite(first.task, () => writeDates(moves), {
     done: () =>
       movedMessage(
         lifted,
         to,
-        moves.find(({ ids }) => ids.length === lifted.length)?.field ?? null,
+        others.length === 0 && move.ids.length === lifted.length ? move.field : null,
       ),
     failed: t('journal.rescheduleFailed'),
   })

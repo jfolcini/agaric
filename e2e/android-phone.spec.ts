@@ -383,6 +383,28 @@ test('Back closes the slash menu and stays on the page @mobile @editor', async (
   await expect(editor).toBeFocused()
 })
 
+test('Back while a menu slides away leaves the view under it @mobile @journal', async ({
+  page,
+}) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await navigateMobile(page, 'Pages')
+  await navigateMobile(page, 'Journal')
+  // Long enough for the second press to land in it.
+  await page.addStyleTag({
+    content: '[role="dialog"][data-state="closed"] { animation-duration: 5s !important }',
+  })
+  await page.getByRole('button', { name: 'Page actions' }).click()
+  const menu = page.getByRole('menu', { name: 'Page actions' })
+  await expect(menu).toBeVisible()
+
+  await pressBack(page)
+  const closing = page.locator('[role="dialog"][data-state="closed"]').filter({ has: menu })
+  await expect(closing).toHaveCount(1)
+  await pressBack(page)
+  await expect(page.getByTestId('header-label')).toContainText('Pages')
+})
+
 test.describe('before the welcome is answered @mobile @boot', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
