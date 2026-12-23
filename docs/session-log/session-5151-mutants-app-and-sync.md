@@ -1,4 +1,4 @@
-# Session 5149 — The week's mutants in the app shell and the sync crate
+# Session 5151 — The week's mutants in the app shell and the sync crate
 
 Part B of the check of what merged after the last full mutation run (`0d3fd157`): the Rust under `src-tauri/src` outside `commands/`, and `agaric-sync`, without the files #7587 owns.
 
@@ -10,10 +10,10 @@ Part B of the check of what merged after the last full mutation run (`0d3fd157`)
 
 ## What survived
 
-- **A reminder due at this very minute.** `take_back` could count an alarm that is ringing now as one still to come: its ledger row would go and the task would be announced a second time. `the_tick_does_not_repeat_a_handed_over_reminder` now hands over at the due minute too.
+- **A reminder at the instant it is due.** In that one millisecond `take_back` could count an alarm that is ringing as one still to come: its ledger row would go and the task would be announced a second time. `the_tick_does_not_repeat_a_handed_over_reminder` now hands over at that instant too.
 - **The deep-link listener.** The test called the dispatcher and not the listener that feeds it. It now sends the plugin's event.
 - **The left click on the tray icon.** Nothing pressed it, on any lane. The keep-running spec now brings the window back once with the click and not with the menu, which it already does before that.
-- **Wiring, skipped as a class.** 17 mutants in `lib.rs` and `tray.rs` need a real Tauri app, a window or a session bus. The real-binary specs run 16 of them: boot, the job list, the sync daemon, the second launch and the rest of the tray. The boot-failure dialog is native and no lane opens it; its text has tests. They are not in `mutation-accepted.tsv`, because they are not equivalent and no weekly lane mutates these files.
+- **Wiring, skipped as a class.** 17 mutants in `lib.rs` and `tray.rs` are left to the real-binary specs. Most need a real Tauri app, a window or a session bus; the menu's Capture, Today and Quit events could be heard on a mock app, and the keep-running spec already asserts all three. The specs run 16 of the 17: boot, the job list, the sync daemon, the second launch and the rest of the tray. The boot-failure dialog is native and no lane opens it; its text has tests. They are not in `mutation-accepted.tsv`, because they are not equivalent and no weekly lane mutates these files.
 
 ## Reds
 

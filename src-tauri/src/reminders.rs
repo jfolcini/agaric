@@ -975,7 +975,7 @@ mod tests {
                 .await
                 .unwrap();
         }
-        // It rang, at the minute it was due, so it is not among the cancelled ones.
+        // It rang at the instant it was due, so it is not among the cancelled ones.
         for time in ["09:00", "11:00"] {
             let after = hand_over(&pool, local(TODAY, time), &[], false, &*sink)
                 .await
