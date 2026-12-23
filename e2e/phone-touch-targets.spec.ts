@@ -359,6 +359,8 @@ test.describe('tag chips on the rows of a 360 px touch phone @mobile @journal @p
       blockId: BUY_GROCERIES,
       toText: `Buy groceries #[${idOf('a')}] #[${idOf('b')}]`,
     })
+    // The row above keeps no date: its hit area reaches down over a chip under it.
+    await ipc(page, 'set_due_date', { blockId: SEED_IDS.BLOCK_DAILY_4, date: null })
 
     await navigateToView(page, 'Agenda')
     const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Buy groceries' })

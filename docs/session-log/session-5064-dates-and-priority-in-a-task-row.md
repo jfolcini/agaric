@@ -14,6 +14,7 @@
 - Keys pressed in a portal reach the row through React's tree: Enter on a menu item opened the task as well. A click does the same: a tap beside the date sheet on a phone closed it and opened the task. The pictures of the tour showed that one; the row now takes only clicks inside it.
 - On a phone the menu is a bottom sheet, opened by `contextmenu`, which Android sends for a hold. CDP touch does not, so the tour and the specs right-click there too.
 - The property drawer keeps its own patch of the page's store: page mode's store is in no registry, so the shared patch does not reach it.
+- The badge in a row is as wide on a phone as the one in a block, which moved the date of a row over the tag chip `phone-touch-targets.spec.ts` measures under it. That row keeps no date in the test now; the hit areas are what they were.
 - The page's own undo knows the change while the page is open (#7650), as for a tick (session 4966).
 
 **Red first:** `just falsify <file> <old> <new> -- npx vitest run <test>`, one break at a time.
