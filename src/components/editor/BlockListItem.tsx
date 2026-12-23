@@ -102,7 +102,7 @@ function RowDateChipInner({
       {task && (
         <PopoverContent
           align="start"
-          className="w-64 max-w-[calc(100vw-2rem)]"
+          className="w-64"
           data-testid={`${kind}-date-popover`}
           onCloseAutoFocus={() => {
             focusReturning.current = true
