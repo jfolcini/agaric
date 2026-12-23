@@ -7,7 +7,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import { cycleRowTaskPriority, setRowTaskDates, setRowTaskState } from '@/hooks/block-value-write'
@@ -190,13 +190,13 @@ describe('setRowTaskDates', () => {
 
   it('with the second of two dates refused, the first can still be undone', async () => {
     const row = task('TODO')
-    const answer = vi.mocked(invoke).getMockImplementation()
-    vi.mocked(invoke).mockImplementation(async (command, args) => {
-      const { key } = (args ?? {}) as { key?: string }
-      if (command === 'set_property_batch' && key === 'scheduled_date') throw new Error('disk')
-      return answer?.(command, args)
-    })
-    expect(await setRowTaskDates(row, { due_date: TODAY, scheduled_date: TODAY })).toBe(true)
+    const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property_batch')
+    const written = setRowTaskDates(row, { due_date: TODAY, scheduled_date: TODAY })
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    held[0]?.()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]?.(new Error('disk I/O error'))
+    expect(await written).toBe(true)
     expect(read()).toMatchObject({ due_date: TODAY, scheduled_date: null })
     const { message, undo } = shown()
     expect(message).toBe('“Submit report” is due today')
