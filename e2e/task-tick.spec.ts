@@ -1,6 +1,5 @@
 /**
- * A task ticked by hand fills its box and draws its check mark (#7606), in a
- * note and in a list row; one that is already done when it is shown, or that
+ * A task ticked by hand fills its box and draws its check mark (#7606); one that is already done when it is shown, or that
  * Undo and Redo change, has nothing moving. The animations are held at their
  * first frame, so nothing here depends on catching a tenth of a second.
  */

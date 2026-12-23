@@ -1,6 +1,6 @@
 # Session 5097 — A ticked task draws its check mark
 
-#7606, second part. The box of a task ticked by click, by key on the checkbox or from its state menu fills, then its check mark is drawn.
+#7606, second part. The box of a task ticked by click, by key on the checkbox or from its state menu fills while its check mark is drawn.
 
 **Decisions.**
 
