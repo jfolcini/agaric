@@ -80,7 +80,7 @@ pub struct ReplayReport {
 ///
 /// # Boot-time sanity check
 ///
-/// The cursor advance path (`agaric_engine::apply::kernel::advance_apply_cursor`)
+/// The cursor advance path (`materializer/handlers.rs::advance_apply_cursor`)
 /// is gated by `MAX(materialized_through_seq, ?)` and only ever bumps the
 /// cursor up to `op_log.seq` values that exist. Therefore the invariant
 /// `cursor <= MAX(op_log.seq)` holds for every successful apply. If at

@@ -2153,11 +2153,10 @@ pub async fn restore_all_deleted_inner(
     for root in &roots {
         agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &root.id).await?;
     }
-    // As in `restore_block_inner`. The roots' cohorts are every
-    // tombstone the UPDATE cleared.
+    // The roots' cohorts are every tombstone the UPDATE cleared.
     let restored: Vec<&String> = restore_fanout.iter().flat_map(|(_, c)| c).collect();
-    // After the `page_id` backfill above, which it reads. As in
-    // `restore_block_inner`, nothing vault-wide follows to do it.
+    // After the `page_id` backfill above, which it reads. Nothing vault-wide
+    // follows to do it.
     agaric_store::cache::rederive_space_ids_in_tx(&mut tx, &restored).await?;
     agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
 
@@ -2391,9 +2390,8 @@ async fn restore_ancestor_chains_in_tx(
             .topmost
             .clone()
             .unwrap_or_else(|| root.id.clone());
-        // As in `restore_block_inner`: no vault-wide `RebuildPageIds` follows
-        // a restore, so this is what repairs ids that drifted in the
-        // trash.
+        // No vault-wide `RebuildPageIds` follows a restore, so this is what
+        // repairs ids that drifted in the trash.
         agaric_store::block_descendants::rederive_page_and_space_ids(&mut *tx, &root.id).await?;
         if inheritance_root != root.id {
             agaric_store::block_descendants::rederive_page_and_space_ids(
@@ -2615,7 +2613,8 @@ async fn restore_roots(
         .flat_map(|(_, cohort, chain)| cohort.iter().chain(chain))
         .collect();
     reject_taken_names(&mut tx, &restored).await?;
-    // As in `restore_block_inner`.
+    // A `pages_cache` rebuild that ran while a page was in the trash swept its
+    // row.
     agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
 
     // Pages_cache counts for the restored subtrees' pages are recomputed

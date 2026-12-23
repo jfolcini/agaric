@@ -8316,14 +8316,29 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
         .expect("A trashes the parent");
     let (bytes, slot) = pending_update(&pool, &registry_a, &registry_b, &space).await;
 
-    // Polled first, the import takes the write lock for its projection. The
-    // restore then queues behind it and is handed the lock at the commit,
-    // ahead of the fan-out the import asks for next.
-    let import = import_on_b(&pool, &registry_b, &space, &bytes, slot);
+    // The gate holds the writers' queue while the import joins it, and then
+    // the restore. The restore is so handed the lock at the import's commit,
+    // ahead of the fan-out the import asks for next. A poll alone cannot place
+    // it: under load one poll can carry the import through both.
+    let gate = agaric_store::db::begin_immediate_logged(&pool, "test_gate")
+        .await
+        .expect("the gate");
+    let mut import = Box::pin(import_on_b(&pool, &registry_b, &space, &bytes, slot));
+    assert!(
+        (&mut import).now_or_never().is_none(),
+        "the import waits behind the gate"
+    );
+    let mut turn = Box::pin(agaric_store::db::begin_immediate_logged(
+        &pool,
+        "test_local_restore",
+    ));
+    assert!(
+        (&mut turn).now_or_never().is_none(),
+        "the restore waits behind the import"
+    );
+    gate.rollback().await.expect("open the gate");
     let restore = async {
-        let mut local = agaric_store::db::begin_immediate_logged(&pool, "test_local_restore")
-            .await
-            .expect("a local command takes the write lock");
+        let mut local = turn.await.expect("a local command takes the write lock");
         assert_eq!(
             (
                 sql_content_and_tombstone(&pool, RACE_KID).await.1,
