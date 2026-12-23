@@ -393,6 +393,7 @@ describe('PropertyRowEditor datetime input', () => {
     expect(dateInput()).toHaveTextContent(t('taskRow.menuPickDate'))
     await typeDate(user, dateInput(), '2026-11-14')
     expect(onSave).not.toHaveBeenCalled()
+    expect(dateInput()).toHaveTextContent(formatCompactDate('2026-11-14'))
     fireEvent.change(timeInput(), { target: { value: '09:30' } })
     fireEvent.blur(timeInput())
 
@@ -415,6 +416,28 @@ describe('PropertyRowEditor datetime input', () => {
     expect(timeInput()).toHaveValue('')
   })
 
+  it('a day picked beside a set time is saved at once, and a new saved value is shown', async () => {
+    if (!inBerlin()) return
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const row = (saved: string) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makeProp('meeting', { value_date: saved })}
+        def={makeDef('meeting', 'datetime')}
+        onSave={onSave}
+        onDelete={vi.fn()}
+      />
+    )
+    const { rerender } = render(row('2026-11-14T08:30Z'))
+    await typeDate(user, dateInput(), '2026-11-16')
+    expect(onSave.mock.calls).toEqual([['2026-11-16T08:30Z']])
+
+    rerender(row('2026-11-20T17:05Z'))
+    expect(dateInput()).toHaveTextContent(formatCompactDate('2026-11-20'))
+    expect(timeInput()).toHaveValue('18:05')
+  })
+
   it('writes nothing when an untouched value is left', () => {
     if (!inBerlin()) return
     const onSave = vi.fn()
@@ -433,6 +456,10 @@ describe('PropertyRowEditor datetime input', () => {
     // Positive control: an edit to the same field does save.
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.change(timeInput(), { target: { value: '09:45' } })
+    expect(fireEvent.keyDown(timeInput(), { key: '4' }), 'a digit goes to the field').toBe(true)
+    expect(onSave).not.toHaveBeenCalled()
+    expect(fireEvent.keyDown(timeInput(), { key: 'Enter' }), 'Enter does only this').toBe(false)
+    expect(onSave).toHaveBeenCalledTimes(1)
     fireEvent.blur(timeInput())
     expect(onSave).toHaveBeenCalledWith('2026-11-14T08:45Z')
   })

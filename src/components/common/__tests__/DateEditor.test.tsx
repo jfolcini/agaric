@@ -3,9 +3,9 @@
  * text typed into it. The writes are its callers'.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { DateEditor } from '@/components/common/DateEditor'
@@ -20,6 +20,9 @@ const parseError = () => screen.queryByText(t('property.dateParseError'))
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('DateEditor', () => {
@@ -59,8 +62,13 @@ describe('DateEditor', () => {
     render(<DateEditor value="2026-05-12" onPick={onPick} />)
     expect(field()).toHaveFocus()
     expect(field()).toHaveValue('')
+    expect(field()).toHaveAttribute('placeholder', t('dateChip.placeholder'))
+    expect(parseError()).toBeNull()
+    expect(screen.queryByText(new RegExp(t('datePicker.parsed')))).toBeNull()
     await user.keyboard('tom')
-    expect(screen.getByText(dayFromToday(1))).toBeInTheDocument()
+    expect(screen.getByText(dayFromToday(1)).parentElement).toHaveTextContent(
+      `${t('datePicker.parsed')} ${dayFromToday(1)} (${t('datePicker.pressEnter')})`,
+    )
     expect(fireEvent.keyDown(field(), { key: 'Enter' }), 'the key does nothing else').toBe(false)
     expect(onPick.mock.calls).toEqual([[dayFromToday(1)]])
   })
@@ -78,6 +86,15 @@ describe('DateEditor', () => {
     expect(field()).toHaveAccessibleDescription(t('property.dateParseError'))
 
     await user.clear(field())
+    expect(field()).toHaveAttribute('aria-invalid', 'false')
+    expect(parseError()).toBeNull()
+  })
+
+  it.each(['tom', '  '])('says nothing against %j when the typing pauses', (text) => {
+    vi.useFakeTimers()
+    render(<DateEditor value={null} onPick={onPick} />)
+    fireEvent.change(field(), { target: { value: text } })
+    act(() => void vi.advanceTimersByTime(1000))
     expect(field()).toHaveAttribute('aria-invalid', 'false')
     expect(parseError()).toBeNull()
   })

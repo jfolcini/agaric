@@ -78,7 +78,15 @@ describe('BlockDatePicker on an existing date', () => {
   })
 
   it('offers no clear and selects nothing when the block has no such date', () => {
-    render(<BlockDatePicker mode="due" value={null} onSelect={onSelect} onClose={onClose} />)
+    render(
+      <BlockDatePicker
+        mode="due"
+        value={null}
+        onSelect={onSelect}
+        onClose={onClose}
+        onClear={onClear}
+      />,
+    )
 
     expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
     expect(selectedDays()).toEqual([])

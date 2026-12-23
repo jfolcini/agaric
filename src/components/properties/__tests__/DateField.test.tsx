@@ -32,6 +32,8 @@ describe('DateField', () => {
       <DateField value={value} ariaLabel="Launch value" onPick={onPick} />,
     )
     expect(button()).toHaveTextContent(shown)
+    // Only the call to pick a date is dimmed.
+    expect(screen.getByText(shown).classList.contains('text-muted-foreground')).toBe(value === '')
     expect(button()).toHaveAccessibleDescription(shown)
     expect(await axe(container)).toHaveNoViolations()
   })

@@ -43,7 +43,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
   const typed = readDateField(text)
   const unreadable = typed === null && text.trim() !== '' && paused === text
-  const selected = (value === null ? null : parseISODate(value)) ?? undefined
+  const selected = parseISODate(value ?? '') ?? undefined
 
   return (
     <div className="space-y-2" data-testid="date-editor">
