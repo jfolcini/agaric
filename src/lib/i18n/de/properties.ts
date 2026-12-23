@@ -536,6 +536,7 @@ export const properties: Record<string, string> = {
     'Ein bestimmtes Schlüssel/Wert-Paar einer eigenen Eigenschaft finden',
 
   'property.suggestedFrom': 'Von #{{tag}}',
+  'tagProperties.section': 'Felder und Sammelbearbeitung',
   'tagProperties.title': 'Eigenschaften für getaggte Blöcke',
   'tagProperties.description':
     'Blöcken mit diesem Tag werden diese Eigenschaften als leere Zeilen angeboten.',
