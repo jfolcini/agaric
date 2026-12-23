@@ -43,10 +43,8 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/components/ui/alert-dialog'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { cn } from '@/lib/utils'
 
 type ConfirmHandler = () => Promise<void> | void
 
@@ -355,13 +353,12 @@ export function ConfirmDialog({
               {alternateButton}
               <Button
                 variant={isDestructive ? 'destructive' : 'default'}
-                disabled={isPending}
+                loading={isPending}
                 onClick={(event) => void handleConfirmClick(event)}
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (mobile Sheet): focus the primary Action on open so Enter confirms the expected, safe choice
                 autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
-                {isPending && <Spinner />}
                 {actionLabel}
               </Button>
             </>
@@ -383,14 +380,13 @@ export function ConfirmDialog({
               </AlertDialogCancel>
               {alternateButton}
               <AlertDialogAction
-                className={cn(isDestructive && buttonVariants({ variant: 'destructive' }))}
+                variant={isDestructive ? 'destructive' : 'default'}
                 onClick={(event) => void handleConfirmClick(event)}
-                disabled={isPending}
+                loading={isPending}
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (desktop AlertDialog): focus the primary Action on open so Enter confirms the expected, safe choice
                 autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
-                {isPending && <Spinner />}
                 {actionLabel}
               </AlertDialogAction>
             </>

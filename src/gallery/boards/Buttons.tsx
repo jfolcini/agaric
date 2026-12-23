@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
-import { Spinner } from '@/components/ui/spinner'
 import { Row } from '@/gallery/Row'
 
 const VARIANTS = ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link'] as const
@@ -63,12 +62,19 @@ export function Buttons(): ReactElement {
         </IconButton>
       </Row>
       <Row label="loading">
-        <Button disabled>
-          <Spinner /> Saving
-        </Button>
-        <Button variant="outline" disabled>
-          <Spinner /> Loading
-        </Button>
+        {(['default', 'sm', 'xs'] as const).flatMap((size) =>
+          [false, true].map((loading) => (
+            <Button key={`${size}-${loading}`} variant="outline" size={size} loading={loading}>
+              <Plus />
+              New page
+            </Button>
+          )),
+        )}
+        <Button>Save</Button>
+        <Button loading>Save</Button>
+        <IconButton tooltip="Settings" ariaLabel="Settings" variant="ghost" loading>
+          <Settings />
+        </IconButton>
       </Row>
     </>
   )

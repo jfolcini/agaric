@@ -111,6 +111,9 @@ export const pages: Record<string, string> = {
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',
   'journal.dayCellBacklinkCount_one': '{{count}} reference',
   'journal.dayCellBacklinkCount_other': '{{count}} references',
+  // Translators: Journal Month view: under the two tasks a day shows, how many more it has.
+  'journal.dayCellMoreTasks_one': '{{count}} more',
+  'journal.dayCellMoreTasks_other': '{{count}} more',
 
   // Translators: PageHeader (title bar of an open page): screen-reader name (aria-label) of the
   // editable page title.
@@ -643,12 +646,10 @@ export const pages: Record<string, string> = {
   'pageEditor.empty.goToJournal': 'Go to Journal',
 
   // Translators: Pages view: button in the empty state; "Untitled" is the fallback title of a page
-  // with no title; "Load more" is the button at the bottom of the list and "Loading..." its busy
-  // text.
+  // with no title; "Load more" is the button at the bottom of the list.
   'pageBrowser.createFirst': 'Create your first page',
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
-  'pageBrowser.loading': 'Loading...',
 
   // Translators: Pages view: confirmation dialog when deleting a page from the list (title, body,
   // confirm and cancel buttons), the related success toast, and the aria-label of a row's trash

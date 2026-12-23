@@ -326,7 +326,6 @@ export function FilterHelperPopover({
               value={tagQuery}
               onChange={(e) => handleTagQueryChange(e.target.value)}
               onKeyDown={handleTagKeyDown}
-              className="h-8"
               placeholder={t('search.searchTags')}
               aria-label={t('search.searchTags')}
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the native comboboxes (<select>, <input list>) cannot drive this async, filtered listbox of tags

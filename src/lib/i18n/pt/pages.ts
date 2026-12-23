@@ -52,6 +52,8 @@ export const pages: Record<string, string> = {
   'journal.dayCellAgendaCount_other': '{{count}} itens da agenda',
   'journal.dayCellBacklinkCount_one': '{{count}} referência',
   'journal.dayCellBacklinkCount_other': '{{count}} referências',
+  'journal.dayCellMoreTasks_one': 'mais {{count}}',
+  'journal.dayCellMoreTasks_other': 'mais {{count}}',
   'pageHeader.pageTitle': 'Título da página',
   'pageHeader.undoAction': 'Desfazer a última ação na página',
   'pageHeader.redoAction': 'Refazer a última ação na página',
@@ -353,7 +355,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Crie sua primeira página',
   'pageBrowser.untitled': 'Sem título',
   'pageBrowser.loadMore': 'Carregar mais',
-  'pageBrowser.loading': 'Carregando...',
   'pageBrowser.deletePage': 'Excluir página?',
   'pageBrowser.deleteDescription':
     'Isso excluirá permanentemente a página “{{name}}” e todos os seus blocos filhos. Esta ação não pode ser desfeita.',

@@ -31,7 +31,6 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
 import type { UseReconciliationReportResult } from '@/hooks/useReconciliationReport'
 import type { ArtefactDivergences, DivergenceSample, ReconciliationReport } from '@/lib/bindings'
 import { formatIntegrityReport } from '@/lib/bug-report'
@@ -266,14 +265,15 @@ export function IntegrityCheckSection({
         <Button
           variant="outline"
           size="sm"
+          loading={running}
           disabled={busy}
           onClick={() => {
             void run()
           }}
           data-testid="integrity-run-button"
         >
-          {running ? <Spinner /> : <ShieldCheck />}
-          {running ? t('integrity.running') : t('integrity.runButton')}
+          <ShieldCheck />
+          {t('integrity.runButton')}
         </Button>
 
         {/* `output` is an implicit `status` live region, so the result is
@@ -318,14 +318,15 @@ export function IntegrityCheckSection({
                 <Button
                   variant="outline"
                   size="sm"
+                  loading={rebuilding}
                   disabled={busy}
                   onClick={() => {
                     void rebuild()
                   }}
                   data-testid="integrity-rebuild-button"
                 >
-                  {rebuilding ? <Spinner /> : <RefreshCw />}
-                  {rebuilding ? t('integrity.rebuilding') : t('integrity.rebuildButton')}
+                  <RefreshCw />
+                  {t('integrity.rebuildButton')}
                 </Button>
               )}
               {report.total_divergences > 0 && (

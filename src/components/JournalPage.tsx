@@ -212,7 +212,8 @@ export function JournalPage({
       data-tasks-beside={tasksBeside ? '' : undefined}
       className={cn(
         'space-y-4 outline-none',
-        mode !== 'monthly' && 'outline-column w-full max-w-reading mx-auto',
+        // The month grid fills the pane's height, through the panel below too.
+        mode === 'monthly' ? 'flex flex-1 flex-col' : 'outline-column w-full max-w-reading mx-auto',
       )}
     >
       {/* The view's `<h1>`, in the header outlet. The Agenda's sits above its filter
@@ -232,7 +233,12 @@ export function JournalPage({
           dangles mid-load (axe aria-valid-attr-value). No `tabIndex` on the
           panel itself: it always contains focusable content, so a panel tab
           stop would be a redundant/confusing extra stop. */}
-      <div role="tabpanel" id={journalPanelId(mode)} aria-labelledby={journalTabId(mode)}>
+      <div
+        role="tabpanel"
+        id={journalPanelId(mode)}
+        aria-labelledby={journalTabId(mode)}
+        className={cn(mode === 'monthly' && 'flex flex-1 flex-col')}
+      >
         {/* Loading indicator on initial fetch */}
         {dailyLoading && (
           <LoadingSkeleton count={3} height="h-10" loading data-testid="loading-skeleton" />
