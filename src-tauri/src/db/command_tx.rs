@@ -593,7 +593,9 @@ impl CommandTx {
     /// commits its ops here, undo and attachment ops included, so this is the
     /// one place the LOCAL path keeps "Last edited" fresh; an error rolls the
     /// command back. When the queued ops remove an alias or purge a block, it
-    /// also hands each alias no row holds to its next claimant.
+    /// also hands each alias no row holds to its next claimant. When one moves
+    /// a block to another space, it names the blocks whose declined links the
+    /// move made resolvable, and reindexes them after the dispatch.
     ///
     /// A commit that wrote ops is a local edit, and runs the materializer's
     /// [`on_local_commit`](crate::materializer::Materializer::on_local_commit)
@@ -641,7 +643,9 @@ impl CommandTx {
     /// The blocks holding a declined link that this commit made resolvable by
     /// moving a block to another space: source and target now share one. A
     /// declined link is read again only when its target is reindexed, and a
-    /// `space` op reindexes no block, so the commit names them itself.
+    /// `space` op reindexes no block, so the commit names them itself. Only the
+    /// dispatched ops are read: a page create stamps `space` undispatched, and
+    /// must not pay for this scan.
     async fn links_a_space_move_made_resolvable(&mut self) -> Result<Vec<String>, sqlx::Error> {
         let moves_a_block = self.pending.iter().any(|pending| {
             let record = pending.record();

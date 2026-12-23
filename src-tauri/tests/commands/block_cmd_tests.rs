@@ -9481,6 +9481,65 @@ async fn moving_a_page_back_links_what_was_written_while_it_was_away() {
     assert_eq!(backlinks_in_a(&pool, &target).await, both);
 }
 
+/// The other direction: the target moves to the space of the page that links
+/// to it, and the link declined while they were apart is indexed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn moving_a_target_to_its_linking_page_links_what_was_declined() {
+    const SPACE_A: &str = "MBS13_SPACE_A";
+    const SPACE_B: &str = "MBS13_SPACE_B";
+
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    seed_space(&pool, SPACE_A).await;
+    seed_space(&pool, SPACE_B).await;
+    let create = async |space: &str, block_type: &str, content: String, parent: Option<BlockId>| {
+        create_block_inner_with_space(
+            &pool,
+            DEV,
+            &mat,
+            block_type.into(),
+            content,
+            parent,
+            None,
+            &SpaceScope::Active(SpaceId::from_trusted(space)),
+            None,
+        )
+        .await
+        .unwrap()
+        .id
+    };
+
+    let target = create(SPACE_A, "page", "T".into(), None).await;
+    let linking = create(SPACE_A, "page", "P".into(), None).await;
+    let link = format!("see [[{target}]]");
+    let before = create(SPACE_A, "content", link.clone(), Some(linking.clone())).await;
+    settle(&mat).await;
+    move_blocks_to_space_inner(&pool, DEV, &mat, vec![linking.clone()], SPACE_B.into(), &[])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    let away = create(SPACE_B, "content", link, Some(linking)).await;
+    settle(&mat).await;
+
+    move_blocks_to_space_inner(&pool, DEV, &mat, vec![target.clone()], SPACE_B.into(), &[])
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    let scope = SpaceScope::Active(SpaceId::from_trusted(SPACE_B));
+    let mut linked: Vec<String> = get_backlinks_inner(&pool, target, None, None, &scope)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|row| row.id.to_string())
+        .collect();
+    linked.sort();
+    let mut both = vec![before.to_string(), away.to_string()];
+    both.sort();
+    assert_eq!(linked, both);
+}
+
 /// `block_tag_refs` drops a ref from a source in another space than
 /// its tag only when it indexes the source, so the tag's own `space` move must
 /// re-index the blocks that name it: moving the tag away drops the ref, moving
