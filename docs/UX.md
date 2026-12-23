@@ -109,7 +109,8 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **The phone's top bar** (`AppHeader` in `App.tsx`, #7609) names the view, or holds the journal's controls.
   A view adds its own controls through `HeaderBar`, a portal into the bar's `HeaderBarSlot`: a journal day its bookmark and ⋮, an open page also its name while its title is off the screen.
   A page reached from somewhere has Back in the menu button's place (`PhoneBackButton`); the two never stand side by side.
-  The journal's targets stand edge to edge, and what gives way goes in this order: under 400 px the bookmark moves into ⋮, under 380 px the mode loses its ▾, under 360 px the two arrows are 36 px wide, the one exception to the 44 px floor, and a week shows its days alone.
+  The journal's targets stand edge to edge, and what gives way goes in this order: under 412 px a week over two months shows numeric dates (9/28–10/4), under 400 px the bookmark moves into ⋮, under 380 px the mode loses its ▾, under 360 px the two arrows are 36 px wide, the one exception to the 44 px floor, the date is 12 px, and a week shows its days alone.
+  A week over two years is numeric on every phone.
   *Today* never goes.
   On a phone on its side the bar hides while a block is typed in.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.

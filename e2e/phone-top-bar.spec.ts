@@ -67,12 +67,20 @@ function misfits(bar: Locator, narrowSteps: boolean): Promise<string[]> {
 
 /** The day of 23 September: the longest short months, and a week that ends in the next month after it. */
 const LONG_DATES = {
-  en: { day: 'Sep 23', week: 'Sep 21–27', days: '21–27', across: '9/28–10/4', month: 'Sep 2026' },
+  en: {
+    day: 'Sep 23',
+    week: 'Sep 21–27',
+    days: '21–27',
+    across: '9/28–10/4',
+    acrossLong: 'Sep 28–Oct 4',
+    month: 'Sep 2026',
+  },
   de: {
     day: '23. Sept.',
     week: '21.–27. Sept.',
     days: '21–27',
     across: '28.9.–4.10.',
+    acrossLong: '28. Sept.–4. Okt.',
     month: 'Sept. 2026',
   },
   es: {
@@ -80,6 +88,7 @@ const LONG_DATES = {
     week: '21–27 sept',
     days: '21–27',
     across: '28/9–4/10',
+    acrossLong: '28 sept–4 oct',
     month: 'sept 2026',
   },
   fr: {
@@ -87,6 +96,7 @@ const LONG_DATES = {
     week: '21–27 sept.',
     days: '21–27',
     across: '28/09–04/10',
+    acrossLong: '28 sept.–4 oct.',
     month: 'sept. 2026',
   },
   pt: {
@@ -94,6 +104,7 @@ const LONG_DATES = {
     week: '21–27 de set.',
     days: '21–27',
     across: '28/09–04/10',
+    acrossLong: '28 de set.–4 de out.',
     month: 'set. de 2026',
   },
 }
@@ -123,7 +134,7 @@ for (const width of [320, 360, 412]) {
         await pickMode(1)
         await fits(width < 360 ? dates.days : dates.week)
         await control(page, NEXT).tap()
-        await fits(dates.across)
+        await fits(width < 412 ? dates.across : dates.acrossLong)
         await control(page, TODAY).tap()
         await fits(width < 360 ? dates.days : dates.week)
         await pickMode(2)
@@ -156,6 +167,21 @@ for (const width of [320, 360, 412]) {
     })
   })
 }
+
+test('a narrow window with a mouse keeps the whole week @journal', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 800 })
+  await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
+  await waitForBoot(page)
+  const date = page.getByTestId('date-display')
+  await topBar(page)
+    .getByRole('button', { name: /^Journal view/ })
+    .click()
+  await page.locator('[data-slot="popover-content"] li button').nth(1).click()
+  await expect(date).toHaveText(LONG_DATES.en.week, { useInnerText: true })
+  await page.getByRole('button', { name: 'Next week', exact: true }).click()
+  await expect(date).toHaveText(LONG_DATES.en.acrossLong, { useInnerText: true })
+  await expect(date).toHaveCSS('font-size', '14px')
+})
 
 /** A page of `count` one-line blocks; returns their ids. */
 async function seedLongPage(page: Page, title: string, count: number): Promise<string[]> {

@@ -695,10 +695,11 @@ export function PageHeader({
             actions line up with the column below the outlet. */}
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
           {/* Title row: the title, the Blocks | Page switch, the star and
-              the page-actions kebab, which holds every other page action
-              (on a phone the switch too, so the row fits one line). If the
-              title is wider than the row, the controls wrap right-aligned
-              below it; the title keeps its minimum width (`PageTitleEditor`). */}
+              the page-actions kebab, which holds every other page action.
+              On a phone the title alone: `PhonePageBar` has the star and the
+              kebab, and the kebab the switch. If the title is wider than the
+              row, the controls wrap right-aligned below it; the title keeps
+              its minimum width (`PageTitleEditor`). */}
           <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
             <PageTitleEditor
               title={typedTitle?.renderedTitle ?? title}

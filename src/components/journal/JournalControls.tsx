@@ -13,6 +13,7 @@ import {
   isAfter,
   isBefore,
   isSameMonth,
+  isSameYear,
   subDays,
   subMonths,
   subWeeks,
@@ -124,16 +125,23 @@ export function JournalControls(): React.ReactElement {
     return dateFormatter({ month: 'short', year: 'numeric' }).format(currentDate)
   }
 
-  /** The week's range where a phone has no room for it: its days, or two numeric dates. */
+  /** The week's range where a touch phone has no room for it: its days, or two numeric dates. */
   function getShortWeek(): { text: string; long: string; short: string } {
     const { start, end } = getWeekRange(currentDate)
     if (isSameMonth(start, end)) {
       const text = `${start.getDate()}–${end.getDate()}`
-      return { text, long: 'max-[360px]:hidden', short: 'min-[360px]:hidden' }
+      return {
+        text,
+        long: 'coarse:max-[360px]:hidden',
+        short: 'hidden coarse:max-[360px]:inline',
+      }
     }
     const numeric = dateFormatter({ day: 'numeric', month: 'numeric' })
     const text = `${numeric.format(start)}–${numeric.format(end)}`
-    return { text, long: 'max-sm:hidden', short: 'sm:hidden' }
+    // A range over two years names both of them, which no phone's bar has room for.
+    return isSameYear(start, end)
+      ? { text, long: 'coarse:max-[412px]:hidden', short: 'hidden coarse:max-[412px]:inline' }
+      : { text, long: 'coarse:max-sm:hidden', short: 'hidden coarse:max-sm:inline' }
   }
   const shortWeek = mode === 'weekly' ? getShortWeek() : null
 
@@ -270,7 +278,7 @@ export function JournalControls(): React.ReactElement {
                 >
                   <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
                   <span
-                    className="truncate text-center max-[360px]:text-xs lg:min-w-14"
+                    className="truncate text-center coarse:max-[360px]:text-xs lg:min-w-14"
                     data-testid="date-display"
                   >
                     {shortWeek ? (
