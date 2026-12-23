@@ -23,21 +23,22 @@
  *        - A natural-language `Input` (`today`, `+3d`, `Apr 15`, …)
  *        - Quick-action `Button`s (Today, Tomorrow, Next week, Clear)
  *      All controls are reachable with Tab / Enter / Space.
- *   3. Pressing Enter on the input or activating any quick action calls
- *      `setDueDate` / `setScheduledDate` — the same backend command this
- *      drop zone calls — and triggers a screen-reader announcement.
+ *   3. Pressing Enter on the input or activating any quick action writes the
+ *      date as this drop zone does (`setRowTaskDates`).
  */
 
 import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { setRowTaskDates } from '@/hooks/block-value-write'
 import {
+  movedDates,
   RESCHEDULE_FIELDS,
   RESCHEDULE_FIELDS_DRAG_TYPE,
-  useBlockReschedule,
 } from '@/hooks/useBlockReschedule'
-import { notify } from '@/lib/notify'
+import { unwrap } from '@/lib/app-error'
+import { commands } from '@/lib/bindings'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
 
@@ -60,7 +61,6 @@ export function RescheduleDropZone({
 }: RescheduleDropZoneProps): React.ReactElement {
   const { t } = useTranslation()
   const [isOver, setIsOver] = useState(false)
-  const { reschedule } = useBlockReschedule()
 
   const fromThisDay = dragFromDayType(dateStr)
 
@@ -91,8 +91,8 @@ export function RescheduleDropZone({
       const placedBy = e.dataTransfer.getData(RESCHEDULE_FIELDS_DRAG_TYPE).split(',')
       const fields = RESCHEDULE_FIELDS.filter((field) => placedBy.includes(field))
       try {
-        await reschedule(blockId, dateStr, fields.length > 0 ? fields : undefined)
-        notify.success(t('journal.rescheduled', { date: dateStr }))
+        const task = unwrap(await commands.getBlock(blockId))
+        await setRowTaskDates(task, movedDates(task, dateStr, fields))
       } catch (err) {
         reportIpcError('RescheduleDropZone', 'journal.rescheduleFailed', err, t, {
           blockId,
@@ -100,7 +100,7 @@ export function RescheduleDropZone({
         })
       }
     },
-    [dateStr, fromThisDay, reschedule, t],
+    [dateStr, fromThisDay, t],
   )
 
   return (

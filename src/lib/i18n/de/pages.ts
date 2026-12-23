@@ -45,7 +45,6 @@ export const pages: Record<string, string> = {
   'journal.monthlyCalendarLabel': 'Monatskalender',
   'journal.loadCountsFailed': 'Die Anzahlen für den Kalender konnten nicht geladen werden',
   'journal.loadCalendarFailed': 'Kalender konnte nicht geladen werden',
-  'journal.rescheduled': 'Aufgabe auf {{date}} verschoben',
   'journal.rescheduleFailed': 'Aufgabe konnte nicht verschoben werden',
   'journal.goToDailyView': 'Zur Tagesansicht für {{date}}',
   'journal.agendaCountBadge_one': '{{count}} Eintrag ({{label}}), zum Anzeigen klicken',

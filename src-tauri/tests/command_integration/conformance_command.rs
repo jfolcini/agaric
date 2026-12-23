@@ -219,12 +219,9 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("set_priority", "id", &["priority"], &[]),
     ("set_due_date", "id", &["due_date"], &[]),
     ("set_scheduled_date", "id", &["scheduled_date"], &[]),
-    // The three batch COUNTERS answer with a bare `i64`, which carries
-    // no field to name it. The shape's single attribute names the scalar, so
-    // the token reads `set_property_batch#updated=3` instead of exposing a
-    // synthetic key. See `project_return`.
+    // How many blocks it wrote.
     ("set_property_batch", HEADED_ID_KEY, &["updated"], &[]),
-    // The same count, and how many repeating tasks it completed without a
+    // How many it wrote, and how many repeating tasks it completed without a
     // next occurrence, when it did.
     (
         "set_todo_state_batch",
@@ -396,10 +393,9 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // snapshot says what was written.
     ("create_space", HEADED_ID_KEY, &["space_id"], &[]),
     ("create_page_in_space", HEADED_ID_KEY, &["page_id"], &[]),
-    // The batch MOVER answers with a bare `i64` like the three
-    // counters above, so its single attribute names the scalar. The count is
-    // narrower than the input list: an id that no longer resolves to a live
-    // block is skipped, not refused.
+    // The batch MOVER answers with a bare `i64`, so its single attribute names
+    // the scalar. The count is narrower than the input list: an id that no
+    // longer resolves to a live block is skipped, not refused.
     ("move_blocks_to_space", HEADED_ID_KEY, &["moved"], &[]),
     // Answers `()`; `page_opens` is outside the snapshot, so a
     // `last-opened` query step observes it.

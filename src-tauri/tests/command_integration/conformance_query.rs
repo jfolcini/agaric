@@ -3265,7 +3265,6 @@ mod reader_delegation_tests {
     // (`commands/tag_properties.rs`), the preview after a `blocks` and a
     // `property_definitions` lookup. The write it previews is
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
-    // #7602 retired `list_unfinished_tasks`, a plain SELECT.
     const SWEPT_ARM_COUNT: usize = 73;
 
     /// The WRITE sweep, recorded where its conclusion is cited.

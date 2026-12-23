@@ -54,9 +54,8 @@
 //! ## Known blind spots
 //!
 //! Whatever the generator cannot emit, this lane cannot compare. Today that is
-//! a `DeleteProperty(space)`, a `todo_state`,
-//! and the columns the snapshot omits: the timestamps and
-//! `blocks.space_id`. An attachment the chain adds compares by its
+//! a `DeleteProperty(space)`, a `todo_state`, and the columns the snapshot
+//! omits: the timestamps and `blocks.space_id`. An attachment the chain adds compares by its
 //! `add_attachment_with_bytes` return and by whether each `delete_attachment`
 //! finds it, never by its row or its bytes on disk, which each stack mints
 //! (see [`chain_to_fixture`]). The texts carry `[[…]]`, `((…))` and `#[…]`
