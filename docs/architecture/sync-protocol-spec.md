@@ -866,9 +866,17 @@ Mechanics:
   file that was written and hash-verified, and equally one the receiver
   skipped (no row for it, a size or hash it refuses, a temp file that could
   not be opened or committed): the offered bytes are drained and nothing is
-  stored. A skipped file is still missing, so the next sync requests it again,
-  and the files after it in the round transfer meanwhile. An error while the
-  bytes themselves are being read or written still ends the file phase.
+  stored. A skipped file is still missing, and the files after it in the round
+  transfer meanwhile. An error while the bytes themselves are being read or
+  written still ends the file phase.
+- A file refused for its size or hash is left out of the next `FileRequest` to
+  the peer that offered it: that peer's copy is damaged, and every request
+  would have it sent in full to be discarded. The record is memory only
+  (`sync_files::RefusedOffers`, one per peer in `SyncScheduler`) and names the
+  row's size and hash the offer was refused against, so the file is asked for
+  again from another peer, once its row's size or hash changes, and from every
+  peer after a restart. A file skipped for any other reason is requested again
+  by the next sync.
 - `FileTransferComplete` concludes one half; a side with nothing to offer
   still sends it (and an empty `FileRequest` means "I need nothing").
 - The `cancel` flag is checked between files so a large transfer can be

@@ -2061,7 +2061,11 @@ async fn run_initiator_session(
         ctx.materializer.clone(),
     )
     .with_event_sink(event_sink_box)
-    .with_expected_remote_id(peer_id.to_owned());
+    .with_expected_remote_id(peer_id.to_owned())
+    .with_refused_offers(
+        ctx.scheduler
+            .refused_offers(&super::peer_lock_key(conn.remote_id())),
+    );
     orch = if peer_refs.iter().any(|p| p.peer_id == peer_id) {
         orch.with_paired_peer()
     } else {
@@ -2789,6 +2793,7 @@ async fn run_initiator_file_transfer(
                     recv,
                     pool,
                     &app_data_dir,
+                    orch.refused_offers(),
                     cancel,
                     Some(&progress),
                 )
