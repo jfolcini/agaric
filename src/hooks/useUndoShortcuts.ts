@@ -28,12 +28,14 @@ import { lastInteractedTree } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { forEachLivePageStoreGroup } from '@/stores/page-blocks'
 import { renamePage } from '@/stores/page-rename'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
-import { useUndoStore } from '@/stores/undo'
+import { NOTHING_LEFT, useUndoStore } from '@/stores/undo'
 
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
@@ -101,11 +103,29 @@ function snakeToCamel(s: string | null | undefined): string {
   return s.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase())
 }
 
+/** Every change of this visit is undone: say so, and offer the page's older ones. */
+function notifyNothingLeft(pageId: string): void {
+  notify(translate('undo.nothingLeft'), {
+    // One message, renewed by each further press.
+    id: 'undo-nothing-left',
+    duration: 5000,
+    action: {
+      label: translate('undo.openHistory'),
+      onClick: () => {
+        const navigation = useNavigationStore.getState()
+        const title = useResolveStore.getState().resolveTitle(pageId)
+        navigation.setPendingHistoryPage({ id: pageId, title })
+        navigation.setView('history')
+      },
+    },
+  })
+}
+
 /**
- * Undo the last page op for `pageId` and surface the standard feedback
+ * Undo the last page op of this visit for `pageId` and surface the standard feedback
  * (per-op-type toast, store reload). Shared by
- * the Ctrl+Z keyboard shortcut and the swipe-to-delete "Undo" toast action
- * so both routes are byte-for-byte identical — the gesture's
+ * the Ctrl+Z keyboard shortcut, the page menu and the swipe-to-delete "Undo"
+ * toast action so all routes are byte-for-byte identical — the gesture's
  * safety net replays the exact same reverse op the keyboard would.
  *
  * Uses the standalone `t` (not the React `useTranslation` hook) so it is
@@ -121,7 +141,8 @@ export async function performPageUndo(pageId: string): Promise<boolean> {
   const spaceId = useSpaceStore.getState().currentSpaceId
   try {
     const result = await useUndoStore.getState().undo(pageId)
-    if (!result) return false
+    if (result === NOTHING_LEFT) notifyNothingLeft(pageId)
+    if (result === NOTHING_LEFT || !result) return false
     const opKey = `undo.op.${snakeToCamel(result.reversed_op_type)}`
     const message = translate(opKey, { defaultValue: translate('undo.undoneMessage') })
     notify(message, { duration: 1500 })
@@ -149,7 +170,7 @@ export function runBlockPageHistory(run: () => Promise<void>): void {
   })
 }
 
-/** The redo twin of `performPageUndo`, shared by Ctrl+Y / Ctrl+Shift+Z here and in a block. */
+/** The redo twin of `performPageUndo`, shared by Ctrl+Y / Ctrl+Shift+Z here and in a block, and the page menu. */
 export async function performPageRedo(pageId: string): Promise<boolean> {
   // Capture the space in the gesture's own tick, before the redo IPC
   // awaits. See `@/stores/page-rename`.
@@ -167,9 +188,12 @@ export async function performPageRedo(pageId: string): Promise<boolean> {
   }
 }
 
-/** A journal no day of which was worked in yet: say where undo acts. */
+/** A journal no day of which was worked in yet, or that shows none: say where undo acts. */
 function notifyNoJournalDay(): void {
-  notify(translate('undo.journalNoDayMessage'), { duration: 2500 })
+  const inAgenda = useJournalStore.getState().mode === 'agenda'
+  notify(translate(inAgenda ? 'undo.agendaMessage' : 'undo.journalNoDayMessage'), {
+    duration: 2500,
+  })
 }
 
 /** The page of the journal day last worked in, while its tree is mounted. */
