@@ -52,6 +52,8 @@ export const pages: Record<string, string> = {
   'journal.dayCellAgendaCount_other': '{{count}} éléments d’agenda',
   'journal.dayCellBacklinkCount_one': '{{count}} référence',
   'journal.dayCellBacklinkCount_other': '{{count}} références',
+  'journal.dayCellMoreTasks_one': '{{count}} autre',
+  'journal.dayCellMoreTasks_other': '{{count}} autres',
   'pageHeader.pageTitle': 'Titre de la page',
   'pageHeader.undoAction': 'Annuler la dernière action sur la page',
   'pageHeader.redoAction': 'Rétablir la dernière action sur la page',

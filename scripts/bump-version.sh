@@ -84,9 +84,9 @@ set -euo pipefail
 #      signing key and a verified email on the GitHub account), so no
 #      address, key or bot account is hardcoded here.
 #   2. AFTER the push — `release_require_verified_commit` asks GitHub
-#      itself, BETWEEN the `main` push and the tag push. The tag push is the
-#      point of no return (the signing jobs wait for the `release` environment
-#      approval, but nothing gates publishing after it), so
+#      itself, BETWEEN the `main` push and the tag push. The tag push starts
+#      the release (its jobs wait for the maintainer's approvals, but none of
+#      them looks at the commit's signature), so
 #      a commit that landed unverified stops the release before it starts
 #      rather than after. The bypass block scrolls past in a wall of push
 #      output; it survived 0.9.4 and 0.9.8 — and probably 0.9.3 — precisely
@@ -737,9 +737,9 @@ fi
 # go straight to main.
 git push --no-verify origin main
 
-# Between the two pushes, deliberately. The TAG push is the point of no
-# return — the signing jobs wait for the `release` environment approval, but
-# nothing gates publishing after it — so a bump commit
+# Between the two pushes, deliberately. The TAG push starts the release —
+# its jobs wait for the maintainer's approvals, but none of them looks at the
+# commit's signature — so a bump commit
 # that landed unverified stops the release before it starts rather than
 # after. This is the assertion #3745 asked for: the "Bypassed rule
 # violations" block scrolls past in a wall of push output, which is exactly
