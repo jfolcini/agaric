@@ -87,6 +87,11 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mittel',
   'settings.fontSizeLarge': 'Groß',
   'settings.makeItYours': 'Dein Stil',
+  'settings.accentLabel': 'Akzentfarbe',
+  'settings.accentHelp':
+    'Schaltflächen, Symbole, Links und ausgewählte Zeilen. Verlangt dein System mehr Kontrast, gelten die Farben des Designs.',
+  'settings.accentDefault': 'Wie im Design',
+  'settings.accentSpace': 'Je nach Bereich',
   'settings.noteFontLabel': 'Schriftart der Notizen',
   'settings.noteFontHelp':
     'Deine Notizen sowie Seiten- und Tagestitel. Schaltflächen, Menüs und Code behalten ihre.',
@@ -388,6 +393,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
   'settings.search.motion': 'Bewegung Effekte Übergänge',

@@ -990,6 +990,86 @@ describe('blue-green links read on every ground (#7593)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
+// The accent (`useAccent`): each of the seven colours over each theme. The
+// colour goes in as `--accent-seed`; what is made from it is read out of the two
+// `[data-accent]` rules, over the theme's own tokens.
+// ─────────────────────────────────────────────────────────────────────────
+
+const ACCENT_CASES = THEMES.flatMap((theme) =>
+  TAG_COLOR_PRESETS.map(({ name, value }) => ({
+    theme,
+    seed: value,
+    label: `${theme.theme}, ${name}`,
+  })),
+)
+
+function accentToken(theme: Theme, seed: string, token: string): Oklch {
+  if (token === 'accent-seed') return resolveToken(theme, false, seed)
+  const rules = [
+    ...(theme.dark ? [themeBlock('.dark:where([data-accent])')] : []),
+    themeBlock(':root:where([data-accent])'),
+  ]
+  for (const css of rules) {
+    const value = new RegExp(`--${token}:\\s*([^;]+);`).exec(css)?.[1]
+    if (value !== undefined) return evaluate(value, (name) => accentToken(theme, seed, name))
+  }
+  return evaluate(resolveDeclaration(theme, false, token), (name) => accentToken(theme, seed, name))
+}
+
+const ACCENT_PAIRS = [
+  ...THEME_PAIRS.map(({ fg, bg, min }) => [fg, bg, min] as const),
+  ['primary-foreground', 'primary', AA_NORMAL],
+  // Links and link-like buttons, on whatever note text sits on.
+  ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', 'sidebar-accent', ...CALLOUTS]
+    .concat('block-ref')
+    .map((bg) => ['block-ref-foreground', bg, AA_NORMAL] as const),
+  ...['background', 'popover', 'muted', 'accent', 'sidebar', 'sidebar-accent'].map(
+    (bg) => ['icon', bg, NON_TEXT] as const,
+  ),
+] as const
+
+const MIN_ACCENT_GAP = 0.035
+
+/** Distance in Oklab. */
+function distance(a: Oklch, b: Oklch): number {
+  const lab = ([L, C, h]: Oklch) => {
+    const rad = (h * Math.PI) / 180
+    return [L, C * Math.cos(rad), C * Math.sin(rad)] as const
+  }
+  const [x, y] = [lab(a), lab(b)]
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
+}
+
+describe('every accent reads in every theme (#7593)', () => {
+  it.each(ACCENT_CASES)('$label — text, icons and rings', ({ theme, seed }) => {
+    const unreadable = ACCENT_PAIRS.flatMap(([fg, bg, min]) => {
+      const ratio = contrastRatio(accentToken(theme, seed, fg), accentToken(theme, seed, bg))
+      return ratio < min ? [`${fg} on ${bg} ${ratio.toFixed(2)}`] : []
+    })
+    expect(unreadable).toEqual([])
+  })
+
+  // Rose on One Dark Pro's overdue is the closest pair, near two just-noticeable steps.
+  it.each(THEMES)('$theme — rose and orange are not overdue, emerald is not done', (theme) => {
+    const close = (
+      [
+        ['accent-rose', 'alert-error-foreground'],
+        ['accent-orange', 'alert-error-foreground'],
+        ['accent-emerald', 'task-done'],
+        ['accent-emerald', 'status-done-foreground'],
+      ] as const
+    ).flatMap(([seed, status]) => {
+      const apart = distance(
+        accentToken(theme, seed, 'accent-ink'),
+        accentToken(theme, seed, status),
+      )
+      return apart < MIN_ACCENT_GAP ? [`${seed} and ${status} ${apart.toFixed(3)}`] : []
+    })
+    expect(close).toEqual([])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
 // Every `--x-foreground` on its `--x`, and the cross pairs no naming rule
 // reaches.
 //

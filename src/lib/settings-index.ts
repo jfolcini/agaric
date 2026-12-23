@@ -73,6 +73,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     tab: 'appearance',
+    labelKey: 'settings.accentLabel',
+    keywordsKey: 'settings.search.accent',
+  },
+  {
+    tab: 'appearance',
     labelKey: 'settings.noteFontLabel',
     keywordsKey: 'settings.search.noteFont',
   },

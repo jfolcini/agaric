@@ -86,6 +86,11 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Moyenne',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'À votre goût',
+  'settings.accentLabel': 'Couleur d’accentuation',
+  'settings.accentHelp':
+    'Boutons, icônes, liens et lignes sélectionnées. Si votre système demande plus de contraste, les couleurs du thème sont utilisées.',
+  'settings.accentDefault': 'Celle du thème',
+  'settings.accentSpace': 'Celle de chaque espace',
   'settings.noteFontLabel': 'Police des notes',
   'settings.noteFontHelp':
     'Vos notes et les titres des pages et des jours. Les boutons, les menus et le code gardent la leur.',
@@ -385,6 +390,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendrier premier jour dimanche lundi',
   'settings.search.theme': 'sombre clair nuit mode couleurs',
   'settings.search.fontSize': 'police lettres caractères plus grand petit',
+  'settings.search.accent': 'accent boutons liens',
   'settings.search.noteFont': 'caractères serif lettres typographie',
   'settings.search.zoom': 'échelle taille plus grand petit',
   'settings.search.motion': 'mouvement effets transitions',
