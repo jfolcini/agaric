@@ -787,6 +787,40 @@ describe('useNavigationStore', () => {
       expect(useNavigationStore.getState().selectedBlockId).toBeNull()
     })
 
+    it.each([
+      ['the page editor', 'page-editor', ['Y']],
+      ['another view', 'pages', []],
+    ] as const)('counts the tab it brings on screen as opened, in %s', (_name, view, opened) => {
+      useNavigationStore.setState({ currentView: view })
+      useTabsStore.setState({
+        tabs: [
+          { id: '0', pageStack: [{ pageId: 'X', title: 'X' }], label: 'X' },
+          { id: '1', pageStack: [{ pageId: 'Y', title: 'Y' }], label: 'Y' },
+        ],
+        activeTabIndex: 0,
+      })
+
+      useTabsStore.getState().removePages(['X'])
+
+      const { recentPages } = useRecentPagesStore.getState()
+      expect(recentPages.map((p) => p.pageId)).toEqual(opened)
+    })
+
+    it('does not count the page already on screen when another tab goes', () => {
+      useNavigationStore.setState({ currentView: 'page-editor' })
+      useTabsStore.setState({
+        tabs: [
+          { id: '0', pageStack: [{ pageId: 'X', title: 'X' }], label: 'X' },
+          { id: '1', pageStack: [{ pageId: 'Y', title: 'Y' }], label: 'Y' },
+        ],
+        activeTabIndex: 1,
+      })
+
+      useTabsStore.getState().removePages(['X'])
+
+      expect(useRecentPagesStore.getState().recentPages).toEqual([])
+    })
+
     it('empties the only tab and falls back to the default exit view', () => {
       useNavigationStore.setState({ currentView: 'page-editor' })
       useTabsStore.setState({

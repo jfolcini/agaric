@@ -1064,7 +1064,8 @@ export async function openPage(page: Page, title: string) {
     .locator('[data-slot="sidebar"]')
     .getByRole('button', { name: 'Pages', exact: true })
     .click()
-  await page.getByText(title, { exact: true }).click()
+  // Not the row of recent pages above the list, which may name it too.
+  await page.locator('#main-content').getByText(title, { exact: true }).click()
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
 }
 

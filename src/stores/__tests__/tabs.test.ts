@@ -499,6 +499,14 @@ describe('reopenClosedTab', () => {
     expect(closedTabs).toEqual([])
   })
 
+  it('counts the page it brings back as opened', () => {
+    seed([tab('1', 'A'), tab('2', 'B')])
+    useTabsStore.getState().closeTab(1)
+    useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {} })
+    useTabsStore.getState().reopenClosedTab()
+    expect(useRecentPagesStore.getState().recentPages.map((p) => p.pageId)).toEqual(['P_B'])
+  })
+
   it('reopens a tab under the titles its pages were given while it was closed', () => {
     seed([tab('1', 'A'), tab('2', 'B1', 'B2'), tab('3', 'C')])
     useTabsStore.getState().closeTab(1)
@@ -598,6 +606,76 @@ describe('reopenClosedTab', () => {
 // ---------------------------------------------------------------------------
 // `moveTab`, the TabBar's drag and keyboard reorder.
 // ---------------------------------------------------------------------------
+
+// A page counts as opened once its tab is shown, in the recent pages and on the backend's
+// "Last opened" stamp alike.
+describe('a tab shown counts its page as opened', () => {
+  const tab = (id: string, ...pages: string[]): Tab => ({
+    id,
+    pageStack: pages.map((pageId) => ({ pageId, title: `Title ${pageId}` })),
+    label: pages.at(-1) ?? '',
+  })
+  const recents = () => useRecentPagesStore.getState().recentPages.map((page) => page.pageId)
+  const stamped = () =>
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([cmd]) => cmd === 'record_page_open')
+      .map(([, args]) => (args as { pageId: string }).pageId)
+
+  beforeEach(() => {
+    vi.mocked(invoke).mockClear()
+    useSpaceStore.setState({ currentSpaceId: null })
+    useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {} })
+    useNavigationStore.setState({ currentView: 'page-editor', selectedBlockId: null })
+    useTabsStore.setState({
+      tabs: [tab('0', 'A'), tab('1', 'DEEP', 'B')],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+      closedTabs: [],
+    })
+  })
+
+  it('when it is switched to, once, and not when it is opened in the background', () => {
+    useTabsStore.getState().openInBackgroundTab('C', 'Title C')
+    expect(stamped()).toEqual([])
+    expect(recents()).toEqual([])
+
+    useTabsStore.getState().switchTab(2)
+    useTabsStore.getState().switchTab(2)
+    expect(stamped()).toEqual(['C'])
+    expect(recents()).toEqual(['C'])
+
+    useTabsStore.getState().switchTab(1)
+    expect(stamped()).toEqual(['C', 'B'])
+    expect(recents()).toEqual(['B', 'C'])
+  })
+
+  it('when its own tab brings it back from another view', () => {
+    useNavigationStore.setState({ currentView: 'journal' })
+    useTabsStore.getState().switchTab(0)
+    expect(stamped()).toEqual(['A'])
+  })
+
+  it('when the tab over it closes, and not while another view is on screen', () => {
+    useTabsStore.getState().closeTab(0)
+    expect(stamped()).toEqual(['B'])
+
+    useTabsStore.setState({ tabs: [tab('0', 'A'), tab('1', 'B')], activeTabIndex: 0 })
+    useNavigationStore.setState({ currentView: 'journal' })
+    useTabsStore.getState().closeTab(0)
+    expect(stamped()).toEqual(['B'])
+  })
+
+  it('when Back leaves the tab before it, and not when a background tab closes', () => {
+    useTabsStore.getState().closeTab(1)
+    expect(stamped()).toEqual([])
+
+    useTabsStore.setState({ tabs: [tab('0', 'A'), tab('1', 'B')], activeTabIndex: 0 })
+    useTabsStore.getState().goBack()
+    expect(stamped()).toEqual(['B'])
+  })
+})
 
 describe('moveTab', () => {
   function tab(id: string, label: string): Tab {
