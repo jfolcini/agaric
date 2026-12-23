@@ -68,10 +68,8 @@ export function HistoryRevertDialog({
       onOpenChange={onOpenChange}
       titleKey="history.revertTitle"
       descriptionKey="history.revertDescription"
-      cancelKey="history.cancelButton"
       confirmKey="history.revertButton"
       values={{ count }}
-      variant="destructive"
       onConfirm={handleAction}
       loading={reverting}
     />

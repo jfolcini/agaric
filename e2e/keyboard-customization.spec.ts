@@ -208,9 +208,8 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await expect(customized).toHaveCount(2)
 
     await resetAll.click()
-    await activeAlertDialog(page)
-      .getByRole('button', { name: 'Reset all to defaults', exact: true })
-      .click()
+    await expect(activeAlertDialog(page)).toContainText('Your 2 changes are lost.')
+    await activeAlertDialog(page).getByRole('button', { name: 'Reset all', exact: true }).click()
     await expect(customized).toHaveCount(0)
     const stored = await page.evaluate(() => localStorage.getItem('agaric-keyboard-shortcuts'))
     expect(JSON.parse(stored ?? '{}')).toEqual({})

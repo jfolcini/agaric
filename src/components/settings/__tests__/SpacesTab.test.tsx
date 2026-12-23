@@ -170,7 +170,7 @@ describe('SpacesTab', () => {
       await user.click(
         within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
       )
-      await user.click(await screen.findByRole('button', { name: t('action.delete') }))
+      await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
       await waitFor(() => {
         expect(
@@ -338,7 +338,7 @@ describe('SpacesTab', () => {
       expect(
         await screen.findByText(t('space.deleteConfirmTitle', { name: 'Work' })),
       ).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: t('action.delete') }))
+      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
       await waitFor(() => {
         expect(renameInputs().map((input) => input.value)).toEqual(['Personal'])
@@ -362,7 +362,7 @@ describe('SpacesTab', () => {
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       t('space.deleteConfirmTrashDescription', { count: 1 }),
     )
-    await user.click(screen.getByRole('button', { name: t('action.delete') }))
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => {
       expect(listedSpaces().map((s) => s.name)).toEqual(['Personal'])

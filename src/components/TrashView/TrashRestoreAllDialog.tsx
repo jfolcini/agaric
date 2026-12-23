@@ -25,9 +25,8 @@ export function TrashRestoreAllDialog({
       open={open}
       onOpenChange={onOpenChange}
       titleKey="trash.restoreAllTitle"
-      descriptionKey="trash.restoreAllDescription"
-      cancelKey="trash.noButton"
-      confirmKey="trash.restoreButton"
+      descriptionKey="trash.restoreDescription"
+      confirmKey="trash.restoreAllButton"
       onConfirm={onConfirm}
       className="trash-restore-all-confirm"
     />

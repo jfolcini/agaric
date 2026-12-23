@@ -1313,7 +1313,7 @@ describe('HistoryView', () => {
       await user.click(restoreBtn)
 
       // Confirmation dialog should appear
-      expect(screen.getByText(/Restore to/)).toBeInTheDocument()
+      expect(screen.getByText(/Go back to/)).toBeInTheDocument()
     })
 
     it('calls restorePageToOp on confirm', async () => {
@@ -1340,7 +1340,7 @@ describe('HistoryView', () => {
       await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
 
       // Click Restore in dialog
-      await user.click(screen.getByRole('button', { name: /^Restore$/ }))
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
 
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('restore_page_to_op', {
@@ -1371,7 +1371,7 @@ describe('HistoryView', () => {
       await screen.findByText('item 1')
 
       await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
-      await user.click(screen.getByRole('button', { name: /^Restore$/ }))
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
 
       await waitFor(() => {
         expect(mockedToastSuccess).toHaveBeenCalledWith(t('history.restoreSuccess', { count: 3 }))
@@ -1398,7 +1398,7 @@ describe('HistoryView', () => {
       await screen.findByText('item 1')
 
       await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
-      await user.click(screen.getByRole('button', { name: /^Restore$/ }))
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
 
       await waitFor(() => {
         expect(mockedToastWarning).toHaveBeenCalledWith(t('history.restoreSkipped', { count: 1 }))
@@ -1421,7 +1421,7 @@ describe('HistoryView', () => {
       await screen.findByText('item 1')
 
       await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
-      await user.click(screen.getByRole('button', { name: /^Restore$/ }))
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(t('history.restoreFailed'))
@@ -1578,8 +1578,8 @@ describe('HistoryView', () => {
   // revert dialog when selection is non-empty. To avoid contaminating the
   // assertion with that pre-existing handler, we verify focus state and
   // Confirm the destructive callback is NOT fired (the core contract).
-  describe('destructive dialog reflex-Enter safety', () => {
-    it('revert dialog auto-focuses Cancel and reflex Enter does not call revertOps', async () => {
+  describe('confirm dialogs are not red (History brings the changes back)', () => {
+    it('the revert confirm', async () => {
       const user = userEvent.setup()
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' })],
@@ -1600,18 +1600,10 @@ describe('HistoryView', () => {
       await user.click(screen.getByRole('button', { name: /Revert selected/ }))
       expect(screen.getByText(t('history.revertTitle', { count: 1 }))).toBeInTheDocument()
 
-      // Cancel is auto-focused, NOT the destructive Revert button.
-      const cancelBtn = screen.getByRole('button', { name: /Cancel/i })
-      const revertBtn = screen.getByRole('button', { name: /^Revert$/ })
-      expect(cancelBtn).toHaveFocus()
-      expect(revertBtn).not.toHaveFocus()
-
-      // Reflex Enter does NOT fire the destructive revertOps.
-      await user.keyboard('{Enter}')
-      expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'revert_ops')).toHaveLength(0)
+      expect(screen.getByRole('button', { name: /^Revert$/ })).not.toHaveClass('bg-destructive')
     })
 
-    it('restore-to-here dialog auto-focuses Cancel; reflex Enter dismisses without calling restorePageToOp', async () => {
+    it('the restore-to-here confirm', async () => {
       const user = userEvent.setup()
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' })],
@@ -1626,25 +1618,9 @@ describe('HistoryView', () => {
 
       // Open the restore confirmation dialog.
       await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
-      expect(screen.getByText(/Restore to/)).toBeInTheDocument()
+      expect(screen.getByText(/Go back to/)).toBeInTheDocument()
 
-      // Cancel is auto-focused, NOT the destructive Restore button.
-      const cancelBtn = screen.getByRole('button', { name: /Cancel/i })
-      const restoreBtn = screen.getByRole('button', { name: /^Restore$/ })
-      expect(cancelBtn).toHaveFocus()
-      expect(restoreBtn).not.toHaveFocus()
-
-      // Reflex Enter dismisses the dialog (Cancel is focused) — no document-level
-      // Enter handler interferes here because there is no selection.
-      await user.keyboard('{Enter}')
-
-      await waitFor(() => {
-        expect(screen.queryByText(/Restore to/)).not.toBeInTheDocument()
-      })
-
-      expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'restore_page_to_op')).toHaveLength(
-        0,
-      )
+      expect(screen.getByRole('button', { name: 'Go back' })).not.toHaveClass('bg-destructive')
     })
   })
 
@@ -2029,7 +2005,7 @@ describe('HistoryView revert fan-out (#5276)', () => {
 
   async function confirmRestore(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.click(screen.getByRole('button', { name: /Reset to this point/i }))
-    await user.click(screen.getByRole('button', { name: /^Restore$/ }))
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
   }
 
   it.each([

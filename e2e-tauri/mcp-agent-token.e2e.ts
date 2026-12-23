@@ -22,7 +22,6 @@ import { createInterface } from 'node:readline'
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
-  confirmDialog,
   invoke,
   navigateTo,
   runScopedMarker,
@@ -352,7 +351,6 @@ describe('Agaric real-backend MCP agent token @mcp @spaces @settings', () => {
       await disconnect.scrollIntoView({ block: 'center' })
       await disconnect.waitForClickable({ timeout: ACTION_TIMEOUT })
       await disconnect.click()
-      await confirmDialog('Disconnect all')
       await waitForToast('Disconnected all active sessions')
 
       // The app drops the connection once the grace period for an in-flight

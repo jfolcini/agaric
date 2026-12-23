@@ -213,7 +213,7 @@ describe('CompactionCard', () => {
 
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
-    expect(screen.getByText('Compact op log?')).toBeInTheDocument()
+    expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
   })
 
   it('confirm dialog shows warning text with op count and retention days', async () => {
@@ -230,9 +230,10 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
     expect(
-      screen.getByText(/This will permanently delete 300 operations older than 90 days/),
+      screen.getByText(
+        '300 changes can no longer be viewed or undone. Your notes stay as they are.',
+      ),
     ).toBeInTheDocument()
-    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument()
   })
 
   // `compaction.confirmDescription`/`compaction.success` interpolated
@@ -252,9 +253,7 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
     expect(
-      screen.getByText(
-        'This will permanently delete 1 operation older than 90 days. The original data in this operation will be lost. This cannot be undone.',
-      ),
+      screen.getByText('1 change can no longer be viewed or undone. Your notes stay as they are.'),
     ).toBeInTheDocument()
   })
 
@@ -274,7 +273,7 @@ describe('CompactionCard', () => {
     })
 
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
-    await user.click(screen.getByRole('button', { name: /^Compact$/i }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Compacted 1 operation')
@@ -296,7 +295,7 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
     // Click Compact button in dialog
-    await user.click(screen.getByRole('button', { name: /^Compact$/i }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('compact_op_log_cmd', { retentionDays: 90 })
@@ -324,7 +323,7 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
     // Click Compact button
-    await user.click(screen.getByRole('button', { name: /^Compact$/i }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to compact op log')
@@ -367,7 +366,7 @@ describe('CompactionCard', () => {
     render(<CompactionCard />)
     await expandCard(user)
     await user.click(screen.getByRole('button', { name: 'Compact now' }))
-    await user.click(await screen.findByRole('button', { name: 'Compact' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load compaction status')
     expect(screen.queryByTestId('compaction-total-ops')).not.toBeInTheDocument()
@@ -409,7 +408,7 @@ describe('CompactionCard', () => {
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
 
     // Click Compact button
-    await user.click(screen.getByRole('button', { name: /^Compact$/i }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
       expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
@@ -438,13 +437,13 @@ describe('CompactionCard', () => {
 
     // Open the destructive confirm dialog.
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
-    expect(screen.getByText('Compact op log?')).toBeInTheDocument()
+    expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
 
     // Cancel is auto-focused — reflex Enter dismisses without firing the action.
     await user.keyboard('{Enter}')
 
     await waitFor(() => {
-      expect(screen.queryByText('Compact op log?')).not.toBeInTheDocument()
+      expect(screen.queryByText('Remove history older than 90 days?')).not.toBeInTheDocument()
     })
 
     expect(mockedInvoke).not.toHaveBeenCalledWith('compact_op_log_cmd', expect.anything())
@@ -463,13 +462,13 @@ describe('CompactionCard', () => {
 
     // Open confirm dialog
     await user.click(screen.getByRole('button', { name: /Compact now/i }))
-    expect(screen.getByText('Compact op log?')).toBeInTheDocument()
+    expect(screen.getByText('Remove history older than 90 days?')).toBeInTheDocument()
 
     // Click Cancel
     await user.click(screen.getByRole('button', { name: /Cancel/i }))
 
     // Dialog should close
-    expect(screen.queryByText('Compact op log?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Remove history older than 90 days?')).not.toBeInTheDocument()
 
     // compactOpLog should NOT have been called
     expect(mockedInvoke).not.toHaveBeenCalledWith('compact_op_log_cmd', expect.anything())

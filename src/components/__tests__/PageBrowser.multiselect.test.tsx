@@ -206,9 +206,7 @@ describe('PageBrowser multi-select', () => {
     })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
     // The batch trash confirms before it cascades.
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['P1', 'P3'] })
@@ -296,9 +294,7 @@ describe('PageBrowser multi-select', () => {
 
     mockPageList({ delete_blocks_by_ids: () => Promise.reject(new Error('backend boom')) })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(
-      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
-    )
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(

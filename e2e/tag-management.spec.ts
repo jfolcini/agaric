@@ -144,9 +144,9 @@ test.describe('Tag deletion @pages', () => {
     await deleteBtn.click()
 
     // Confirmation dialog should appear
-    await expect(page.getByText('Delete tag?')).toBeVisible()
+    await expect(page.getByText(/^Delete the tag “.+”\?$/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Delete tag', exact: true })).toBeVisible()
   })
 
   test('cancelling deletion keeps the tag', async ({ page }) => {
@@ -175,7 +175,7 @@ test.describe('Tag deletion @pages', () => {
     await tagRow.getByRole('button', { name: 'Delete tag' }).click()
 
     // Click Delete to confirm
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete tag', exact: true }).click()
 
     // "idea" tag should no longer be visible
     await expect(page.getByTestId('tag-item-idea')).not.toBeVisible()

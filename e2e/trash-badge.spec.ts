@@ -91,7 +91,7 @@ test('restoring every item in Trash clears the sidebar badge at once @pages', as
 test('emptying Trash clears the sidebar badge at once @pages', async ({ page }) => {
   await openTrashOfTwo(page)
   await page.getByTestId('trash-empty-trash-btn').click()
-  await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
   await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
   await expectNoBadge(page)
 })

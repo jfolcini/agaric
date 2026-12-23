@@ -219,19 +219,20 @@ describe('KeyboardTab', () => {
     const resetAllButton = screen.getByRole('button', { name: 'Reset all to defaults' })
     await user.click(resetAllButton)
 
-    // Confirmation dialog should appear
-    await waitFor(() => {
-      expect(
-        screen.getByText('Reset all keyboard shortcuts to their default bindings?'),
-      ).toBeInTheDocument()
-    })
-
-    // Click the action button in the dialog
-    const confirmButton = screen.getAllByRole('button', { name: 'Reset all to defaults' })
-    // The last one is the dialog action button
-    await user.click(confirmButton.at(-1) as HTMLElement)
+    // One of the shortcuts is changed.
+    expect(await screen.findByText('Your change is lost.')).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Reset all' })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
 
     expect(mockResetAllShortcuts).toHaveBeenCalled()
+  })
+
+  it('offers no reset of all shortcuts while none is changed', () => {
+    mockGetCurrentShortcuts.mockReturnValue(MOCK_SHORTCUTS.filter((shortcut) => !shortcut.isCustom))
+    render(<KeyboardTab />)
+
+    expect(screen.getByRole('button', { name: 'Reset all to defaults' })).toBeDisabled()
   })
 
   it('conflict warning displayed', () => {

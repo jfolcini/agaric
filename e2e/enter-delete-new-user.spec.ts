@@ -47,7 +47,7 @@ async function selectFirstTwo(page: Page): Promise<void> {
 
 async function deleteSelection(page: Page): Promise<void> {
   await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
-  await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash', exact: true }).click()
 }
 
 /** Each row as `text@level`. */

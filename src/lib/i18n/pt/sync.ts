@@ -6,11 +6,9 @@
 
 export const sync: Record<string, string> = {
   'device.thisDevice': 'Este dispositivo',
-  'device.unpairConfirmTitle': 'Desparear dispositivo?',
+  'device.unpairConfirmTitle': 'Desparear “{{deviceName}}”?',
   'device.unpairConfirmDescription':
-    'Isso remove o pareamento. Suas notas e o histórico de sincronização permanecem neste dispositivo. Você pode parear novamente depois para retomar a sincronização.',
-  'device.unpairConfirmAction': 'Sim, desparear',
-  'device.pairedDevice': 'o dispositivo pareado',
+    'Ele para de sincronizar. Suas notas ficam nos dois dispositivos.',
   'pairing.cancelFailed': 'Não foi possível cancelar o pareamento',
   'pairing.mutationTimedOut': 'o dispositivo parou de responder',
   'pairing.startFailed': 'Não foi possível iniciar o pareamento: {{message}}',
@@ -65,10 +63,9 @@ export const sync: Record<string, string> = {
   'pairing.cancelButton': 'Cancelar',
   'pairing.pairButton': 'Parear',
   'pairing.pairedDevicesTitle': 'Dispositivos pareados',
-  'pairing.confirmCloseTitle': 'Cancelar pareamento?',
-  'pairing.confirmCloseDescription':
-    'O pareamento está em andamento. Fechar esta caixa de diálogo cancelará o processo, e o outro dispositivo precisará começar de novo.',
-  'pairing.confirmCloseAction': 'Cancelar pareamento',
+  'pairing.confirmCloseTitle': 'Parar o pareamento?',
+  'pairing.confirmCloseDescription': 'Você vai precisar de um novo código para tentar de novo.',
+  'pairing.confirmCloseAction': 'Parar',
   'pairing.confirmCloseKeep': 'Continuar pareando',
   'pairing.srCountdownMinutes_one': 'A sessão expira em {{count}} minuto',
   'pairing.srCountdownMinutes_other': 'A sessão expira em {{count}} minutos',

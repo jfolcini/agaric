@@ -91,8 +91,8 @@ test.describe('Space switcher on a phone shows each space colour (#7040) @spaces
     await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
     await workRow.getByRole('button', { name: 'Delete space', exact: true }).tap()
     await page
-      .getByRole('dialog', { name: "Delete space 'Work'?" })
-      .getByRole('button', { name: 'Delete', exact: true })
+      .getByRole('dialog', { name: 'Delete the space “Work”?' })
+      .getByRole('button', { name: 'Delete space', exact: true })
       .tap()
     await expect(panel.locator('[data-slot="space-manage-row"]')).toHaveCount(1)
 

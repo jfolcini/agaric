@@ -400,7 +400,7 @@ describe('TemplatesView', () => {
     await user.click(removeBtn)
 
     // Confirm in the dialog
-    const confirmBtn = await screen.findByRole('button', { name: /Confirm/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Stop using' })
     await user.click(confirmBtn)
 
     // Template should be removed from the list
@@ -485,14 +485,12 @@ describe('TemplatesView', () => {
       await user.click(removeBtn)
 
       // Dialog should appear with title and description
-      expect(await screen.findByText('Remove template status')).toBeInTheDocument()
       expect(
-        screen.getByText(
-          /Remove template status from "Meeting Notes"\? Pages already created from this template will not be affected\./,
-        ),
+        await screen.findByText('Stop using “Meeting Notes” as a template?'),
       ).toBeInTheDocument()
+      expect(screen.getByText('The page stays.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Confirm/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Stop using' })).toBeInTheDocument()
     })
 
     it('removes template after confirming dialog', async () => {
@@ -508,7 +506,7 @@ describe('TemplatesView', () => {
       await user.click(removeBtn)
 
       // Confirm
-      const confirmBtn = await screen.findByRole('button', { name: /Confirm/i })
+      const confirmBtn = await screen.findByRole('button', { name: 'Stop using' })
       await user.click(confirmBtn)
 
       // Template removed from list
@@ -861,7 +859,7 @@ describe('TemplatesView', () => {
     await user.click(removeBtn)
 
     // Confirm in the dialog
-    const confirmBtn = await screen.findByRole('button', { name: /Confirm/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Stop using' })
     await user.click(confirmBtn)
 
     await waitFor(() => {

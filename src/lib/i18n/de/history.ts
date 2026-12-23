@@ -88,11 +88,9 @@ export const history: Record<string, string> = {
   'trash.restoreButton': 'Wiederherstellen',
   'trash.purgeButton': 'Endgültig löschen',
   'trash.purgeTooltip': 'Endgültig löschen (kann nicht rückgängig gemacht werden)',
-  'trash.permanentlyDeleteTitle': 'Endgültig löschen?',
-  'trash.permanentlyDeleteDescription':
-    'Diese Aktion kann nicht rückgängig gemacht werden. Dieser Block wird endgültig gelöscht.',
-  'trash.noButton': 'Nein',
-  'trash.yesDeleteButton': 'Ja, löschen',
+  'trash.permanentlyDeleteTitle': '„{{name}}“ endgültig löschen?',
+  'trash.permanentlyDeleteDescription': 'Das lässt sich nicht wiederherstellen.',
+  'trash.deleteForGood': 'Endgültig löschen',
   'trash.selectAllButton': 'Alle auswählen',
   'trash.deselectAllButton': 'Alle abwählen',
   'trash.restoreAllButton': 'Alle wiederherstellen',
@@ -105,17 +103,11 @@ export const history: Record<string, string> = {
   'trash.restoreAllHeaderButton': 'Alle wiederherstellen',
   'trash.moreMenu': 'Weitere Optionen für den Papierkorb',
   'trash.emptyTrashTitle': 'Papierkorb leeren?',
-  'trash.emptyTrashDescription_one':
-    '{{count}} Element endgültig löschen? Das kann nicht rückgängig gemacht werden.',
-  'trash.emptyTrashDescription_other':
-    '{{count}} Elemente endgültig löschen? Das kann nicht rückgängig gemacht werden.',
-  'trash.emptyTrashDescriptionPaginated_one':
-    'Alle Elemente im Papierkorb endgültig löschen ({{count}} geladen, weitere verfügbar)? Das kann nicht rückgängig gemacht werden.',
-  'trash.emptyTrashDescriptionPaginated_other':
-    'Alle Elemente im Papierkorb endgültig löschen ({{count}} geladen, weitere verfügbar)? Das kann nicht rückgängig gemacht werden.',
-  'trash.restoreAllTitle': 'Alle Elemente wiederherstellen?',
-  'trash.restoreAllDescription':
-    'Dadurch werden alle Elemente aus dem Papierkorb an ihrem ursprünglichen Ort wiederhergestellt.',
+  'trash.emptyTrashDescription_one': '{{count}} Element wird endgültig gelöscht.',
+  'trash.emptyTrashDescription_other': '{{count}} Elemente werden endgültig gelöscht.',
+  'trash.emptyTrashDescriptionPaginated': 'Alles darin wird endgültig gelöscht.',
+  'trash.restoreAllTitle': 'Alles im Papierkorb wiederherstellen?',
+  'trash.restoreDescription': 'Jedes Element kommt an seinen ursprünglichen Ort zurück.',
   'trash.allRestored_one': '{{count}} Element wiederhergestellt',
   'trash.allRestored_other': '{{count}} Elemente wiederhergestellt',
   'trash.allPurged_one': 'Papierkorb geleert ({{count}} Element endgültig gelöscht)',
@@ -142,16 +134,8 @@ export const history: Record<string, string> = {
   'trash.batchRestoreFailed': 'Die ausgewählten Blöcke konnten nicht wiederhergestellt werden',
   'trash.batchPurgeFailed': 'Die ausgewählten Blöcke konnten nicht endgültig gelöscht werden',
   'trash.batchPurgeStale': 'Die Papierkorbliste war veraltet und wurde aktualisiert',
-  'trash.batchPurgeDescription_one':
-    'Diese Aktion kann nicht rückgängig gemacht werden. {{count}} Block wird endgültig gelöscht.',
-  'trash.batchPurgeDescription_other':
-    'Diese Aktion kann nicht rückgängig gemacht werden. {{count}} Blöcke werden endgültig gelöscht.',
   'trash.batchPurgeTitle_one': '{{count}} Element endgültig löschen?',
   'trash.batchPurgeTitle_other': '{{count}} Elemente endgültig löschen?',
-  'trash.batchRestoreConfirmDescription_one':
-    '{{count}} Block (samt allen mit ihm gelöschten Unterblöcken) wird an seinem ursprünglichen Ort wiederhergestellt.',
-  'trash.batchRestoreConfirmDescription_other':
-    '{{count}} Blöcke (samt allen mit ihnen gelöschten Unterblöcken) werden an ihrem ursprünglichen Ort wiederhergestellt.',
   'trash.batchRestoreConfirmTitle_one': '{{count}} Element wiederherstellen?',
   'trash.batchRestoreConfirmTitle_other': '{{count}} Elemente wiederherstellen?',
   'trash.editHistoryHint': 'Etwas geändert statt gelöscht? Hier steht jede Änderung.',
@@ -224,22 +208,18 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip':
     'Macht alle Operationen nach diesem Punkt rückgängig – für einzelne Einträge nutze "Ausgewählte zurücksetzen".',
   'history.restoreToHereTouchLabel': 'Zurücksetzen',
-  'history.restoreToTitle': 'Auf den Stand vom {{timestamp}} zurücksetzen?',
+  'history.restoreToTitle': 'Zum Stand vom {{timestamp}} zurückgehen?',
   'history.restoreToDescription':
-    'Alle Operationen nach diesem Punkt werden zurückgesetzt. Nicht umkehrbare Operationen (endgültiges Löschen) werden übersprungen. Diese Aktion selbst kann rückgängig gemacht werden, und die ursprünglichen Operationen bleiben im Verlauf.',
+    'Jede spätere Änderung wird rückgängig gemacht, außer endgültig Gelöschtem. Auch das Zurückgehen kannst du rückgängig machen.',
   'history.restoreSuccess_one': '{{count}} Operation erfolgreich zurückgesetzt',
   'history.restoreSuccess_other': '{{count}} Operationen erfolgreich zurückgesetzt',
   'history.restoreSkipped_one': '{{count}} nicht umkehrbare Operation wurde übersprungen',
   'history.restoreSkipped_other': '{{count}} nicht umkehrbare Operationen wurden übersprungen',
   'history.restoreFailed': 'Wiederherstellen fehlgeschlagen – bitte versuche es erneut',
-  'history.cancelButton': 'Abbrechen',
-  'history.restoreButton': 'Wiederherstellen',
-  'history.revertTitle_one': '{{count}} Operation zurücksetzen?',
-  'history.revertTitle_other': '{{count}} Operationen zurücksetzen?',
-  'history.revertDescription_one':
-    'Dadurch wird {{count}} neue Operation erstellt, die die ausgewählten Änderungen umkehrt. Die ursprünglichen Operationen bleiben im Verlauf.',
-  'history.revertDescription_other':
-    'Dadurch werden {{count}} neue Operationen erstellt, die die ausgewählten Änderungen umkehren. Die ursprünglichen Operationen bleiben im Verlauf.',
+  'history.restoreButton': 'Zurückgehen',
+  'history.revertTitle_one': '{{count}} Änderung zurücksetzen?',
+  'history.revertTitle_other': '{{count}} Änderungen zurücksetzen?',
+  'history.revertDescription': 'Auch das kannst du zurücksetzen.',
   'history.revertButton': 'Zurücksetzen',
   'history.revertedSuccessfully': 'Erfolgreich zurückgesetzt',
   'history.revertPanelFailed': 'Zurücksetzen fehlgeschlagen',
@@ -277,13 +257,12 @@ export const history: Record<string, string> = {
   'compaction.oldestOpNone': 'Älteste Operation: k. A.',
   'compaction.eligibleOps': 'Zur Bereinigung geeignet: {{count}}',
   'compaction.compactNow': 'Jetzt komprimieren',
-  'compaction.confirmTitle': 'Operationsprotokoll komprimieren?',
+  'compaction.confirmTitle': 'Verlauf entfernen, der älter als {{days}} Tage ist?',
   'compaction.confirmDescription_one':
-    'Dadurch wird {{count}} Operation, die älter als {{days}} Tage ist, endgültig gelöscht. Die ursprünglichen Daten dieser Operation gehen verloren. Das kann nicht rückgängig gemacht werden.',
+    '{{count}} Änderung lässt sich danach nicht mehr ansehen oder rückgängig machen. Deine Notizen bleiben, wie sie sind.',
   'compaction.confirmDescription_other':
-    'Dadurch werden {{count}} Operationen, die älter als {{days}} Tage sind, endgültig gelöscht. Die ursprünglichen Daten dieser Operationen gehen verloren. Das kann nicht rückgängig gemacht werden.',
-  'compaction.compactButton': 'Komprimieren',
-  'compaction.cancel': 'Abbrechen',
+    '{{count}} Änderungen lassen sich danach nicht mehr ansehen oder rückgängig machen. Deine Notizen bleiben, wie sie sind.',
+  'compaction.compactButton': 'Entfernen',
   'compaction.success_one': '{{count}} Operation komprimiert',
   'compaction.success_other': '{{count}} Operationen komprimiert',
   'compaction.failed': 'Das Operationsprotokoll konnte nicht komprimiert werden',

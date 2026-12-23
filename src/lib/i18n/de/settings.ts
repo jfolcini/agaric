@@ -252,10 +252,6 @@ export const settings: Record<string, string> = {
   'agentAccess.killSwitchButton': 'Alle trennen',
   'agentAccess.disconnectSuccess': 'Alle aktiven Sitzungen getrennt',
   'agentAccess.disconnectFailed': 'Sitzungen konnten nicht getrennt werden',
-  'agentAccess.confirmDisconnectTitle': 'Alle Sitzungen trennen?',
-  'agentAccess.confirmDisconnectDescription':
-    'Alle derzeit verbundenen Agenten werden getrennt. Sie können sich sofort danach wieder verbinden.',
-  'agentAccess.confirmDisconnectAction': 'Alle trennen',
   'agentAccess.undoAgentOp.ariaLabel': 'Diese Agentenaktion rückgängig machen',
   'agentAccess.undoAgentOp.tooltip': 'Diese Agentenaktion rückgängig machen',
   'agentAccess.undoAgentOp.buttonText': 'Rückgängig',
@@ -270,11 +266,8 @@ export const settings: Record<string, string> = {
     'Diese Agentensitzung zurücksetzen ({{count}} Aktion)',
   'agentAccess.revertSession.buttonAriaLabel_other':
     'Diese Agentensitzung zurücksetzen ({{count}} Aktionen)',
-  'agentAccess.revertSession.confirmTitle': 'Sitzung zurücksetzen?',
-  'agentAccess.revertSession.confirmDescription_one':
-    'Dadurch wird {{count}} Agentenaktion in dieser Sitzung rückgängig gemacht. Fortfahren?',
-  'agentAccess.revertSession.confirmDescription_other':
-    'Dadurch werden {{count}} Agentenaktionen in dieser Sitzung rückgängig gemacht. Fortfahren?',
+  'agentAccess.revertSession.confirmTitle_one': '{{count}} Aktion dieser Sitzung zurücksetzen?',
+  'agentAccess.revertSession.confirmTitle_other': '{{count}} Aktionen dieser Sitzung zurücksetzen?',
   'agentAccess.revertSession.confirmAction': 'Sitzung zurücksetzen',
   'agentAccess.revertSession.success_one': 'Sitzung zurückgesetzt ({{count}} Aktion)',
   'agentAccess.revertSession.success_other': 'Sitzung zurückgesetzt ({{count}} Aktionen)',

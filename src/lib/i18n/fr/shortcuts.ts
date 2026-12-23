@@ -191,9 +191,10 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.resetButton': 'Réinitialiser',
   'keyboard.settings.resetShortcutFor': 'Réinitialiser le raccourci\u00A0: {{action}}',
   'keyboard.settings.resetAllButton': 'Tout réinitialiser',
-  'keyboard.settings.resetAllConfirm':
-    'Réinitialiser tous les raccourcis clavier à leurs combinaisons par défaut\u00A0?',
+  'keyboard.settings.resetAllConfirm_one': 'Votre modification est perdue.',
+  'keyboard.settings.resetAllConfirm_other': 'Vos {{count}} modifications sont perdues.',
   'keyboard.settings.resetAllTitle': 'Réinitialiser tous les raccourcis\u00A0?',
+  'keyboard.settings.resetAllAction': 'Tout réinitialiser',
   'keyboard.settings.conflictWarning': 'En conflit avec\u00A0: {{shortcuts}}',
   'keyboard.settings.customized': 'Personnalisé',
   'keyboard.settings.typeNewBinding': 'Saisissez la nouvelle combinaison de touches...',

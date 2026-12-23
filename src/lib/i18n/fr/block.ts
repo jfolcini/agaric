@@ -272,11 +272,8 @@ export const block: Record<string, string> = {
   'blockContext.doingLabel': 'DOING',
   'blockContext.doneLabel': 'DONE',
   'blockContext.delete': 'Supprimer',
-  'blockContext.deleteConfirmTitle_one': 'Supprimer {{count}} bloc\u00A0?',
-  'blockContext.deleteConfirmTitle_other': 'Supprimer {{count}} blocs\u00A0?',
-  'blockContext.deleteConfirmDescription':
-    'Les blocs sélectionnés seront supprimés de façon réversible. Vous pourrez les restaurer depuis la corbeille.',
-  'blockContext.deleteConfirmAction': 'Oui, supprimer',
+  'blockContext.deleteConfirmTitle_one': 'Mettre {{count}} bloc à la corbeille\u00A0?',
+  'blockContext.deleteConfirmTitle_other': 'Mettre {{count}} blocs à la corbeille\u00A0?',
   'task.noneState': 'aucun',
   'block.repeatStatus': 'Se répète {{value}}',
 }

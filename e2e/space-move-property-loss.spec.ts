@@ -204,7 +204,7 @@ test('a property defined differently in the target is dropped once confirmed, an
     .filter({ hasText: '42' })
     .locator('.restore-to-here-btn')
     .click()
-  await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
   await expect(page.getByText(/reverted successfully/)).toBeVisible()
 
   await switchToSpace(page, 'Personal')

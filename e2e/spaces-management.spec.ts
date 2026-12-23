@@ -373,10 +373,8 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
 
     await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
     const dialog = activeAlertDialog(page)
-    await expect(dialog).toContainText(
-      '1 item in this space’s Trash can no longer be restored. This cannot be undone.',
-    )
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog).toContainText('1 item in its Trash goes with it.')
+    await dialog.getByRole('button', { name: 'Delete space', exact: true }).click()
     await expect(rows).toHaveCount(1)
 
     await navigateToView(page, 'Journal')
@@ -404,7 +402,10 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     await expect(personalRow.getByTestId('space-delete-blocked-hint')).toBeVisible()
 
     await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete space', exact: true })
+      .click()
     await expect(rows).toHaveCount(1)
 
     // Sole space: the last-space guard disables Delete and wins over the
@@ -503,7 +504,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
 
     await openSpacesSettings(page)
     await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Delete space', exact: true }).click()
     await expect(rows).toHaveCount(1)
 
     await navigateToView(page, 'Journal')

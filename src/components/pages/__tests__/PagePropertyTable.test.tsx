@@ -516,11 +516,11 @@ describe('PagePropertyTable property editing', () => {
 
     // Confirmation dialog should appear
     await waitFor(() => {
-      expect(screen.getByText(/Delete this property\?/i)).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
     })
 
     // Confirm deletion
-    await user.click(screen.getByRole('button', { name: /^Delete$/i }))
+    await user.click(screen.getByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
@@ -530,7 +530,7 @@ describe('PagePropertyTable property editing', () => {
     })
   })
 
-  it('styles the delete confirm as destructive and focuses Cancel first', async () => {
+  it('styles the delete confirm as a plain action: Undo brings the property back', async () => {
     const user = userEvent.setup()
     setupMock([makeProp('author', { value_text: 'Alice' })], [makeDef('author', 'text')])
 
@@ -539,8 +539,9 @@ describe('PagePropertyTable property editing', () => {
       await screen.findByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
     )
 
-    expect(await screen.findByRole('button', { name: /^Delete$/i })).toHaveClass('bg-destructive')
-    expect(screen.getByRole('button', { name: /^Cancel$/i })).toHaveFocus()
+    expect(await screen.findByRole('button', { name: t('property.delete') })).not.toHaveClass(
+      'bg-destructive',
+    )
   })
 
   it('hides delete button for non-deletable builtin properties', async () => {
@@ -962,9 +963,9 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
     // Confirm in the dialog
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('property.delete') })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /^Delete$/i }))
+    await user.click(screen.getByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.deleteFailed'))
@@ -1304,12 +1305,9 @@ describe('PagePropertyTable validation and confirmation', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/Delete this property\?/i)).toBeInTheDocument()
-      expect(
-        screen.getByText(/This will remove the property from the block\./i),
-      ).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('property.delete') })).toBeInTheDocument()
     })
   })
 
@@ -1331,7 +1329,7 @@ describe('PagePropertyTable validation and confirmation', () => {
 
     // Dialog should be open
     await waitFor(() => {
-      expect(screen.getByText(/Delete this property\?/i)).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
     })
 
     // deleteProperty should NOT have been called yet
@@ -1342,7 +1340,9 @@ describe('PagePropertyTable validation and confirmation', () => {
 
     // Dialog should be closed and deleteProperty still not called
     await waitFor(() => {
-      expect(screen.queryByText(/Delete this property\?/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Delete the property “Author” from this page?'),
+      ).not.toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
   })
@@ -1617,7 +1617,7 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
     expect(await axe(container)).toHaveNoViolations()
 
     await user.click(removeRule)
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.size).toBe(0)
@@ -2232,7 +2232,7 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
     await addOwnerDraft(user)
 
     await user.click(removeOwner())
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: valueLabel('owner') })).not.toBeInTheDocument()
@@ -2250,7 +2250,7 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
     })
 
     await user.click(removeOwner())
-    await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+    await user.click(await screen.findByRole('button', { name: t('property.delete') }))
 
     await waitFor(() => {
       expect(properties.get(PAGE_ID)?.has('owner')).toBe(false)

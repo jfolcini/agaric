@@ -120,7 +120,7 @@ export function BlockBatchActionMenu({
         </IconButton>
 
         <Button
-          variant="destructive"
+          variant="outline"
           size="sm"
           disabled={batchInProgress}
           onClick={() => onSetBatchDeleteConfirm(true)}
@@ -142,10 +142,8 @@ export function BlockBatchActionMenu({
         open={batchDeleteConfirm}
         onOpenChange={onSetBatchDeleteConfirm}
         titleKey="blockContext.deleteConfirmTitle"
-        descriptionKey="blockContext.deleteConfirmDescription"
-        confirmKey="blockContext.deleteConfirmAction"
+        confirmKey="action.moveToTrash"
         values={{ count: selectedBlockIds.length }}
-        variant="destructive"
         onConfirm={onBatchDelete}
       />
     </>

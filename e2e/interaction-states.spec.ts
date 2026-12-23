@@ -77,7 +77,7 @@ test.describe('Interaction states: one keyboard ring @pages @editor', () => {
     await openPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Page actions' }).click()
     await page.getByRole('menuitem', { name: 'Delete page' }).click()
-    const confirm = activeAlertDialog(page).getByRole('button', { name: 'Delete page' })
+    const confirm = activeAlertDialog(page).getByRole('button', { name: 'Move to Trash' })
     await expect(confirm).toBeVisible()
     await tabTo(page, confirm)
     await expectTheRing(confirm)

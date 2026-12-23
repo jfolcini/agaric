@@ -141,7 +141,7 @@ test.describe('Agent access settings tab @mcp @settings', () => {
     const confirm = activeAlertDialog(page)
 
     await revert.click()
-    await expect(confirm).toContainText('This will undo 2 agent actions in this session.')
+    await expect(confirm).toContainText("Revert this session's 2 actions?")
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(confirm).toHaveCount(0)
     await expect

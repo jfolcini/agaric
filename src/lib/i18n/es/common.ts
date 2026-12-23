@@ -83,12 +83,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'Debes conservar al menos un espacio — no se puede eliminar el último que queda.',
   'space.deleteDisabledInfo': 'Por qué no se puede eliminar este espacio',
-  'space.deleteConfirmTitle': "¿Eliminar el espacio '{{name}}'?",
-  'space.deleteConfirmDescription': 'Este espacio ya debe estar vacío. No se puede deshacer.',
+  'space.deleteConfirmTitle': '¿Eliminar el espacio «{{name}}»?',
+  'space.deleteConfirmDescription': 'Está vacío. No se puede deshacer.',
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} elemento de la Papelera de este espacio ya no se podrá restaurar. No se puede deshacer.',
+    '{{count}} elemento de su papelera se elimina con él. No se puede deshacer.',
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} elementos de la Papelera de este espacio ya no se podrán restaurar. No se puede deshacer.',
+    '{{count}} elementos de su papelera se eliminan con él. No se puede deshacer.',
   'space.deleteFailed': 'No se ha podido eliminar el espacio',
   'space.renameFailed': 'No se ha podido renombrar el espacio',
   'space.accentFailed': 'No se ha podido actualizar el color de acento',
@@ -102,6 +102,7 @@ export const common: Record<string, string> = {
   'action.save': 'Guardar',
   'action.cancel': 'Cancelar',
   'action.delete': 'Eliminar',
+  'action.moveToTrash': 'Mover a la papelera',
   'action.undo': 'Deshacer',
   'action.redo': 'Rehacer',
   'action.retry': 'Reintentar',
@@ -211,7 +212,6 @@ export const common: Record<string, string> = {
   'sidebar.properties': 'Propiedades',
   'shortcuts.title': 'Referencia rápida',
   'shortcuts.syntaxSection': 'Sintaxis',
-  'dialog.no': 'No',
   'common.expand': 'Expandir {{section}}',
   'common.collapse': 'Contraer {{section}}',
   'common.empty': '(vacío)',
@@ -302,6 +302,7 @@ export const common: Record<string, string> = {
   'gestures.longPress.desc':
     'Mantén pulsada una línea y arrástrala para moverla, o suéltala para abrir su menú.',
   'dialog.cancel': 'Cancelar',
+  'dialog.cannotUndo': 'No se puede deshacer.',
   'dialog.confirm': 'Confirmar',
   'data.importTitle': 'Importar',
   'data.importDesc':

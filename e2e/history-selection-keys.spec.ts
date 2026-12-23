@@ -36,7 +36,7 @@ test.describe('History list selection chords @pages', () => {
     await expect(selectedRows(page)).toHaveCount(0)
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Enter')
-    await expect(activeAlertDialog(page).getByText('Revert 10 operations?')).toBeVisible()
+    await expect(activeAlertDialog(page).getByText('Revert 10 changes?')).toBeVisible()
   })
 
   test('Shift+Click selects the rows between the last click and this one', async ({ page }) => {
@@ -49,6 +49,6 @@ test.describe('History list selection chords @pages', () => {
     await expect(historyRow(page, 3)).toHaveAttribute('aria-selected', 'false')
 
     await page.keyboard.press('Enter')
-    await expect(activeAlertDialog(page).getByText('Revert 3 operations?')).toBeVisible()
+    await expect(activeAlertDialog(page).getByText('Revert 3 changes?')).toBeVisible()
   })
 })

@@ -45,6 +45,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { cn } from '@/lib/utils'
 
 type ConfirmHandler = () => Promise<void> | void
 
@@ -202,13 +203,14 @@ export function ConfirmDialog({
     }
   }
 
-  const { title, description, cancelLabel, actionLabel } = useConfirmLabels({
-    titleKey,
-    descriptionKey,
-    confirmKey,
-    cancelKey,
-    values,
-  })
+  const labels = useConfirmLabels({ titleKey, descriptionKey, confirmKey, cancelKey, values })
+  // A sheet slides out with its question still on it, though the caller has let go of the thing
+  // it named.
+  const [asked, setAsked] = useState(labels)
+  if (open && (labels.title !== asked.title || labels.description !== asked.description)) {
+    setAsked(labels)
+  }
+  const { title, description, cancelLabel, actionLabel } = open ? labels : asked
 
   // ─── Resolve variant + handler ────────────────────────────────────────
   const effectiveVariant = variant ?? 'default'
@@ -319,11 +321,14 @@ export function ConfirmDialog({
         }}
       >
         <Header>
-          <Title>{title}</Title>
+          {/* A sheet has a close button in the corner a long question would run into. */}
+          <Title className={cn('leading-tight wrap-anywhere', parts.isMobile && 'pr-6')}>
+            {title}
+          </Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}
-          <parts.Description>{description}</parts.Description>
+          <parts.Description className="empty:hidden">{description}</parts.Description>
         </Header>
         {/*
           PEND dialog-responsiveness-primitive-2026-05-13: when the caller

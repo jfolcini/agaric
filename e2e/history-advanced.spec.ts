@@ -60,8 +60,8 @@ test.describe('HistoryView — restore to here @pages', () => {
 
     // Confirmation dialog appears with the restore-to timestamp copy.
     await expect(activeAlertDialog(page)).toBeVisible()
-    await expect(page.getByText(/^Restore to .+\?$/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Restore', exact: true })).toBeVisible()
+    await expect(page.getByText(/^Go back to .+\?$/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
 
     // Cancel dismisses without calling the IPC.
@@ -92,7 +92,7 @@ test.describe('HistoryView — restore to here @pages', () => {
     await clearInvokeCalls(page)
     await firstItem.locator('.restore-to-here-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
-    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await page.getByRole('button', { name: 'Go back', exact: true }).click()
     await expect(activeAlertDialog(page)).not.toBeVisible()
 
     const calls = await getInvokeCalls(page, 'restore_page_to_op')
@@ -142,7 +142,7 @@ test('restoring to an edit takes back every later op of the space, durably @page
     .filter({ hasText: 'the restore point' })
     .locator('.restore-to-here-btn')
     .click()
-  await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
   await expect(page.getByText(/operations reverted successfully/)).toBeVisible()
 
   await openPage(page, 'Getting Started')
@@ -400,9 +400,9 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     await clearInvokeCalls(page)
     await page.getByRole('button', { name: 'Compact now' }).click()
     await expect(activeAlertDialog(page)).toBeVisible()
-    await expect(page.getByText('Compact op log?')).toBeVisible()
+    await expect(page.getByText('Remove history older than 90 days?')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Compact', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove', exact: true }).click()
     await expect(activeAlertDialog(page)).not.toBeVisible()
 
     expect(await getInvokeCalls(page, 'compact_op_log_cmd')).toHaveLength(1)

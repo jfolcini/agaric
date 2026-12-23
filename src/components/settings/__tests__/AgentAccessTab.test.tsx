@@ -8,7 +8,7 @@
  *    the agents card and the activity feed render regardless.
  *  - The switch roundtrips through `invoke('mcp_set_enabled', …)`.
  *  - The socket path copies to the clipboard.
- *  - The kill switch fires `mcp_disconnect_all` after confirming the dialog.
+ *  - The kill switch fires `mcp_disconnect_all` at once.
  *  - Activity feed subscribes to `mcp:activity`, renders incoming
  *    entries newest-first, and caps the rendered rows at 100.
  *  - IPC rejection on every mocked invoke: component logs via
@@ -1088,11 +1088,10 @@ describe('AgentAccessTab — revert session', () => {
     await user.click(revertBtn)
 
     const confirm = await screen.findByRole('alertdialog')
-    // Title + plural description both include the snapshotted count.
-    expect(within(confirm).getByText('Revert session?')).toBeInTheDocument()
-    expect(
-      within(confirm).getByText('This will undo 3 agent actions in this session. Continue?'),
-    ).toBeInTheDocument()
+    expect(within(confirm).getByText("Revert this session's 3 actions?")).toBeInTheDocument()
+    expect(within(confirm).getByRole('button', { name: 'Revert session' })).not.toHaveClass(
+      'bg-destructive',
+    )
   })
 
   it('confirming invokes revert_ops with every undoable opRef in the session in iteration order', async () => {
@@ -1677,7 +1676,7 @@ describe('AgentAccessTab — kill switch', () => {
     expect(btn).toHaveAttribute('data-variant', 'outline')
   })
 
-  it('fires mcp_disconnect_all after confirming the dialog', async () => {
+  it('fires mcp_disconnect_all at once', async () => {
     const user = userEvent.setup()
     setupInvoke(makeStatus({ enabled: true, active_connections: 3 }))
 
@@ -1687,10 +1686,6 @@ describe('AgentAccessTab — kill switch', () => {
     await user.click(btn)
 
     // Confirmation dialog appears; click the Action.
-    const confirm = await screen.findByRole('alertdialog')
-    const actionBtn = await within(confirm).findByRole('button', { name: 'Disconnect all' })
-    await user.click(actionBtn)
-
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('mcp_disconnect_all')
     })
@@ -1709,10 +1704,6 @@ describe('AgentAccessTab — kill switch', () => {
     render(<AgentAccessTab />)
     const btn = await screen.findByRole('button', { name: 'Disconnect all' })
     await user.click(btn)
-
-    const confirm = await screen.findByRole('alertdialog')
-    const actionBtn = await within(confirm).findByRole('button', { name: 'Disconnect all' })
-    await user.click(actionBtn)
 
     await waitFor(() => {
       expect(mockedLoggerError).toHaveBeenCalledWith(

@@ -90,7 +90,7 @@ test.describe('HistoryView batch revert @pages', () => {
     await page.getByRole('button', { name: /Revert selected/i }).click()
 
     // Confirmation dialog should appear
-    await expect(page.getByText(/Revert 1 operation/i)).toBeVisible()
+    await expect(page.getByText(/Revert 1 change/i)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Revert', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
   })
@@ -228,7 +228,9 @@ test.describe('HistoryView batch revert @pages', () => {
     await createPageFromPagesView(page, title)
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Delete page', exact: true }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete page', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
     await createPageFromPagesView(page, title)
 
@@ -269,7 +271,9 @@ test.describe('HistoryView batch revert @pages', () => {
     await navigateToView(page, 'Trash')
     const trashed = page.getByTestId('trash-item').filter({ hasText: text })
     await trashed.getByTestId('trash-purge-btn').click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Delete for good', exact: true })
+      .click()
     await expect(trashed).toHaveCount(0)
 
     await navigateToView(page, 'History')

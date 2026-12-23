@@ -41,7 +41,7 @@ describe('usePageDelete', () => {
     expect(requestDelete).not.toHaveBeenCalled()
   })
 
-  it('delegates PageBrowser copy and removes only after the shared delete succeeds', () => {
+  it('removes the row only after the shared delete succeeds', () => {
     const setPages = vi.fn()
     const onRestored = vi.fn()
     const { result } = renderHook(() => usePageDelete(setPages, onRestored))
@@ -53,16 +53,7 @@ describe('usePageDelete', () => {
     expect(requestDelete).toHaveBeenCalledWith(
       'P1',
       'Page one',
-      expect.objectContaining({
-        confirmCopy: {
-          titleKey: 'pageBrowser.deletePage',
-          descriptionKey: 'pageHeader.deleteConfirm',
-          confirmKey: 'pageBrowser.delete',
-          cancelKey: 'pageBrowser.cancel',
-          values: { name: 'Page one' },
-        },
-        onRestored,
-      }),
+      expect.objectContaining({ onRestored }),
     )
     expect(setPages).not.toHaveBeenCalled()
 

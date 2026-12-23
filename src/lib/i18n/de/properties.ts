@@ -154,7 +154,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.delete': 'Löschen',
   'advancedQuery.savedViews.deleteTitle': '"{{name}}" löschen',
   'advancedQuery.savedViews.deleteConfirm':
-    'Gespeicherte Ansicht "{{name}}" löschen? Du kannst sie aus dem Papierkorb wiederherstellen.',
+    'Gespeicherte Ansicht „{{name}}“ in den Papierkorb verschieben?',
   'advancedQuery.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
   'query.operator.eqDesc': 'gleich',
   'query.operator.neqDesc': 'ungleich',
@@ -225,8 +225,8 @@ export const properties: Record<string, string> = {
   'property.invalidNumber': 'Ungültiger Zahlenwert',
   'property.invalidBoolean': 'Ungültiger Wahrheitswert — verwende true oder false',
   'property.invalidDatetime': 'Ungültiges Datum mit Uhrzeit – verwende JJJJ-MM-TT HH:MM',
-  'property.deleteConfirm': 'Diese Eigenschaft löschen?',
-  'property.deleteConfirmDesc': 'Dadurch wird die Eigenschaft aus dem Block entfernt.',
+  'property.deleteConfirm': 'Eigenschaft „{{name}}“ löschen?',
+  'property.deleteFromPageConfirm': 'Eigenschaft „{{name}}“ von dieser Seite löschen?',
   'property.createDefFailed': 'Eigenschaftsdefinition konnte nicht erstellt werden',
   'property.dueDate': 'Fällig',
   'property.scheduledDate': 'Geplant',
@@ -256,7 +256,6 @@ export const properties: Record<string, string> = {
   'propertiesView.createKey': 'Eigenschaftsschlüssel',
   'propertiesView.createType': 'Typ',
   'propertiesView.create': 'Erstellen',
-  'propertiesView.deleteConfirm': 'Diese Eigenschaftsdefinition löschen?',
   'propertiesView.deleteDesc':
     'Eine Eigenschaft, die in diesem Bereich noch verwendet wird, kann nicht gelöscht werden. Entferne sie zuerst aus allen Blöcken, die sie verwenden.',
   'propertiesView.deleted': 'Eigenschaftsdefinition gelöscht',
