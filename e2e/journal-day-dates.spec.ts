@@ -4,7 +4,7 @@
  * that chip is on the task after leaving the view and coming back.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -174,14 +174,19 @@ for (const [where, viewport] of [
     await page.setViewportSize(viewport)
     const panel = page.getByTestId('due-panel')
     const row = panel.getByTestId('due-panel-item').filter({ hasText: 'Post the parcel' })
-    const middle = (el: Locator) =>
-      el.evaluate((node) => {
-        const box = node.getBoundingClientRect()
-        return box.top + box.height / 2
+    // In one step: the resize makes the list draw its rows anew, and one taken out measures 0.
+    const offLine = () =>
+      row.evaluate((node) => {
+        const [text, ...controls] = [
+          '.due-panel-item-text',
+          '[data-testid="task-marker"]',
+          '[data-testid="reschedule-btn"]',
+        ].map((part) => {
+          const box = node.querySelector(part)?.getBoundingClientRect()
+          return box?.height ? box.top + box.height / 2 : Number.NaN
+        }) as [number, ...number[]]
+        return Math.max(...controls.map((control) => Math.abs(text - control)))
       })
-    const text = await middle(row.locator('.due-panel-item-text'))
-    for (const control of [row.getByTestId('task-marker'), row.getByTestId('reschedule-btn')]) {
-      expect(Math.abs(text - (await middle(control)))).toBeLessThanOrEqual(3)
-    }
+    await expect.poll(offLine).toBeLessThanOrEqual(3)
   })
 }

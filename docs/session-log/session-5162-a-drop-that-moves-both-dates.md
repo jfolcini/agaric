@@ -9,6 +9,7 @@
 - A task dropped with others on the day it is on already is not counted: the toast and *Undo* are about the ones that moved (the review's finding).
 - The date editor of #7603 can clear both dates of a row; that toast now says "has no date", not "has no due date".
 - `useBlockReschedule.ts` held no hook: it is `task-dates.ts`. The row menu asks `movedFields` which date it moves, in place of `movedDates` with an empty date.
+- main's run on 1f0a792a was red on `journal-day-dates.spec.ts` ("beside the notes … takes one line", off by 591): after the resize the list draws its rows anew, and a button measured as its row was taken out has its middle at 0. The test measures the row in one step now, and again while a part has no box.
 
 **Red first:** the seven cases in `block-value-write.test.ts` that name the new texts, before the change. Then `just falsify <file> <old> <new> -- <command>`, one break at a time.
 

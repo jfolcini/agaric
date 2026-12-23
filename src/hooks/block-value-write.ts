@@ -130,23 +130,26 @@ export function recordBlockWrite(
 
 /**
  * Run `write`, which returns the ops it appended, and `recordBlockWrite` it; a
- * failure is the `failed` toast. Whether it was written.
+ * failure is the `failed` toast, and one after a part went in is `refused`. Whether
+ * anything was written.
  */
 async function undoableWrite(
   block: Pick<BlockRow, 'id' | 'page_id'>,
-  write: () => Promise<OpRef[]>,
+  write: () => Promise<{ refs: OpRef[]; refused?: UiCopy }>,
   toasts: { done: () => UiCopy; failed: UiCopy },
 ): Promise<boolean> {
-  let refs: OpRef[]
+  let written: Awaited<ReturnType<typeof write>>
   try {
-    refs = await write()
+    written = await write()
   } catch (err) {
     if (err instanceof TaskStateKept) return false
     logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
     notify.error(toasts.failed)
     return false
   }
-  recordBlockWrite(block, refs, toasts.done())
+  const { refs, refused } = written
+  if (refused) recordBlockWrite(block, refs, refused, notify.error)
+  else recordBlockWrite(block, refs, toasts.done())
   return true
 }
 
@@ -156,7 +159,7 @@ export async function writeBlockValue(
   target: BlockValueTarget,
   toasts: { done: UiCopy; failed: UiCopy },
 ): Promise<void> {
-  await undoableWrite(block, () => writeValue(block.id, target), {
+  await undoableWrite(block, async () => ({ refs: await writeValue(block.id, target) }), {
     done: () => toasts.done,
     failed: toasts.failed,
   })
@@ -208,18 +211,14 @@ async function undoableDates(
 ): Promise<boolean> {
   const [first] = tasks
   if (!first) return false
-  let written: WrittenDates
-  try {
-    written = await write()
-  } catch (err) {
-    logger.warn('block-value-write', 'writing dates failed', { blockId: first.id }, err)
-    notify.error(t('journal.rescheduleFailed'))
-    return false
-  }
-  const { refs, refused } = written
-  if (refused) recordBlockWrite(first, refs, scheduledRefusedMessage(tasks, refused), notify.error)
-  else recordBlockWrite(first, refs, done())
-  return true
+  return undoableWrite(
+    first,
+    async () => {
+      const { refs, refused } = await write()
+      return { refs, ...(refused && { refused: scheduledRefusedMessage(tasks, refused) }) }
+    },
+    { done, failed: t('journal.rescheduleFailed') },
+  )
 }
 
 let lastWrite: Promise<void> = Promise.resolve()
@@ -257,7 +256,8 @@ export function cycleRowTaskPriority(task: RowTask): Promise<void> {
       async () => {
         // Read, not the row's own: a second click may come before the list is read again.
         priority = nextPriority(unwrap(await commands.getBlock(task.id)).priority)
-        return unwrap(await commands.setPropertyBatch([task.id], 'priority', priority)).op_refs
+        const set = unwrap(await commands.setPropertyBatch([task.id], 'priority', priority))
+        return { refs: set.op_refs }
       },
       {
         done: () =>
