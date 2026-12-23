@@ -287,6 +287,8 @@ test('it keeps away from the formatting bar until the top is reached @pages @edi
   await expect(row(page)).toBeHidden()
   await wheel(page, -100)
   await expect(row(page)).toBeVisible()
+  // A press on a line that moves is tried again after a scroll, which here reaches the top.
+  await settled(page)
 
   await page.getByText('line 15', { exact: true }).click()
   await expect(page.getByTestId('formatting-toolbar')).toBeVisible()
