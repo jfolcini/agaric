@@ -110,6 +110,8 @@ async function chooseMoveWithLink(page: Page): Promise<void> {
   await dialog.getByRole('combobox').fill(TARGET)
   await dialog.getByRole('option', { name: TARGET, exact: true }).click()
   await expect(page.getByText('Moved to Porto', { exact: true })).toBeVisible()
+  // While it closes, the window still takes an Escape meant for the page.
+  await expect(dialog).toBeHidden()
 }
 
 /** The task as it shows on the open page: its child under it, its state and its property. */

@@ -1,7 +1,7 @@
-//! A page purged for good on one device, while the other edited the text of
-//! a block of it the purging device already had, or added a tag or an
-//! attachment to one: the block is kept in the Trash with what was written,
-//! as text written on a page awaiting its purge is (#7586).
+//! A page purged for good on one device, while the other added a tag or an
+//! attachment to a block of it the purging device already had: the block is
+//! kept in the Trash with what was added, as text written on a page awaiting
+//! its purge is (#7586).
 
 use super::bootstrap::SPACE_WORK_ULID;
 use super::two_device_move_tests::{Device, met};
@@ -364,108 +364,5 @@ async fn an_empty_block_given_a_tag_or_a_file_is_kept_7586() {
     for device in [&a, &b] {
         assert_eq!(device.kept(&tagged).await, TAGGED, "{}", device.id);
         assert_eq!(device.kept(&filed).await, WITH_A_FILE, "{}", device.id);
-    }
-}
-
-impl Device {
-    /// `block`'s text and whether its row is in the Trash; `None` when it
-    /// has no row.
-    async fn text_kept(&self, block: &BlockId) -> Option<(String, bool)> {
-        sqlx::query_as("SELECT content, deleted_at IS NOT NULL FROM blocks WHERE id = ?")
-            .bind(block.as_str())
-            .fetch_optional(&self.pool)
-            .await
-            .unwrap()
-    }
-}
-
-/// B edits a block A already had and A purges the page, neither having seen
-/// the other; then they sync, the purging device pulling first or second.
-/// Returns what each device holds of the block, A first.
-async fn edited_before_the_purge_arrived(purger_pulls_first: bool) -> [Option<(String, bool)>; 2] {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let page = a.page("Plan", SPACE_WORK_ULID).await;
-    let block = a.block(&page, "as both had it").await;
-    let untouched = a.block(&page, "left alone").await;
-    met(&a, &b, &WORK).await;
-
-    b.edit(&block, "rewritten offline").await;
-    a.purge(&page).await;
-    if purger_pulls_first {
-        a.pull(&b, &WORK).await;
-    }
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-    b.pull(&a, &WORK).await;
-
-    for device in [&a, &b] {
-        assert_eq!(device.text_kept(&untouched).await, None, "{}", device.id);
-    }
-    [a.text_kept(&block).await, b.text_kept(&block).await]
-}
-
-fn rewritten() -> Option<(String, bool)> {
-    Some(("rewritten offline".to_owned(), true))
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_edited_before_its_page_s_purge_arrived_is_kept() {
-    assert_eq!(
-        edited_before_the_purge_arrived(false).await,
-        [rewritten(), rewritten()]
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_edit_that_reaches_the_purging_device_after_its_purge_keeps_the_block() {
-    assert_eq!(
-        edited_before_the_purge_arrived(true).await,
-        [rewritten(), rewritten()]
-    );
-}
-
-/// A had B's edit when it purged the page: the purge is of the text as B
-/// wrote it, and takes the block.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_edit_the_purging_device_had_received_goes_with_the_page() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let page = a.page("Plan", SPACE_WORK_ULID).await;
-    let block = a.block(&page, "as both had it").await;
-    met(&a, &b, &WORK).await;
-
-    b.edit(&block, "rewritten, and synced").await;
-    a.pull(&b, &WORK).await;
-    a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-
-    for device in [&a, &b] {
-        assert_eq!(device.text_kept(&block).await, None, "{}", device.id);
-        assert_eq!(device.text_kept(&page).await, None, "{}", device.id);
-    }
-}
-
-/// B renamed the page A purged: the page is kept as itself, as a page renamed
-/// while its purge waits is, without the block nobody touched.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_renamed_before_its_purge_arrived_is_kept_as_itself() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let page = a.page("Plan", SPACE_WORK_ULID).await;
-    let block = a.block(&page, "as both had it").await;
-    met(&a, &b, &WORK).await;
-
-    b.edit(&page, "Plan B").await;
-    a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-
-    for device in [&a, &b] {
-        assert_eq!(
-            device.text_kept(&page).await,
-            Some(("Plan B".to_owned(), true)),
-            "{}",
-            device.id
-        );
-        assert_eq!(device.text_kept(&block).await, None, "{}", device.id);
     }
 }

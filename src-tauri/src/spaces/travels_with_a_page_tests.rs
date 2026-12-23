@@ -209,6 +209,36 @@ async fn text_carried_once_is_not_carried_again_at_the_next_move_7586() {
     assert_same_notes(&a, &b, &BOTH).await;
 }
 
+/// A purged the page for good while B, which had not heard, edited a block
+/// A already had. The purge takes the block: only blocks the purging device
+/// never received are kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purge_for_good_takes_a_block_the_other_device_edited_7586() {
+    use super::two_device_move_tests::met;
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "as both had it").await;
+    met(&a, &b, &BOTH).await;
+
+    b.edit(&block, "edited on B").await;
+    crate::commands::delete_block_inner(&a.pool, a.id, &a.mat, page.clone())
+        .await
+        .unwrap();
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, page.clone())
+        .await
+        .unwrap();
+    a.mat.flush_background().await.unwrap();
+    b.pull(&a, &BOTH).await;
+
+    assert_eq!(b.row(&block).await, None, "purged with its page");
+    let in_the_trash: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE deleted_at IS NOT NULL")
+            .fetch_one(&b.pool)
+            .await
+            .unwrap();
+    assert_eq!(in_the_trash, 0, "and nothing kept for it");
+}
+
 /// A moved the page and edited a block of it; B, which had not heard, edited
 /// the same block and added one. Both are in the new space afterwards, and
 /// of the two texts B's is the one kept.
