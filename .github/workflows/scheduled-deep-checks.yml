@@ -242,7 +242,7 @@ jobs:
   # the same parse repeated in eight `if:` expressions. Once, here, because the
   # naive spelling is wrong in a way that reads fine: `contains(lanes,
   # 'mutants')` is ALSO true for `mutants-frontend`, so asking for the frontend
-  # lane alone would silently start the 21-shard rust matrix. Matching is
+  # lane alone would silently start the whole rust matrix. Matching is
   # therefore space-anchored against a whole-word list.
   #
   # Fails CLOSED on an unknown name. A typo would otherwise select no lane at
@@ -1069,7 +1069,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
-      # A shard that dies must not cancel the other 20: each carries a
+      # A shard that dies must not cancel the others: each carries a
       # different slice of the surface, and the slices that DID run are still
       # the week's deliverable.
       fail-fast: false
@@ -1087,43 +1087,14 @@ jobs:
         # on any suite growth, and a truncated shard still records a Success
         # baseline, so it counts as usable and its untested survivors go
         # missing from `missed.txt` without anything going red (#3364). The
-        # measurements and the arithmetic are in
-        # `docs/session-log/sessions-1401-1500.md` § Session 1486; the results:
+        # per-mutant cost is the build and test durations `outcomes.json`
+        # records, averaged over the last weekly run; the figures and the
+        # arithmetic are in session 5095's log. A package grows until its
+        # slice no longer fits, and its PARTIAL notice says when.
         #
-        #   agaric-store   125 mutants, 42/shard →  3 shards  (cap 44)
-        #   agaric-engine  566 mutants, 32/shard → 18 shards  (cap 44, est.)
-        #   agaric-sync     82 mutants, 28/shard →  3 shards  (cap 37, est.)
-        #
-        # #4696 lever A added the `agaric-sync` row. Its 82 mutants are the
-        # measured `cargo mutants --list` count for the two examine_globs
-        # (`operations.rs` 55 + `types.rs` 27). It runs at 28/shard rather than
-        # the 37 its capacity allows because that capacity is an estimate, and
-        # a conservative slice is the cheap side of the error: this package's
-        # test phase is the heaviest of the three, so its per-mutant cost is
-        # the one least well described by the borrowed number. Measured test
-        # phases, `cargo nextest run -p <pkg>` on one dev box: store 27.9 s
-        # (1433 tests), engine 36.1 s (1026), sync 65.0 s (1008) — 1.8x the
-        # engine's. Adding ~30 s to the lane's measured 105 s per viable mutant
-        # gives ~135 s, and floor((5400 - ~360 baseline) / 135) = 37. As with
-        # `agaric-engine`, the first crons' PARTIAL notices are what settle it.
-        #
-        # `agaric-engine` runs at 32/shard rather than the 44 the rule allows:
-        # its capacity is borrowed from `agaric-store`, and one mutant of slack
-        # only means something on a measured cost. Its PARTIAL notices on the
-        # first crons are what settle the estimate. The 183 `reverse/**`
-        # mutants that were the whole `agaric` surface (6/shard, 31 shards,
-        # cap 7 — every one paid the app crate's build) moved into
-        # `agaric-engine` with #4499 phase 1 and are sized here at the engine's
-        # per-mutant cost; the app package has no examine_glob left and no
-        # shard. `-p` runs only the examined package's tests, so the suites
-        # that kill those mutants moved with them: `agaric-engine/tests/
-        # reverse_tests.rs` and `reverse_proptest_b1.rs`. Two suites stayed in
-        # the app package and kill nothing this lane counts: the reverse
-        # tests that need the app's `Materializer` in
-        # `tests/app_tests/reverse_tests.rs`, and the
-        # `compute_reverse_batch_matches_per_op_fold` parity oracle in
-        # `src/bulk_equivalence/reverse_batch.rs`, which `-p agaric-engine`
-        # never runs.
+        # `-p` runs only the examined package's tests, so a mutant that only
+        # another package's test would catch is listed as a survivor: the tests
+        # for a mutated file belong in its own crate.
         #
         # `shards` is the denominator every shard of that package must agree on
         # (cargo-mutants: "all shards must be run with the same arguments and
@@ -1132,11 +1103,23 @@ jobs:
         # nobody tests — indistinguishable downstream from a smaller package.
         # `scripts/check-mutants-scope.mjs` checks both.
         #
-        # `agaric-sync` is listed first because its shard 0 is the cache saver
+        # `agaric` is listed first because its shard 0 is the cache saver
         # (see `save-if` below): under `max-parallel` the first rows start
         # first. rust-cache saves in its post step, so only the shards that
         # start after that shard finishes restore its tree.
         include:
+          - { package: agaric, shard: 0, shards: 12 }
+          - { package: agaric, shard: 1, shards: 12 }
+          - { package: agaric, shard: 2, shards: 12 }
+          - { package: agaric, shard: 3, shards: 12 }
+          - { package: agaric, shard: 4, shards: 12 }
+          - { package: agaric, shard: 5, shards: 12 }
+          - { package: agaric, shard: 6, shards: 12 }
+          - { package: agaric, shard: 7, shards: 12 }
+          - { package: agaric, shard: 8, shards: 12 }
+          - { package: agaric, shard: 9, shards: 12 }
+          - { package: agaric, shard: 10, shards: 12 }
+          - { package: agaric, shard: 11, shards: 12 }
           - { package: agaric-sync, shard: 0, shards: 3 }
           - { package: agaric-sync, shard: 1, shards: 3 }
           - { package: agaric-sync, shard: 2, shards: 3 }
@@ -1215,25 +1198,14 @@ jobs:
         with:
           workspaces: src-tauri
           shared-key: rust-mutants
-          # ONE saver, not 24 (#3393): every shard restores the same target
-          # dir, and 24 concurrent saves of a multi-GB cache would churn the
-          # repository's 10 GB cache quota and evict other workflows' caches
-          # for no gain. The saver has to be the package whose build is a
-          # SUPERSET of every other shard's, and it has to be a package the
-          # matrix holds: the saver named `agaric` after #4499 dropped that
-          # package, so no shard matched and every shard cold-built its
-          # baseline weekly (#4696).
-          #
-          # `agaric-sync` since #4696 lever A, not `agaric-engine`.
-          # `cargo mutants -p <pkg>` builds only that package's tree, and
-          # `agaric-sync` depends on `agaric-engine` -> `agaric-store` ->
-          # `agaric-core` while pulling iroh/quinn/rustls, mdns-sd and blake3
-          # that none of them compile. With `agaric-engine` saving, the three
-          # `agaric-sync` shards would restore a cache that has never seen that
-          # tree and rebuild it from source every cron — inside
-          # `--build-timeout 600`, and inside a wall budget their shard sizing
-          # charges ~360 s of baseline to.
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.package == 'agaric-sync' && matrix.shard == 0 }}
+          # ONE saver (#3393): every shard restores the same target dir, and
+          # a save of a multi-GB cache per shard would churn the repository's
+          # 10 GB cache quota and evict other workflows' caches for no gain.
+          # The saver is the package that depends on every other one in the
+          # matrix, so each shard finds its tree in the cache; it has to be in
+          # the matrix itself, or no shard saves and every one builds cold
+          # (#4696).
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.package == 'agaric' && matrix.shard == 0 }}
 
       - name: Install Node.js
         uses: ./.github/actions/setup-node
@@ -1323,11 +1295,7 @@ jobs:
         # and would have weakened the coverage signal this lane exists to
         # measure. Both were sized against a WORKSPACE baseline; since #3393
         # a shard is `-p "$PACKAGE"`, so the phase `--timeout` applies to is
-        # ONE package's suite — 87 s for `agaric-store`, and the app crate's
-        # 473 s suite (1.90x under the 900 s) no longer runs here at all: since
-        # #4499 phase 1 moved `reverse/` down, `agaric` has no examine_glob and
-        # no shard, and `agaric-engine`'s suite is the one that grows, across
-        # 18 shards at once.
+        # ONE package's suite, the app crate's in the confirm being the longest.
         # The dispatch input rides via `env:` (not inline `${{ }}`) so it
         # can't expand into the shell as code (zizmor template-injection);
         # the matrix values ride the same way for the same reason.
@@ -1547,7 +1515,7 @@ jobs:
         #
         # Per SHARD since #3393, unchanged in substance: each shard runs its
         # own baseline and writes its own outcomes.json, so a shard whose
-        # baseline broke reds that shard while the other 20 still report. A
+        # baseline broke reds that shard while the others still report. A
         # merge-time-only guard would let one dead shard hide inside the
         # merged totals.
         #
@@ -1637,7 +1605,7 @@ jobs:
   # ---------------------------------------------------------------------------
   mutants-merge:
     needs: [mutants, select-lanes]
-    # `always()`: a dead shard must not take the surviving 20 shards' results
+    # `always()`: a dead shard must not take the surviving shards' results
     # with it. A SHORT merge is published for the same reason and reported as
     # a warning — see the merge step, which also puts the filer in dry-run.
     # The lane clause is what `always()` would otherwise defeat: without it a
@@ -2177,7 +2145,7 @@ jobs:
         # update the same children instead of filing new ones. See the
         # § Parent/child section in the script header.
         #
-        # `--dry-run` ALSO on a short merge (#3393 review): with 21 shards the
+        # `--dry-run` ALSO on a short merge (#3393 review): with this many shards the
         # realistic failure is a handful of dead ones, and their survivors are
         # then absent from `missed.txt` — present-and-shorter, which
         # `--require-input` cannot tell from real data. Rewriting the body from

@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_second_start_emits_nothing() {
+    async fn a_second_start_emits_only_what_a_space_lacks() {
         let (pool, _tmp) = pool_with_spaces().await;
         let state = LoroState::new();
         legacy_def(&pool, SPACE_PERSONAL_ULID, "stage", "text").await;
@@ -218,5 +218,11 @@ mod tests {
             "the second start finds every definition in the doc"
         );
         assert_eq!(op_count(&pool).await, ops_before, "and appends no op");
+
+        // Personal's doc holds the key. Work's does not.
+        legacy_def(&pool, SPACE_WORK_ULID, "stage", "text").await;
+        let state = restarted(&state);
+        assert_eq!(run(&pool, &state).await.ops.len(), 1);
+        assert_eq!(root_keys(&state, SPACE_WORK_ULID), vec!["stage".to_owned()]);
     }
 }

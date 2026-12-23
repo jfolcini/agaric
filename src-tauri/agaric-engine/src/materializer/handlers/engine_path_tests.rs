@@ -502,7 +502,7 @@ async fn apply_op_tx_move_block_engine_path() {
 /// restore. Verifies SQL `deleted_at` is cleared for the seed AND
 /// that the engine's `read_deleted` returns `false`. The
 /// descendant cohort fan-out lives in
-/// `dispatch_restore_descendants` (post-
+/// `dispatch_restored` (post-
 /// commit) — we inspect engine state for the seed only here.
 #[tokio::test]
 async fn apply_op_tx_restore_block_engine_path() {
@@ -1588,5 +1588,131 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
         recorded,
         vec![(SPACE_ID.to_string(), Some(PAGE_ID.to_string()))],
         "replay-suppressed apply must record its touched group into the explicit sink"
+    );
+}
+
+/// Boot replays the ops above the last saved engine over SQL that already
+/// holds them and every op after them, so no row still shows what a delete or
+/// a restore reached. The replay finds it all the same: each engine node ends
+/// where the live apply left it. A block missed here is live on one device
+/// and in the Trash on its peers.
+#[tokio::test]
+async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached() {
+    use crate::apply::kernel::ReplayDirtyParents;
+    use crate::materializer::MaterializeTask;
+    use std::sync::Arc;
+
+    // PAGE > A > B > C, and B > D.
+    const A: &str = "01HZ00000000000000000RPLYA";
+    const B: &str = "01HZ00000000000000000RPLYB";
+    const C: &str = "01HZ00000000000000000RPLYC";
+    const D: &str = "01HZ00000000000000000RPLYD";
+
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let live = crate::loro::shared::LoroState::new();
+    seed_page_via_loro(&pool, &live).await;
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
+
+    let apply_at = async |op: OpPayload, at: i64| {
+        let record = agaric_store::op_log::append_local_op_at(&pool, DEVICE_ID, op, at)
+            .await
+            .expect("append");
+        super::apply_op(&pool, &Arc::new(record.clone()), &live)
+            .await
+            .expect("apply");
+        record
+    };
+    for (id, parent) in [(A, PAGE_ID), (B, A), (C, B), (D, B)] {
+        let create = OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::from_trusted(id),
+            block_type: "content".into(),
+            parent_id: Some(BlockId::from_trusted(parent)),
+            position: Some(0),
+            index: None,
+            content: id.into(),
+        });
+        apply_at(create, 1).await;
+        sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
+            .bind(PAGE_ID)
+            .bind(SPACE_ID)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("stamp page and space");
+    }
+    let delete = |id: &str| {
+        OpPayload::DeleteBlock(DeleteBlockPayload {
+            block_id: BlockId::from_trusted(id),
+        })
+    };
+    // Three separate deletes, so D is not in the cohort B's restore names.
+    apply_at(delete(D), 10).await;
+    apply_at(delete(B), 20).await;
+    apply_at(delete(A), 30).await;
+
+    let saved = live
+        .registry
+        .with_engine(&space, DEVICE_ID, |engine| engine.export_snapshot())
+        .expect("engine")
+        .expect("export");
+    let tombstones = |state: &crate::loro::shared::LoroState| {
+        [A, B, C, D].map(|id| {
+            state
+                .registry
+                .with_engine(&space, DEVICE_ID, |engine| engine.read_deleted_at(id))
+                .expect("engine")
+                .expect("read")
+        })
+    };
+    let at = |ms: &str| Some(ms.to_owned());
+
+    let restore = OpPayload::RestoreBlock(RestoreBlockPayload {
+        block_id: BlockId::from_trusted(B),
+        deleted_at_ref: 20,
+    });
+    let restored = apply_at(restore, 40).await;
+    assert_eq!(tombstones(&live), [None, None, None, at("10")]);
+    let deleted_again = apply_at(delete(A), 50).await;
+    assert_eq!(tombstones(&live), [at("50"), at("50"), at("50"), at("10")]);
+
+    let booted = crate::loro::shared::LoroState::new();
+    booted
+        .registry
+        .with_engine(&space, DEVICE_ID, |engine| engine.import(&saved))
+        .expect("engine")
+        .expect("import");
+    let replay = async |record| {
+        let task =
+            MaterializeTask::ReplayApplyOps(Arc::new(vec![record]), ReplayDirtyParents::new());
+        super::handle_foreground_task(&pool, &task, &booted)
+            .await
+            .expect("replay");
+    };
+
+    let sql_tombstones = async || {
+        sqlx::query_scalar::<_, Option<i64>>(
+            "SELECT deleted_at FROM blocks WHERE id LIKE '01HZ00000000000000000RPLY%' ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("tombstones")
+    };
+
+    replay(restored).await;
+    assert_eq!(
+        tombstones(&booted),
+        [None, None, None, at("10")],
+        "the restore reaches B, its descendant C and its ancestor A, and leaves D"
+    );
+    assert_eq!(sql_tombstones().await, [None, None, None, Some(10)]);
+    replay(deleted_again).await;
+    assert_eq!(
+        tombstones(&booted),
+        [at("50"), at("50"), at("50"), at("10")],
+        "the delete reaches A's subtree"
+    );
+    assert_eq!(
+        sql_tombstones().await,
+        [Some(50), Some(50), Some(50), Some(10)]
     );
 }

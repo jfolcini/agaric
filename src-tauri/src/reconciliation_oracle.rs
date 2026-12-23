@@ -685,14 +685,12 @@ async fn read_pages_cache_counts(
 /// What a from-base rebuild says one content hash's blob entry must look like.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlobExpectation {
-    /// Number of `attachments` rows carrying this hash. Never 0 — a hash with
-    /// no referencing row does not appear in the rebuild at all.
-    pub refcount: usize,
     /// The `fs_path`s those rows point at. Under #1993 dedup this is normally
     /// a single canonical path shared by all of them.
     pub referenced_paths: BTreeSet<String>,
     /// The ids of the referencing rows, so a divergence report names the rows
-    /// whose bytes are at stake rather than just a hash.
+    /// whose bytes are at stake rather than just a hash. Never empty: a hash
+    /// with no referencing row does not appear in the rebuild at all.
     pub referrer_ids: BTreeSet<String>,
 }
 
@@ -726,11 +724,9 @@ pub async fn rebuild_attachment_blobs_from_base(
         let entry = out
             .entry(hash.to_owned())
             .or_insert_with(|| BlobExpectation {
-                refcount: 0,
                 referenced_paths: BTreeSet::new(),
                 referrer_ids: BTreeSet::new(),
             });
-        entry.refcount += 1;
         entry.referenced_paths.insert(a.fs_path.clone());
         entry.referrer_ids.insert(a.id.clone());
     }
@@ -1528,11 +1524,7 @@ fn fold_tags_cache_from_base(
         );
         winner_by_norm
             .entry(key)
-            .and_modify(|held| {
-                if tag.id.as_str() < held.0 {
-                    *held = (tag.id.as_str(), content);
-                }
-            })
+            .and_modify(|held| *held = (*held).min((tag.id.as_str(), content)))
             .or_insert((tag.id.as_str(), content));
     }
 
@@ -1960,10 +1952,9 @@ const ENGINE_COLUMN_OWNER: &str = "the per-op projections in agaric-engine's lor
      on the engine's";
 
 const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine \
-     (the cohort or ancestor fan-out, dispatch_restore_descendants / dispatch_restore_ancestors, \
-     skipped the block), or a delete whose SQL projection never committed: the next import of \
-     this space reads the register and moves the block to the Trash, and a peer already shows \
-     it there";
+     (dispatch_restored skipped the block), or a delete whose SQL projection never committed: \
+     the next import of this space reads the register and moves the block to the Trash, and a \
+     peer already shows it there";
 
 const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: the \
      cohort fan-out (dispatch_delete_descendants) skipped the block, or a \
@@ -3318,18 +3309,17 @@ pub async fn rebuild_projected_agenda_from_base(
 }
 
 /// `remaining` as `project_block_into` derives it: `count - seq` while the
-/// series has occurrences left, `count` with no `seq`, and `0` — the arm that
-/// silently stops a finished series — once `count <= seq`.
+/// series has occurrences left, `count` with no `seq`, and `0`, which stops a
+/// finished series, once `count <= seq`: the cast takes a negative to 0.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "transcribes production's own cast; both are non-negative whole f64"
+    reason = "both are whole f64, and a negative difference saturates to 0"
 )]
 fn remaining_occurrences(repeat_count: Option<f64>, repeat_seq: Option<f64>) -> Option<usize> {
     match (repeat_count, repeat_seq) {
-        (Some(count), Some(seq)) if count > seq => Some((count - seq) as usize),
+        (Some(count), Some(seq)) => Some((count - seq) as usize),
         (Some(count), None) => Some(count as usize),
-        (Some(_), Some(_)) => Some(0usize),
         _ => None,
     }
 }
@@ -3979,7 +3969,7 @@ fn diff_attachment_blobs(
                     key: hash.clone(),
                     expected: format!(
                         "one of the {} referrers' fs_paths {:?} (rows {:?})",
-                        expectation.refcount,
+                        expectation.referrer_ids.len(),
                         expectation.referenced_paths,
                         expectation.referrer_ids
                     ),
@@ -3999,7 +3989,9 @@ fn diff_attachment_blobs(
             key: hash.clone(),
             expected: format!(
                 "blob row present (refcount {}, referenced_paths {:?}, referrers {:?})",
-                expectation.refcount, expectation.referenced_paths, expectation.referrer_ids
+                expectation.referrer_ids.len(),
+                expectation.referenced_paths,
+                expectation.referrer_ids
             ),
             actual: "no blob row".to_owned(),
             owner: ATTACHMENT_BLOBS_INSERT_OWNER,

@@ -1,7 +1,7 @@
 //! #2031 observability hook for the descendant fan-out.
 //!
 //! After the apply tx commits,
-//! [`super::apply::dispatch_restore_descendants`],
+//! [`super::apply::dispatch_restored`],
 //! [`super::apply::dispatch_delete_descendants`] and — since #4390 —
 //! [`super::apply::dispatch_unswept_cohort`] fan the descendant cohort out
 //! to the per-space Loro engine. Each helper **absorbs every failure with
