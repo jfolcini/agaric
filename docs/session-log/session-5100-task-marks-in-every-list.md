@@ -14,6 +14,9 @@
 - The references are drawn by the tag page's row, so they have the marks as well.
 - Sonner gives the focus back only when its last toast has gone. A press of *Undo* followed by a click on a date closed that date's editor a second later. The toaster's wrapper (`ui/sonner.tsx`) lets a pressed button go of the focus, so it goes back at once. The new spec on the real backend found it: it failed 2 times in 40, and passed 120 of 120 after.
 - On a narrow window the marks stand under the text and the row aligns to its first line, but only a row that has marks: a plain one moved off its chevron's middle, which the before and after pictures showed.
+- A row took two lines by the window's width only, so with the side pane open on a small laptop a task with all three marks kept 42 px for its text. `two-line` also asks the width of the list now (`@container/task-list`, on the three lists).
+- *Clear* removes the chip while its editor still fades out with the focus in it, so *is the editor open* is the wrong question; the chip asks whether the focus is in it, and gives it to the row.
+- A focus handed back, by the date's editor or by sonner, comes from no element (`relatedTarget`), and opens no tooltip. That took the place of the flag the editor set.
 
 **Edited assertions**
 
@@ -30,6 +33,9 @@
 | `BacklinkGroupRenderer.tsx`: a click from outside the row taken | steps a task's priority and opens its date there, without opening the row |
 | `BacklinkGroupRenderer.tsx`: every row aligned to its first line | in a narrow window only a tag row with a date takes two lines (e2e) |
 | `TaskRowMarks.tsx`: the chip keeps every key from the row; or none; the badge's place in the Tab order | the case of each list; stays out of the Tab order… |
+| `TaskRowMarks.tsx`: the focus of the chip, or of its editor, not given to the row; given whatever has it | a date taken away: … (three cases) |
+| `TaskRowMarks.tsx`: a focus handed back opens the tooltip | a task changes its priority on its tag's page and its date in a query list… (e2e) |
+| each of the three lists without `@container/task-list` | beside the side pane a task keeps its text… (e2e) |
 | `ui/sonner.tsx`: the pressed button keeps the focus | gives the focus back when Undo is pressed… |
 
 On the real backend: a priority changed on a tag's page and a date in a query list, each with *Undo* (`task-rows-undo.spec.ts`).

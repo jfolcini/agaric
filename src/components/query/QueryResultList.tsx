@@ -95,7 +95,7 @@ export function QueryResultList({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys bubble here from the roving row, the list's single tab stop
     <ul
       ref={listRef}
-      className={cn('m-0 list-none p-0', className)}
+      className={cn('@container/task-list m-0 list-none p-0', className)}
       aria-label={t('query.resultsListLabel')}
       onKeyDown={(e) => {
         if (handleKeyDown(e)) e.preventDefault()

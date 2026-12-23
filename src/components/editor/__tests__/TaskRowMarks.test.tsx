@@ -99,6 +99,48 @@ describe('TaskRowMarks', () => {
     expect(onKeyDown).toHaveBeenCalledOnce()
   })
 
+  describe('a date taken away', () => {
+    const row = (dueDate: string | null) => (
+      <ul>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a list's row holds the focus, as in `BlockListItem` */}
+        <li tabIndex={0}>
+          <TaskRowMarks
+            task={TASK}
+            closed={false}
+            priority={null}
+            dueDate={dueDate}
+            scheduledDate={null}
+          />
+        </li>
+      </ul>
+    )
+
+    it('gives the focus of its chip to the row', () => {
+      const { rerender } = render(row(DUE))
+      screen.getByRole('button').focus()
+      rerender(row(null))
+      expect(screen.getByRole('listitem')).toHaveFocus()
+    })
+
+    it('gives the focus of its editor to the row', async () => {
+      const { rerender } = render(row(DUE))
+      fireEvent.click(screen.getByRole('button'))
+      const clear = await screen.findByTestId('quick-clear')
+      clear.focus()
+      rerender(row(null))
+      expect(screen.getByRole('listitem', { hidden: true })).toHaveFocus()
+    })
+
+    it('takes no focus from elsewhere, not even for a moment', () => {
+      const { rerender } = render(row(DUE))
+      // React gives a focus taken during its commit back, so only the event shows it.
+      const onFocus = vi.fn()
+      screen.getByRole('listitem').addEventListener('focus', onFocus)
+      rerender(row(null))
+      expect(onFocus).not.toHaveBeenCalled()
+    })
+  })
+
   it.each([
     [{ priority: '1' }, true],
     [{ due_date: DUE }, true],

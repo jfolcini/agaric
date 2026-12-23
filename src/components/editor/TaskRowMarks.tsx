@@ -9,7 +9,7 @@
  */
 
 import type React from 'react'
-import { memo, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, dateChipName, type DateKind } from '@/components/common/DateChip'
@@ -41,10 +41,21 @@ function RowDateChipInner({
 }: RowDateChipProps): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const focusReturning = useRef(false)
+  const editorRef = useRef<HTMLDivElement>(null)
+  // *Clear* removes the chip while its editor, still fading out, has the focus: the row takes it.
+  const focusRowOnRemoval = useCallback(
+    (chip: HTMLButtonElement) => () => {
+      const active = document.activeElement
+      if (active === chip || editorRef.current?.contains(active)) {
+        chip.closest<HTMLElement>('li[tabindex]')?.focus()
+      }
+    },
+    [],
+  )
 
   const chipButton = (
     <DateChip
+      ref={focusRowOnRemoval}
       kind={kind}
       date={date}
       closed={closed}
@@ -55,10 +66,10 @@ function RowDateChipInner({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
       }}
-      // The focus its editor hands back would open the chip's tooltip, over the title.
+      // A focus handed back, by its editor or a toast that has gone, comes from no
+      // element: it would open the chip's tooltip, over the title.
       onFocus={(e) => {
-        if (focusReturning.current) e.preventDefault()
-        focusReturning.current = false
+        if (e.relatedTarget === null) e.preventDefault()
       }}
     />
   )
@@ -67,12 +78,10 @@ function RowDateChipInner({
     <Popover open={open} onOpenChange={setOpen} sheetTitle={t('dateChip.editDate')}>
       <PopoverTrigger asChild>{chipButton}</PopoverTrigger>
       <PopoverContent
+        ref={editorRef}
         align="start"
         className="w-64"
         data-testid={`${kind}-date-popover`}
-        onCloseAutoFocus={() => {
-          focusReturning.current = true
-        }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >

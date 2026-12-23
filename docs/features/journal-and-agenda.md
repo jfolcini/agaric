@@ -181,7 +181,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 ## Inline date editing
 
-The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
+The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 

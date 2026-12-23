@@ -106,6 +106,45 @@ test('in a narrow window only a tag row with a date takes two lines @pages', asy
   )
 })
 
+test('beside the side pane a task keeps its text: its dates go under it @pages @search @sidepane', async ({
+  page,
+}) => {
+  const [, link] = (await seedSearchBlocks(page, [
+    {
+      content: `${TASK} about the boiler`,
+      todo: 'TODO',
+      priority: '1',
+      due: 0,
+      scheduled: 0,
+      tagIds: [SEED_IDS.TAG_IDEA],
+      props: { context: 'boiler' },
+    },
+    { content: `See [[${SEED_IDS.PAGE_MEETINGS}]]` },
+    { content: '{{query type:property key:context value:boiler}}' },
+  ])) as [string, string, string]
+  await openPage(page, 'Projects')
+  await page
+    .locator(`[data-testid="sortable-block"][data-block-id="${link}"] [data-type="block-link"]`)
+    .click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('complementary', { name: /^Side pane: / })).toBeVisible()
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const datesUnderText = async (row: Locator) => {
+    const text = await row.getByText('about the boiler').first().boundingBox()
+    const date = await row.locator('.due-date-chip').boundingBox()
+    if (!text || !date) throw new Error('no box')
+    expect(date.y).toBeGreaterThan(text.y + text.height / 2)
+  }
+
+  await datesUnderText(page.getByTestId('query-result-item').filter({ hasText: TASK }))
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  const tagged = page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: TASK })
+  await datesUnderText(tagged)
+  await navigateToView(page, 'Search')
+  await page.getByPlaceholder('Search blocks...').fill('plumber')
+  await datesUnderText(page.getByRole('option').filter({ hasText: 'about the boiler' }))
+})
+
 for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
   test(`the Agenda's task checkboxes have no axe violations in the ${theme} theme @journal @editor`, async ({
     page,

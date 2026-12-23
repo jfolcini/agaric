@@ -13,9 +13,13 @@
 /* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
 @custom-variant tasks-beside (&:where([data-tasks-beside] *));
 
-/* A task row takes two lines: on a narrow window, beside the day's notes, and in the week's columns. */
+/* A task row takes two lines: on a narrow window, in a list the side pane leaves little room
+ * (`@container/task-list`), beside the day's notes, and in the week's columns. */
 @custom-variant two-line {
   @media (width < 40rem) {
+    @slot;
+  }
+  @container task-list (width < 30rem) {
     @slot;
   }
   &:where([data-tasks-beside] *, [data-week-columns] *) {

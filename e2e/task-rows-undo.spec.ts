@@ -258,8 +258,17 @@ test('a task changes its priority on its tag’s page and its date in a query li
   await expect.poll(async () => (await read()).due_date).not.toBe(today)
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
   await undo(page, `“${TASK}” is due tomorrow`)
-  await expect(row.getByRole('button', { name: /Today/ })).toBeVisible()
+  const chip = row.getByRole('button', { name: /Today/ })
+  await expect(chip).toBeFocused()
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   expect((await read()).due_date).toBe(today)
+
+  // Its editor's *Clear* takes the date away, and the row keeps the keyboard.
+  await chip.press('Enter')
+  await page.getByTestId('due-date-popover').getByRole('button', { name: 'Clear' }).press('Enter')
+  await expect(chip).toHaveCount(0)
+  await expect(row).toBeFocused()
+  expect((await read()).due_date).toBeNull()
 })
 
 test('a task of the day ticked in Week’s columns is ticked in the side pane, and Undo takes it back @journal @sidepane', async ({
