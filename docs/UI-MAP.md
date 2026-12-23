@@ -20,6 +20,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **JournalPage** | The default view — dated journal, continuous history stream, and task agenda. **Only eager view**; everything else is React.lazy. | `JournalPage.tsx` |
 | **PageEditor** | Single-page editor (title + BlockTree). Opened via link / nav, not in the sidebar. | `PageEditor.tsx` |
 | **BlockTree** | The editor render tree. Owns DnD + keyboard + multi-select + history wiring. | `BlockTree.tsx` |
+| **Selection bar** | What can be done with the selected blocks: State, Priority, Date, Tag, Move to page, Delete. Above the list; on a touch phone at the foot, in the PhoneNavBar's place. | `block-tree/BlockBatchActionMenu.tsx` |
 | **EditableBlock** | The block that currently hosts the **roving** TipTap editor. | `EditableBlock.tsx` |
 | **StaticBlock** | Every non-focused block — renders read-only markup via RichContentRenderer. | `StaticBlock.tsx` |
 | **RichContentRenderer** | Read-only renderer dispatching markdown nodes to per-type mark / block components. | `RichContentRenderer/` |
