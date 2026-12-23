@@ -36,7 +36,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { SheetBody } from '@/components/ui/sheet'
-import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
@@ -399,8 +398,8 @@ export function NewPageDialog({
               </Button>
             </>
           ) : (
-            <Button type="submit" form={formId} disabled={submitting}>
-              {submitting ? <Spinner /> : <Plus />}
+            <Button type="submit" form={formId} loading={submitting}>
+              <Plus />
               {t('newPageDialog.create')}
             </Button>
           )}

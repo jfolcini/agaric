@@ -80,7 +80,6 @@ export const editor: Record<string, string> = {
   'meeting.summaryTextLabel': 'Texte du résumé',
   'meeting.summaryFileLabel': 'Fichier du résumé',
   'meeting.create': 'Créer la réunion',
-  'meeting.creating': 'Création…',
   'meeting.created': '"{{title}}" créée',
   'meeting.createFailed': 'Impossible de créer la réunion',
   'meeting.undoFailed': 'Impossible d’annuler la création de la réunion',

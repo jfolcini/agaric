@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next'
 
 import { BlockTree } from '@/components/editor/BlockTree'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'

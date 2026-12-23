@@ -762,11 +762,10 @@ export function SearchPanel(): React.ReactElement {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="mt-3 mx-auto flex items-center gap-1"
                     onClick={handleClearAllFilters}
                     data-testid="search-no-results-clear-filters"
                   >
-                    <FilterX className="h-4 w-4" />
+                    <FilterX />
                     {t('search.clearFilters')}
                   </Button>
                 ),

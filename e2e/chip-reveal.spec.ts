@@ -84,7 +84,7 @@ async function openBlockMode(page: Page, isMobile: boolean): Promise<void> {
   if (isMobile) await openPageMobile(page, TITLE)
   else {
     await page.keyboard.press('Control+k')
-    await page.locator('[cmdk-input]').first().fill(TITLE)
+    await page.getByRole('dialog').locator('[cmdk-input]').fill(TITLE)
     await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
     await page.keyboard.press('Enter')
   }
@@ -97,7 +97,7 @@ async function openBlockMode(page: Page, isMobile: boolean): Promise<void> {
 
 async function openPageMode(page: Page): Promise<void> {
   await page.keyboard.press('Control+k')
-  await page.locator('[cmdk-input]').first().fill(TITLE)
+  await page.getByRole('dialog').locator('[cmdk-input]').fill(TITLE)
   await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
   await page.keyboard.press('Enter')
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)

@@ -617,4 +617,44 @@ export const settings: Record<string, string> = {
   'settings.streamDayHeadersLabel': 'Stream: day headers',
   'settings.streamDayHeadersHelp':
     'Open each day of the journal stream with a large date header and a line under it.',
+
+  // Translators: Settings: the search field above the sections (placeholder and screen-reader
+  // label; keep it short, the field is narrow), and the line shown when nothing matches;
+  // {{query}} is the text typed.
+  'settings.search.label': 'Find a setting',
+  'settings.search.empty': 'No setting called “{{query}}”.',
+
+  // Translators: Never shown: the everyday words that find a setting in that search field,
+  // separated by spaces. The key's last part names the setting. Do not translate word by word:
+  // write what a person would type to find it, leaving out words already in the setting's name.
+  'settings.search.language': 'locale translation',
+  'settings.search.startup': 'start launch boot login autostart startup',
+  'settings.search.weekStart': 'calendar first day sunday monday',
+  'settings.search.theme': 'dark light night mode colors colours',
+  'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.zoom': 'scale size bigger smaller larger',
+  'settings.search.motion': 'movement effects transitions',
+  'settings.search.tooltipDelay': 'hover hints',
+  'settings.search.customCss': 'style stylesheet',
+  'settings.search.editMode': 'page mode document',
+  'settings.search.revealMarkdown': 'formatting marks source',
+  'settings.search.externalImage': 'pictures photos privacy',
+  'settings.search.keyboard': 'shortcuts hotkeys keys bindings',
+  'settings.search.notifications': 'notifications alerts permission',
+  'settings.search.spaces': 'workspaces',
+  'settings.search.properties': 'fields metadata',
+  'settings.search.agent': 'AI assistant Claude MCP',
+  'settings.search.integrations': 'token issues pull requests',
+  'settings.search.sync': 'pair phone computer wifi',
+  'settings.search.internetRelay': 'relay remote online',
+  'settings.search.localAddress': 'IP port network',
+  'settings.search.import': 'import',
+  'settings.search.export': 'export download zip',
+  'settings.search.mirror': 'mirror markdown files',
+  'settings.search.snapshot': 'backup copy restore',
+  'settings.search.history': 'history versions undo',
+  'settings.search.reportBug': 'feedback problem error crash',
+  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.updates': 'version upgrade release',
+  'settings.search.status': 'integrity check repair problems',
 }
