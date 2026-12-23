@@ -4632,8 +4632,9 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
 /// holds the restore, so no row still carries the delete's timestamp and the
 /// parent is live; the engine must still get the child and the parent back.
 /// With `delete_again`, a later tail op deletes the block once more, or its
-/// parent with it, so SQL holds that delete when the restore replays.
-async fn crash_tail_restore(delete_again: Option<&str>) {
+/// parent with it, so SQL holds that delete when the restore replays. With
+/// `parent_in_tail`, the parent's first delete is a tail op too.
+async fn crash_tail_restore(parent_in_tail: bool, delete_again: Option<&str>) {
     use agaric_store::op::{DeleteBlockPayload, RestoreBlockPayload};
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
@@ -4662,12 +4663,17 @@ async fn crash_tail_restore(delete_again: Option<&str>) {
     let x_deleted_at = apply_like_a_command(&pool, &session, device_id, delete(X))
         .await
         .created_at;
-    apply_like_a_command(&pool, &session, device_id, delete(P)).await;
+    if !parent_in_tail {
+        apply_like_a_command(&pool, &session, device_id, delete(P)).await;
+    }
     apply_like_a_command(&pool, &session, device_id, create_under(Z, PAGE_ID, 1)).await;
     let saved = agaric_engine::loro::snapshot::save_engines_and_advance_cursor(&pool, &session)
         .await
         .saved;
     assert_eq!(saved, 1, "the pass persists the one space");
+    if parent_in_tail {
+        apply_like_a_command(&pool, &session, device_id, delete(P)).await;
+    }
     let restore = OpPayload::RestoreBlock(RestoreBlockPayload {
         block_id: BlockId::test_id(X),
         deleted_at_ref: x_deleted_at,
@@ -4693,7 +4699,7 @@ async fn crash_tail_restore(delete_again: Option<&str>) {
     assert_eq!(
         deleted_at(P),
         parent_deleted_at,
-        "the restore brought the parent back"
+        "{P} carries the restore, the later delete, and nothing older"
     );
     for restored in [X, Y] {
         assert_eq!(
@@ -4716,12 +4722,12 @@ async fn crash_tail_restore(delete_again: Option<&str>) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn crash_tail_restore_of_a_block_deleted_before_the_snapshot_5647() {
-    crash_tail_restore(None).await;
+    crash_tail_restore(false, None).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn crash_tail_restore_then_delete_again_5647() {
-    crash_tail_restore(Some("T5647RX")).await;
+    crash_tail_restore(false, Some("T5647RX")).await;
 }
 
 /// The restore of the block un-deletes its parent, and the tail then deletes
@@ -4729,7 +4735,24 @@ async fn crash_tail_restore_then_delete_again_5647() {
 /// block and its child too, or a peer shows them again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn crash_tail_restore_then_delete_of_the_parent() {
-    crash_tail_restore(Some("T5647RP")).await;
+    crash_tail_restore(false, Some("T5647RP")).await;
+}
+
+/// The parent's delete found the block already in the trash and left it out.
+/// SQL has the block back when that delete replays, and must not lose it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn crash_tail_delete_of_the_parent_then_restore() {
+    crash_tail_restore(true, None).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn crash_tail_delete_of_the_parent_then_restore_then_delete_again() {
+    crash_tail_restore(true, Some("T5647RX")).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn crash_tail_delete_of_the_parent_then_restore_then_delete_of_the_parent() {
+    crash_tail_restore(true, Some("T5647RP")).await;
 }
 
 /// A page moved to another space in the replayed tail, and with
