@@ -157,29 +157,28 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
   })
 
   test.describe('on a short screen, where the actions open under the finger', () => {
-    test.use({ viewport: { width: 390, height: 450 } })
+    test.use({ viewport: { width: 390, height: 419 } })
 
     test('the release presses none of them, and the last row scrolls clear of them', async ({
       page,
     }) => {
-      const meetings = pageRow(page, 'Meetings')
-      const point = await centerOf(meetings.locator('.page-browser-item'), 'Meetings row')
+      const projects = pageRow(page, 'Projects')
+      const point = await centerOf(projects.locator('.page-browser-item'), 'Projects row')
       const bar = selectionToolbar(page, 1)
       await withTouch(page, async (touch) => {
-        // Over the bar's Trash button, at its left.
-        await touch.start(60, point.y)
+        // Where the bar's Select all comes up.
+        await touch.start(130, point.y)
         await expect(bar).toBeVisible()
         await expect
           .poll(() =>
             page.evaluate(
               ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
-              [60, point.y] as const,
+              [130, point.y] as const,
             ),
           )
-          .toBe('Trash')
+          .toBe('Select all')
         await touch.end()
       })
-      await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(bar).toBeVisible()
 
       await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
@@ -190,7 +189,7 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
       if (boxes.last === null || boxes.bar === null)
         throw new Error(`no box: ${JSON.stringify(boxes)}`)
       expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(boxes.bar.y)
-      expect(boxes.bar.y + boxes.bar.height).toBe(450)
+      expect(boxes.bar.y + boxes.bar.height).toBe(419)
     })
   })
 

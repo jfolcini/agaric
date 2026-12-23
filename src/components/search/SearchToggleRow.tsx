@@ -39,7 +39,7 @@ interface ToggleSpec {
   testId: string
 }
 
-const TOGGLES: ReadonlyArray<ToggleSpec> = [
+export const SEARCH_TOGGLES: ReadonlyArray<ToggleSpec> = [
   {
     key: 'caseSensitive',
     labelKey: 'search.toggle.caseSensitive',
@@ -74,7 +74,7 @@ export function SearchToggleRow({
       data-testid="search-toggle-row"
       className="inline-flex items-center gap-0.5"
     >
-      {TOGGLES.map(({ key, labelKey, Icon, testId }) => {
+      {SEARCH_TOGGLES.map(({ key, labelKey, Icon, testId }) => {
         const pressed = toggles[key]
         const label = t(labelKey)
         return (

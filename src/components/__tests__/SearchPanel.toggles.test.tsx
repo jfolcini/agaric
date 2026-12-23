@@ -37,6 +37,10 @@ import { useTabsStore } from '@/stores/tabs'
 // match-offset `<mark>` assertion below can find the rendered row.
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
 
+const device = vi.hoisted(() => ({ touch: false, phone: false }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
+
 const mockResolvePageByAlias = vi.hoisted(() => vi.fn().mockResolvedValue(null))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -92,6 +96,8 @@ function lastQuery(): string | null {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  device.touch = false
+  device.phone = false
   localStorage.clear()
   useSearchHistoryStore.setState({ bySpace: {} })
   useNavigationStore.setState({ currentView: 'search', selectedBlockId: null })
@@ -627,5 +633,47 @@ describe('SearchPanel history dropdown aria parity', () => {
     await screen.findByTestId('search-inline-error')
     // …and the scope notice does not.
     expect(screen.queryByTestId('search-regex-scope-notice')).toBeNull()
+  })
+})
+
+describe('SearchPanel on a phone', () => {
+  it.each([
+    ['a tablet', true, false],
+    ['a narrow window with a mouse', false, true],
+  ])('has the toggles in the row, not in a sheet, on %s', (_, touch, phone) => {
+    device.touch = touch
+    device.phone = phone
+    stubInvoke()
+    render(<SearchPanel />)
+    expect(screen.getByTestId('search-toggle-row')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
+    expect(screen.queryByTestId('filters-button')).toBeNull()
+  })
+
+  it('has the match switches in the Filters sheet, which counts them with the filters', async () => {
+    device.touch = true
+    device.phone = true
+    stubInvoke({ list_all_tags_in_space: () => [] })
+    const { baseElement } = render(<SearchPanel />)
+    // The keyboard's Enter submits.
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
+    expect(screen.queryByTestId('search-toggle-row')).toBeNull()
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'invoice tag:#work')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 active' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Filters' }))
+    expect(sheet.getByText('tag:#work')).toBeInTheDocument()
+    expect(sheet.getAllByRole('switch').map((el) => el.getAttribute('aria-label'))).toEqual([
+      'Case-sensitive',
+      'Whole word',
+      'Regex',
+    ])
+    fireEvent.click(sheet.getByText('Whole word'))
+    expect(sheet.getByRole('switch', { name: 'Whole word' })).toBeChecked()
+    expect(screen.getByTestId('filters-button')).toHaveAccessibleName('Filters, 2 active')
+    await waitFor(() => {
+      expect(lastFilter()).toMatchObject({ caseSensitive: false, wholeWord: true, isRegex: false })
+    })
+    expect(await axe(baseElement)).toHaveNoViolations()
   })
 })

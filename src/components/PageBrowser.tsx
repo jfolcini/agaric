@@ -25,9 +25,9 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { PageBrowserCreateRow } from '@/components/PageBrowser/PageBrowserCreateRow'
-import { PageBrowserFilterRow } from '@/components/PageBrowser/PageBrowserFilterRow'
 import { PageBrowserHeader } from '@/components/PageBrowser/PageBrowserHeader'
 import { PageBrowserRowRenderer } from '@/components/PageBrowser/PageBrowserRowRenderer'
+import { PageFilters } from '@/components/PageBrowser/PageFilters'
 import {
   useFilterAnnouncementSettle,
   usePageBrowserFilters,
@@ -581,6 +581,15 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const headerTotalCount =
     hasTextQuery && typeof displayTotalCount === 'number' ? pages.length : displayTotalCount
 
+  const filterProps = {
+    hasPages: pages.length > 0,
+    filters,
+    onAddFilter: handleAddFilter,
+    onRemoveFilter: handleRemoveFilter,
+    onClearAll: handleClearAllFilters,
+    filterLabel,
+  }
+
   // Rendered only when ≥1 page is selected (mirrors Trash/History). After a
   // successful bulk op it clears the selection and `reload()`s so the existing
   // query refetch path updates the view.
@@ -603,6 +612,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             showSortAndViews={pages.length > 0}
             filterText={filterText}
             onFilterTextChange={setFilterText}
+            filters={<PageFilters place="header" {...filterProps} />}
             sortOption={sortOption}
             onSortChange={setSortOption}
             // Basis-consistent denominator: server total normally,
@@ -624,20 +634,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         </div>
       </ViewHeader>
 
-      {/* Compound-filter chip-row. Rendered when there
-          are pages to groom OR filters are already active — the latter
-          keeps the chips reachable when a filter narrows the result set
-          to zero, so the user can always remove the filter that emptied
-          the view. */}
-      {(pages.length > 0 || filters.length > 0) && (
-        <PageBrowserFilterRow
-          filters={filters}
-          onAddFilter={handleAddFilter}
-          onRemoveFilter={handleRemoveFilter}
-          onClearAll={handleClearAllFilters}
-          filterLabel={filterLabel}
-        />
-      )}
+      <PageFilters place="body" {...filterProps} />
 
       <PageBrowserCreateRow query={filterText} pages={pages} aliasMatchId={aliasMatchId} />
 
