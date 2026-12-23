@@ -85,12 +85,13 @@ In a narrower view both panels are under the notes.
 - **A past day**: no tabs, just the open tasks dated that day.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
-- Each row is the Agenda's: the block's own checkbox (a click marks the task DONE or opens it again, a right-click or a hold offers every state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
+- Each row is the Agenda's: the task's [checkbox](editor.md#markdown-surface), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
 ## Completed panel (Day view)
 
 The *Completed* panel, right under *Tasks*, lists the tasks finished on the day shown, grouped by page.
 Like the *Tasks* panel, it shows only when it has something to list.
+A click on a row's checkbox opens the task again.
 
 ## Agenda mode
 
@@ -102,7 +103,7 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
-- **Task checkbox**: each row carries the block's own checkbox: a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states.
+- **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, a right-click or a hold opens the menu of its states, and the toast that names the task offers *Undo*.
 
 Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 
@@ -147,7 +148,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
 Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
-A task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
+An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks
 

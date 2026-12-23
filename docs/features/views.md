@@ -93,9 +93,11 @@ A dedicated builder for queries too complex for the search box.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
 - **Controls bar**: full-text term, sort, group-by (tag, page, state, block type, priority, a property key, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
-  A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its checkbox.
+  A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.
+  Tab goes from a row to its checkbox; the arrow keys move between rows and Enter opens one.
 - **Board**: with the results grouped by state or by a select property that holds one value, *View › Board* lays them out as columns, wider than the list column: one per task state or per option, in the options' order, then the blocks with no value, then (when there are any) the ones whose value is not an option.
   A column shows its count and the summaries, loads more on its own, and keeps the query's sort; Tab moves between columns, the arrow keys within one, and Enter opens the card's page.
+  A task card's checkbox, one `Shift+Tab` before the card, ticks it or sets any state.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
   The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.

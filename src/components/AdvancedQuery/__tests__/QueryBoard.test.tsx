@@ -95,6 +95,7 @@ function renderBoard(onNavigate?: (pageId: string) => void) {
 
 const column = (name: string) => screen.getByRole('region', { name })
 const cards = (name: string) => within(column(name)).queryAllByTestId('query-board-card')
+const checkboxes = (name: string) => within(column(name)).queryAllByTestId('task-marker')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -166,14 +167,14 @@ describe('QueryBoard', () => {
 
     await waitFor(() => expect(cards('TODO')).toHaveLength(2))
     await user.tab()
-    expect(cards('TODO')[0]).toHaveFocus()
+    expect(checkboxes('TODO')[0]).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(cards('TODO')[1]).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith('PAGE_B', undefined)
   })
 
-  it('gives each column one Tab stop for its cursor card and one for that card’s move button', async () => {
+  it('gives each column three Tab stops: its cursor card’s checkbox, the card and its move button', async () => {
     serveColumns({
       TODO: () => page([row('T1', { todo_state: 'TODO' }), row('T2', { todo_state: 'TODO' })]),
       DONE: () => page([row('D1', { todo_state: 'DONE' })]),
@@ -191,9 +192,12 @@ describe('QueryBoard', () => {
     await user.tab()
     expect(moveButtons('TODO')[1]).toHaveFocus()
     await user.tab()
+    expect(checkboxes('DONE')[0]).toHaveFocus()
+    await user.tab()
     expect(cards('DONE')[0]).toHaveFocus()
 
     // Enter on the move button presses it: the menu opens, the card's page does not.
+    await user.tab({ shift: true })
     await user.tab({ shift: true })
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('button', { name: 'DOING' })).toBeInTheDocument()
@@ -203,6 +207,7 @@ describe('QueryBoard', () => {
     await user.keyboard('{ArrowDown}{Escape}')
     await waitFor(() => expect(moveButtons('TODO')[1]).toHaveFocus())
     expect(cards('TODO').map((c) => c.tabIndex)).toEqual([-1, 0])
+    expect(checkboxes('TODO').map((c) => c.tabIndex)).toEqual([-1, 0])
   })
 
   it('loads the next page of one column from its own cursor', async () => {
@@ -323,7 +328,12 @@ describe('QueryBoard', () => {
     function serveBoard(
       columns: BoardColumn[],
       values: Record<string, string | null>,
-      { failWrites = false, repeats = false } = {},
+      {
+        failWrites = false,
+        repeats = false,
+        anyWrite = false,
+        cardRow = (id: string, _value: string | null) => row(id),
+      } = {},
     ): Record<string, string | null> {
       const options = new Set(columns.map((c) => c.value))
       const boardKey = columns[0]?.propertyKey ?? 'todo_state'
@@ -339,7 +349,7 @@ describe('QueryBoard', () => {
         undos.set(seq, () => {
           values[blockId] = before
         })
-        values[blockId] = value
+        if (!anyWrite) values[blockId] = value
         return { ...row(blockId), op_refs: [{ device_id: 'DEV', seq }] }
       }
       const undo = (ref: OpRef) => {
@@ -364,7 +374,7 @@ describe('QueryBoard', () => {
           return page(
             Object.keys(values)
               .filter((id) => inColumn(col, values[id] ?? null))
-              .map((id) => row(id)),
+              .map((id) => cardRow(id, values[id] ?? null)),
           )
         },
         get_property: () =>
@@ -391,7 +401,8 @@ describe('QueryBoard', () => {
             : cmd === 'get_property'
               ? undefined
               : (a?.['key'] as string | undefined)
-        if (wrote !== undefined && wrote !== boardKey) throw new Error(`${cmd} wrote ${wrote}`)
+        if (!anyWrite && wrote !== undefined && wrote !== boardKey)
+          throw new Error(`${cmd} wrote ${wrote}`)
         return handler(a)
       })
       return values
@@ -662,6 +673,57 @@ describe('QueryBoard', () => {
         releasePointer()
       })
     })
+
+    const stateRow = (id: string, value: string | null) => row(id, { todo_state: value })
+
+    it('a click on the checkbox moves the card to its state’s column; Undo brings it back', async () => {
+      const values = serveBoard(STATE_COLUMNS, { T1: 'TODO', T2: 'TODO' }, { cardRow: stateRow })
+      const user = userEvent.setup()
+      renderColumns(STATE_COLUMNS)
+
+      await waitFor(() => expect(ids('TODO')).toEqual(['T1', 'T2']))
+      await user.click(checkboxes('TODO')[0] as HTMLElement)
+
+      await waitFor(() => expect(ids('DONE')).toEqual(['T1']))
+      expect(ids('TODO')).toEqual(['T2'])
+      expect(values).toEqual({ T1: 'DONE', T2: 'TODO' })
+      expect(column('TODO')).toHaveFocus()
+
+      const [message, options] = vi.mocked(toast).mock.calls[0] as [
+        string,
+        { action: { label: string; onClick: () => void } },
+      ]
+      expect(message).toBe(t('taskRow.done', { text: 'card T1' }))
+      expect(options.action.label).toBe(t('action.undo'))
+      options.action.onClick()
+      await waitFor(() => expect(ids('TODO')).toEqual(['T1', 'T2']))
+      expect(values).toEqual({ T1: 'TODO', T2: 'TODO' })
+    })
+
+    it.each(['later', t('advancedQuery.board.other')])(
+      'a tick in “%s” of a board by another key keeps the focus',
+      async (name) => {
+        serveBoard(
+          STAGE_COLUMNS,
+          { B1: 'later', X1: 'stale' },
+          { cardRow: (id) => row(id, { todo_state: 'TODO' }), anyWrite: true },
+        )
+        const user = userEvent.setup()
+        renderColumns(STAGE_COLUMNS)
+
+        await waitFor(() => expect(checkboxes(name)).toHaveLength(1))
+        checkboxes(name)[0]?.focus()
+        await user.keyboard(' ')
+
+        await waitFor(() =>
+          expect(vi.mocked(toast)).toHaveBeenCalledWith(
+            t('taskRow.done', { text: name === 'later' ? 'card B1' : 'card X1' }),
+            expect.anything(),
+          ),
+        )
+        expect(checkboxes(name)[0]).toHaveFocus()
+      },
+    )
 
     it('leaves the card where it was, without an error, when a repeating task is kept', async () => {
       const values = serveBoard(STATE_COLUMNS, { T1: 'TODO' }, { repeats: true })

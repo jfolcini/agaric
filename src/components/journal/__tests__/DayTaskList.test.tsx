@@ -78,6 +78,13 @@ describe('DayTaskList', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('leaves out the page its heading stands for', () => {
+    render(
+      <DayTaskList label="Friday" headingPageId="PAGE_1" titles={TITLES} tasks={[placed('A')]} />,
+    )
+    expect(screen.getByTestId('day-task')).not.toHaveTextContent('Projects')
+  })
+
   it('is one tab stop; arrows move in it and Enter opens the task in its page', async () => {
     const user = userEvent.setup()
     const onNavigateToPage = vi.fn()

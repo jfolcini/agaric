@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 function resultRows(page: Page): Locator {
-  return page.getByRole('listbox', { name: 'Query results' }).getByRole('option')
+  return page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
 }
 
 function savedViews(page: Page): Locator {

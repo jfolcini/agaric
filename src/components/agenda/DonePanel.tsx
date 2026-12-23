@@ -365,13 +365,8 @@ export function DonePanel({
                     dataIndex={virtualRow.index}
                     style={rowStyle}
                     content={block.content}
-                    // Typed metadata primitives — `BlockListItem`
-                    // renders the `CheckCircle2` icon internally so
-                    // the memo shallow-compare hits cleanly across
-                    // parent re-renders (perf-review Tier 1.4
-                    // metadata half, 2026-05-14).
-                    showCompletedIcon
-                    completedIconClassName="done-panel-check"
+                    taskState={block.todo_state}
+                    dueDateBlockId={block.id}
                     pageId={block.page_id}
                     pageTitle={
                       block.page_id

@@ -58,7 +58,7 @@ async function seed(page: Page): Promise<void> {
 }
 
 function resultRows(page: Page): Locator {
-  return page.getByRole('listbox', { name: 'Query results' }).getByRole('option')
+  return page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
 }
 
 /** The results are exactly the seeded blocks named by `names`. */

@@ -520,8 +520,8 @@ test.describe('Query result interactions @editor @search', () => {
     // A row draws the block's checkbox for its state, and its name says it.
     await expect(queryResult.getByTestId('task-checkbox-todo')).toBeVisible()
     await expect(queryResult.getByTestId('task-checkbox-doing')).toBeVisible()
-    await expect(queryResult.getByRole('option', { name: /^TODO / })).toHaveCount(1)
-    await expect(queryResult.getByRole('option', { name: /^DOING / })).toHaveCount(1)
+    await expect(queryResult.getByRole('listitem', { name: /^TODO / })).toHaveCount(1)
+    await expect(queryResult.getByRole('listitem', { name: /^DOING / })).toHaveCount(1)
   })
 })
 

@@ -313,7 +313,7 @@ describe('QueryResult', () => {
     render(<QueryResult expression="type:tag expr:test" onNavigate={onNavigate} />)
 
     const item = await screen.findByText(/Click me/)
-    await user.click(item.closest('[role="option"]') as HTMLElement)
+    await user.click(item.closest('li') as HTMLElement)
 
     expect(onNavigate).toHaveBeenCalledWith('P1')
   })
@@ -544,7 +544,7 @@ describe('QueryResult', () => {
 
     // The page title still shows in the row, as plain text.
     await screen.findByText('Resolved Page')
-    const row = screen.getByText('Result with breadcrumb').closest('[role="option"]')
+    const row = screen.getByText('Result with breadcrumb').closest('li')
     await user.click(row as HTMLElement)
 
     expect(onNavigate).toHaveBeenCalledWith('P1')
@@ -607,7 +607,7 @@ describe('QueryResult – table mode', () => {
 
     // Should render a list, not a table
     await waitFor(() => {
-      expect(screen.getByRole('listbox')).toBeInTheDocument()
+      expect(screen.getByRole('list')).toBeInTheDocument()
     })
     expect(screen.queryByRole('grid')).not.toBeInTheDocument()
   })

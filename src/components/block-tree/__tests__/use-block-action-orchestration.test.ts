@@ -2556,6 +2556,7 @@ describe('useBlockActionOrchestration task continuation', () => {
 
   beforeEach(() => {
     setTodoState.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+    vi.spyOn(commands, 'getProperty').mockResolvedValue({ status: 'ok', data: null })
   })
 
   it('Enter at the end of a task makes the new block an unchecked task, shown before it is written', async () => {
