@@ -1,0 +1,144 @@
+import { act, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { DayPicture } from '@/components/journal/DayPicture'
+import {
+  ViewHeaderOutletProvider,
+  ViewHeaderOutletSlot,
+} from '@/components/layout/ViewHeaderOutlet'
+import { __resetThemeStoreForTests } from '@/hooks/useTheme'
+import { drawSporePrint } from '@/lib/spore-print'
+
+const window_ = vi.hoisted(() => ({ touch: false, phone: false, paneWidth: 1100 }))
+
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => window_.touch }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => window_.phone }))
+vi.mock('@/hooks/usePaneAtLeast', () => ({
+  usePaneAtLeast: (width: number) => window_.paneWidth >= width,
+}))
+vi.mock('@/components/editor/useLazyRovingEditor', () => ({
+  scheduleIdle: (draw: () => void) => {
+    const id = setTimeout(draw)
+    return () => clearTimeout(id)
+  },
+}))
+vi.mock('@/lib/spore-print', () => ({ drawSporePrint: vi.fn() }))
+
+const drawn = vi.mocked(drawSporePrint)
+const box = () => document.querySelector<HTMLElement>('[data-day-picture]')
+
+const outlet = () => document.querySelector('[data-testid="view-header-outlet"]')
+
+const inApp = (props: React.ComponentProps<typeof DayPicture>) => (
+  <ViewHeaderOutletProvider>
+    <ViewHeaderOutletSlot />
+    <DayPicture key={props.date} {...props} />
+  </ViewHeaderOutletProvider>
+)
+
+function show(date: string, props: Partial<React.ComponentProps<typeof DayPicture>> = {}) {
+  const view = render(inApp({ date, previewsTemplate: false, tasksBeside: false, ...props }))
+  act(() => {
+    vi.runAllTimers()
+  })
+  return view
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  drawn.mockClear()
+  Object.assign(window_, { touch: false, phone: false, paneWidth: 1100 })
+  localStorage.clear()
+  localStorage.setItem('agaric:look', 'spore')
+  localStorage.setItem('theme-preference', 'light')
+  __resetThemeStoreForTests()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    scale: vi.fn(),
+  } as unknown as CanvasRenderingContext2D as never)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('DayPicture (#7594)', () => {
+  it('hangs from the day’s heading beside the notes, drawn at two pixels to one after they paint', async () => {
+    render(inApp({ date: '2026-11-01', previewsTemplate: false, tasksBeside: false }))
+    expect(drawn).not.toHaveBeenCalled()
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(outlet()).not.toBeNull()
+    expect(box()?.parentElement).toBe(outlet())
+    expect(box()).toHaveAttribute('data-day-picture', 'notes')
+    expect(box()).toHaveAttribute('aria-hidden', 'true')
+    const canvas = box()?.querySelector('canvas')
+    expect([canvas?.width, canvas?.style.width]).toEqual([480, '240px'])
+    expect(drawn).toHaveBeenCalledTimes(1)
+    expect(drawn.mock.calls[0]?.[1]).toMatchObject({ date: '2026-11-01', dark: false })
+    vi.useRealTimers()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  it.each([
+    ['small', 854],
+    ['medium', 936],
+    ['large', 1018],
+  ])(
+    'needs 140 px free beside the notes, whose column follows their text size: %s',
+    (size, pane) => {
+      localStorage.setItem('agaric-font-size', size)
+      window_.paneWidth = pane - 1
+      show('2026-11-02')
+      expect(box()).toBeNull()
+      window_.paneWidth = pane
+      show('2026-11-02')
+      expect(box()).toHaveAttribute('data-day-picture', 'notes')
+    },
+  )
+
+  it('stands behind the head of the tasks where they are beside the notes', () => {
+    show('2026-11-03', { tasksBeside: true })
+    expect(box()).toHaveAttribute('data-day-picture', 'tasks')
+  })
+
+  it('scrolls with the notes on a phone, and leaves a template’s preview alone', () => {
+    Object.assign(window_, { touch: true, phone: true, paneWidth: 412 })
+    const { container, unmount } = show('2026-11-04')
+    expect(box()).toHaveAttribute('data-day-picture', 'phone')
+    expect(container).toContainElement(box())
+    unmount()
+    show('2026-11-04', { previewsTemplate: true })
+    expect(box()).toBeNull()
+  })
+
+  it('has none in Plain, nor in a narrow window with a mouse', () => {
+    Object.assign(window_, { phone: true, paneWidth: 412 })
+    show('2026-11-05')
+    expect(box()).toBeNull()
+    Object.assign(window_, { phone: false, paneWidth: 1100 })
+    localStorage.setItem('agaric:look', 'plain')
+    show('2026-11-05')
+    expect(box()).toBeNull()
+  })
+
+  it('draws a day once per light and dark, and keeps the last six', () => {
+    const visit = (date: string) => show(date).unmount()
+    for (const day of ['06', '07', '08', '09', '10', '11', '06']) visit(`2026-11-${day}`)
+    expect(drawn).toHaveBeenCalledTimes(6)
+    visit('2026-11-12')
+    // The 7th was seen longest ago, as the 6th was seen again.
+    visit('2026-11-06')
+    expect(drawn).toHaveBeenCalledTimes(7)
+    visit('2026-11-07')
+    expect(drawn).toHaveBeenCalledTimes(8)
+
+    localStorage.setItem('theme-preference', 'dark')
+    __resetThemeStoreForTests()
+    show('2026-11-07')
+    expect(drawn).toHaveBeenCalledTimes(9)
+    expect(drawn.mock.calls[8]?.[1]).toMatchObject({ dark: true })
+  })
+})

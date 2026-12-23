@@ -257,6 +257,7 @@ export function JournalPage({
         {!dailyLoading && dailyEntry != null && (
           <DailyView
             entry={dailyEntry}
+            tasksBeside={tasksBeside}
             onNavigateToPage={onNavigateToPage}
             onAddBlock={handleAddBlock}
             onPageDeleted={forgetDeletedPage}

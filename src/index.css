@@ -1290,6 +1290,65 @@
   --side-room: 25.5rem;
 }
 
+/* The look's picture of a journal day (`DayPicture`), under everything in the pane:
+ * the pane gives up its own ground, which is the page's, or it would hide it. The
+ * print is full only where no text can stand; `--under-text` is as strong as it may
+ * be under the palest text of any weekday (`journal-day-picture.spec.ts`). */
+[data-slot='sidebar-inset']:has([data-day-picture]) {
+  background: none;
+}
+[data-day-picture] {
+  --under-text: rgb(0 0 0 / 0.2);
+  inset: 0 0 auto;
+  /* The hairline of what hangs in the heading's outlet. */
+  border: 0;
+}
+[data-day-picture] > canvas {
+  margin-left: auto;
+}
+/* Full past the reading column's right edge. */
+[data-day-picture='notes'] {
+  --column-end: calc(50% + var(--container-reading) / 2);
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(100% - 240px),
+    var(--under-text) calc(100% - 226px),
+    var(--under-text) var(--column-end),
+    #000 calc(var(--column-end) + 2rem)
+  );
+}
+/* The strip of the formatting toolbar hides the notes that scroll under it, and the
+ * print's faint part with them; past them it lets the print through, or it would cut
+ * it in two while a block is edited. */
+[data-slot='sidebar-inset']:has([data-day-picture='notes']) [data-view-toolbar] > div {
+  background: linear-gradient(
+    to right,
+    var(--background) calc(50% + var(--container-reading) / 2),
+    transparent 0
+  );
+}
+[data-slot='sidebar-inset']:has([data-day-picture='tasks']) [data-view-toolbar] > div {
+  background: linear-gradient(to left, transparent 264px, var(--background) 0);
+}
+/* Fades behind the head of the tasks column (`--tasks-head`, from the picture's top). */
+[data-day-picture='tasks'] {
+  mask-image:
+    linear-gradient(to right, transparent calc(100% - 264px), #000 calc(100% - 250px)),
+    linear-gradient(
+      #000 calc(var(--tasks-head) - 41px),
+      var(--under-text) calc(var(--tasks-head) + 5px),
+      var(--under-text) calc(var(--tasks-head) + 59px),
+      transparent calc(var(--tasks-head) + 103px)
+    );
+  mask-composite: intersect;
+}
+/* From the scroller's corner, past its padding; full behind the bookmark's row alone. */
+[data-day-picture='phone'] {
+  top: calc(-1 * var(--pane-gutter));
+  right: calc(-1 * var(--pane-gutter));
+  mask-image: linear-gradient(#000 3rem, var(--under-text) 4rem);
+}
+
 /* Settings' panel is centred on the page editor's axis, and its tab
  * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
  * centring leaves; a pane too narrow for that pushes the column right. */

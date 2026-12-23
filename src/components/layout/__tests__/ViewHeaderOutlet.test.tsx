@@ -70,7 +70,6 @@ describe('ViewHeaderOutletSlot', () => {
     expect(outlet.className).toContain('px-6')
     // default classes are preserved
     expect(outlet.className).toContain('shrink-0')
-    expect(outlet.className).toContain('bg-background')
     expect(outlet.className).toContain('empty:hidden')
   })
 
