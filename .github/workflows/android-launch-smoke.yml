@@ -6,9 +6,10 @@ name: Android launch smoke
 # 0.15.0 crashed on every Android launch with CI green. On the same emulator it
 # then checks the system-bar insets (`android-e2e-safe-area.mjs`, #4301), that
 # a typed block survives a force-stop (`android-e2e-persist.mjs`, #6553),
-# that the app opened again right after Back stays open (same script), and that
-# the icon's shortcuts, the quick settings tile and another app's text selection
-# open the right thing (`android-e2e-entry-points.mjs`, #7613).
+# that the app opened again right after Back stays open (same script), that the
+# icon's shortcuts, the quick settings tile and another app's text selection
+# open the right thing (`android-e2e-entry-points.mjs`, #7613), and that a due
+# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
@@ -174,7 +175,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Launch the APK on an emulator, then check insets, persistence and entry points
+      - name: Launch the APK on an emulator, then check insets, persistence, entry points and reminders
         # No AVD cache: a key this job alone reads costs every other lane its
         # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
         # Each `script` line runs in its own shell and a non-zero exit fails
@@ -193,3 +194,4 @@ jobs:
             node scripts/android-e2e-safe-area.mjs
             node scripts/android-e2e-persist.mjs
             node scripts/android-e2e-entry-points.mjs
+            node scripts/android-e2e-reminders.mjs

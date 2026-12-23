@@ -4,7 +4,7 @@
  * writing happens, so every view carries the same one button; the
  * journal's own header has Agenda and the calendar.
  *
- * It does not show on a touch phone: the drawer's Journal entry is one tap
+ * It does not show on a touch phone: the bottom bar's Journal is one tap
  * away, and the row is for the view's own title. A narrow mouse window keeps it.
  */
 

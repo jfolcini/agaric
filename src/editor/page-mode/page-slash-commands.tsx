@@ -89,6 +89,7 @@ const AT_ONCE = new Set([
   'tag',
   'embed',
   'emoji',
+  'help',
   'date',
   'code',
   'quote',

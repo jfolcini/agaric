@@ -12,8 +12,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useLook } from '@/hooks/useLook'
 import {
   __resetThemeStoreForTests,
+  applyStoredTheme,
   cycleThemePreference,
   type ThemePreference,
   useTheme,
@@ -22,6 +24,7 @@ import type { AndroidThemeBridge } from '@/lib/platform/android-theme-bridge'
 
 // Mock matchMedia
 let mockDarkQuery = false
+let mockPlainOnlyQuery = false
 const mockAddEventListener = vi.fn()
 const mockRemoveEventListener = vi.fn()
 
@@ -37,13 +40,14 @@ const ALL_THEME_CLASSES = [
 beforeEach(() => {
   vi.clearAllMocks()
   mockDarkQuery = false
+  mockPlainOnlyQuery = false
   localStorage.clear()
   __resetThemeStoreForTests()
   for (const cls of ALL_THEME_CLASSES) document.documentElement.classList.remove(cls)
 
   Object.defineProperty(window, 'matchMedia', {
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(prefers-color-scheme: dark)' ? mockDarkQuery : false,
+      matches: query === '(prefers-color-scheme: dark)' ? mockDarkQuery : mockPlainOnlyQuery,
       media: query,
       addEventListener: mockAddEventListener,
       removeEventListener: mockRemoveEventListener,
@@ -59,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.clear()
+  document.documentElement.removeAttribute('data-look')
   for (const cls of ALL_THEME_CLASSES) document.documentElement.classList.remove(cls)
 })
 
@@ -377,6 +382,81 @@ describe('useTheme', () => {
     })
   })
 
+  describe('the look (#7594)', () => {
+    const shown = () => document.documentElement.getAttribute('data-look')
+
+    it('is Plain, stored as "default", until one is picked', () => {
+      const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
+      expect(shown()).toBe('plain')
+      expect(result.current.look.picked).toBe('plain')
+      expect(localStorage.getItem('agaric:look')).toBe('default')
+    })
+
+    it.each(['light', 'dark', 'auto'] as const)('shows a picked look on %s', (theme) => {
+      localStorage.setItem('theme-preference', theme)
+      const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
+      act(() => result.current.look.setLook('spore'))
+      expect(localStorage.getItem('agaric:look')).toBe('spore')
+      expect(result.current.theme.look).toBe('spore')
+      expect(shown()).toBe('spore')
+    })
+
+    it.each(['solarized-light', 'solarized-dark', 'dracula', 'one-dark-pro'] as const)(
+      'leaves %s plain, and comes back with Light',
+      (theme) => {
+        localStorage.setItem('agaric:look', 'spore')
+        localStorage.setItem('theme-preference', theme)
+        const { result } = renderHook(() => useTheme())
+        expect(result.current.look).toBe('plain')
+        expect(shown()).toBe('plain')
+        act(() => result.current.setTheme('light'))
+        expect(shown()).toBe('spore')
+      },
+    )
+
+    it('is Plain under more contrast and forced colours, and the pick stays', () => {
+      localStorage.setItem('agaric:look', 'spore')
+      const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
+      expect(shown()).toBe('spore')
+
+      mockPlainOnlyQuery = true
+      act(() => {
+        for (const [, listener] of mockAddEventListener.mock.calls) (listener as () => void)()
+      })
+      expect(window.matchMedia).toHaveBeenCalledWith(
+        '(prefers-contrast: more), (forced-colors: active)',
+      )
+      expect(shown()).toBe('plain')
+      expect(result.current.look.picked).toBe('spore')
+      expect(localStorage.getItem('agaric:look')).toBe('spore')
+    })
+
+    it('prints Light in Plain, and puts the theme and look back', () => {
+      localStorage.setItem('agaric:look', 'spore')
+      localStorage.setItem('theme-preference', 'dark')
+      renderHook(() => useTheme())
+      const { classList } = document.documentElement
+
+      window.dispatchEvent(new Event('beforeprint'))
+      expect([shown(), classList.contains('dark')]).toEqual(['plain', false])
+      window.dispatchEvent(new Event('afterprint'))
+      expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
+    })
+
+    it('applyStoredTheme puts the stored theme and look on the page without React', () => {
+      mockDarkQuery = true
+      localStorage.setItem('agaric:look', 'spore')
+      applyStoredTheme()
+      expect(shown()).toBe('spore')
+      expect(document.documentElement.className).toBe('dark')
+
+      localStorage.setItem('theme-preference', 'dracula')
+      applyStoredTheme()
+      expect(shown()).toBe('plain')
+      expect(document.documentElement.classList.contains('theme-dracula')).toBe(true)
+    })
+  })
+
   // ── #733: two mounted instances share ONE preference store ─────────
   // The hook is mounted twice in the real app (App.tsx shell +
   // Settings → AppearanceTab). With per-instance useState, a Settings
@@ -553,6 +633,17 @@ describe('useTheme', () => {
         )
       })
     }
+
+    it('re-pushes when the look changes', () => {
+      stubComputedBackground(THEME_BACKGROUNDS.light.rgb)
+      const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
+      applyBackground.mockClear()
+
+      stubComputedBackground('rgb(248, 243, 232)')
+      act(() => result.current.look.setLook('spore'))
+
+      expect(applyBackground).toHaveBeenCalledExactlyOnceWith(248, 243, 232, false)
+    })
 
     it('re-pushes on a live OS switch while the preference is auto', () => {
       mockDarkQuery = false

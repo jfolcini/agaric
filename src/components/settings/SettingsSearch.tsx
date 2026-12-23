@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Command, CommandItem, CommandList, CommandSearchInput } from '@/components/ui/command'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { isMobilePlatform } from '@/lib/platform'
 import { searchSettings, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import type { SettingsTab } from '@/types/settings-tab'
@@ -25,11 +26,15 @@ export function SettingsSearch({
   children,
 }: SettingsSearchProps): React.ReactElement {
   const { t } = useTranslation()
+  const keyboardHints = useKeyboardHints()
   const [query, setQuery] = useState('')
   const typed = query.trim()
   const searching = typed !== ''
   const found = searchSettings(typed).filter(
-    ({ tab, desktopOnly }) => !hidden.has(tab) && !(desktopOnly && isMobilePlatform()),
+    (entry) =>
+      !hidden.has(entry.tab) &&
+      !(entry.desktopOnly && isMobilePlatform()) &&
+      (entry.keyboardHints ?? keyboardHints) === keyboardHints,
   )
 
   return (

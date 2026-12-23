@@ -22,6 +22,7 @@ import {
   mermaidThemeVariables,
 } from '@/components/rendering/mermaid-theme'
 import { dueDateColor, getTodayString } from '@/lib/date-utils'
+import { EDGE_OPACITY_BASE } from '@/lib/graph-sim-helpers'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight-colors'
 import { accentInitialFill, accentVar } from '@/lib/space-accent'
 import { TAG_COLOR_PRESETS, tagColorStyle } from '@/lib/tag-colors'
@@ -259,6 +260,12 @@ const THEMES = [
   { theme: 'Solarized Dark', selector: '.theme-solarized-dark', dark: true },
   { theme: 'Dracula', selector: '.theme-dracula', dark: true },
   { theme: 'One Dark Pro', selector: '.theme-one-dark-pro', dark: true },
+  {
+    theme: 'Spore print Light',
+    selector: ":is(:root, .theme-light):where([data-look='spore']:not(.dark))",
+    dark: false,
+  },
+  { theme: 'Spore print Dark', selector: ".dark:where([data-look='spore'])", dark: true },
 ] as const
 
 type Theme = (typeof THEMES)[number]
@@ -336,7 +343,12 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
   { pair: 'focus ring in the sidebar', fg: 'ring', bg: 'sidebar', min: NON_TEXT },
   { pair: 'focus ring on the active nav row', fg: 'ring', bg: 'sidebar-accent', min: NON_TEXT },
   // --brand is inherited from :root / .dark by every theme.
-  { pair: 'brand mark label (FAB)', fg: 'brand-foreground', bg: 'brand', min: AA_NORMAL },
+  {
+    pair: 'brand mark label (capture button)',
+    fg: 'brand-foreground',
+    bg: 'brand',
+    min: AA_NORMAL,
+  },
   // Every theme: Button and Badge paint the fill opaque in dark themes too.
   {
     pair: 'destructive button label',
@@ -491,6 +503,35 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
       resolveToken(theme, highContrast, bg),
     )
     expect(ratio).toBeGreaterThanOrEqual(min)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// A graph link, a hairline drawn see-through over the page.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Luminance of `fg` at `opacity` over `bg`, blended in sRGB as the browser does. */
+function blendedLuminance(fg: Oklch, opacity: number, bg: Oklch): number {
+  const encode = (x: number) =>
+    x <= 0.0031308 ? 12.92 * x : 1.055 * clamp01(x) ** (1 / 2.4) - 0.055
+  const decode = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+  const [r, g, b] = [oklchToLinearSrgb(fg), oklchToLinearSrgb(bg)]
+    .map((c) => c.map((x) => encode(clamp01(x))))
+    .reduce((over, under) => over.map((x, i) => opacity * x + (1 - opacity) * (under[i] ?? 0)))
+  return 0.2126 * decode(r ?? 0) + 0.7152 * decode(g ?? 0) + 0.0722 * decode(b ?? 0)
+}
+
+describe('a graph link with one reference shows, and stays under its nodes (#7595)', () => {
+  it.each(THEMES)('$theme', (theme) => {
+    const page = resolveToken(theme, false, 'background')
+    const edge = resolveToken(theme, false, 'graph-edge')
+    const [link, ground] = [
+      blendedLuminance(edge, EDGE_OPACITY_BASE, page),
+      relativeLuminance(page),
+    ]
+    const ratio = (Math.max(link, ground) + 0.05) / (Math.min(link, ground) + 0.05)
+    expect(ratio).toBeGreaterThanOrEqual(1.9)
+    expect(ratio).toBeLessThan(NON_TEXT)
   })
 })
 
@@ -827,10 +868,10 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
     const huedA = chromaA > NO_HUE
     const huedB = chromaB > NO_HUE
     if (!huedA && !huedB && (a === 'focus ring' || b === 'focus ring')) {
-      // An ink ring (the default themes) is told from a neutral chip by
+      // An ink ring (the default themes) is told from a neutral chip's fill by
       // lightness, as brand is from destructive.
-      const [lightA] = signature(theme, highContrast, a)
-      const [lightB] = signature(theme, highContrast, b)
+      const [lightA] = resolveToken(theme, highContrast, HUE_ROLES[a][0])
+      const [lightB] = resolveToken(theme, highContrast, HUE_ROLES[b][0])
       expect(Math.abs(lightA - lightB)).toBeGreaterThanOrEqual(MIN_LIGHTNESS_GAP - 1e-9)
       return
     }
@@ -1210,6 +1251,47 @@ describe('a canvas card in a colour keeps its text and its edge readable in ever
       const edge = mixOklab(accent, 0.4, resolveToken(theme, highContrast, 'foreground'))
       const ratio = contrastRatio(edge, resolveToken(theme, highContrast, 'background'))
       expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
+    },
+  )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// What only Spore print promises: blue links on every ground a note's text sits
+// on, and fills that do not vanish on the cream page, where Light's own pale
+// ones are as light as the page.
+// ─────────────────────────────────────────────────────────────────────────
+
+const SPORE_CASES = THEMES.slice(-2).map((theme) => ({ theme, label: theme.theme }))
+
+describe('Spore print keeps its links and its pale fills apart from the page (#7594)', () => {
+  it.each(SPORE_CASES)('$label — links are blue and read on every ground', ({ theme }) => {
+    const link = resolveToken(theme, false, 'block-ref-foreground')
+    expect(hueGap(link[2], 252)).toBeLessThanOrEqual(5)
+    const card = resolveToken(theme, false, 'card')
+    const grounds = [
+      ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', ...CALLOUTS].map(
+        (bg) => [bg, resolveToken(theme, false, bg)] as const,
+      ),
+      ...TAG_COLOR_PRESETS.map(({ name }) => {
+        const accent = resolveToken(theme, false, `accent-${name}`)
+        return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
+      }),
+    ]
+    const unreadable = grounds.flatMap(([bg, ground]) => {
+      const ratio = contrastRatio(link, ground)
+      return ratio < AA_NORMAL ? [`${bg} ${ratio.toFixed(2)}`] : []
+    })
+    expect(unreadable).toEqual([])
+  })
+
+  it.each(['op-create', 'op-edit', 'op-move', 'op-tag', 'date-scheduled', 'date-property'])(
+    'Light — --%s stands off the page as far as a plain chip',
+    (fill) => {
+      const { theme } = SPORE_CASES[0] ?? {}
+      if (!theme) throw new Error('no Spore print case')
+      expect(tokenRatio(theme, false, fill, 'background')).toBeGreaterThanOrEqual(
+        tokenRatio(theme, false, 'muted', 'background'),
+      )
     },
   )
 })

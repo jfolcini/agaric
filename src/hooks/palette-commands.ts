@@ -362,7 +362,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   },
   {
     id: 'quick-capture',
-    labelKey: 'quickCapture.fabLabel',
+    labelKey: 'quickCapture.openButton',
     category: 'action',
     icon: Feather,
     run: ({ onClose }) => {

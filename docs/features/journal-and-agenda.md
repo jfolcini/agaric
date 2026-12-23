@@ -175,7 +175,7 @@ Open it:
 
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
 - with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
-- with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
+- with the red pen button in the middle of a phone's bottom bar, or *Quick capture* under *New page* in a touch tablet's sidebar;
 - by holding Agaric's icon on Android and choosing *New note*;
 - with the *Quick capture* tile in Android's quick settings, once you have [added it](agent-access.md#what-you-can-do);
 - by sharing or selecting text in another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
@@ -190,8 +190,10 @@ Escape, the × and a click outside keep what you typed for the next time you ope
 
 Agaric can send an OS notification for each open task on its due date.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
-Reminders fire on desktop and Android while Agaric is running, minimised included, never while it is closed.
+On desktop reminders fire while Agaric is running, minimised included, never while it is closed.
 On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
+On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
+Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 The same tab asks for the OS permission and sends a test notification.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.

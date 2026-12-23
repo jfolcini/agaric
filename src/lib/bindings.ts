@@ -746,6 +746,13 @@ export const commands = {
 	 *  language. A blank string surfaces as [`AppError::Validation`].
 	 */
 	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
+	/**
+	 *  Tauri command, for Android: the reminders its `AlarmManager` is to announce
+	 *  from now on, for the caller to set through the plugin's `batch`. `cancelled`
+	 *  are the numbers of the alarms the caller has just cancelled. See
+	 *  [`reminders::hand_over`].
+	 */
+	handOverReminders: (cancelled: number[], onScreen: boolean, options?: InvokeOptions) => typedError<ScheduledReminder[], AppError>(__TAURI_INVOKE("hand_over_reminders", { cancelled, onScreen }, options)),
 	/**  Whether closing the window keeps the app running. */
 	getKeepRunning: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_keep_running", undefined, options)),
 	/**
@@ -4503,6 +4510,16 @@ export type ScannedPeerCandidate = {
 	device_id: string,
 	endpoint_id: string,
 	addrs: string[],
+};
+
+/**  A reminder for Android to announce by itself. */
+export type ScheduledReminder = {
+	/**  The number to give the notification. */
+	id: number,
+	title: string,
+	body: string,
+	/**  When to announce it, in epoch milliseconds. */
+	at: number,
 };
 
 /**

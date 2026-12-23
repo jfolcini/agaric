@@ -19,16 +19,18 @@
 use std::sync::Arc;
 
 use agaric_core::error::AppError;
-use agaric_core::ulid::BlockId;
+use agaric_core::ulid::{ActiveBlockId, BlockId};
 use agaric_engine::loro::shared::LoroState;
+use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_store::space::SpaceId;
 use sqlx::SqlitePool;
 
 use super::{ARM_DEVICE, ArmEnv, Normalisation, assert_batch_equals_fold};
 use crate::commands::blocks::crud::{
-    delete_block_inner, delete_blocks_by_ids_inner, purge_block_inner, purge_blocks_by_ids_inner,
-    restore_block_inner, restore_blocks_by_ids_inner,
+    delete_block_inner, delete_blocks_by_ids_inner, edit_block_inner, purge_block_inner,
+    purge_blocks_by_ids_inner, restore_block_inner, restore_blocks_by_ids_inner,
 };
+use crate::commands::set_property_list_inner;
 
 // ---------------------------------------------------------------------------
 // Fixture ids
@@ -148,6 +150,10 @@ pub(super) async fn seed_block(
 ///  ├─ R2 ─ R2C1
 ///  └─ R3                (control — never named in any call)
 /// ```
+///
+/// Links: `R1C1` → `R3`, `R2C1` → `R1C2` as a block ref, `R3` → `R1` and
+/// `PAGE`. List values: on `R1C1` and `R3`. Each kind sits both under a root
+/// the scenarios name and on the control.
 async fn seed_tree(env: Arc<ArmEnv>) {
     let state = env.materializer.loro_state();
     seed_space_row(&env.pool).await;
@@ -159,6 +165,63 @@ async fn seed_tree(env: Arc<ArmEnv>) {
     seed_block(&env.pool, state, R2, "content", Some(PAGE), 2).await;
     seed_block(&env.pool, state, R2C1, "content", Some(R2), 1).await;
     seed_block(&env.pool, state, R3, "content", Some(PAGE), 3).await;
+
+    // Through the commands, so `block_links` and `value_list` hold what
+    // production writes for them.
+    for (label, content) in [
+        (R1C1, format!("see [[{}]]", id(R3))),
+        (R2C1, format!("see (({}))", id(R1C2))),
+        (R3, format!("see [[{}]] and [[{}]]", id(R1), id(PAGE))),
+    ] {
+        edit_block_inner(
+            &env.pool,
+            ARM_DEVICE,
+            &env.materializer,
+            BlockId::from_trusted(&id(label)),
+            content,
+        )
+        .await
+        .expect("seed a link");
+    }
+    for (label, items) in [(R1C1, ["a", "b"]), (R3, ["c", "d"])] {
+        let list = PropertyList(
+            items
+                .map(|item| PropertyListItem::Text(item.into()))
+                .to_vec(),
+        );
+        set_property_list_inner(
+            &env.pool,
+            ARM_DEVICE,
+            &env.materializer,
+            ActiveBlockId::from(id(label)),
+            "cssclasses".into(),
+            PropertyValueFields {
+                value_list: Some(list),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("seed a list value");
+    }
+    env.settle().await;
+
+    // An oracle over link tables the seed left empty compares nothing.
+    // dynamic-sql: test-only oracle readback (not a production query path)
+    let links: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT source_id, target_id, kind FROM block_links ORDER BY source_id, target_id",
+    )
+    .fetch_all(&env.pool)
+    .await
+    .expect("read the seeded links");
+    let mut expected = [
+        (R1C1, R3, "page_link"),
+        (R2C1, R1C2, "block_ref"),
+        (R3, R1, "page_link"),
+        (R3, PAGE, "page_link"),
+    ]
+    .map(|(source, target, kind)| (id(source), id(target), kind.to_owned()));
+    expected.sort();
+    assert_eq!(links, expected, "the seed's links, as indexed");
 }
 
 /// Read a block's current `deleted_at` (the `deleted_at_ref` the single-row

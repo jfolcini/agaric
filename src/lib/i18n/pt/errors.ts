@@ -40,7 +40,7 @@ export const errors: Record<string, string> = {
   'errorBoundary.section.welcome': 'Boas-vindas',
   'errorBoundary.section.gestureCoachMark': 'Guia de gestos',
   'errorBoundary.section.bugReport': 'Relatório de bug',
-  'errorBoundary.section.quickCaptureButton': 'Botão de captura rápida',
+  'errorBoundary.section.bottomBar': 'Barra inferior',
   'errorBoundary.section.quickCapture': 'Captura rápida',
   'errorBoundary.section.newPage': 'Nova página',
   'errorBoundary.section.newMeeting': 'Nova reunião',

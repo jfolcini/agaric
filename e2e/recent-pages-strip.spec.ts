@@ -1,6 +1,14 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { expect, navigateToView, openPage, openPageMobile, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  openPage,
+  openPageMobile,
+  openSearchSheet,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The recents strip above the editor lists visited pages newest first, minus
@@ -131,10 +139,7 @@ test.describe('on a phone @mobile @pages', () => {
     await expect(page.getByTestId('quick-access-bar')).toHaveCount(0)
 
     // The page left behind is still a recent: the sheet's empty state offers it.
-    await page.getByTestId('search-sheet-trigger').click()
-    const sheet = page.getByTestId('search-sheet')
-    await expect(sheet).toBeVisible()
-    await page.getByTestId('search-sheet-segment-all-pages').click()
+    const sheet = await openSearchSheet(page)
     await expect(
       sheet.getByTestId('palette-recents-group').getByText('Getting Started', { exact: true }),
     ).toBeVisible()

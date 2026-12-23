@@ -1,22 +1,30 @@
 /**
- * E2E — first-run Welcome modal: shown on a fresh vault, dismissed with
- * "Start writing", and not shown on the next launch.
+ * E2E — first run: the Welcome modal on a fresh vault, dismissed with "Start
+ * writing", and on a phone the two gestures once the first line is written.
+ * Neither comes on the next launch.
  *
  * In `e2e/` because the whole contract is frontend: the onboarding flag lives in
  * localStorage (`@/lib/onboarding`) and the App shell's `useWelcomeGate` reads it
  * once per launch. "Show the welcome again" from Settings › About is covered by
  * `settings-help.spec.ts`.
  *
- * Runs on an iPhone 13 profile because there the gate's "no welcome" decision
- * renders something: the gesture coach-mark mounts only when `!showWelcome`
- * (App.tsx). Waiting for it proves the next launch has decided, so the modal's
- * absence is not a read taken before its lazy chunk arrived.
+ * Runs on an iPhone 13 profile, where both are shown.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { blurEditors, expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  blurEditors,
+  centerOf,
+  expect,
+  navigateToView,
+  openFindInPageMobile,
+  openSettingsTab,
+  test,
+  waitForBoot,
+  withTouch,
+} from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -26,11 +34,11 @@ test.use({
   isMobile: iPhone13.isMobile,
   deviceScaleFactor: iPhone13.deviceScaleFactor,
   userAgent: iPhone13.userAgent,
-  // A fresh vault: neither the onboarding nor the coach-mark flag the config seeds.
+  // A fresh vault: neither the onboarding nor the gestures flag the config seeds.
   storageState: { cookies: [], origins: [] },
 })
 
-test('Welcome modal shows on first run, dismisses, and stays dismissed on the next launch @boot @mobile', async ({
+test('Welcome modal shows on first run, and Start writing, which holds the focus, dismisses it @boot @mobile', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -43,26 +51,13 @@ test('Welcome modal shows on first run, dismisses, and stays dismissed on the ne
   expect(await start.evaluate((el) => el.matches(':focus-visible'))).toBe(false)
   await start.click()
   await expect(welcome).toHaveCount(0)
-
-  // Next launch: a fresh boot sharing this browser's storage.
-  const nextLaunch = await page.context().newPage()
-  await waitForBoot(nextLaunch)
-  await expect(nextLaunch.getByRole('dialog', { name: 'Touch gestures' })).toBeVisible()
-  await expect(nextLaunch.getByRole('dialog', { name: 'Welcome to Agaric' })).toHaveCount(0)
 })
 
 const editor = (page: Page): Locator =>
   page.locator('[data-testid="block-editor"] [contenteditable="true"]')
 
-/**
- * Close the welcome with `close`, type, and read the words back from today's
- * block. In the Work space, whose journal is empty as a new vault's is: there
- * the day's first block takes the caret at boot.
- */
-async function typeAfterClosing(
-  page: Page,
-  close: (welcome: Locator) => Promise<void>,
-): Promise<void> {
+/** Boot in the Work space, whose journal is empty as a new vault's is. */
+async function bootInWork(page: Page): Promise<void> {
   await page.addInitScript((spaceId) => {
     localStorage.setItem(
       'agaric:space',
@@ -70,6 +65,19 @@ async function typeAfterClosing(
     )
   }, SEED_IDS.SPACE_WORK)
   await waitForBoot(page)
+}
+
+/**
+ * Close the welcome with `close`, type, and read the words back from today's
+ * block, which takes the caret at boot. `afterLeaving` runs once the caret has
+ * left the line.
+ */
+async function typeAfterClosing(
+  page: Page,
+  close: (welcome: Locator) => Promise<void>,
+  afterLeaving?: () => Promise<void>,
+): Promise<void> {
+  await bootInWork(page)
   const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
   await expect(welcome).toBeVisible()
   await close(welcome)
@@ -81,17 +89,103 @@ async function typeAfterClosing(
   await expect(editor(page)).toHaveText('Buy milk')
 
   await blurEditors(page)
+  await afterLeaving?.()
   await navigateToView(page, 'Pages')
   await navigateToView(page, 'Journal')
   await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
 }
 
-test("the first words typed after Start writing land in today's block, on a phone @boot @mobile @journal", async ({
+const gestures = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Two gestures worth knowing' })
+
+test("the first words typed after Start writing land in today's block, and bring the two gestures, once @boot @mobile @journal", async ({
   page,
 }) => {
-  await typeAfterClosing(page, (welcome) =>
-    welcome.getByRole('button', { name: 'Start writing' }).click(),
+  await typeAfterClosing(
+    page,
+    (welcome) => welcome.getByRole('button', { name: 'Start writing' }).click(),
+    async () => {
+      await expect(gestures(page).getByRole('listitem')).toHaveCount(2)
+      await gestures(page).getByRole('button', { name: 'Got it' }).click()
+      await expect(gestures(page)).toHaveCount(0)
+    },
   )
+
+  // Next launch: a fresh boot sharing this browser's storage, and its first line.
+  const nextLaunch = await page.context().newPage()
+  await nextLaunch.clock.install()
+  await bootInWork(nextLaunch)
+  await expect(editor(nextLaunch)).toBeFocused()
+  await nextLaunch.keyboard.type('Buy bread')
+  await blurEditors(nextLaunch)
+  await expect(nextLaunch.getByTestId('block-static')).toHaveText(['Buy bread'])
+  // Long enough for the sheet to come if it is going to.
+  await nextLaunch.waitForLoadState('networkidle')
+  await nextLaunch.clock.runFor(5000)
+  await expect(nextLaunch.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the gestures wait while Enter goes on to the next line @boot @mobile @journal', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-onboarding-done', 'true'))
+  await bootInWork(page)
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy bread', { delay: 100 })
+  await expect(editor(page)).toHaveText('Buy bread')
+  await expect(gestures(page)).toHaveCount(0)
+
+  await blurEditors(page)
+  await expect(gestures(page)).toBeVisible()
+  await expect(page.getByTestId('block-static')).toHaveText(['Buy milk', 'Buy bread'])
+})
+
+test('the gestures wait for the search opened from the first line @boot @mobile @journal @search', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-onboarding-done', 'true'))
+  await bootInWork(page)
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  const field = (await openFindInPageMobile(page)).locator('input')
+  await expect(field).toBeFocused()
+  // At a person's pace, so the sheet has the time to come if it is going to.
+  await page.keyboard.type('milk', { delay: 300 })
+  await expect(field).toHaveValue('milk')
+  await expect(field).toBeFocused()
+  await expect(gestures(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(gestures(page)).toBeVisible()
+})
+
+test('the gestures wait for a line held from the first one @boot @mobile @journal @editor', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-onboarding-done', 'true'))
+  await bootInWork(page)
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
+  const held = await centerOf(page.getByTestId('block-static'), 'the line to hold')
+  await withTouch(page, async (touch) => {
+    await touch.start(held.x, held.y)
+    await expect(page.getByTestId('sortable-block-overlay')).toBeVisible()
+    // Held on for longer than the sheet's wait.
+    await page.waitForTimeout(1200)
+    await expect(gestures(page)).toHaveCount(0)
+    await touch.end()
+  })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(gestures(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(gestures(page)).toBeVisible()
 })
 
 test.describe('on a desktop @boot @journal', () => {

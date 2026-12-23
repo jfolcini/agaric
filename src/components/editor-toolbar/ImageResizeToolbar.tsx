@@ -3,9 +3,8 @@ import type React from 'react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
-import { useRovingTabindex } from '@/hooks/useRovingTabindex'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -67,30 +66,11 @@ export function ImageResizeToolbar({
   onAlignmentChange: (alignment: ImageAlignment) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // Destructure before use: reading `containerRef` off the hook
-  // result during render (`roving.containerRef`) is a ref access as far as
-  // `react(refs)` is concerned, and once `roving` is tainted every later read
-  // of it is flagged too — which is why the handler props drew findings here
-  // as well. Destructuring at the hook call is not an access. The rule is
-  // property-aware, not a blanket ban on member expressions: a component that
-  // reads only `roving.onKeyDown` draws no finding at all.
-  //
-  // Binding to local identifiers is NOT inert: it also un-bails the React
-  // Compiler, which then memoises this component (`react/refs` ports the
-  // compiler's own validation, so a violation keeps the function
-  // unoptimised; the bound form emits a `_c(...)` cache). Safe here because
-  // nothing the cache is keyed on can go
-  // stale: the key set reduces to `blockId`, `currentWidth`,
-  // `currentAlignment`, the two change callbacks, the i18n `t` and the batch
-  // provider's value, which is replaced, never mutated — no object whose state
-  // mutates behind a stable identity. Contrast SelectionBubbleMenu, where a TipTap `Editor` in the
-  // key set froze the subtree and the identical edit had to be reverted.
-  const { containerRef, onKeyDown: rovingOnKeyDown, onFocus: rovingOnFocus } = useRovingTabindex()
   // The batch this image's properties came from reads them again once one is written: page
   // mode hears of the write no other way.
   const batchProperties = useBatchPropertyRows()
 
-  const handleClick = useCallback(
+  const handleWidth = useCallback(
     (value: string) => {
       onWidthChange(value)
       commands
@@ -138,50 +118,49 @@ export function ImageResizeToolbar({
 
   return (
     <div
-      tabIndex={-1}
-      ref={containerRef}
-      onKeyDown={rovingOnKeyDown}
-      onFocus={rovingOnFocus}
-      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-10 flex items-center gap-1 rounded-md bg-popover border border-border shadow-(--shadow-floating) px-1 py-0.5"
-      role="toolbar"
-      aria-label={t('imageResize.toolbar')}
+      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-10 flex items-center gap-1 rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
       data-testid="image-resize-toolbar"
     >
-      {IMAGE_WIDTH_PRESETS.map((preset) => (
-        <Button
-          key={preset.value}
-          variant={currentWidth === preset.value ? 'secondary' : 'ghost'}
-          size="sm"
-          aria-label={t(preset.label)}
-          aria-pressed={currentWidth === preset.value}
-          onClick={(e) => {
-            e.stopPropagation()
-            handleClick(preset.value)
-          }}
-          data-testid={`image-resize-${preset.value}`}
-        >
-          {`${preset.value}%`}
-        </Button>
-      ))}
-
-      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
-
-      {IMAGE_ALIGNMENTS.map(({ label, value, Icon }) => (
-        <Button
-          key={value}
-          variant={currentAlignment === value ? 'secondary' : 'ghost'}
-          size="sm"
-          aria-label={t(label)}
-          aria-pressed={currentAlignment === value}
-          onClick={(e) => {
-            e.stopPropagation()
-            handleAlign(value)
-          }}
-          data-testid={`image-align-${value}`}
-        >
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      ))}
+      <ToggleGroup
+        type="single"
+        size="sm"
+        aria-label={t('imageResize.toolbar')}
+        value={currentWidth}
+        onValueChange={(value: string) => {
+          if (value) handleWidth(value)
+        }}
+      >
+        {IMAGE_WIDTH_PRESETS.map((preset) => (
+          <ToggleGroupItem
+            key={preset.value}
+            value={preset.value}
+            aria-label={t(preset.label)}
+            data-testid={`image-resize-${preset.value}`}
+          >
+            {`${preset.value}%`}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <ToggleGroup
+        type="single"
+        size="sm"
+        aria-label={t('imageAlign.toolbar')}
+        value={currentAlignment}
+        onValueChange={(value: string) => {
+          if (value) handleAlign(value as ImageAlignment)
+        }}
+      >
+        {IMAGE_ALIGNMENTS.map(({ label, value, Icon }) => (
+          <ToggleGroupItem
+            key={value}
+            value={value}
+            aria-label={t(label)}
+            data-testid={`image-align-${value}`}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   )
 }

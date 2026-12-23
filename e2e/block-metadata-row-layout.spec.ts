@@ -2,7 +2,7 @@
  * A block's metadata chips stay on their own row under its text
  * at every width, the leading controls (task checkbox, drag handle) sit on the
  * FIRST line of a wrapped block, and the page editor and the journal's block
- * views are capped at the 46rem reading width, centred in the content pane, with
+ * views are capped at the reading width, centred in the content pane, with
  * their header actions ending at the column's edge. On desktop a
  * depth-0 task's checkbox starts where the heading above the tree does, its
  * control lane hanging left of it, clear of the sidebar's resize rail.
@@ -27,8 +27,8 @@ const PAGE = 'Projects'
 const TASK = 'Fix login bug'
 const LONG_TEXT = `${TASK} ${'and the session cookie, the redirect loop, the token '.repeat(10)}`
 const iPhone13 = devices['iPhone 13']
-/** `--container-reading` in `src/index.css`, in CSS px. */
-const READING_WIDTH = 46 * 16
+/** `--container-reading` in `src/index.css` at Medium, in CSS px. */
+const READING_WIDTH = 41 * 16
 
 interface Box {
   x: number
@@ -242,7 +242,7 @@ test.describe('Reading width, desktop (#5332, #5354) @editor @mobile @journal @p
       const title = page.locator('[data-testid="view-header-outlet"]:visible header')
       const day = await box(title)
       expect(day.width).toBeLessThanOrEqual(READING_WIDTH)
-      expect(day.width).toBeGreaterThanOrEqual(700)
+      expect(day.width).toBeGreaterThanOrEqual(620)
       await expectEndsAtRightEdge(dayActions, title, "the day's Page actions")
 
       await page.getByRole('tab', { name: 'Continuous stream view' }).click()

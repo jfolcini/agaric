@@ -14,6 +14,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { useLook } from '@/hooks/useLook'
 import { __resetThemeStoreForTests, useTheme } from '@/hooks/useTheme'
 
 vi.mock('mermaid', () => ({
@@ -149,6 +150,34 @@ describe('MermaidDiagram', () => {
     })
     await screen.findByTestId('mermaid-diagram')
     expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
+  })
+
+  it('re-renders when the look changes', async () => {
+    mockedRender.mockResolvedValue({
+      svg: '<svg><text>X</text></svg>',
+      diagramType: 'flowchart',
+      bindFunctions: vi.fn(),
+    })
+    const { result } = renderHook(() => ({ theme: useTheme(), look: useLook() }))
+    act(() => {
+      result.current.theme.setTheme('light')
+    })
+    render(<MermaidDiagram code="graph TD; A-->B;" />)
+    await screen.findByTestId('mermaid-diagram')
+    const rendersBefore = mockedRender.mock.calls.length
+
+    act(() => {
+      result.current.look.setLook('spore')
+    })
+    await waitFor(() => {
+      expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
+    })
+    act(() => {
+      result.current.look.setLook('plain')
+    })
+    await waitFor(() => {
+      expect(mockedRender.mock.calls.length).toBe(rendersBefore + 2)
+    })
   })
 
   it('uses the base theme with token colours when the tokens resolve (#5638)', async () => {

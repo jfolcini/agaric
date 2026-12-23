@@ -129,7 +129,6 @@ describe('NewPageDialog', () => {
     expect(input).toHaveValue('')
     // Nothing is typed, so there is nothing to compare: no Similar pages section.
     expect(similarSection()).toBeNull()
-    expect(screen.queryByText(t('newPageDialog.noSimilar'))).toBeNull()
     expect(createButton()).toBeEnabled()
     expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
   })
@@ -143,6 +142,9 @@ describe('NewPageDialog', () => {
     await settleSearch()
 
     expect(similarIds()).toEqual([SEED_IDS.PAGE_MEETINGS, SEED_IDS.PAGE_TMPL_MEETING])
+    expect(
+      screen.getByRole('region', { name: 'Similar pages: open one instead?' }),
+    ).toBeInTheDocument()
     expect(queryDialogStatus()).not.toBeInTheDocument()
     expect(createButton()).toBeEnabled()
     expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
@@ -176,6 +178,15 @@ describe('NewPageDialog', () => {
     expect(await spacePageTitles()).toEqual(before)
   })
 
+  it('says nothing of similar pages where there is none', async () => {
+    const { user, input } = await openDialog()
+    await user.type(input, 'Zzyzx')
+    await settleSearch()
+
+    expect(similarSection()).toBeNull()
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/similar/i)
+  })
+
   it('an exact match with nothing else similar shows the notice alone', async () => {
     const { user, input } = await openDialog()
 
@@ -184,7 +195,6 @@ describe('NewPageDialog', () => {
 
     expect(dialogStatus()).toHaveTextContent(t('newPageDialog.exists', { title: 'Projects' }))
     expect(similarSection()).toBeNull()
-    expect(screen.queryByText(t('newPageDialog.noSimilar'))).toBeNull()
   })
 
   it.each([

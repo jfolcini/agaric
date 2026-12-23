@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT key, CAST(value AS INTEGER) AS \"at!: i64\" FROM app_settings\n         WHERE key LIKE ? AND value <> '1'",
+  "describe": {
+    "columns": [
+      {
+        "name": "key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app_settings",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "name": "at!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1c5db09903668aae057233798679bb61c60a57db81c1a5dd36f0e04215515d38"
+}

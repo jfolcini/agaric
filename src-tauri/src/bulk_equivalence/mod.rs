@@ -290,17 +290,24 @@ async fn read_table(
         .await
         .unwrap_or_else(|e| panic!("bulk-equivalence readback of `{name}` failed: {e}"));
 
+    // A column that cannot be read fails the run: read as absent, it would
+    // compare equal on both arms and drop out of the oracle unnoticed.
+    let read = |row: &sqlx::sqlite::SqliteRow, column: &str| {
+        render(
+            row.try_get::<Option<String>, _>(column)
+                .unwrap_or_else(|e| {
+                    panic!("bulk-equivalence readback of `{name}`.`{column}` failed: {e}")
+                }),
+        )
+    };
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for row in rows {
         let key = key_columns
             .iter()
-            .map(|c| render(row.try_get::<Option<String>, _>(*c).unwrap_or(None)))
+            .map(|c| read(&row, c))
             .collect::<Vec<_>>()
             .join("/");
-        let values = columns
-            .iter()
-            .map(|c| render(row.try_get::<Option<String>, _>(*c).unwrap_or(None)))
-            .collect::<Vec<_>>();
+        let values = columns.iter().map(|c| read(&row, c)).collect::<Vec<_>>();
         out.insert(key, values);
     }
     TableSnapshot {
@@ -328,7 +335,7 @@ pub async fn capture(pool: &SqlitePool, norm: &Normalisation) -> DbSnapshot {
     .await
     .expect("read delete_block op timestamps")
     .into_iter()
-    .filter_map(|r| r.try_get::<Option<String>, _>("t").unwrap_or(None))
+    .map(|r| r.get::<String, _>("t"))
     .collect();
 
     // --- op_log first: the `blocks` reader derives a column from it. ------
@@ -412,7 +419,7 @@ pub async fn capture(pool: &SqlitePool, norm: &Normalisation) -> DbSnapshot {
         pool,
         "block_properties",
         "SELECT block_id, key, value_text, CAST(value_num AS TEXT) AS value_num, value_date, \
-                value_ref, CAST(value_bool AS TEXT) AS value_bool \
+                value_ref, CAST(value_bool AS TEXT) AS value_bool, value_list \
          FROM block_properties ORDER BY block_id, key",
         &["block_id", "key"],
         &[
@@ -421,6 +428,7 @@ pub async fn capture(pool: &SqlitePool, norm: &Normalisation) -> DbSnapshot {
             "value_date",
             "value_ref",
             "value_bool",
+            "value_list",
         ],
     )
     .await;
@@ -447,9 +455,9 @@ pub async fn capture(pool: &SqlitePool, norm: &Normalisation) -> DbSnapshot {
     let links = read_table(
         pool,
         "block_links",
-        "SELECT source_id, target_id FROM block_links ORDER BY source_id, target_id",
+        "SELECT source_id, target_id, kind FROM block_links ORDER BY source_id, target_id",
         &["source_id", "target_id"],
-        &[],
+        &["kind"],
     )
     .await;
 
@@ -631,8 +639,9 @@ fn diff_tables(batch: &TableSnapshot, fold: &TableSnapshot, out: &mut Vec<Diverg
                         });
                     }
                 }
-                // A table with no non-key columns (block_tags, block_links)
-                // still diffs meaningfully on row presence, handled below.
+                // A table with no non-key columns (block_tags,
+                // block_links_unresolved) still diffs meaningfully on row
+                // presence, handled below.
             }
             (Some(b), None) => out.push(Divergence {
                 table: batch.name.to_owned(),

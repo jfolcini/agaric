@@ -9,11 +9,11 @@
  * view, above the formatting toolbar, with the Blocks | Page switch, the
  * bookmark and the *Page actions* menu (Properties…, Delete). On a phone the
  * top bar shows the date, and a row of the bookmark and that menu, which also
- * holds the switch's row, sits above the blocks.
+ * holds the switch's row and *Find in page*, sits above the blocks.
  */
 
 import { differenceInCalendarDays } from 'date-fns'
-import { MoreVertical, Settings2, Trash2 } from 'lucide-react'
+import { MoreVertical, Search, Settings2, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,6 +52,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const
 
@@ -258,8 +259,8 @@ export function DayPageEditor({
         }
       />
       {onPhone && (
-        // The icons, not their 44 px buttons, in their columns: the ⋮ under the
-        // top bar's search icon, the bookmark centred over the checkboxes, which
+        // The icons, not their 44 px buttons, in their columns: the ⋮ on the
+        // content's edge, the bookmark centred over the checkboxes, which
         // are narrower than its glyph, so the left margin reaches further.
         <div className="flex flex-wrap items-center gap-2 mb-2 coarse:-ml-3.25 coarse:-mr-3">
           {actions}
@@ -287,6 +288,17 @@ export function DayPageEditor({
               }
             >
               <div role="menu" aria-label={t('pageHeader.pageActions')}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={menuRowVariants()}
+                  onClick={() =>
+                    closeMenuThen(() => useSearchSheetStore.getState().open$('in-page'))
+                  }
+                >
+                  <Search aria-hidden="true" />
+                  {t('findInPage.toolbarLabel')}
+                </button>
                 <EditModeItem
                   role="menuitem"
                   className={menuRowVariants()}

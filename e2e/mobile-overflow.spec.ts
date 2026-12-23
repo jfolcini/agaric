@@ -31,6 +31,7 @@
 import { devices, type Locator } from '@playwright/test'
 
 import {
+  activePopover,
   activeRoleDialog,
   activeSheet,
   expect,
@@ -85,11 +86,13 @@ async function settled(surface: Locator): Promise<void> {
 }
 
 // Top-level views, keyed by the label `navigateToView` takes (the i18n
-// `sidebar.*` label). The drawer lists only `SIDEBAR_VIEWS`. `query`'s label
-// is "Advanced query"; Status is the Settings › App health tab.
-const SIDEBAR_VIEWS = ['Journal', 'Pages', 'Search', 'Tags', 'Settings'] as const
+// `sidebar.*` label). `query`'s label is "Advanced query"; Status is the Settings › App health tab.
 const VIEWS = [
-  ...SIDEBAR_VIEWS,
+  'Journal',
+  'Pages',
+  'Search',
+  'Tags',
+  'Settings',
   'Graph',
   'Templates',
   'Advanced query',
@@ -177,16 +180,10 @@ for (const profile of PROFILES) {
         return [cs.borderTopRightRadius, cs.borderBottomRightRadius]
       })
       expect(radii).toEqual(['0px', '0px'])
-      // Every sidebar destination is reachable from inside the drawer.
-      for (const view of SIDEBAR_VIEWS) {
+      // Every destination the bottom bar has not is in the drawer.
+      for (const view of ['Tags', 'Graph', 'Trash', 'Settings']) {
         await expect(sheet.getByRole('button', { name: view, exact: true })).toBeVisible()
       }
-      // Journal is the boot view and must be marked as current.
-      await expect(sheet.getByRole('button', { name: 'Journal', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-
       // Tapping a destination navigates AND dismisses the drawer.
       await sheet.getByRole('button', { name: 'Tags', exact: true }).click()
       await expect(sheet).toHaveCount(0)
@@ -207,7 +204,7 @@ for (const profile of PROFILES) {
       const today = header.getByRole('button', { name: 'Go to today' })
       for (const mode of ['Day', 'Week', 'Month', 'Stream', 'Agenda']) {
         await header.getByRole('button', { name: /^Journal view mode/ }).click()
-        await page.getByRole('button', { name: mode, exact: true }).click()
+        await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
         await expect(
           header.getByRole('button', { name: `Journal view mode: ${mode}` }),
         ).toBeVisible()
@@ -372,7 +369,7 @@ for (const profile of PROFILES) {
     // The regression, MEASURED at 360px rather than assumed: the rule carried
     // TipTap's stock `float: left; height: 0`. A float is shrink-to-fit, so the
     // placeholder box was 204px — exactly the paragraph's content width — and
-    // the 88-character hint WRAPPED to three lines inside it. But `height: 0`
+    // an 88-character hint WRAPPED to three lines inside it. But `height: 0`
     // meant that box contributed no height at all, so the block stayed one line
     // (24px) tall while the other two lines of placeholder painted straight
     // down over whatever followed. The spill is VERTICAL, not horizontal, which
@@ -414,15 +411,17 @@ for (const profile of PROFILES) {
       const filledHeight = await rowHeight()
 
       // Empty it: TipTap's Placeholder extension flags the paragraph and the
-      // long `editor.emptyBlockPlaceholder` hint renders through `::before`.
+      // hint renders through `::before`.
       await replaceEditorText(page, '')
       const para = page
         .locator('[data-testid="block-editor"] .ProseMirror p.is-editor-empty')
         .first()
       await expect(para).toBeVisible()
-      // Guard the guard: an empty `data-placeholder` would make every
-      // measurement below trivially pass.
-      await expect(para).toHaveAttribute('data-placeholder', /.{40,}/)
+      await expect(para).toHaveAttribute('data-placeholder', 'Type / for more')
+      // The rule must hold any hint: one that needs a second line, as a translation can.
+      await para.evaluate((el) =>
+        el.setAttribute('data-placeholder', 'Type / for more. '.repeat(6)),
+      )
 
       const box = await para.evaluate((el) => {
         const before = getComputedStyle(el, '::before')

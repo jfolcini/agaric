@@ -318,48 +318,62 @@ async fn peer_ref_lookup_returns_none_for_unknown_device() {
     );
 }
 
-// ── stale mDNS peer eviction test ────────────────────────────
+// ── stale mDNS peer eviction ─────────────────────────────────
 
-#[test]
-fn stale_mdns_peers_evicted() {
-    use std::time::Duration;
-    use tokio::time::Instant;
+/// The periodic round forgets a discovered peer last seen `MDNS_STALE_AFTER` ago or
+/// earlier, and keeps every peer seen since.
+///
+/// The clock stands still across the round's first poll, which is where the round
+/// reads it, so the edge is exact. It runs again before the round waits on the
+/// database.
+#[tokio::test]
+async fn the_resync_round_evicts_the_peers_mdns_stopped_announcing() {
+    use discovery::MDNS_STALE_AFTER;
 
-    let mut discovered: HashMap<String, (mdns::DiscoveredPeer, Instant)> = HashMap::new();
-
-    let fresh_peer = mdns::DiscoveredPeer {
-        device_id: "FRESH_PEER".into(),
-        endpoint_id: None,
-        addresses: vec!["192.168.1.10".parse().unwrap()],
-        port: 9000,
+    let (pool, _dir) = test_pool().await;
+    let apply_host: Arc<dyn crate::apply_host::ApplyHost> =
+        Arc::new(crate::apply_host::test_support::RecordingApplyHost::new());
+    let scheduler = SyncScheduler::new();
+    let sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
+    let cancel = AtomicBool::new(false);
+    let harness = ServiceHarness::new().await;
+    let ctx = SyncSessionContext {
+        pool: &pool,
+        device_id: "DEV_EVICTION",
+        materializer: &apply_host,
+        scheduler: &scheduler,
+        event_sink: &sink,
+        cancel: &cancel,
+        endpoint: &harness.client_endpoint,
+        bind_prefix_len: None,
+        relay_url: None,
     };
-    discovered.insert("FRESH_PEER".into(), (fresh_peer, Instant::now()));
 
-    let stale_peer = mdns::DiscoveredPeer {
-        device_id: "STALE_PEER".into(),
-        endpoint_id: None,
-        addresses: vec!["192.168.1.20".parse().unwrap()],
-        port: 9001,
-    };
-    // 10 minutes ago — well past the 5-minute threshold
-    discovered.insert(
-        "STALE_PEER".into(),
-        (stale_peer, Instant::now() - Duration::from_secs(600)),
+    tokio::time::pause();
+    let now = tokio::time::Instant::now();
+    let edge = now - MDNS_STALE_AFTER;
+    let mut discovered: DiscoveredPeers = [
+        ("SEEN_NOW", now),
+        ("JUST_INSIDE", edge + std::time::Duration::from_nanos(1)),
+        ("ON_THE_EDGE", edge),
+        ("LONG_GONE", edge - MDNS_STALE_AFTER),
+    ]
+    .into_iter()
+    .map(|(id, last_seen)| (id.to_string(), (discovered_peer(id), last_seen)))
+    .collect();
+    let mut ticks = 0;
+    tokio::join!(
+        biased;
+        session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks),
+        async { tokio::time::resume() },
     );
 
-    assert_eq!(discovered.len(), 2, "should start with 2 peers");
-
-    let stale_threshold = Instant::now() - Duration::from_secs(300);
-    discovered.retain(|_, (_, last_seen)| *last_seen > stale_threshold);
-
-    assert_eq!(discovered.len(), 1, "stale peer must be evicted");
-    assert!(
-        discovered.contains_key("FRESH_PEER"),
-        "fresh peer must be retained"
-    );
-    assert!(
-        !discovered.contains_key("STALE_PEER"),
-        "stale peer must be removed"
+    let mut kept: Vec<&str> = discovered.keys().map(String::as_str).collect();
+    kept.sort_unstable();
+    assert_eq!(
+        kept,
+        ["JUST_INSIDE", "SEEN_NOW"],
+        "a peer is evicted from exactly MDNS_STALE_AFTER since its last announcement"
     );
 }
 
@@ -597,63 +611,6 @@ fn build_fallback_peer_strips_a_non_ascii_scope_id_in_both_forms() {
             "address of {addr}"
         );
     }
-}
-
-// ======================================================================
-// Stale mDNS eviction edge cases
-// ======================================================================
-
-#[test]
-fn stale_eviction_all_fresh_retains_all() {
-    use std::time::Duration;
-    use tokio::time::Instant;
-
-    let mut discovered: HashMap<String, (mdns::DiscoveredPeer, Instant)> = HashMap::new();
-    for i in 0..5 {
-        let peer = mdns::DiscoveredPeer {
-            device_id: format!("PEER_{i}"),
-            endpoint_id: None,
-            addresses: vec!["10.0.0.1".parse().unwrap()],
-            port: 9000 + i,
-        };
-        // All seen just now
-        discovered.insert(format!("PEER_{i}"), (peer, Instant::now()));
-    }
-
-    let stale_threshold = Instant::now() - Duration::from_secs(300);
-    discovered.retain(|_, (_, last_seen)| *last_seen > stale_threshold);
-
-    assert_eq!(
-        discovered.len(),
-        5,
-        "all fresh peers must be retained when none are stale"
-    );
-}
-
-#[test]
-fn stale_eviction_all_stale_removes_all() {
-    use std::time::Duration;
-    use tokio::time::Instant;
-
-    let mut discovered: HashMap<String, (mdns::DiscoveredPeer, Instant)> = HashMap::new();
-    for i in 0..3 {
-        let peer = mdns::DiscoveredPeer {
-            device_id: format!("OLD_{i}"),
-            endpoint_id: None,
-            addresses: vec!["10.0.0.1".parse().unwrap()],
-            port: 9000,
-        };
-        // All seen 10 minutes ago (well past 5-minute threshold)
-        discovered.insert(
-            format!("OLD_{i}"),
-            (peer, Instant::now() - Duration::from_secs(600)),
-        );
-    }
-
-    let stale_threshold = Instant::now() - Duration::from_secs(300);
-    discovered.retain(|_, (_, last_seen)| *last_seen > stale_threshold);
-
-    assert_eq!(discovered.len(), 0, "all stale peers must be evicted");
 }
 
 // ======================================================================
@@ -6169,9 +6126,8 @@ async fn dormant_daemon_unaffected_when_last_peer_removed() {
 //    too to catch integration drift).
 // 2. Full daemon startup — `start_with_lifecycle` completes and the
 //    daemon shuts down cleanly regardless of initial foreground state.
-//    We cannot wait 30 s for the resync tick in a unit test, but the
-//    gate is also exercised by the isolated lifecycle test and by
-//    dedicated unit tests in `crate::foreground` / `coordinator.rs`.
+//    The gate itself is driven tick by tick in `session_supervisor`'s own
+//    tests (`a_resync_tick_runs_its_round_only_in_the_foreground`).
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn start_with_lifecycle_accepts_backgrounded_initial_state() {

@@ -150,6 +150,8 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
     await box(page, 'Reading list').click()
   })
   await dismiss(page, layout)
+  // On a phone the selection's bar stands where the navigation is.
+  if (layout === 'phone') await page.getByRole('button', { name: 'Clear selection' }).click()
 
   const search = page.getByRole('combobox', { name: 'Search blocks' })
   await shot(

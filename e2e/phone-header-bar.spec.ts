@@ -7,7 +7,15 @@
 
 import { devices, type Locator } from '@playwright/test'
 
-import { expect, focusBlock, navigateToView, openPageMobile, test, waitForBoot } from './helpers'
+import {
+  activePopover,
+  expect,
+  focusBlock,
+  navigateToView,
+  openPageMobile,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 const TARGET = 44
@@ -75,7 +83,7 @@ for (const viewport of [
       expect((await hamburgerIcon.boundingBox())?.x).toBe(16)
       for (const mode of JOURNAL_MODES) {
         await header.getByRole('button', { name: /^Journal view mode/ }).click()
-        await page.getByRole('button', { name: mode, exact: true }).click()
+        await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
         await expect(
           header.getByRole('button', { name: `Journal view mode: ${mode}` }),
         ).toBeVisible()
@@ -107,18 +115,13 @@ for (const viewport of [
       await expect(header.getByRole('button', { name: 'Back', exact: true })).toBeHidden()
       await expect(header.getByRole('button', { name: 'Forward', exact: true })).toBeHidden()
 
-      // Outside the journal a phone leaves Today to the drawer's Journal entry.
+      // Today is the bottom bar's Journal, and the search its Search.
       for (const view of ['Pages', 'Settings', 'History'] as const) {
         await navigateToView(page, view)
         await expect(header.getByTestId('header-label')).toBeVisible()
         await expect(header.getByRole('button', { name: 'Go to today' })).toBeHidden()
-        await expect(header.getByTestId('search-sheet-trigger')).toBeVisible()
+        await expect(header.getByTestId('search-sheet-trigger')).toHaveCount(0)
       }
-
-      // The Search view is the search: no second way into it.
-      await navigateToView(page, 'Search')
-      await expect(header.getByTestId('header-label')).toBeVisible()
-      await expect(header.getByTestId('search-sheet-trigger')).toHaveCount(0)
     })
 
     test('the pinned formatting toolbar fits its controls', async ({ page }) => {

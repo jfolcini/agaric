@@ -86,6 +86,16 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Moyenne',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'À votre goût',
+  'settings.lookLabel': 'Habillage',
+  'settings.lookHelp':
+    'Couleurs, police et une image à côté de chaque jour du journal. Clair ou sombre suit le thème.',
+  'settings.lookPlainOnly':
+    'Les habillages sont désactivés tant que votre système demande plus de contraste ou ses propres couleurs.',
+  'settings.lookUnavailable': 'Les habillages fonctionnent avec Clair, Sombre et Système.',
+  'settings.lookPlain': 'Sobre',
+  'settings.lookPlainHelp': 'Encre sur papier',
+  'settings.lookSpore': 'Sporée',
+  'settings.lookSporeHelp': 'Crème, police de livre',
   'settings.accentLabel': 'Couleur d’accentuation',
   'settings.accentHelp':
     'Boutons, icônes, liens et lignes sélectionnées. Si votre système demande plus de contraste, les couleurs du thème sont utilisées.',
@@ -145,6 +155,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Me rappeler les tâches arrivées à échéance',
   'notifications.enableDescription':
     'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, à l’heure de rappel ci-dessous, tant qu’Agaric est ouvert ou réduit. Les rappels sont propres à chaque appareil.',
+  'notifications.enableDescriptionAndroid':
+    'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, vers l’heure de rappel ci-dessous, même quand Agaric est fermé. Android peut remettre un rappel jusqu’à une heure en retard, et plus tard encore en économie d’énergie. Les modifications faites sur un autre appareil comptent une fois Agaric ouvert ici. Les rappels sont propres à chaque appareil.',
   'notifications.stopOnClose': 'Les rappels s’arrêtent quand vous fermez Agaric.',
   'notifications.keepRunning': 'Continuer à fonctionner',
   'notifications.reminderTimeLabel': 'Heure du rappel',
@@ -390,6 +402,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendrier premier jour dimanche lundi',
   'settings.search.theme': 'sombre clair nuit mode couleurs',
   'settings.search.fontSize': 'police lettres caractères plus grand petit',
+  'settings.search.look': 'champignon crème papier image style apparence',
   'settings.search.accent': 'accent boutons liens',
   'settings.search.noteFont': 'caractères serif lettres typographie',
   'settings.search.zoom': 'échelle taille plus grand petit',
@@ -413,6 +426,8 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'miroir markdown fichiers',
   'settings.search.snapshot': 'sauvegarde copie backup restaurer',
   'settings.search.history': 'historique versions annuler',
+  'settings.search.reference':
+    'aide touches clavier markdown mise en forme guide manuel aide-mémoire',
   'settings.search.reportBug': 'retour problème erreur plantage',
   'settings.search.welcomeTour': 'aide introduction tutoriel visite',
   'settings.search.updates': 'version nouvelle',
