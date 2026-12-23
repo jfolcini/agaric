@@ -36,7 +36,7 @@ export interface MonthDayDetail {
 const MAX_TASKS = 2
 
 /** A name is heard to its end, so it has no more of a long line than a cell can show. */
-const MAX_LABEL_WORDS = 120
+const MAX_LABEL_CHARS = 120
 
 interface MonthlyDayCellProps {
   entry: DayEntry
@@ -140,7 +140,7 @@ function dayLabel(
   backlinkCount: number,
 ): string {
   const parts = [format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })]
-  if (words) parts.push(clampText(words, MAX_LABEL_WORDS))
+  if (words) parts.push(clampText(words, MAX_LABEL_CHARS))
   else if (entry.pageId) parts.push(t('journal.dayCellHasNotes'))
   if (agendaCount > 0) parts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
   if (backlinkCount > 0) parts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
