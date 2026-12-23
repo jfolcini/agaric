@@ -1,4 +1,4 @@
-# Session 5149 — One date editor for rows, blocks and properties
+# Session 5160 — One date editor for rows, blocks and properties
 
 #7603, PR 8, the date line. A task row, a block, a property and a query table's cell each had an editor of their own, and they read different words: the property's had no calendar, the block's no quick picks, and a custom date property in the block's drawer was a plain text box that took only `YYYY-MM-DD`.
 
