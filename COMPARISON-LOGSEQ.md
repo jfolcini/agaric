@@ -119,7 +119,7 @@ Logseq, read in November and December 2026:
 - Open Collective updates on sync access and the native mobile apps: <https://opencollective.com/logseq/updates>
 - The DB changelog on the forum: <https://discuss.logseq.com/t/logseq-db-changelog/30013>
 - The release notes of 2.0.3 and 2.0.4, for the import preview, graph-scoped REST API tokens and the Android APK: <https://github.com/logseq/logseq/releases/tag/2.0.3>, <https://github.com/logseq/logseq/releases/tag/2.0.4>
-- The source at tag 2.0.4, where those pages say nothing, and `docs/adr/0016-markdown-mirror.md` in it
+- The source at tag 2.0.4, where those pages say nothing, and its decision record on the mirror: <https://github.com/logseq/logseq/blob/2.0.4/docs/adr/0016-markdown-mirror.md>
 - The App Store and F-Droid listings
 
 Not confirmed from those sources, and so not claimed above: how the file version's search handles CJK text, and whether a Google Play listing exists (none was found).
