@@ -5,11 +5,13 @@ import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ToggleGroup, ToggleGroupCard, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Row } from '@/gallery/Row'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
 const CHECKS = [false, true, 'indeterminate'] as const
+
+const SAMPLE = <span className="block w-28 rounded-md border bg-background p-3">Aa</span>
 
 export function Choices(): ReactElement {
   return (
@@ -39,6 +41,19 @@ export function Choices(): ReactElement {
           <ToggleGroupItem value="disabled" disabled>
             Disabled
           </ToggleGroupItem>
+        </ToggleGroup>
+      </Row>
+      <Row label="toggle group, cards">
+        <ToggleGroup type="single" variant="cards" value="inter" aria-label="Typeface">
+          <ToggleGroupCard value="inter" label="Inter">
+            {SAMPLE}
+          </ToggleGroupCard>
+          <ToggleGroupCard value="hover" label="Hover" data-force="hover">
+            {SAMPLE}
+          </ToggleGroupCard>
+          <ToggleGroupCard value="focus" label="Focus" data-force="focus focus-visible">
+            {SAMPLE}
+          </ToggleGroupCard>
         </ToggleGroup>
       </Row>
       <Row label="tabs">
