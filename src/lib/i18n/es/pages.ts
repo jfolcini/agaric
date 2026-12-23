@@ -595,8 +595,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.removeFilter': 'Quitar el filtro {{label}}',
   'pageBrowser.filter.aboutFilter': 'Acerca del filtro {{label}}',
   'pageBrowser.filter.manyFiltersWarning': 'Muchos filtros pueden ralentizar la vista.',
-  'pageBrowser.filter.clearAll': 'Borrar todo',
-  'pageBrowser.filter.clearAllLabel': 'Borrar todos los filtros',
   'pageBrowser.filter.sharedGroup': 'Filtros',
   'pageBrowser.filter.pagesGroup': 'Páginas',
   'pageBrowser.filter.facetTag': 'Etiqueta',

@@ -1060,11 +1060,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.aboutFilter': 'About the {{label}} filter',
   'pageBrowser.filter.manyFiltersWarning': 'Many filters can slow the view.',
 
-  // Clear-all control on the chip row.
-  // Translators: Filter chip row: button that removes every filter (visible text and aria-label);
-  // then two section headings in the Add filter popover.
-  'pageBrowser.filter.clearAll': 'Clear all',
-  'pageBrowser.filter.clearAllLabel': 'Clear all filters',
+  // Translators: Two section headings in the Add filter popover.
   'pageBrowser.filter.sharedGroup': 'Filters',
   'pageBrowser.filter.pagesGroup': 'Pages',
 
