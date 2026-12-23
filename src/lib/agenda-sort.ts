@@ -188,13 +188,14 @@ export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
 export type SpecialLabel = 'Overdue' | 'Today' | 'Tomorrow' | 'No date'
 
 /**
- * Group blocks by effective date. Returns groups in date order.
+ * Group blocks by effective date. Returns groups in date order, each in the
+ * order `blocks` came in, as the other `groupBy*` functions do: that is the
+ * sort the user chose.
  * Special group keys (renderer maps to t('agenda.overdue') / t('agenda.today') /
  * t('agenda.tomorrow') / t('agenda.noDate')): `Overdue` (pinned first),
  * `Today`, `Tomorrow`, then date strings, then `No date` last.
  */
 export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
-  const sorted = sortAgendaBlocks(blocks)
   const now = new Date()
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const tomorrow = new Date(now)
@@ -216,7 +217,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
     map.set(key, existing)
   }
 
-  for (const block of sorted) {
+  for (const block of blocks) {
     const date = effectiveDate(block)
     if (date === null) {
       pushTo(specialGroups, 'No date', block)
@@ -305,8 +306,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
 /**
  * Group blocks by priority level. Returns groups in level order, with the
  * `No priority` key last (renderer translates via t('agenda.noPriority')),
- * which also holds a level from before the levels were fixed. Within each
- * group, blocks are sorted by date ASC then state.
+ * which also holds a level from before the levels were fixed.
  *
  * The level headers are ink, as priority is: a red P1 header read as
  * the Overdue one.
@@ -324,22 +324,11 @@ export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
     bucket.blocks.push(block)
   }
 
-  const sortWithin = (a: BlockRow, b: BlockRow): number => {
-    // date ASC (undated last)
-    const byDate = compareByDate(a, b)
-    if (byDate !== 0) return byDate
-    // state
-    return taskStateRank(a.todo_state) - taskStateRank(b.todo_state)
-  }
-
-  const groups = [...buckets, noPriority].filter((group) => group.blocks.length > 0)
-  for (const group of groups) group.blocks.sort(sortWithin)
-  return groups
+  return [...buckets, noPriority].filter((group) => group.blocks.length > 0)
 }
 
 /**
  * Group blocks by todo state. Returns groups in order: DOING, TODO, DONE, CANCELLED, No state.
- * Within each group, blocks are sorted by date ASC then priority.
  */
 export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
   const CLASS_MAP = {
@@ -360,17 +349,7 @@ export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
     bucket.blocks.push(block)
   }
 
-  const sortWithin = (a: BlockRow, b: BlockRow): number => {
-    // date ASC (undated last)
-    const byDate = compareByDate(a, b)
-    if (byDate !== 0) return byDate
-    // priority
-    return priorityRank(a.priority) - priorityRank(b.priority)
-  }
-
-  const groups = [...buckets, noState].filter((group) => group.blocks.length > 0)
-  for (const group of groups) group.blocks.sort(sortWithin)
-  return groups
+  return [...buckets, noState].filter((group) => group.blocks.length > 0)
 }
 
 /**
@@ -421,8 +400,6 @@ export function sortByState(blocks: BlockRow[]): BlockRow[] {
  * Group blocks by page_id. Returns groups in alphabetical order by stored page title,
  * each labelled as `displayPageTitle` shows the title,
  * with the `No page` key at the end (renderer translates via t('agenda.noPage')).
- * Within each group, blocks are sorted by state (DOING > TODO > DONE > CANCELLED > null),
- * then priority, then date.
  */
 export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>): AgendaGroup[] {
   const buckets = new Map<string, BlockRow[]>()
@@ -432,19 +409,6 @@ export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>)
     const existing = buckets.get(key) ?? []
     existing.push(block)
     buckets.set(key, existing)
-  }
-
-  const sortWithin = (a: BlockRow, b: BlockRow): number => {
-    // state
-    const stateA = taskStateRank(a.todo_state)
-    const stateB = taskStateRank(b.todo_state)
-    if (stateA !== stateB) return stateA - stateB
-    // priority
-    const prioA = priorityRank(a.priority)
-    const prioB = priorityRank(b.priority)
-    if (prioA !== prioB) return prioA - prioB
-    // date (undated last)
-    return compareByDate(a, b)
   }
 
   // Separate no-page bucket
@@ -463,7 +427,7 @@ export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>)
   for (const entry of entries) {
     result.push({
       label: displayPageTitle(entry.title),
-      blocks: [...entry.blocks].toSorted(sortWithin),
+      blocks: entry.blocks,
     })
   }
 
@@ -473,7 +437,7 @@ export function groupByPage(blocks: BlockRow[], pageTitles: Map<string, string>)
   if (noPageBlocks) {
     result.push({
       label: 'No page',
-      blocks: [...noPageBlocks].toSorted(sortWithin),
+      blocks: noPageBlocks,
       className: 'text-muted-foreground',
     })
   }

@@ -17,6 +17,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
+import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
 import { AgendaView } from '@/components/journal/AgendaView'
 import { DailyView } from '@/components/journal/DailyView'
 import { DayHeader } from '@/components/journal/DayPageEditor'
@@ -255,14 +256,16 @@ export function JournalPage({
           <LoadingSkeleton count={3} height="h-10" loading data-testid="loading-skeleton" />
         )}
         {!dailyLoading && dailyEntry != null && (
-          <DailyView
-            entry={dailyEntry}
-            tasksBeside={tasksBeside}
-            onNavigateToPage={onNavigateToPage}
-            onAddBlock={handleAddBlock}
-            onPageDeleted={forgetDeletedPage}
-            templatePreview={template.dailyPreview}
-          />
+          <TasksBesideContext.Provider value={tasksBeside}>
+            <DailyView
+              entry={dailyEntry}
+              tasksBeside={tasksBeside}
+              onNavigateToPage={onNavigateToPage}
+              onAddBlock={handleAddBlock}
+              onPageDeleted={forgetDeletedPage}
+              templatePreview={template.dailyPreview}
+            />
+          </TasksBesideContext.Provider>
         )}
         {!loading && mode === 'weekly' && (
           <WeeklyView

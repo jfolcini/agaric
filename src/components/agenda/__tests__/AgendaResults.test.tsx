@@ -724,7 +724,7 @@ describe('AgendaResults', () => {
     expect(screen.getByText('1')).toHaveAttribute('data-variant', 'metadata')
   })
 
-  it('a journal page reads as the journal header does, in its group header and source link (#6544)', async () => {
+  it('a journal page reads as the journal header does, in its group header and its rows’ link (#6544)', async () => {
     localStorage.clear()
     const user = userEvent.setup()
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -733,9 +733,14 @@ describe('AgendaResults', () => {
     const blocks = [makeBlock({ id: 'B1', page_id: 'DAY', content: 'Task today' })]
     const pageTitles = new Map([['DAY', today]])
 
-    render(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />)
+    const { rerender } = render(
+      <AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />,
+    )
 
     expect(screen.getByTestId('agenda-group-header')).toHaveTextContent(`${journalHeader} 1`)
+    // The heading names the page, so its rows do not.
+    expect(screen.queryByRole('link', { name: journalHeader })).toBeNull()
+    rerender(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="date" />)
     useNavigationStore.setState({ currentView: 'pages' })
     await user.click(screen.getByRole('link', { name: journalHeader }))
     // Only the display changes: the stored ISO title still routes to that journal day.
@@ -748,9 +753,12 @@ describe('AgendaResults', () => {
     const blocks = [makeBlock({ id: 'B1', page_id: 'DAY', content: 'Task' })]
     const pageTitles = new Map([['DAY', '2026-11-11']])
 
-    render(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />)
-
+    const { rerender } = render(
+      <AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />,
+    )
     expect(screen.getByTestId('agenda-group-header')).toHaveTextContent('11/11/2026 1')
+
+    rerender(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="date" />)
     expect(screen.getByRole('link', { name: '11/11/2026' })).toBeInTheDocument()
   })
 
@@ -828,6 +836,36 @@ describe('AgendaResults', () => {
     expect(items[0]).toHaveTextContent('High prio')
     expect(items[1]).toHaveTextContent('Low prio')
   })
+
+  it.each(['date', 'priority', 'state', 'page'] as const)(
+    'sorts within a group by what is chosen (group by %s)',
+    (groupBy) => {
+      const task = { due_date: '2099-01-05', todo_state: 'TODO', priority: '2' }
+      // In one group each time, and led by another task in every other sort.
+      const own = {
+        date: { due_date: '2099-01-05', todo_state: 'DONE' },
+        priority: { due_date: '2099-01-04' },
+        state: { due_date: '2099-01-09' },
+        page: { due_date: '2099-01-09', todo_state: 'DONE' },
+      }[groupBy]
+      const sortBy = groupBy === 'priority' ? 'date' : 'priority'
+      const blocks = [
+        makeBlock({ id: 'A', content: 'second', ...task }),
+        makeBlock({
+          id: 'B',
+          content: 'first',
+          ...task,
+          ...own,
+          ...(sortBy === 'priority' && { priority: '1' }),
+        }),
+      ]
+      render(<AgendaResults {...defaultProps({ blocks })} groupBy={groupBy} sortBy={sortBy} />)
+      expect(screen.getAllByTestId('agenda-results-item').map((r) => r.textContent)).toEqual([
+        expect.stringContaining('first'),
+        expect.stringContaining('second'),
+      ])
+    },
+  )
 
   // 13. sortBy="state" sorts blocks by state first
   it('sortBy="state" sorts blocks by state first', () => {

@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
+import { expect, navigateToView, scrollerOf, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 const tasks = (page: Page) => page.getByTestId('due-panel')
 const notes = (page: Page) => page.getByTestId('block-tree').first()
@@ -173,6 +173,32 @@ test('a long task list scrolls under its tabs, with Completed still in the windo
     await expect(row(page, 'Design new dashboard')).toBeInViewport({ timeout: 500 })
   }).toPass()
   await expect(tasks(page).getByRole('tab').first()).toBeInViewport()
+})
+
+test('under the notes the page scrolls both lists, and moves only when it is scrolled @journal', async ({
+  page,
+}) => {
+  const top = () => page.locator('#main-content').evaluate((el) => el.scrollTop)
+  await openDay(page, { width: 1000, noteCount: 40, dueCount: 40 })
+  await expect(page.locator('.done-panel')).toBeAttached()
+  expect(await scrollerOf(page.locator('.due-panel-blocks'))).toBe('main-content')
+  expect(await scrollerOf(page.locator('.done-panel-blocks'))).toBe('main-content')
+  // The lists' cursors stand on their first rows, far below the notes.
+  expect(await top()).toBe(0)
+
+  const last = row(page, 'Design new dashboard')
+  await expect(async () => {
+    // Rows are measured as they mount, so the end moves on the first scroll to it.
+    await page.locator('.due-panel-blocks').evaluate((el) => el.scrollIntoView({ block: 'end' }))
+    await expect(last).toBeInViewport({ timeout: 500 })
+  }).toPass()
+  const before = (await box(last)).y
+  const third = row(page, 'Errand 37')
+  await third.getByTestId('task-marker').click()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Errand 37' })).toBeVisible()
+  await expect(third).toHaveCount(0)
+  // One row left above it, or none if it is the list's end that moved.
+  expect(Math.abs((await box(last)).y - before)).toBeLessThanOrEqual(100)
 })
 
 test('a day with no tasks keeps the column, so its notes do not move @journal', async ({

@@ -67,7 +67,7 @@ test("Agenda's card ends where the View button does, its scrollbar past it @jour
   expect(await card.evaluate(right)).toBe(await view.evaluate(right))
 
   // The scroller ends with the card, so a focused row draws its ring inside itself.
-  await view.focus()
+  await card.getByRole('button', { name: 'Move to today' }).focus()
   await page.keyboard.press('Tab')
   const row = card.getByTestId('agenda-results-item').first()
   await expect(row).toBeFocused()

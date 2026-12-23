@@ -77,8 +77,10 @@ interface HookProps {
   focusedIndex: number
 }
 
-function renderGroupedRows(initial: HookProps) {
+/** `list` is what the cursor walks; the keyboard is in none by default. */
+function renderGroupedRows(initial: HookProps, list: HTMLElement | null = null) {
   const scrollParentRef = { current: null }
+  const listRef = { current: list }
   return renderHook(
     (props: HookProps) =>
       useVirtualizedGroupedRows({
@@ -89,6 +91,7 @@ function renderGroupedRows(initial: HookProps) {
         headerHeight: 32,
         itemHeight: 44,
         focusedIndex: props.focusedIndex,
+        listRef,
         scrollParentRef,
       }),
     { initialProps: initial },
@@ -202,9 +205,22 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
     expect(scrollToIndex).not.toHaveBeenCalled()
   })
 
+  /** A list with one row, which holds the focus. */
+  function listWithFocusedRow(): HTMLElement {
+    const list = document.createElement('ul')
+    const row = document.createElement('li')
+    row.tabIndex = -1
+    row.dataset['blockListItem'] = ''
+    row.append(document.createElement('button'))
+    list.append(row)
+    document.body.append(list)
+    row.focus()
+    return list
+  }
+
   it('scrolls to the header-adjusted virtual index when focusedIndex changes', () => {
     const groups = makeGroups(['A', 2], ['B', 1])
-    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 })
+    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 }, listWithFocusedRow())
     expect(scrollToIndex).not.toHaveBeenCalled()
 
     // Flat item 2 (B-0) sits at virtual row 4 (two headers precede it).
@@ -213,9 +229,25 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
     expect(scrollToIndex).toHaveBeenCalledWith(4, { align: 'auto' })
   })
 
+  it('leaves the page where it is while the keyboard is in another list', () => {
+    listWithFocusedRow()
+    const other = document.createElement('ul')
+    const { rerender } = renderGroupedRows({ groups: makeGroups(['A', 2]), focusedIndex: 0 }, other)
+    rerender({ groups: makeGroups(['A', 3]), focusedIndex: 0 })
+    expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+
+  it('leaves the page where it is after a click on a button in a row the cursor is not on', () => {
+    const list = listWithFocusedRow()
+    list.querySelector('button')?.focus()
+    const { rerender } = renderGroupedRows({ groups: makeGroups(['A', 2]), focusedIndex: 0 }, list)
+    rerender({ groups: makeGroups(['A', 3]), focusedIndex: 0 })
+    expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+
   it('ignores a focusedIndex past the grouped portion (DuePanel projected tail)', () => {
     const groups = makeGroups(['A', 2])
-    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 })
+    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 }, listWithFocusedRow())
 
     rerender({ groups, focusedIndex: 99 })
     expect(scrollToIndex).not.toHaveBeenCalled()
@@ -237,6 +269,7 @@ describe('useVirtualizedGroupedRows — memo stability', () => {
           headerHeight: 32,
           itemHeight: 44,
           focusedIndex,
+          listRef: scrollParentRef,
           scrollParentRef,
         }),
       { initialProps: { focusedIndex: -1 } },
@@ -260,9 +293,9 @@ describe('useVirtualizedGroupedRows — focused row stays mounted (#5302)', () =
   }
 
   function renderListWith(...rows: HTMLLIElement[]) {
-    const scrollParent = document.createElement('div')
-    scrollParent.append(...rows)
-    document.body.append(scrollParent)
+    const list = document.createElement('div')
+    list.append(...rows)
+    document.body.append(list)
     renderHook(() =>
       useVirtualizedGroupedRows({
         groups: makeGroups(['A', 49]),
@@ -271,7 +304,9 @@ describe('useVirtualizedGroupedRows — focused row stays mounted (#5302)', () =
         headerHeight: 32,
         itemHeight: 44,
         focusedIndex: -1,
-        scrollParentRef: { current: scrollParent },
+        listRef: { current: list },
+        // The page, which holds every list.
+        scrollParentRef: { current: document.body as HTMLDivElement },
       }),
     )
     const rangeExtractor = rangeExtractors.at(-1)

@@ -73,6 +73,16 @@ const BY_DATE = [
   /Design new dashboard/,
 ]
 
+/** What the Agenda opens on: by date, and within a day the P1 before the P2. */
+const BY_DATE_THEN_PRIORITY = [
+  /Submit report/,
+  /Fix login bug/,
+  /Buy groceries/,
+  /Review pull requests/,
+  /Ship v2\.0 release/,
+  /Design new dashboard/,
+]
+
 test('Group by Date and None, Sort by Date and State order the rows, and the choice is kept @journal', async ({
   page,
 }) => {
@@ -92,19 +102,19 @@ test('Group by Date and None, Sort by Date and State order the rows, and the cho
   const headers = page.getByTestId('agenda-group-header')
   const rows = page.getByTestId('agenda-results-item')
 
-  await view.click()
-  await groupBy.getByText('Date', { exact: true }).click()
   await expect(headers).toHaveText([
     /^Overdue/,
     /^Today/,
     /^Tomorrow/,
     new RegExp(`^${nextWeekLabel}`),
   ])
+  await expect(rows).toHaveText(BY_DATE_THEN_PRIORITY)
+  await view.click()
+  await sortBy.getByText('Date', { exact: true }).click()
   await expect(rows).toHaveText(BY_DATE)
 
   await groupBy.getByText('None', { exact: true }).click()
   await expect(headers).toHaveCount(0)
-  await sortBy.getByText('Date', { exact: true }).click()
   await expect(rows).toHaveText(BY_DATE)
   await sortBy.getByText('State', { exact: true }).click()
   await expect(rows).toHaveText(BY_STATE)
