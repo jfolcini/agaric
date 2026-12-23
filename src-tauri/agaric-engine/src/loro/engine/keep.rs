@@ -124,14 +124,10 @@ impl LoroEngine {
                 .get(FIELD_CONTENT)
                 .and_then(|voc| voc.into_container().ok())
                 .filter(|content| {
-                    written > seen
-                        && self
-                            .doc
-                            .get_changed_containers_in(
-                                ID::new(own, seen),
-                                usize::try_from(written - seen).unwrap_or(usize::MAX),
-                            )
-                            .contains(&content.id())
+                    let unseen = usize::try_from(written.saturating_sub(seen));
+                    self.doc
+                        .get_changed_containers_in(ID::new(own, seen), unseen.unwrap_or(usize::MAX))
+                        .contains(&content.id())
                 })
                 .and_then(|_| read_text(&meta, FIELD_CONTENT).ok());
             last.insert(block_id, (delete_op, text));
