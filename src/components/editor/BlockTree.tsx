@@ -815,82 +815,79 @@ export function BlockTree({
   // "Turn into" from the block context menu: converts the right-clicked block
   // (which may differ from the focused block) by rewriting its markdown through
   // the shared `convertBlockContent`, as the `/turn` slash command does.
-  const turnInto = useCallback(
-    async (blockId: string, blockType: BlockTypeToken, calloutType?: string) => {
-      const editorHere = () => {
-        const editor = rovingEditorRef.current
-        return editor?.activeBlockId === blockId ? editor : null
-      }
-      // The context menu opens without flushing (its data-editor-portal
-      // suppresses the blur persist), so the store content of a focused block can
-      // lag live typing. Flush the mounted editor first so the conversion reads
-      // the live text.
-      const editor = editorHere()
-      // In this order: `unmount()` clears the other two.
-      const left = editor && {
-        loaded: editor.originalMarkdown,
-        stored: editor.storedMarkdown,
-        typed: editor.unmount(),
-      }
-      const flushed =
-        left && left.typed !== null
-          ? runUnmountFlush({
-              blockId,
-              loaded: left.loaded,
-              changed: left.typed,
-              base: left.stored,
-              edit,
-              splitBlock,
-              rootParentId,
-              pageStore,
-            }).outcome
-          : undefined
-      const current = pageStore.getState().blocksById.get(blockId)
-      if (!current) return
-      const text = current.content ?? ''
-      const newContent = convertBlockContent(text, blockType, calloutType)
-      // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
-      // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
-      // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
-      // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const written = edit(blockId, newContent, { baseText: text, revertOnFailure: true })
-      // Not once the write answers: what is typed meanwhile would be lost, and
-      // the editor may be on another block by then.
-      editor?.mount(blockId, newContent)
-      if (!(await written)) {
-        const unsaved = (await flushed) === false ? left : null
-        const live = editorHere()
-        if (!live) return
-        // What was typed on top of the converted text stays, the conversion with it.
-        const untouched = live.getMarkdown() === serialize(parse(newContent))
-        if (untouched) live.mount(blockId, unsaved?.typed ?? text)
-        // Against the text the backend holds, so the next leave writes the rest.
-        live.markCommitted(unsaved?.stored ?? text)
-        return
-      }
-      // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
-      // for the two list targets, cleared for every other target, so converting
-      // a styled block away from a list does not leave it flagged as one. See
-      // `useSlashCommandStructural.handleTurnInto`. A block turned into a list
-      // loses its task state once the style is written. Both join the edit's
-      // undo entry.
-      const style = listStyleForBlockType(blockType)
-      try {
-        notifyUndo(pageStore.getState().rootParentId, await setListStyle(blockId, style))
-      } catch (err) {
-        logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
-        notify.error(t('slash.turnIntoFailed'))
-        await load()
-        return
-      }
-      if (style !== 'none') await clearTaskStates(pageStore, [blockId])
-      await load()
-    },
-    [pageStore, load, edit, splitBlock, rootParentId, t],
-  )
   const handleTurnInto = useCallback(
-    (...args: Parameters<typeof turnInto>) => holdUndoWhile(rootParentId, () => turnInto(...args)),
-    [rootParentId, turnInto],
+    (blockId: string, blockType: BlockTypeToken, calloutType?: string) =>
+      holdUndoWhile(rootParentId, async () => {
+        const editorHere = () => {
+          const editor = rovingEditorRef.current
+          return editor?.activeBlockId === blockId ? editor : null
+        }
+        // The context menu opens without flushing (its data-editor-portal
+        // suppresses the blur persist), so the store content of a focused block can
+        // lag live typing. Flush the mounted editor first so the conversion reads
+        // the live text.
+        const editor = editorHere()
+        // In this order: `unmount()` clears the other two.
+        const left = editor && {
+          loaded: editor.originalMarkdown,
+          stored: editor.storedMarkdown,
+          typed: editor.unmount(),
+        }
+        const flushed =
+          left && left.typed !== null
+            ? runUnmountFlush({
+                blockId,
+                loaded: left.loaded,
+                changed: left.typed,
+                base: left.stored,
+                edit,
+                splitBlock,
+                rootParentId,
+                pageStore,
+              }).outcome
+            : undefined
+        const current = pageStore.getState().blocksById.get(blockId)
+        if (!current) return
+        const text = current.content ?? ''
+        const newContent = convertBlockContent(text, blockType, calloutType)
+        // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
+        // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
+        // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
+        // save-failed toast and rolls back on failure, so no try/catch is needed.
+        const written = edit(blockId, newContent, { baseText: text, revertOnFailure: true })
+        // Not once the write answers: what is typed meanwhile would be lost, and
+        // the editor may be on another block by then.
+        editor?.mount(blockId, newContent)
+        if (!(await written)) {
+          const unsaved = (await flushed) === false ? left : null
+          const live = editorHere()
+          if (!live) return
+          // What was typed on top of the converted text stays, the conversion with it.
+          const untouched = live.getMarkdown() === serialize(parse(newContent))
+          if (untouched) live.mount(blockId, unsaved?.typed ?? text)
+          // Against the text the backend holds, so the next leave writes the rest.
+          live.markCommitted(unsaved?.stored ?? text)
+          return
+        }
+        // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
+        // for the two list targets, cleared for every other target, so converting
+        // a styled block away from a list does not leave it flagged as one. See
+        // `useSlashCommandStructural.handleTurnInto`. A block turned into a list
+        // loses its task state once the style is written. Both join the edit's
+        // undo entry.
+        const style = listStyleForBlockType(blockType)
+        try {
+          notifyUndo(pageStore.getState().rootParentId, await setListStyle(blockId, style))
+        } catch (err) {
+          logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
+          notify.error(t('slash.turnIntoFailed'))
+          await load()
+          return
+        }
+        if (style !== 'none') await clearTaskStates(pageStore, [blockId])
+        await load()
+      }),
+    [pageStore, load, edit, splitBlock, rootParentId, t],
   )
 
   // Duplicate a block and its subtree, inserting the copy right after the
