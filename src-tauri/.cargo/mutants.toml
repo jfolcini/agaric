@@ -45,15 +45,12 @@
 # `scheduled-deep-checks.yml` mutants lane (never per-PR, never gating —
 # surviving mutants are triage signal for new tests).
 
-# Only mutate the invariant core (#649: op, op_log, reverse, loro/engine).
+# Only mutate the invariant core (#649).
 #
-# #3386: all four globs live in `agaric-store` / `agaric-engine`, where the
-# #2621 arch waves (S2, S3b-ii, E1) and #4499 phase 1 (`reverse/`) moved them
-# out of the `agaric` package. cargo-mutants only generates mutants in the
-# packages it is told to examine, and this workspace's root manifest is itself
-# a package with no `default-members`, so a bare `cargo mutants` examines ONLY
-# `agaric` — every glob then matches nothing and the surface silently
-# collapses to zero. The lane therefore names its packages
+# #3386: cargo-mutants only generates mutants in the packages it is told to
+# examine, and this workspace's root manifest is itself a package with no
+# `default-members`, so a bare `cargo mutants` examines ONLY `agaric` and
+# silently skips every glob in the other crates. The lane therefore names its packages
 # explicitly — since #3393 one shard-matrix job per `(package, shard)`, passing
 # `-p` — and `scripts/check-mutants-scope.mjs` fails if any glob here resolves
 # outside the union of that matrix's `package` column.
@@ -73,18 +70,30 @@
 #     decoder returns `Vec`, not `Result`, so the type does not answer "what
 #     does it do with garbage" and only a property can.
 #
-# NOT `sync_protocol/loro_sync.rs`, which holds the other version-vector
-# comparison (`classify_from_vv_reachability`). It is 2802 LOC of session
-# orchestration around that one proptested function, so mutating the file
-# would bury the constrained surface under mutants nothing is meant to kill —
-# the same "bury the high-value survivors" failure this scope exists to avoid.
+# #7587 adds the seam: the code that keeps the SQL tables and the Loro documents
+# equal, on every write, on sync and in recovery. A mistake there loses notes
+# without an error. It is the first surface in the `agaric` package.
 examine_globs = [
     "agaric-store/src/op.rs",
     "agaric-store/src/op_log/**",
     "agaric-engine/src/reverse/**",
     "agaric-engine/src/loro/engine/**",
+    "agaric-engine/src/loro/coerce.rs",
+    "agaric-engine/src/loro/delta.rs",
+    "agaric-engine/src/loro/projection.rs",
+    "agaric-engine/src/loro/revert.rs",
+    "agaric-engine/src/loro/snapshot.rs",
+    "agaric-engine/src/apply/kernel.rs",
+    "agaric-engine/src/apply/sql_only.rs",
+    "agaric-engine/src/materializer/handlers/apply.rs",
+    "agaric-engine/src/repair/**",
     "agaric-sync/src/sync_protocol/operations.rs",
     "agaric-sync/src/sync_protocol/types.rs",
+    "agaric-sync/src/recovery/sync_inbox.rs",
+    "src/db/recovery/engine.rs",
+    "src/reconciliation_oracle.rs",
+    "src/repair.rs",
+    "src/repair/**",
 ]
 
 # Never mutate test code or proptest harnesses — they are the oracle, not

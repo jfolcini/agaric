@@ -35,7 +35,7 @@ import { axe } from 'vitest-axe'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { CommandPalette } from '@/components/common/CommandPalette'
+import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { setActiveEditor } from '@/editor/active-editor'
@@ -121,6 +121,11 @@ vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 import { _resetHardwareKeyboardLatchForTests } from '@/hooks/useHasHardwareKeyboard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { searchBlocks, searchBlocksPartitioned } from '@/lib/ipc-helpers'
+
+/** The palette as App shows it: open while the store says so. */
+function CommandPalette() {
+  return <Palette open={useCommandPaletteStore((state) => state.open)} />
+}
 
 const mockedSearchBlocksPartitioned = vi.mocked(searchBlocksPartitioned)
 const mockedSearchBlocks = vi.mocked(searchBlocks)
@@ -1044,7 +1049,7 @@ describe('CommandPalette — click semantics', () => {
 
       expect(openTabs()).toEqual(['CUR', 'PAGE_A'])
       expect(useTabsStore.getState().activeTabIndex).toBe(1)
-      expect(useCommandPaletteStore.getState()).toMatchObject({ open: false, newTab: false })
+      expect(useCommandPaletteStore.getState().open).toBe(false)
     })
 
     it('opens a block result in front, on the block', async () => {

@@ -52,7 +52,7 @@ Reference sites: `useGraphSimulation.test.ts` (act, worker), `SearchPanel.test.t
 
 ## Accessibility — every file gets an axe audit
 
-One audit per distinct visual state (focused / unfocused, open / closed). axe cannot see focus loss: every dialog, menu, or popover test that closes it (confirm, cancel, Escape) asserts `document.activeElement` is back on the trigger. A dialog opened from a store or a shortcut has no `Dialog.Trigger`, so Radix returns focus to `<body>`: handle `onCloseAutoFocus` and focus the captured opener while focus is still on `<body>`, so a close that navigated keeps its focus (`CommandPalette.tsx`). The vitest DOM does not reproduce Radix's close-time focus, so pin it with `toBeFocused()` in Playwright.
+One audit per distinct visual state (focused / unfocused, open / closed). axe cannot see focus loss: every dialog, menu, or popover test that closes it (confirm, cancel, Escape) asserts `document.activeElement` is back on the trigger. A dialog opened from a store or a shortcut has no `Dialog.Trigger`, so Radix returns focus to `<body>`, and only once the exit has ended: give it back to the captured opener with `useFocusOnClose`, which leaves the focus of a close that navigated alone (`CommandPalette.tsx`). The vitest DOM does not reproduce Radix's close-time focus, so pin it with `toBeFocused()` in Playwright.
 
 Informative text never fades through `opacity-*` or a `/NN` alpha on its colour token: `text-muted-foreground` already sits near 4.5:1. The vitest DOM computes no colour, so only an axe run in Playwright measures it (`e2e/closed-task-contrast.spec.ts`).
 

@@ -9,7 +9,7 @@
  *  - a11y compliance
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -69,6 +69,24 @@ describe('KeyboardShortcuts', () => {
     render(<KeyboardShortcuts open={false} onOpenChange={vi.fn()} />)
 
     expect(screen.queryByText(t('shortcuts.title'))).not.toBeInTheDocument()
+  })
+
+  it('gives the focus back to what had it when it closes', async () => {
+    const view = (open: boolean) => (
+      <>
+        <button type="button">Opener</button>
+        <KeyboardShortcuts open={open} onOpenChange={vi.fn()} />
+      </>
+    )
+    const { rerender } = render(view(false))
+    const opener = screen.getByRole('button', { name: 'Opener' })
+    opener.focus()
+    rerender(view(true))
+    await waitFor(() => expect(opener).not.toHaveFocus())
+
+    rerender(view(false))
+
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   it('shows all shortcut entries', () => {
@@ -172,8 +190,8 @@ describe('KeyboardShortcuts', () => {
   })
 
   // The global `showShortcuts` keydown listener (default `?`) moved
-  // to `useAppDialogs`: App.tsx gate-mounts this lazy sheet on
-  // `shortcutsOpen`, so an unmounted sheet could never open itself. The
+  // to `useAppDialogs`: App.tsx mounts this lazy sheet on its first opening,
+  // so an unmounted sheet could never open itself. The
   // open-via-`?` coverage (input/textarea/contenteditable guards, stray
   // modifiers, Settings rebind) lives in `useAppDialogs.test.ts`.
   it('does not install its own `?` listener (#754 — useAppDialogs owns it)', () => {

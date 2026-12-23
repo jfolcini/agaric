@@ -3412,6 +3412,24 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── A task ticked by hand ─────────────────────────────────────
+ * The box fills while its check is drawn. The check's path runs right to left,
+ * so its dash comes in from past its end, as `icon-draw`'s others do. */
+.task-ticked .task-checkbox-done {
+  animation: task-fill var(--duration-fast) var(--ease-out);
+  path {
+    stroke-dasharray: 23 25;
+    stroke-dashoffset: -24;
+    animation: icon-draw var(--duration-normal) var(--ease-out) forwards;
+  }
+}
+
+@keyframes task-fill {
+  from {
+    background-color: transparent;
+  }
+}
+
 /* ── Block expand animation ────────────────────────────────── */
 .block-children-enter {
   animation: block-children-appear var(--duration-normal) var(--ease-out);
@@ -3692,7 +3710,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 @media (forced-colors: active) {
   :is(
     [role='radio'][aria-checked='true'],
-    [aria-selected='true']:not(.list-cursor),
+    [aria-selected='true']:not(.list-cursor, [data-elsewhere]),
     [aria-pressed='true']:not(.priority-badge),
     button[aria-current='true'],
     [data-slot='sidebar-menu-button'][data-active='true']
@@ -3708,7 +3726,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
   /* A transparent border is forced to the text colour like any other, which
      would underline every tab but the chosen one. */
-  [role='tab'][aria-selected='false'] {
+  [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
     border-color: Canvas;
   }
   [data-slot='switch-thumb'] {

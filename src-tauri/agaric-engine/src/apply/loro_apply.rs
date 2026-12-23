@@ -1857,12 +1857,12 @@ pub async fn apply_move_block_via_loro(
 ///
 /// Engine apply for the SEED only + SQL projection that walks the
 /// cohort via the descendants CTE. The per-descendant engine fan-out
-/// lives in the helper `dispatch_restore_descendants`, which the kernel
+/// lives in the helper `dispatch_restored`, which the kernel
 /// runs next (the engine apply is idempotent, so re-running it is safe).
 ///
 /// **Why the engine sees only the seed.** The engine's
 /// `apply_restore_block` is per-block-id; walking descendants would
-/// duplicate work that `dispatch_restore_descendants` already does
+/// duplicate work that `dispatch_restored` already does
 /// post-commit. The split keeps the engine API simple (1 block in, 1
 /// mutation out) and keeps cohort semantics on the SQL side. If a
 /// crash drops the fanout before a snapshot pass persists it, boot replay
@@ -1882,7 +1882,7 @@ pub async fn apply_move_block_via_loro(
 /// Returns the restored ANCESTOR chain (the contiguous soft-deleted
 /// ancestors above the block that the projection un-deleted in SQL). The caller
 /// (`apply_op_tx`) surfaces it in `ApplyEffects::restored_ancestors` and fans it
-/// out to the engine (`dispatch_restore_ancestors`), mirroring the
+/// out to the engine (`dispatch_restored`), mirroring the
 /// descendant cohort fan-out. Without this the SQL un-deletes the ancestors but
 /// the engine never hears, so the next reproject re-deletes them in SQL.
 pub async fn apply_restore_block_via_loro(

@@ -9,9 +9,10 @@
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ColumnScrollArea } from '@/components/agenda/ColumnScrollArea'
 import { collectUniqueParentIds, groupBlocksByPage } from '@/components/agenda/DonePanel.helpers'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
 import { PanelUnread } from '@/components/agenda/PanelUnread'
@@ -20,12 +21,12 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { PageLink } from '@/components/pages/PageLink'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { useListScroller } from '@/hooks/useListScroller'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
@@ -218,7 +219,7 @@ export function DonePanel({
   // offscreen groups in their entirety instead of mounting every
   // sub-list, threads `flatItemIndex` back to the keyboard-nav
   // `flatItems` array, and owns the focused-row scroll-into-view effect.
-  const scrollParentRef = useRef<HTMLDivElement>(null)
+  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
 
   const { virtualRows, virtualizer } = useVirtualizedGroupedRows({
     groups: grouped,
@@ -229,7 +230,9 @@ export function DonePanel({
     headerHeight: 32,
     itemHeight: 44,
     focusedIndex,
+    listRef,
     scrollParentRef,
+    scrollMargin,
   })
 
   // A *failed* load gets an explicit error + retry affordance, distinct from
@@ -305,16 +308,13 @@ export function DonePanel({
                       rule across both kinds; flat-list virtualization
                       lets the windowing logic skip entire offscreen
                       groups instead of mounting every sub-list. */}
-          <ScrollArea
-            className="-mx-3 tasks-beside:min-h-0"
-            viewportRef={scrollParentRef}
-            viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)] tasks-beside:max-h-none"
-          >
+          <ColumnScrollArea viewportClassName="done-panel-scroll">
             {/* No aria-label here: the enclosing `<section>` is
                         already labelled `donePanel.completedItems`,
                         and the rows below carry their own semantics
                         (BlockListItem listitem + group-header `<li>`). */}
             <ul
+              ref={setListEl}
               className="done-panel-blocks relative m-0 p-0 list-none"
               style={{ height: `${totalSize}px` }}
             >
@@ -326,7 +326,7 @@ export function DonePanel({
                   top: 0,
                   left: 0,
                   width: '100%',
-                  transform: `translateY(${virtualRow.start}px)`,
+                  transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                 }
                 if (row.kind === 'group-header') {
                   return (
@@ -376,14 +376,13 @@ export function DonePanel({
                         ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
                         : ''
                     }
-                    breadcrumbAsLink={false}
                     className={cn(
                       'done-panel-item hover:bg-muted/50 active:bg-muted/70',
                       OUTLINE_ROW_CLASS,
                     )}
                     contentClassName="done-panel-item-text"
-                    // The group's heading names the page; in the column that would cost a line.
-                    breadcrumbClassName="done-panel-breadcrumb coarse:text-sm tasks-beside:hidden"
+                    // The group's heading names the page.
+                    hideBreadcrumb
                     onClick={rowHandlers.onClick}
                     onKeyDown={rowHandlers.onKeyDown}
                     isFocused={focusedIndex === row.flatItemIndex}
@@ -391,7 +390,7 @@ export function DonePanel({
                 )
               })}
             </ul>
-          </ScrollArea>
+          </ColumnScrollArea>
 
           {/* Load more */}
           <LoadMoreButton
