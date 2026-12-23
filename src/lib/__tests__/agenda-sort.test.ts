@@ -160,8 +160,8 @@ describe('groupByDate', () => {
     expect(groups[0]?.blocks.length).toBe(1)
   })
 
-  it('does not put DONE tasks in Overdue', () => {
-    const blocks = [makeBlock({ id: 'B1', due_date: '2020-01-01', todo_state: 'DONE' })]
+  it.each(['DONE', 'CANCELLED'])('does not put %s tasks in Overdue', (todo_state) => {
+    const blocks = [makeBlock({ id: 'B1', due_date: '2020-01-01', todo_state })]
     const groups = groupByDate(blocks)
     // Should not be in "Overdue" group
     const overdueGroup = groups.find((g) => g.label === 'Overdue')

@@ -286,7 +286,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A lone on/off choice is a `Switch`.
 - **SectionHeading** (`src/components/ui/`) — the title of a part of a view, a dialog or a settings panel: `size="section"` (16 px) or `"sub"` (14 px), with an optional `count` and an `action` at the end of its row.
   `level` is its place in the outline, not its look.
-  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`.
+  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`, which takes an `action` too.
 - **ListItem** / **listRowVariants** / **listCardVariants** / **listHeaderVariants** (`src/components/ui/`) — every table-like list (Pages, Trash, History, Search results, Tags, Templates, Properties, Agenda) is one card (`listCardVariants`: `--card`, 1px `--border`, `lg` radius) on its scroll container, only while it has rows, never one per row.
   Rows inside sit flush and square, separated by a full-width hairline (`list-row`) with none after the last; hover fills, and the keyboard cursor, painted only once a key has moved it (at rest it would read as a selection), adds a 2px `--ring` edge bar so it holds in dark and high contrast. 44px on a coarse pointer.
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.

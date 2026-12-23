@@ -16,6 +16,7 @@ import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
@@ -478,6 +479,7 @@ export function AgendaResults({
               <SectionGroupHeader
                 asChild
                 className={cn('agenda-group-header', row.group.className)}
+                action={row.group.special === 'Overdue' && <MoveToToday tasks={row.group.blocks} />}
               >
                 <h2 data-testid="agenda-group-header">
                   <SectionCount label={displayLabel} count={row.group.blocks.length} />

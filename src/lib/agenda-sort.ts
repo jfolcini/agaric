@@ -2,7 +2,12 @@ import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
 import { displayPageTitle } from '@/lib/date-utils'
 import { PRIORITY_LEVELS, priorityRank } from '@/lib/priority-levels'
-import { TASK_STATE_SORT_ORDER, taskStateRank, type TodoState } from '@/lib/task-states'
+import {
+  isClosedTaskState,
+  TASK_STATE_SORT_ORDER,
+  taskStateRank,
+  type TodoState,
+} from '@/lib/task-states'
 
 export type AgendaSortBy = 'date' | 'priority' | 'state' | 'page'
 export type AgendaGroupBy = 'date' | 'priority' | 'state' | 'page' | 'none'
@@ -215,7 +220,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
     const date = effectiveDate(block)
     if (date === null) {
       pushTo(specialGroups, 'No date', block)
-    } else if (date < todayStr && block.todo_state !== 'DONE') {
+    } else if (date < todayStr && !isClosedTaskState(block.todo_state)) {
       pushTo(specialGroups, 'Overdue', block)
     } else if (date === todayStr) {
       pushTo(specialGroups, 'Today', block)
