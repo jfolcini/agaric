@@ -91,7 +91,6 @@ const PAGE_MODE_ONLY = new Set([
 /** The block menu's rows page mode leaves out, and why. */
 const MENU_NOT_IN_PAGE_MODE: Partial<Record<BlockMenuActionId, string>> = {
   zoomIn: 'page mode shows the whole page; it has no zoom',
-  moveToPage: 'page mode moves no blocks to another page yet (#7598)',
 }
 
 /**
@@ -156,6 +155,7 @@ const AFTER_THE_SAVE = new Set([
   'numbered-list',
   'bullet-list',
   'callout',
+  'move',
   'query',
   'voice',
 ])
@@ -270,6 +270,7 @@ describe('the block menu', () => {
         cyclePriorities: vi.fn(),
         openPropertyDrawer: vi.fn(),
         openHistory: vi.fn(),
+        openMoveToPage: vi.fn(),
         turnInto: vi.fn(),
       },
     }

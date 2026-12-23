@@ -12,14 +12,15 @@
  * - A command that writes to the block (its task state, priority, a property,
  *   a list style) or opens what writes to it (the date picker on a due, a
  *   scheduled or an until date, the property drawer, the query builder, the
- *   voice recorder) runs once a save has created the block, as the checkbox
- *   and the chips do; page mode then reads the page again, so the chips show
- *   what it wrote. A command runs as it is picked (`runsAtOnce`) when it
- *   changes nothing but the document (a mark toggled at the caret, which a
- *   save's change would clear, and what inserts at the caret), and `/attach`,
- *   whose file dialog WebKit opens only inside the key or click that picked
- *   it; the file chosen is attached once the block is saved, and, as block
- *   mode's `/attach`, an image is not put in the text.
+ *   voice recorder, the window that asks which page a block moves to) runs
+ *   once a save has created the block, as the checkbox and the chips do; page
+ *   mode then reads the page again, so the chips show what it wrote. A
+ *   command runs as it is picked (`runsAtOnce`) when it changes nothing but
+ *   the document (a mark toggled at the caret, which a save's change would
+ *   clear, and what inserts at the caret), and `/attach`, whose file dialog
+ *   WebKit opens only inside the key or click that picked it; the file chosen
+ *   is attached once the block is saved, and, as block mode's `/attach`, an
+ *   image is not put in the text.
  *
  * `/duplicate` and `/template` are not offered: they write blocks through the
  * block store, outside the document, which owns the page's structure here.
@@ -30,9 +31,10 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import type { TFunction } from 'i18next'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { type ComponentProps, lazy, Suspense, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
+import type { MoveToPageDialog } from '@/components/block-tree/MoveToPageDialog'
 import type { UseBlockDatePickerReturn } from '@/components/block-tree/use-block-date-picker'
 import {
   isSlashCommandOffered,
@@ -61,7 +63,7 @@ const BlockTablePicker = lazy(() =>
 
 // `meeting` writes its link into a block from the backend, under the page's one
 // document, which would write its own copy of that block back over it.
-const NOT_IN_PAGE_MODE = new Set(['duplicate', 'move', 'template', 'meeting'])
+const NOT_IN_PAGE_MODE = new Set(['duplicate', 'template', 'meeting'])
 
 /** Block mode's menu for `query`, less what page mode does not offer. */
 export function searchPageSlashCommands(query: string): PickerItem[] {
@@ -153,6 +155,10 @@ export interface PageSlashCommandsOptions {
   attach: (id: string, files: File[]) => void
   /** Clear a block's list style: shown at once, written once a save has created it. */
   clearListStyle: (id: string) => void
+  /** Ask which page a block goes to. */
+  openMoveToPage: (id: string) => void
+  /** What *Move to page…* asks with while it is open. */
+  moveToPage: ComponentProps<typeof MoveToPageDialog> | null
 }
 
 export interface PageSlashCommands {
@@ -174,6 +180,8 @@ export function usePageSlashCommands({
   saveQuery,
   attach,
   clearListStyle,
+  openMoveToPage,
+  moveToPage,
 }: PageSlashCommandsOptions): PageSlashCommands {
   const handlers = useSlashHandlers()
   const [queryBlockId, setQueryBlockId] = useState<string | null>(null)
@@ -209,7 +217,7 @@ export function usePageSlashCommands({
       openVoiceNoteRecorder: setVoiceBlockId,
       // Not offered in page mode (`NOT_IN_PAGE_MODE`).
       openMeetingDialog: () => {},
-      openMoveToPage: () => {},
+      openMoveToPage,
       blockText: blockText(editor, id),
       attachFiles: (files) => attach(id, files),
       clearListStyle: () => clearListStyle(id),
@@ -235,6 +243,7 @@ export function usePageSlashCommands({
         handleEmojiSelect={insertEmojiIntoActiveEditor}
         voiceNoteBlockId={voiceBlockId}
         setVoiceNoteBlockId={setVoiceBlockId}
+        moveToPage={moveToPage}
         historyBlockId={null}
         setHistoryBlockId={noBlock}
         propertyDrawerBlockId={null}

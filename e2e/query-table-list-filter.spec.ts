@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   expect,
   focusBlock,
   ipc,
@@ -72,8 +73,8 @@ test('a query table filtered to one author lists the blocks whose authors includ
     await expect(table.locator('tbody tr')).toHaveCount(2)
     const ship = table.getByRole('row').filter({ hasText: 'Ship v2.0 release' })
     const update = table.getByRole('row').filter({ hasText: 'Update dependencies' })
-    await expect(ship.getByRole('button', { name: 'Edit authors: Ann, Bob' })).toBeVisible()
-    await expect(update.getByRole('button', { name: 'Edit authors: Cy, Ann' })).toBeVisible()
+    await expect(ship.getByRole('button', { name: 'Edit Authors: Ann, Bob' })).toBeVisible()
+    await expect(update.getByRole('button', { name: 'Edit Authors: Cy, Ann' })).toBeVisible()
   }
   await expectAnnsBlocks()
 
@@ -87,15 +88,16 @@ test('a list cell adds an item with the list editor, and the list holds it after
   const table = await tableOfAnnsBlocks(page)
   const ship = table.getByRole('row').filter({ hasText: 'Ship v2.0 release' })
 
-  await ship.getByRole('button', { name: 'Edit authors: Ann, Bob' }).click()
-  const add = ship.getByRole('textbox', { name: 'Add an item to authors', exact: true })
+  await ship.getByRole('button', { name: 'Edit Authors: Ann, Bob' }).click()
+  const list = activePopover(page)
+  const add = list.getByRole('textbox', { name: 'Add an item to authors', exact: true })
   await expect(add).toBeFocused()
   await page.keyboard.type('Dee')
   await page.keyboard.press('Enter')
-  await expect(ship.getByRole('button', { name: 'Remove Dee', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Remove Dee', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(ship.getByRole('button', { name: 'Edit authors: Ann, Bob, Dee' })).toBeFocused()
+  await expect(ship.getByRole('button', { name: 'Edit Authors: Ann, Bob, Dee' })).toBeFocused()
 
   await reopenPage(page, 'Getting Started')
-  await expect(ship.getByRole('button', { name: 'Edit authors: Ann, Bob, Dee' })).toBeVisible()
+  await expect(ship.getByRole('button', { name: 'Edit Authors: Ann, Bob, Dee' })).toBeVisible()
 })

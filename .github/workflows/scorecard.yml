@@ -35,6 +35,12 @@ jobs:
     # Scorecard typically runs in 2-5 min on a repo this size. +50% headroom
     # + round up → 20 min. Bump only if observed runs cross ~13 min.
     timeout-minutes: 20
+    # Gives this job's OIDC token the subject `repo:…:environment:scorecard`.
+    # Without it the subject is `repo:…:ref:refs/heads/main`, the one the
+    # Microsoft Store and Google Play logins trust (docs/BUILD.md), and the
+    # action below runs a container image pulled by a movable tag. The
+    # environment holds no secret and needs no protection rule.
+    environment: scorecard
     permissions:
       # Required: upload SARIF results to GitHub Code Scanning (Security tab).
       security-events: write
@@ -60,6 +66,8 @@ jobs:
           # Publish results to scorecard.dev so the public badge resolves.
           # Uses the OIDC token granted by `id-token: write` above.
           publish_results: true
+          # Otherwise a rejected publish leaves the run green and the badge stale.
+          fail_on_publish_error: true
 
       # Retain the raw SARIF as a workflow artifact for 5 days so a human
       # can inspect the full check output without re-running the workflow.

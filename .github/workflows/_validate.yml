@@ -43,7 +43,7 @@ name: Validate (prek-equivalent)
 #                        `e2e-tauri/`. Skips the specs `REAL_BACKEND_SPECS`
 #                        lists but for their `@mock-only` tests.
 #   - bridge-build / bridge-specs — the `bridge` bin, then the listed specs
-#                        on the real commands, sharded 3 ways (or the listed
+#                        on the real commands, sharded 6 ways (or the listed
 #                        specs of the pick, as above); gated on the
 #                        classifier's `bridge` (a Rust build path, the whole
 #                        Playwright lane, or a picked spec the list names).
@@ -1484,12 +1484,12 @@ jobs:
   bridge-specs:
     needs: [detect-changes, bridge-build]
     runs-on: ubuntu-24.04
-    # The playwright job's budget: the same setup, and a shard of comparable length.
+    # The playwright job's budget: the same setup, and a shard no longer than one of its own.
     timeout-minutes: 40
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        # The pick's share of the three shards (`bridge_shards` in classify-changes.sh).
+        # The pick's share of the six shards (`bridge_shards` in classify-changes.sh).
         shard: ${{ fromJSON(needs.detect-changes.outputs.bridge_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
