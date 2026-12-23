@@ -40,6 +40,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useBottomSheetOpen } from '@/components/ui/sheet'
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
+import { useAccent } from '@/hooks/useAccent'
 import { useAndroidBackButton } from '@/hooks/useAndroidBackButton'
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
@@ -446,6 +447,7 @@ function App() {
   useFontSize()
   // Apply the note typeface from boot.
   useNoteFont()
+  useAccent()
   // Apply the interface zoom from boot.
   useInterfaceZoom()
   // Apply the user stylesheet from boot, unless its switch is off.

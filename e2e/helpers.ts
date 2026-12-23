@@ -2207,6 +2207,18 @@ export function streamSyncProgress(page: Page, update: unknown): Promise<void> {
   }, update)
 }
 
+/** The colour a custom property such as `--primary` resolves to on the page. */
+export function tokenColor(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('i')
+    probe.style.color = `var(${name})`
+    document.body.append(probe)
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, token)
+}
+
 /**
  * Switch the active space through the sidebar SpaceSwitcher. Returns once its list has closed:
  * while the list plays its exit animation it is still a layer, and takes the next Escape.
