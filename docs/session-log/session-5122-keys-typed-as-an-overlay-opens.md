@@ -6,7 +6,7 @@ Follow-ups of an analysis of a week's CI failures. The red on `main` that starte
 
 The palette (Ctrl+K) and the search sheet that shows it keep the same window. Making them plain imports puts `ui/command` on the boot path, which `BlockTree.lazy-editor-import-graph.test.ts` forbids (#5441), and takes the entry chunk over its budget.
 
-`e2e/typing-as-an-overlay-opens.spec.ts` holds each overlay's file back for a second and a half. Before the change each of the four fields ended empty. It replaces three tests that each waited for the file in their own way.
+`e2e/typing-as-an-overlay-opens.spec.ts` holds each overlay's file back for a second and a half. Before the change each of the four fields ended empty. It replaces three tests that each waited for the file in their own way, and `search-sheet-mobile.spec.ts` loses the test that held back the find toolbar's file, which no longer exists on its own.
 
 **`just check-fe` and the pre-push run the hand-stub ratchet when a test file changed.** The ratchet reads test files through `fs`, so vitest's graph never picked it. It now strips comments only from files that name the mock, and once.
 
