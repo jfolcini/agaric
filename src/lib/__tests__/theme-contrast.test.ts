@@ -276,7 +276,7 @@ const HIGH_CONTRAST_DARK = highContrastBody('.dark')
 const HIGH_CONTRAST_EVERY_ELEMENT = highContrastBody('*')
 
 /** The tokens that follow another one in every theme; no theme sets them itself. */
-const FOLLOWERS = ':is(:root, .theme-light, .theme-solarized-light, .dark)'
+const FOLLOWERS = '.theme-light'
 
 function cascade(theme: Theme, highContrast: boolean): string[] {
   const highContrastLayers = theme.dark

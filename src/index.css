@@ -376,7 +376,10 @@
 /* ── Tokens that follow another in every theme ─────────────────────── */
 /* On each theme's own element, so a theme card in Settings resolves them too;
  * every dark theme wears `.dark`. */
-:is(:root, .theme-light, .theme-solarized-light, .dark) {
+:root,
+.dark,
+.theme-solarized-light,
+.theme-light {
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --secondary: var(--muted);
