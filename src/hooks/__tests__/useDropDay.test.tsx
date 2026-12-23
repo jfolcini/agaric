@@ -51,7 +51,7 @@ describe('the day under a lifted task', () => {
   it('is outlined as the page scrolls it under a still pointer, and none once let go', () => {
     const { rerender } = render(<Days lifted />)
     putUnderPointer(screen.getByText('Friday'))
-    fireEvent.pointerMove(document, { clientX: 1, clientY: 1 })
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 1, clientY: 1 })
     expect(outlined()).toEqual(['Friday'])
 
     putUnderPointer(screen.getByText('Saturday'))
@@ -60,7 +60,7 @@ describe('the day under a lifted task', () => {
     expect(outlined()).toEqual(['Saturday'])
 
     rerender(<Days lifted={false} />)
-    fireEvent.pointerMove(document, { clientX: 1, clientY: 1 })
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 1, clientY: 1 })
     fireEvent.scroll(screen.getByRole('list'))
     expect(outlined()).toEqual([])
   })
@@ -107,7 +107,7 @@ describe('a task held on what useDropHold marks', () => {
     })
   const moveOn = (el: Element | null) => {
     document.elementFromPoint = (x, y) => (x === 3 && y === 7 ? el : null)
-    fireEvent.pointerMove(document, { clientX: 3, clientY: 7 })
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 3, clientY: 7 })
   }
   beforeEach(() => {
     vi.useFakeTimers()

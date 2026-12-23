@@ -8,11 +8,13 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 
 import { PhoneBackButton } from '@/components/common/HistoryNavButtons'
+import { PageIcon } from '@/components/common/PageIcon'
 import { HeaderBar } from '@/components/layout/ViewHeaderOutlet'
 import { PageTitleText } from '@/components/pages/PageTitleEditor'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 
 interface PhonePageBarProps {
+  pageId: string
   name: string
   /** The title in the page, which the bar's name stands in for. */
   titleElement: HTMLElement | null
@@ -21,6 +23,7 @@ interface PhonePageBarProps {
 }
 
 export function PhonePageBar({
+  pageId,
   name,
   titleElement,
   children,
@@ -46,6 +49,7 @@ export function PhonePageBar({
             onClick={scrollViewToTop}
             className="block min-h-(--touch-target) max-w-full truncate rounded-md px-1 text-base font-semibold outline-none focus-ring-visible animate-in fade-in-0 duration-normal"
           >
+            <PageIcon pageId={pageId} className="mr-2 align-[1px]" />
             <PageTitleText text={name} />
           </button>
         )}

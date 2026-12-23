@@ -1,24 +1,3 @@
-/**
- * Equivalent mutants, accepted:
- * - `pages[0]?.` → `pages[0].` in `loadJournalTemplate`'s warning: it is built
- *   only when there are at least two pages.
- * - `formatWithFallback`'s `userFormat == null || userFormat.length === 0` →
- *   `false`: a null format throws inside the `try` and an empty one formats to
- *   `''`, and both fall back.
- * - `body.trim()` → `body` in `resolveLegacyToken`: `head` and `arg` are
- *   trimmed again.
- * - `insertTemplateBlocks`:
- *   - `pid == null` → `false`: every descendant has a parent, and a `null`
- *     key would never be read.
- *   - `cursorIndex !== null` → `true`: `ids[null]` is `undefined`, so the
- *     callback still does not fire.
- *   - `cursorId !== undefined` → `true`: `create_blocks_batch` returns one row
- *     per spec, so the cursor's index always holds an id.
- * - `deleteSpaceTextJournalTemplates`: `?? []` → `['Stryker was here']` (a
- *   string has no `key`), and `writePreference(…, true)` → `false` (the
- *   preference's `serialize` ignores its value).
- */
-
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { es } from 'date-fns/locale/es'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

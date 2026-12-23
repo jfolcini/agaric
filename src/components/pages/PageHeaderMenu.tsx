@@ -23,6 +23,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -67,7 +68,10 @@ export interface PageHeaderMenuProps {
   /** Opens the search sheet on this page; the row is hidden without it. */
   onFindInPage?: (() => void) | undefined
   onShowInGraph: () => void
-  onInsertEmoji: () => void
+  /** The page has an icon, which the row then changes. */
+  hasIcon: boolean
+  onSetIcon: () => void
+  onRemoveIcon: () => void
   onKebabOpenChange: (open: boolean) => void
   onAddAlias: () => void
   onAddTag: () => void
@@ -118,6 +122,7 @@ export interface PageHeaderMenuProps {
 }
 
 interface MenuFlags {
+  hasIcon: boolean
   offersNewTab: boolean
   hasFindInPage: boolean
   canRedo: boolean
@@ -154,7 +159,8 @@ function menuIds(f: MenuFlags): string[] {
     'addAlias',
     'addTag',
     'properties',
-    'insertEmoji',
+    'setIcon',
+    ...(f.hasIcon ? ['removeIcon'] : []),
     ...(f.hasFindInPage ? ['findInPage'] : []),
     'openOutline',
     ...(f.hasHistory ? ['pageHistory'] : []),
@@ -266,6 +272,38 @@ function CanvasToggleRow({
   )
 }
 
+interface IconRowsProps {
+  hasIcon: boolean
+  className: string
+  onSet: () => void
+  onRemove: () => void
+  itemProps: ItemProps
+}
+
+function IconRows({
+  hasIcon,
+  className,
+  onSet,
+  onRemove,
+  itemProps,
+}: IconRowsProps): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <>
+      <button type="button" className={className} onClick={onSet} {...itemProps('setIcon')}>
+        <Smile />
+        {hasIcon ? t('pageHeader.menuChangeIcon') : t('pageHeader.setIcon')}
+      </button>
+      {hasIcon && (
+        <button type="button" className={className} onClick={onRemove} {...itemProps('removeIcon')}>
+          <X />
+          {t('pageHeader.removeIcon')}
+        </button>
+      )}
+    </>
+  )
+}
+
 /**
  * A phone's rows for the page's view: its editing mode, and on a canvas page's outline the
  * canvas, as the header's switch offers them elsewhere.
@@ -318,7 +356,9 @@ export function PageHeaderMenu({
   onOpenOutline,
   onFindInPage,
   onShowInGraph,
-  onInsertEmoji,
+  hasIcon,
+  onSetIcon,
+  onRemoveIcon,
   onKebabOpenChange,
   onAddAlias,
   onAddTag,
@@ -380,6 +420,7 @@ export function PageHeaderMenu({
   const [activeId, setActiveId] = useState<string | null>(null)
 
   const orderedIds = menuIds({
+    hasIcon,
     offersNewTab,
     hasFindInPage: onFindInPage != null,
     canRedo,
@@ -554,15 +595,13 @@ export function PageHeaderMenu({
           <Settings2 />
           {t('pageHeader.menuProperties')}
         </button>
-        <button
-          type="button"
+        <IconRows
+          hasIcon={hasIcon}
           className={row}
-          onClick={onInsertEmoji}
-          {...menuItemProps('insertEmoji')}
-        >
-          <Smile />
-          {t('pageHeader.insertEmoji')}
-        </button>
+          onSet={onSetIcon}
+          onRemove={onRemoveIcon}
+          itemProps={menuItemProps}
+        />
       </div>
       {separator}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}

@@ -104,6 +104,13 @@ function stub(byType: { page: Answer; content: Answer }, outline: BlockRow[] = H
       get_properties: () => [],
       // The child rows read their properties in one batch; these carry none.
       get_batch_properties: () => ({}),
+      // A names change reads the page icons again; there are none.
+      query_by_property: () => ({
+        items: [],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
       load_page_subtree: (args) => {
         const blocks = args['rootBlockId'] === HOME ? outline : []
         return { blocks, truncated: false, total: blocks.length }

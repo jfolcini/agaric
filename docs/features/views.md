@@ -122,7 +122,7 @@ A dedicated builder for queries too complex for the search box.
   Its *Copy as query block* puts the view on the clipboard as an [inline query block](tags-and-links.md#inline-query-blocks): pasted into an empty line of a page, it lists the blocks the view finds, live.
   The block is a plain list, and the toast names what the view had besides (its order, groups, summaries or board).
   It is a copy: changing or deleting the view later leaves it as it is.
-  The row is off for a view with both search words and conditions the search syntax cannot express, as no block holds both.
+  The row is off, and says why, for a view with both search words and conditions the search syntax cannot express, as no block holds both, and for one whose search words alone fit in no block (`[[Page]]`).
   Each is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search; a deleted one waits in the Trash.
 
 ## Trash
@@ -279,6 +279,9 @@ The view that opens when you navigate to a single page.
 Not a sidebar entry — reached by clicking a page chip, the title in a list, a deep link, or by creating a new page.
 
 - **Editable title** in the page header — rich rendering of inline `[[links]]` survives.
+- **Icon**: one emoji before the title, set with the page menu's *Set icon…* and changed by a click on it or with *Change icon…*; *Remove icon* takes it away.
+  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages and the page headings of grouped results.
+  It is not part of the name, so sorting, search and links do not see it, and like a bookmark it syncs to your other devices.
 - **Breadcrumb** for namespaced titles (e.g. `Projects › Website › Backlog`).
 - **Aliases** below the title.
 - **Tag row**: inline tag editor for page-level tags.
@@ -287,7 +290,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   See [editor.md](editor.md).
 - **Outline**: a slide-out sheet, opened from the page menu, showing the page's heading hierarchy, each heading with its links, tags and block refs by title and its formatting rendered.
 - **References** below the page's own content, after a rule: *Incoming links*, *Incoming mentions* and *Outgoing links*, then a muted *words · blocks · created* line; see [tags-and-links.md](tags-and-links.md#references).
-- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Use as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
+- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Set icon…); View (Open outline, Page history, Show in graph, Open in new tab); Template (Use as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
   Then *Export*, a submenu that opens in place on a desktop and drills in on a phone's menu sheet: Copy app link (the page's `agaric://page/<id>` link; see [agent-access.md](agent-access.md#agaric-deep-links)), Copy as Markdown, Save as Markdown file (see [import-export.md](import-export.md#per-page-export)) and Print… (not on Android; see [appearance.md](appearance.md)).
   Delete page sits alone at the bottom.
 - **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out; each zoom is a Back / Forward step ([Back and Forward](#back-and-forward)).
@@ -346,6 +349,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 ## First run
 
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
+It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.

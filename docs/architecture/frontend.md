@@ -93,8 +93,8 @@ BootGate
     SidePane
   SearchOverlays
   PhoneNavBar             (bottom bar; touch phone only)
-  KeyboardShortcuts, WelcomeModal, BugReportDialog,
-  QuickCaptureDialog, NewPageDialog, MeetingDialog, …  (lazy)
+  KeyboardShortcuts, QuickCaptureDialog, NewPageDialog
+  WelcomeModal, BugReportDialog, MeetingDialog, …  (lazy)
   AppToaster
 ```
 

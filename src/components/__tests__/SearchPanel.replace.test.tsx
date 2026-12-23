@@ -71,6 +71,13 @@ function stubVault(handlers: Readonly<TypedInvokeHandlers> = {}) {
         total_count: null,
       }),
       batch_resolve: () => [],
+      // A replace reads the page icons again; there are none.
+      query_by_property: () => ({
+        items: [],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
       resolve_page_by_alias: () => null,
       // What the page-store reload after a write asks for.
       list_spaces: () => [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],

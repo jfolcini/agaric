@@ -586,10 +586,11 @@ export const references: Record<string, string> = {
   'search.filterHelpKey': 'Press ? for help.',
 
   // Translators: Search › Add filter popover, tag and page pickers: search placeholders and empty
-  // results.
+  // results. moreTags: under a tag list that shows only the first 50 of the tags that match.
   'search.searchTags': 'Search tags...',
   'search.searchPages': 'Search pages...',
   'search.noTagsFound': 'No tags found',
+  'search.moreTags': 'There are more tags. Type more of the name to find them.',
 
   // Filter-helper popover navigation + path-entry strings.
   // Translators: Search › Add filter popover forms: "Back" returns to the category menu, "Add" adds
@@ -864,10 +865,13 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'in title',
 
   // Translators: Command palette: info strip after typing [[ (picking a page inserts a link; Enter
-  // is the key); no page matches ({{query}} = typed text); the last row, which opens the Search
-  // view (its shortcut follows it).
+  // is the key); no page matches ({{query}} = typed text); an error after Enter, when the block
+  // being edited is gone ({{title}} = page title); the last row, which opens the Search view (its
+  // shortcut follows it).
   'palette.linkModeBadge': 'Linking to page — Enter inserts',
   'palette.noPageMatch': 'No page named “{{query}}”. Type more to refine.',
+  'palette.linkNotInserted':
+    'The link to “{{title}}” was not inserted: the block it was for is gone.',
   'palette.escalateLabel': 'Search in all pages with toggles',
 
   // Translators: Command palette search results: a page group's screen-reader label

@@ -65,7 +65,7 @@ use n0_future::StreamExt;
 
 use crate::sync_protocol::{SyncOrchestrator, SyncState};
 use crate::sync_scheduler::{
-    MAX_BACKOFF, MIN_BACKOFF, PeerMembership, PeerSyncGuard, SyncScheduler,
+    MAX_BACKOFF, MIN_BACKOFF, PeerMembership, PeerSyncGuard, SessionSinkWrapper, SyncScheduler,
 };
 use crate::transport::driver::{
     Role, SessionLimits, finish_session, run_session, unless_cancelled,
@@ -464,6 +464,11 @@ async fn run_change_round(
         scanned.as_ref(),
         ctx.relay_url.is_some(),
     );
+    for peer_ref in &refs {
+        if !round.iter().any(|p| p.device_id == peer_ref.peer_id) {
+            answer_if_not_found(scheduler, ctx.event_sink, &peer_ref.peer_id);
+        }
+    }
     let mut join_set = tokio::task::JoinSet::new();
     for peer in round {
         // Each spawned task owns clones of the shared state. The handles are
@@ -508,6 +513,45 @@ async fn run_change_round(
             tracing::warn!(error = %e, "debounced-change peer task panicked");
         }
     }
+}
+
+/// Tell a `start_sync` waiting on a peer this round has no address for that the
+/// peer was not found, once it has waited as long as a dial would take.
+///
+/// Until then the channel stays, so a peer that announces itself meanwhile is
+/// dialled and reports its session there. A channel registered since the round is
+/// too young to take: the round its own wake starts answers it.
+fn answer_if_not_found(
+    scheduler: &Arc<SyncScheduler>,
+    event_sink: &Arc<dyn SyncEventSink>,
+    peer_id: &str,
+) {
+    let scheduler = Arc::clone(scheduler);
+    let event_sink = Arc::clone(event_sink);
+    let peer_id = peer_id.to_owned();
+    tokio::spawn(async move {
+        let wait = scheduler.connect_timeout;
+        tokio::time::sleep(wait).await;
+        if let Some(channel) = scheduler.take_channel_waiting(&peer_id, wait) {
+            answer_on_channel(channel, &event_sink, &peer_id, "not_found");
+        }
+    });
+}
+
+/// Give a `start_sync` whose dial is not made `state` as its one update, on its
+/// own channel and nowhere else.
+fn answer_on_channel(
+    channel: SessionSinkWrapper,
+    event_sink: &Arc<dyn SyncEventSink>,
+    peer_id: &str,
+    state: &str,
+) {
+    channel(Arc::clone(event_sink)).on_sync_event(SyncEvent::Progress {
+        state: state.into(),
+        remote_device_id: peer_id.to_owned(),
+        ops_received: 0,
+        ops_sent: 0,
+    });
 }
 
 /// Branch C's round: GC the peer-lock map, evict stale mDNS peers, sync every
@@ -2366,8 +2410,7 @@ fn session_failure_report(
 ///
 /// A `start_sync` answered "queued" may be waiting on this dial: the session
 /// that holds the lock took it after `start_sync` probed it. That press hears
-/// now what the probe would have answered, `"in_progress"`, on its own channel
-/// and nowhere else.
+/// now what the probe would have answered, `"in_progress"`.
 fn lock_peer_for_dial(
     ctx: &SyncSessionContext<'_>,
     peer_id: &str,
@@ -2377,14 +2420,9 @@ fn lock_peer_for_dial(
         .scheduler
         .try_lock_peer(&super::peer_lock_key(endpoint_id));
     if guard.is_none()
-        && let Some(wrap_with_channel) = ctx.scheduler.take_channel(peer_id)
+        && let Some(channel) = ctx.scheduler.take_channel(peer_id)
     {
-        wrap_with_channel(Arc::clone(ctx.event_sink)).on_sync_event(SyncEvent::Progress {
-            state: "in_progress".into(),
-            remote_device_id: peer_id.to_owned(),
-            ops_received: 0,
-            ops_sent: 0,
-        });
+        answer_on_channel(channel, ctx.event_sink, peer_id, "in_progress");
     }
     guard
 }
@@ -5196,5 +5234,42 @@ mod tests {
             1,
             "back in the foreground the tick runs the round, which refuses the due peer"
         );
+    }
+
+    /// A peer not dialled keeps the press's channel for as long as a dial would
+    /// take, so it can still turn up. A second press meanwhile gets its own full
+    /// wait, not what was left of the first one's (#7629).
+    #[tokio::test(start_paused = true)]
+    async fn answer_if_not_found_gives_every_press_a_dials_time() {
+        const PEER: &str = "PEER_NOWHERE";
+        let scheduler = Arc::new(SyncScheduler::new());
+        let base: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
+        let press = || {
+            let channel = Arc::new(RecordingEventSink::new());
+            let sink: Arc<dyn SyncEventSink> = channel.clone();
+            scheduler.register_channel(PEER, Box::new(move |_base| sink));
+            answer_if_not_found(&scheduler, &base, PEER);
+            channel
+        };
+        let wait = scheduler.connect_timeout;
+        let just_before = wait - std::time::Duration::from_millis(100);
+
+        let first = press();
+        tokio::time::sleep(just_before).await;
+        assert!(
+            scheduler.take_channel(PEER).is_some(),
+            "a peer that turns up now reports its session on the channel"
+        );
+
+        let second = press();
+        tokio::time::sleep(just_before).await;
+        assert!(second.events().is_empty(), "the first press's wait is over");
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert!(matches!(
+            second.events().as_slice(),
+            [SyncEvent::Progress { state, remote_device_id, .. }]
+                if state == "not_found" && remote_device_id == PEER
+        ));
+        assert!(first.events().is_empty());
     }
 }

@@ -2364,6 +2364,28 @@ describe('CommandPalette —  regressions', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
+  it('says a link was not inserted, and stays on the page, when the block being edited is gone', async () => {
+    const navigateToPage = vi.fn()
+    useTabsStore.setState({ navigateToPage })
+    mockedSearchBlocksPartitioned.mockResolvedValue({
+      pages: { ...emptyPartition(), items: [makePageRow('PAGE_X', 'Xenial')] },
+      blocks: emptyPartition(),
+    })
+    render(<CommandPalette />)
+    openPalette()
+    act(() => useCommandPaletteStore.setState({ reopenHeldCaret: () => null }))
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: '[[xen' } })
+    await screen.findByTestId('palette-page-header-PAGE_X')
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(vi.mocked(notify.error)).toHaveBeenCalledExactlyOnceWith(
+      t('palette.linkNotInserted', { title: 'Xenial' }),
+    )
+    expect(navigateToPage).not.toHaveBeenCalled()
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
   it('shows a "no results for query" copy when the typed query has zero matches', async () => {
     // (UX-should-2): typed query → empty partitions →
     // dedicated copy (not the generic welcome message).

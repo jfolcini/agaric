@@ -1,4 +1,4 @@
-# Session 5152 — The week's hooks and their mutants
+# Session 5174 — The week's hooks and their mutants
 
 Part E of the week's mutation run: the `.ts` files under `src/hooks/`, `src/components/` and `src/editor/` that are not in `stryker.modules.mjs`, on the lines changed since `0d3fd157`.
 

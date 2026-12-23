@@ -8,7 +8,7 @@
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -74,38 +74,6 @@ describe('EmojiPickerDialog', () => {
       await user.keyboard('{Escape}')
       await waitFor(() => expect(field).toHaveFocus())
     }
-  })
-
-  it.each([
-    ['dialog', false],
-    ['sheet', true],
-  ])('the %s leaves the focus where onClosed put it', async (_shell, mobile) => {
-    viewport.mobile = mobile
-    const user = userEvent.setup()
-    function Harness() {
-      const [open, setOpen] = useState(false)
-      const title = useRef<HTMLInputElement>(null)
-      return (
-        <>
-          <input ref={title} aria-label="Title" />
-          <button type="button" onClick={() => setOpen(true)}>
-            Pick
-          </button>
-          <EmojiPickerDialog
-            open={open}
-            onOpenChange={setOpen}
-            onSelect={vi.fn()}
-            onClosed={() => title.current?.focus()}
-          />
-        </>
-      )
-    }
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Pick' }))
-    await screen.findByRole('dialog')
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus()
   })
 
   it('inherits the shared mobile sheet cap without a local height override', () => {

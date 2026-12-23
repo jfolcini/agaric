@@ -1974,29 +1974,45 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_template_over_the_op_cap_creates_an_empty_day() {
-        // The three seeded blocks plus the cap's worth exceed what one undo
-        // reverts; the copy counts its ops before the first insert, so the
-        // day commits without any of them.
+        // The copy counts its ops before the first insert, so a day whose
+        // template exceeds what one undo reverts commits without any of them.
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         let space = mk_space(&pool, "Personal").await;
         let template = seed_template(&pool, &mat, &space).await;
         // Rows only: the copy reads its source from SQL, and a block written
         // through a command costs seconds per thousand to create and settle.
-        for position in
-            10..10 + i64::try_from(agaric_store::pagination::MAX_BATCH_BLOCK_IDS).unwrap()
-        {
-            crate::commands::tests::common::insert_block(
-                &pool,
-                BlockId::new().as_str(),
-                "content",
-                "line",
-                Some(&template),
-                Some(position),
-            )
-            .await;
-        }
+        // The day drops each placeholder, counted all the same.
+        let add_lines = |lines: std::ops::RangeInclusive<usize>| {
+            let (pool, template) = (&pool, &template);
+            async move {
+                for line in lines {
+                    crate::commands::tests::common::insert_block(
+                        pool,
+                        BlockId::new().as_str(),
+                        "content",
+                        "<% recording %>",
+                        Some(template),
+                        Some(i64::try_from(10 + line).unwrap()),
+                    )
+                    .await;
+                }
+            }
+        };
+        let cap = agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
+        // The day itself is two ops, its create and its space, and the seeded
+        // template three blocks.
+        let room = cap - 2 - 3;
 
+        add_lines(1..=room).await;
+        let day = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
+        let page = journal_for_date_inner(&pool, DEV, &mat, day, &space)
+            .await
+            .unwrap();
+        let copied = page_blocks(&pool, page.id.as_str()).await;
+        assert_eq!(copied.len(), 3, "a day of exactly the cap: {copied:?}");
+
+        add_lines(room + 1..=room + 1).await;
         assert_refused_template_gives_empty_days(&pool, &mat, &space).await;
 
         mat.shutdown();

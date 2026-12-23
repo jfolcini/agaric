@@ -113,6 +113,11 @@ describe('SLASH_COMMANDS catalog', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  it('puts every command under a group that has a name', () => {
+    const nameless = ALL_SLASH_COMMANDS.filter(({ category }) => !i18n.exists(category ?? ''))
+    expect(nameless.map((command) => command.id)).toEqual([])
+  })
+
   // "Turn into" parent slash entry.
   it('registers the /turn parent command in the structure group', () => {
     const turn = SLASH_COMMANDS.find((c) => c.id === 'turn')
@@ -233,6 +238,7 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['mtg', 'meeting'],
     ['cncl', 'cancelled'],
     ['rpt', 'repeat'],
+    ['help', 'help'],
   ])('/%s highlights %s first', (query, first) => {
     expect(searchSlashCommands(query, [])[0]?.id).toBe(first)
   })

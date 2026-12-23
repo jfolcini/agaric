@@ -4,8 +4,7 @@
  * A single `<nav>` holding the MRU **recents scroller**: the existing
  * recents list — `<ScrollArea orientation="horizontal">`, wheel-to-horizontal
  * handler, overflow mask, MRU exclusion of the currently-open page. Click →
- * `navigateToPage`, Ctrl/Cmd/middle → a background tab. Recents are per-space
- *. Chips stay text-only (history).
+ * `navigateToPage`, Ctrl/Cmd/middle → a background tab. Recents are per-space.
  *
  * The former "destinations cluster" (a hard-coded Pages/Tags/Graph/Search
  * allowlist) was removed (#83): those four entries duplicated the left sidebar
@@ -34,6 +33,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { RecentPageChip } from '@/components/ui/recent-page-chip'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -200,6 +200,7 @@ export function QuickAccessBar(): React.ReactElement | null {
                     className="justify-start"
                     onClick={(e) => handleRecentClick(ref, e)}
                   >
+                    <PageIcon pageId={ref.pageId} />
                     <TruncatedText text={fullTitle}>{displayTitle}</TruncatedText>
                   </RecentPageChip>
                 </NewTabTarget>

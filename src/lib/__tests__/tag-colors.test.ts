@@ -12,7 +12,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { t } from '@/lib/i18n'
 import {
+  accentTokenSwatches,
   clearTagColor,
   getTagColor,
   getTagColors,
@@ -158,6 +160,14 @@ describe('tag-colors', () => {
           'accent-orange',
         ]),
       )
+    })
+  })
+
+  it('a swatch has its colour, its name, and the token it stores', () => {
+    expect(accentTokenSwatches(t)).toContainEqual({
+      value: 'accent-blue',
+      label: 'Blue',
+      color: 'var(--accent-blue)',
     })
   })
 

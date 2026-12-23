@@ -294,6 +294,7 @@ export const references: Record<string, string> = {
   'search.searchTags': 'Tags suchen...',
   'search.searchPages': 'Seiten suchen...',
   'search.noTagsFound': 'Keine Tags gefunden',
+  'search.moreTags': 'Es gibt weitere Tags. Gib mehr vom Namen ein, um sie zu finden.',
   'search.filterHelper.matchMode': 'Abgleichsmodus',
   'search.filterHelper.include': 'Einschließen',
   'search.filterHelper.exclude': 'Ausschließen',
@@ -431,6 +432,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'im Titel',
   'palette.linkModeBadge': 'Seite verlinken — Enter fügt ein',
   'palette.noPageMatch': 'Keine Seite namens “{{query}}”. Tippe weiter, um einzugrenzen.',
+  'palette.linkNotInserted':
+    'Der Link zu „{{title}}“ wurde nicht eingefügt: Der Block dafür ist nicht mehr da.',
   'palette.escalateLabel': 'In allen Seiten mit Schaltern suchen',
   'palette.groupMatchesLabel': 'Treffer in {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} weiterer auf dieser Seite',

@@ -99,24 +99,37 @@ test.describe('Closing a window @search @pages @journal @settings @attachments',
     await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   })
 
-  test('with Animations off a window is gone at once', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('agaric-motion', 'off'))
-    await waitForBoot(page)
-    await page.keyboard.press('Control+k')
-    await expect(page.getByTestId('command-palette-input')).toBeFocused()
+  const motionOff: ReadonlyArray<[string, (page: Page) => Promise<unknown>]> = [
+    [
+      'Animations off',
+      (page) => page.addInitScript(() => localStorage.setItem('agaric-motion', 'off')),
+    ],
+    ['reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
+  ]
+  for (const [setting, turnOff] of motionOff) {
+    test(`with ${setting} a window is gone at once`, async ({ page }) => {
+      await turnOff(page)
+      await waitForBoot(page)
+      await page.keyboard.press('Control+k')
+      await expect(page.getByTestId('command-palette-input')).toBeFocused()
 
-    const left = await page.evaluate(async () => {
-      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      const dialog = page.getByRole('dialog')
+      await holdExits(page)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0)
+      const exits = await dialog.evaluateAll((els) =>
+        els
+          .flatMap((el) => el.getAnimations())
+          .map((exit) => {
+            const length = Number(exit.effect?.getComputedTiming().endTime)
+            exit.finish()
+            return length
+          }),
       )
-      await frame()
-      await frame()
-      await frame()
-      return document.querySelectorAll('[role="dialog"]').length
+      expect(Math.max(0, ...exits)).toBeLessThan(1)
+      await expect(dialog).toHaveCount(0)
     })
-    expect(left).toBe(0)
-  })
+  }
 
   test('New page asked for again while it leaves shows the new name', async ({ page }) => {
     await waitForBoot(page)

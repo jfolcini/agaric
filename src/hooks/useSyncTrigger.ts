@@ -5,6 +5,7 @@ import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
+import { truncateId } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { startSync } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
@@ -41,6 +42,14 @@ export function mapPeerRefToInfo(row: PeerRef): PeerInfo {
     resetCount: row.reset_count,
     name: peerName(row),
   }
+}
+
+/** Tell the user who pressed Sync that the device is not on this network; the status says it is waiting. */
+export function notifyPeerNotFound(peerId: string): void {
+  const peer = useSyncStore.getState().peers.find((p) => p.peerId === peerId)
+  notify.info(i18n.t('sync.notFoundForDevice', { name: peer?.name ?? truncateId(peerId) }), {
+    id: `sync-peer-away:${peerId}`,
+  })
 }
 
 // Frontend periodic-sync cadence and exponential-backoff caps.
@@ -82,8 +91,8 @@ export function computeNextSyncDelay(current: number, hadFailure: boolean): numb
 
 /**
  * How a session started by `start_sync` ended, read off its channel's terminal
- * update. `reported` is a failure `sync:error` already answered, or the user's
- * own cancel: `useSyncEvents` set the store to `error` / `idle` first. `busy` is
+ * update. `reported` is a failure already answered, by `sync:error` or as a peer
+ * that was not found, or the user's own cancel: the store holds it. `busy` is
  * no session: the daemon found the peer already syncing and skipped the dial.
  */
 type SessionEnd = 'complete' | 'failed' | 'reported' | 'busy'
@@ -111,6 +120,8 @@ type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
  * A peer the daemon is already syncing with is answered `in_progress`
  * and gets no channel, so a press is answered at once and is no failure. A
  * session the peer starts after that answer is told the same on the channel.
+ * There an away peer is answered `not_found`: its dial timed out, or the daemon
+ * has no address for it and gave it as long to announce itself.
  *
  * Per-peer failures are transient (network, peer-offline, timeout)
  * so the failure toast carries a Retry action that re-runs `startSync`
@@ -144,6 +155,12 @@ async function syncOnePeerWithToast(
           // No session of this press: the peer's own is running, and its state is not this one's to set.
           if (update.state === 'in_progress') {
             endSession('busy')
+            return
+          }
+          // `recordPeerProgress` set the store to waiting for it.
+          if (update.state === 'not_found') {
+            if (pressed && shouldToast()) notifyPeerNotFound(peerId)
+            endSession('reported')
             return
           }
           const unanswered = useSyncStore.getState().state === 'syncing'

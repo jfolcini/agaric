@@ -60,10 +60,12 @@ beforeEach(() => {
 describe('useSpaceStore', () => {
   describe('initial state', () => {
     it('starts with null currentSpaceId, empty availableSpaces, and isReady=false', () => {
-      const state = useSpaceStore.getState()
+      // Not `getState`, which has what `beforeEach` set.
+      const state = useSpaceStore.getInitialState()
       expect(state.currentSpaceId).toBeNull()
       expect(state.availableSpaces).toEqual([])
       expect(state.isReady).toBe(false)
+      expect(state.lastRefreshOutcome).toEqual({ kind: 'ok' })
     })
   })
 
@@ -147,6 +149,7 @@ describe('useSpaceStore', () => {
         const state = useSpaceStore.getState()
         expect(state.isReady).toBe(true)
         expect(state.availableSpaces).toEqual([PERSONAL])
+        expect(state.lastRefreshOutcome).toEqual({ kind: 'ok' })
         expect(toast.error).toHaveBeenCalledTimes(1)
         expect(toast.error).toHaveBeenCalledWith(expect.any(String), { id: 'spaces-load-failed' })
       })
@@ -345,6 +348,7 @@ describe('useSpaceStore', () => {
         await useSpaceStore.getState().refreshAvailableSpaces()
 
         expect(useSpaceStore.getState().currentSpaceId).toBeNull()
+        expect(useSpaceStore.getState().lastRefreshOutcome).toEqual({ kind: 'ok' })
         expect(toast.warning).not.toHaveBeenCalled()
       })
     })
@@ -404,7 +408,9 @@ describe('useSpaceStore', () => {
       await useSpaceStore.getState().refreshAvailableSpaces()
 
       expect(useSpaceStore.getState().currentSpaceId).toBe(WORK.id)
-      expect(toast.warning).toHaveBeenCalledTimes(1)
+      expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+        'Your active space was deleted on another device. Switched to Work.',
+      )
     })
 
     it('a deleted default falls back to the alphabetical first and resets the preference', async () => {

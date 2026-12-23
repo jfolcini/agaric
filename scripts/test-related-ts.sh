@@ -6,11 +6,12 @@
 # the vitest tests that import (directly or transitively) those files.
 # Skips entirely when nothing relevant changed.
 #
-# Two inputs reach tests with no import edge, so vitest's graph cannot see them:
-# the shared conformance fixtures (`conformance/`) and the generated
+# Three inputs reach tests with no import edge, so vitest's graph cannot see them:
+# the shared conformance fixtures (`conformance/`), the generated
 # `src/lib/bindings.ts` (excluded from the file list: every IPC wrapper imports
-# it, so it would select nearly everything). Tests read both through `fs`, so
-# when either changes the script adds the tests that read it.
+# it, so it would select nearly everything), and the test files, which the
+# hand-stub ratchet scans. Tests read all three through `fs`, so when one changes
+# the script adds the tests that read it.
 #
 # Diff sources (the last one given wins):
 #   --cached         (default; pre-commit use) — files in the git index
@@ -103,6 +104,10 @@ if grep -q '^src/lib/bindings\.ts$' <<<"$CHANGED"; then
   EXTRA="$EXTRA
 $(fs_readers "bindings\.ts['\"]")"
 fi
+if grep -qE '^src/.*__tests__/.*\.test\.tsx?$' <<<"$CHANGED"; then
+  EXTRA="$EXTRA
+src/__tests__/hand-stub-ratchet.test.ts"
+fi
 EXTRA=$(echo "$EXTRA" | sed '/^$/d' | sort -u)
 FILES=$(printf '%s\n%s\n' "$FILES" "$EXTRA" | sed '/^$/d' | sort -u)
 
@@ -114,7 +119,7 @@ fi
 FILE_COUNT=$(echo "$FILES" | wc -l)
 echo "Running vitest related for $FILE_COUNT $LABEL file(s)…"
 if [ -n "$EXTRA" ]; then
-  echo "(includes $(echo "$EXTRA" | wc -l) test file(s) that read a changed fixture or bindings.ts through fs)"
+  echo "(includes $(echo "$EXTRA" | wc -l) test file(s) that read a changed file through fs)"
 fi
 
 if [ "$DRY" = "1" ]; then

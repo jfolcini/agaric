@@ -60,7 +60,8 @@ function useScrollFrames(active: boolean, scroll: (pointer: Point) => void): voi
     pointer.current = null
 
     const handlePointerMove = (e: PointerEvent) => {
-      pointer.current = { x: e.clientX, y: e.clientY }
+      // Not a second finger.
+      if (e.isPrimary) pointer.current = { x: e.clientX, y: e.clientY }
     }
 
     document.addEventListener('pointermove', handlePointerMove)
@@ -126,7 +127,12 @@ const SCROLL_AREA = '[data-slot="scroll-area-viewport"]'
 
 /** Scrolls the innermost scroll area under `pointer` that is near an edge and has more past it. */
 function scrollAreaUnder({ x, y }: Point): void {
-  let area = document.elementFromPoint(x, y)?.closest<HTMLElement>(SCROLL_AREA)
+  if (document.elementFromPoint(x, y)?.closest('[role="dialog"]')) return
+  // Not only the topmost element's: a phone's bottom bar lies over the page's end.
+  let area = document
+    .elementsFromPoint(x, y)
+    .find((el) => el.closest(SCROLL_AREA))
+    ?.closest<HTMLElement>(SCROLL_AREA)
   while (area) {
     const { scrollTop, scrollLeft } = area
     area.scrollTop += edgeSpeedY(area, y)

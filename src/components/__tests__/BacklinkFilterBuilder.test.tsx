@@ -24,16 +24,16 @@ import { useSpaceStore } from '@/stores/space'
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// The tag picker calls `commands.listTagsByPrefix` and unwraps its `Result`.
-const { mockListTagsByPrefix } = vi.hoisted(() => ({
-  mockListTagsByPrefix: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
+// The tag picker calls `commands.listAllTagsInSpace` and unwraps its `Result`.
+const { mockListAllTags } = vi.hoisted(() => ({
+  mockListAllTags: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
 }))
 
 vi.mock('@/lib/bindings', async () => {
   const actual = await vi.importActual<typeof import('@/lib/bindings')>('@/lib/bindings')
   return {
     ...actual,
-    commands: { ...actual.commands, listTagsByPrefix: mockListTagsByPrefix },
+    commands: { ...actual.commands, listAllTagsInSpace: mockListAllTags },
   }
 })
 
@@ -49,13 +49,13 @@ const defaultProps: BacklinkFilterBuilderProps = {
 }
 
 type RenderOptions = Partial<BacklinkFilterBuilderProps> & {
-  /** What the tag picker's search returns. */
+  /** The space's tags, which the tag picker lists. */
   tags?: Array<{ id: string; name: string }>
 }
 
 function renderBuilder({ tags, ...overrides }: RenderOptions = {}) {
   if (tags) {
-    mockListTagsByPrefix.mockResolvedValue({
+    mockListAllTags.mockResolvedValue({
       status: 'ok',
       data: tags.map((tag) => ({ tag_id: tag.id, name: tag.name, usage_count: 0, updated_at: '' })),
     })
@@ -78,8 +78,8 @@ async function addChoice(user: ReturnType<typeof userEvent.setup>, row: string, 
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockListTagsByPrefix.mockReset()
-  mockListTagsByPrefix.mockResolvedValue({ status: 'ok', data: [] })
+  mockListAllTags.mockReset()
+  mockListAllTags.mockResolvedValue({ status: 'ok', data: [] })
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 

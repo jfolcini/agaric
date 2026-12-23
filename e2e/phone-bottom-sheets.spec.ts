@@ -583,8 +583,8 @@ test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @ed
     // No tab bar on a phone, so nowhere for a new tab to show.
     await expect(menu.getByRole('menuitem', { name: 'Add alias' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Open in new tab' })).toHaveCount(0)
-    await menu.getByRole('menuitem', { name: 'Insert emoji' }).tap()
-    await expectBottomSheet(page, page.getByRole('dialog', { name: 'Insert emoji' }))
+    await menu.getByRole('menuitem', { name: 'Set icon…' }).tap()
+    await expectBottomSheet(page, page.getByRole('dialog', { name: 'Page icon' }))
   })
 
   test('Pages rows show no checkbox, the header no Today, and Agenda no scroll box of its own', async ({

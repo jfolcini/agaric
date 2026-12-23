@@ -365,7 +365,7 @@ function BlockListItemInner({
   // Tab order.
   const rovingTabIndex = isFocused === false ? -1 : 0
   const rowRef = useRovingRowFocus<HTMLLIElement>(isFocused)
-  const { setNodeRef, onPointerDown, isLifted } = useTaskDragSource(placed)
+  const { setNodeRef, pickUp, isLifted } = useTaskDragSource(placed)
   const setRowRef = useCallback(
     (node: HTMLLIElement | null) => {
       rowRef.current = node
@@ -403,7 +403,7 @@ function BlockListItemInner({
         if (e.currentTarget.contains(e.target as Node)) onClick?.()
       }}
       onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
+      {...pickUp}
     >
       <RowCheckbox task={task} textId={textId} />
 

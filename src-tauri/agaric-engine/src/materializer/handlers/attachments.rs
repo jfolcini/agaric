@@ -1014,3 +1014,44 @@ async fn remove_quarantined_orphan(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `add_attachment` and `add_meeting` publish the bytes under their final
+    /// name before the transaction naming them commits, and a sync receive
+    /// streams into a temp sibling that no row ever names (#3325). A pass that
+    /// runs meanwhile finds a file no row references, and must leave it alone
+    /// for an hour. The orphan beside it, as old as the window, is collected,
+    /// so a pass that collects nothing cannot pass.
+    #[tokio::test]
+    async fn a_file_whose_row_has_not_committed_yet_is_kept_for_an_hour() {
+        let (pool, dir) = agaric_store::test_support::test_pool().await;
+        let attachments = dir.path().join("attachments");
+        std::fs::create_dir_all(&attachments).unwrap();
+        let file = |name: &str| {
+            let path = attachments.join(name);
+            std::fs::write(&path, b"no row names this").unwrap();
+            path
+        };
+        let orphan = file("orphan.bin");
+        age_past_reap_window(&orphan);
+        let published = file("01JQ8ZC0DE5ADDED0000000001");
+        let slow = file("01JQ8ZC0DE5ADDED0000000002");
+        let a_minute_short = std::time::SystemTime::now() - std::time::Duration::from_mins(59);
+        std::fs::File::options()
+            .write(true)
+            .open(&slow)
+            .and_then(|file| file.set_modified(a_minute_short))
+            .unwrap();
+
+        cleanup_orphaned_attachments(&pool, None, dir.path())
+            .await
+            .unwrap();
+
+        assert!(published.exists(), "a file published moments ago is kept");
+        assert!(slow.exists(), "and one a minute short of the window");
+        assert!(!orphan.exists(), "one as old as the window is collected");
+    }
+}

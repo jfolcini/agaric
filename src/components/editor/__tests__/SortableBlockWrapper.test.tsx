@@ -13,7 +13,6 @@
  *  - Full render when onscreen
  *  - aria-level / aria-setsize / aria-posinset / aria-expanded
  *  - Drop indicator visibility (projected + overId + activeId)
- *  - Animation class gating on isAnimating
  *  - axe a11y
  *
  * Per-block action callbacks and reference resolvers no longer flow
@@ -80,7 +79,6 @@ function makeProps(
     } as never,
     hasChildren: false,
     isCollapsed: false,
-    isAnimating: false,
     siblingSetsize: 1,
     siblingPosinset: 1,
     properties: undefined,
@@ -256,20 +254,6 @@ describe('SortableBlockWrapper', () => {
     const li = container.querySelector('li[data-block-id="BLK001"]')
     expect(li?.classList.contains('block-placeholder')).toBe(true)
     expect(li).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('applies block-children-enter class when isAnimating', () => {
-    const { container } = renderInList(makeProps({ isAnimating: true }))
-
-    const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li).toHaveClass('block-children-enter')
-  })
-
-  it('does not apply animation class when not animating', () => {
-    const { container } = renderInList(makeProps({ isAnimating: false }))
-
-    const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li).not.toHaveClass('block-children-enter')
   })
 
   it('renders drop indicator when over-this-block and not the active drag target', () => {

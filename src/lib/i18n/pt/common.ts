@@ -91,6 +91,14 @@ export const common: Record<string, string> = {
     '{{count}} item na Lixeira dele é excluído junto. Isso não pode ser desfeito.',
   'space.deleteConfirmTrashDescription_other':
     '{{count}} itens na Lixeira dele são excluídos junto. Isso não pode ser desfeito.',
+  'space.deleteConfirmViewsDescription_one':
+    'Ele não tem páginas. {{count}} visualização salva é excluída junto. Isso não pode ser desfeito.',
+  'space.deleteConfirmViewsDescription_other':
+    'Ele não tem páginas. {{count}} visualizações salvas são excluídas junto. Isso não pode ser desfeito.',
+  'space.deleteConfirmViewsTrashDescription_one':
+    '{{count}} visualização salva é excluída junto. {{trash}}',
+  'space.deleteConfirmViewsTrashDescription_other':
+    '{{count}} visualizações salvas são excluídas junto. {{trash}}',
   'space.deleteFailed': 'Não foi possível excluir o espaço',
   'space.renameFailed': 'Não foi possível renomear o espaço',
   'space.accentFailed': 'Não foi possível atualizar a cor de destaque',
