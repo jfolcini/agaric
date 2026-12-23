@@ -403,7 +403,7 @@ pub(crate) async fn create_tag_in_space_in_tx(
     //    so peers materialize (create → set) in order. Not dispatched: a fresh
     //    block has nothing to re-scope (the `space` arm of
     //    `push_property_op_invalidations`).
-    let (_block, _space_op_record) = set_property_in_tx(
+    let (_block, space_op_record) = set_property_in_tx(
         tx,
         materializer.loro_state(),
         device_id,
@@ -416,6 +416,7 @@ pub(crate) async fn create_tag_in_space_in_tx(
         None,
     )
     .await?;
+    tx.enqueue_without_dispatch(space_op_record);
 
     Ok(TagInSpace::Created(Box::new(block)))
 }
