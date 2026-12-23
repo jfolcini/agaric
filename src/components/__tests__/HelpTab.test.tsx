@@ -3,6 +3,7 @@
  *
  * Validates:
  *  - The first row opens the reference, by its name for this device
+ *  - The guides row opens their index in the browser
  *  - Report-a-bug button renders + fires onReportBugClick
  *  - Debug mode and the welcome tour follow it and persist
  *  - Updates card renders on desktop with the "Check for updates now" button
@@ -105,7 +106,7 @@ describe('HelpTab', () => {
 
   // Debug mode and the welcome tour moved here from General, under
   // Report a bug and above Updates.
-  it('orders the reference, Report a bug, Debug mode, the welcome tour, then Updates', () => {
+  it('orders the reference, the guides, Report a bug, Debug mode, the welcome tour, then Updates', () => {
     render(<HelpTab onReportBugClick={vi.fn()} />)
 
     const rowTitles = Array.from(document.querySelectorAll('[data-slot="setting-row"]')).map(
@@ -113,6 +114,7 @@ describe('HelpTab', () => {
     )
     expect(rowTitles).toEqual([
       'Shortcuts and syntax',
+      'Guides',
       t('help.reportBugTitle'),
       t('settings.debugMode.label'),
       t('settings.showWelcomeTour.title'),
@@ -137,6 +139,18 @@ describe('HelpTab', () => {
     await userEvent.setup().click(open)
 
     expect(opened).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the index of the guides in the browser', async () => {
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    const open = screen.getByRole('button', { name: 'Open Guides' })
+    expect(open.closest('[data-slot="setting-row"]')).toHaveTextContent(/in English/)
+    await userEvent.setup().click(open)
+
+    expect(mockOpenUrl).toHaveBeenCalledExactlyOnceWith(
+      'https://github.com/jfolcini/agaric/blob/main/docs/guides/README.md',
+    )
   })
 
   it('Debug mode persists the flag across a remount', async () => {
