@@ -15,7 +15,7 @@ import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { SectionCount } from '@/components/ui/section-count'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { getDateLocale } from '@/lib/date-locale'
@@ -147,9 +147,14 @@ function SideList({
   if (tasks.length === 0) return null
   return (
     <section aria-label={heading}>
-      <h2 className={cn('mb-1 text-sm font-semibold text-muted-foreground', className)}>
-        <SectionCount label={heading} count={tasks.length} />
-      </h2>
+      <SectionHeading
+        level={2}
+        size="sub"
+        count={tasks.length}
+        className={cn('mb-1 text-muted-foreground', className)}
+      >
+        {heading}
+      </SectionHeading>
       <DayTaskList tasks={tasks} label={heading} {...lists} />
     </section>
   )
