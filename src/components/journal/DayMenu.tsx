@@ -62,7 +62,20 @@ export function DayMenu({
     </Button>
   )
   const rows = (
-    <div role="menu" aria-label={label} className="flex flex-col gap-0.5">
+    <div
+      role="menu"
+      tabIndex={-1}
+      aria-label={label}
+      className="flex flex-col gap-0.5"
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+        e.preventDefault()
+        // Of two rows, wrapping, the next and the previous are both the other.
+        const [first, last] = e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')
+        const other = document.activeElement === first ? last : first
+        other?.focus()
+      }}
+    >
       <PopoverMenuItem
         role="menuitem"
         onClick={() => {

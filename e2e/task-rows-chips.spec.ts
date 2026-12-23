@@ -6,7 +6,7 @@
  *   groups (Overdue included) and in the Agenda;
  * - a tag is tinted, a property is outlined, a type label is plain text;
  * - a due date and a scheduled date each carry one glyph and one token, on a
- *   block, in a row and in the Week headers.
+ *   block and in a row.
  *
  * Geometry and computed style, so it runs in a real layout engine.
  */
