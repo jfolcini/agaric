@@ -54,7 +54,7 @@ test('the tab bar and the recents strip keep no scrollbar while they fit @pages'
   expect({ tabs, recents }).toEqual({ tabs: fits, recents: fits })
 })
 
-test("Agenda's card ends where the View button does, its scrollbar past it @journal @agenda", async ({
+test("Agenda's card ends where the View button does, its scrollbar past it @journal", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
