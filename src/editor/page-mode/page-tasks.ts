@@ -865,7 +865,7 @@ export async function commitPageTask(
     edit: async (_, text) => {
       // A refused state write keeps the text as it is saved: nothing to write.
       if (text === markdown) return
-      refs.push(...(await api.edit(id, text)))
+      refs.push(...(await api.edit(id, text, markdown)))
       save.writes += 1
       markdown = text
     },

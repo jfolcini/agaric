@@ -529,6 +529,98 @@ test.describe('A save behind the editor leaves its text written once @editor', (
     expect(await stored(page, blockId)).toMatch(tagged)
   })
 
+  /** The first `edit_block` is written at once, and answers when the function returned is called. */
+  async function holdFirstEdit(
+    page: import('@playwright/test').Page,
+  ): Promise<() => Promise<void>> {
+    await page.evaluate(() => {
+      type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
+      const w = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: Invoke }
+        __answerFirst: () => void
+      }
+      const { invoke } = w.__TAURI_INTERNALS__
+      const answered = new Promise<void>((resolve) => {
+        w.__answerFirst = resolve
+      })
+      w.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
+        const answer = await invoke(cmd, args, options)
+        if (cmd === 'edit_block') await answered
+        return answer
+      }
+    })
+    return () =>
+      page.evaluate(() => (window as unknown as { __answerFirst: () => void }).__answerFirst())
+  }
+
+  test('typing saved while the first save of a new block is unanswered', async ({ page }) => {
+    await page.clock.install()
+    await waitForBoot(page)
+    await openGettingStarted(page)
+    await page.getByRole('button', { name: /add block/i }).click()
+    const editor = page.locator(`${editorRow} [contenteditable="true"]`)
+    await expect(editor).toBeFocused()
+    const blockId = (await page.locator(editorRow).getAttribute('data-block-id')) as string
+    const answer = await holdFirstEdit(page)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await editor.pressSequentially('ab')
+    // The link dialog takes the focus: the new block's text is saved, its editor stays.
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.clock.runFor(300)
+    await page.getByRole('button', { name: 'External link' }).click()
+    await expect.poll(() => stored(page, blockId)).toBe('ab')
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(300)
+    await expect(editor).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type('c')
+    // The idle save of `abc`, which waits for the first one's answer.
+    await page.clock.runFor(700)
+    await answer()
+    await expect.poll(() => stored(page, blockId)).toBe('abc')
+
+    await page.keyboard.type('d')
+    await expect(editor).toHaveText('abcd')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => stored(page, blockId)).toMatch(/d$/)
+    await openGettingStarted(page)
+    expect(await stored(page, blockId)).toBe('abcd')
+  })
+
+  test('typing saved by a dialog while the idle save of a new block is unanswered', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await waitForBoot(page)
+    await openGettingStarted(page)
+    await page.getByRole('button', { name: /add block/i }).click()
+    const editor = page.locator(`${editorRow} [contenteditable="true"]`)
+    await expect(editor).toBeFocused()
+    const blockId = (await page.locator(editorRow).getAttribute('data-block-id')) as string
+    const answer = await holdFirstEdit(page)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await editor.pressSequentially('ab')
+    await page.clock.runFor(700)
+    await expect.poll(() => stored(page, blockId)).toBe('ab')
+    // The link dialog opens and closes before typing pauses, so no idle save follows its own.
+    await page.keyboard.type('c')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.clock.runFor(300)
+    await page.getByRole('button', { name: 'External link' }).click()
+    await answer()
+    await expect.poll(() => stored(page, blockId)).toBe('abc')
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(200)
+    await expect(editor).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type('d')
+    await expect(editor).toHaveText('abcd')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => stored(page, blockId)).toMatch(/d$/)
+    await openGettingStarted(page)
+    expect(await stored(page, blockId)).toBe('abcd')
+  })
+
   test('the window hidden in the middle of typing keeps a draft, and typing goes on from it', async ({
     page,
   }) => {
