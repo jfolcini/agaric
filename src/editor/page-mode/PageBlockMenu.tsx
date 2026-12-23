@@ -62,6 +62,8 @@ export interface PageBlockMenuActions {
   cyclePriorities: (ids: string[]) => void
   openPropertyDrawer: (id: string) => void
   openHistory: (id: string) => void
+  /** Ask which page the blocks of `ids` go to. */
+  openMoveToPage: (ids: string[]) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
   turnInto: (id: string, item: PickerItem) => void
 }
@@ -295,6 +297,7 @@ function menuActions(
     onDedent: once('dedent', () => run(outdentIds(() => roots))),
     onMoveUp: once('moveUp', () => run(moveBlocks(roots, -1))),
     onMoveDown: once('moveDown', () => run(moveBlocks(roots, 1))),
+    onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
     onDuplicate: (id) => run(duplicateBlock(id)),
     onToggleCollapse: (id) => run(toggleFold(id)),

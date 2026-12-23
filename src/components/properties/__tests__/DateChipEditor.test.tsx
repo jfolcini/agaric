@@ -214,7 +214,9 @@ describe('DateChipEditor', () => {
 
     await user.type(input, 'xyz')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not parse date')
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
+    // It comes and goes with every pause while typing, so it interrupts nobody.
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription('Could not parse date')
   })
@@ -232,7 +234,7 @@ describe('DateChipEditor', () => {
 
     await user.clear(input)
     expect(input).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Could not parse date')).toBeNull()
   })
 
   it('opens on the date it edits without an error or an offer to apply it', async () => {

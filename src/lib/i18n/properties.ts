@@ -13,7 +13,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Query block shown as a table: column headers. "Status" = task state (TODO,
   // DONE…); "Page" = the page each result block is on. Keep short.
-  // Table-mode column headers (`detectColumns` in use-query-table-columns.ts).
+  // Table-mode column headers (`useQueryTableColumns`).
   'query.column.content': 'Content',
   'query.column.status': 'Status',
   'query.column.priority': 'Priority',

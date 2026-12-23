@@ -135,7 +135,12 @@ export function DateChipEditor({
             {t('datePicker.parsed')} <strong>{datePreview}</strong> ({t('datePicker.pressEnter')})
           </p>
         )}
-        {parseError && <FieldError id={errorId}>{t('property.dateParseError')}</FieldError>}
+        {parseError && (
+          // Comes and goes with every pause while a date is typed, so not announced.
+          <FieldError id={errorId} role={undefined}>
+            {t('property.dateParseError')}
+          </FieldError>
+        )}
       </div>
 
       {/* Quick option buttons */}

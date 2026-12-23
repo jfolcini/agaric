@@ -555,7 +555,7 @@ export function InPageFind({
         placeholder={t('findInPage.inputPlaceholder')}
         aria-label={t('findInPage.inputLabel')}
         aria-invalid={regexError != null ? true : undefined}
-        aria-errormessage={regexError ? 'in-page-find-error' : undefined}
+        aria-describedby={regexError ? 'in-page-find-error' : undefined}
         data-testid="in-page-find-input"
         // Narrow enough to fit the header's row beside Today and Search; a row
         // of its own in the sheet.

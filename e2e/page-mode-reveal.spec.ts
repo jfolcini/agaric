@@ -56,7 +56,7 @@ async function seedPage(page: Page): Promise<string> {
 async function openInPageMode(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
+  const input = page.getByRole('dialog').locator('[cmdk-input]')
   await input.fill(TITLE)
   await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
   await page.keyboard.press('Enter')
