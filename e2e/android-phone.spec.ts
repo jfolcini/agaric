@@ -409,4 +409,38 @@ test.describe('before the welcome is answered @mobile @boot', () => {
     await third.waitForLoadState('networkidle')
     await expect(welcomeOn(third)).toHaveCount(0)
   })
+
+  for (const [action, name] of [
+    ['capture', 'New note'],
+    ['search', 'Search'],
+  ] as const) {
+    test(`the icon's ${name} that starts the app opens once the welcome is closed (#7665)`, async ({
+      page,
+    }) => {
+      const opened = page.getByTestId(
+        action === 'capture' ? 'quick-capture-dialog' : 'search-sheet',
+      )
+      const field =
+        action === 'capture'
+          ? page.getByRole('textbox', { name: 'Quick capture content' })
+          : page.getByTestId('command-palette-input')
+      await bindShareBridge(page, { action })
+      await waitForBoot(page)
+      const start = page
+        .getByRole('dialog', { name: 'Welcome to Agaric' })
+        .getByRole('button', { name: 'Start writing' })
+      await expect(start).toBeFocused()
+      await expect(opened).toHaveCount(0)
+
+      // Leaving the app and coming back does not answer the welcome.
+      await comeBackWith(page, {})
+      await expect(opened).toHaveCount(0)
+
+      await start.click()
+      await expect(page.getByTestId('welcome-modal')).toHaveCount(0)
+      await expect(field).toBeFocused()
+      await page.keyboard.type('typed after the welcome')
+      await expect(field).toHaveValue('typed after the welcome')
+    })
+  }
 })

@@ -20,6 +20,7 @@ import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { nameKey } from '@/lib/name-tokens'
+import { WELCOME_CLOSED_EVENT } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
@@ -341,6 +342,37 @@ describe('WelcomeModal', () => {
     await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe(last.id))
   })
 
+  it('leaves the focus in a sheet that opened as the welcome closed (#7665)', async () => {
+    const { add } = installExampleIpc()
+    const today = add('page', getTodayString())
+    const line = add('content', 'Line', today.id)
+    const sheet = document.createElement('div')
+    sheet.setAttribute('role', 'dialog')
+    const openSheet = () => document.body.append(sheet)
+    window.addEventListener(WELCOME_CLOSED_EVENT, openSheet)
+    onTestFinished(() => {
+      window.removeEventListener(WELCOME_CLOSED_EVENT, openSheet)
+      sheet.remove()
+    })
+    useBlockStore.setState({ focusedBlockId: line.id })
+    render(
+      <PageBlockStoreProvider pageId={today.id}>
+        <WelcomeModal />
+      </PageBlockStoreProvider>,
+    )
+    getPageStore(today.id)?.setState({ blocksById: new Map([[line.id, makeBlock(line)]]) })
+    useBlockStore.setState({ focusedBlockId: null })
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Start writing' }))
+    await waitFor(() => expect(sheet).toBeInTheDocument())
+    // The dialog gives the focus back in a timer of its own.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  })
+
   it.each([
     ['has no page yet', () => {}],
     ['has a page with no line', () => installExampleIpc().add('page', getTodayString())],
@@ -609,10 +641,16 @@ describe('WelcomeModal', () => {
       expect(screen.getByText('Welcome to Agaric')).toBeInTheDocument()
     })
 
-    it('Escape closes it for good', async () => {
+    it('Escape closes it for good, and says that it closed', async () => {
+      const closed = vi.fn()
+      window.addEventListener(WELCOME_CLOSED_EVENT, closed)
+      onTestFinished(() => window.removeEventListener(WELCOME_CLOSED_EVENT, closed))
       const user = userEvent.setup()
-      const { unmount } = render(<WelcomeModal />)
+      const { rerender, unmount } = render(<WelcomeModal />)
+      expect(closed).not.toHaveBeenCalled()
       await user.keyboard('{Escape}')
+      rerender(<WelcomeModal />)
+      expect(closed).toHaveBeenCalledTimes(1)
       await waitFor(() => {
         expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
       })
