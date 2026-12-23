@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, focusBlock, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /** Week in seven columns, where the pane is wide enough, on Wed, Mar 11, 2026. */
@@ -50,11 +51,13 @@ test('text being written is kept when the week turns to columns @journal @editor
   await page.setViewportSize({ width: 1440, height: 900 })
   await openWeek(page)
   const editor = await focusBlock(page)
-  await editor.pressSequentially(' and moss ledger')
-  await foldSidebar(page)
+  // Only the save on leaving turns the text into a tag; the draft would keep it as text.
+  await editor.pressSequentially(' and moss #mossy')
+  await page.setViewportSize({ width: 1680, height: 900 })
   await expect(columns(page)).toBeVisible()
   await day(page, WEDNESDAY).getByRole('heading').getByRole('button').click()
-  await expect(page.getByTestId('block-static').first()).toContainText('and moss ledger')
+  await expect(page.getByTestId('block-tree').first()).toContainText('and moss')
+  await expect(page.getByTestId('tag-ref-chip').filter({ hasText: 'mossy' })).toBeVisible()
 })
 
 test('a task ticked in a column is gone after leaving and coming back @journal', async ({
@@ -134,7 +137,7 @@ test('what is undated stays in view while a full day scrolls @journal', async ({
   await expect(day(page, MONDAY).getByRole('heading')).not.toBeInViewport()
 })
 
-test('a column’s tasks are one tab stop, with arrows inside and Enter to open @journal', async ({
+test('Tab goes from a day’s head to its first task, arrows go on, and Enter opens @journal', async ({
   page,
 }) => {
   await seedSearchBlocks(page, [
@@ -151,4 +154,23 @@ test('a column’s tasks are one tab stop, with arrows inside and Enter to open 
   await expect(task(friday, 'Second errand')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveText('Projects')
+})
+
+test('the calendar button of a task with nothing under its title lies beside the title @journal', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: 'Ask Sam and Jo', todo: 'TODO', parentId: SEED_IDS.PAGE_DAILY, due: 0 },
+  ])
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await openWeek(page)
+  const row = task(day(page, WEDNESDAY), 'Ask Sam and Jo')
+  await row.hover()
+  const words = await row.getByText('Ask Sam and Jo').evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return Math.max(...Array.from(range.getClientRects(), (r) => r.right))
+  })
+  const button = await row.getByRole('button', { name: /reschedule/i }).boundingBox()
+  expect(button?.x ?? 0).toBeGreaterThanOrEqual(words)
 })

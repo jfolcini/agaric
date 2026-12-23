@@ -591,6 +591,8 @@ function BlockListItemInner({
         id={textId}
         className={cn(
           'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
+          // With nothing under the title, the button over the row's corner is beside its last line.
+          'not-coarse:in-data-week-columns:has-[+.reschedule-btn:last-child]:pr-6',
           contentClassName,
         )}
       >

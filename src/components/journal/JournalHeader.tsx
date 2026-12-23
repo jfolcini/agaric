@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
 
 type JournalHeaderProps = Omit<FeaturePageHeaderProps, 'className' | 'large' | 'ref'> & {
-  /** The month grid is a calendar, not text, so its title starts where the grid does. */
+  /** Month's grid and Week's columns take the pane's width, so the title starts where they do. */
   fullWidth?: boolean
 }
 

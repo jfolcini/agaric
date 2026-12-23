@@ -35,7 +35,7 @@ Its header counts the entries dated by any other date property, and an *N refs* 
 In a wide window (about 1550 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
 A column has the first words of the day's notes and all its open tasks, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
-Notes are not edited in the columns.
+Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 On desktop, dragging a task onto another day of the week moves the date it was listed by to that day.
