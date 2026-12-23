@@ -79,6 +79,9 @@ describe('advancedQuery store — controls', () => {
     expect(controls().groupBy).toBeNull()
     setView(SPACE, 'board')
     expect(controls()).toMatchObject({ view: 'board', groupBy: { key: { type: 'State' } } })
+    // Kept by the list after it, as a key picked by hand is; *Group by* shows it.
+    setView(SPACE, 'list')
+    expect(controls()).toMatchObject({ view: 'list', groupBy: { key: { type: 'State' } } })
 
     const stage: GroupSpec = { key: { type: 'Property', key: 'stage' } }
     setGroupBy(SPACE, stage)
