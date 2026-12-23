@@ -43,10 +43,12 @@ function topLevelRules(source: string): { prelude: string; body: string }[] {
 
 const RULES = topLevelRules(css)
 
-/** Custom properties the top-level `prelude` rules declare; a theme or `:root` must exist. */
+/** Custom properties the top-level rules whose list names `prelude` declare; a theme or `:root` must exist. */
 function declared(prelude: string, required = true): Set<string> {
   const names = new Set<string>()
-  const matching = RULES.filter((rule) => rule.prelude === prelude)
+  const matching = RULES.filter((rule) =>
+    rule.prelude.split(',').some((selector) => selector.trim() === prelude),
+  )
   if (required && matching.length === 0) {
     throw new Error(`no top-level \`${prelude}\` rule in src/index.css`)
   }

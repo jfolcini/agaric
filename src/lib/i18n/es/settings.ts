@@ -84,6 +84,15 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Pequeño',
   'settings.fontSizeMedium': 'Mediano',
   'settings.fontSizeLarge': 'Grande',
+  'settings.makeItYours': 'A tu gusto',
+  'settings.noteFontLabel': 'Tipo de letra de las notas',
+  'settings.noteFontHelp':
+    'Tus notas y los títulos de páginas y días. Los botones, los menús y el código conservan el suyo.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'Sistema',
+  'settings.noteFontSample': 'Tus notas',
   'settings.customCssLabel': 'CSS personalizado',
   'settings.customCssHelp':
     'Tu propia hoja de estilos, aplicada después de la de la aplicación. Solo los tokens documentados se mantienen entre versiones; los selectores, los nombres de clase y la estructura de la página pueden cambiar. Si oculta la aplicación, abre agaric://settings/safe-mode para desactivarla.',
@@ -369,6 +378,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
   'settings.search.motion': 'movimiento efectos transiciones',
   'settings.search.tooltipDelay': 'ayuda al pasar el ratón',
