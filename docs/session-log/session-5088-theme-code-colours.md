@@ -1,4 +1,4 @@
-# Session 5084 — code in the theme's own colours
+# Session 5088 — code in the theme's own colours
 
 PR 10 of the design-system sweep (#7602).
 
