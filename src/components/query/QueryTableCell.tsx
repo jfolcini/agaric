@@ -20,6 +20,13 @@ import { useRefTitles } from '@/components/properties/useRefTitle'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isUnfit, valueForm } from '@/lib/property-fit'
+import { cn } from '@/lib/utils'
+
+/**
+ * A value keeps its column wide enough for it, so a date stays on one line
+ * beside a long text, up to the width at which a long value wraps instead.
+ */
+export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
 
 export interface QueryTableCellProps {
   block: BlockRow
@@ -184,7 +191,10 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
     <button
       ref={buttonRef}
       type="button"
-      className="touch-hit-area w-full rounded-sm text-left text-muted-foreground hover:bg-muted/60 focus-ring-visible"
+      className={cn(
+        'touch-hit-area rounded-sm text-left text-muted-foreground hover:bg-muted/60 focus-ring-visible',
+        QUERY_VALUE_CLASS,
+      )}
       aria-label={
         display === ''
           ? t('queryResult.cell.set', { column: label })

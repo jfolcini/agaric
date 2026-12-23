@@ -178,7 +178,7 @@ interface UndoStore {
    */
   discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
 
-  /** The page appears: its visit, and with it an empty history, starts now. */
+  /** The page appears: its visit, and with it an empty history, starts now, unless one is running. */
   beginVisit: (pageId: string) => void
 
   /**
@@ -792,6 +792,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     },
 
     beginVisit: (pageId: string) => {
+      if (get().pages.get(pageId)?.visitStart !== undefined) return
       const visitStart = Date.now()
       set((state) => ({
         pages: setPageState(state.pages, pageId, () => emptyPageState(visitStart)),

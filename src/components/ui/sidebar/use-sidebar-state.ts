@@ -1,14 +1,14 @@
 import * as React from 'react'
 
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 /**
  * State hook for the Sidebar primitive.
  *
  * Extracted from `sidebar.tsx` to keep the host file focused on the 22
  * sub-component renderers. Owns:
- *   - Controlled / uncontrolled `open` state (with cookie persistence).
+ *   - Controlled / uncontrolled `open` state persisted to localStorage.
  *   - `openMobile` Sheet visibility.
  *   - `isMobile`: whether the sidebar is the Sheet rather than pinned
  *     (`usePhoneLayout`).
@@ -21,8 +21,6 @@ import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
  * `SidebarProvider`.
  */
 
-export const SIDEBAR_COOKIE_NAME = 'sidebar_state'
-export const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 export const SIDEBAR_WIDTH_DEFAULT = 224
 export const SIDEBAR_WIDTH_MIN = 120
 
@@ -75,7 +73,9 @@ export function useSidebarState({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const [_open, _setOpen] = React.useState(() =>
+    hasPreference(PREFERENCES.sidebarOpen) ? readPreference(PREFERENCES.sidebarOpen) : defaultOpen,
+  )
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -86,8 +86,7 @@ export function useSidebarState({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      writePreference(PREFERENCES.sidebarOpen, openState)
     },
     [setOpenProp, open],
   )

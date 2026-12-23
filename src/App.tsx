@@ -68,6 +68,7 @@ import { useSyncExportRefused } from '@/hooks/useSyncExportRefused'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { useTheme } from '@/hooks/useTheme'
+import { useTray } from '@/hooks/useTray'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -453,6 +454,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // The tray icon, while closing the window keeps the app running.
+  useTray()
   const { syncing, syncAll } = useSyncTrigger()
   const isOnline = useOnlineStatus()
   const phoneLayout = usePhoneLayout()
@@ -469,6 +472,7 @@ function App() {
     bugReportPrefill,
     setBugReportPrefill,
     quickCaptureOpen,
+    quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
     setQuickCapturePrefill,
@@ -844,7 +848,7 @@ function App() {
              */}
             {/* The hairline is the header's own (each is a centred column), so it runs
                 the column's width, not the window's. */}
-            <ViewHeaderOutletSlot className="px-(--pane-gutter) pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
+            <ViewHeaderOutletSlot className="pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
             <ScrollArea
               viewportRef={setMainContentViewport}
               className="flex-1"
@@ -875,7 +879,7 @@ function App() {
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 className={cn(
-                  'flex flex-1 min-h-0 flex-col',
+                  'flex flex-1 min-h-0 flex-col pr-(--side-room)',
                   fadeVisible
                     ? 'opacity-100 transition-opacity duration-normal ease-smooth'
                     : 'opacity-0',
@@ -985,10 +989,10 @@ function App() {
       </FeatureErrorBoundary>
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the floating button, and
-          `agaric://capture` links (#6555). Gated on `quickCaptureOpen`
-          + lazy-loaded so the editor surface stays off the critical path
-          until the chord fires. */}
-      {quickCaptureOpen && (
+          `agaric://capture` links (#6555). Lazy-loaded on its first open, so
+          the editor surface stays off the critical path until the chord
+          fires, and mounted from then on: it holds the unsaved text. */}
+      {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <Suspense fallback={null}>
             <QuickCaptureDialog

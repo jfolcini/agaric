@@ -606,7 +606,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
       .locator(`[role="gridcell"][data-date="${today}"]`)
     await expect(cell).toBeVisible()
     const { marker, box, count } = await cell.evaluate((el) => {
-      const first = el.firstElementChild
+      const first = el.querySelector('span')
       const total = [...el.querySelectorAll('span')].find(
         (n) => n !== first && /^\d+$/.test(n.textContent ?? ''),
       )

@@ -20,6 +20,9 @@
 //! again after each sync session that changed something: a session is what
 //! brings in another device's same-named page, tag or journal day.
 //!
+//! The undeclared date move follows them: SQL only, in one statement, with
+//! an agenda rebuild when it moved a row.
+//!
 //! The one-shot #5074 agenda rewrite follows the repairs, whatever they
 //! found: `DESIRED_AGENDA_SQL` changed under rows already in `agenda_cache`
 //! and only a rebuild rewrites them. An `app_settings` marker retires it once
@@ -39,6 +42,7 @@ use crate::db::CommandTx;
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_engine::repair::RepairOp;
+use agaric_engine::repair::as_text::move_dates_and_refs_to_text;
 use agaric_engine::repair::attachments::hydrate_attachments_into_engine;
 use agaric_engine::repair::completed_at::repair_completed_at;
 use agaric_engine::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
@@ -106,6 +110,12 @@ pub async fn repair_unreachable_content_at_boot(
 
     run_or_log(pool, device_id, materializer, Repair::Attachments).await;
     run_or_log(pool, device_id, materializer, Repair::PropertyDefinitions).await;
+    if let Err(e) = move_dates_and_refs(pool, read_pool).await {
+        tracing::error!(
+            error = %e,
+            "moving dates and refs to text failed — boot continues; the next boot retries it"
+        );
+    }
 
     // Whatever the repairs found — a vault whose repairs find nothing is
     // exactly the one whose junk agenda rows would otherwise never clear.
@@ -117,6 +127,20 @@ pub async fn repair_unreachable_content_at_boot(
             "agenda cache rewrite failed — boot continues; the next boot retries it (#5074)"
         ),
     }
+}
+
+/// Move the dates and refs a reprojection holds as text to text
+/// ([`agaric_engine::repair::as_text`]), then rebuild the agenda rows the
+/// dates left.
+async fn move_dates_and_refs(pool: &SqlitePool, read_pool: &SqlitePool) -> Result<(), AppError> {
+    let mut conn = pool.acquire().await?;
+    let moved = move_dates_and_refs_to_text(&mut conn).await?;
+    drop(conn);
+    if moved > 0 {
+        agaric_store::cache::rebuild_agenda_cache_split(pool, read_pool).await?;
+        tracing::info!(moved, "undeclared dates moved to text");
+    }
+    Ok(())
 }
 
 /// What [`repair_after_sync`] did.
@@ -750,6 +774,64 @@ mod tests {
             expected,
             "the marker retires the rewrite: the second boot leaves the cache alone"
         );
+    }
+
+    /// A date an older build left in `value_date` under a key with no
+    /// definition becomes text at boot and leaves the agenda; a second boot
+    /// finds nothing to move.
+    #[tokio::test]
+    async fn boot_moves_an_undeclared_date_to_text_and_out_of_the_agenda() {
+        let (pool, _tmp) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        crate::spaces::bootstrap_spaces(&pool, DEV, &mat)
+            .await
+            .unwrap();
+        // The one-shot agenda rewrite runs on this boot, so the next one
+        // rebuilds only for the rows the move changed.
+        repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
+        let page = insert_page(&pool, "Trip").await;
+        for insert in [
+            "INSERT INTO block_properties (block_id, key, value_date) \
+             VALUES (?, 'ends', '2026-03-04')",
+            "INSERT INTO agenda_cache (block_id, source, date) \
+             VALUES (?, 'property:ends', '2026-03-04')",
+        ] {
+            sqlx::query(insert)
+                .bind(&page)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let ops_before = op_log_rows(&pool).await;
+
+        repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
+        mat.flush_background().await.unwrap();
+
+        let held = || async {
+            sqlx::query_as::<_, (Option<String>, Option<String>)>(
+                "SELECT value_text, value_date FROM block_properties \
+                 WHERE block_id = ? AND key = 'ends'",
+            )
+            .bind(&page)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        };
+        assert_eq!(held().await, (Some("2026-03-04".to_owned()), None));
+        assert_eq!(
+            agenda_rows(&pool).await,
+            Vec::new(),
+            "a text is no agenda date"
+        );
+        assert_eq!(
+            op_log_rows(&pool).await,
+            ops_before,
+            "the move writes no op"
+        );
+
+        repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
+        mat.shutdown();
+        assert_eq!(held().await, (Some("2026-03-04".to_owned()), None));
     }
 
     /// The marker is written only once the rewrite commits: a rewrite

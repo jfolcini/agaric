@@ -7,6 +7,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  settleBackend,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -123,4 +124,57 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
   await expect(
     page.locator(`[data-block-id="${task.id}"] [data-testid="task-marker"]`),
   ).toHaveAttribute('aria-label', /^Task: DOING\./)
+})
+
+/**
+ * A date written under a key with no definition is text, on every device, so
+ * it is no agenda date; declaring the key a date makes each such value one.
+ * The task is due today as well: its Due count shows the day's counts are in
+ * before the Review count is looked for.
+ */
+test('a date under a key with no definition reaches the agenda once the key is declared a date @journal @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Undeclared date page',
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const task = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'review the draft',
+    parentId: pageId,
+    index: null,
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+    blockId: null,
+  })
+  await ipc(page, 'set_due_date', { blockId: task.id, date: todayStr() })
+  await ipc(page, 'set_property', {
+    blockId: task.id,
+    key: 'review',
+    value: { value_date: todayStr() },
+  })
+  await settleBackend(page)
+
+  const today = page.locator(`section[id="journal-${todayStr()}"]`)
+  const reviews = today.getByRole('button', { name: /^\d+ Review items?, click to view$/ })
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  await expect(today.getByRole('button', { name: /^\d+ Due items?, click to view$/ })).toBeVisible()
+  await expect(reviews).toHaveCount(0)
+
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'review',
+    valueType: 'date',
+    options: null,
+    multiple: null,
+    description: null,
+  })
+  await settleBackend(page)
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  await expect(reviews).toHaveAccessibleName('1 Review item, click to view')
 })

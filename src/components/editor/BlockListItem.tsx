@@ -5,8 +5,8 @@
  *
  * A clickable `<li>`, read in one order everywhere:
  *   [checkbox or state icon] → [title] → [metadata chips] → [source page]
- * On one line from `sm` up; below it the title keeps the checkbox's line and
- * the chips and source wrap under it.
+ * On one line, or on two (`two-line`, `index.css`): the title keeps the
+ * checkbox's line and the chips and source wrap under it.
  *
  * The leading control and the chips are rendered from typed primitive props
  * (`taskState`, `priority`, `dueDate`, `scheduledDate`, `dependencyBlockId`,
@@ -16,7 +16,7 @@
 
 import { CalendarDays, CheckCircle2 } from 'lucide-react'
 import type React from 'react'
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, type DateKind } from '@/components/common/DateChip'
@@ -34,10 +34,13 @@ import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
+import { useWeekStart } from '@/hooks/useWeekStart'
 import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
+import { parseISODate } from '@/stores/journal'
 import { useResolveStore } from '@/stores/resolve'
 
 // Lazy: react-day-picker loads when a reschedule popover first opens,
@@ -54,6 +57,7 @@ interface RowDateChipProps {
   kind: DateKind
   blockId: string | null | undefined
   date: string
+  closed: boolean
   onDateChanged: (() => void) | undefined
 }
 
@@ -61,6 +65,7 @@ function RowDateChipInner({
   kind,
   blockId,
   date,
+  closed,
   onDateChanged,
 }: RowDateChipProps): React.ReactElement {
   const { t } = useTranslation()
@@ -70,7 +75,8 @@ function RowDateChipInner({
     <DateChip
       kind={kind}
       date={date}
-      className={kind === 'due' ? 'agenda-results-due' : undefined}
+      closed={closed}
+      className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     />
@@ -113,6 +119,7 @@ RowDateChip.displayName = 'RowDateChip'
 
 interface RowLeadProps {
   blockId: string | null | undefined
+  textId: string
   taskState: string | null | undefined
   statusIconState: string | null | undefined
   statusIconShowDone: boolean | undefined
@@ -123,6 +130,7 @@ interface RowLeadProps {
 /** What leads the row, before its title: the task checkbox, or a state icon. */
 function RowLead({
   blockId,
+  textId,
   taskState,
   statusIconState,
   statusIconShowDone,
@@ -133,7 +141,12 @@ function RowLead({
   return (
     <>
       {taskState && blockId && (
-        <TaskMarkerButton blockId={blockId} todoState={taskState} onSetTodo={setTaskState} />
+        <TaskMarkerButton
+          blockId={blockId}
+          textId={textId}
+          todoState={taskState}
+          onSetTodo={setTaskState}
+        />
       )}
 
       {statusIconState !== undefined && (
@@ -156,6 +169,7 @@ function RowLead({
 
 interface RowMetadataProps {
   blockId: string | null | undefined
+  taskState: string | null | undefined
   priority: string | null | undefined
   priorityBadgeClassName: string | undefined
   dueDate: string | null | undefined
@@ -168,6 +182,7 @@ interface RowMetadataProps {
 /** The chips after the title, in a block's own order: priority, due, scheduled. */
 function RowMetadataInner({
   blockId,
+  taskState,
   priority,
   priorityBadgeClassName,
   dueDate,
@@ -176,6 +191,7 @@ function RowMetadataInner({
   dependencyBlockId,
   note,
 }: RowMetadataProps): React.ReactElement {
+  const closed = isClosedTaskState(taskState)
   return (
     <>
       {priority != null && priority !== '' && (
@@ -190,7 +206,13 @@ function RowMetadataInner({
       )}
 
       {dueDate && (
-        <RowDateChip kind="due" blockId={blockId} date={dueDate} onDateChanged={onDateChanged} />
+        <RowDateChip
+          kind="due"
+          blockId={blockId}
+          date={dueDate}
+          closed={closed}
+          onDateChanged={onDateChanged}
+        />
       )}
 
       {scheduledDate && (
@@ -198,6 +220,7 @@ function RowMetadataInner({
           kind="scheduled"
           blockId={blockId}
           date={scheduledDate}
+          closed={closed}
           onDateChanged={onDateChanged}
         />
       )}
@@ -212,8 +235,32 @@ function RowMetadataInner({
 const RowMetadata = memo(RowMetadataInner)
 RowMetadata.displayName = 'RowMetadata'
 
+/** The row's calendar, on the date `reschedule` replaces: the due date before the scheduled one. */
+function RescheduleCalendar({
+  date,
+  onSelect,
+}: {
+  date: string | null | undefined
+  onSelect: (date: Date) => void
+}): React.ReactElement {
+  const { weekStartsOn } = useWeekStart()
+  const selected = (date ? parseISODate(date) : null) ?? undefined
+  return (
+    <Calendar
+      mode="single"
+      // Picking the selected day again keeps it rather than deselecting it.
+      required
+      selected={selected}
+      {...(selected !== undefined && { defaultMonth: selected })}
+      weekStartsOn={weekStartsOn}
+      onSelect={onSelect}
+      data-testid="reschedule-calendar"
+    />
+  )
+}
+
 /**
- * Below `sm` the title keeps the first line, after the leading status icon
+ * On two lines the title keeps the first, after the leading status icon
  * (the row's only `svg` child) or task checkbox, and the chips and source wrap
  * under it: on one line a 360 px phone squeezed the title to a few characters
  * a line. The leading control hangs in the row's padding (a negative margin as
@@ -225,16 +272,16 @@ function leadHangClass({
   statusIconState,
   statusIconShowDone,
   showCompletedIcon,
-}: Omit<RowLeadProps, 'blockId' | 'completedIconClassName'>): string | undefined {
+}: Omit<RowLeadProps, 'blockId' | 'textId' | 'completedIconClassName'>): string | undefined {
   if (taskState) {
     // The checkbox's 1.125em box and its p-0.5, then the row's gap-2.
-    return 'max-sm:pl-[calc(0.75rem+1.875rem)] max-sm:[&>.task-marker]:-ml-[1.875rem] max-sm:[&>.task-marker]:self-start'
+    return 'two-line:pl-[calc(0.75rem+1.875rem)] two-line:[&>.task-marker]:-ml-[1.875rem] two-line:[&>.task-marker]:self-start'
   }
   const hasIcon =
     showCompletedIcon === true ||
     (statusIconState !== undefined && !(statusIconState === 'DONE' && statusIconShowDone === false))
   return hasIcon
-    ? 'max-sm:pl-[calc(0.75rem+1.5rem)] max-sm:[&>svg]:-ml-6 max-sm:[&>svg]:self-start max-sm:[&>svg]:mt-0.5'
+    ? 'two-line:pl-[calc(0.75rem+1.5rem)] two-line:[&>svg]:-ml-6 two-line:[&>svg]:self-start two-line:[&>svg]:mt-0.5'
     : undefined
 }
 
@@ -271,12 +318,13 @@ export interface BlockListItemProps {
   /** Scheduled date chip — ISO YYYY-MM-DD. Omit / null / empty to skip. */
   scheduledDate?: string | null
   /**
-   * Block ID for the checkbox and the inline date editors. Separate from
-   * the outer `blockId` prop so callers can render them without opting
-   * into HTML5 drag + the touch-only reschedule button (e.g. `AgendaResults`).
+   * Block ID for the checkbox, the inline date editors and an undated task's
+   * calendar button. Separate from the outer `blockId` prop so callers can
+   * render them without opting into HTML5 drag and the calendar button a
+   * dated row gets on touch (e.g. `AgendaResults`).
    */
   dueDateBlockId?: string | null
-  /** Callback fired after an inline date editor saves. */
+  /** Callback fired after an inline date editor or the calendar saves. */
   onDateChanged?: () => void
   /** Plain text after the chips, e.g. how long a task has been overdue. */
   note?: string
@@ -309,7 +357,7 @@ export interface BlockListItemProps {
   testId?: string
   /** Block ID — when provided, enables native HTML5 drag for rescheduling. */
   blockId?: string
-  /** Callback fired after rescheduling a block via the touch calendar popover. */
+  /** Callback fired after rescheduling a block via the calendar popover. */
   onReschedule?: (blockId: string, newDate: string) => void
   /** Whether this item is focused via keyboard navigation. */
   isFocused?: boolean
@@ -369,6 +417,7 @@ function BlockListItemInner({
     useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const datePicked = useRef(false)
   const { reschedule } = useBlockReschedule()
 
   // The resolve callbacks are stable identities (`useCallback` with empty
@@ -406,27 +455,28 @@ function BlockListItemInner({
     ],
   )
 
-  const handleDateSelect = useCallback(
-    async (date: Date | undefined) => {
-      if (!date || !blockId) return
-      const dateStr = formatDate(date)
-      setPopoverOpen(false)
-      if (onReschedule) {
-        onReschedule(blockId, dateStr)
-        return
-      }
-      try {
-        await reschedule(blockId, dateStr)
-        notify.success(t('journal.rescheduled', { date: dateStr }))
-      } catch (err) {
-        reportIpcError('BlockListItem', 'journal.rescheduleFailed', err, t, {
-          blockId,
-          dateStr,
-        })
-      }
-    },
-    [blockId, onReschedule, reschedule, t],
-  )
+  const rowBlockId = dueDateBlockId ?? blockId
+  const undatedTask = !!taskState && !dueDate && !scheduledDate
+
+  const handleDateSelect = async (id: string, date: Date): Promise<void> => {
+    const dateStr = formatDate(date)
+    datePicked.current = true
+    setPopoverOpen(false)
+    if (onReschedule) {
+      onReschedule(id, dateStr)
+      return
+    }
+    try {
+      await reschedule(id, dateStr)
+      notify.success(t('journal.rescheduled', { date: dateStr }))
+      onDateChanged?.()
+    } catch (err) {
+      reportIpcError('BlockListItem', 'journal.rescheduleFailed', err, t, {
+        blockId: id,
+        dateStr,
+      })
+    }
+  }
 
   // Roving tabindex. When a consumer drives keyboard navigation it
   // passes `isFocused`: the focused row is the single tab stop (`0`) and the
@@ -446,6 +496,7 @@ function BlockListItemInner({
     [rowRef, liRef],
   )
 
+  const textId = useId()
   const leadHang = leadHangClass({
     taskState,
     statusIconState,
@@ -461,9 +512,9 @@ function BlockListItemInner({
       data-index={dataIndex}
       className={cn(
         listRowVariants({
-          // Two lines below `sm`, so less padding around them: the row stays
+          // On two lines there is less padding around them: the row stays
           // near one touch target tall.
-          className: 'gap-2 cursor-pointer max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5',
+          className: 'gap-2 cursor-pointer two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
         }),
         leadHang,
         blockId && 'cursor-grab',
@@ -485,7 +536,8 @@ function BlockListItemInner({
       }}
     >
       <RowLead
-        blockId={dueDateBlockId ?? blockId}
+        blockId={rowBlockId}
+        textId={textId}
         taskState={taskState}
         statusIconState={statusIconState}
         statusIconShowDone={statusIconShowDone}
@@ -497,8 +549,9 @@ function BlockListItemInner({
           via contentClassName="line-clamp-2" when a truncated preview is needed
           (e.g. SearchPanel). Agenda shows full content. */}
       <span
+        id={textId}
         className={cn(
-          'tag-chip-row text-block-sm min-w-0 max-sm:basis-full bidi-plaintext',
+          'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
           contentClassName,
         )}
       >
@@ -506,7 +559,8 @@ function BlockListItemInner({
       </span>
 
       <RowMetadata
-        blockId={dueDateBlockId ?? blockId}
+        blockId={rowBlockId}
+        taskState={taskState}
         priority={priority}
         priorityBadgeClassName={priorityBadgeClassName}
         dueDate={dueDate}
@@ -516,36 +570,20 @@ function BlockListItemInner({
         note={note}
       />
 
-      {/* Source page breadcrumb */}
-      {pageId && (
-        <span
-          className={cn(
-            // Below `sm` it takes what the chips leave of their line, and
-            // shortens before it wraps onto a line of its own. The padding,
-            // taken back by the margin, holds the link's focus ring (a 2 px
-            // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto max-sm:max-w-none max-sm:min-w-16 max-sm:flex-1 max-sm:basis-0',
-            breadcrumbClassName,
-          )}
-        >
-          {breadcrumbArrow}{' '}
-          {breadcrumbAsLink ? (
-            <PageLink pageId={pageId} title={pageTitle} />
-          ) : (
-            displayPageTitle(pageTitle)
-          )}
-        </span>
-      )}
-
-      {/* Reschedule button — visible on touch devices */}
-      {blockId && (
+      {/* Reschedule button: on touch for every row that drags with a mouse; on an
+          undated task, which has no chip to edit, for a mouse and the Agenda too.
+          Before the page name, so a hidden one leaves the names aligned. */}
+      {rowBlockId && (blockId || undatedTask) && (
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               // Its 44 px target is the invisible hit area: as a 44 px box it
               // made every row two targets tall.
-              className="reschedule-btn hidden coarse:inline-flex shrink-0 items-center justify-center rounded-md p-0.5 max-sm:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent transition-colors touch-hit-area focus-ring-visible"
+              className={cn(
+                'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
+                undatedTask ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
+              )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
@@ -561,15 +599,42 @@ function BlockListItemInner({
               className="w-auto p-0"
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
+              // The date just picked can take the button away, and the focus with it.
+              onCloseAutoFocus={(e) => {
+                if (!datePicked.current) return
+                datePicked.current = false
+                e.preventDefault()
+                rowRef.current?.focus()
+              }}
             >
-              <Calendar
-                mode="single"
-                onSelect={(date) => void handleDateSelect(date)}
-                data-testid="reschedule-calendar"
+              <RescheduleCalendar
+                date={dueDate || scheduledDate}
+                onSelect={(date) => void handleDateSelect(rowBlockId, date)}
               />
             </PopoverContent>
           </Suspense>
         </Popover>
+      )}
+
+      {/* Source page breadcrumb */}
+      {pageId && (
+        <span
+          className={cn(
+            // On two lines it takes what the chips leave of their line, and
+            // shortens before it wraps onto a line of its own. The padding,
+            // taken back by the margin, holds the link's focus ring (a 2 px
+            // gap and 3 px of outline), which `truncate` would clip.
+            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
+            breadcrumbClassName,
+          )}
+        >
+          {breadcrumbArrow}{' '}
+          {breadcrumbAsLink ? (
+            <PageLink pageId={pageId} title={pageTitle} />
+          ) : (
+            displayPageTitle(pageTitle)
+          )}
+        </span>
       )}
     </li>
   )

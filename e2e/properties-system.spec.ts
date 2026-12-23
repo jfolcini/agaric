@@ -208,6 +208,78 @@ test.describe('Set property via drawer @editor', () => {
   })
 })
 
+test.describe('Properties the drawer creates and leaves out @editor @pages', () => {
+  const BLOCK = SEED_IDS.BLOCK_GS_1
+
+  async function openDrawer(page: Page) {
+    await page
+      .locator(`[data-testid="sortable-block"][data-block-id="${BLOCK}"]`)
+      .click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Properties/ })
+      .click()
+    const sheet = activeSheet(page)
+    await expect(sheet.getByText('Block properties')).toBeVisible()
+    return sheet
+  }
+
+  test('a property with a new name is created from a block, and its value is kept', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    let sheet = await openDrawer(page)
+    await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
+    const picker = activePopover(page)
+    await picker.getByLabel('Search definitions').fill('mileage')
+    await picker.getByRole('button', { name: /^Create "mileage"/ }).click()
+    await chooseSelectOption(page, 'Value type', 'number')
+    await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+
+    const field = sheet.getByTestId('property-value-input-mileage')
+    await field.fill('42')
+    await field.press('Enter')
+    await expect
+      .poll(async () => {
+        const row = await ipc<{ value_num: number | null } | null>(page, 'get_property', {
+          blockId: BLOCK,
+          key: 'mileage',
+        })
+        return row?.value_num
+      })
+      .toBe(42)
+    expect(await storedDefinition(page, 'mileage')).toMatchObject({ value_type: 'number' })
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+
+    await reopenPage(page, 'Getting Started')
+    sheet = await openDrawer(page)
+    await expect(sheet.getByTestId('property-value-input-mileage')).toHaveValue('42')
+  })
+
+  test("a bookmark and a list's style are not properties the user sees", async ({ page }) => {
+    await waitForBoot(page)
+    for (const [blockId, key, value] of [
+      [QUICK_NOTES, 'bookmark', { value_num: 1 }],
+      [BLOCK, 'listStyle', { value_text: 'bullet' }],
+    ] as const) {
+      await ipc(page, 'set_property', { blockId, key, value })
+    }
+
+    await openPage(page, 'Getting Started')
+    const sheet = await openDrawer(page)
+    await expect(sheet.getByText('No properties set')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+
+    await openPage(page, 'Quick Notes')
+    const dialog = await openPagePropertiesFromMenu(page)
+    await expect(dialog.getByRole('button', { name: 'Add property' })).toBeVisible()
+    await expect(dialog.getByText('bookmark', { exact: false })).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: /^Properties \d+$/, includeHidden: true }),
+    ).toHaveCount(0)
+  })
+})
+
 // ===========================================================================
 // 4. Delete a property from a block
 // ===========================================================================

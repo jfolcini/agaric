@@ -37,6 +37,7 @@ import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { saveBlob } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
+import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
@@ -178,7 +179,9 @@ export function PageHeader({
   // component).
   const [kebabOpen, setKebabOpen] = useState(false)
   const [propertiesOpen, setPropertiesOpen] = useState(false)
-  const propertyCount = usePageProperties(pageId).data?.length ?? 0
+  const propertyCount = (usePageProperties(pageId).data ?? []).filter((p) =>
+    isListedPropertyKey(p.key),
+  ).length
 
   // --- Page-level undo/redo ---
   const canRedo = useUndoStore((state) => {

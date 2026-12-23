@@ -60,6 +60,7 @@ pub mod sync_event_sinks;
 // The sync half of `StatusInfo`, kept out of `materializer/` so that
 // module does not depend on `agaric_sync`.
 pub mod sync_host;
+pub mod tray;
 pub mod ulid;
 
 /// Single source of truth for the list of Tauri commands exposed to the
@@ -272,6 +273,9 @@ macro_rules! agaric_commands {
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
             $crate::commands::notifier::set_reminder_text,
+            // Keep running when the window closes, and the tray icon
+            $crate::commands::tray::get_keep_running,
+            $crate::commands::tray::set_keep_running::<tauri::Wry>,
             // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,
@@ -2995,18 +2999,10 @@ fn install_panic_hook() {
 /// (`crate::main_thread`).
 #[cfg(desktop)]
 fn focus_and_forward_launch(app: &tauri::AppHandle, args: Vec<String>) {
-    use tauri::Manager;
     use tauri_plugin_deep_link::DeepLinkExt;
     let handle = app.clone();
     main_thread::run(app, move || {
-        if let Some(window) = handle.get_webview_window("main") {
-            if let Err(e) = window.show() {
-                tracing::warn!(error = %e, "second launch: could not show the window");
-            }
-            if let Err(e) = window.set_focus() {
-                tracing::warn!(error = %e, "second launch: could not focus the window");
-            }
-        }
+        tray::show_window(&handle);
         // The deep-link plugin keeps a lone argument in one of
         // `tauri.conf.json`'s schemes (`agaric`) and ignores anything else.
         handle.deep_link().handle_cli_arguments(args.into_iter());
@@ -3085,6 +3081,12 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     #[cfg(desktop)]
     {
         tauri_builder = tauri_builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    }
+
+    // Closing hides the window while the tray icon stands.
+    #[cfg(desktop)]
+    {
+        tauri_builder = tauri_builder.plugin(tray::plugin());
     }
 
     // Register `tauri-plugin-global-shortcut` so the JS API can
@@ -3656,6 +3658,11 @@ mod specta_tests {
             .constant("EVENT_SYNC_ERROR", EVENT_SYNC_ERROR)
             .constant("EVENT_BLOCKS_CHANGED", EVENT_BLOCKS_CHANGED)
             .constant("EVENT_SYNC_LOCAL_TEXT_KEPT", EVENT_SYNC_LOCAL_TEXT_KEPT)
+            // The Trash says how long it keeps a deleted item.
+            .constant(
+                "TOMBSTONE_RETENTION_DAYS",
+                crate::maintenance::TOMBSTONE_RETENTION_DAYS,
+            )
             .dangerously_cast_bigints_to_number()
             // tauri-specta rc.26 made both of these opt-outs. Every caller reads
             // the `{ status, data | error }` result, so a throwing command would

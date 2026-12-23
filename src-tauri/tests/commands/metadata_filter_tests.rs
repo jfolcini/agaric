@@ -698,6 +698,50 @@ async fn prop_filter_matches_value_date_column() {
     assert_eq!(ids, vec![B_DOING_P1]);
 }
 
+/// A day under a key with no definition is held as text, and the value's
+/// shape cannot tell which the key holds, so `=` reads both columns.
+#[tokio::test]
+async fn prop_filter_on_a_day_matches_it_held_as_text_too() {
+    let (pool, _dir) = pool().await;
+    seed_corpus(&pool).await;
+    seed_property(&pool, B_TODO_P1, "deadline", "2026-05-17").await;
+    seed_property_date(&pool, B_DOING_P1, "deadline", "2026-05-17").await;
+    seed_property(&pool, B_DONE, "deadline", "2026-06-01").await;
+    let deadline = || {
+        vec![SearchPropertyFilter {
+            key: "deadline".into(),
+            value: "2026-05-17".into(),
+        }]
+    };
+    let matching = |filter: SearchFilter| {
+        let pool = pool.clone();
+        async move {
+            let resp = search_blocks_inner(&pool, "alpha".into(), None, Some(50), filter, None)
+                .await
+                .unwrap();
+            let mut ids: Vec<String> = resp.items.into_iter().map(|r| r.id.into()).collect();
+            ids.sort();
+            ids
+        }
+    };
+    let on = matching(SearchFilter {
+        property_filters: deadline(),
+        ..search_filter(SearchScope::AllSpaces)
+    })
+    .await;
+    assert_eq!(on, [B_TODO_P1, B_DOING_P1], "as text and as a date");
+    let off = matching(SearchFilter {
+        excluded_property_filters: deadline(),
+        ..search_filter(SearchScope::AllSpaces)
+    })
+    .await;
+    assert_eq!(
+        off,
+        [B_TODO_P2, B_DONE, B_NOSTATE],
+        "and `-prop:` leaves both out"
+    );
+}
+
 #[tokio::test]
 async fn prop_value_ref_is_not_auto_inferred_typed() {
     // #properties-typed-always — BEHAVIOUR CHANGE (was

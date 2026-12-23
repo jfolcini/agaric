@@ -141,7 +141,8 @@ interface TagColorStyle {
 /**
  * The inline style that paints a tag chip or badge in the tag's colour, or
  * `undefined` for an uncoloured tag, which keeps its default look. The text is
- * the colour pulled halfway to the theme's ink, on a light tint of the colour:
+ * the colour pulled halfway to black, or to white in a dark theme, on a light tint
+ * of the colour:
  * the bare colour as text on a light page, or white on the colour, is too faint
  * to read for most presets.
  */
@@ -149,7 +150,7 @@ export function tagColorStyle(value: string | undefined): TagColorStyle | undefi
   if (!value) return undefined
   return {
     '--tag-color': resolveTagBackground(value),
-    color: 'color-mix(in oklab, var(--tag-color) 50%, var(--foreground))',
+    color: 'color-mix(in oklab, var(--tag-color) 50%, var(--tag-ink))',
     backgroundColor: 'color-mix(in oklab, var(--tag-color) 15%, transparent)',
   }
 }

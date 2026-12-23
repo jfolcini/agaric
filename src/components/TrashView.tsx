@@ -45,7 +45,7 @@ import { useTrashFilter } from '@/hooks/useTrashFilter'
 import { useTrashListShortcuts } from '@/hooks/useTrashListShortcuts'
 import { isInvalidOperation, unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
+import { commands, TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { takenNameReason } from '@/lib/error-display'
@@ -511,6 +511,13 @@ export function TrashView(): React.ReactElement {
             ),
           })}
       />
+
+      {/* An empty bin says it in its empty state. */}
+      {blocks.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
+        </p>
+      )}
 
       {/* Filter input — SearchInput already provides an inline ✕ clear button
  with proper touch-target + focus-ring + a11y per AGENTS.md. */}

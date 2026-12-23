@@ -19,7 +19,10 @@ import { Lock, RotateCcw } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { HistoryItemCore } from '@/components/HistoryListItem/HistoryItemCore'
+import {
+  HistoryItemCore,
+  type HistoryItemCoreProps,
+} from '@/components/HistoryListItem/HistoryItemCore'
 import { DiffDisplay } from '@/components/rendering/DiffDisplay'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -64,6 +67,7 @@ export { HistoryItemCore, opIcon } from '@/components/HistoryListItem/HistoryIte
 
 export interface HistoryListItemProps {
   entry: HistoryEntry
+  deletedName?: HistoryItemCoreProps['deletedName']
   index: number
   isSelected: boolean
   isFocused: boolean
@@ -95,6 +99,7 @@ export interface HistoryListItemProps {
 
 function HistoryListItemInner({
   entry,
+  deletedName,
   index,
   isSelected,
   isFocused,
@@ -168,6 +173,7 @@ function HistoryListItemInner({
         {/* Shared core content */}
         <HistoryItemCore
           entry={entry}
+          deletedName={deletedName}
           isExpanded={isExpanded}
           isLoadingDiff={isLoadingDiff}
           onToggleDiff={onToggleDiff}

@@ -17,7 +17,7 @@ import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import type { TodoState } from '@/lib/task-states'
-import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
+import { TASK_STATE_TO_MARKER, taskStateFromMarker } from '@/lib/task-states'
 import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 import {
   type TypedHandlers,
@@ -47,6 +47,7 @@ import {
   renumberSiblings,
   restoreCohort,
   spaceRootGroup,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   taskLineOf,
@@ -1089,7 +1090,7 @@ function writeBatchTypedProperties(
       ...listField({ value_list: value.value_list ?? null }),
     }
     if (!properties.has(id)) properties.set(id, new Map())
-    properties.get(id)?.set(key, { block_id: id, key, ...fields })
+    properties.get(id)?.set(key, { block_id: id, key, ...storedPropertyFields(id, key, fields) })
     const op = pushOp('set_property', { block_id: id, key, ...fields })
     return { device_id: op.device_id, seq: op.seq }
   })
@@ -2472,12 +2473,15 @@ export const blocksHandlers = {
   // Appends a content block to today's daily page in the requested space,
   // creating the day first when it is missing — born with the space's
   // journal template, as `createPageInSpace` mirrors — and returns
-  // the new BlockRow.
+  // the new BlockRow. A leading checkbox becomes the block's task state.
   // ---------------------------------------------------------------------------
 
   quick_capture_block: (args) => {
     const a = args as Record<string, unknown>
-    const content = (a['content'] as string) ?? ''
+    const typed = (a['content'] as string) ?? ''
+    const checkbox = /^(?:[-*] )?\[([ xX/-])\](?: |$)/.exec(typed)
+    const content = checkbox === null ? typed : typed.slice(checkbox[0].length)
+    const todoState = checkbox === null ? null : taskStateFromMarker(checkbox[1] as string)
     const spaceId = (a['spaceId'] as string | null) ?? null
     // Local date, like the seed's daily page and the backend's `chrono::Local`.
     const todayIso = todayDate()
@@ -2492,7 +2496,7 @@ export const blocksHandlers = {
       page_id: parentId,
       position: 0,
       deleted_at: null,
-      todo_state: null,
+      todo_state: todoState,
       priority: null,
       due_date: null,
       scheduled_date: null,
@@ -2506,6 +2510,9 @@ export const blocksHandlers = {
       block_type: 'content',
       position: row.position,
     })
+    if (todoState !== null) {
+      pushOp('set_property', { block_id: id, key: 'todo_state', from_value: null })
+    }
     return row
   },
 } satisfies Pick<

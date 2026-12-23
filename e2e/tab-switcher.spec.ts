@@ -74,3 +74,51 @@ test.describe('tab switcher @pages', () => {
     await expect(pageTitle(page)).toHaveText('Projects')
   })
 })
+
+test.describe('a crowded tab strip @pages', () => {
+  test.use({ viewport: { width: 1024, height: 768 } })
+
+  test('scrolls to the tab a shortcut or the switcher activates, and the page stays put', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('button', { name: 'Pages', exact: true })
+      .click()
+    const row = page.locator('.page-browser-item', { hasText: 'Quick Notes' })
+    for (let opened = 2; opened <= 11; opened++) {
+      await row.click({ button: 'middle' })
+      await expect(tabs(page)).toHaveCount(opened)
+    }
+    await expect(tabs(page).last()).not.toBeInViewport()
+
+    // Ctrl+9 is the last tab.
+    await page.keyboard.press('Control+9')
+    await expect(tabs(page).last()).toHaveAttribute('aria-selected', 'true')
+    await expect(tabs(page).last()).toBeInViewport({ ratio: 0.9 })
+    await expect(tabs(page).first()).not.toBeInViewport()
+
+    await page.keyboard.press('Control+1')
+    await expect(tabs(page).first()).toHaveAttribute('aria-selected', 'true')
+    await expect(tabs(page).first()).toBeInViewport({ ratio: 0.9 })
+
+    await caret(page).click()
+    await switcher(page).getByRole('option').last().click()
+    await expect(tabs(page).last()).toHaveAttribute('aria-selected', 'true')
+    await expect(tabs(page).last()).toBeInViewport({ ratio: 0.9 })
+    // Its list scrolls too.
+    await expect(switcher(page)).toHaveCount(0)
+
+    // Only the strip moved, and only along itself.
+    const moved = await page.evaluate(() =>
+      [document.scrollingElement, ...document.querySelectorAll('*')].flatMap((el) =>
+        el instanceof Element && (el.scrollTop > 0 || el.scrollLeft > 0)
+          ? [{ holdsTheTabs: el.querySelector('[role="tablist"]') !== null, top: el.scrollTop }]
+          : [],
+      ),
+    )
+    expect(moved).toEqual([{ holdsTheTabs: true, top: 0 }])
+  })
+})

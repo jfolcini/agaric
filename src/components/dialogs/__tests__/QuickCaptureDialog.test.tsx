@@ -10,13 +10,15 @@
  *  - Empty / whitespace-only submissions are blocked (button disabled).
  *  - IPC rejection path: shows error toast, keeps dialog open, re-enables
  * Inputs (IPC error-path coverage).
- *  - Dialog is reset (textarea cleared) on each open.
+ *  - Escape, the × and a press outside keep the text for the next open; a
+ *    capture and Cancel clear it.
  *  - axe(container) accessibility audit.
  */
 
 import { type InvokeArgs, invoke } from '@tauri-apps/api/core'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -372,6 +374,93 @@ describe('QuickCaptureDialog', () => {
         userAgent.mockRestore()
       }
     })
+  })
+})
+
+describe('QuickCaptureDialog — text left when it closes', () => {
+  /** The dialog as the app holds it: mounted while closed. */
+  function Host() {
+    const [open, setOpen] = useState(true)
+    const [prefill, setPrefill] = useState<{ text: string } | null>(null)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          open again
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPrefill({ text: 'from a link' })
+            setOpen(true)
+          }}
+        >
+          open the link
+        </button>
+        <QuickCaptureDialog open={open} onOpenChange={setOpen} prefill={prefill} />
+      </>
+    )
+  }
+  const field = () => screen.getByTestId('quick-capture-textarea')
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  it.each([
+    ['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+    ['the ×', (user: UserEvent) => user.click(screen.getByRole('button', { name: 'Close' }))],
+  ])('%s keeps it for the next open', async (_name, close) => {
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.type(field(), 'half a thought')
+    await close(user)
+    await closed()
+    await user.click(screen.getByText('open again'))
+    expect(field()).toHaveValue('half a thought')
+    // Typing goes on where the text ends.
+    await waitFor(() => expect(field()).toHaveFocus())
+    await user.keyboard(', the rest')
+    expect(field()).toHaveValue('half a thought, the rest')
+  })
+
+  it.each([
+    ['Cancel', 'quick-capture-cancel'],
+    ['a capture', 'quick-capture-save'],
+  ])('%s clears it', async (_name, button) => {
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.type(field(), 'done with this')
+    await user.click(screen.getByTestId(button))
+    await closed()
+    await user.click(screen.getByText('open again'))
+    expect(field()).toHaveValue('')
+  })
+
+  it('a dialog gone before it takes the focus raises nothing', () => {
+    const microtasks: VoidFunction[] = []
+    const spy = vi
+      .spyOn(globalThis, 'queueMicrotask')
+      .mockImplementation((task) => void microtasks.push(task))
+    render(<Host />).unmount()
+    spy.mockRestore()
+    expect(microtasks.length).toBeGreaterThan(0)
+    for (const task of microtasks) expect(task).not.toThrow()
+  })
+
+  it('a link sent again after Escape does not add its text twice', async () => {
+    const user = userEvent.setup()
+    render(<Host />)
+    // Not `user.click`: a link comes from outside, so the open dialog does not block it.
+    fireEvent.click(screen.getByText('open the link'))
+    expect(field()).toHaveValue('from a link')
+    await user.keyboard('{Escape}')
+    await closed()
+    fireEvent.click(screen.getByText('open the link'))
+    expect(field()).toHaveValue('from a link')
+
+    // Below the user's own text it is still the last thing there.
+    await user.clear(field())
+    await user.type(field(), 'mine')
+    fireEvent.click(screen.getByText('open the link'))
+    fireEvent.click(screen.getByText('open the link'))
+    expect(field()).toHaveValue('mine\nfrom a link')
   })
 })
 

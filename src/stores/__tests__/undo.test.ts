@@ -823,6 +823,7 @@ describe('useUndoStore', () => {
     }
 
     it('begins with an empty history, whatever was recorded before the page opened', async () => {
+      useUndoStore.getState().endVisit('page1')
       useUndoStore.getState().onNewAction('page1', [{ device_id: 'dev1', seq: 3 }])
 
       useUndoStore.getState().beginVisit('page1')
@@ -831,6 +832,19 @@ describe('useUndoStore', () => {
       expect(await useUndoStore.getState().undo('page1')).toBe(NOTHING_LEFT)
       expect(mockedUndoOp).not.toHaveBeenCalled()
       expect(mockedUndoPageGroup).toHaveBeenCalledWith('page1', NOW, UNDO_GROUP_WINDOW_MS)
+    })
+
+    it('goes on when the page opens after a step was already recorded in it', async () => {
+      useUndoStore.getState().endVisit('page1')
+      useUndoStore.getState().beginVisit('page1')
+      useUndoStore.getState().onNewAction('page1', [{ device_id: 'dev1', seq: 5 }])
+      vi.setSystemTime(NOW + 1000)
+      useUndoStore.getState().beginVisit('page1')
+
+      expect(visitStart('page1')).toBe(NOW)
+      expect(useUndoStore.getState().pages.get('page1')?.undoStack[0]?.refs).toEqual([
+        { device_id: 'dev1', seq: 5 },
+      ])
     })
 
     it('takes back an op of no recorded action, such as an agent’s while the page is open', async () => {
@@ -1573,7 +1587,7 @@ describe('useUndoStore', () => {
     })
 
     describe('positional fallback preserved for ref-less flows', () => {
-      it('a ref-less entry undoes via undoPageGroup (depth/window) and pops the entry', async () => {
+      it('a ref-less entry undoes via undoPageGroup and pops the entry', async () => {
         // A call site that does not thread refs (`set_todo_state`, the
         // multi-select loops, …) pushes a fallback entry.
         useUndoStore.getState().onNewAction('page1')

@@ -5,7 +5,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { logger } from '@/lib/logger'
 import {
@@ -539,6 +539,18 @@ describe('graphLocal', () => {
   ])('reads %s as off at the default depth', (_label, raw) => {
     localStorage.setItem('agaric:graph-local:SPACE_A', raw)
     expect(readPreference(PREFERENCES.graphLocal, 'SPACE_A')).toEqual({ active: false, hops: 2 })
+  })
+})
+
+describe('sidebarOpen', () => {
+  it('is open until this device folds it', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    onTestFinished(() => warn.mockRestore())
+    expect(readPreference(PREFERENCES.sidebarOpen)).toBe(true)
+    localStorage.setItem('agaric:sidebarOpen', 'false')
+    expect(readPreference(PREFERENCES.sidebarOpen)).toBe(false)
+    // A preference of a space or a page warns when read without its id.
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 

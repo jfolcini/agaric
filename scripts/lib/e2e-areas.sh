@@ -24,7 +24,7 @@ AREA_WORDS=(
     tabbar tabs'
   'search: search fts query filter palette'
   'settings: setting preference theme keyboard-config shortcut font language
-    bug-report bugreport'
+    bug-report bugreport tray keeprunning'
   'sidepane: sidepane'
   'spaces: space'
   'sync: sync peer pairing unpair mdns transport device'

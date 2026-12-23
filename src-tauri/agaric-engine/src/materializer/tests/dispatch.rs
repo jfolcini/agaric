@@ -251,7 +251,7 @@ async fn dispatch_op_set_property() {
         &pool,
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: BlockId::test_id("blk-5"),
-            key: "due".into(),
+            key: "meeting_date".into(),
             value_text: None,
             value_num: None,
             value_date: Some("2025-01-15".into()),
@@ -265,7 +265,7 @@ async fn dispatch_op_set_property() {
     mat.dispatch_op(&r).await.unwrap();
     mat.flush_foreground().await.unwrap();
     let row = sqlx::query_as::<_, (String,)>(
-        "SELECT value_date FROM block_properties WHERE block_id = 'BLK-5' AND key = 'due'",
+        "SELECT value_date FROM block_properties WHERE block_id = 'BLK-5' AND key = 'meeting_date'",
     )
     .fetch_one(&pool)
     .await

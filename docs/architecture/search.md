@@ -126,8 +126,7 @@ The page-header click navigates to the page; a block-row click navigates to the 
 The search result tree uses a per-group listbox arrangement, not a single tree, to keep compatibility with the existing roving-tabindex keyboard model (`useListKeyboardNavigation`):
 
 - The outermost container around all groups carries `role="region"` with `aria-label={t('search.resultsRegionLabel')}` — so screen readers announce entering the search-results area.
-- Each `<SearchResultGroup>` is its own `role="listbox"`. Its block rows are `role="option"`. The group's chevron button carries `aria-expanded` reflecting the expand state.
-- The chevron button's accessible name is i18n-driven: `search.groupCollapsedLabel` ("Show matches in {{pageTitle}}") flips to `search.groupExpandedLabel` ("Hide matches in {{pageTitle}}") on toggle.
+- Each `<SearchResultGroup>` is its own `role="listbox"`, named by its page's title. Its block rows are `role="option"`. The group's chevron button carries `aria-expanded` reflecting the expand state.
 
 `role="tree"` was considered and rejected. It demands per-row `aria-level`, `aria-posinset`, and `aria-setsize` accounting on every node, plus a typeahead-search behaviour that conflicts with the search input itself. The per-group listbox arrangement preserves the existing `aria-activedescendant`-based keyboard model without a parallel ARIA layer.
 
@@ -241,7 +240,7 @@ A literal `none` value (case-insensitive) in `state_filter` / `priority_filter` 
 
 ### Property column mapping
 
-`prop:KEY=VALUE` matches one typed column, chosen from the value as typed (`fts::filter_builder::infer_property_value`): a finite number compares `value_num`, an ISO `YYYY-MM-DD` date `value_date`, anything else `value_text`; a list property matches when any of its items equals the value. `value_ref` is never compared, so a ULID-shaped value is text. The filter compiles through `SearchProjection::compile_has_property`, which delegates to the Pages view's SQL. `not-prop:KEY=VALUE` is that clause's `NOT EXISTS`, so a block without the key matches it; an empty value tests whether the key exists. A `prop:` on a `datetime` property matches the local day (#6758).
+`prop:KEY=VALUE` matches by type, chosen from the value as typed (`fts::filter_builder::infer_property_value`): a finite number compares `value_num`, an ISO `YYYY-MM-DD` date `value_date` or `value_text` (a key with no definition holds a day as text), anything else `value_text`; a list property matches when any of its items equals the value. `value_ref` is never compared, so a ULID-shaped value is text. The filter compiles through `SearchProjection::compile_has_property`, which delegates to the Pages view's SQL. `not-prop:KEY=VALUE` is that clause's `NOT EXISTS`, so a block without the key matches it; an empty value tests whether the key exists. A `prop:` on a `datetime` property matches the local day (#6758).
 
 Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` with no `COLLATE NOCASE`).
 

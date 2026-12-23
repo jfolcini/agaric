@@ -161,6 +161,38 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     expect(await stored(page, TODAY_BLOCK)).toBe(EDITED)
   })
 
+  // The pane holds the page's store, so the visit does not end with the last one.
+  test('it does while the day is open in the side pane too', async ({ page }) => {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: `Back to [[${TODAY_PAGE}]]`,
+      parentId: TODAY_PAGE,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+    })
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await editTodayBlock(page)
+    await page
+      .locator('#main-content [data-type="block-link"]')
+      .filter({ visible: true })
+      .first()
+      .click({ modifiers: ['Shift'] })
+    const pane = page.getByRole('complementary', { name: /^Side pane: / })
+    await expect(pane.getByText(EDITED)).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await expect(page.locator('section[id^="journal-2"]')).toHaveCount(7)
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await pane.getByRole('button', { name: 'Close side pane' }).click()
+    await expect(row(page, TODAY_BLOCK)).toHaveText(EDITED)
+    await focusBlockById(page, TODAY_BLOCK)
+    await saveBlock(page, 'Escape')
+    await page.keyboard.press('Control+z')
+
+    await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
+    expect(await stored(page, TODAY_BLOCK)).toBe(EDITED)
+  })
+
   test('the Agenda, which shows no day, says where a change can be undone', async ({ page }) => {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
     await page.keyboard.press('Control+z')

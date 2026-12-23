@@ -1125,6 +1125,17 @@ export const common: Record<string, string> = {
     'Your notes database and the sync engine hold different versions of these rows. A rebuild does not fix this, and syncing can spread either version.',
   'integrity.groupEngineAction': 'Copy the report and file a bug before you sync again.',
 
+  // Translators: integrity check: summary part ({{count}} = rows) and section for the app's
+  // records of attachment files and of spaces, which "Rebuild caches" does not rewrite.
+  'integrity.summaryRecords_one':
+    '{{count}} record of your attachment files or spaces does not match your notes (a rebuild does not fix it).',
+  'integrity.summaryRecords_other':
+    '{{count}} records of your attachment files or spaces do not match your notes (a rebuild does not fix them).',
+  'integrity.groupRecordsTitle': 'Records a rebuild does not rewrite',
+  'integrity.groupRecordsDetail':
+    'The app writes its record of attachment files and its list of spaces as you work, instead of building them from your notes, and these rows no longer match your notes. Rebuilding the caches does not rewrite them.',
+  'integrity.groupRecordsAction': 'Copy the report and file a bug.',
+
   // Translators: integrity check: summary part ({{count}} = blocks) and section for blocks whose
   // internal id is written in a non-standard form. "Empty trash", "Restore all" = Trash buttons.
   'integrity.summaryIds_one':
