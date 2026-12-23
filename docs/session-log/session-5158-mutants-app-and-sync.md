@@ -1,4 +1,4 @@
-# Session 5151 — The week's mutants in the app shell and the sync crate
+# Session 5158 — The week's mutants in the app shell and the sync crate
 
 Part B of the check of what merged after the last full mutation run (`0d3fd157`): the Rust under `src-tauri/src` outside `commands/`, and `agaric-sync`, without the files #7587 owns.
 
