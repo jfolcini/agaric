@@ -1054,16 +1054,25 @@ describe('useBlockActionOrchestration  scrollIntoView', () => {
 })
 
 describe('useBlockActionOrchestration handleMergeWithPrev', () => {
-  it('merges with previous block', async () => {
-    const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
+  it.each([
+    { as: 'as it was typed', stored: 'Beta', typed: 'Beta typed', merged: 'AlphaBeta typed' },
+    { as: 'as stored when nothing was typed', stored: 'Beta', typed: null, merged: 'AlphaBeta' },
+    { as: 'as nothing when it holds no text', stored: null, typed: null, merged: 'Alpha' },
+  ])('merges with previous block, $as', async ({ stored, typed, merged }) => {
+    const params = makeDefaultParams({
+      collapsedVisible: [
+        makeBlock({ id: 'A', depth: 0, content: 'Alpha' }),
+        makeBlock({ id: 'B', depth: 0, content: stored }),
+      ],
+    })
+    params.rovingEditor.unmount = vi.fn(() => typed)
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleMergeWithPrev()
     })
 
-    expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', 'AlphaBeta', { baseText: 'Alpha' })
+    expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', merged, { baseText: 'Alpha' })
     // The delete is `merge_blocks`' own, not a second write from the hook.
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.setFocused).toHaveBeenCalledWith('A')
@@ -1686,6 +1695,21 @@ describe('useBlockActionOrchestration handleMergeById', () => {
     expect(params.mergeInto).toHaveBeenCalledWith('C', 'B', 'BetaCharlie', { baseText: 'Beta' })
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.setFocused).toHaveBeenCalledWith('B')
+  })
+
+  it('merges into the block above it now, not the one above it when it was rendered', async () => {
+    const params = makeDefaultParams()
+    const { result, rerender } = renderHook(() => useBlockActionOrchestration(params))
+    params.collapsedVisible = mountScoped(
+      params.collapsedVisible.filter((block) => block.id !== 'B'),
+    )
+    rerender()
+
+    await act(async () => {
+      await result.current.handleMergeById('C')
+    })
+
+    expect(params.mergeInto).toHaveBeenCalledWith('C', 'A', 'AlphaCharlie', { baseText: 'Alpha' })
   })
 
   it('does nothing for first block', async () => {

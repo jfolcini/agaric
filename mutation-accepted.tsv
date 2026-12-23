@@ -171,6 +171,8 @@ frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [..
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
 frontend	src/editor/extensions/picker-plugin.ts	BooleanLiteral	8	1	return true
 frontend	src/editor/extensions/picker-plugin.ts	OptionalChaining	24	1	const match = items && matchItem?.(await items(text), text)
+# block-link-picker: an id only has to differ from the other rows', which are ULIDs and `__create__`; `isCreate` is what a pick reads.
+frontend	src/editor/extensions/block-link-picker.ts	StringLiteral	5	1	id: '__create_day__',
 # use-block-swipe-actions: every touchstart replaces the whole ref before a move or an end reads it, so its first value is never seen
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1	const stateRef = useRef<SwipeState>({
 frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
@@ -235,6 +237,19 @@ frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	sett
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
 frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
+# task-buckets: a null compared with an ISO date is false either way; these checks are there for the types.
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	8	1	return deadline != null && deadline < today
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	22	1	if (day === today && scheduled != null && scheduled < today) {
+frontend	src/components/agenda/task-buckets.ts	MethodExpression	16	1	const [date] = [due, scheduled]
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	16	1	.filter((d) => d != null)
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	8	1	return date != null && isHere(date, task)
+# task-buckets: scheduled today with nothing overdue, the next lines give the same bucket and date.
+frontend	src/components/agenda/task-buckets.ts	EqualityOperator	43	1	if (day === today && scheduled != null && scheduled < today) {
+# task-buckets: no field is named by this text, and rows sorted by one constant date sort by priority whatever it is; the week reads a deadline only of overdue tasks, which have one.
+frontend	src/components/agenda/task-buckets.ts	StringLiteral	56	1	if (deadline == null) return { bucket: 'noDate', date: '' }
+frontend	src/components/agenda/task-buckets.ts	ArrayDeclaration	3	1	: []
+frontend	src/components/agenda/task-buckets.ts	StringLiteral	80	1	const deadlineOf = (task: BlockRow) => task.due_date ?? task.scheduled_date ?? ''
+frontend	src/components/agenda/task-buckets.ts	StringLiteral	7	1	() => '',
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it

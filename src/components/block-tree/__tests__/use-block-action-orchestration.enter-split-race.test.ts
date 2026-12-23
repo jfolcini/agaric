@@ -35,6 +35,7 @@ import { deferred } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { useBlockFlush } from '@/components/block-tree/use-block-flush'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { announce } from '@/lib/announcer'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocksHandlers } from '@/lib/tauri-mock/handlers/blocks'
 import { blocks as mockBlocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -43,6 +44,8 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+
+vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -189,6 +192,26 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
     expect(lastSplit?.content).toBe('charlie')
     expect(setFocused).toHaveBeenCalledTimes(1)
     expect(setFocused).toHaveBeenCalledWith(lastSplit?.id)
+    expect(announce).toHaveBeenCalledExactlyOnceWith('announce.blockCreated')
+  })
+
+  it('gives the block its editor back with all its text when the split makes no block', async () => {
+    const answer = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'create_block') throw new Error('create failed')
+      return answer?.(cmd, args)
+    })
+    const handle = makeHandle('A', 'alpha\n\nbravo')
+    const setFocused = vi.fn()
+    const { result } = renderOnA(handle, setFocused)
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(handle.mount).toHaveBeenCalledExactlyOnceWith('A', 'alpha\n\nbravo')
+    expect(setFocused).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
   })
 
   // The split focuses its last block only once its creates land, so the editor
