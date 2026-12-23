@@ -202,19 +202,6 @@ describe('DateChip', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it("a count keeps its kind: the glyph and the kind colour, with the caller's words", () => {
-    const { container } = render(
-      <DateChip kind="due" aria-label="4 Due items" onClick={vi.fn()}>
-        4 Due
-      </DateChip>,
-    )
-    const chip = chipOf(container)
-    expect(chip).toHaveAccessibleName('4 Due items')
-    expect(chip).toHaveTextContent('4 Due')
-    expect(chip.querySelector('svg')).toHaveClass('lucide-flag')
-    expect(chip).toHaveClass('bg-date-due', 'text-date-due-foreground')
-  })
-
   it('has no a11y violations, as text and as a button', async () => {
     const { container } = render(
       <p>
