@@ -1,5 +1,5 @@
 /**
- * The README's pictures (`docs/screenshots/`) and AppImageHub's, taken again
+ * The README's pictures (`docs/screenshots/`) and the stores', taken again
  * with `just pictures`. Each is one entry here: its window and look, and what
  * is on it. `scripts/ui-review.mjs` puts `<name>.png` where it belongs.
  */
@@ -10,6 +10,7 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import { ipc, navigateToView } from '../helpers'
 import { goToPage, type JournalMode, journalMode, type Scene } from './app'
+import { demo } from './demo'
 import { seeded, writer } from './seed'
 import type { SetName } from './sets'
 
@@ -62,7 +63,7 @@ async function graph({ page }: Scene): Promise<void> {
   await expect(page.getByTestId('graph-svg')).toBeVisible()
 }
 
-export const PICTURES: Record<'readme' | 'appimagehub', readonly Picture[]> = {
+export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Picture[]> = {
   readme: [
     { name: 'desktop-day', set: 'readme-light', open: journal('Day') },
     { name: 'desktop-week', set: 'readme-wide-light', open: fullWeek },
@@ -75,15 +76,27 @@ export const PICTURES: Record<'readme' | 'appimagehub', readonly Picture[]> = {
     { name: 'phone-search', set: 'readme-phone-dracula', open: search },
   ],
   appimagehub: [
-    { name: 'journal', set: 'appimagehub-light', open: journal('Day') },
+    { name: 'journal', set: 'appimagehub-wide-light', open: journal('Day') },
     { name: 'page', set: 'appimagehub-dark', open: garden },
     { name: 'agenda', set: 'appimagehub-light', open: journal('Agenda') },
-    { name: 'graph', set: 'appimagehub-dark', open: graph },
+    { name: 'week', set: 'appimagehub-wide-light', open: fullWeek },
+  ],
+  // The Snap Store and the Microsoft Store: uploaded by hand, so not kept here.
+  stores: [
+    { name: 'day', set: 'store-light', open: journal('Day') },
+    { name: 'week', set: 'store-wide-light', open: fullWeek },
+    { name: 'month', set: 'store-dark', open: journal('Month') },
+    { name: 'agenda', set: 'store-dark', open: journal('Agenda') },
+    { name: 'graph', set: 'store-dark', open: graph },
+    { name: 'page', set: 'store-dark', open: garden },
+    { name: 'search', set: 'store-dracula', open: search },
+    { name: 'demo', set: 'demo-light', open: demo },
   ],
 }
 
 export async function pictures(scene: Scene): Promise<void> {
-  await seedGarden(scene.page)
+  await seedGarden(scene.page, scene.set !== 'demo-light')
+  if (scene.set === 'demo-light') return demo(scene)
   for (const { name, set, open } of Object.values(PICTURES).flat()) {
     if (set === scene.set) await scene.shot(name, () => open(scene))
   }
@@ -92,8 +105,9 @@ export async function pictures(scene: Scene): Promise<void> {
 /**
  * A month of one person's notes, in place of the mock's: a kitchen garden, a
  * trip to Lisbon and a reading list. Written in time order, as `seedShowcase`.
+ * Without the `evening`, today's page ends where the demo's window does.
  */
-async function seedGarden(page: Page): Promise<void> {
+async function seedGarden(page: Page, evening: boolean): Promise<void> {
   const { at, tag, block, blocks, pageOf, prop, task, trash } = writer(page)
   const today = SEED_IDS.PAGE_DAILY
   // A page takes its blocks along. The app has today's open, so only its blocks go.
@@ -260,12 +274,14 @@ async function seedGarden(page: Page): Promise<void> {
     tags: [home],
   })
   await task(today, 'Return the library books', { state: 'DONE', due: '2026-11-25' })
-  await block(today, '## Evening')
-  await blocks(
-    today,
-    `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up.`,
-    '> All flourishing is mutual.',
-    `Ask [[${maya}]] for squash seeds. #[${gardenTag}]`,
-  )
+  if (evening) {
+    await block(today, '## Evening')
+    await blocks(
+      today,
+      `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up.`,
+      '> All flourishing is mutual.',
+      `Ask [[${maya}]] for squash seeds. #[${gardenTag}]`,
+    )
+  }
   await seeded(page)
 }

@@ -115,7 +115,7 @@ e2e-coverage-map: _require-npm
 ui-review *ARGS: _require-npm
     node scripts/ui-review.mjs "$@"
 
-# Take the README's pictures again, into docs/screenshots/, or with `appimagehub` that listing's; needs pngquant (e2e/ui-review/pictures.ts).
+# Take the README's pictures again, into docs/screenshots/, or with `appimagehub` that listing's, or with `stores` the Snap Store's and the Microsoft Store's into ui-review-out/stores/; needs pngquant, and ffmpeg for the stores' demo (e2e/ui-review/pictures.ts).
 [group('test')]
 pictures KIND="readme": _require-npm
     node scripts/ui-review.mjs --pictures {{KIND}}

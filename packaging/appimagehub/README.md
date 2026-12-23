@@ -14,6 +14,6 @@ From [its README](https://github.com/AppImage/appimage.github.io#checklist-for-s
 
 ## The listing
 
-[AppImage/appimage.github.io#7535](https://github.com/AppImage/appimage.github.io/pull/7535), which their discovery bot opened for this repository, put Agaric on [its page](https://appimage.github.io/Agaric/); one application gets one pull request, so never open another. The page shows the description and the default screenshot of the AppImage's metainfo (the images are in [`screenshots/`](screenshots)), and no video. It is rebuilt from the newest release when their bot re-tests the entry: comment `/retest` on #7535 to have that happen after a release changes what the page shows.
+[AppImage/appimage.github.io#7535](https://github.com/AppImage/appimage.github.io/pull/7535), which their discovery bot opened for this repository, put Agaric on [its page](https://appimage.github.io/Agaric/); one application gets one pull request, so never open another. The page shows the description and the default screenshot of the AppImage's metainfo (the images are in [`screenshots/`](screenshots), taken with `just pictures appimagehub`), and no video. It is rebuilt from the newest release when their bot re-tests the entry: comment `/retest` on #7535 to have that happen after a release changes what the page shows.
 
 The AppImage embeds update information (`gh-releases-zsync`, set in `release.yml`'s repack step) and each release carries its `.zsync`, so AppImageUpdate and the AppImage managers built on it update it from the newest release.

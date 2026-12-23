@@ -9,7 +9,7 @@
 //   node scripts/ui-review.mjs --report-only        # rebuild the report from the shots
 //   node scripts/ui-review.mjs --base main -- --grep "phone light"
 //   node scripts/ui-review.mjs --report-only --notes notes.json
-//   node scripts/ui-review.mjs --pictures readme    # take the README's pictures again (`just pictures`)
+//   node scripts/ui-review.mjs --pictures readme    # take the README's pictures again, or `appimagehub` or `stores` (`just pictures`)
 //
 // Each tree is built with the e2e mock (`VITE_E2E=1 vite build`), served by
 // `vite preview` on a free port and toured by `e2e/ui-review/ui-review.tour.ts`
@@ -55,6 +55,7 @@ const CONFIG = 'e2e/ui-review/playwright.config.ts'
 const PICTURE_DIRS = {
   readme: 'docs/screenshots',
   appimagehub: 'packaging/appimagehub/screenshots',
+  stores: 'ui-review-out/stores',
 }
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium'
 
@@ -435,6 +436,21 @@ function readIfThere(file) {
   }
 }
 
+/** A GIF of the frames of `demo.ts`, each named `demo-<nth>-<ms it stays>`. */
+function makeDemo(frames, dir, gif) {
+  const list = join(dir, 'demo.txt')
+  const lines = frames
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .map(({ name, png }) => `file '${resolve(png)}'\nduration ${Number(name.split('-')[2]) / 1000}`)
+  // The list's last duration is only kept when a frame follows it.
+  lines.push(lines.at(-1).split('\n')[0])
+  writeFileSync(list, `ffconcat version 1.0\n${lines.join('\n')}\n`)
+  const palette = '[0]split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none'
+  const input = ['-loglevel', 'error', '-y', '-safe', '0', '-f', 'concat', '-i', list]
+  must('ffmpeg', [...input, '-filter_complex', palette, '-fps_mode', 'passthrough', gif])
+  console.log(`ui-review: ${gif} ${Math.round(statSync(gif).size / 1024)} KiB`)
+}
+
 /** Take one set of `pictures.ts`, and put it in its folder in 256 colours. */
 async function takePictures(kind, out) {
   if (spawnSync('pngquant', ['--version']).error) {
@@ -451,7 +467,10 @@ async function takePictures(kind, out) {
       `ui-review: no picture replaced: ${failed.map((s) => `${s.name}: ${s.failed}`).join('\n')}`,
     )
   }
-  for (const { name, png } of taken) {
+  const frames = taken.filter(({ name }) => name.startsWith('demo-'))
+  mkdirSync(join(ROOT, PICTURE_DIRS[kind]), { recursive: true })
+  if (frames.length > 0) makeDemo(frames, shots, join(ROOT, PICTURE_DIRS[kind], 'demo.gif'))
+  for (const { name, png } of taken.filter((shot) => !frames.includes(shot))) {
     const picture = join(ROOT, PICTURE_DIRS[kind], `${name}.png`)
     must('pngquant', ['--force', '--strip', '--speed', '1', '--output', picture, '256', png])
     console.log(`ui-review: ${picture} ${Math.round(statSync(picture).size / 1024)} KiB`)

@@ -60,6 +60,20 @@ export const PROFILES = {
     viewport: { width: 1250, height: 875 },
     deviceScaleFactor: 1.6,
   },
+  /** Wide enough for the tasks beside the day, and for the week's columns. */
+  'appimagehub-wide': {
+    layout: 'desktop',
+    viewport: { width: 1600, height: 1120 },
+    deviceScaleFactor: 1.25,
+  },
+  /** The Snap Store's and the Microsoft Store's: 2560 × 1600 px, and the demo's 1280 × 800. */
+  store: { layout: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 16 / 9 },
+  'store-wide': {
+    layout: 'desktop',
+    viewport: { width: 1600, height: 1000 },
+    deviceScaleFactor: 1.6,
+  },
+  demo: { layout: 'desktop', viewport: { width: 1024, height: 640 }, deviceScaleFactor: 1.25 },
 } as const satisfies Record<string, Profile>
 
 export interface Look {
