@@ -717,9 +717,8 @@ impl LoroEngine {
                 self.rekey_stale_tag_entries(block_id, &tag_map)?;
                 let key = self.tag_map_key_for(tag_id);
                 // A tag in the Trash keeps its name, which a new tag may
-                // take. Written over here, the trashed tag would be gone from
-                // the block on every device but this one, whose SQL row a
-                // restore finds (#7627): it is kept under its id.
+                // take: the trashed tag is kept under its id, so a restore
+                // finds it on the block on every device (#7627).
                 if let Ok(holder) = read_string(&tag_map, &key)
                     && matches!(self.read_deleted(&holder), Ok(true))
                 {
@@ -812,10 +811,10 @@ impl LoroEngine {
     /// under both keys, or a genuine same-name coalesce (LWW decides on
     /// insert). A key held by a tag that is itself moving away is free, so
     /// every stale key is deleted before any entry is written: a chain of
-    /// renames moves whole. Nothing moves off a tag's own id: no other tag
-    /// can take that key, and a move back under the name would put a tag
-    /// [`Self::apply_add_tag`] kept there under a key that another device's
-    /// removal of the name's later holder deletes (#7627).
+    /// renames moves whole. Nothing moves off a tag's own id: a move back
+    /// under the name would put a tag [`Self::apply_add_tag`] kept there
+    /// under a key that another device's removal of the name's later holder
+    /// deletes (#7627).
     pub(super) fn rekey_stale_tag_entries(
         &self,
         block_id: &str,
