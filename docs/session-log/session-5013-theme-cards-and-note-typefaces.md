@@ -44,7 +44,7 @@ An independent review found no correctness or data risk; all findings are fixed,
 
 - The cards lay two to a row at the window the app opens with (1024 px): the panel there is narrower than `@lg`, so they switch at `@md`.
 - In page mode an attachment and a Mermaid diagram's *Edit source* took the note typeface. The rule names `.page-block-metadata`, the whole box under a block, and still `.block-metadata-row`: an embedded task has the row without the box.
-- A projected agenda row put `text-block-sm` on the whole row, so its badges followed the typeface; it is on the text now.
+- A projected agenda row put `text-block-sm` on the whole row, so its badges followed the typeface; it is on the text now. Its size spec, which only the real backend can run, measured the row and now measures the text.
 - Nothing showed that the typefaces' files load; `bundled-fonts.spec.ts` asks `document.fonts` for the upright and the italic of both.
 - Nothing pinned the desktop column count; `settings-appearance.spec.ts` does.
 - In forced colours the chosen card's outline ran into its name. Looked at, no test.
