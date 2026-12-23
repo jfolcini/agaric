@@ -527,7 +527,7 @@ One-time setup:
 
 ## Android release signing
 
-The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and App Bundle and signs both with a keystore stored in GitHub Secrets. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
+The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and App Bundle, and the `sign` job signs both with a keystore stored as a secret of the `release` environment. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
 
 ### Generate the keystore (one-time)
 
