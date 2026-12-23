@@ -333,6 +333,7 @@ export function DuePanel({
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
         isFocused={focusedIndex === index}
+        rowIndex={index}
       />
     )
   }

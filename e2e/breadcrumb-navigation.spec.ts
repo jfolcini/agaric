@@ -17,13 +17,9 @@
  *    to that ancestor (the new active crumb's id matches the clicked
  *    ancestor's block id).
  *
- * 2. **`PageHeader` namespace breadcrumb** — appears below the page title
- *    when the title contains `/` (e.g. `Work/Project/Page A`). We create
- *    such a page through the Pages-view "New page" input, open it, assert
- *    the breadcrumb has the expected segments, and click an intermediate
- *    segment to verify the namespace-navigation handler fires (the page
- *    view returns to the Pages list, since the click hooks
- *    `useNavigationStore.setView('pages')`).
+ * 2. **`PageHeader` namespace breadcrumb** — stands above the title of a page
+ *    inside a folder (`Work/Project/Page A`). A folder opens the page with that
+ *    title, or Pages at the folder when there is none.
  *
  * Selectors:
  *   - `[data-zoom-crumb]`        — every crumb in the BlockZoomBar trail
@@ -40,6 +36,7 @@ import {
   createPageFromPagesView,
   expect,
   focusBlockById,
+  navigateToView,
   openPage,
   test,
   waitForBoot,
@@ -191,37 +188,67 @@ test.describe('Breadcrumb navigation — PageHeader namespace path @pages', () =
     await waitForBoot(page)
   })
 
-  test('namespaced page renders crumbs and clicking one navigates to Pages', async ({ page }) => {
-    // Create a page with a `/`-separated title via the Pages-view "New page"
-    // input (the same flow used by editor-lifecycle.spec.ts).
-    await page
-      .locator('[data-slot="sidebar"]')
-      .getByRole('button', { name: 'Pages', exact: true })
-      .click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
-
-    // Creating the page opens it.
+  test('the path stands above the title, also in Focus mode, and a folder opens as its page or in Pages', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(page, 'Work/Project')
+    await navigateToView(page, 'Pages')
     await createPageFromPagesView(page, 'Work/Project/Page A')
 
-    // PageHeader namespace breadcrumb: title has 3 `/`-separated segments,
-    // so the trail has 3 crumbs (no Home — `PageHeader` does not render one).
-    const breadcrumbNav = page.getByRole('navigation', { name: /page breadcrumb/i })
-    await expect(breadcrumbNav).toBeVisible()
+    const path = page.getByRole('navigation', { name: 'Page breadcrumb' })
+    const title = page.locator('.page-header').getByRole('textbox', { name: 'Page title' })
+    const aboveTitle = async () => {
+      const [pathBox, titleBox] = [await path.boundingBox(), await title.boundingBox()]
+      return pathBox !== null && titleBox !== null && pathBox.y + pathBox.height <= titleBox.y
+    }
+    await expect.poll(aboveTitle).toBe(true)
+    await expect(path.locator('[aria-current="page"]')).toHaveText('Page A')
 
-    const crumbs = breadcrumbNav.locator('[data-breadcrumb-crumb]')
-    await expect(crumbs).toHaveCount(3)
+    await page.keyboard.press('F11')
+    await expect(page.getByRole('button', { name: 'Exit Focus mode' })).toBeVisible()
+    await expect.poll(aboveTitle).toBe(true)
+    await page.keyboard.press('F11')
 
-    // Final crumb is `Page A`, active with aria-current="page".
-    const activeCrumb = breadcrumbNav.locator('[aria-current="page"]')
-    await expect(activeCrumb).toBeVisible()
-    await expect(activeCrumb).toHaveText('Page A')
-    const activeTag = await activeCrumb.evaluate((el) => el.tagName.toLowerCase())
-    expect(activeTag).toBe('span')
+    // `Work/Project` is a page.
+    await path.getByRole('button', { name: 'Project', exact: true }).click()
+    await expect(title).toHaveText('Work/Project')
 
-    // Click the leading "Work" crumb. The PageHeader's namespace handler
-    // calls `useNavigationStore.setView('pages')`, which switches the app
-    // view back to the Pages list — assert that the Pages header is back.
-    await breadcrumbNav.getByRole('button', { name: 'Work' }).click()
+    // `Work` is only a folder. The last search in Pages would hide what it holds.
+    await navigateToView(page, 'Pages')
+    await page.getByPlaceholder('Search pages...').fill('Page A')
+    await page
+      .locator('[data-page-item]')
+      .getByRole('button', { name: /Page A/ })
+      .first()
+      .click()
+    await expect(title).toHaveText('Work/Project/Page A')
+    await path.getByRole('button', { name: 'Work', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
+    await expect(page.locator('[data-page-item]')).toHaveText([/Project/, /Page A/])
+  })
+
+  test('at phone width the parts of a long path keep apart and inside the screen', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(
+      page,
+      'A folder with quite a long name/Second level folder here/Third one/A page with a long title',
+    )
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    const parts = page
+      .getByRole('navigation', { name: 'Page breadcrumb' })
+      .locator('[data-breadcrumb-crumb]')
+    await expect(parts).toHaveCount(4)
+    await expect
+      .poll(() =>
+        parts.evaluateAll((els) => {
+          const boxes = els.map((el) => el.getBoundingClientRect())
+          return boxes.every((box, i) => box.right <= (boxes[i + 1]?.left ?? innerWidth))
+        }),
+      )
+      .toBe(true)
   })
 })

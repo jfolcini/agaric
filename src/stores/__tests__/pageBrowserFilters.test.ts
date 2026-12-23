@@ -48,6 +48,17 @@ describe('pageBrowserFilters store', () => {
     expect(filtersFor(SPACE_A)).toHaveLength(1)
   })
 
+  it('shows one folder at a time, in place of every chip but the journal one', () => {
+    const { addFilter, showFolder } = usePageBrowserFiltersStore.getState()
+    addFilter(SPACE_FRESH, orphan)
+    showFolder(SPACE_FRESH, 'Work/*')
+    showFolder(SPACE_FRESH, 'Home/*')
+    expect(filtersFor(SPACE_FRESH)).toMatchObject([
+      journalChip,
+      { type: 'PathGlob', pattern: 'Home/*', exclude: false },
+    ])
+  })
+
   it('partitions chips by space', () => {
     const { addFilter } = usePageBrowserFiltersStore.getState()
     addFilter(SPACE_A, orphan)

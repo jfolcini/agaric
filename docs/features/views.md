@@ -55,6 +55,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
+  An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
   A `+` on a folder creates a page in it through the New page dialog.
 - **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where *Select* comes first.
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.

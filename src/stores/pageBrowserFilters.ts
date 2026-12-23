@@ -26,6 +26,8 @@ interface PageBrowserFiltersState {
   removeFilter: (spaceKey: string, index: number) => void
   /** Clear every chip for the space (no-op when already empty). */
   clearFilters: (spaceKey: string) => void
+  /** Narrow the list to the paths matching `pattern`: every other chip but the journal one goes. */
+  showFolder: (spaceKey: string, pattern: string) => void
 }
 
 export const EXCLUDE_JOURNAL_PAGES_FILTER = {
@@ -143,6 +145,20 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
           if (current.length === 0) return state
           return {
             filtersBySpace: { ...state.filtersBySpace, [spaceKey]: [] },
+          }
+        }),
+      showFolder: (spaceKey, pattern) =>
+        set((state) => {
+          const nextAddId = state.nextAddId + 1
+          return {
+            nextAddId,
+            filtersBySpace: {
+              ...state.filtersBySpace,
+              [spaceKey]: [
+                ...filtersForKey(state, spaceKey).filter(isExcludeJournalPagesFilter),
+                { type: 'PathGlob', pattern, exclude: false, _addId: nextAddId },
+              ],
+            },
           }
         }),
     }),

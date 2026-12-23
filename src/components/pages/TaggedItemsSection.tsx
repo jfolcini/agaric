@@ -292,6 +292,7 @@ function TaggedPages({
               contentClassName="truncate"
               onClick={() => open(row)}
               isFocused={focusedIndex === index}
+              rowIndex={index}
             />
           ))}
         </ul>

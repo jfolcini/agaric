@@ -34,6 +34,24 @@ export interface PageTreeNode {
   children: PageTreeNode[]
 }
 
+/**
+ * Characters that would change how the backend parses a glob entry:
+ * `prepare_globs` splits an entry on top-level commas, brace-expands
+ * `{a,b}`, treats `[...]` as a character class, rejects unbalanced
+ * brackets, nested braces and escapes, and trims each entry, so a space at
+ * the start of a title would be lost.
+ */
+const GLOB_SIGNIFICANT = /^\s|[,{}[\]\\*?]/g
+
+/**
+ * A `PathGlob` pattern matching every page under `title`'s folder. Each
+ * glob-significant character becomes `?` (exactly one character), and the
+ * backend ignores case, so it can match a page beside the folder too.
+ */
+export function descendantGlob(title: string): string {
+  return `${title.replace(GLOB_SIGNIFICANT, '?')}/*`
+}
+
 export function buildPageTree(
   pages: Array<{ id: string; content: string | null }>,
   /** What makes two segments the same node; tag names nest in any case. */

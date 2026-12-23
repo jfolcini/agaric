@@ -1366,6 +1366,43 @@ describe('Enter in a task', () => {
     expect(tasks.setTask.mock.calls).toEqual([[A, null]])
   })
 
+  it('again before the first one’s task is saved: an empty block leaves the list, one with text makes another task', async () => {
+    const { tasks, editor } = taskPage('TODO', 'buy milk')
+    const saves: Array<() => void> = []
+    tasks.setTask.mockImplementation(() => new Promise<void>((resolve) => saves.push(resolve)))
+    act(() => caret(editor, 0, 'buy milk'.length))
+    pressIn(editor, 'Enter')
+    const first = made(editor)
+
+    act(() => typeText(editor, 'eggs'))
+    pressIn(editor, 'Enter')
+    const second = rowsOf(editor.state.doc)[2]?.[0] as string
+    pressIn(editor, 'Enter')
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([
+      'buy milk',
+      'eggs',
+      '',
+      'plain',
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([
+      [first, 'TODO'],
+      [second, 'TODO'],
+      [second, null],
+    ])
+
+    // Out of the list now, and once saved its row alone says what a block is.
+    pressIn(editor, 'Enter')
+    expect(rowsOf(editor.state.doc)).toHaveLength(5)
+    await act(async () => {
+      for (const saved of saves) saved()
+    })
+    act(() => caret(editor, 1, 'eggs'.length))
+    pressIn(editor, 'Enter')
+    expect(rowsOf(editor.state.doc)).toHaveLength(6)
+    expect(tasks.setTask).toHaveBeenCalledTimes(3)
+  })
+
   it('after a task marker typed in the block, before it is the block’s state, the block it makes is a task', () => {
     const tasks = new FakeTasks()
     const { editor } = mount(

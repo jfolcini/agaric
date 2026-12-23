@@ -114,6 +114,42 @@ test('Month counts a task once, though a property has its date too @journal', as
   await expect(cell).toHaveText('12Renew the visa')
 })
 
+test('the lists of a day leave out a template’s task, and keep the dot of a dated line @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const templateId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Trip template',
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  await ipc(page, 'set_property', {
+    blockId: templateId,
+    key: 'template',
+    value: { value_text: 'true' },
+  })
+  await seedSearchBlocks(page, [
+    { content: 'Pack the bags', todo: 'TODO', due: DAY, parentId: templateId },
+    { content: 'Renew the visa', todo: 'TODO', due: DAY },
+    { content: 'The lease ends', due: DAY },
+  ])
+  await settleBackend(page)
+
+  const cell = (await openNextMonth(page)).locator(`[role="gridcell"][data-date="${DAY}"]`)
+  await expect(cell).toHaveAccessibleName(/, 2 agenda items$/)
+  await expect(cell).toHaveText('121Renew the visa')
+
+  await cell.click()
+  const tasks = page.getByTestId('due-panel-item')
+  await expect(tasks.filter({ hasText: 'Renew the visa' })).toBeVisible()
+  await expect(tasks.filter({ hasText: 'Pack the bags' })).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  const main = page.locator('#main-content')
+  await expect(main.getByText('Renew the visa')).toBeVisible()
+  await expect(main.getByText('Pack the bags')).toHaveCount(0)
+})
+
 test('Month fills a wide window, scrolls in a low one, and keeps every day in its cell @journal', async ({
   page,
 }) => {

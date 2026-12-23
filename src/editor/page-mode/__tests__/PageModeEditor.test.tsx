@@ -2056,6 +2056,38 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(liveControls(editor)).toBe(2)
   })
 
+  it('Enter on the task it just made, before that one is saved, takes the checkbox off it', async () => {
+    const { pageId, ids } = seedPage(['buy milk', 'last'])
+    dispatch('set_todo_state', { blockId: ids[0], state: 'TODO' })
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    await checkbox(container, ids[0] as string)
+    const { held } = holdInvoke(mockedInvoke, (command) => command.startsWith('create_block'))
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 0, 'buy milk'.length))
+    })
+    press(editor, 'Enter')
+    const added = blockIdOf(editor.state.doc.child(1)) as string
+    await waitFor(() => {
+      expect(held).toHaveLength(1)
+    })
+    press(editor, 'Enter')
+    held[0]?.()
+
+    await waitFor(() => {
+      const written = mockedInvoke.mock.calls.filter(([command]) => command === 'set_todo_state')
+      expect(written.map(([, args]) => args)).toEqual([
+        expect.objectContaining({ blockId: added, state: 'TODO' }),
+        expect.objectContaining({ blockId: added, state: null }),
+      ])
+    })
+    expect(docTexts(editor)).toEqual(['buy milk', '', 'last'])
+    await waitFor(() => {
+      expect(backendState(added)).toBeNull()
+    })
+  })
+
   it('a checkbox goes with its block: deleted, brought back by undo, and page mode closed', async () => {
     const { pageId, ids } = seedPage(['a', 'b', 'c'])
     dispatch('set_todo_state', { blockId: ids[1], state: 'DOING' })
