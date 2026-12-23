@@ -119,11 +119,11 @@ describe('SpacesTab', () => {
 
     await user.click(screen.getByRole('button', { name: t('space.createSpaceLabel') }))
     await user.type(screen.getByPlaceholderText(t('space.newSpacePlaceholder')), 'Side Project')
-    const formSwatches = screen.getAllByRole('group', { name: t('space.accentColorLabel') }).at(-1)
+    const formSwatches = screen
+      .getAllByRole('radiogroup', { name: t('space.accentColorLabel') })
+      .at(-1)
     await user.click(
-      within(formSwatches as HTMLElement).getByRole('button', {
-        name: t('space.accentSwatchLabel', { color: 'blue' }),
-      }),
+      within(formSwatches as HTMLElement).getByRole('radio', { name: t('tagList.color.blue') }),
     )
     await user.click(screen.getByRole('button', { name: t('space.createSpaceCta') }))
 
@@ -212,11 +212,7 @@ describe('SpacesTab', () => {
     const user = userEvent.setup()
     render(<SpacesTab />)
 
-    await user.click(
-      within(row('Work')).getByRole('button', {
-        name: t('space.accentSwatchLabel', { color: 'violet' }),
-      }),
-    )
+    await user.click(within(row('Work')).getByRole('radio', { name: t('tagList.color.violet') }))
 
     // The store is what the switcher's dot and the top stripe read.
     await waitFor(() => {
@@ -225,6 +221,9 @@ describe('SpacesTab', () => {
       ).toBe('accent-violet')
     })
     expect(listedSpaces().find((s) => s.id === WORK)?.accent_color).toBe('accent-violet')
+    expect(
+      within(row('Work')).getByRole('radio', { name: t('tagList.color.violet') }),
+    ).toBeChecked()
     await settleProbes()
   })
 

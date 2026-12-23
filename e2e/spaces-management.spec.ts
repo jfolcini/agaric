@@ -317,7 +317,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     // Recolouring the active space reaches its dot and the stripe with no
     // other change to carry it.
     const personalRow = rows.first()
-    await personalRow.getByRole('button', { name: 'Use rose accent', exact: true }).click()
+    await personalRow.getByRole('radio', { name: 'Rose' }).click()
     await expect(page.getByTestId('space-top-stripe')).toHaveAttribute('style', /accent-rose/)
     await expect(page.getByTestId('space-switcher-accent-dot')).toHaveAttribute(
       'style',
@@ -337,9 +337,9 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     await nameInput.fill('Work Renamed')
     await nameInput.press('Enter')
     await expect(nameInput).toHaveValue('Work Renamed')
-    const violetSwatch = workRow.getByRole('button', { name: 'Use violet accent', exact: true })
+    const violetSwatch = workRow.getByRole('radio', { name: 'Violet' })
     await violetSwatch.click()
-    await expect(violetSwatch).toHaveAttribute('aria-pressed', 'true')
+    await expect(violetSwatch).toBeChecked()
 
     await navigateToView(page, 'Journal')
     await openSpacesSettings(page)
@@ -462,7 +462,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
     await expect(create).toBeDisabled()
     await nameInput.fill('Amber room')
     // The create form follows the rows, so its swatches are the last ones.
-    await panel.getByRole('button', { name: 'Use amber accent', exact: true }).last().click()
+    await panel.getByRole('radio', { name: 'Amber' }).last().click()
     await create.click()
     await expect.poll(names).toEqual(['Amber room', 'Personal', 'Work'])
 
@@ -474,9 +474,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
     await navigateToView(page, 'Journal')
     await openSpacesSettings(page)
     await expect.poll(names).toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
-    await expect(
-      rows.first().getByRole('button', { name: 'Use amber accent', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(rows.first().getByRole('radio', { name: 'Amber' })).toBeChecked()
 
     await switchToSpace(page, 'Amber room')
     await expect(page.getByTestId('space-switcher-accent-dot')).toHaveAttribute(

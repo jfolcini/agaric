@@ -10,9 +10,9 @@
  * write every one of them.
  *
  * The picked swatch carries a `border-foreground` ring around a gap of the
- * popover's colour, inside the swatch's own box. A check mark would need a
- * colour that reads on every swatch in every theme, and the accents span
- * light amber to dark slate.
+ * popover's colour, inside the swatch's own box, and a check, so the pick does
+ * not rest on telling colours apart. The check is white with a dark edge: the
+ * swatches span light amber to dark slate.
  *
  * The custom colour is react-colorful's `HexColorPicker` (restyled in
  * `index.css`) and a hex field, offered only with `onCustomColor`: a canvas
@@ -21,7 +21,7 @@
  * blur once edited.
  */
 
-import { Ban } from 'lucide-react'
+import { Ban, Check } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import type * as React from 'react'
 import { useId, useState } from 'react'
@@ -93,6 +93,8 @@ export type ColorSwatchPickerProps = CustomColorChoice &
     value: string | undefined
     /** A swatch was picked. Not called for the swatch already picked. */
     onValueChange: (value: string) => void
+    /** The swatch already picked was pressed: a popover may close. */
+    onPickAgain?: (() => void) | undefined
     /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
     tooltips?: boolean
     'aria-label': string
@@ -105,6 +107,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
     namedChoices = [],
     value,
     onValueChange,
+    onPickAgain,
     onClear,
     clearLabel,
     tooltips = false,
@@ -121,7 +124,8 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
           value={value ?? ''}
           // Radix reports pressing the picked swatch again as `''`.
           onValueChange={(next) => {
-            if (next !== '') onValueChange(next)
+            if (next === '') onPickAgain?.()
+            else onValueChange(next)
           }}
           className="flex flex-wrap items-center gap-1 coarse:gap-x-2 coarse:gap-y-4"
         >
@@ -149,9 +153,16 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
                 >
                   <span
                     aria-hidden
-                    className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
+                    className="flex size-full items-center justify-center rounded-full ring-1 ring-foreground/10 ring-inset"
                     style={{ backgroundColor: swatch.color }}
-                  />
+                  >
+                    {swatch.value === value && (
+                      <Check
+                        strokeWidth={3}
+                        className="size-3 text-white drop-shadow-(--shadow-accent-stroke)"
+                      />
+                    )}
+                  </span>
                 </ToggleGroupPrimitive.Item>
               )
               if (!tooltips) return item

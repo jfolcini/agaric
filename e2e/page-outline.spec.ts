@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, test } from './helpers'
 
@@ -9,7 +11,7 @@ const TITLE = 'Outline long page'
  * smooth-scrolled to the center of an unvisited heading hydrated every row on
  * the way, each grew past its estimate, and the heading ended screens below.
  */
-test('the outline brings a heading far down a long page into view @pages', async ({ page }) => {
+async function openLongPage(page: Page) {
   await page.goto('/')
   await page.locator('[data-testid="block-static"]').first().waitFor()
   await page.evaluate(
@@ -26,7 +28,12 @@ test('the outline brings a heading far down a long page into view @pages', async
         specs: Array.from({ length: 500 }, (_, i) => ({
           blockType: 'content',
           // Wrapped paragraphs, so a row's real height is well past the estimate.
-          content: i % 25 === 0 ? `# Heading ${i}` : `row ${i} ${'lorem ipsum '.repeat(20)}`,
+          content:
+            i === 1
+              ? '[jump](#heading-450)'
+              : i % 25 === 0
+                ? `# Heading ${i}`
+                : `row ${i} ${'lorem ipsum '.repeat(20)}`,
           parentId,
           position: null,
         })),
@@ -43,12 +50,25 @@ test('the outline brings a heading far down a long page into view @pages', async
   // the viewport hydrate, and at the reading width a wrapped row is
   // three lines, so nine rows fill 720px.
   await page.locator('[data-testid="block-static"]').filter({ hasText: 'Heading 0' }).waitFor()
+}
 
+const farHeading = (page: Page) =>
+  page.locator('[data-testid="block-static"]').filter({ hasText: 'Heading 450' })
+
+test('the outline brings a heading far down a long page into view @pages', async ({ page }) => {
+  await openLongPage(page)
   await page.getByRole('button', { name: 'Page actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Open outline', exact: true }).click()
   await page.getByRole('button', { name: 'Heading 450', exact: true }).click()
 
-  await expect(
-    page.locator('[data-testid="block-static"]').filter({ hasText: 'Heading 450' }),
-  ).toBeInViewport()
+  await expect(farHeading(page)).toBeInViewport()
+})
+
+test('a link to a heading far down a long page brings it into view @pages @editor', async ({
+  page,
+}) => {
+  await openLongPage(page)
+  await page.getByText('jump', { exact: true }).click()
+
+  await expect(farHeading(page)).toBeInViewport()
 })

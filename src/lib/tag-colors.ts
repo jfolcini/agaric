@@ -6,6 +6,8 @@
  * and falls back to this map only when the property is absent.
  */
 
+import type { TFunction } from 'i18next'
+
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { accentVar } from '@/lib/space-accent'
 
@@ -25,6 +27,14 @@ export const TAG_COLOR_PRESETS = [
   { name: 'slate', value: 'accent-slate' },
   { name: 'orange', value: 'accent-orange' },
 ] as const
+
+/** The palette as `ColorSwatchPicker` swatches, each reporting its token. */
+export const accentTokenSwatches = (t: TFunction) =>
+  TAG_COLOR_PRESETS.map(({ name, value }) => ({
+    value,
+    label: t(`tagList.color.${name}`),
+    color: `var(--${value})`,
+  }))
 
 /** Set of recognised accent tokens, for `isAccentToken` guards. */
 const ACCENT_TOKENS: ReadonlySet<string> = new Set(TAG_COLOR_PRESETS.map((p) => p.value))

@@ -10,8 +10,8 @@ name: Publish snap
 # published the release, so this runs on that. A manual run builds any
 # published tag, and uploads it only when asked.
 #
-# Until SNAPCRAFT_STORE_CREDENTIALS exists, the automatic run stops at a notice,
-# and a manual run builds without uploading.
+# Until the `snap-store` environment holds SNAPCRAFT_STORE_CREDENTIALS, the
+# automatic run stops at a notice, and a manual run builds without uploading.
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- the job runs only for a push to this repository and ships only what release.yml attested for the newest release; it checks out the default branch, never the triggering run's code
@@ -41,6 +41,9 @@ jobs:
     # LXD setup, the GNOME SDK snap, the pack and the start take minutes; the
     # rest is headroom.
     timeout-minutes: 45
+    # Holds SNAPCRAFT_STORE_CREDENTIALS. Only `main` may use it, so a run
+    # dispatched on another branch fails before its first step.
+    environment: snap-store
     permissions:
       contents: read # check out; read the release and download its .deb
       attestations: read # gh attestation verify

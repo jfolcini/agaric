@@ -408,7 +408,7 @@ function AttachmentImage({
         <button
           type="button"
           aria-label={t('attachment.openImageFullscreen', { filename: att.filename })}
-          className="block cursor-pointer rounded-md border-0 bg-transparent p-0 hover:opacity-90 transition-opacity"
+          className="block cursor-pointer rounded-md border-0 bg-transparent p-0 hover:opacity-90 transition-opacity focus-ring-visible"
           onClick={(e) => {
             e.stopPropagation()
             onLightboxOpen(url)
@@ -510,7 +510,7 @@ function AttachmentFileChip({
   return (
     <button
       type="button"
-      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent/50 active:bg-accent/70 hover:text-foreground"
+      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent/50 active:bg-accent/70 hover:text-foreground focus-ring-visible"
       aria-label={t('attachment.openFile', { filename: att.filename })}
       onClick={(e) =>
         void (async () => {
@@ -634,7 +634,7 @@ function MarkdownAttachment({
       <div className="flex items-center gap-1.5 border-b border-border px-2 py-1 text-xs text-muted-foreground">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-sm bg-transparent border-0 p-0 text-muted-foreground hover:text-foreground transition-colors min-w-0"
+          className="inline-flex items-center gap-1.5 rounded-sm bg-transparent border-0 p-0 text-muted-foreground hover:text-foreground transition-colors min-w-0 focus-ring-visible focus-visible:outline-offset-1"
           aria-label={
             expanded
               ? t('attachment.collapsePreview', { filename: att.filename })
@@ -657,7 +657,7 @@ function MarkdownAttachment({
         <span className="shrink-0">{formatSize(att.size_bytes)}</span>
         <button
           type="button"
-          className="ml-auto inline-flex shrink-0 items-center rounded-sm bg-transparent border-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="ml-auto inline-flex shrink-0 items-center rounded-sm bg-transparent border-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors focus-ring-visible focus-visible:outline-offset-1"
           aria-label={t('attachment.downloadFile', { filename: att.filename })}
           onClick={(e) => void handleDownload(e)}
         >

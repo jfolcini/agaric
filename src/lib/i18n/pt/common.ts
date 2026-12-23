@@ -75,7 +75,6 @@ export const common: Record<string, string> = {
     'Seu espaço ativo foi excluído em outro dispositivo. Agora você está em {{space}}.',
   'space.renameLabel': 'Renomear espaço',
   'space.accentColorLabel': 'Cor de destaque',
-  'space.accentSwatchLabel': 'Usar a cor de destaque {{color}}',
   'space.deleteSpaceLabel': 'Excluir espaço',
   'space.deleteSpaceTooltipDisabled':
     'Exclua primeiro todas as páginas deste espaço — só é possível excluir espaços vazios.',
