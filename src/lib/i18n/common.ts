@@ -145,7 +145,7 @@ export const common: Record<string, string> = {
   // (typed fields) differently, so their values are removed; {{space}} = target space name.
   'spaceMove.lossTitle': 'Move and remove properties?',
   'spaceMove.lossDescription':
-    '{{space}} does not define these properties the same way, so the move removes their values. Undo puts them back.',
+    '{{space}} does not define these properties the same way, so the move removes their values. A page’s history can put them back.',
   'spaceMove.lossConfirm': 'Move and remove',
   // Translators: note in that dialog when the list changed after the user confirmed.
   'spaceMove.lossChanged': 'Something changed since you confirmed. Check the list again.',
@@ -805,9 +805,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Update an existing page?',
   'data.importMergeTitle_other': 'Update {{count}} existing pages?',
   'data.importMergeDescription_one':
-    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. Undo on the page reverts the update.',
+    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. The page’s history can take the update back.',
   'data.importMergeDescription_other':
-    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. Undo on a page reverts its update.',
+    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. A page’s history can take its update back.',
   'data.importMergeConfirm': 'Update and import',
   // Translators: line heading each space's list of pages when several spaces are restored;
   // {{name}} = a space name.
@@ -906,13 +906,13 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Data, "Markdown mirror" card (Agaric keeps a .md file of every page in
   // a folder the user picks): title, description, the folder row and its buttons. The "Not on this
-  // device yet" text replaces the card on phones. "Undo on that page" is the page's own Undo (its
-  // menu or Ctrl+Z there). The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
+  // device yet" text replaces the card on phones. A page's history opens from its
+  // menu. The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
   // The Markdown mirror: one `.md` file per page in a folder this
   // device writes to. A file edited elsewhere is read back into its page.
   'data.mirrorTitle': 'Markdown mirror',
   'data.mirrorDesc':
-    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, and Undo on that page reverts it. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
+    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, whose history can take the change back. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
   'data.mirrorFolderLabel': 'Mirror folder',
   'data.mirrorUnsupported':
     'Not on this device yet: the mirror runs in the desktop app only. Turn it on on your computer; notes written here reach its folder by sync.',
@@ -1050,8 +1050,8 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'No spaces to export',
 
   // Translators: Settings › App health, "Integrity check" card (checks that the data the app
-  // derives from the notes still matches them): title, description, Run button and its label while
-  // running, screen-reader name of the result area, and an error toast.
+  // derives from the notes still matches them): title, description, Run button,
+  // screen-reader name of the result area, and an error toast.
   // The reconciliation oracle, in Settings › App health. It
   // rebuilds every derived table (page counts, links, tags, the agenda) from
   // your notes and reports the rows that disagree. The sweep reads the whole
@@ -1060,7 +1060,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Rebuilds page counts, links, tags, and the agenda from your notes and reports any row that disagrees. It only reads your notes, and can take a while on a large vault.',
   'integrity.runButton': 'Run check',
-  'integrity.running': 'Checking…',
   'integrity.resultLabel': 'Integrity check result',
   'integrity.runFailed': 'Integrity check failed',
 
@@ -1207,10 +1206,8 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Examples: {{keys}} and {{count}} more',
   'integrity.sampleKeysMore_other': 'Examples: {{keys}} and {{count}} more',
 
-  // Translators: integrity check: button that rebuilds the out-of-date caches, its label while
-  // running, and its toasts.
+  // Translators: integrity check: button that rebuilds the out-of-date caches, and its toasts.
   'integrity.rebuildButton': 'Rebuild caches',
-  'integrity.rebuilding': 'Rebuilding…',
   'integrity.rebuilt': 'Caches rebuilt',
   'integrity.rebuildFailed': 'Could not rebuild the caches',
 

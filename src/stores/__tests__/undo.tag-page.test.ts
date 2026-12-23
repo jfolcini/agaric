@@ -43,6 +43,7 @@ describe('undo of a tag rename on the tag page (#6971)', () => {
         scope: SCOPE,
       }) as BlockRow
     ).id
+    useUndoStore.getState().beginVisit(tag)
     // The op before the rename on the tag's page: a rename with no page yet.
     expect(rename(tag, 'book')).toHaveLength(1)
     const page = (dispatch('create_tag_page', { tagId: tag }) as BlockRow).id

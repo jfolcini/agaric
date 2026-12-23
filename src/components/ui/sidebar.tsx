@@ -5,7 +5,6 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -351,18 +350,6 @@ const SidebarInset = ({ ref, className, ...props }: React.ComponentProps<'main'>
 )
 
 SidebarInset.displayName = 'SidebarInset'
-
-const SidebarInput = ({ ref, className, ...props }: React.ComponentProps<typeof Input>) => (
-  <Input
-    ref={ref}
-    data-slot="sidebar-input"
-    data-sidebar="input"
-    className={cn('h-8 w-full bg-background shadow-none', className)}
-    {...props}
-  />
-)
-
-SidebarInput.displayName = 'SidebarInput'
 
 const SidebarHeader = ({ ref, className, ...props }: React.ComponentProps<'div'>) => (
   <div
@@ -784,7 +771,6 @@ export {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarMenu,
   SidebarMenuAction,

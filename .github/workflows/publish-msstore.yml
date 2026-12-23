@@ -15,7 +15,7 @@ name: Publish to Microsoft Store
 # at a notice, and a manual run builds with a placeholder identity.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- fires on Release, which only a maintainer's tag push starts; it checks out the default branch, never the triggering run's code
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- the job runs only for a push to this repository and ships only what release.yml attested for the newest release; it checks out the default branch, never the triggering run's code
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -38,7 +38,11 @@ concurrency:
 
 jobs:
   msix:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: windows-2025-vs2026
     # Unpacking, packing and the upload take minutes; the rest is headroom.
     timeout-minutes: 30
@@ -53,6 +57,8 @@ jobs:
       - name: Decide what to build and whether to submit
         id: decide
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -98,6 +104,17 @@ jobs:
             exit 1
           fi
           version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          # Never an old version over a newer one. By version, not
+          # `releases/latest`: re-running an old Release run marks its release
+          # latest again.
+          if [ "$EVENT" = workflow_run ]; then
+            newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
+              '[.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
+            if [ "$version" != "$newest" ]; then
+              echo "::error::$tag is not the newest release ($newest), so nothing is submitted. To submit it anyway, run this workflow by hand."
+              exit 1
+            fi
+          fi
           # The Store refuses a package version whose first field is 0 (App
           # package requirements, "Package version numbering").
           if [ "${BASH_REMATCH[1]}" = 0 ]; then

@@ -15,12 +15,14 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { caret, modeSwitch, PAGE_EDITOR, shownBlocks } from './page-mode'
 
 /**
  * What *Move to page…* keeps and what follows it, on the real backend: the block's
  * child, dates and properties, the reference to it on a third page, the linked
  * references of the page it went to, and the Agenda. One Ctrl+Z on the page it left,
- * before leaving it, puts all of it back and takes the link away.
+ * before leaving it, puts all of it back and takes the link away. The same from Page
+ * view, where the key acts on the page once Escape has left the text.
  */
 
 const SOURCE = 'Trip'
@@ -95,6 +97,11 @@ async function seed(page: Page) {
 /** On the open *Trip*, move `blockId` to *Porto* from its menu, leaving a link. */
 async function moveWithLink(page: Page, blockId: string): Promise<void> {
   await blockRow(page, blockId).locator('[data-testid="block-static"]').click({ button: 'right' })
+  await chooseMoveWithLink(page)
+}
+
+/** From the open block menu, move to *Porto*, leaving a link. */
+async function chooseMoveWithLink(page: Page): Promise<void> {
   const menu = activeMenu(page)
   await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
   await menu.getByRole('menuitem', { name: 'Move to page…' }).click()
@@ -170,5 +177,36 @@ test.describe('What a block moved to another page keeps @editor @pages @journal'
     await reopenTitled(page, TARGET)
     await expect(texts(page)).toHaveText(['already there'])
     await expect(page.getByTestId('linked-references')).toHaveCount(0)
+  })
+
+  test('from Page view it keeps all it holds too, and one Ctrl+Z after Escape brings it back', async ({
+    page,
+  }) => {
+    const { targetId, sourceId, taskId, childId } = await seed(page)
+    await reopenTitled(page, SOURCE)
+    await modeSwitch(page, 'Page').click()
+    const shown = async () => (await shownBlocks(page)).map(({ text }) => text)
+    await expect.poll(shown).toEqual(['one', TASK, 'window seat', 'three'])
+    await caret(page, 1, 'end')
+    await page.keyboard.press('Shift+F10')
+    await chooseMoveWithLink(page)
+
+    await expect.poll(shown).toEqual(['one', TARGET, 'three'])
+    expect(await stored(page, sourceId)).toEqual(['one', `[[${targetId}]]`, 'three'])
+    expect(await stored(page, targetId)).toEqual(['already there', TASK])
+
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+z')
+    await expect.poll(shown).toEqual(['one', TASK, 'window seat', 'three'])
+    expect(await stored(page, targetId)).toEqual(['already there'])
+
+    await page.keyboard.press('Control+y')
+    await expect.poll(shown).toEqual(['one', TARGET, 'three'])
+    await modeSwitch(page, 'Blocks').click()
+    await reopenTitled(page, TARGET)
+    await expect(texts(page)).toHaveText(['already there', TASK, 'window seat'])
+    await expectWhole(page, taskId, childId)
+    await expectAgendaPage(page, TARGET)
   })
 })

@@ -233,6 +233,14 @@ const DESKTOP_TABS: readonly string[] = ['keyboard', 'agent'] satisfies Settings
 async function settings({ page, layout, shot }: Scene): Promise<void> {
   await seedShowcase(page)
   await navigateToView(page, 'Settings')
+  const find = page.getByRole('combobox', { name: 'Find a setting' })
+  await shot('find', () => find.fill('import'))
+  await shot('find-nothing', () => find.fill('fnt'))
+  await shot('find-landed', async () => {
+    await find.fill('font')
+    await find.press('Enter')
+    await expect(page.locator('[data-landed]')).toBeVisible()
+  })
   for (const [tab, label] of Object.entries(SETTINGS_TABS)) {
     if (layout === 'phone' && DESKTOP_TABS.includes(tab)) continue
     await shot(label.toLowerCase().replace(/[^a-z]+/g, '-'), async () => {
@@ -339,6 +347,15 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
       .getByTestId('quick-capture-dialog')
       .getByRole('button', { name: 'Capture', exact: true })
       .click()
+  })
+  await shot('undo-nothing-left', async () => {
+    const toasts = page.locator('[data-sonner-toast]')
+    await toasts.locator('[data-close-button]').click()
+    await expect(toasts).toHaveCount(0)
+    // A page this scene has not written to: the fixed clock stamps those writes with the visit's start.
+    await goToPage(page, layout, 'Meetings')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByText('Undo last page action').click()
   })
 }
 

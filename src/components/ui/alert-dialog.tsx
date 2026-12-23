@@ -1,7 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 import type * as React from 'react'
 
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DIALOG_BODY_VIEWPORT_CLASS,
   DIALOG_CONTENT_BASE,
@@ -138,12 +138,10 @@ const AlertDialogDescription = ({
 
 AlertDialogDescription.displayName = 'AlertDialogDescription'
 
-const AlertDialogAction = ({
-  ref,
-  className,
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) => (
-  <AlertDialogPrimitive.Action ref={ref} className={cn(buttonVariants(), className)} {...props} />
+const AlertDialogAction = (props: React.ComponentProps<typeof Button>) => (
+  <AlertDialogPrimitive.Action asChild>
+    <Button {...props} />
+  </AlertDialogPrimitive.Action>
 )
 
 AlertDialogAction.displayName = 'AlertDialogAction'

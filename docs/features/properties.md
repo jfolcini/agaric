@@ -272,7 +272,7 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
   Otherwise those values would not fit, every later text edit of `year` would be refused, and the definition could not be removed while they exist.
   A date is the exception when every value under the key is a day (`2026-03-04`), and a ref when every value is the id of a block of the space: each becomes a date or a ref.
   A bibliography import instead leaves such a key undeclared and says so in its warnings.
-- **Moving a page to another space** drops each value the target space defines differently, after a preview; one undo restores them, and [spaces.md](spaces.md) gives the limits.
+- **Moving a page to another space** drops each value the target space defines differently, after a preview; the page's history restores them, and [spaces.md](spaces.md) gives the limits.
   A value stays when its key is built in, when both spaces define the key the same way, or when neither defines it.
   The move covers the page's blocks, trashed ones included; a nested page keeps its own space.
 - **Select options are part of the definition, not the value.**

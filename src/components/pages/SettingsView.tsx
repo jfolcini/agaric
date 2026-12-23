@@ -3,7 +3,8 @@
  *
  * The rail is `TAB_GROUPS`: four labelled groups in a vertical tablist.
  * A phone (`usePhoneLayout`) opens on the same groups as a list of sections
- * instead and drills into one, with Back to the list in the view header.
+ * instead and drills into one, with Back to the list in the top bar.
+ * The search field above the sections finds a single setting and lands on it.
  * Each tab's body lives in its own component; this view owns the active tab
  * (`?settings=<id>`, the deep-link handoff slot, localStorage) and the integrity
  * result that Help's Report a bug carries.
@@ -15,7 +16,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusPanel, SyncStatusCard } from '@/components/agenda/StatusPanel'
-import { ViewHeader } from '@/components/layout/ViewHeader'
+import { HeaderBar } from '@/components/layout/ViewHeaderOutlet'
 import { DeviceManagement } from '@/components/peers/DeviceManagement'
 import { QuarantinedSyncCard } from '@/components/peers/QuarantinedSyncCard'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
@@ -29,6 +30,7 @@ import { IntegrationsTab } from '@/components/settings/IntegrationsTab'
 import { IntegrityCheckSection } from '@/components/settings/IntegrityCheckSection'
 import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { NotificationsTab } from '@/components/settings/NotificationsTab'
+import { SettingsSearch } from '@/components/settings/SettingsSearch'
 import { SpacesTab } from '@/components/settings/SpacesTab'
 import { Card, CardContent } from '@/components/ui/card'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
@@ -36,6 +38,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { ListItem, listCardVariants, listHeaderVariants } from '@/components/ui/list-item'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
+import { type SettingLanding, useLandOnSetting } from '@/hooks/useLandOnSetting'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import {
   type UseReconciliationReportResult,
@@ -45,6 +48,7 @@ import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { dispatchBugReport } from '@/lib/bug-report-events'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
+import { SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { getSettingsTabFromUrl, setSettingsTabInUrl } from '@/lib/url-state'
 import { useNavigationStore } from '@/stores/navigation'
 import type { SettingsTab } from '@/types/settings-tab'
@@ -134,22 +138,6 @@ function readRequestedTab(): SettingsTab | null {
   return resolveTab(fromUrl ?? readPreference(PREFERENCES.settingsActiveTab))
 }
 
-const TAB_LABEL_KEYS: Record<SettingsTab, string> = {
-  general: 'settings.tabGeneral',
-  appearance: 'settings.tabAppearance',
-  editor: 'settings.tabEditor',
-  keyboard: 'settings.tabKeyboard',
-  notifications: 'settings.tabNotifications',
-  spaces: 'settings.tabSpaces',
-  properties: 'settings.tabProperties',
-  agent: 'settings.tabAgentAccess',
-  integrations: 'settings.tabIntegrations',
-  sync: 'settings.tabSync',
-  data: 'settings.tabData',
-  help: 'settings.tabHelp',
-  status: 'settings.tabStatus',
-}
-
 export function SettingsView(): React.ReactElement {
   const { t } = useTranslation()
   const [requestedTab] = useState(readRequestedTab)
@@ -183,6 +171,14 @@ export function SettingsView(): React.ReactElement {
     document.getElementById(focusAfterSwitch.current)?.focus()
     focusAfterSwitch.current = null
   }, [showList])
+
+  const [landing, setLanding] = useState<SettingLanding | null>(null)
+  useLandOnSetting(landing)
+  const chooseSetting = ({ tab, labelKey }: SettingEntry) => {
+    setActiveTab(tab)
+    setListOpen(false)
+    setLanding({ tab, label: t(labelKey) })
+  }
 
   // Android's system back leaves a section for the list before it leaves Settings.
   useEffect(() => {
@@ -266,34 +262,36 @@ export function SettingsView(): React.ReactElement {
     return (
       <div className="settings-view">
         {title}
-        <nav aria-label={t('sidebar.settings')} className="space-y-4">
-          {tabGroups.map((group) => (
-            <div key={group.id} className={listCardVariants()}>
-              <h2 id={`settings-group-${group.id}`} className={listHeaderVariants()}>
-                {t(group.labelKey)}
-              </h2>
-              <ul
-                aria-labelledby={`settings-group-${group.id}`}
-                className="[&>:last-child]:rounded-b-[inherit]"
-              >
-                {group.tabs.map((tab) => (
-                  // The row is one button, so the whole 44 px row takes the tap.
-                  <ListItem key={tab} className="p-0">
-                    <button
-                      type="button"
-                      id={`settings-section-${tab}`}
-                      className="flex min-h-(--touch-target) w-full items-center gap-3 rounded-[inherit] p-3 text-left text-sm focus-ring-visible"
-                      onClick={() => openSection(tab)}
-                    >
-                      <span className="min-w-0 flex-1">{t(TAB_LABEL_KEYS[tab])}</span>
-                      <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                    </button>
-                  </ListItem>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
+        <SettingsSearch hidden={hidden} onChoose={chooseSetting}>
+          <nav aria-label={t('sidebar.settings')} className="space-y-4">
+            {tabGroups.map((group) => (
+              <div key={group.id} className={listCardVariants()}>
+                <h2 id={`settings-group-${group.id}`} className={listHeaderVariants()}>
+                  {t(group.labelKey)}
+                </h2>
+                <ul
+                  aria-labelledby={`settings-group-${group.id}`}
+                  className="[&>:last-child]:rounded-b-[inherit]"
+                >
+                  {group.tabs.map((tab) => (
+                    // The row is one button, so the whole 44 px row takes the tap.
+                    <ListItem key={tab} className="p-0">
+                      <button
+                        type="button"
+                        id={`settings-section-${tab}`}
+                        className="flex min-h-(--touch-target) w-full items-center gap-3 rounded-[inherit] p-3 text-left text-sm focus-ring-visible"
+                        onClick={() => openSection(tab)}
+                      >
+                        <span className="min-w-0 flex-1">{t(SETTINGS_TAB_LABEL_KEYS[tab])}</span>
+                        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                      </button>
+                    </ListItem>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </SettingsSearch>
       </div>
     )
   }
@@ -302,28 +300,29 @@ export function SettingsView(): React.ReactElement {
     return (
       <div className="settings-view">
         {title}
-        <ViewHeader>
-          <div className="flex items-center gap-1">
-            {/* Laid out like the phone header above it: the margin hangs the
-                button's padding outside, so the arrow sits on the section's text
-                edge, and with the header's gap the name sits under its title. */}
-            <IconButton
-              variant="ghost"
-              size="icon-sm"
-              className="-ml-2 coarse:-ml-3"
-              ariaLabel={t('settings.backToSections')}
-              tooltip={t('settings.backToSections')}
-              onClick={openList}
-            >
-              <ArrowLeft />
-            </IconButton>
-            {/* Takes focus on a drill in, so a screen reader names the section;
+        <HeaderBar>
+          {/* The margin hangs the button's padding outside, so the arrow sits on
+                the section's text edge. */}
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            className="-ml-2 coarse:-ml-3"
+            ariaLabel={t('settings.backToSections')}
+            tooltip={t('settings.backToSections')}
+            onClick={openList}
+          >
+            <ArrowLeft />
+          </IconButton>
+          {/* Takes focus on a drill in, so a screen reader names the section;
                 the Back button would open its tooltip. */}
-            <h2 id="settings-section-title" tabIndex={-1} className="font-medium outline-hidden">
-              {t(TAB_LABEL_KEYS[activeTab])}
-            </h2>
-          </div>
-        </ViewHeader>
+          <h2
+            id="settings-section-title"
+            tabIndex={-1}
+            className="truncate font-medium outline-hidden"
+          >
+            {t(SETTINGS_TAB_LABEL_KEYS[activeTab])}
+          </h2>
+        </HeaderBar>
         <section
           id={`settings-panel-${activeTab}`}
           aria-labelledby="settings-section-title"
@@ -349,57 +348,71 @@ export function SettingsView(): React.ReactElement {
             they move, as in the app sidebar. The rail stays in view while the
             panel scrolls, where the window is tall enough to hold all of it:
             a touch rail's 44 px tabs need a taller window. */}
-        <Tabs
-          variant="vertical"
-          value={activeTab}
-          onValueChange={(tab) => setActiveTab(tab as SettingsTab)}
-          className="w-48 shrink-0 not-coarse:[@media(min-height:44rem)]:sticky [@media(min-height:51rem)]:sticky top-0"
+        <div
+          data-testid="settings-rail"
+          className="w-48 shrink-0 not-coarse:[@media(min-height:47.5rem)]:sticky [@media(min-height:54.5rem)]:sticky top-0"
         >
-          <TabsList
-            aria-label={t('sidebar.settings')}
-            className="gap-4"
-            data-testid="settings-tab-rail"
-          >
-            {tabGroups.map((group) => (
-              // role="presentation" makes the group wrapper transparent to the
-              // accessibility tree so the `tab` buttons remain DIRECT children
-              // of the `tablist` (WAI-ARIA requires tablist→tab parentage —
-              // a real role="group" between them is a violation). The visible
-              // section header still groups the tabs for sighted users; it
-              // also carries role="presentation" so it isn't announced as a
-              // heading sitting illegally inside the tablist. The grouping is
-              // surfaced to assistive tech instead via each tab's
-              // `aria-describedby` pointing at the (hidden) header text.
-              <div key={group.id} role="presentation" className="flex flex-col gap-0.5">
-                <span
-                  id={`settings-group-${group.id}`}
-                  role="presentation"
-                  className="px-3 pb-1 text-sm font-semibold text-foreground"
-                >
-                  {t(group.labelKey)}
-                </span>
-                {group.tabs.map((tab) => (
-                  <TabsTrigger
-                    key={tab}
-                    value={tab}
-                    // One panel element serves every tab, so the ids are ours.
-                    id={`settings-tab-${tab}`}
-                    aria-controls={`settings-panel-${tab}`}
-                    aria-describedby={`settings-group-${group.id}`}
-                  >
-                    {t(TAB_LABEL_KEYS[tab])}
-                  </TabsTrigger>
+          <SettingsSearch hidden={hidden} onChoose={chooseSetting}>
+            <Tabs
+              variant="vertical"
+              value={activeTab}
+              onValueChange={(tab) => setActiveTab(tab as SettingsTab)}
+            >
+              <TabsList
+                aria-label={t('sidebar.settings')}
+                className="gap-4"
+                data-testid="settings-tab-rail"
+              >
+                {tabGroups.map((group) => (
+                  // role="presentation" makes the group wrapper transparent to the
+                  // accessibility tree so the `tab` buttons remain DIRECT children
+                  // of the `tablist` (WAI-ARIA requires tablist→tab parentage —
+                  // a real role="group" between them is a violation). The visible
+                  // section header still groups the tabs for sighted users; it
+                  // also carries role="presentation" so it isn't announced as a
+                  // heading sitting illegally inside the tablist. The grouping is
+                  // surfaced to assistive tech instead via each tab's
+                  // `aria-describedby` pointing at the (hidden) header text.
+                  <div key={group.id} role="presentation" className="flex flex-col gap-0.5">
+                    <span
+                      id={`settings-group-${group.id}`}
+                      role="presentation"
+                      className="px-3 pb-1 text-sm font-semibold text-foreground"
+                    >
+                      {t(group.labelKey)}
+                    </span>
+                    {group.tabs.map((tab) => (
+                      <TabsTrigger
+                        key={tab}
+                        value={tab}
+                        // One panel element serves every tab, so the ids are ours.
+                        id={`settings-tab-${tab}`}
+                        aria-controls={`settings-panel-${tab}`}
+                        aria-describedby={`settings-group-${group.id}`}
+                      >
+                        {t(SETTINGS_TAB_LABEL_KEYS[tab])}
+                      </TabsTrigger>
+                    ))}
+                  </div>
                 ))}
-              </div>
-            ))}
-          </TabsList>
-        </Tabs>
+              </TabsList>
+            </Tabs>
+          </SettingsSearch>
+        </div>
 
         {/* #1731 — the column owns the one width decision (`max-w-reading`), so
             every tab shares the same content cap; panes that stack several
             Cards (Data, Help) space them with `space-y-6`. */}
         <div className="min-w-0 flex-1 max-w-reading space-y-4">
           {title}
+          {/* Takes focus when a search opens the section. */}
+          <h2
+            id="settings-section-title"
+            tabIndex={-1}
+            className="text-lg font-semibold outline-hidden"
+          >
+            {t(SETTINGS_TAB_LABEL_KEYS[activeTab])}
+          </h2>
           <div
             role="tabpanel"
             id={`settings-panel-${activeTab}`}

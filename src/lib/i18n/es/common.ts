@@ -62,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'No se ha podido mover la página',
   'spaceMove.lossTitle': '¿Mover y quitar propiedades?',
   'spaceMove.lossDescription':
-    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Deshacer los recupera.',
+    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Se pueden recuperar desde el historial de una página.',
   'spaceMove.lossConfirm': 'Mover y quitar',
   'spaceMove.lossChanged': 'Algo ha cambiado desde que confirmaste. Vuelve a revisar la lista.',
   'spaceMove.lossListLabel': 'Propiedades que se quitan al mover',
@@ -400,9 +400,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': '¿Actualizar una página existente?',
   'data.importMergeTitle_other': '¿Actualizar {{count}} páginas existentes?',
   'data.importMergeDescription_one':
-    'Un archivo tiene el título de esta página, así que la importación la actualiza en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en el archivo van a la papelera. Deshacer en la página revierte la actualización.',
+    'Un archivo tiene el título de esta página, así que la importación la actualiza en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en el archivo van a la papelera. Desde el historial de la página se puede revertir la actualización.',
   'data.importMergeDescription_other':
-    'Estos archivos tienen los títulos de páginas existentes, así que la importación actualiza cada una en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en un archivo van a la papelera. Deshacer en una página revierte su actualización.',
+    'Estos archivos tienen los títulos de páginas existentes, así que la importación actualiza cada una en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en un archivo van a la papelera. Desde el historial de una página se puede revertir su actualización.',
   'data.importMergeConfirm': 'Actualizar e importar',
   'data.importMergeSpace': 'En el espacio {{name}}:',
   'data.importVaultTitle_one': '¿Restaurar {{count}} espacio?',
@@ -459,7 +459,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'No se ha restaurado la instantánea: {{reason}}',
   'data.mirrorTitle': 'Espejo Markdown',
   'data.mirrorDesc':
-    'Agaric escribe cada página como un archivo .md en la carpeta que elijas y lo mantiene actualizado. Un archivo que edites en otro lugar se vuelve a leer en su página, y Deshacer en esa página lo revierte. Borrar un archivo pasa su página a la Papelera, que la borra definitivamente a los 90 días.',
+    'Agaric escribe cada página como un archivo .md en la carpeta que elijas y lo mantiene actualizado. Un archivo que edites en otro lugar se vuelve a leer en su página, y el cambio se puede revertir desde el historial de la página. Borrar un archivo pasa su página a la Papelera, que la borra definitivamente a los 90 días.',
   'data.mirrorFolderLabel': 'Carpeta del espejo',
   'data.mirrorUnsupported':
     'Aún no está disponible en este dispositivo: el espejo solo funciona en la aplicación de escritorio. Actívalo en tu equipo; las notas que escribas aquí llegan a su carpeta mediante la sincronización.',
@@ -552,7 +552,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstruye los recuentos de páginas, los enlaces, las etiquetas y la agenda a partir de tus notas e informa de cualquier fila que no coincida. Solo lee tus notas y puede tardar un rato si tienes muchas.',
   'integrity.runButton': 'Ejecutar comprobación',
-  'integrity.running': 'Comprobando…',
   'integrity.resultLabel': 'Resultado de la comprobación de integridad',
   'integrity.runFailed': 'La comprobación de integridad ha fallado',
   'integrity.cleanTitle': 'Todo coincide',
@@ -659,7 +658,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Ejemplos: {{keys}} y {{count}} más',
   'integrity.sampleKeysMore_other': 'Ejemplos: {{keys}} y {{count}} más',
   'integrity.rebuildButton': 'Reconstruir cachés',
-  'integrity.rebuilding': 'Reconstruyendo…',
   'integrity.rebuilt': 'Cachés reconstruidas',
   'integrity.rebuildFailed': 'No se han podido reconstruir las cachés',
   'help.reportBugTitle': 'Informar de un error',

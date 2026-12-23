@@ -31,6 +31,7 @@
 
 import type React from 'react'
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -39,6 +40,8 @@ import { cn } from '@/lib/utils'
 interface ViewHeaderOutletContextValue {
   readonly outlet: HTMLElement | null
   readonly setOutlet: React.Dispatch<React.SetStateAction<HTMLElement | null>>
+  readonly bar: HTMLElement | null
+  readonly setBar: React.Dispatch<React.SetStateAction<HTMLElement | null>>
 }
 
 /**
@@ -60,7 +63,11 @@ export function ViewHeaderOutletProvider({
   children,
 }: ViewHeaderOutletProviderProps): React.ReactElement {
   const [outlet, setOutlet] = useState<HTMLElement | null>(null)
-  const value: ViewHeaderOutletContextValue = useMemo(() => ({ outlet, setOutlet }), [outlet])
+  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const value: ViewHeaderOutletContextValue = useMemo(
+    () => ({ outlet, setOutlet, bar, setBar }),
+    [outlet, bar],
+  )
   return (
     <ViewHeaderOutletContext.Provider value={value}>{children}</ViewHeaderOutletContext.Provider>
   )
@@ -125,4 +132,27 @@ export function useViewHeaderOutlet(): HTMLElement | null | undefined {
   const ctx = useContext(ViewHeaderOutletContext)
   if (ctx === undefined) return undefined
   return ctx.outlet
+}
+
+/**
+ * Room in App's top bar, from the menu button to the bar's own controls, for a
+ * phone view that names itself there (`HeaderBar`). While it holds something the
+ * bar hides the menu button and the view's label.
+ */
+export function HeaderBarSlot(): React.ReactElement {
+  const ctx = useContext(ViewHeaderOutletContext)
+  return (
+    <div
+      ref={ctx?.setBar}
+      data-slot="header-bar"
+      className="peer flex min-w-0 flex-1 items-center gap-1 empty:hidden"
+    />
+  )
+}
+
+/** Puts `children` in the top bar; inline without a provider. The caller keeps it to phones. */
+export function HeaderBar({ children }: { readonly children: React.ReactNode }): React.ReactNode {
+  const ctx = useContext(ViewHeaderOutletContext)
+  if (ctx === undefined) return children
+  return ctx.bar && createPortal(children, ctx.bar)
 }

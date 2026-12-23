@@ -62,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Échec du déplacement de la page',
   'spaceMove.lossTitle': 'Déplacer et retirer les propriétés\u00A0?',
   'spaceMove.lossDescription':
-    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’annulation les rétablit.',
+    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’historique d’une page permet de les rétablir.',
   'spaceMove.lossConfirm': 'Déplacer et retirer',
   'spaceMove.lossChanged':
     'Quelque chose a changé depuis votre confirmation. Vérifiez de nouveau la liste.',
@@ -403,9 +403,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Mettre à jour une page existante\u00A0?',
   'data.importMergeTitle_other': 'Mettre à jour {{count}} pages existantes\u00A0?',
   'data.importMergeDescription_one':
-    'Un fichier porte le titre de cette page, l’import la met donc à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes du fichier vont dans la corbeille. Une annulation sur la page annule la mise à jour.',
+    'Un fichier porte le titre de cette page, l’import la met donc à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes du fichier vont dans la corbeille. L’historique de la page permet d’annuler la mise à jour.',
   'data.importMergeDescription_other':
-    'Ces fichiers portent les titres de pages existantes, l’import met donc chacune à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes d’un fichier vont dans la corbeille. Une annulation sur une page annule sa mise à jour.',
+    'Ces fichiers portent les titres de pages existantes, l’import met donc chacune à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes d’un fichier vont dans la corbeille. L’historique d’une page permet d’annuler sa mise à jour.',
   'data.importMergeConfirm': 'Mettre à jour et importer',
   'data.importMergeSpace': 'Dans l’espace {{name}}\u00A0:',
   'data.importVaultTitle_one': 'Restaurer {{count}} espace\u00A0?',
@@ -462,7 +462,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'L’instantané n’a pas été restauré\u00A0: {{reason}}',
   'data.mirrorTitle': 'Miroir Markdown',
   'data.mirrorDesc':
-    'Agaric écrit chaque page sous forme de fichier .md dans un dossier de votre choix et le tient à jour. Un fichier que vous modifiez ailleurs est réintégré dans sa page, et Annuler sur cette page revient en arrière. Supprimer un fichier envoie sa page à la Corbeille, qui la supprime définitivement au bout de 90\u00A0jours.',
+    'Agaric écrit chaque page sous forme de fichier .md dans un dossier de votre choix et le tient à jour. Un fichier que vous modifiez ailleurs est réintégré dans sa page, et l’historique de la page permet de revenir en arrière. Supprimer un fichier envoie sa page à la Corbeille, qui la supprime définitivement au bout de 90\u00A0jours.',
   'data.mirrorFolderLabel': 'Dossier miroir',
   'data.mirrorUnsupported':
     'Pas encore disponible sur cet appareil\u00A0: le miroir ne fonctionne que dans l’application de bureau. Activez-le sur votre ordinateur\u00A0; les notes écrites ici rejoignent son dossier par synchronisation.',
@@ -560,7 +560,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstruit les compteurs des pages, les liens, les étiquettes et l’agenda à partir de vos notes et signale toute ligne divergente. Elle ne fait que lire vos notes et peut prendre du temps sur un grand volume de notes.',
   'integrity.runButton': 'Lancer la vérification',
-  'integrity.running': 'Vérification…',
   'integrity.resultLabel': 'Résultat de la vérification de l’intégrité',
   'integrity.runFailed': 'Échec de la vérification de l’intégrité',
   'integrity.cleanTitle': 'Tout correspond',
@@ -667,7 +666,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Exemples\u00A0: {{keys}} et {{count}} autre',
   'integrity.sampleKeysMore_other': 'Exemples\u00A0: {{keys}} et {{count}} autres',
   'integrity.rebuildButton': 'Reconstruire les caches',
-  'integrity.rebuilding': 'Reconstruction…',
   'integrity.rebuilt': 'Caches reconstruits',
   'integrity.rebuildFailed': 'Impossible de reconstruire les caches',
   'help.reportBugTitle': 'Signaler un bug',

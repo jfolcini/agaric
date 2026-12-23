@@ -99,7 +99,8 @@ export function PropertyField({
 
   const input = (
     <Input
-      className={cn('h-7 text-xs', (isRepeat || unfit) && 'flex-1')}
+      size="sm"
+      className={cn((isRepeat || unfit) && 'flex-1')}
       type={isDate ? 'text' : inputType}
       aria-label={ariaLabel}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}

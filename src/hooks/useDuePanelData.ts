@@ -23,31 +23,18 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next'
 
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import type { ActiveProjectedAgendaEntry, BlockRow, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { collectResolveIds } from '@/lib/block-refs'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { listBlocksLimit, listProjectedAgendaLimit, paginationLimit } from '@/lib/safe-limit'
+import { listBlocksLimit, listProjectedAgendaLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
-
-// ── ULID reference extraction ──────────────────────────────────
-/** Matches [[ULID]] (labelled or not, #5160 D9), #[ULID], and ((ULID)) refs inside block content. */
-const ULID_REF_RE = /(?:\[\[|#\[|\(\()([0-9A-Z]{26})(?:\\?\|[^\]\n]*)?(?:\]\]|\]|\)\))/g
-
-/** Extract all ULID references from a string. */
-export function extractUlidRefs(text: string): string[] {
-  const ids: string[] = []
-  let m: RegExpExecArray | null
-  while ((m = ULID_REF_RE.exec(text)) !== null) {
-    const id = m[1] as string
-    ids.push(id)
-  }
-  return ids
-}
 
 // ── Module-level cache for projected agenda ──────────────────
 const PROJECTED_CACHE_TTL_MS = 30_000 // 30 seconds
@@ -75,16 +62,6 @@ export function clearProjectedCache(): void {
 /** Drops blocks with empty or whitespace-only content. */
 function nonEmpty(items: BlockRow[]): BlockRow[] {
   return items.filter((b) => b.content?.trim())
-}
-
-/**
- * Build a deduped list of block IDs to resolve titles for: every
- * non-null `page_id` plus every inline ULID reference found in content.
- */
-export function collectResolveIds(blocks: BlockRow[]): string[] {
-  const pageIds = blocks.map((b) => b.page_id).filter((id): id is string => id != null)
-  const contentRefs = blocks.flatMap((b) => (b.content ? extractUlidRefs(b.content) : []))
-  return [...new Set([...pageIds, ...contentRefs])]
 }
 
 /**
@@ -175,40 +152,6 @@ export interface UseDuePanelDataReturn {
   loadMore: () => void
 }
 
-const OPEN_TASK_STATES = ['TODO', 'DOING']
-
-/** Every open task in the space, read page by page to the end. */
-async function listOpenTasks(spaceId: string, isStale: () => boolean): Promise<BlockRow[]> {
-  const scope = requireActiveScope(spaceId)
-  const items: BlockRow[] = []
-  let cursor: string | null = null
-  do {
-    const resp: PageResponse<BlockRow> = unwrap(
-      await commands.queryByProperty(
-        {
-          key: 'todo_state',
-          valueText: null,
-          valueDate: null,
-          operator: null,
-          cursor,
-          limit: paginationLimit(200),
-          excludeParentId: null,
-          contentNonEmpty: true,
-          blockType: null,
-          valueTextIn: OPEN_TASK_STATES,
-          valueDateRange: null,
-          excludeTodoStates: null,
-        },
-        scope,
-      ),
-    )
-    if (isStale()) return items
-    items.push(...resp.items)
-    cursor = resp.next_cursor
-  } while (cursor != null)
-  return items
-}
-
 export function useDuePanelData({
   date,
   excludePageId,
@@ -231,42 +174,17 @@ export function useDuePanelData({
   const requestIdRef = useRef(0)
   const [projectedEntries, setProjectedEntries] = useState<ActiveProjectedAgendaEntry[]>([])
   const [projectedLoading, setProjectedLoading] = useState(false)
-  const [openTasks, setOpenTasks] = useState<BlockRow[]>([])
-  const [openTasksLoading, setOpenTasksLoading] = useState(false)
   const [readFailed, setReadFailed] = useState(false)
 
   const todayStr = useToday()
   const fromToday = date >= todayStr
 
-  useEffect(() => {
-    if (!fromToday || currentSpaceId == null) {
-      // oxlint-disable-next-line react/set-state-in-effect -- drops the open tasks when the panel moves to a past day; its rows only ever arrive from the `queryByProperty` IPC below; see #4407
-      setOpenTasks([])
-      setOpenTasksLoading(false)
-      return
-    }
-    const spaceId = currentSpaceId
-    let stale = false
-    setOpenTasksLoading(true)
-    listOpenTasks(spaceId, () => stale)
-      .then(async (tasks) => {
-        if (stale) return
-        setOpenTasks(tasks)
-        await resolveAndMergeTitles(collectResolveIds(tasks), spaceId, () => stale, setPageTitles)
-      })
-      .catch((err: unknown) => {
-        logger.warn('useDuePanelData', 'open tasks fetch failed', { date }, err)
-        if (stale) return
-        setOpenTasks([])
-        setReadFailed(true)
-      })
-      .finally(() => {
-        if (!stale) setOpenTasksLoading(false)
-      })
-    return () => {
-      stale = true
-    }
-  }, [fromToday, date, invalidationKey, currentSpaceId])
+  const {
+    tasks: openTasks,
+    titles: taskTitles,
+    loading: openTasksLoading,
+    failed: openTasksFailed,
+  } = useOpenTasks(fromToday)
 
   const fetchBlocks = useCallback(
     async (cursor?: string) => {
@@ -439,6 +357,7 @@ export function useDuePanelData({
     }
   }, [nextCursor, fetchBlocks])
 
+  const allTitles = useMemo(() => new Map([...pageTitles, ...taskTitles]), [pageTitles, taskTitles])
   const filteredBlocks = useMemo(
     () => (excludePageId ? blocks.filter((b) => b.page_id !== excludePageId) : blocks),
     [blocks, excludePageId],
@@ -459,12 +378,12 @@ export function useDuePanelData({
     blocks: filteredBlocks,
     loading,
     hasMore,
-    pageTitles,
+    pageTitles: allTitles,
     projectedEntries: filteredProjectedEntries,
     projectedLoading,
     openTasks: filteredOpenTasks,
     openTasksLoading,
-    readFailed,
+    readFailed: readFailed || openTasksFailed,
     fromToday,
     loadMore,
   }

@@ -29,7 +29,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
-export interface SearchInputProps extends Omit<React.ComponentProps<'input'>, 'onChange'> {
+export interface SearchInputProps extends Omit<React.ComponentProps<typeof Input>, 'onChange'> {
   /** Current value (controlled). The clear button is only rendered when non-empty. */
   value: string
   /**
@@ -107,7 +107,11 @@ const SearchInput = ({
         value={value}
         onChange={onChange}
         // pl-9 is the icon's left-3 inset, its 16 px, and a gap-2.
-        className={cn(searchIcon && 'pl-9', hasValue && 'pr-10', className)}
+        className={cn(
+          searchIcon && 'pl-9',
+          hasValue && (props.size === 'sm' ? 'pr-7 coarse:pr-10' : 'pr-10'),
+          className,
+        )}
         {...props}
       />
       {searchIcon && (
@@ -126,7 +130,8 @@ const SearchInput = ({
             'absolute top-1/2 right-1 -translate-y-1/2 inline-flex items-center justify-center rounded-sm text-muted-foreground transition-colors',
             'hover:text-foreground hover:bg-accent/50',
             'focus-ring-visible',
-            'size-7 touch-hit-area',
+            props.size === 'sm' ? 'size-5 coarse:size-7' : 'size-7',
+            'touch-hit-area',
           )}
         >
           <X className="h-4 w-4" aria-hidden="true" />

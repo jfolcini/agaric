@@ -62,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Não foi possível mover a página',
   'spaceMove.lossTitle': 'Mover e remover propriedades?',
   'spaceMove.lossDescription':
-    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. Desfazer os traz de volta.',
+    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. O histórico de uma página permite trazê-los de volta.',
   'spaceMove.lossConfirm': 'Mover e remover',
   'spaceMove.lossChanged': 'Algo mudou desde que você confirmou. Verifique a lista novamente.',
   'spaceMove.lossListLabel': 'Propriedades que serão removidas ao mover',
@@ -401,9 +401,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Atualizar uma página existente?',
   'data.importMergeTitle_other': 'Atualizar {{count}} páginas existentes?',
   'data.importMergeDescription_one':
-    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. Desfazer na página reverte a atualização.',
+    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. O histórico da página permite reverter a atualização.',
   'data.importMergeDescription_other':
-    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. Desfazer em uma página reverte a atualização dela.',
+    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. O histórico de uma página permite reverter a atualização dela.',
   'data.importMergeConfirm': 'Atualizar e importar',
   'data.importMergeSpace': 'No espaço {{name}}:',
   'data.importVaultTitle_one': 'Restaurar {{count}} espaço?',
@@ -459,7 +459,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'O instantâneo não foi restaurado: {{reason}}',
   'data.mirrorTitle': 'Espelho Markdown',
   'data.mirrorDesc':
-    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e Desfazer nessa página reverte isso. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
+    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e o histórico da página permite reverter a mudança. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
   'data.mirrorFolderLabel': 'Pasta do espelho',
   'data.mirrorUnsupported':
     'Ainda não disponível neste dispositivo: o espelho só funciona no aplicativo para desktop. Ative-o no seu computador; as notas escritas aqui chegam à pasta dele pela sincronização.',
@@ -551,7 +551,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstrói as contagens de páginas, os links, as etiquetas e a agenda a partir das suas notas e informa qualquer linha divergente. Ela apenas lê suas notas e pode demorar em um acervo grande.',
   'integrity.runButton': 'Executar verificação',
-  'integrity.running': 'Verificando…',
   'integrity.resultLabel': 'Resultado da verificação de integridade',
   'integrity.runFailed': 'A verificação de integridade falhou',
   'integrity.cleanTitle': 'Tudo confere',
@@ -658,7 +657,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.sampleKeysMore_other': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.rebuildButton': 'Reconstruir caches',
-  'integrity.rebuilding': 'Reconstruindo…',
   'integrity.rebuilt': 'Caches reconstruídos',
   'integrity.rebuildFailed': 'Não foi possível reconstruir os caches',
   'help.reportBugTitle': 'Relatar um bug',
