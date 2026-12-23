@@ -2571,7 +2571,6 @@ pub async fn redo_page_op_inner(
 ///
 /// # Errors
 ///
-/// * `AppError::Validation` — `window_ms < 0`.
 /// * Database errors propagated from sqlx.
 ///
 /// The FE sizes and reverts a group in one `undo_page_group` call, so
@@ -2585,12 +2584,6 @@ pub async fn find_undo_group_inner(
     since: i64,
     window_ms: i64,
 ) -> Result<i32, AppError> {
-    if window_ms < 0 {
-        return Err(AppError::validation(
-            "window_ms must be non-negative".into(),
-        ));
-    }
-
     // Two-stage CTE:
     //   1. `page_blocks` — page subtree (matches `list_page_history`).
     //   2. `ordered_ops` — undoable ops for those blocks, numbered newest-first.

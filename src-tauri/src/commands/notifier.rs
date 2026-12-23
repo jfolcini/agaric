@@ -446,6 +446,40 @@ mod tests {
         assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
     }
 
+    /// What Android sets its alarms from, the ones just cancelled included.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_hand_over_command_answers_the_reminders_and_takes_back_the_cancelled() {
+        use tauri::Manager as _;
+        let dir = tempfile::TempDir::new().unwrap();
+        let pool = crate::db::init_pool(&dir.path().join("test.db"))
+            .await
+            .unwrap();
+        let on = ReminderSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        reminders::set_settings(&pool, &on).await.unwrap();
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, position, due_date)
+             VALUES ('01SOON', 'content', 'Pay rent', 1, date('now', 'localtime', '+3 days'))",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let app = tauri::test::mock_app();
+        app.manage(WritePool(pool));
+        let hand_over =
+            |cancelled| hand_over_reminders(app.handle().clone(), app.state(), cancelled, false);
+
+        let first = hand_over(vec![]).await.unwrap();
+        let [reminder] = first.as_slice() else {
+            panic!("one task is due: {first:?}");
+        };
+        assert_eq!(reminder.title, "Pay rent");
+        let again = hand_over(vec![reminder.id]).await.unwrap();
+        assert_eq!(again.len(), 1, "cancelled, so handed over again");
+    }
+
     #[test]
     fn block_id_round_trips_through_serde() {
         let json = r#"{"title":"t","body":"b","blockId":"01ABC"}"#;
