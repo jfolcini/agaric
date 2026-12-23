@@ -31,7 +31,7 @@ export const settings: Record<string, string> = {
   'settings.tabSpaces': 'Espacios',
   'settings.spaces.description':
     'Los espacios separan notas como las del trabajo y las personales; páginas, etiquetas y enlaces nunca pasan de uno a otro.',
-  'settings.spaces.openOnLaunchLabel': 'Abrir al iniciar',
+  'settings.spaces.openOnLaunchLabel': 'Espacio al iniciar',
   'settings.spaces.openOnLaunchHelp':
     'El espacio en el que se abre este dispositivo al iniciar Agaric. Último usado mantiene el espacio en el que estabas.',
   'settings.spaces.lastUsed': 'Último usado',
@@ -154,7 +154,7 @@ export const settings: Record<string, string> = {
     'Cuándo se avisa de una tarea que vence hoy; si abres Agaric más tarde ese día, se avisa igualmente una vez.',
   'notifications.settingsLoadFailed': 'No se ha podido cargar la configuración de recordatorios',
   'notifications.settingsSaveFailed': 'No se ha podido guardar la configuración de recordatorios',
-  'notifications.permissionLabel': 'Permiso y prueba',
+  'notifications.permissionLabel': 'Comprobar las notificaciones',
   'notifications.permissionDescription':
     'Android pregunta una vez si Agaric puede enviarte notificaciones.',
   'notifications.requestPermissionButton': 'Solicitar permiso',

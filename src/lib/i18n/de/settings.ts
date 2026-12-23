@@ -33,7 +33,7 @@ export const settings: Record<string, string> = {
   'settings.tabSpaces': 'Bereiche',
   'settings.spaces.description':
     'Bereiche halten Notizen wie Arbeit und Privates auseinander; Seiten, Tags und Links bleiben immer in ihrem Bereich.',
-  'settings.spaces.openOnLaunchLabel': 'Beim Start öffnen',
+  'settings.spaces.openOnLaunchLabel': 'Bereich beim Start',
   'settings.spaces.openOnLaunchHelp':
     'Der Bereich, in dem Agaric auf diesem Gerät startet. "Zuletzt verwendet" behält den Bereich bei, in dem du zuletzt warst.',
   'settings.spaces.lastUsed': 'Zuletzt verwendet',
@@ -158,7 +158,7 @@ export const settings: Record<string, string> = {
   'notifications.settingsLoadFailed': 'Die Erinnerungseinstellungen konnten nicht geladen werden',
   'notifications.settingsSaveFailed':
     'Die Erinnerungseinstellungen konnten nicht gespeichert werden',
-  'notifications.permissionLabel': 'Berechtigung und Test',
+  'notifications.permissionLabel': 'Benachrichtigungen prüfen',
   'notifications.permissionDescription':
     'Android fragt einmal, ob Agaric dir Benachrichtigungen senden darf.',
   'notifications.requestPermissionButton': 'Berechtigung anfordern',
@@ -358,7 +358,7 @@ export const settings: Record<string, string> = {
   'settings.startupViewHelp': 'Was Agaric auf diesem Gerät beim Start zeigt.',
   'settings.journalHeading': 'Journal',
   'settings.moreAbout': 'Mehr über „{{setting}}“',
-  'settings.startupViewLast': 'Wo ich aufgehört habe',
+  'settings.startupViewLast': 'Wie zuletzt',
   'settings.startupViewToday': 'Heutiges Journal',
   'settings.startupViewStream': 'Journal-Stream',
   'settings.weekStartLabel': 'Woche beginnt am',

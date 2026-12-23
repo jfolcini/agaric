@@ -267,7 +267,7 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Tasks & reminders: OS permission section (the system's permission to
   // show notifications): heading, description, button, and the toasts after asking.
-  'notifications.permissionLabel': 'Permission and test',
+  'notifications.permissionLabel': 'Check notifications',
   'notifications.permissionDescription':
     'Android asks once whether Agaric may send you notifications.',
   'notifications.requestPermissionButton': 'Request permission',

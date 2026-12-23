@@ -32,7 +32,7 @@ export const settings: Record<string, string> = {
   'settings.tabSpaces': 'Espaces',
   'settings.spaces.description':
     'Les espaces séparent les notes, comme le travail et la vie personnelle\u00A0; pages, étiquettes et liens ne passent jamais de l’un à l’autre.',
-  'settings.spaces.openOnLaunchLabel': 'Ouvrir au démarrage',
+  'settings.spaces.openOnLaunchLabel': 'Espace au démarrage',
   'settings.spaces.openOnLaunchHelp':
     'L’espace dans lequel cet appareil s’ouvre au démarrage d’Agaric. Dernier utilisé conserve l’espace dans lequel vous étiez.',
   'settings.spaces.lastUsed': 'Dernier utilisé',
@@ -158,7 +158,7 @@ export const settings: Record<string, string> = {
     'Quand une tâche à échéance aujourd’hui est annoncée\u00A0; ouvrir Agaric plus tard ce jour-là l’annonce tout de même une fois.',
   'notifications.settingsLoadFailed': 'Impossible de charger les paramètres des rappels',
   'notifications.settingsSaveFailed': 'Impossible d’enregistrer les paramètres des rappels',
-  'notifications.permissionLabel': 'Autorisation et test',
+  'notifications.permissionLabel': 'Vérifier les notifications',
   'notifications.permissionDescription':
     'Android demande une fois si Agaric peut vous envoyer des notifications.',
   'notifications.requestPermissionButton': 'Demander l’autorisation',
@@ -358,7 +358,7 @@ export const settings: Record<string, string> = {
   'settings.startupViewHelp': 'Ce qu’Agaric affiche au démarrage sur cet appareil.',
   'settings.journalHeading': 'Journal',
   'settings.moreAbout': 'En savoir plus sur «\u00A0{{setting}}\u00A0»',
-  'settings.startupViewLast': 'Là où je m’étais arrêté',
+  'settings.startupViewLast': 'Dernière vue',
   'settings.startupViewToday': 'Journal du jour',
   'settings.startupViewStream': 'Flux du journal',
   'settings.weekStartLabel': 'Premier jour de la semaine',
