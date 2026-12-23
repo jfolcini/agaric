@@ -329,9 +329,8 @@ jobs:
           cat overlap.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment on the PR
-        # Best-effort by design, exactly as `mutation-pr.yml`'s comment step:
-        # a fork PR's GITHUB_TOKEN is read-only, and the step summary above
-        # carries the same content.
+        # Best-effort by design: a fork PR's GITHUB_TOKEN is read-only, and the
+        # step summary above carries the same content.
         if: always()
         continue-on-error: true
         env:

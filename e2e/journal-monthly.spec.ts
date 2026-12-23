@@ -4,8 +4,8 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
- * Monthly mode and the journal date picker: a day with a due and a scheduled
- * task shows one dot per source, an empty day shows none, and clicking a
+ * Monthly mode, where its cells are too narrow for words, and the journal date
+ * picker: a day with a due and a scheduled task shows one dot per source, an empty day shows none, and clicking a
  * dotted Monthly day opens Daily on that date with its journal page and its
  * tasks.
  *
@@ -48,10 +48,13 @@ async function seedDay(page: Page, day: string): Promise<void> {
 test('Monthly mode dots each source on a day, none on an empty day, and a click opens Daily @journal', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 900, height: 800 })
   await waitForBoot(page)
   for (const day of DOTTED_DAYS) await seedDay(page, day)
 
-  await page.getByRole('tab', { name: 'Monthly view' }).click()
+  const viewMode = page.getByRole('button', { name: /^Journal view mode/ })
+  await viewMode.click()
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByTestId('date-display')).toHaveText(
     CLICKED.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
@@ -77,10 +80,7 @@ test('Monthly mode dots each source on a day, none on an empty day, and a click 
 
   await cell(iso(CLICKED)).click()
 
-  await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(viewMode).toHaveAccessibleName('Journal view mode: Day')
   await expect(page.getByTestId('date-display')).toHaveText(
     CLICKED.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )

@@ -8,7 +8,7 @@ name: Mutation (diff-scoped, informational)
 # a batch of unrelated commits, hours after the fact. A survivor it reports
 # cannot be attributed to a change and nobody is in context to act on it. This
 # lane mutates ONLY the modules the pull request touches — typically one, often
-# none — and reports on the PR itself, while the author is still holding the
+# none — and reports in the PR's own run, while the author is still holding the
 # code in their head. Same information, delivered when it is cheap.
 #
 # ─── This lane must never gate a merge ──────────────────────────────────────
@@ -22,12 +22,10 @@ name: Mutation (diff-scoped, informational)
 #     `.github/workflows/branch-protection-assert.yml`), and must not be added;
 #   * `stryker.config.mjs` sets no `thresholds.break`, so a low score cannot
 #     make Stryker exit non-zero in the first place;
-#   * the run step is `|| true` anyway;
-#   * the comment step is `continue-on-error`, because a fork PR's GITHUB_TOKEN
-#     is read-only and failing to comment must not colour the run.
+#   * the run step is `|| true` anyway.
 #
-# The step summary is written unconditionally and is the durable copy: if the
-# comment cannot be posted, the information still exists on the run.
+# The report is the run's step summary, not a PR comment: this job runs the
+# PR's code and its npm dependencies, so it holds no write token.
 
 on:
   pull_request:
@@ -48,9 +46,7 @@ on:
     # Cost, measured rather than assumed: on a diff that selects nothing the
     # job is checkout + setup-node + one `node` invocation. `npm ci`, Stryker
     # and the summary renderer are all behind `count != '0'` and do not run.
-    # The comment step is behind `count != '0' || unmutated != '0'`, so a
-    # CSS-, asset- or generated-file-only diff still posts nothing. What this
-    # buys is that the honest sentence can reach the PRs that need it.
+    # What this buys is that the honest sentence can reach the PRs that need it.
     #
     # #3728 asked for that note to be re-measured WITH the term it omitted:
     # the checkout below is `fetch-depth: 0`, i.e. FULL HISTORY (a 131 MiB
@@ -68,8 +64,8 @@ on:
       # Test files and generated or mock sources are not code a mutant can be
       # planted in: `scripts/select-mutation-modules.mjs` leaves them out of
       # the unmutated count (its `TEST_RE` and `EXCLUDED_RE`), so a diff of
-      # only these posts nothing, and starting the job for it costs a runner
-      # slot. Keep these in step with those two. This is safe to do with
+      # only these has nothing to report, and starting the job for it costs a
+      # runner slot. Keep these in step with those two. This is safe to do with
       # `paths:` only because the lane gates nothing. The trade: a test-only
       # edit to an enrolled module's tests no longer mutates that module.
       # Order matters: a `!` pattern excludes what the patterns above it matched.
@@ -115,11 +111,6 @@ jobs:
     # on #7408. If one module alone overruns it, trim that module's `tests` in
     # `stryker.modules.mjs`; do not raise this.
     timeout-minutes: 20
-    permissions:
-      contents: read
-      # Posting the informational comment. Read-only on fork PRs, which is why
-      # the comment step is `continue-on-error`.
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -218,46 +209,3 @@ jobs:
               --title '### Results' >> report.md
           fi
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Comment on the PR
-        # Best-effort by design. A fork PR's GITHUB_TOKEN is read-only, so this
-        # will fail there; the step summary written above is the durable copy
-        # and carries the same content. Failing the run over a comment on an
-        # informational lane would be exactly the "permanent unactionable red"
-        # #3350 argues against.
-        #
-        # Also posts when NOTHING was selected but the diff changed source
-        # files that belong to no enrolled module (#3691). Silence there is
-        # not neutral: it reads as "nothing to report" on a change for which
-        # no mutation signal exists at all, which is the case a reviewer most
-        # needs to know about.
-        if: >-
-          always() && (steps.select.outputs.count != '0' || steps.select.outputs.unmutated != '0')
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          # A sticky comment: find the one this lane previously left on this PR
-          # (matched on the marker below, which is invisible in rendered
-          # Markdown) and edit it, so a PR pushed ten times carries one comment
-          # rather than ten.
-          marker='<!-- mutation-pr-report -->'
-          printf '%s\n' "$marker" >> report.md
-          # Match on the marker AND on this lane's own authorship. The marker
-          # alone is not enough: it is plain text in the comment body, so a
-          # human who quotes this lane's comment in a review reply — or who
-          # pastes the marker deliberately — would own a comment that this step
-          # then PATCHes on every push. Filtering to the bot keeps the sticky
-          # comment stuck to the bot's own comment.
-          existing=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" \
-            --jq "[.[] | select(.user.login == \"github-actions[bot]\") | select(.body | contains(\"$marker\"))] | .[-1].id // empty" | tail -1)
-          if [ -n "$existing" ]; then
-            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@report.md >/dev/null
-            echo "updated existing comment $existing"
-          else
-            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@report.md >/dev/null
-            echo "posted a new comment"
-          fi
