@@ -510,9 +510,8 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
-    const saving = await screen.findByRole('button', { name: t('meeting.creating') })
+    const saving = await screen.findByRole('button', { name: t('meeting.create'), busy: true })
     expect(saving).toBeDisabled()
-    expect(saving.querySelector('[role="status"], svg')).not.toBeNull()
     await user.keyboard('{Escape}')
     expect(onClose).not.toHaveBeenCalled()
 

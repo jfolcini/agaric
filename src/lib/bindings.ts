@@ -401,7 +401,7 @@ export const commands = {
 	 *  group in a single IMMEDIATE transaction. Delegates to
 	 *  [`undo_page_group_inner`] (#2190).
 	 */
-	undoPageGroup: (pageId: string, depth: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, depth, windowMs }, options)),
+	undoPageGroup: (pageId: string, since: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, since, windowMs }, options)),
 	/**
 	 *  Tauri command: compute word-level diff for an edit_block history entry.
 	 *  Delegates to [`compute_edit_diff_inner`].
@@ -5691,6 +5691,8 @@ export type UndoResult = {
 	 *  Used by the frontend to show a descriptive toast ("Undid create", "Undid edit", etc.).
 	 */
 	reversed_op_type: string,
+	/**  The block the reverse op names ([`OpPayload::block_id`]), whose text the toast shows. */
+	block_id: string | null,
 	/**  The newly appended reverse op. */
 	new_op_ref: OpRef,
 	/**  The op_type of the newly appended op. */

@@ -50,7 +50,8 @@ export function PropertyEmptyFilterForm({
 
   return (
     <SearchInput
-      className="h-7 w-24 text-xs coarse:w-full"
+      size="sm"
+      className="w-24 coarse:w-full"
       placeholder={t('backlink.keyPlaceholder')}
       value={propEmptyKey}
       onChange={(e) => setPropEmptyKey(e.target.value)}

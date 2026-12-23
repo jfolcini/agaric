@@ -18,7 +18,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 // Lazy-load QrScanner to avoid bundling html5-qrcode on desktop
@@ -153,10 +152,10 @@ export function PairingEntryForm({
         </Button>
         <Button
           onClick={onPair}
-          disabled={pairLoading || words.some((w) => w === '') || isExpired}
+          loading={pairLoading}
+          disabled={words.some((w) => w === '') || isExpired}
           className="pairing-pair-btn"
         >
-          {pairLoading && <Spinner className="mr-1" />}
           {t('pairing.pairButton')}
         </Button>
       </div>

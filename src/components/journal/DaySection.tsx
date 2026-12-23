@@ -23,6 +23,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
 import { PageQuickActions } from '@/components/pages/PageQuickActions'
 import { renderRichContent } from '@/components/RichContentRenderer'
@@ -40,6 +41,7 @@ import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
 import { useJournalStore } from '@/stores/journal'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 /** The agenda sources that are a date kind of their own; any other is a date property. */
 const DATE_KIND_OF_SOURCE: Record<string, DateKind | undefined> = {
@@ -274,6 +276,14 @@ function DaySectionInner({
   const hasEntered = isWindowControlled ? controlledEntered : selfEntered
   const lazyRef = isWindowControlled ? controlledRef : selfLazyRef
 
+  // As `PageEditor` does for its page: the visit ends when the day's tree leaves,
+  // though a side pane or an embed may still hold the page's store.
+  const shownPageId = shouldLazyMount && !hasEntered ? null : entry.pageId
+  useEffect(() => {
+    if (!shownPageId) return
+    return () => useUndoStore.getState().clearPage(shownPageId)
+  }, [shownPageId])
+
   // Last-measured rendered height of the mounted BlockTree content, kept in
   // a ref (not state — no re-render needed) so that when the mount-window
   // LRU evicts this day back to the placeholder, the placeholder reuses the
@@ -356,6 +366,7 @@ function DaySectionInner({
         >
           <Heading
             className={cn(
+              'font-note',
               dayHeader
                 ? 'text-xl font-semibold tracking-tight'
                 : headingLevel === 'h2'
@@ -487,27 +498,29 @@ function DaySectionInner({
               />
             ) : (
               <div ref={contentRef}>
-                <PageBlockStoreProvider pageId={entry.pageId}>
-                  {mode === 'daily' ? (
-                    <DayPageEditor
-                      pageId={entry.pageId}
-                      date={entry.date}
-                      actions={dailyActions}
-                      onDeleteRequest={
-                        dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
-                      }
-                      onNavigateToPage={onNavigateToPage}
-                      onAddBlock={() => void onAddBlock(entry.dateStr)}
-                      onZoomChange={setZoomedBlockId}
-                    />
-                  ) : (
-                    <BlockTree
-                      parentId={entry.pageId}
-                      onNavigateToPage={onNavigateToPage}
-                      autoCreateFirstBlock={firstBlockRequested}
-                    />
-                  )}
-                </PageBlockStoreProvider>
+                <RestingDayContext value={isToday ? entry.dateStr : null}>
+                  <PageBlockStoreProvider pageId={entry.pageId}>
+                    {mode === 'daily' ? (
+                      <DayPageEditor
+                        pageId={entry.pageId}
+                        date={entry.date}
+                        actions={dailyActions}
+                        onDeleteRequest={
+                          dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
+                        }
+                        onNavigateToPage={onNavigateToPage}
+                        onAddBlock={() => void onAddBlock(entry.dateStr)}
+                        onZoomChange={setZoomedBlockId}
+                      />
+                    ) : (
+                      <BlockTree
+                        parentId={entry.pageId}
+                        onNavigateToPage={onNavigateToPage}
+                        autoCreateFirstBlock={firstBlockRequested}
+                      />
+                    )}
+                  </PageBlockStoreProvider>
+                </RestingDayContext>
               </div>
             ))}
 
@@ -523,7 +536,7 @@ function DaySectionInner({
               {templatePreview.map((block) => (
                 <span
                   key={block.id}
-                  className="block min-h-6 text-sm"
+                  className="block min-h-6 font-note text-sm"
                   style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
                 >
                   {renderRichContent(block.content, { inline: true })}
@@ -539,16 +552,13 @@ function DaySectionInner({
               compact
               action={
                 <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-3 mx-auto flex items-center gap-1"
-                    onClick={handleAddFirstBlock}
-                  >
-                    <Plus className="h-4 w-4" />
+                  <Button variant="ghost" size="sm" onClick={handleAddFirstBlock}>
+                    <Plus />
                     {t('journal.addFirstBlock')}
                   </Button>
-                  <p className="text-xs text-muted-foreground mt-2">{t('journal.emptyHint')}</p>
+                  <p className="basis-full text-xs text-muted-foreground">
+                    {t('journal.emptyHint')}
+                  </p>
                 </>
               }
             />

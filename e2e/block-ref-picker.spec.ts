@@ -1,9 +1,13 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   activeSuggestionPopup,
   expect,
   focusBlock,
+  ipc,
   openPage,
+  reopenPage,
+  saveBlock,
   test,
   waitForBoot,
 } from './helpers'
@@ -13,7 +17,7 @@ import {
  *
  * The (( trigger opens a search-based picker that searches block content
  * via the `search_blocks` IPC command. Selecting an item inserts a
- * block_ref chip (violet chip with data-testid="block-ref-chip").
+ * block_ref chip (the chip with data-testid="block-ref-chip").
  *
  * Note: The picker requires at least 2 characters of query text to
  * return search results (searchBlockRefs guards with q.length < 2).
@@ -137,5 +141,55 @@ test.describe('Block ref picker — (( trigger @editor', () => {
     await page.keyboard.press('Tab')
     await expect(activeSuggestionPopup(page)).not.toBeVisible()
     await expect(page.locator('[data-testid="block-ref-chip"]')).toBeVisible()
+  })
+
+  test('the row and the chip show the text of a formatted block, with its links named', async ({
+    page,
+  }) => {
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_5,
+      toText: `**Zebra** plan for [[${SEED_IDS.PAGE_QUICK_NOTES}]]`,
+    })
+    const shown = 'Zebra plan for Quick Notes'
+    await focusBlock(page)
+    const list = await openBlockRefPicker(page, 'Zebra')
+    await expect(list.getByTestId('suggestion-item')).toContainText([shown])
+    await page.keyboard.press('Enter')
+    const chip = page.getByTestId('block-ref-chip')
+    await expect(chip).toHaveText(shown)
+
+    // And read-only, after a reload of the page from the backend.
+    await saveBlock(page, 'Escape')
+    await reopenPage(page, 'Getting Started')
+    await expect(chip).toHaveText(shown)
+  })
+
+  test('the chip names a block that only its target refers to, and a page by its last part', async ({
+    page,
+  }) => {
+    const alpha = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Projects/Alpha',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const child = async (content: string) =>
+      (
+        await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content,
+          parentId: alpha,
+          index: null,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+          blockId: null,
+        })
+      ).id
+    const inner = await child('the inner one')
+    const outer = await child(`See ((${inner})) on [[${alpha}]]`)
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_5,
+      toText: `Ref ((${outer}))`,
+    })
+    await reopenPage(page, 'Getting Started')
+    await expect(page.getByTestId('block-ref-chip')).toHaveText('See the inner one on Alpha')
   })
 })

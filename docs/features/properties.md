@@ -101,15 +101,27 @@ Five properties drive recurrence on a task:
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
-The next occurrence carries the task's priority, tags and properties, but not its sub-blocks, nor the values the app sets itself, such as `completed_at`.
+The next occurrence carries the task's priority, tags and properties, but not the values the app sets itself, such as `completed_at`.
+
+It also brings a copy of every line under the task, in the same order, with every task in it a TODO again; the completed one keeps its own lines and ticks, and a step left open there stays open.
+
+- A line keeps its text, priority, tags, list style and properties. A picture or file in the text shows in the copy too; a file attached to a line without being in its text stays on the old line.
+- A line's own due or scheduled date moves as many days as the task's did: a step due two days before the task stays two days before it. A date in the text or in another property doesn't change.
+- A step that repeats is copied once, with its rule, and starts a series of its own. If it was ticked before the task and so made later occurrences among these lines, the newest is copied, on the date the first one had, moved the same way.
+- A page nested under the task isn't copied, and a link or `((reference))` to a line keeps pointing at the old one.
+- Lines too many for one undo, or holding a value that can't be copied exactly, are left out: the next occurrence is made without them, and the log says why.
+
+One undo takes back the tick, the next occurrence and its lines.
+Two devices that complete the same task while offline each make its next occurrence with its lines, and both stay after a sync; delete one. Completing both makes one further occurrence.
+
 A task completed, reopened and completed again makes no second occurrence while the first is still open on that date. With a `.+` rule, completing it again on a later day still makes one, as its date is another.
 A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but makes no next occurrence, and a toast says the repeat needs a date.
 Marking several tasks DONE at once makes no next occurrences, and a toast says how many repeating tasks that left without one.
 
 Marking a repeating task CANCELLED asks what becomes of its series:
 
-- **Skip this occurrence** makes the next one, exactly as DONE does. A task that was DONE and has its next one already gets no second.
-- **End the series** makes none. If this task was completed before, the occurrence made from it moves to the Trash while it is still open; one undo brings it back with its sub-blocks.
+- **Skip this occurrence** makes the next one with its lines, exactly as DONE does. A task that was DONE and has its next one already gets no second.
+- **End the series** makes none. If this task was completed before, the occurrence made from it moves to the Trash with everything under it while it is still open; one undo brings it all back.
 - **Keep the task**, or closing the question, leaves the task as it was.
 
 One undo takes the whole answer back.
@@ -260,7 +272,7 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
   Otherwise those values would not fit, every later text edit of `year` would be refused, and the definition could not be removed while they exist.
   A date is the exception when every value under the key is a day (`2026-03-04`), and a ref when every value is the id of a block of the space: each becomes a date or a ref.
   A bibliography import instead leaves such a key undeclared and says so in its warnings.
-- **Moving a page to another space** drops each value the target space defines differently, after a preview; one undo restores them, and [spaces.md](spaces.md) gives the limits.
+- **Moving a page to another space** drops each value the target space defines differently, after a preview; the page's history restores them, and [spaces.md](spaces.md) gives the limits.
   A value stays when its key is built in, when both spaces define the key the same way, or when neither defines it.
   The move covers the page's blocks, trashed ones included; a nested page keeps its own space.
 - **Select options are part of the definition, not the value.**

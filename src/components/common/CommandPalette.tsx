@@ -70,6 +70,7 @@ import { type PaletteAction, PaletteActionMenu } from '@/components/palette/Pale
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
 import { TagsModeBody } from '@/components/palette/TagsModeBody'
+import { Alert } from '@/components/ui/alert'
 import {
   Command,
   CommandGroup,
@@ -113,6 +114,9 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
+/** Where a picked page opens: in the active tab, in a tab behind it, or in a new tab brought to the front. */
+type OpenIn = 'here' | 'behind' | 'new-tab'
+
 /**
  * Public component. Mounts nothing when the store flag is closed; the
  * lazy boundary in `App.tsx` is the rendering gate.
@@ -122,6 +126,7 @@ export function CommandPalette(): React.ReactElement | null {
   const open = useCommandPaletteStore((s) => s.open)
   const closeStore = useCommandPaletteStore((s) => s.close)
   const opener = useCommandPaletteStore((s) => s.previousFocusedElement)
+  const reopenHeldCaret = useCommandPaletteStore((s) => s.reopenHeldCaret)
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Title, Description } = parts
@@ -160,10 +165,14 @@ export function CommandPalette(): React.ReactElement | null {
         // Radix returns focus to a `Dialog.Trigger`, and the palette has none,
         // so focus would drop to <body>. Restore the opener instead (`opener`
         // is this render's value; `close()` clears the store), unless the
-        // close navigated and focus already landed somewhere.
+        // close navigated and focus already landed somewhere. Opening the
+        // palette closed the block being edited, so that opens again.
         onCloseAutoFocus={(e: Event) => {
           e.preventDefault()
-          if (document.activeElement === document.body) opener?.focus()
+          if (document.activeElement !== document.body) return
+          const editor = reopenHeldCaret?.()
+          if (editor) editor.commands.focus()
+          else opener?.focus()
         }}
         // preventDefault when the action menu owns Escape; the menu's
         // own keydown handler will close itself, leaving the palette
@@ -211,6 +220,7 @@ export function PaletteBody({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const spaceIsReady = useSpaceStore((s) => s.isReady)
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openInNewTab = useTabsStore((s) => s.openInNewTab)
   const openInBackgroundTab = useOpenInBackgroundTab()
   // Warm the highlighted result's page subtree as arrow-key
   // traversal / mouse hover moves cmdk's active row. Debounced (shared dwell
@@ -238,6 +248,7 @@ export function PaletteBody({
     setPendingViewQuery,
     previousFocusedElement,
     previousSelectionRange,
+    newTab: opensNewTab,
     reopenHeldCaret,
   } = useCommandPaletteStore(
     useShallow((s) => ({
@@ -249,6 +260,7 @@ export function PaletteBody({
       setPendingViewQuery: s.setPendingViewQuery,
       previousFocusedElement: s.previousFocusedElement,
       previousSelectionRange: s.previousSelectionRange,
+      newTab: s.newTab,
       reopenHeldCaret: s.reopenHeldCaret,
     })),
   )
@@ -538,25 +550,17 @@ export function PaletteBody({
     setRecentSearches([])
   }
 
-  // A new tab opens behind the active one, as a Ctrl+click on a link does; mobile shows no tabs.
-  function openedBehind(
-    pageId: string,
-    pageTitle: string,
-    newTab: boolean,
-    blockId?: string,
-  ): boolean {
-    if (!newTab || openInBackgroundTab === undefined) return false
-    openInBackgroundTab(pageId, pageTitle, blockId)
-    return true
-  }
-
-  function openPage(pageId: string, pageTitle: string, newTab: boolean): void {
+  function openPage(pageId: string, pageTitle: string, where: OpenIn, blockId?: string): void {
     addRecentPage(pageId, pageTitle)
-    if (!openedBehind(pageId, pageTitle, newTab)) navigateToPage(pageId, pageTitle)
+    // Mobile shows no tabs, so there a page opens in place.
+    if (where === 'behind' && openInBackgroundTab !== undefined) {
+      openInBackgroundTab(pageId, pageTitle, blockId)
+    } else if (where === 'new-tab') openInNewTab(pageId, pageTitle, blockId)
+    else navigateToPage(pageId, pageTitle, blockId)
     onClose()
   }
 
-  function handleNavigateToPage(pageId: string, pageTitle: string, newTab: boolean): void {
+  function handleNavigateToPage(pageId: string, pageTitle: string, where: OpenIn): void {
     if (linkMode) {
       const page = { id: pageId, title: pageTitle }
       const ok =
@@ -574,20 +578,7 @@ export function PaletteBody({
         'no previously-focused target for [[page]] insert; navigating to page',
       )
     }
-    openPage(pageId, pageTitle, newTab)
-  }
-
-  function handleNavigateToBlock(
-    blockId: string,
-    pageId: string,
-    pageTitle: string,
-    newTab: boolean,
-  ): void {
-    addRecentPage(pageId, pageTitle)
-    if (!openedBehind(pageId, pageTitle, newTab, blockId)) {
-      navigateToPage(pageId, pageTitle, blockId)
-    }
-    onClose()
+    openPage(pageId, pageTitle, where)
   }
 
   function escalate(q: string): void {
@@ -600,7 +591,7 @@ export function PaletteBody({
   }
 
   function handleRecentClick(page: RecentPage) {
-    openPage(page.id, page.title, consumeNewTab())
+    openPage(page.id, page.title, consumeOpenIn())
   }
 
   // Cmd/Ctrl-click new-tab on a CommandItem. cmdk's `onSelect` doesn't
@@ -615,7 +606,7 @@ export function PaletteBody({
   //  - `onKeyDown` on the list: cmdk routes Enter via the cmdk-root
   //    `keyDown`; this listener fires first and snapshots the flag
   //    before cmdk dispatches `onSelect`.
-  //  - `consumeNewTab()` always resets, so a missed `onSelect` (e.g.
+  //  - `consumeOpenIn()` always resets, so a missed `onSelect` (e.g.
   //    the user pressed Enter on a non-cmdk-item) can't poison the
   //    next click.
   const newTabRef = useRef(false)
@@ -725,10 +716,11 @@ export function PaletteBody({
     if (tryOpenActionMenuOnTab(e)) return
     tryNumericPrefixJump(e)
   }
-  function consumeNewTab(): boolean {
-    const v = newTabRef.current
+  function consumeOpenIn(): OpenIn {
+    const behind = newTabRef.current
     newTabRef.current = false
-    return v
+    if (behind) return 'behind'
+    return opensNewTab ? 'new-tab' : 'here'
   }
 
   // `buildActionMenuActions` (top-level helper) owns the row-type →
@@ -738,8 +730,13 @@ export function PaletteBody({
     () =>
       actionMenu == null
         ? []
-        : buildActionMenuActions(actionMenu.rowType, actionMenu.bookmarked, t, !linkMode),
-    [actionMenu, t, linkMode],
+        : buildActionMenuActions(
+            actionMenu.rowType,
+            actionMenu.bookmarked,
+            t,
+            !linkMode && !opensNewTab,
+          ),
+    [actionMenu, t, linkMode, opensNewTab],
   )
 
   // Clipboard write with a uniform success/failure toast pair so every
@@ -764,7 +761,7 @@ export function PaletteBody({
 
   // Per-row-type action handlers — keep each small so the dispatcher
   // (`handleActionMenuAction`) stays under oxlint's eslint/complexity budget.
-  function handleRecentRowAction(actionId: string, rowId: string, newTab: boolean): void {
+  function handleRecentRowAction(actionId: string, rowId: string, where: OpenIn): void {
     if (actionId === 'bookmark' || actionId === 'remove-bookmark') {
       toggleBookmark(rowId)
       return
@@ -784,10 +781,10 @@ export function PaletteBody({
       revealInPagesView(page.title)
       return
     }
-    openPage(page.id, page.title, newTab)
+    openPage(page.id, page.title, where)
   }
 
-  function handlePageRowAction(actionId: string, rowId: string, newTab: boolean): void {
+  function handlePageRowAction(actionId: string, rowId: string, where: OpenIn): void {
     const group = groups.find((g) => g.pageId === rowId)
     if (group == null) return
     if (actionId === 'copy-page-link') {
@@ -800,10 +797,10 @@ export function PaletteBody({
       return
     }
     // The row's own Enter and click insert the link in `[[` mode; the menu opens.
-    openPage(group.pageId, group.pageTitle, newTab)
+    openPage(group.pageId, group.pageTitle, where)
   }
 
-  function handleBlockRowAction(actionId: string, rowId: string, newTab: boolean): void {
+  function handleBlockRowAction(actionId: string, rowId: string, where: OpenIn): void {
     for (const g of groups) {
       const block = g.matches.find((b) => b.id === rowId)
       if (block == null) continue
@@ -818,7 +815,7 @@ export function PaletteBody({
         revealInPagesView(g.pageTitle)
         return
       }
-      handleNavigateToBlock(block.id, g.pageId, g.pageTitle, newTab)
+      openPage(g.pageId, g.pageTitle, where, block.id)
       return
     }
   }
@@ -832,17 +829,17 @@ export function PaletteBody({
   function handleActionMenuAction(actionId: string): void {
     if (actionMenu == null) return
     const { rowType, rowId } = actionMenu
-    const newTab = actionId === 'open-new-tab'
+    const where = actionId === 'open-new-tab' ? 'behind' : 'here'
     closeActionMenu()
     if (rowType === 'recent') {
-      handleRecentRowAction(actionId, rowId, newTab)
+      handleRecentRowAction(actionId, rowId, where)
       return
     }
     if (rowType === 'page') {
-      handlePageRowAction(actionId, rowId, newTab)
+      handlePageRowAction(actionId, rowId, where)
       return
     }
-    handleBlockRowAction(actionId, rowId, newTab)
+    handleBlockRowAction(actionId, rowId, where)
   }
 
   // Local substring filter over the in-memory recents, applied whenever the
@@ -962,13 +959,9 @@ export function PaletteBody({
       </output>
       {linkMode && (
         // A live region, so screen readers announce entering link mode.
-        <output
-          className="mx-3 mt-2 block rounded-md border border-alert-info-border bg-alert-info px-3 py-1.5 text-xs text-alert-info-foreground"
-          aria-live="polite"
-          data-testid="palette-link-mode-badge"
-        >
+        <Alert tone="info" size="sm" className="mx-3 mt-2" data-testid="palette-link-mode-badge">
           {t('palette.linkModeBadge')}
-        </output>
+        </Alert>
       )}
       {showNoResults && (
         // Above the list, not in it: a listbox may hold only options, and
@@ -1021,7 +1014,7 @@ export function PaletteBody({
                   value="__create_page__"
                   onSelect={() => {
                     onClose()
-                    openNewPageDialog(trimmedQuery)
+                    openNewPageDialog(trimmedQuery, { newTab: opensNewTab })
                   }}
                   data-testid="palette-create-page"
                 >
@@ -1043,10 +1036,10 @@ export function PaletteBody({
                 groups={groups}
                 linkMode={linkMode}
                 onNavigatePage={(pageId, pageTitle) =>
-                  handleNavigateToPage(pageId, pageTitle, consumeNewTab())
+                  handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
                 }
                 onNavigateBlock={(blockId, pageId, pageTitle) =>
-                  handleNavigateToBlock(blockId, pageId, pageTitle, consumeNewTab())
+                  openPage(pageId, pageTitle, consumeOpenIn(), blockId)
                 }
                 onEscalateToMore={() => escalate(query.trim())}
                 t={t}
@@ -1080,7 +1073,7 @@ export function PaletteBody({
       {/* The footer surfaces the open / new-tab / close keyboard chips: not on a phone's search
           sheet, and only where there is a keyboard to press them (`useKeyboardHints`). */}
       {mode === 'search' && !linkMode && !phoneLayout && keyboardHints && (
-        <PaletteFooterHint t={t} />
+        <PaletteFooterHint newTab={opensNewTab} t={t} />
       )}
       {actionMenu != null && (
         <PaletteActionMenu

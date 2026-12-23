@@ -24,7 +24,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
-import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useRetainedText } from '@/hooks/useRetainedText'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -165,7 +164,7 @@ export function TemplatesView(): React.ReactElement {
       // `create_page_in_space` RESOLVES an existing title to that
       // page instead of creating one, so stamping the returned id would turn
       // an ordinary page into a template. Same pre-check as the welcome
-      // flow's `ensureSamplePage`.
+      // flow's `ensurePage`.
       const taken = unwrap(await commands.resolvePageTitle(name, requireActiveScope(activeSpaceId)))
       if (taken.page_id !== null) {
         notify.error(t('templates.titleTaken', { name }))
@@ -246,10 +245,11 @@ export function TemplatesView(): React.ReactElement {
         <Button
           type="submit"
           variant="outline"
-          disabled={isCreating || !newTemplateName.trim()}
+          loading={isCreating}
+          disabled={!newTemplateName.trim()}
           aria-label={t('templates.create')}
         >
-          {isCreating ? <Spinner /> : <Plus className="h-4 w-4" />}
+          <Plus />
           {t('templates.create')}
         </Button>
       </form>
@@ -288,7 +288,7 @@ export function TemplatesView(): React.ReactElement {
                         >
                           <span className="text-sm font-medium truncate">{tpl.content}</span>
                           {tpl.preview && (
-                            <span className="text-xs text-muted-foreground truncate">
+                            <span className="font-note text-xs text-muted-foreground truncate">
                               {renderRichContent(tpl.preview, { inline: true, ...richCallbacks })}
                             </span>
                           )}

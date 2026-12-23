@@ -3,22 +3,21 @@
  *
  * A tag is paired with the page titled `Tag/<tag>` of its space, by that title
  * alone. Its blocks are edited here as that page's: one `BlockTree` over the
- * paired page, with its own page store. A tag with no such page yet offers
- * "Add notes", which makes the page through the tag (`create_tag_page`, the
- * one create the `Tag/` path is not refused to); the tree then seeds and
- * focuses its first block.
+ * paired page, with its own page store. A tag with no such page yet has one
+ * line, "Add notes about this tag", which makes the page through the tag
+ * (`create_tag_page`, the one create the `Tag/` path is not refused to); the
+ * tree then seeds and focuses its first block.
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { NotebookPen } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { EmptyState } from '@/components/common/EmptyState'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -116,30 +115,26 @@ export function TagNotesSection({
   }
 
   return (
-    <section className="space-y-2" data-testid="tag-notes">
-      <h2 className="text-sm font-semibold">{t('tagNotes.title')}</h2>
+    <section aria-label={t('tagNotes.title')} className="space-y-2" data-testid="tag-notes">
       {typeof pageId === 'string' && (
-        <TagNotesTree pageId={pageId} onNavigateToPage={onNavigateToPage} />
+        <>
+          <SectionHeading level={2} size="sub">
+            {t('tagNotes.title')}
+          </SectionHeading>
+          <TagNotesTree pageId={pageId} onNavigateToPage={onNavigateToPage} />
+        </>
       )}
       {pageId === null && (
-        <EmptyState
-          compact
-          icon={NotebookPen}
-          headingLevel="p"
-          message={t('tagNotes.empty')}
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              disabled={creating}
-              onClick={() => void addNotes()}
-            >
-              {creating && <Spinner />}
-              {t('tagNotes.add')}
-            </Button>
-          }
-        />
+        <Button
+          variant="ghost"
+          // Hung by its padding, as `AddBlockButton` is, so its icon starts the text's edge.
+          className="-ml-3.5 text-muted-foreground"
+          loading={creating}
+          onClick={() => void addNotes()}
+        >
+          <Plus />
+          {t('tagNotes.add')}
+        </Button>
       )}
     </section>
   )

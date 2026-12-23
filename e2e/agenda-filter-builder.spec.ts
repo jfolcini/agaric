@@ -18,7 +18,7 @@ import {
 
 /**
  * The Agenda filter builder narrows the rendered list by status, by priority
- * and by tag, alone and together, and "Clear all filters" restores the full
+ * and by tag, alone and together, and "Clear all" restores the full
  * list. Assertions read the rendered rows, never the IPC payload. The filter
  * outlives opening a task, and an undated task is given a date from its row.
  *
@@ -103,7 +103,7 @@ async function pickErrand(popover: Locator): Promise<void> {
 }
 
 async function clearAllFilters(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Clear all filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
 }
 
 test.describe('Agenda filter builder narrows the rendered list (#5366) @journal @search @editor', () => {
@@ -407,7 +407,7 @@ test('an undated task gets a date from its row in the Agenda @journal @editor', 
   await page.getByRole('tab', { name: 'Agenda view' }).click()
   const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Use the sidebar' })
   await expect(row).toBeVisible()
-  await expect(row.getByRole('button', { name: /^Due / })).toHaveCount(0)
+  await expect(row.getByRole('button', { name: /\bDue / })).toHaveCount(0)
 
   const calendar = row.getByTestId('reschedule-btn')
   await expect(calendar).toHaveCSS('opacity', '0')
@@ -420,7 +420,7 @@ test('an undated task gets a date from its row in the Agenda @journal @editor', 
   await calendar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   await expect(calendar).toHaveCSS('opacity', '1')
   await activePopover(page).locator('[role="gridcell"][data-today]').getByRole('button').click()
-  await expect(row.getByRole('button', { name: /^Due / })).toBeVisible()
+  await expect(row.getByRole('button', { name: /\bDue / })).toBeVisible()
   await expect(page.getByTestId('reschedule-calendar')).toHaveCount(0)
   // The button went with the missing date, so the row takes the focus back.
   await expect(row).toBeFocused()

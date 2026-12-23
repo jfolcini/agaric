@@ -12,10 +12,8 @@ export const references: Record<string, string> = {
   // links follows it as a separate muted count, so this is the noun phrase alone.
   'references.incomingLinks': 'Incoming links',
 
-  // Translators: Incoming links and Outgoing links lists: "Load more" button under the list;
-  // "Loading..." replaces its text while the next batch loads.
+  // Translators: Incoming links and Outgoing links lists: "Load more" button under the list.
   'references.loadMore': 'Load more',
-  'references.loading': 'Loading...',
 
   // Translators: Incoming links error messages (toast or inline error card): the list itself, the
   // property keys offered by the filter form, the tags offered by the filter form.
@@ -183,11 +181,9 @@ export const references: Record<string, string> = {
   // verb phrase.
   'unlinkedRefs.linkIt': 'Link it',
 
-  // Translators: Incoming mentions list: "Load more" button; "Loading…" while the list first loads;
-  // "Loading..." on the button while the next batch loads.
+  // Translators: Incoming mentions list: "Load more" button; "Loading…" while the list first loads.
   'unlinkedRefs.loadMore': 'Load more',
   'unlinkedRefs.loading': 'Loading\u2026',
-  'unlinkedRefs.loadingDots': 'Loading...',
 
   // Translators: Incoming mentions errors: loadFailed is the open list's inline alert, or a toast
   // while the section is collapsed; linkFailed is a toast after "Link it" fails.
@@ -350,12 +346,12 @@ export const references: Record<string, string> = {
 
   // Translators: A tag's own page (opened by clicking a tag): sections listing the pages and the
   // blocks that carry the tag. Section headings, a block list's aria-label ({{title}} = page
-  // title), empty states, error.
+  // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
+  // it is typed in a note, like "#book"), error.
   'taggedItems.pages': 'Pages',
   'taggedItems.blocks': 'Blocks',
   'taggedItems.blocksIn': 'Blocks in {{title}}',
-  'taggedItems.noPages': 'No pages have this tag.',
-  'taggedItems.noBlocks': 'No blocks have this tag.',
+  'taggedItems.nothing': 'Nothing has this tag yet. Write {{tag}} in a note to use it.',
   'taggedItems.loadFailed': 'Failed to load what this tag is on.',
 
   // Translators: A tag's own page, an expanded block: shown when it has no child blocks, or when
@@ -369,11 +365,10 @@ export const references: Record<string, string> = {
   'taggedItems.searchUnder': 'Search everything under #{{name}}',
 
   // Translators: A tag's own page: the section holding the notes written on the tag (the blocks of
-  // its page "Tag/<name>"). Section heading, the hint and the button shown before any note exists,
-  // error toasts.
+  // its page "Tag/<name>"). Section heading, the one-line button shown before any note exists, error
+  // toasts.
   'tagNotes.title': 'Notes',
-  'tagNotes.empty': 'Nothing is written on this tag yet.',
-  'tagNotes.add': 'Add notes',
+  'tagNotes.add': 'Add notes about this tag',
   'tagNotes.createFailed': 'Failed to start the notes of this tag',
   'tagNotes.loadFailed': 'Failed to load the notes of this tag',
 
@@ -514,11 +509,6 @@ export const references: Record<string, string> = {
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
   'backlink.selectTag': 'Select tag',
 
-  // Translators: References panel filter bar: button that removes every filter and the sort
-  // (aria-label, then visible text).
-  'backlink.clearAllLabel': 'Clear all filters and sort',
-  'backlink.clearAllButton': 'Clear all',
-
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
   // and the built-in fields. "Completed" = completion date.
@@ -592,9 +582,7 @@ export const references: Record<string, string> = {
   'search.statusNoResults': 'No results',
   'search.statusCleared': 'Search cleared',
 
-  // Translators: Search view filter chip row: link-style button at its end that removes every chip,
-  // and the row's screen-reader name.
-  'search.clearAll': 'Clear all',
+  // Translators: Search view filter chip row: its screen-reader name.
   'search.filtersActive': 'Filters active',
 
   // Inline filter syntax + helper popover.
@@ -735,9 +723,11 @@ export const references: Record<string, string> = {
   'search.searching': 'Searching\u2026',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
+  // deleted permanently; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
+  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Under a page (PageEditor): the small label heading its three reference sections
@@ -971,8 +961,10 @@ export const references: Record<string, string> = {
   // the chord + label inside one string would put the kbd icon in
   // user-facing translation, which is fragile.
   // Translators: Command palette footer: each hint follows a key chip (↵, Ctrl+Enter, esc). Very
-  // short lowercase verbs.
+  // short lowercase verbs. footerHintOpenNewTab replaces footerHintOpen when the palette was opened
+  // to fill a new tab.
   'palette.footerHintOpen': 'open',
+  'palette.footerHintOpenNewTab': 'open in a new tab',
   'palette.footerHintNewTab': 'new tab',
   'palette.footerHintClose': 'close',
 

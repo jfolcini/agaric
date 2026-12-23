@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { FieldError } from '@/components/ui/field-error'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -190,7 +191,8 @@ export function AddPropertyPopover({
           void handleAddFromDef(match)
         }}
         aria-label={t('pageProperty.searchLabel')}
-        className="h-8"
+        aria-invalid={isInternalPropertyKey(newKey)}
+        aria-describedby={isInternalPropertyKey(newKey) ? 'property-key-reserved' : undefined}
       />
       <ScrollArea className="max-h-[min(240px,40vh)]">
         {filteredDefs.map((def) => (
@@ -210,9 +212,9 @@ export function AddPropertyPopover({
       </ScrollArea>
 
       {isInternalPropertyKey(newKey) && (
-        <p role="alert" className="text-xs text-destructive">
+        <FieldError id="property-key-reserved">
           {t('propertiesView.reservedKey', { key: newKey })}
-        </p>
+        </FieldError>
       )}
 
       {/* "Create new definition" prompt —  sub-fix 7: surface the
@@ -262,7 +264,6 @@ export function AddPropertyPopover({
               onChange={(e) => setNewDefOptions(e.target.value)}
               placeholder={t('properties.newSelectOptions')}
               aria-label={t('properties.newSelectOptions')}
-              className="h-8"
             />
           )}
           {newDefType !== 'boolean' && (

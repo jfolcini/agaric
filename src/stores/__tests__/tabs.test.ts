@@ -499,6 +499,40 @@ describe('reopenClosedTab', () => {
     expect(closedTabs).toEqual([])
   })
 
+  it('reopens a tab under the titles its pages were given while it was closed', () => {
+    seed([tab('1', 'A'), tab('2', 'B1', 'B2'), tab('3', 'C')])
+    useTabsStore.getState().closeTab(1)
+    useTabsStore.getState().closeTab(1)
+
+    useTabsStore.getState().renamePage('P_B1', 'Renamed under')
+    useTabsStore.getState().renamePage('P_B2', 'Renamed')
+    useTabsStore.getState().reopenClosedTab()
+    useTabsStore.getState().reopenClosedTab()
+
+    expect(labels()).toEqual(['A', 'Renamed', 'C'])
+    expect(useTabsStore.getState().tabs[1]?.pageStack).toEqual([
+      { pageId: 'P_B1', title: 'Renamed under' },
+      { pageId: 'P_B2', title: 'Renamed' },
+    ])
+  })
+
+  it('a rename retitles only the open tab that holds the page', () => {
+    seed([tab('1', 'A'), tab('2', 'B')])
+    useTabsStore.getState().renamePage('P_A', 'Renamed')
+    expect(labels()).toEqual(['Renamed', 'B'])
+  })
+
+  it('a rename to the titles the open and closed tabs hold changes nothing', () => {
+    seed([tab('1', 'A'), tab('2', 'B')])
+    useTabsStore.getState().closeTab(1)
+    const before = useTabsStore.getState()
+
+    before.renamePage('P_A', 'A')
+    before.renamePage('P_B', 'B')
+
+    expect(useTabsStore.getState()).toBe(before)
+  })
+
   it('reopens the most recently closed first', () => {
     seed([tab('1', 'A'), tab('2', 'B'), tab('3', 'C')])
     useTabsStore.getState().closeTab(0)

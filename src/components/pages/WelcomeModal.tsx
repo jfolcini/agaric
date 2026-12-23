@@ -1,18 +1,20 @@
 import type { TFunction } from 'i18next'
-import { AtSign, Bold, SquareSlash } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { FileText, FolderInput, type LucideIcon, MonitorSmartphone } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { listCardVariants, listRowVariants } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { type BlockRow, commands } from '@/lib/bindings'
+import { getTodayString } from '@/lib/date-utils'
 import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
-import { notifyPageAdded } from '@/lib/name-change-bus'
+import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 // The onboarding flag helpers live in `@/lib/onboarding` (outside
 // this lazy chunk) so the App shell can gate-mount the modal without
@@ -20,159 +22,157 @@ import { notify } from '@/lib/notify'
 import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { requireActiveScope } from '@/lib/space-scope'
+import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
-// Three concrete workflow rows. Each teaches one core gesture a new user can
-// try immediately: the slash menu, links/tags, and inline formatting.
-// A touch phone gets its own wording where the desktop one names a key.
-const FEATURES: readonly {
-  icon: typeof SquareSlash
-  titleKey: string
-  descKey: string
-  touchTitleKey?: string
-  touchDescKey?: string
-}[] = [
-  { icon: SquareSlash, titleKey: 'welcome.workflowSlash', descKey: 'welcome.workflowSlashDesc' },
-  { icon: AtSign, titleKey: 'welcome.workflowLinkTag', descKey: 'welcome.workflowLinkTagDesc' },
-  {
-    icon: Bold,
-    titleKey: 'welcome.workflowFormat',
-    touchTitleKey: 'welcome.workflowFormatTouch',
-    descKey: 'welcome.workflowFormatDesc',
-    touchDescKey: 'welcome.workflowFormatDescTouch',
-  },
+interface ExampleLine {
+  key: string
+  /** The wording on a touch device, where the other one names a key or a click. */
+  touchKey?: string
+  task?: true
+  dueToday?: true
+  /** Sits under the line before it. */
+  nested?: true
+}
+
+/** The example page, line by line: each line is the thing it talks about. */
+const EXAMPLE_LINES: readonly ExampleLine[] = [
+  { key: 'welcome.exampleBlock' },
+  { key: 'welcome.exampleTask', task: true },
+  { key: 'welcome.exampleDue', touchKey: 'welcome.exampleDueTouch', task: true, dueToday: true },
+  { key: 'welcome.exampleUnder' },
+  { key: 'welcome.exampleIndent', touchKey: 'welcome.exampleIndentTouch', nested: true },
+  { key: 'welcome.exampleSlash' },
+  { key: 'welcome.exampleLink' },
+  { key: 'welcome.exampleTags' },
+  { key: 'welcome.exampleUndo', touchKey: 'welcome.exampleUndoTouch' },
+  { key: 'welcome.exampleDone' },
 ]
 
-/** Body i18n keys for the "Getting Started" sample page, in render order. */
-const GETTING_STARTED_BODY_KEYS = [
-  'welcome.sampleGettingStartedBody1',
-  'welcome.sampleGettingStartedBody2',
-  'welcome.sampleGettingStartedBody3',
-] as const
+/** The page titled `title` in `spaceId`: the one that is there, or a new one. */
+async function ensurePage(title: string, spaceId: string): Promise<string> {
+  const { page_id } = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
+  if (page_id !== null) return page_id
+  const pageId = unwrap(await commands.createPageInSpace(null, title, spaceId))
+  notifyPageAdded(pageId, title, spaceId)
+  return pageId
+}
 
-/** Body i18n keys for the "Quick Tips" sample page, in render order. */
-const QUICK_TIPS_BODY_KEYS = [
-  'welcome.sampleQuickTipsBody1',
-  'welcome.sampleQuickTipsBody2',
-  'welcome.sampleQuickTipsBody3',
-] as const
+async function loadLines(pageId: string, spaceId: string): Promise<BlockRow[]> {
+  return unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId))).blocks
+}
 
 /**
- * Create the sample page titled `t(titleKey)` in `spaceId` — or REUSE the
- * one that is already there — and fill in whichever body blocks are
- * missing. Returns the page id.
+ * Make the example page, or finish the one a failed attempt left, and return its
+ * id. The sequence has no transaction, and deleting what a failed attempt left
+ * could take a line its owner has edited since.
  *
- * The eight-IPC creation sequence has no transaction, so a rejection
- * anywhere in the middle leaves half-built pages behind a still-open modal
- * whose still-enabled button would create a
- * SECOND copy of everything. Reuse-by-title is the recovery: it converges
- * on one Getting Started / Quick Tips page no matter how many times the
- * flow is retried. Compensating deletion was rejected deliberately —
- * removing blocks the user may have already edited is a worse failure mode
- * than a partially-filled page that the next retry completes.
- *
- * Matching is by title within the active space, as `create_page_in_space`
- * resolves a title (`resolve_page_title`; the sample titles are
- * fixed i18n strings), and body blocks are matched by exact content so a
- * retry after a mid-sequence failure appends only the parts that never
- * landed. Blocks the user edited no longer match, so they are re-added
- * rather than silently overwritten — additive, never destructive.
+ * Lines are written in order, so a page is resumed at its last line that is
+ * there: one missing before that was edited or deleted by its owner and stays
+ * so. What is missing after it is written, as an owner who deleted it cannot be
+ * told from a failed attempt. A line is known by its text, in either wording,
+ * since the page may come from the owner's other device.
  */
-async function ensureSamplePage(
-  t: TFunction,
-  spaceId: string,
-  titleKey: string,
-  bodyKeys: ReadonlyArray<string>,
-): Promise<string> {
-  const title = t(titleKey)
-  const existing = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
+async function ensureExamplePage(t: TFunction, touch: boolean): Promise<string> {
+  const spaceId = useSpaceStore.getState().currentSpaceId
+  if (spaceId == null) throw new Error('No active space; cannot create the example page')
 
-  let pageId: string
-  if (existing.page_id !== null) {
-    pageId = existing.page_id
-  } else {
-    pageId = unwrap(await commands.createPageInSpace(null, title, spaceId))
-    // Only on the CREATE branch: the reuse branch found an existing
-    // page, so any warm cache filled after that page was created already has
-    // it. Usually there is no warm cache here at all (first boot), but
-    // Settings → "Show the welcome tour again" re-runs this flow mid-session
-    // with `BlockTree`s mounted behind the modal.
-    notifyPageAdded(pageId, title, spaceId)
+  // A link and a tag are stored as ids, so their targets come first.
+  const ideasId = await ensurePage(t('welcome.exampleIdeasTitle'), spaceId)
+  if ((await loadLines(ideasId, spaceId)).length === 0) {
+    const content = t('welcome.exampleIdeasLine')
+    await createBlock({ blockType: 'content', content, parentId: ideasId, spaceId })
   }
+  // The backend answers a name the space already has with that tag.
+  const tagName = t('welcome.exampleTagName')
+  const tag = await createBlock({ blockType: 'tag', content: tagName, spaceId })
+  notifyTagAdded(tag.id, tag.content ?? tagName, spaceId)
 
-  // A brand-new page has no children; a reused one may already carry some
-  // of the bodies from an interrupted earlier attempt.
-  let existingBodies: ReadonlySet<string | null> = new Set<string | null>()
-  let index = 0
-  if (existing.page_id !== null) {
-    const children = unwrap(
-      await commands.listBlocks(
-        {
-          parentId: pageId,
-          blockType: null,
-          tagId: null,
-          date: null,
-          dateRange: null,
-          source: null,
-          excludeTodoStates: null,
-          cursor: null,
-          limit: null,
-        },
-        requireActiveScope(spaceId),
-      ),
+  const pageId = await ensurePage(t('welcome.examplePageTitle'), spaceId)
+  const existing = await loadLines(pageId, spaceId)
+  const textOf = (key: string) => t(key, { ideas: `[[${ideasId}]]`, tag: `#[${tag.id}]` })
+  const find = ({ key, touchKey }: ExampleLine) =>
+    existing.find(
+      ({ content }) =>
+        content === textOf(key) || (touchKey !== undefined && content === textOf(touchKey)),
     )
-    existingBodies = new Set(children.items.map((block) => block.content))
-    index = children.items.length
-  }
 
-  for (const key of bodyKeys) {
-    const content = t(key)
-    if (existingBodies.has(content)) continue
-    await createBlock({ blockType: 'content', content, parentId: pageId, index, spaceId })
-    index += 1
+  let aboveId = pageId
+  const last = EXAMPLE_LINES.findLastIndex((line) => find(line) !== undefined)
+  for (const line of EXAMPLE_LINES.slice(Math.max(last, 0))) {
+    const block =
+      find(line) ??
+      (await createBlock({
+        blockType: 'content',
+        content: textOf((touch && line.touchKey) || line.key),
+        parentId: line.nested ? aboveId : pageId,
+        spaceId,
+      }))
+    if (line.task && block.todo_state === null) {
+      unwrap(await commands.setTodoState(block.id, 'TODO', null))
+    }
+    if (line.dueToday && block.due_date === null) {
+      unwrap(await commands.setDueDate(block.id, getTodayString()))
+    }
+    aboveId = block.id
   }
-
   return pageId
 }
 
 /**
- * Seed the two onboarding sample pages, idempotently. Returns the
- * "Getting Started" page id so the caller can navigate the user straight
- * to the content that was just created.
+ * Put the caret in the last line of today's page. The journal does it itself
+ * where the day has no line yet, but not for one it finds written on.
  */
-async function createSamplePages(t: TFunction): Promise<string> {
-  // Onboarding sample pages must land with a `space`
-  // ref property so they show up in the PageBrowser. At first boot
-  // the bootstrap has just seeded Personal + Work; the active space
-  // is whichever one the SpaceStore reconciled to (Personal by
-  // default since it sorts first alphabetically). If the SpaceStore
-  // has not hydrated yet (rare race on fresh installs), bail with a
-  // descriptive error instead of leaking unscoped pages.
-  const currentSpaceId = useSpaceStore.getState().currentSpaceId
-  if (currentSpaceId == null) {
-    throw new Error('No active space; cannot create sample pages')
-  }
+async function focusToday(): Promise<void> {
+  const spaceId = useSpaceStore.getState().currentSpaceId
+  if (spaceId == null) return
+  const scope = requireActiveScope(spaceId)
+  const page = unwrap(await commands.getJournalPageByDate(getTodayString(), scope))
+  if (page === null) return
+  const line = (await loadLines(page.id, spaceId)).findLast((b) => b.parent_id === page.id)
+  if (line) useBlockStore.getState().setFocused(line.id)
+}
 
-  const gettingStartedId = await ensureSamplePage(
-    t,
-    currentSpaceId,
-    'welcome.sampleGettingStartedTitle',
-    GETTING_STARTED_BODY_KEYS,
+interface WelcomeRowProps {
+  icon: LucideIcon
+  label: string
+  description: string
+  busy?: boolean
+  onClick: () => void
+}
+
+function WelcomeRow({ icon: Icon, label, description, busy, onClick }: WelcomeRowProps): ReactNode {
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      aria-busy={busy}
+      onClick={onClick}
+      className={cn(listRowVariants(), 'w-full text-left focus-visible:-outline-offset-3')}
+    >
+      {busy ? (
+        <Spinner size={null} className="size-5 shrink-0" />
+      ) : (
+        <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      )}
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-sm text-muted-foreground">{description}</span>
+      </span>
+    </button>
   )
-  await ensureSamplePage(t, currentSpaceId, 'welcome.sampleQuickTipsTitle', QUICK_TIPS_BODY_KEYS)
-
-  return gettingStartedId
 }
 
 export function WelcomeModal() {
   const { t } = useTranslation()
   const bootState = useBootStore((s) => s.state)
-  const touch = useShouldShowMobileChrome()
+  const touch = useIsTouch()
   const [open, setOpen] = useState(() => !isOnboardingDone())
   const [creating, setCreating] = useState(false)
 
@@ -180,6 +180,16 @@ export function WelcomeModal() {
     setOpen(false)
     markOnboardingDone()
   }, [])
+
+  // Today's page is already behind the welcome on a first run, not when Settings opened it.
+  const startWriting = () => {
+    useNavigationStore.getState().setView('journal')
+    useJournalStore.getState().navigateToDate(new Date(), 'daily')
+    handleDismiss()
+    void focusToday().catch((err: unknown) => {
+      logger.warn('WelcomeModal', 'Failed to put the caret in today', undefined, err)
+    })
+  }
 
   const openSettingsTab = useCallback(
     (tab: 'data' | 'sync') => {
@@ -207,38 +217,29 @@ export function WelcomeModal() {
   // callback that produced it, so it reads the latest one out of a ref
   // instead of referencing itself (which no `useCallback` can do).
   const retryCreateRef = useRef<() => void>(() => {})
-  const getStartedRef = useRef<HTMLButtonElement>(null)
+  const startRef = useRef<HTMLButtonElement>(null)
 
-  const handleCreateSamplePages = useCallback(async () => {
+  const openExamplePage = useCallback(async () => {
     setCreating(true)
     try {
-      const gettingStartedId = await createSamplePages(t)
-      notify.success(t('welcome.samplePagesCreated'))
-      // Land the user ON the content that was just created — the flow used
-      // to leave them on whatever view they started from, with no pointer
-      // to the new pages.
-      useTabsStore
-        .getState()
-        .navigateToPage(gettingStartedId, t('welcome.sampleGettingStartedTitle'))
+      const pageId = await ensureExamplePage(t, touch)
+      useTabsStore.getState().navigateToPage(pageId, t('welcome.examplePageTitle'))
       handleDismiss()
     } catch (err) {
-      logger.error('WelcomeModal', 'Failed to create sample pages', undefined, err)
-      // docs/UX.md § Conventional patterns — error states must offer a way to retry or
-      // recover. The retry is safe to press repeatedly: `createSamplePages` reuses any
-      // page/blocks a failed attempt already left behind.
-      notify.retry(t('welcome.samplePagesFailed'), () => {
+      logger.error('WelcomeModal', 'Failed to create the example page', undefined, err)
+      notify.retry(t('welcome.examplePageFailed'), () => {
         retryCreateRef.current()
       })
     } finally {
       setCreating(false)
     }
-  }, [t, handleDismiss])
+  }, [t, touch, handleDismiss])
 
   useEffect(() => {
     retryCreateRef.current = () => {
-      void handleCreateSamplePages()
+      void openExamplePage()
     }
-  }, [handleCreateSamplePages])
+  }, [openExamplePage])
 
   // The block that had the caret as the welcome opened, or took it behind the
   // welcome since. The dialog takes the focus, which closes that block's
@@ -258,64 +259,32 @@ export function WelcomeModal() {
   // scrolls when the viewport is short; the mobile Sheet path keeps it
   // inline because the shared SheetContent viewport cap is sufficient,
   // avoiding nested scroll regions.
-  const featureList = (
-    /*
-      oxlint-disable-next-line jsx-a11y/no-redundant-roles -- explicit role="list" is
-      required because Safari + VoiceOver strip the implicit list role
-      from a <ul> with `list-style: none` (Tailwind `list-none`).
-    */
-    <ul role="list" className="grid list-none gap-4 py-2 pl-0">
-      {FEATURES.map((feature) => (
-        <li key={feature.titleKey} className="flex items-start gap-3">
-          <feature.icon
-            className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div>
-            <p className="text-sm font-medium">
-              {t((touch && feature.touchTitleKey) || feature.titleKey)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t((touch && feature.touchDescKey) || feature.descKey)}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-
-  const importButton = (
-    <Button key="import" variant="outline" size="sm" onClick={() => openSettingsTab('data')}>
-      {t('welcome.importNotes')}
-    </Button>
-  )
-  const pairButton = (
-    <Button key="pair" variant="outline" size="sm" onClick={() => openSettingsTab('sync')}>
-      {t(touch ? 'welcome.pairComputer' : 'welcome.pairDevice')}
-    </Button>
-  )
-  // The primaries, then the secondary actions, then the tips. On a phone, pairing with the
-  // computer the notes already live on comes before import. They are outlined so they read as
-  // actions, not labels.
   const body = (
     <>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button ref={getStartedRef} onClick={handleDismiss}>
-          {t('welcome.getStarted')}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => void handleCreateSamplePages()}
-          disabled={creating}
-        >
-          {creating && <Spinner />}
-          {t('welcome.createSamplePages')}
-        </Button>
+      <Button ref={startRef} className="w-full" onClick={startWriting}>
+        {t('welcome.getStarted')}
+      </Button>
+      <div className={listCardVariants()}>
+        <WelcomeRow
+          icon={FileText}
+          label={t('welcome.examplePage')}
+          description={t('welcome.examplePageDesc')}
+          busy={creating}
+          onClick={() => void openExamplePage()}
+        />
+        <WelcomeRow
+          icon={FolderInput}
+          label={t('welcome.importNotes')}
+          description={t('welcome.importNotesDesc')}
+          onClick={() => openSettingsTab('data')}
+        />
+        <WelcomeRow
+          icon={MonitorSmartphone}
+          label={t(touch ? 'welcome.pairComputer' : 'welcome.pairDevice')}
+          description={t('welcome.pairDesc')}
+          onClick={() => openSettingsTab('sync')}
+        />
       </div>
-      <div className="flex flex-wrap gap-2">
-        {touch ? [pairButton, importButton] : [importButton, pairButton]}
-      </div>
-      {featureList}
     </>
   )
 
@@ -328,14 +297,14 @@ export function WelcomeModal() {
     >
       <Content
         data-testid="welcome-modal"
-        // Get started takes focus, so Enter on open dismisses. No ring: it opens
+        // Start writing takes focus, so Enter on open dismisses. No ring: it opens
         // before the user has done anything.
         onOpenAutoFocus={(e) => {
           noteCaret(useBlockStore.getState().focusedBlockId)
           e.preventDefault()
-          getStartedRef.current?.focus({ focusVisible: false })
+          startRef.current?.focus({ focusVisible: false })
         }}
-        // Not when the close left the view that block is on (sample pages, Settings).
+        // Not when the close left the view that block is on (the example page, Settings).
         onCloseAutoFocus={() => {
           const blockId = caretBlock.current
           let shown = false

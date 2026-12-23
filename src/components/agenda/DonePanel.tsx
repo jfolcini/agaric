@@ -378,7 +378,6 @@ export function DonePanel({
                         ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
                         : ''
                     }
-                    breadcrumbArrow={t('donePanel.breadcrumbArrow')}
                     breadcrumbAsLink={false}
                     className={cn(
                       'done-panel-item hover:bg-muted/50 active:bg-muted/70',
@@ -404,7 +403,6 @@ export function DonePanel({
             onLoadMore={loadMore}
             className="done-panel-load-more"
             label={t('donePanel.loadMore')}
-            loadingLabel={t('donePanel.loading')}
             ariaLabel={t('donePanel.loadMoreLabel')}
             ariaLoadingLabel={t('donePanel.loadingMore')}
           />

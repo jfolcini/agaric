@@ -42,6 +42,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -305,7 +306,7 @@ function CanvasSurface({
                 <Button
                   type="button"
                   variant="outline"
-                  className="pointer-events-auto mt-4"
+                  className="pointer-events-auto"
                   onClick={() => cardEditor.create()}
                 >
                   {t('canvas.addCard')}
@@ -358,12 +359,9 @@ export function CanvasView({
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="canvas-view">
       {/* The page was cut at the subtree cap; the outline says the same (`BlockTree`). */}
       {truncatedTotal != null && (
-        <output
-          data-testid="page-truncated-notice"
-          className="block rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground"
-        >
+        <Alert tone="warning" data-testid="page-truncated-notice">
           {t('blockTree.truncatedNotice', { shown, total: truncatedTotal })}
-        </output>
+        </Alert>
       )}
       {ready ? (
         <CanvasSurface

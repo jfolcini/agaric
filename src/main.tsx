@@ -9,6 +9,11 @@ import '@/index.css'
 // from the font size on its own (`font-optical-sizing: auto`).
 import '@fontsource-variable/inter/opsz.css'
 import '@fontsource-variable/inter/opsz-italic.css'
+// The other faces of *Note typeface*; a webview reads a file only once text on screen uses it.
+import '@fontsource-variable/literata/wght.css'
+import '@fontsource-variable/literata/wght-italic.css'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { prefetchIntegrations } from '@/hooks/useIssueStatus'
@@ -80,6 +85,20 @@ window.addEventListener('unhandledrejection', (event) => {
   const message = reason instanceof Error ? reason.message : String(reason ?? 'Unhandled rejection')
   const stack = reason instanceof Error ? reason.stack : undefined
   logger.error('global', message, { stack: stack ?? '' })
+})
+
+// A file or link dropped where nothing takes it would open in place of the app:
+// the webview handles drops itself (`dragDropEnabled` in `tauri.conf.json`).
+window.addEventListener('dragover', (event) => {
+  if (event.defaultPrevented || !event.dataTransfer) return
+  const { types } = event.dataTransfer
+  // A text field takes a link as text.
+  const isLink =
+    types.includes('text/uri-list') &&
+    !(event.target as Element).closest('input, textarea, [contenteditable="true"]')
+  if (!types.includes('Files') && !isLink) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'none'
 })
 
 async function main() {

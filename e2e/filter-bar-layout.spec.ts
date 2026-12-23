@@ -2,17 +2,21 @@
  * Every filter bar has one layout, phone and desktop: the active
  * chips on their own row, above the actions row that starts with Add filter,
  * Add filter shows the funnel, and the view's trailing controls end the row.
- * Each chip's × takes 24 px of a pointer (WCAG 2.5.8).
+ * Each chip's × takes 24 px of a pointer (WCAG 2.5.8). A small field in a filter
+ * or a property row is as high as the select or button beside it.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   chooseSelectOption,
   expect,
+  ipc,
   navigateToView,
   openPage,
   openPageMobile,
+  openPageProperties,
   test,
   waitForBoot,
 } from './helpers'
@@ -198,6 +202,76 @@ for (const phone of [false, true]) {
         })
         expect(misses, await control.evaluate((el) => el.outerHTML.slice(0, 80))).toEqual([])
       }
+    })
+
+    const height = phone ? 36 : 28
+
+    test('References: a filter’s field is as high as the select beside it', async ({ page }) => {
+      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
+      const references = page.getByTestId('linked-references')
+      const addFilter = references.getByRole('button', { name: 'Add filter', exact: true })
+      await addFilter.scrollIntoViewIfNeeded()
+      await addFilter.click()
+      await chooseSelectOption(page, 'Filter category', 'Contains')
+      const field = await references.getByLabel('Contains text').boundingBox()
+      const select = await references.getByLabel('Filter category').boundingBox()
+      expect([field?.height, select?.height]).toEqual([height, height])
+    })
+
+    test('Page properties: every value’s field is small with a mouse and a button high on touch', async ({
+      page,
+    }) => {
+      for (const [key, value] of Object.entries({
+        reviewer: { value_text: 'Ana' },
+        venue: { value_text: 'Room 4' },
+      })) {
+        await ipc(page, 'set_property', { blockId: SEED_IDS.PAGE_QUICK_NOTES, key, value })
+      }
+      await (phone ? openPageMobile : openPage)(page, 'Quick Notes')
+      const surface = await openPageProperties(page)
+      const fields = surface.locator('[data-slot="input"]')
+      await expect(fields).toHaveCount(2)
+      for (const field of await fields.all()) {
+        // The dialog zooms in, so the first reading can be short.
+        await expect.poll(async () => (await field.boundingBox())?.height).toBe(height)
+      }
+    })
+
+    const LONG_VALUE = 'The working group on shared notes, its two chairs and everyone they invited'
+
+    test('A page’s tag, an alias and a list value: each chip’s × is 24 px too', async ({
+      page,
+    }) => {
+      await ipc(page, 'add_tag', { blockId: SEED_IDS.PAGE_QUICK_NOTES, tagId: SEED_IDS.TAG_WORK })
+      await ipc(page, 'set_page_aliases', { pageId: SEED_IDS.PAGE_QUICK_NOTES, aliases: ['Jot'] })
+      await ipc(page, 'create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'original-contributors',
+        valueType: 'text',
+        options: null,
+        multiple: true,
+      })
+      await ipc(page, 'set_property', {
+        blockId: SEED_IDS.PAGE_QUICK_NOTES,
+        key: 'original-contributors',
+        value: { value_list: ['Ana', LONG_VALUE] },
+      })
+      await (phone ? openPageMobile : openPage)(page, 'Quick Notes')
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      const box = (name: string) =>
+        page.getByRole('button', { name, exact: true }).evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          return [rect.width, rect.height]
+        })
+      expect(await box('Remove tag work')).toEqual([24, 24])
+      expect(await box('Remove alias Jot')).toEqual([24, 24])
+      await openPageProperties(page)
+      await expect.poll(() => box('Remove Ana')).toEqual([24, 24])
+      // A long value is cut short before its × leaves the row, on a narrow phone too.
+      if (phone) await page.setViewportSize({ width: 360, height: 800 })
+      await expect(
+        page.getByRole('button', { name: `Remove ${LONG_VALUE}`, exact: true }),
+      ).toBeInViewport({ ratio: 1 })
     })
 
     test('Advanced query: Add filter shows the funnel', async ({ page }) => {

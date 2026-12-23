@@ -125,7 +125,7 @@ interface TabsStore {
    */
   removePages: (pageIds: readonly string[]) => void
   /** Open a page in a new tab and switch to it. */
-  openInNewTab: (pageId: string, title: string) => void
+  openInNewTab: (pageId: string, title: string, blockId?: string) => void
   /**
    * Open a page in a new tab behind the active one, leaving the view and active tab as they
    * are; `blockId` takes the cursor once the tab is brought to the front.
@@ -540,12 +540,10 @@ export const useTabsStore = create<TabsStore>()(
 
         // Match on pageId across every tab and depth: the same page can sit in
         // several stacks, and a rename must not touch an unrelated top entry.
-        let changed = false
-        const newTabs = tabs.map((tab) => {
+        const retitle = (tab: Tab): Tab => {
           if (!tab.pageStack.some((entry) => entry.pageId === pageId && entry.title !== title)) {
             return tab
           }
-          changed = true
           const newStack = tab.pageStack.map((entry) =>
             entry.pageId === pageId ? { ...entry, title } : entry,
           )
@@ -555,9 +553,19 @@ export const useTabsStore = create<TabsStore>()(
           if (tab.enteredFrom !== undefined) renamed.enteredFrom = tab.enteredFrom
           if (tab.blockId !== undefined) renamed.blockId = tab.blockId
           return renamed
-        })
+        }
+        const newTabs = tabs.map(retitle)
+        // `reopenClosedTab` brings a closed tab back with the titles it holds.
+        const closedTabs = state.closedTabs.map(({ tab, index, spaceKey }) => ({
+          tab: retitle(tab),
+          index,
+          spaceKey,
+        }))
+        const changed =
+          newTabs.some((tab, i) => tab !== tabs[i]) ||
+          closedTabs.some(({ tab }, i) => tab !== state.closedTabs[i]?.tab)
         if (!changed) return
-        set(spliceTabs(state, newTabs, activeTabIndex))
+        set({ ...spliceTabs(state, newTabs, activeTabIndex), closedTabs })
       },
 
       removePages: (pageIds: readonly string[]) => {
@@ -594,9 +602,11 @@ export const useTabsStore = create<TabsStore>()(
         }
       },
 
-      openInNewTab: (pageId: string, title: string) => {
+      openInNewTab: (pageId: string, title: string, blockId?: string) => {
         const state = get()
-        const { tabs } = readActiveSlice(state)
+        // A space with no page open holds one empty tab, which the new one replaces.
+        const tabs = readActiveSlice(state).tabs.filter((tab) => tab.pageStack.length > 0)
+        recordPageOpen(pageId, title)
         const newStack: PageEntry[] = [{ pageId, title }]
         const newTab: Tab = {
           id: String(nextTabId++),
@@ -609,7 +619,7 @@ export const useTabsStore = create<TabsStore>()(
         const newIndex = newTabs.length - 1
         set(spliceTabs(state, newTabs, newIndex))
         setNavigationView('page-editor')
-        setNavigationSelectedBlockId(null)
+        setNavigationSelectedBlockId(blockId ?? null)
       },
 
       openInBackgroundTab: (pageId: string, title: string, blockId?: string) => {

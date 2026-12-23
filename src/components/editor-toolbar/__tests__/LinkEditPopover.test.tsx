@@ -23,12 +23,8 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 // ── Mock UI components ───────────────────────────────────────────────────
-// Input and Button render real <input> / <button> elements, but we mock them
-// to avoid any Radix/CSS dependencies while preserving behaviour.
-
-vi.mock('@/components/ui/input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-}))
+// Button renders a real <button>, but we mock it to avoid any Radix/CSS
+// dependencies while preserving behaviour.
 
 vi.mock('@/components/ui/button', () => ({
   Button: ({
@@ -675,9 +671,9 @@ describe('LinkEditPopover', () => {
     })
 
     // When the URL is rejected, the input itself must visually
-    // signal the error (border-destructive) in addition to the inline
+    // signal the error (`Input` paints it from `aria-invalid`) in addition to the inline
     // error text below it.
-    it('adds border-destructive class to URL input when error is shown', () => {
+    it('marks the URL input invalid while the error is shown', () => {
       render(
         <LinkEditPopover
           editor={makeEditor()}
@@ -689,18 +685,16 @@ describe('LinkEditPopover', () => {
       )
 
       const input = screen.getByTestId('link-url-input')
-      expect(input).not.toHaveClass('border-destructive')
       expect(input).not.toHaveAttribute('aria-invalid')
 
       fireEvent.change(input, { target: { value: 'javascript:alert(1)' } })
       fireEvent.click(screen.getByRole('button', { name: t('linkEdit.apply') }))
 
-      expect(input).toHaveClass('border-destructive')
       expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(input).toHaveAccessibleDescription(screen.getByRole('alert').textContent ?? '')
 
-      // After typing the error clears and the destructive border goes away.
+      // After typing the error clears.
       fireEvent.change(input, { target: { value: 'https://example.com' } })
-      expect(input).not.toHaveClass('border-destructive')
       expect(input).not.toHaveAttribute('aria-invalid')
     })
   })

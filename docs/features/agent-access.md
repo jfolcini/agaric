@@ -16,6 +16,11 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
 - **Open Agaric from another app** via the `agaric://` deep-link scheme.
 - **Capture from another app** into [Quick Capture](journal-and-agenda.md#quick-capture) with an `agaric://capture?text=…` link from a bookmarklet, a launcher or a script (see [deep links](#agaric-deep-links)).
   On Android, Agaric is in the share sheet for text: sharing a link or a paragraph from another app opens Quick Capture holding it, and nothing is saved until you press *Capture* (images and files are not accepted).
+  Selecting text in another app offers *Agaric* in the menu beside *Copy*, which does the same.
+- **Hold Agaric's icon on Android** for *New note* (Quick Capture), *Today* (the journal's Day view) and *Search* (the search sheet on *All pages*); drag one out to keep it on the home screen.
+  They are there once Agaric has been opened, named in its language, and open over the page you left.
+- **Add the *Quick capture* tile on Android**: pull down the quick settings, press the pencil, and drag *Quick capture* in from the tiles below.
+  It opens Quick Capture, after the phone is unlocked if it was locked, and is named in the phone's language.
 
 ## How agents connect
 
@@ -104,7 +109,7 @@ Every tool call:
 
 - Is **logged to the activity feed** (see [Activity feed](#activity-feed)).
 - Is **revertable**: agent writes go through the same op log as yours, so the History view lists them (badged with the agent's name) and can revert them, as the feed's Undo does.
-  Page-level `Ctrl+Z` on a page an agent changed undoes its writes as it undoes yours.
+  Page-level `Ctrl+Z` undoes what an agent wrote while the page was open as it undoes your changes.
 
 ## Space scoping
 

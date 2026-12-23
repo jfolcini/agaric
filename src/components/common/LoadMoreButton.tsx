@@ -13,7 +13,6 @@
 import type React from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -26,13 +25,11 @@ export interface LoadMoreButtonProps {
   onLoadMore: () => void
   /** Optional additional CSS classes. */
   className?: string | undefined
-  /** Text shown when not loading. Defaults to "Load more". */
+  /** Defaults to "Load more". */
   label?: string | undefined
-  /** Text shown while loading. Defaults to "Loading…". */
-  loadingLabel?: string | undefined
   /** Accessible label when idle. */
   ariaLabel?: string | undefined
-  /** Accessible label while loading. */
+  /** Accessible label while loading. Defaults to "Loading…". */
   ariaLoadingLabel?: string | undefined
   /** Number of items already loaded. Renders "Loaded X of Y" when paired with `totalCount`. */
   loadedCount?: number | undefined
@@ -46,9 +43,8 @@ export function LoadMoreButton({
   onLoadMore,
   className,
   label = t('action.loadMore'),
-  loadingLabel = t('action.loading'),
   ariaLabel,
-  ariaLoadingLabel,
+  ariaLoadingLabel = t('action.loading'),
   loadedCount,
   totalCount,
 }: LoadMoreButtonProps): React.ReactElement | null {
@@ -67,17 +63,10 @@ export function LoadMoreButton({
         size="sm"
         className="w-full"
         onClick={onLoadMore}
-        disabled={loading}
-        aria-busy={loading}
-        aria-label={loading ? (ariaLoadingLabel ?? loadingLabel) : (ariaLabel ?? label)}
+        loading={loading}
+        aria-label={loading ? ariaLoadingLabel : (ariaLabel ?? label)}
       >
-        {loading ? (
-          <>
-            <Spinner data-testid="loader-spinner" /> {loadingLabel}
-          </>
-        ) : (
-          label
-        )}
+        {label}
       </Button>
       {showProgress && (
         <span

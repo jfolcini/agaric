@@ -633,6 +633,20 @@ const BOOKMARKS_COLLAPSED_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
+ * `tag-fields-collapsed` — the disclosure state of a tag page's *Fields and
+ * bulk edit*, one for every tag. Default true: it holds the tag's settings,
+ * below what the tag is on.
+ */
+const TAG_FIELDS_COLLAPSED_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'tag-fields-collapsed',
+  scope: 'device',
+  version: 1,
+  defaultValue: true,
+  parse: (raw) => raw !== 'false',
+  serialize: jsonSerialize<boolean>,
+}
+
+/**
  * `agaric-tab-indents-blocks` — Tab/Shift+Tab indents blocks
  * (`src/lib/editor-preferences.ts`). Default true.
  */
@@ -1025,6 +1039,29 @@ const LANGUAGE_PREFERENCE: PreferenceDefinition<LanguagePreference> = {
   parse: (raw) => {
     if (isLanguagePreference(raw)) return raw
     throw new Error(`invalid language: ${raw}`)
+  },
+  serialize: identity,
+}
+
+/** Note typefaces to pick (`src/hooks/useNoteFont.ts`); `default` until one is picked. */
+export const NOTE_FONTS = ['default', 'literata', 'hyperlegible', 'system'] as const
+
+export type NoteFont = (typeof NOTE_FONTS)[number]
+
+/**
+ * `agaric:note-font` — device-scoped bare-string note typeface. The default is not
+ * named after its face: a mounted preference is written back to storage, and
+ * naming it would record a pick nobody made.
+ */
+const NOTE_FONT_PREFERENCE: PreferenceDefinition<NoteFont> = {
+  key: 'agaric:note-font',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'default',
+  parse: (raw) => {
+    const font = NOTE_FONTS.find((f) => f === raw)
+    if (font === undefined) throw new Error(`invalid note font: ${raw}`)
+    return font
   },
   serialize: identity,
 }
@@ -1622,6 +1659,7 @@ export const PREFERENCES = {
   pinnedSearchScope: PINNED_SEARCH_SCOPE_PREFERENCE,
   emojiPickerEnabled: EMOJI_PICKER_ENABLED_PREFERENCE,
   bookmarksCollapsed: BOOKMARKS_COLLAPSED_PREFERENCE,
+  tagFieldsCollapsed: TAG_FIELDS_COLLAPSED_PREFERENCE,
   tabIndentsBlocks: TAB_INDENTS_BLOCKS_PREFERENCE,
   revealMarkdownSyntax: REVEAL_MARKDOWN_SYNTAX_PREFERENCE,
   linkPreviewHoverFetch: LINK_PREVIEW_HOVER_FETCH_PREFERENCE,
@@ -1637,6 +1675,7 @@ export const PREFERENCES = {
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
+  noteFont: NOTE_FONT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,
   customCss: CUSTOM_CSS_PREFERENCE,
   customCssEnabled: CUSTOM_CSS_ENABLED_PREFERENCE,

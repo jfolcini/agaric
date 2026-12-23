@@ -2207,8 +2207,7 @@ describe('SearchPanel', () => {
       await waitFor(() => {
         expect(loadMoreBtn).toHaveAttribute('aria-busy', 'true')
       })
-      // The shared primitive renders its identifying spinner testid.
-      expect(loadMoreBtn.querySelector('[data-testid="loader-spinner"]')).not.toBeNull()
+      expect(loadMoreBtn.querySelector('[data-slot="spinner"]')).not.toBeNull()
     })
 
     // Sub-fix 2: aria-live on a separate status div above the listbox,
@@ -2724,7 +2723,7 @@ describe('SearchPanel', () => {
         expect(resultIds()).toEqual(['B_PROJECTS'])
       })
 
-      await user.click(screen.getByRole('button', { name: t('search.clearAll') }))
+      await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
 
       await waitFor(() => {
         expect(resultIds()).toEqual(['B_NOTES', 'B_PROJECTS'])

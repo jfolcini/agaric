@@ -53,11 +53,11 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
   Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
-  Callouts via `--alert-{tip,note,info,warning,error}` token families.
+  A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
-  Body text relies on `font-sans`; code on `font-mono`.
+  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface*.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.
 - **Radius.**
   `rounded-sm / rounded-md / rounded-lg / rounded-xl` — match the surrounding context, don't introduce new radii; bare `rounded` is the same 4 px as `rounded-sm`, so use `rounded-sm`.
@@ -171,6 +171,8 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
 - **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
+  The page level stops at the start of the visit to the page.
+  It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
 
@@ -191,7 +193,7 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
 - **Two-tier undo/redo.**
   In-editor (ProseMirror history, scoped to one edit session).
   Page-level (`UndoStore` over the op log, reversed by `agaric-engine/src/reverse/`).
-  The page-level undo coalesces ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); the redo stack is capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
+  The page-level undo keeps to one visit (`visitStart`, set when the page's first store mounts) and coalesces ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); the redo stack is capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
 - **Optimistic updates pattern.**
   Capture `previousContent`, apply optimistic write, await IPC, on rejection restore previous + `toast.error()`.
   Never leave the UI in a state that diverges from the backend.
@@ -238,7 +240,18 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   `label` makes the text itself the trigger; `icon` is an ⓘ, or the glyph passed as `icon`, named by `ariaLabel`.
 - **`hover-reveal`** (utility, `src/index.css`) — a row's secondary control that a mouse finds by hovering the row (`group`): shown at rest on touch (`coarse`), otherwise revealed by hover or by keyboard focus in the row.
   A control that must show regardless (a set bookmark) leaves it off.
-- **SearchInput** (`src/components/ui/`) — input with built-in clear button.
+- **Button** (`src/components/ui/`) — `loading` while its action runs: it disables the button, marks it `aria-busy` and spins in the icon's place, or over the label when there is no icon, so the button keeps its width.
+  Leave the label as it is; never put a `Spinner` in a button by hand.
+- **Alert** (`src/components/ui/`) — a message that stays in the page: `tone="info" | "warning" | "error" | "note"` fixes its tint, its icon and its live role (`error` interrupts, the others wait their turn), then an optional `title`, the body and an `action` at the end (`<Button variant="alert" size="sm">`).
+  `size="sm"` is one line above a list; `live={false}` is for a box inside another live region, or one that holds a list to work through.
+  A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.
+- **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons.
+  A call site sets a width, never a height, padding or text size.
+- **FieldError** (`src/components/ui/`) — the red line under a field, or what a dialog's action failed on: 12 px (14 px on touch), 4 px below the field, announced when it appears.
+  Give it an `id`, point the field's `aria-describedby` at it and set `aria-invalid`, which paints the border; never paint one by hand.
+  In a `gap` or `space-y` stack, wrap the field and its error in one plain `<div>`.
+  An error that shows from the first letter of a value still being typed takes `role={undefined}`.
+- **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes.
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
@@ -246,23 +259,32 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.
 - **ToggleGroup** (`src/components/ui/`) — the segmented control for picking one of a few values (`type="single"`): a `radiogroup` whose arrow keys move the selection.
+  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do.
   Its `sm` size is 28 px on a fine pointer, for a row of `xs` buttons and `sm` selects (the Incoming links controls); both sizes are 36 px on a coarse one.
   On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four segments fills the room its row leaves it, in equal segments; elsewhere segments hug their labels (#7155).
   A lone on/off choice is a `Switch`.
+- **SectionHeading** (`src/components/ui/`) — the title of a part of a view, a dialog or a settings panel: `size="section"` (16 px) or `"sub"` (14 px), with an optional `count` and an `action` at the end of its row.
+  `level` is its place in the outline, not its look.
+  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`.
 - **ListItem** / **listRowVariants** / **listCardVariants** / **listHeaderVariants** (`src/components/ui/`) — every table-like list (Pages, Trash, History, Search results, Tags, Templates, Properties, Agenda) is one card (`listCardVariants`: `--card`, 1px `--border`, `lg` radius) on its scroll container, only while it has rows, never one per row.
   Rows inside sit flush and square, separated by a full-width hairline (`list-row`) with none after the last; hover fills, and the keyboard cursor, painted only once a key has moved it (at rest it would read as a selection), adds a 2px `--ring` edge bar so it holds in dark and high contrast. 44px on a coarse pointer.
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.
   A list that is the view's content takes the card; a list nested inside another panel (the journal day's Due / Scheduled panels) keeps the rows without one.
   A virtualized list estimates the row it renders and passes no `gap`.
-- **FilterPill** (`src/components/ui/`) — removable chip used in filter rows.
+- **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a page's tag or alias, a value of a list. Its × is a 24 px target.
+  With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
+- **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.
 - **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block, in a task row and as a day's count in the Week headers.
+  It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
+  Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
+  A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
 - **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
@@ -301,12 +323,13 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   AlertDialog auto-closes on action; Sheet needs explicit `onOpenChange(false)`.
 - **Empty / loading / error.**
   One empty pattern, `EmptyState`: icon, title, optional description and action (`compact` inside a panel).
+  It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
   Error states must include a way to retry or recover.
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
-  Removable pills, dropdown sort, `Clear all` action.
+  `FilterBar` with `FilterPill`s, and a dropdown sort.
 - **Inline tokens.**
   A page link and a URL look alike: text in the link colour (`--color-link`, a block reference's hue) with its underline, at the weight of the text around it; only a URL's ↗ tells them apart, as it leaves the app.
   A block reference is a tinted chip in the same hue, as it shows another block's text; a tag is a muted pill, a label rather than a link; the link that lists a row in Incoming links wears a hairline outline (`ref-chip-anchor`).

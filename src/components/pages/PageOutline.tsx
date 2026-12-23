@@ -107,7 +107,7 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
                       className={menuRowVariants()}
                       onClick={() => handleClick(h.blockId)}
                     >
-                      <span className="truncate">
+                      <span className="truncate font-note">
                         {renderRichContent(h.text, {
                           ...resolvers,
                           inline: true,

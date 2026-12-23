@@ -72,11 +72,11 @@ test('a State grouping shows as a board whose cards open their page @search', as
   await openStateBoard(page)
 
   await expect(page.getByTestId('query-board-column').getByRole('heading')).toHaveText([
-    'TODO',
-    'DOING',
-    'DONE',
-    'CANCELLED',
-    'No value',
+    /^TODO \d+$/,
+    /^DOING \d+$/,
+    /^DONE \d+$/,
+    'CANCELLED 0',
+    /^No value \d+$/,
   ])
   await expect(cards(page, 'TODO').filter({ hasText: 'Board spec waiting' })).toHaveCount(1)
   await expect(cards(page, 'DONE').filter({ hasText: 'Board spec shipped' })).toHaveCount(1)
@@ -134,20 +134,22 @@ test('a card moves to another column from its menu, and the toast takes it back 
   await expect(card(page, 'No value', 'Board spec mover')).toHaveCount(0)
 })
 
-test('undo on the card’s page takes a board move back @search @editor', async ({ page }) => {
-  await seedSearchBlocks(page, [{ content: 'Board spec undone', todo: 'TODO' }])
+test('undo on the card’s page, opened after a board move, leaves the move alone @search @editor', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [{ content: 'Board spec kept', todo: 'TODO' }])
   await openStateBoard(page)
-  await moveCard(page, 'TODO', 'Board spec undone', 'DONE')
-  await expect(card(page, 'DONE', 'Board spec undone')).toHaveCount(1)
+  await moveCard(page, 'TODO', 'Board spec kept', 'DONE')
+  await expect(card(page, 'DONE', 'Board spec kept')).toHaveCount(1)
 
-  await card(page, 'DONE', 'Board spec undone').click()
+  await card(page, 'DONE', 'Board spec kept').click()
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveText('Projects')
   await page.keyboard.press('Control+z')
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Undid' })).toBeVisible()
+  await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
 
   await navigateToView(page, 'Advanced query')
-  await expect(card(page, 'TODO', 'Board spec undone')).toHaveCount(1)
-  await expect(card(page, 'DONE', 'Board spec undone')).toHaveCount(0)
+  await expect(card(page, 'DONE', 'Board spec kept')).toHaveCount(1)
+  await expect(card(page, 'TODO', 'Board spec kept')).toHaveCount(0)
 })
 
 test('the board scrolls sideways inside a phone-width view @search @mobile', async ({ page }) => {

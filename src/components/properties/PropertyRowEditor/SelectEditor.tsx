@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import type { SelectEditorState } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -149,7 +150,8 @@ export function SelectOptionsList({
       </ScrollArea>
       <div className="flex gap-1">
         <Input
-          className="h-7 flex-1 text-xs"
+          size="sm"
+          className="flex-1"
           placeholder={t('pageProperty.newOptionPlaceholder')}
           value={newOptionInput}
           onChange={(e) => setNewOptionInput(e.target.value)}
@@ -194,7 +196,7 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
     const canSubmit = !busy && next !== '' && next !== opt && !taken
     return (
       <form
-        className="space-y-1 rounded-sm px-1 py-0.5"
+        className="rounded-sm px-1 py-0.5"
         onSubmit={(e) => {
           e.preventDefault()
           if (!canSubmit) return
@@ -208,7 +210,8 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
       >
         <div className="flex items-center gap-1">
           <Input
-            className="h-7 flex-1 text-xs"
+            size="sm"
+            className="flex-1"
             value={renaming}
             onChange={(e) => setRenaming(e.target.value)}
             aria-label={t('properties.renameOptionInput', { option: opt })}
@@ -240,11 +243,7 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
             <X className="h-3 w-3" />
           </IconButton>
         </div>
-        {taken && (
-          <p id={`option-taken-${idx}`} className="text-xs text-destructive">
-            {t('properties.optionTaken')}
-          </p>
-        )}
+        {taken && <FieldError id={`option-taken-${idx}`}>{t('properties.optionTaken')}</FieldError>}
       </form>
     )
   }

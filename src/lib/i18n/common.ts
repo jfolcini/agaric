@@ -102,10 +102,6 @@ export const common: Record<string, string> = {
   'nav.back': 'Back',
   'nav.forward': 'Forward',
 
-  // Translators: tooltip of the "New Page" button when the Sidebar is shrunk to icons; keep the
-  // keyboard shortcut "(Ctrl+N)" as is.
-  'sidebar.newPageTooltip': 'New page (Ctrl+N)',
-
   // Translators: Sidebar footer sync button: label and tooltip when the device has no network
   // ("Offline", adjective), its default tooltip, and its tooltip while a sync runs.
   'sidebar.offline': 'Offline',
@@ -145,7 +141,7 @@ export const common: Record<string, string> = {
   // (typed fields) differently, so their values are removed; {{space}} = target space name.
   'spaceMove.lossTitle': 'Move and remove properties?',
   'spaceMove.lossDescription':
-    '{{space}} does not define these properties the same way, so the move removes their values. Undo puts them back.',
+    '{{space}} does not define these properties the same way, so the move removes their values. A page’s history can put them back.',
   'spaceMove.lossConfirm': 'Move and remove',
   // Translators: note in that dialog when the list changed after the user confirmed.
   'spaceMove.lossChanged': 'Something changed since you confirmed. Check the list again.',
@@ -497,50 +493,49 @@ export const common: Record<string, string> = {
 
   // Translators: WelcomeModal, the welcome dialog on first launch: title and subtitle.
   'welcome.title': 'Welcome to Agaric',
-  'welcome.description': 'A local-first note-taking app for organizing your thoughts.',
+  'welcome.description':
+    'Notes, a daily journal and tasks in one place. Everything stays on your devices.',
 
-  // Translators: WelcomeModal, three tips, each a short title and a description. "/", "[[" and "@"
-  // are characters the user types: keep them. The "Touch" pair replaces the formatting tip on
-  // phones and tablets.
-  // Three concrete workflow rows that teach the core gestures (slash menu,
-  // link/tag, inline formatting).
-  'welcome.workflowSlash': 'Type / for tasks & dates',
-  'welcome.workflowSlashDesc': 'Open the command menu to add tasks, dates, headings, and more.',
-  'welcome.workflowLinkTag': 'Type [[ to link, @ to tag',
-  'welcome.workflowLinkTagDesc': 'Connect pages with [[links]] and organize blocks with @tags.',
-  'welcome.workflowFormat': 'Select text to format',
-  'welcome.workflowFormatDesc': 'Highlight any text to make it bold, italic, or underlined.',
-  'welcome.workflowFormatTouch': 'Format with the toolbar',
-  'welcome.workflowFormatDescTouch':
-    'Tap a block, then use the toolbar above the keyboard to make text bold, italic, or underlined.',
+  // Translators: WelcomeModal. "Start writing" is the main button and opens today's page. Then three
+  // rows, each a title and one line: the example page, Settings › Data (import), and Settings › Sync &
+  // devices (pairing), whose title is the "computer" one on a phone or tablet.
+  'welcome.getStarted': 'Start writing',
+  'welcome.examplePage': 'Look around an example page',
+  'welcome.examplePageDesc': 'Links, tags and tasks you can try out.',
+  'welcome.importNotes': 'Bring in my notes',
+  'welcome.importNotesDesc': 'From Obsidian, Logseq, Notion, Evernote, Joplin or Markdown files.',
+  'welcome.pairDevice': 'Connect my other device',
+  'welcome.pairComputer': 'Connect to my computer',
+  'welcome.pairDesc': 'Keep both in step.',
 
-  // Translators: WelcomeModal buttons. "Import notes" opens Settings › Data; the pair buttons open
-  // Settings › Sync & devices to link another of the user's devices (the "computer" one on phones);
-  // "Get Started" closes the dialog; "Create sample pages" adds two example pages.
-  'welcome.importNotes': 'Import notes',
-  'welcome.pairDevice': 'Pair a device',
-  'welcome.pairComputer': 'Pair with your computer',
-  'welcome.getStarted': 'Get started',
-  'welcome.createSamplePages': 'Create sample pages',
+  // Translators: toast when the example page could not be made; it has a Retry button.
+  'welcome.examplePageFailed': 'Failed to create the example page',
 
-  // Translators: toasts after "Create sample pages" succeeds or fails (the failure has a Retry
-  // button).
-  'welcome.samplePagesCreated': 'Sample pages created!',
-  'welcome.samplePagesFailed': 'Failed to create sample pages',
+  // Translators: the example page, made in the user's own notes: its title, the title and only line
+  // of the page it links to, and the name of the tag it uses (one word, no spaces).
+  'welcome.examplePageTitle': 'Start here',
+  'welcome.exampleIdeasTitle': 'Ideas',
+  'welcome.exampleIdeasLine': 'Lines that link here are listed below.',
+  'welcome.exampleTagName': 'example',
 
-  // Translators: titles and block text of the two example pages created in the user's notes. The
-  // text is Markdown: keep the ** markers (bold) and the keys "?", "Ctrl+N" and "/".
-  'welcome.sampleGettingStartedTitle': 'Getting Started',
-  'welcome.sampleGettingStartedBody1': 'Welcome to Agaric! This is a local-first note-taking app.',
-  'welcome.sampleGettingStartedBody2':
-    'Each page is made of **blocks** — small pieces of text that you can nest and reorganize.',
-  'welcome.sampleGettingStartedBody3':
-    'Use the sidebar to navigate between pages, journal, tags, and more.',
-  'welcome.sampleQuickTipsTitle': 'Quick Tips',
-  'welcome.sampleQuickTipsBody1': 'Press **?** to open the keyboard shortcuts reference.',
-  'welcome.sampleQuickTipsBody2': 'Use **Ctrl+N** to quickly create a new page.',
-  'welcome.sampleQuickTipsBody3':
-    'Type **/** to open the slash command menu for inserting dates, templates, and more.',
+  // Translators: the lines of the example page, in order; each is the thing it talks about (a
+  // checkbox stands before "Tick this box", the "Tab" line sits under the one before it). {{ideas}}
+  // is a link to the page "Ideas" and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
+  // names. A "Touch" line replaces the one before it on a phone or tablet.
+  'welcome.exampleBlock': 'This line is a block. Press Enter for another one.',
+  'welcome.exampleTask': 'Tick this box.',
+  'welcome.exampleDue': 'This one is due today. Click the date to change it.',
+  'welcome.exampleDueTouch': 'This one is due today. Tap the date to change it.',
+  'welcome.exampleUnder': 'Lines can sit under other lines.',
+  'welcome.exampleIndent': 'Tab moves a line in, Shift+Tab moves it back.',
+  'welcome.exampleIndentTouch': 'Swipe right to move a line in, left to move it back.',
+  'welcome.exampleSlash': 'Type / to add anything: a heading, a table, a photo.',
+  'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
+  'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
+  'welcome.exampleUndo': 'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'welcome.exampleUndoTouch':
+    "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
+  'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',
 
   // Translators: name of the Settings view: Sidebar footer button and view title.
   'sidebar.settings': 'Settings',
@@ -556,10 +551,9 @@ export const common: Record<string, string> = {
   'tabs.close': 'Close tab',
   'tabs.closeTab': 'Close tab: {{label}}',
 
-  // Translators: opening a page in a new editor tab: error toast when the shortcut is used with no
-  // page open, a menu item (block menu, right-click on a page link), and an Announcer message
-  // (spoken by the screen reader) when it opens; {{title}} = the page title.
-  'tabs.openInNewTabEmpty': 'No page to open in a new tab',
+  // Translators: opening a page in a new editor tab: a menu item (block menu, right-click on a page
+  // link), and an Announcer message (spoken by the screen reader) when it opens; {{title}} = the
+  // page title.
   'tabs.openInNewTab': 'Open in new tab',
   'tabs.openedInBackground': 'Opened {{title}} in a new tab',
 
@@ -598,6 +592,10 @@ export const common: Record<string, string> = {
   // Translators: screen-reader label of the round floating pen button on phones that opens Quick
   // capture (jot a note straight into the journal).
   'quickCapture.fabLabel': 'Quick capture',
+
+  // Translators: Android: the entry that opens Quick capture in the list a long press on
+  // Agaric's icon shows, above Today and Search. Keep it under about 20 characters.
+  'launcherShortcut.newNote': 'New note',
 
   // Translators: dialog shown once on phones and tablets to teach touch gestures: title, intro,
   // close button, then three rows, each a title and a description.
@@ -805,9 +803,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Update an existing page?',
   'data.importMergeTitle_other': 'Update {{count}} existing pages?',
   'data.importMergeDescription_one':
-    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. Undo on the page reverts the update.',
+    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. The page’s history can take the update back.',
   'data.importMergeDescription_other':
-    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. Undo on a page reverts its update.',
+    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. A page’s history can take its update back.',
   'data.importMergeConfirm': 'Update and import',
   // Translators: line heading each space's list of pages when several spaces are restored;
   // {{name}} = a space name.
@@ -906,13 +904,13 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Data, "Markdown mirror" card (Agaric keeps a .md file of every page in
   // a folder the user picks): title, description, the folder row and its buttons. The "Not on this
-  // device yet" text replaces the card on phones. "Undo on that page" is the page's own Undo (its
-  // menu or Ctrl+Z there). The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
+  // device yet" text replaces the card on phones. A page's history opens from its
+  // menu. The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
   // The Markdown mirror: one `.md` file per page in a folder this
   // device writes to. A file edited elsewhere is read back into its page.
   'data.mirrorTitle': 'Markdown mirror',
   'data.mirrorDesc':
-    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, and Undo on that page reverts it. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
+    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, whose history can take the change back. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
   'data.mirrorFolderLabel': 'Mirror folder',
   'data.mirrorUnsupported':
     'Not on this device yet: the mirror runs in the desktop app only. Turn it on on your computer; notes written here reach its folder by sync.',
@@ -1050,8 +1048,8 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'No spaces to export',
 
   // Translators: Settings › App health, "Integrity check" card (checks that the data the app
-  // derives from the notes still matches them): title, description, Run button and its label while
-  // running, screen-reader name of the result area, and an error toast.
+  // derives from the notes still matches them): title, description, Run button,
+  // screen-reader name of the result area, and an error toast.
   // The reconciliation oracle, in Settings › App health. It
   // rebuilds every derived table (page counts, links, tags, the agenda) from
   // your notes and reports the rows that disagree. The sweep reads the whole
@@ -1060,7 +1058,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Rebuilds page counts, links, tags, and the agenda from your notes and reports any row that disagrees. It only reads your notes, and can take a while on a large vault.',
   'integrity.runButton': 'Run check',
-  'integrity.running': 'Checking…',
   'integrity.resultLabel': 'Integrity check result',
   'integrity.runFailed': 'Integrity check failed',
 
@@ -1207,10 +1204,8 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Examples: {{keys}} and {{count}} more',
   'integrity.sampleKeysMore_other': 'Examples: {{keys}} and {{count}} more',
 
-  // Translators: integrity check: button that rebuilds the out-of-date caches, its label while
-  // running, and its toasts.
+  // Translators: integrity check: button that rebuilds the out-of-date caches, and its toasts.
   'integrity.rebuildButton': 'Rebuild caches',
-  'integrity.rebuilding': 'Rebuilding…',
   'integrity.rebuilt': 'Caches rebuilt',
   'integrity.rebuildFailed': 'Could not rebuild the caches',
 

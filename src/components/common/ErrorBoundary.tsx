@@ -1,10 +1,13 @@
 import { AlertCircle, Bug, RefreshCw } from 'lucide-react'
 import React from 'react'
 
+import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { relaunchApp } from '@/lib/relaunch-app'
+import { cn } from '@/lib/utils'
 
 // Lazy so the BugReportDialog → bug-report-zip.ts → jszip graph (~96 KB)
 // stays out of the initial chunk. The root ErrorBoundary mounts in
@@ -65,21 +68,21 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return (
         <div className="flex h-screen flex-col items-center justify-center gap-4 transition-opacity duration-moderate">
           <div
-            className="flex flex-col items-center gap-3 rounded-lg border bg-destructive/5 p-8"
+            className={cn(alertVariants({ tone: 'error' }), 'flex flex-col items-center gap-3 p-8')}
             role="alert"
           >
-            <AlertCircle className="h-8 w-8 text-destructive" />
-            <h2 className="text-lg font-semibold">{i18n.t('error.generic')}</h2>
-            <p className="text-sm text-muted-foreground max-w-sm text-center">
-              {error?.message ?? i18n.t('error.unexpected')}
-            </p>
+            <AlertCircle className="size-8" />
+            <SectionHeading level={2} size="section">
+              {i18n.t('error.generic')}
+            </SectionHeading>
+            <p className="max-w-sm text-center">{error?.message ?? i18n.t('error.unexpected')}</p>
             <div className="flex flex-wrap gap-2 justify-center">
-              <Button variant="outline" onClick={() => void relaunchApp()}>
+              <Button variant="alert" onClick={() => void relaunchApp()}>
                 <RefreshCw />
                 {i18n.t('action.reload')}
               </Button>
               <Button
-                variant="outline"
+                variant="alert"
                 onClick={() => this.setState({ reportOpen: true })}
                 aria-label={i18n.t('bugReport.reportCrashTitle')}
               >

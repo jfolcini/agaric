@@ -41,7 +41,7 @@ If the other device does not answer, the dialog says which address it is trying 
 A wrong passphrase is reported as such.
 
 Pressing Sync before any device is paired opens a *No devices paired* dialog whose *Pair a device* opens the pairing dialog.
-The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it reads *Pair with your computer* and comes first.
+The welcome dialog's *Connect my other device* (*Connect to my computer* on a phone) opens the same settings section.
 
 ## What the user sees
 

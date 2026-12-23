@@ -47,7 +47,6 @@ import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { SheetBody } from '@/components/ui/sheet'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
@@ -58,6 +57,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
+import { showKeyboard } from '@/lib/platform/android-share-bridge'
 import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 import { useSpaceStore } from '@/stores/space'
 
@@ -98,12 +98,15 @@ export function QuickCaptureDialog({
       // that's about to be replaced.
       queueMicrotask(() => {
         const field = textareaRef.current
-        field?.focus()
+        if (field == null) return
+        field.focus()
         // A freshly mounted field puts the caret before the text it holds.
-        field?.setSelectionRange(field.value.length, field.value.length)
+        field.setSelectionRange(field.value.length, field.value.length)
+        showKeyboard()
       })
     }
-  }, [open])
+    // A new `prefill` is a new request to type, also while the dialog is open.
+  }, [open, prefill])
 
   useEffect(() => {
     if (prefill === null) return
@@ -211,10 +214,10 @@ export function QuickCaptureDialog({
             onClick={() => {
               void handleSubmit()
             }}
-            disabled={isEmpty || submitting}
+            loading={submitting}
+            disabled={isEmpty}
             data-testid="quick-capture-save"
           >
-            {submitting && <Spinner />}
             {t('quickCapture.saveButton')}
           </Button>
         </Footer>

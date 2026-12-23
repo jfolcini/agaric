@@ -65,10 +65,10 @@ describe('PageTagSection rendering', () => {
     useResolveStore.setState({ tagColors: { TAG_1: '#1e3a8a' } })
     render(<PageTagSection {...defaultProps} appliedTags={[TAG_1, TAG_2]} allTags={[TAG_1]} />)
 
-    const coloured = screen.getByText('urgent').closest('[data-slot="badge"]') as HTMLElement
+    const coloured = screen.getByText('urgent').closest('[data-slot="filter-pill"]') as HTMLElement
     expect(coloured).toHaveAttribute('data-variant', 'tag')
     expect(coloured.style.getPropertyValue('--tag-color')).toBe('#1e3a8a')
-    const plain = screen.getByText('review').closest('[data-slot="badge"]') as HTMLElement
+    const plain = screen.getByText('review').closest('[data-slot="filter-pill"]') as HTMLElement
     expect(plain).toHaveAttribute('data-variant', 'tag')
     expect(plain.style.getPropertyValue('--tag-color')).toBe('')
   })

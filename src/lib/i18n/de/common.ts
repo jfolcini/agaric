@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Navigationsmenü öffnen',
   'nav.back': 'Zurück',
   'nav.forward': 'Vorwärts',
-  'sidebar.newPageTooltip': 'Neue Seite (Ctrl+N)',
   'sidebar.offline': 'Offline',
   'sidebar.syncTooltip': 'Alle Geräte synchronisieren',
   'sidebar.syncing': 'Wird synchronisiert...',
@@ -63,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Seite konnte nicht verschoben werden',
   'spaceMove.lossTitle': 'Verschieben und Eigenschaften entfernen?',
   'spaceMove.lossDescription':
-    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Rückgängig stellt sie wieder her.',
+    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Im Verlauf einer Seite lassen sie sich wiederherstellen.',
   'spaceMove.lossConfirm': 'Verschieben und entfernen',
   'spaceMove.lossChanged':
     'Seit deiner Bestätigung hat sich etwas geändert. Prüfe die Liste erneut.',
@@ -237,43 +236,45 @@ export const common: Record<string, string> = {
   'sidebar.hoursAgo': 'vor {{count}} Std.',
   'sidebar.daysAgo': 'vor {{count}} Tg.',
   'welcome.title': 'Willkommen bei Agaric',
-  'welcome.description': 'Eine Local-first-Notiz-App, um deine Gedanken zu ordnen.',
-  'welcome.workflowSlash': 'Tippe / für Aufgaben & Datumsangaben',
-  'welcome.workflowSlashDesc':
-    'Öffne das Befehlsmenü, um Aufgaben, Datumsangaben, Überschriften und mehr hinzuzufügen.',
-  'welcome.workflowLinkTag': 'Tippe [[ zum Verknüpfen, @ zum Taggen',
-  'welcome.workflowLinkTagDesc': 'Verbinde Seiten mit [[Links]] und ordne Blöcke mit @Tags.',
-  'welcome.workflowFormat': 'Markiere Text zum Formatieren',
-  'welcome.workflowFormatDesc':
-    'Markiere beliebigen Text, um ihn fett, kursiv oder unterstrichen zu formatieren.',
-  'welcome.workflowFormatTouch': 'Mit der Symbolleiste formatieren',
-  'welcome.workflowFormatDescTouch':
-    'Tippe auf einen Block und nutze dann die Symbolleiste über der Tastatur, um Text fett, kursiv oder unterstrichen zu formatieren.',
-  'welcome.importNotes': 'Notizen importieren',
-  'welcome.pairDevice': 'Gerät koppeln',
-  'welcome.pairComputer': 'Mit deinem Computer koppeln',
-  'welcome.getStarted': 'Loslegen',
-  'welcome.createSamplePages': 'Beispielseiten erstellen',
-  'welcome.samplePagesCreated': 'Beispielseiten erstellt!',
-  'welcome.samplePagesFailed': 'Beispielseiten konnten nicht erstellt werden',
-  'welcome.sampleGettingStartedTitle': 'Erste Schritte',
-  'welcome.sampleGettingStartedBody1':
-    'Willkommen bei Agaric! Dies ist eine Local-first-Notiz-App.',
-  'welcome.sampleGettingStartedBody2':
-    'Jede Seite besteht aus **Blöcken** — kleinen Textstücken, die du verschachteln und neu anordnen kannst.',
-  'welcome.sampleGettingStartedBody3':
-    'Nutze die Seitenleiste, um zwischen Seiten, Journal, Tags und mehr zu navigieren.',
-  'welcome.sampleQuickTipsTitle': 'Kurztipps',
-  'welcome.sampleQuickTipsBody1': 'Drücke **?**, um die Übersicht der Tastenkürzel zu öffnen.',
-  'welcome.sampleQuickTipsBody2': 'Mit **Ctrl+N** erstellst du schnell eine neue Seite.',
-  'welcome.sampleQuickTipsBody3':
-    'Tippe **/**, um das Menü der Slash-Befehle zum Einfügen von Datumsangaben, Vorlagen und mehr zu öffnen.',
+  'welcome.description':
+    'Notizen, ein tägliches Journal und Aufgaben an einem Ort. Alles bleibt auf deinen Geräten.',
+  'welcome.getStarted': 'Losschreiben',
+  'welcome.examplePage': 'Eine Beispielseite ansehen',
+  'welcome.examplePageDesc': 'Links, Tags und Aufgaben zum Ausprobieren.',
+  'welcome.importNotes': 'Meine Notizen mitbringen',
+  'welcome.importNotesDesc':
+    'Aus Obsidian, Logseq, Notion, Evernote, Joplin oder Markdown-Dateien.',
+  'welcome.pairDevice': 'Mein anderes Gerät verbinden',
+  'welcome.pairComputer': 'Mit meinem Computer verbinden',
+  'welcome.pairDesc': 'Hält beide auf demselben Stand.',
+  'welcome.examplePageFailed': 'Beispielseite konnte nicht erstellt werden',
+  'welcome.examplePageTitle': 'Hier starten',
+  'welcome.exampleIdeasTitle': 'Ideen',
+  'welcome.exampleIdeasLine': 'Zeilen, die hierher verlinken, stehen weiter unten.',
+  'welcome.exampleTagName': 'Beispiel',
+  'welcome.exampleBlock': 'Diese Zeile ist ein Block. Drücke Enter für einen weiteren.',
+  'welcome.exampleTask': 'Hake dieses Kästchen ab.',
+  'welcome.exampleDue': 'Diese Aufgabe ist heute fällig. Klicke auf das Datum, um es zu ändern.',
+  'welcome.exampleDueTouch':
+    'Diese Aufgabe ist heute fällig. Tippe auf das Datum, um es zu ändern.',
+  'welcome.exampleUnder': 'Zeilen können unter anderen Zeilen stehen.',
+  'welcome.exampleIndent': 'Tab rückt eine Zeile ein, Shift+Tab rückt sie wieder aus.',
+  'welcome.exampleIndentTouch':
+    'Wische nach rechts, um eine Zeile einzurücken, und nach links, um sie wieder auszurücken.',
+  'welcome.exampleSlash':
+    'Tippe /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
+  'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
+  'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
+  'welcome.exampleUndo':
+    'Etwas gelöscht? Ctrl+Z holt es zurück, und der Papierkorb bewahrt es auch auf.',
+  'welcome.exampleUndoTouch':
+    'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
+  'welcome.exampleDone': 'Fertig? Lösche diese Seite über ihr Menü ⋮.',
   'sidebar.settings': 'Einstellungen',
   'recent.ariaLabel': 'Zuletzt besuchte Seiten',
   'recent.untitled': 'Ohne Titel',
   'tabs.close': 'Tab schließen',
   'tabs.closeTab': 'Tab schließen: {{label}}',
-  'tabs.openInNewTabEmpty': 'Keine Seite zum Öffnen in einem neuen Tab',
   'tabs.openInNewTab': 'In neuem Tab öffnen',
   'tabs.openedInBackground': '{{title}} in einem neuen Tab geöffnet',
   'sidePane.label': 'Seitenbereich: {{title}}',
@@ -294,6 +295,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Um einen Tab zu verschieben, drücke die Leertaste, um ihn aufzunehmen, verschiebe ihn mit den Pfeiltasten nach links und rechts und drücke erneut die Leertaste, um ihn abzulegen. Drücke Escape zum Abbrechen.',
   'quickCapture.fabLabel': 'Schnellerfassung',
+  'launcherShortcut.newNote': 'Neue Notiz',
   'gestures.coachmark.title': 'Touch-Gesten',
   'gestures.coachmark.description':
     'Agaric hat einige versteckte Touch-Gesten. Hier sind die wichtigsten.',
@@ -400,9 +402,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Eine vorhandene Seite aktualisieren?',
   'data.importMergeTitle_other': '{{count}} vorhandene Seiten aktualisieren?',
   'data.importMergeDescription_one':
-    'Eine Datei trägt den Titel dieser Seite, daher aktualisiert der Import sie direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in der Datei fehlen, kommen in den Papierkorb. Rückgängig auf der Seite nimmt die Aktualisierung zurück.',
+    'Eine Datei trägt den Titel dieser Seite, daher aktualisiert der Import sie direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in der Datei fehlen, kommen in den Papierkorb. Im Verlauf der Seite lässt sich die Aktualisierung zurücknehmen.',
   'data.importMergeDescription_other':
-    'Diese Dateien tragen die Titel vorhandener Seiten, daher aktualisiert der Import jede davon direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in einer Datei fehlen, kommen in den Papierkorb. Rückgängig auf einer Seite nimmt deren Aktualisierung zurück.',
+    'Diese Dateien tragen die Titel vorhandener Seiten, daher aktualisiert der Import jede davon direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in einer Datei fehlen, kommen in den Papierkorb. Im Verlauf einer Seite lässt sich deren Aktualisierung zurücknehmen.',
   'data.importMergeConfirm': 'Aktualisieren und importieren',
   'data.importMergeSpace': 'Im Bereich {{name}}:',
   'data.importVaultTitle_one': '{{count}} Bereich wiederherstellen?',
@@ -460,7 +462,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'Der Schnappschuss wurde nicht wiederhergestellt: {{reason}}',
   'data.mirrorTitle': 'Markdown-Spiegel',
   'data.mirrorDesc':
-    'Agaric schreibt jede Seite als .md-Datei in einen Ordner deiner Wahl und hält ihn aktuell. Eine Datei, die du anderswo bearbeitest, wird in ihre Seite zurückgelesen, und Rückgängig auf dieser Seite nimmt das zurück. Wird eine Datei gelöscht, wandert ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht.',
+    'Agaric schreibt jede Seite als .md-Datei in einen Ordner deiner Wahl und hält ihn aktuell. Eine Datei, die du anderswo bearbeitest, wird in ihre Seite zurückgelesen; im Verlauf der Seite lässt sich das zurücknehmen. Wird eine Datei gelöscht, wandert ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht.',
   'data.mirrorFolderLabel': 'Spiegelordner',
   'data.mirrorUnsupported':
     'Auf diesem Gerät noch nicht verfügbar: Der Spiegel läuft nur in der Desktop-App. Schalte ihn auf deinem Computer ein; hier geschriebene Notizen gelangen per Synchronisierung in seinen Ordner.',
@@ -556,7 +558,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Erstellt Seitenzählungen, Links, Tags und die Agenda aus deinen Notizen neu und meldet jede abweichende Zeile. Deine Notizen werden dabei nur gelesen; bei einem großen Bestand kann das eine Weile dauern.',
   'integrity.runButton': 'Prüfung starten',
-  'integrity.running': 'Wird geprüft…',
   'integrity.resultLabel': 'Ergebnis der Integritätsprüfung',
   'integrity.runFailed': 'Integritätsprüfung fehlgeschlagen',
   'integrity.cleanTitle': 'Alles stimmt überein',
@@ -663,7 +664,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Beispiele: {{keys}} und {{count}} weiteres',
   'integrity.sampleKeysMore_other': 'Beispiele: {{keys}} und {{count}} weitere',
   'integrity.rebuildButton': 'Caches neu erstellen',
-  'integrity.rebuilding': 'Wird neu erstellt…',
   'integrity.rebuilt': 'Caches neu erstellt',
   'integrity.rebuildFailed': 'Die Caches konnten nicht neu erstellt werden',
   'help.reportBugTitle': 'Fehler melden',

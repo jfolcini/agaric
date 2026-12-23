@@ -14,11 +14,12 @@
 import type { LucideIcon } from 'lucide-react'
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -71,6 +72,7 @@ export function PropertyField({
   forceSaveOnBlur = false,
 }: PropertyFieldProps): React.ReactElement {
   const { t } = useTranslation()
+  const errorId = useId()
   const [draft, setDraft] = useState(value)
   const [editing, setEditing] = useState(false)
   const [lastValue, setLastValue] = useState(value)
@@ -99,9 +101,12 @@ export function PropertyField({
 
   const input = (
     <Input
-      className={cn('h-7 text-xs', (isRepeat || unfit) && 'flex-1')}
+      size="sm"
+      className={cn((isRepeat || unfit) && 'flex-1')}
       type={isDate ? 'text' : inputType}
       aria-label={ariaLabel}
+      aria-invalid={dateError}
+      aria-describedby={dateError ? errorId : undefined}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
       {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { value: draft })}
       placeholder={isDate ? t('property.datePlaceholder') : undefined}
@@ -183,9 +188,7 @@ export function PropertyField({
         {isDate && datePreview && (
           <p className="text-xs text-muted-foreground mt-0.5">{datePreview}</p>
         )}
-        {isDate && dateError && (
-          <p className="text-xs text-destructive mt-0.5">{t('property.dateParseError')}</p>
-        )}
+        {dateError && <FieldError id={errorId}>{t('property.dateParseError')}</FieldError>}
       </div>
       {onRemove && (
         <Button

@@ -25,10 +25,10 @@ import { useTranslation } from 'react-i18next'
 import { PeerSyncProgress } from '@/components/peers/PeerSyncProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Spinner } from '@/components/ui/spinner'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { unwrap } from '@/lib/app-error'
 import type { PeerRef } from '@/lib/bindings'
@@ -183,11 +183,11 @@ export function PeerListItem({
                   size="icon-sm"
                   className="device-rename-btn touch-target ml-auto shrink-0"
                   onClick={() => onRename(peer.peer_id)}
-                  disabled={renamingPeerId === peer.peer_id}
+                  loading={renamingPeerId === peer.peer_id}
                   tooltip={renameLabel}
                   ariaLabel={renameLabel}
                 >
-                  {renamingPeerId === peer.peer_id ? <Spinner /> : <Pencil />}
+                  <Pencil />
                 </IconButton>
               </div>
               {/* #4298: the id line is the SUBTITLE under a name, so it is shown
@@ -302,32 +302,34 @@ export function PeerListItem({
                 aria-label={t('device.editAddressPopoverLabel')}
               >
                 <p className="text-xs font-medium">{t('device.editAddressTitle')}</p>
-                <Input
-                  className="h-7 text-xs"
-                  placeholder="192.168.1.100:5000"
-                  value={addrInput}
-                  onChange={(e) => {
-                    setAddrInput(e.target.value)
-                    setAddrSaveFailed(false)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleSaveAddress()
+                <div>
+                  <Input
+                    size="sm"
+                    placeholder="192.168.1.100:5000"
+                    value={addrInput}
+                    onChange={(e) => {
+                      setAddrInput(e.target.value)
+                      setAddrSaveFailed(false)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleSaveAddress()
+                      }
+                    }}
+                    aria-label={t('device.addressInputLabel')}
+                    aria-invalid={addressErrorMessage != null}
+                    aria-describedby={
+                      addressErrorMessage != null ? 'peer-address-error' : undefined
                     }
-                  }}
-                  aria-label={t('device.addressInputLabel')}
-                  aria-invalid={addressErrorMessage != null}
-                  aria-describedby={addressErrorMessage != null ? 'peer-address-error' : undefined}
-                />
-                {/* inline format validation. Disables Save and
+                  />
+                  {/* inline format validation. Disables Save and
                     surfaces the format / port error before the user
                     has to round-trip through the backend. */}
-                {addressErrorMessage != null && (
-                  <p id="peer-address-error" className="text-xs text-destructive" role="alert">
-                    {addressErrorMessage}
-                  </p>
-                )}
+                  {addressErrorMessage != null && (
+                    <FieldError id="peer-address-error">{addressErrorMessage}</FieldError>
+                  )}
+                </div>
                 {/* bumped from text-xs to text-xs (12px) so
                     the format example is legible at default zoom. */}
                 <p className="text-xs text-muted-foreground">{t('device.addressHint')}</p>
@@ -372,12 +374,13 @@ export function PeerListItem({
             size="sm"
             className="device-sync-btn w-full @2xl:w-auto"
             onClick={() => onSyncNow(peer.peer_id)}
-            disabled={syncingPeerId === peer.peer_id || syncingAll}
+            loading={syncingPeerId === peer.peer_id}
+            disabled={syncingAll}
             aria-label={t('device.syncNowLabel', {
               name: displayName,
             })}
           >
-            {syncingPeerId === peer.peer_id ? <Spinner /> : <RefreshCw />}
+            <RefreshCw />
             {t('device.syncNowButton')}
           </Button>
           {sessionRunning && (
@@ -386,10 +389,10 @@ export function PeerListItem({
               size="sm"
               className="device-cancel-sync-btn w-full @2xl:w-auto"
               onClick={() => void handleCancelSync()}
-              disabled={cancelling}
+              loading={cancelling}
               aria-label={t('device.cancelSyncLabel')}
             >
-              {cancelling ? <Spinner /> : <X />}
+              <X />
               {t('device.cancelSyncButton')}
             </Button>
           )}

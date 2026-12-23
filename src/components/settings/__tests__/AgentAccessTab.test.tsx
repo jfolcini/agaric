@@ -242,7 +242,7 @@ describe('AgentAccessTab — older agaric-mcp on the PATH', () => {
     const { container } = render(<AgentAccessTab />)
 
     const notice = await screen.findByText(/Another agaric-mcp is on your PATH at/)
-    expect(notice).toHaveTextContent(FOREIGN)
+    expect(notice.closest('[role="status"]')).toHaveTextContent(FOREIGN)
     await waitFor(
       async () => {
         const results = await axe(container)
@@ -1611,7 +1611,7 @@ describe('AgentAccessTab — touch discoverability', () => {
     expect(label).toHaveClass('coarse:inline')
   })
 
-  it('replaces the icon+text fragment with a spinner while the revert is in flight', async () => {
+  it('keeps its label under a spinner while the revert is in flight', async () => {
     const user = userEvent.setup()
     let resolveRevert: ((value: unknown) => void) | undefined
     const revertPromise = new Promise((r) => {
@@ -1637,11 +1637,9 @@ describe('AgentAccessTab — touch discoverability', () => {
 
     await user.click(btn)
 
-    // While in-flight the whole icon+text fragment is replaced by the
-    // spinner — the "Undo" span is no longer in the DOM.
-    await waitFor(() => {
-      expect(within(btn).queryByText('Undo')).not.toBeInTheDocument()
-    })
+    // The label stays, hidden, so the button keeps its width.
+    await waitFor(() => expect(btn).toHaveAttribute('aria-busy', 'true'))
+    expect(within(btn).getByText('Undo')).toBeInTheDocument()
     expect(btn.querySelector('[data-slot="spinner"]')).not.toBeNull()
 
     // Resolve the deferred invoke; then removes the entire

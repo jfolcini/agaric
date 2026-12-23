@@ -1,6 +1,7 @@
 /**
  * SettingRow — the one settings row: label and description on the left, the
- * row's control on the right from `sm` up, stacked on phones.
+ * row's control on the right from `sm` up, stacked on phones; `stacked` puts a
+ * control as wide as the row (a grid of cards) below the label everywhere.
  *
  * With `controlId` the label is a `<Label htmlFor>` naming the control and the
  * description gets `settingDescriptionId(controlId)`; the caller puts
@@ -20,6 +21,7 @@ export interface SettingRowProps {
   controlId?: string
   /** The control(s), right side. */
   children: React.ReactNode
+  stacked?: boolean
   className?: string
 }
 
@@ -32,6 +34,7 @@ export function SettingRow({
   description,
   controlId,
   children,
+  stacked = false,
   className,
 }: SettingRowProps): React.ReactElement {
   return (
@@ -41,11 +44,15 @@ export function SettingRow({
         // From `sm` the control sits beside the label and wraps below it when the
         // row is too narrow for both: `sm` is a viewport width, but a row's room
         // is its card's, which the sidebar and the Settings rail shrink.
-        'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-2',
+        'flex flex-col gap-2',
+        !stacked &&
+          'sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-2',
+        // The row a search landed on (`useLandOnSetting`); the spread keeps its text in place.
+        'focus-ring-visible rounded-sm transition-[background-color,box-shadow] duration-500 data-landed:bg-accent data-landed:shadow-[0_0_0_0.5rem_var(--accent)]',
         className,
       )}
     >
-      <div className="min-w-0 flex-1 space-y-1 sm:basis-48">
+      <div className={cn('min-w-0 flex-1 space-y-1', !stacked && 'sm:basis-48')}>
         {controlId ? (
           <Label htmlFor={controlId} muted={false} className="block">
             {label}
@@ -62,7 +69,7 @@ export function SettingRow({
           </p>
         ) : null}
       </div>
-      <div className="max-w-full shrink-0">{children}</div>
+      <div className={stacked ? '@container' : 'max-w-full shrink-0'}>{children}</div>
     </div>
   )
 }

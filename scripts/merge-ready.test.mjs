@@ -31,19 +31,32 @@ const ROUTE = {
 }
 
 // A stand-in `gh`: `gh api [--paginate] <path>` prints the recorded response for <path> and exits
-// 1, like an HTTP error, when there is none.
+// 1, like an HTTP error, when there is none. A `-X PUT` is logged and answered with the response
+// recorded under `PUT <path>`; an `{ error }` there goes to stderr, as `gh` prints a refusal.
 const FAKE_GH = `#!/usr/bin/env bash
+if [ "$2" = "-X" ]; then
+  echo "$*" >>"$PUTS_FILE"
+  answer=$(jq -ce --arg p "PUT $4" '.[$p]' "$ROUTES_FILE") || { echo "gh: no route for PUT $4" >&2; exit 1; }
+  error=$(jq -r '.error // empty' <<<"$answer")
+  [ -z "$error" ] || { echo "$error" >&2; exit 1; }
+  echo "$answer"
+  exit 0
+fi
 path="\${@: -1}"
 jq -ce --arg p "$path" '.[$p]' "$ROUTES_FILE" || { echo "gh: no route for $path" >&2; exit 1; }
 `
 
-/** Runs the script on a copy of the green recording that `change` may edit; `routes` is the copy. */
+/**
+ * Runs the script on a copy of the green recording that `change` may edit; `routes` is the copy.
+ * `puts` is every write it asked for.
+ */
 function run(change, args = ['6820']) {
   const routes = structuredClone(GREEN)
   change?.(routes)
   const dir = mkdtempSync(join(tmpdir(), 'merge-ready-'))
   try {
     writeFileSync(join(dir, 'routes.json'), JSON.stringify(routes))
+    writeFileSync(join(dir, 'puts'), '')
     writeFileSync(join(dir, 'gh'), FAKE_GH)
     chmodSync(join(dir, 'gh'), 0o755)
     const r = spawnSync('bash', [SCRIPT, ...args], {
@@ -52,9 +65,11 @@ function run(change, args = ['6820']) {
         ...process.env,
         PATH: `${dir}:${process.env['PATH']}`,
         ROUTES_FILE: join(dir, 'routes.json'),
+        PUTS_FILE: join(dir, 'puts'),
       },
     })
-    return { status: r.status, out: r.stdout, err: r.stderr }
+    const puts = readFileSync(join(dir, 'puts'), 'utf8').split('\n').filter(Boolean)
+    return { status: r.status, out: r.stdout, err: r.stderr, puts }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -90,6 +105,52 @@ void test('green: every check passes and the exit code is 0', () => {
   assert.ok(!r.out.includes('FAIL'), r.out)
   assert.ok(r.out.endsWith('ready to merge\n'), r.out)
   assert.ok(line(r.out, 'main CI').includes('run 43715117315 on 2eff170'), r.out)
+  assert.deepEqual(r.puts, [])
+})
+
+const MERGE = `${R}/pulls/6820/merge`
+const MERGE_CALL = `api -X PUT ${MERGE} -f merge_method=squash -f sha=${HEAD}`
+const merged = (routes) => {
+  routes[`PUT ${MERGE}`] = { sha: 'e'.repeat(40), merged: true, message: 'merged' }
+}
+
+void test('--merge: every check passes, so it squash-merges the head it checked', () => {
+  const r = run(merged, ['6820', '--merge'])
+  assert.equal(r.status, 0, r.out)
+  assert.deepEqual(r.puts, [MERGE_CALL])
+  assert.ok(r.out.endsWith(`merged #6820 as ${'e'.repeat(40)}\n`), r.out)
+})
+
+void test('--merge: one failing check merges nothing', () => {
+  const r = run(
+    (routes) => {
+      merged(routes)
+      setCheck(routes, 'build', { status: 'in_progress', conclusion: null })
+    },
+    ['6820', '--merge'],
+  )
+  assertFailsOnly(r, 'other checks', 'build in_progress')
+  assert.deepEqual(r.puts, [])
+})
+
+void test('--merge: a merge GitHub refuses, or does not confirm, exits 1 and says why', () => {
+  const refused = run(
+    (routes) => {
+      routes[`PUT ${MERGE}`] = { error: 'gh: Head branch was modified (HTTP 409)' }
+    },
+    ['6820', '--merge'],
+  )
+  assert.equal(refused.status, 1, refused.out)
+  assert.ok(refused.out.includes('FAIL  merge: gh: Head branch was modified'), refused.out)
+
+  const unconfirmed = run(
+    (routes) => {
+      routes[`PUT ${MERGE}`] = { sha: 'e'.repeat(40), merged: false, message: 'not merged' }
+    },
+    ['6820', '--merge'],
+  )
+  assert.equal(unconfirmed.status, 1, unconfirmed.out)
+  assert.ok(unconfirmed.out.includes('FAIL  merge: {"sha":'), unconfirmed.out)
 })
 
 void test('usage: a missing or malformed argument exits 2 without calling the API', () => {
@@ -100,9 +161,13 @@ void test('usage: a missing or malformed argument exits 2 without calling the AP
     ['1', '--tested-with'],
     ['1', '--tested-with', 'main'],
     ['1', '--other', 'd'.repeat(40)],
+    ['--merge'],
+    ['1', '--merge', '2'],
+    ['1', '--tested-with', '--merge'],
   ]) {
-    const r = run(undefined, args)
+    const r = run(merged, args)
     assert.equal(r.status, 2, args.join(' '))
+    assert.deepEqual(r.puts, [], args.join(' '))
     assert.ok(r.err.includes('usage'), r.err)
   }
 })
@@ -438,17 +503,18 @@ void test('main moved: when the tested commit cannot be found it falls back to t
 })
 
 const TESTED = 'd'.repeat(40)
-const testedWith = (compare) =>
+const testedWith = (compare, ...merge) =>
   run(
     (routes) => {
       // Main moved onto a PR file since CI ran; the author tested the merge with main at TESTED.
       routes[ROUTE.mainFiles].files.push(sharedChange)
       if (compare) routes[`${R}/compare/${TESTED}...main?per_page=100`] = compare
+      merged(routes)
       routes[`${R}/commits?sha=main&path=${SHARED}&since=2026-11-15T14:00:00Z&per_page=20`] = [
         { sha: 'b'.repeat(40), commit: { message: 'fix: a later change (#6901)' } },
       ]
     },
-    ['6820', '--tested-with', TESTED],
+    ['6820', '--tested-with', TESTED, ...merge],
   )
 const since = (status, files) => ({
   status,
@@ -464,6 +530,14 @@ void test('--tested-with: an overlap before the tested commit passes and says wh
     assert.ok(l.startsWith('ok') && l.includes('ddddddd'), l)
     assert.ok(l.includes('the author, not CI, tested'), l)
   }
+})
+
+void test('--tested-with --merge: merges once the tested commit covers the overlap, and not before', () => {
+  assert.deepEqual(testedWith(since('ahead', []), '--merge').puts, [MERGE_CALL])
+
+  const late = testedWith(since('ahead', [sharedChange]), '--merge')
+  assertFailsOnly(late, 'main moved', 'ddddddd')
+  assert.deepEqual(late.puts, [])
 })
 
 void test('--tested-with: an overlap since the tested commit fails and names the PR', () => {

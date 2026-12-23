@@ -13,6 +13,7 @@ import { fetchAndCacheLinks } from '@/components/block-tree/use-block-link-resol
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { holderLabel } from '@/components/pages/SpaceMoveConfirmDialog'
 import { useRefTitle } from '@/components/properties/useRefTitle'
+import { FieldError } from '@/components/ui/field-error'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { unwrap } from '@/lib/app-error'
@@ -151,11 +152,7 @@ function TypeChangeValues({
   const rows = data?.pages.flatMap((page) => page.items) ?? []
   if (isPending) return <Spinner label />
   if (isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        {t('spaceMove.valuesFailed')}
-      </p>
-    )
+    return <FieldError>{t('spaceMove.valuesFailed')}</FieldError>
   }
   return (
     <div className="flex flex-col gap-1">

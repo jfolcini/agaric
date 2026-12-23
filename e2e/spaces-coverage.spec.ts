@@ -18,9 +18,9 @@
  * backend `create_block` IPC refuses `block_type='page'` without a
  * `space_id` argument as a defence-in-depth chokepoint.
  *
- * Each test below exercises one of the three production callsites
- * (JournalPage, TemplatesView, WelcomeModal) end-to-end, then asserts
- * the new page appears in the PageBrowser list.
+ * Each test below exercises one of the first two callsites (JournalPage,
+ * TemplatesView) end-to-end, then asserts the new page appears in the
+ * PageBrowser list. `example-page.spec.ts` covers the welcome's pages.
  */
 
 import { expect, navigateToView, showJournalPages, test, waitForBoot } from './helpers'
@@ -48,47 +48,6 @@ async function openJournalView(page: import('@playwright/test').Page) {
 test.describe('page creation routes through create_page_in_space @spaces @boot @journal @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-  })
-
-  test('Welcome onboarding sample pages land in the active space PageBrowser list', async ({
-    page,
-  }) => {
-    // Re-clear localStorage post-boot so the WelcomeModal flag is fresh
-    // — `waitForBoot` can race with the modal's effect.
-    await page.evaluate(() => window.localStorage.removeItem('agaric-onboarding-done'))
-    await page.reload()
-    await waitForBoot(page)
-
-    // The modal renders on first boot. Click "Create sample pages".
-    const sampleBtn = page.getByRole('button', { name: 'Create sample pages' })
-    await expect(sampleBtn).toBeVisible()
-    await sampleBtn.click()
-
-    // The modal dismisses on success.
-    await expect(sampleBtn).not.toBeVisible()
-
-    // Both onboarding pages must show up in the active space's PageBrowser.
-    // Under heavy parallel load, the page-creation IPC → materializer →
-    // PageBrowser refresh chain can lag behind the modal-dismiss assert;
-    // WaitFor with a 10s timeout absorbs that gap (flake, session
-    // 679 verification pass).
-    await openPagesView(page)
-    await expect(async () => {
-      await expect(
-        page
-          .locator('[data-page-item]')
-          .filter({ hasText: /Getting Started/ })
-          .first(),
-      ).toBeVisible()
-    }).toPass({ timeout: 10000 })
-    await expect(async () => {
-      await expect(
-        page
-          .locator('[data-page-item]')
-          .filter({ hasText: /Quick Tips/ })
-          .first(),
-      ).toBeVisible()
-    }).toPass({ timeout: 10000 })
   })
 
   test('Journal "Add block to today" page lands in the active space PageBrowser list', async ({

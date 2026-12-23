@@ -18,7 +18,7 @@ import {
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { PageBrowser } from '@/components/PageBrowser'
 import { t } from '@/lib/i18n'
-import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
 
@@ -763,7 +763,7 @@ describe('PageBrowser search or create', () => {
   it('a query naming no page offers Create page, which opens the dialog pre-filled', async () => {
     stubWithPages()
     const opened: string[] = []
-    const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     try {
       const { user, view } = await search('  Meeting  ')

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { InfoPopover } from '@/components/ui/info-popover'
+import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
   SelectContent,
@@ -75,7 +76,7 @@ export function HistoryFilterBar({
         <SelectTrigger
           id="op-type-filter"
           // `w-auto flex-1`: the trigger's own `w-full` wrapped the ⓘ onto a row of its own.
-          className="h-8 w-auto flex-1 rounded-md border border-input bg-background px-2 text-sm"
+          className="w-auto flex-1"
           aria-label={t('history.filterByTypeLabel')}
         >
           <SelectValue />
@@ -97,7 +98,9 @@ export function HistoryFilterBar({
         ariaLabel={t('history.opTypeLegendLabel')}
         content={
           <>
-            <h4 className="text-sm font-semibold mb-2">{t('history.opTypeLegendTitle')}</h4>
+            <SectionHeading level={4} size="sub" className="mb-2">
+              {t('history.opTypeLegendTitle')}
+            </SectionHeading>
             <dl className="text-xs space-y-1.5">
               {OP_TYPES.map((opType) => (
                 <div key={opType.value} className="flex gap-2">

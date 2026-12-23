@@ -134,7 +134,6 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.removeNode': '{{kind}} entfernen',
   'advancedQuery.builder.emptyGroupAnd': 'Noch keine Bedingungen: Jeder Block passt',
   'advancedQuery.builder.emptyGroupOr': 'Noch keine Bedingungen: Kein Block passt',
-  'advancedQuery.builder.clearAll': 'Alle entfernen',
   'advancedQuery.savedViews.label': 'Gespeicherte Ansichten',
   'advancedQuery.savedViews.save': 'Ansicht speichern',
   'advancedQuery.savedViews.saveTitle': 'Aktuelle Abfrage als benannte Ansicht speichern',
@@ -509,6 +508,7 @@ export const properties: Record<string, string> = {
   'filter.summary.sourcePageIsNot': 'Quellseite ist nicht {{page}}',
   'filter.remove': 'Filter {{summary}} entfernen',
   'filter.group': 'Filter: {{summary}}',
+  'filter.clearAll': 'Alle entfernen',
   'group.collapseGroup': 'Gruppe einklappen',
   'group.expandGroup': 'Gruppe ausklappen',
   'list.rangeSelectHint': 'Tipp: Mit Shift+Klick mehrere Einträge am Stück auswählen',
@@ -536,6 +536,7 @@ export const properties: Record<string, string> = {
     'Ein bestimmtes Schlüssel/Wert-Paar einer eigenen Eigenschaft finden',
 
   'property.suggestedFrom': 'Von #{{tag}}',
+  'tagProperties.section': 'Felder und Sammelbearbeitung',
   'tagProperties.title': 'Eigenschaften für getaggte Blöcke',
   'tagProperties.description':
     'Blöcken mit diesem Tag werden diese Eigenschaften als leere Zeilen angeboten.',

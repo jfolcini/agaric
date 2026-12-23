@@ -77,7 +77,7 @@
 //     the Due panel's Overdue tab `[data-testid="due-panel-tab-overdue"]`
 //     and its `aria-selected`, `.page-browser-item-title`, `[aria-label="Page title"]`, the
 //     `[role="tablist"][aria-label="Editor tabs"]` of TabBar.tsx and its
-//     `[role="tab"]` buttons (Ctrl+T opens one), `[aria-label="Search blocks"]`,
+//     `[role="tab"]` buttons (the page menu's "Open in new tab" opens one), `[aria-label="Search blocks"]`,
 //     `[data-testid="search-results-count"]` reading "No results",
 //     `[data-testid="search-result-row-<id>"]`, `#journal-tab-daily` /
 //     `#journal-tab-weekly`, and a week DaySection's "Delete page".
@@ -163,8 +163,8 @@ export async function waitForAppReady(): Promise<void> {
  * Radix Dialog — it aria-hides the whole app root and intercepts pointer
  * events, which broke every block-create flow in live run 30052635297 (the
  * two specs that passed only did so because a stray overlay click dismissed
- * it). Dismiss it deterministically via its "Get started" button
- * (welcome.getStarted, common.ts:291), which also persists the onboarding
+ * it). Dismiss it deterministically via its "Start writing" button
+ * (welcome.getStarted), which also persists the onboarding
  * flag so it cannot re-open mid-session.
  */
 export async function dismissWelcomeModalIfPresent(): Promise<void> {
@@ -178,9 +178,9 @@ export async function dismissWelcomeModalIfPresent(): Promise<void> {
     () => false,
   )
   if (!appeared) return
-  const getStarted = modal.$('button*=Get started')
-  await getStarted.waitForClickable({ timeout: NAV_TIMEOUT })
-  await getStarted.click()
+  const start = modal.$('button*=Start writing')
+  await start.waitForClickable({ timeout: NAV_TIMEOUT })
+  await start.click()
   await modal.waitForExist({ reverse: true, timeout: NAV_TIMEOUT })
 }
 

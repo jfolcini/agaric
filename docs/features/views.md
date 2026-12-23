@@ -3,7 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
-On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
+On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 Templates is not in the sidebar: it opens from Settings › General.
 Tags and Advanced Query open from buttons in the Pages header (in its ⋮ menu in a narrow window).
@@ -30,6 +30,7 @@ Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in t
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a phone, or a tablet with no keyboard, the header's search button opens one sheet with *This page* and *All pages* segments ([Mobile](../SEARCH.md#mobile)).
+  On Android, *Search* behind [Agaric's icon](agent-access.md#what-you-can-do) opens it on *All pages*.
 
 ## Pages
 
@@ -94,7 +95,7 @@ A dedicated builder for queries too complex for the search box.
   A column shows its count and the summaries, loads more on its own, and keeps the query's sort; Tab moves between columns, the arrow keys within one, and Enter opens the card's page.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
-  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too.
+  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
   A card cannot be moved into *Other values*.
   A saved view remembers the layout.
 - **Saved views** keep a query to load, rename or delete later.
@@ -186,8 +187,10 @@ A force-directed graph of pages and the links between them.
 ## Settings
 
 Tabbed configuration view.
-On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls.
-A phone opens on the same groups as a list of sections; tapping one shows it under its title, with an arrow back to the list, where Android's Back also goes.
+On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls, and the open section's name heads its panel.
+A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
+*Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
+Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
 No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
 
@@ -198,7 +201,7 @@ Settings are rows, with the label and description on the left and the control on
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, note typeface, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised; also the OS permission and a test notification.
@@ -217,7 +220,7 @@ Settings are rows, with the label and description on the left and the control on
   - **Sync & devices** — once a device is paired, a status card (state, last sync, paired devices) that shows status only; then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import, export, the Markdown mirror (desktop), the daily snapshot (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.
 - **Help**
-  - **About** — *Report a bug*, debug mode, show the welcome tour again, update check.
+  - **About** — *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)), then the background-work metrics: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
@@ -256,7 +259,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   See [editor.md](editor.md).
 - **Outline**: a slide-out sheet, opened from the page menu, showing the page's heading hierarchy, each heading with its links, tags and block refs by title and its formatting rendered.
 - **References** below the page's own content, after a rule: *Incoming links*, *Incoming mentions* and *Outgoing links*, then a muted *words · blocks · created* line; see [tags-and-links.md](tags-and-links.md#references).
-- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template, Canvas); Edit (Undo last page action, Redo last page action, Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
+- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
   Then *Export*, a submenu that opens in place on a desktop and drills in on a phone's menu sheet: Copy app link (the page's `agaric://page/<id>` link; see [agent-access.md](agent-access.md#agaric-deep-links)), Copy as Markdown, Save as Markdown file (see [import-export.md](import-export.md#per-page-export)) and Print… (not on Android; see [appearance.md](appearance.md)).
   Delete page sits alone at the bottom.
 - **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out; each zoom is a Back / Forward step ([Back and Forward](#back-and-forward)).
@@ -309,7 +312,8 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 
 ## First run
 
-On first launch a welcome dialog shows three tips, and offers to import notes, pair a device, or create two sample pages (*Getting Started*, *Quick Tips*); Settings › About › *Show the welcome tour again* opens it again.
+On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
+The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On the first launch on a phone, or a tablet with no keyboard, a card also explains the block gestures (swipe, hold) and the capture button, once.
 

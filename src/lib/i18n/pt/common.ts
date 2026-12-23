@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Abrir menu de navegação',
   'nav.back': 'Voltar',
   'nav.forward': 'Avançar',
-  'sidebar.newPageTooltip': 'Nova página (Ctrl+N)',
   'sidebar.offline': 'Sem conexão',
   'sidebar.syncTooltip': 'Sincronizar todos os dispositivos',
   'sidebar.syncing': 'Sincronizando...',
@@ -62,7 +61,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Não foi possível mover a página',
   'spaceMove.lossTitle': 'Mover e remover propriedades?',
   'spaceMove.lossDescription':
-    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. Desfazer os traz de volta.',
+    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. O histórico de uma página permite trazê-los de volta.',
   'spaceMove.lossConfirm': 'Mover e remover',
   'spaceMove.lossChanged': 'Algo mudou desde que você confirmou. Verifique a lista novamente.',
   'spaceMove.lossListLabel': 'Propriedades que serão removidas ao mover',
@@ -237,43 +236,42 @@ export const common: Record<string, string> = {
   'sidebar.daysAgo': 'há {{count}} d',
   'welcome.title': 'Boas-vindas ao Agaric',
   'welcome.description':
-    'Um aplicativo de notas que funciona localmente para organizar suas ideias.',
-  'welcome.workflowSlash': 'Digite / para tarefas e datas',
-  'welcome.workflowSlashDesc':
-    'Abra o menu de comandos para adicionar tarefas, datas, títulos e muito mais.',
-  'welcome.workflowLinkTag': 'Digite [[ para vincular, @ para etiquetar',
-  'welcome.workflowLinkTagDesc': 'Conecte páginas com [[links]] e organize blocos com @etiquetas.',
-  'welcome.workflowFormat': 'Selecione texto para formatar',
-  'welcome.workflowFormatDesc':
-    'Marque qualquer texto para deixá-lo em negrito, itálico ou sublinhado.',
-  'welcome.workflowFormatTouch': 'Formate com a barra de ferramentas',
-  'welcome.workflowFormatDescTouch':
-    'Toque em um bloco e use a barra de ferramentas acima do teclado para deixar o texto em negrito, itálico ou sublinhado.',
-  'welcome.importNotes': 'Importar notas',
-  'welcome.pairDevice': 'Parear um dispositivo',
-  'welcome.pairComputer': 'Parear com seu computador',
-  'welcome.getStarted': 'Começar',
-  'welcome.createSamplePages': 'Criar páginas de exemplo',
-  'welcome.samplePagesCreated': 'Páginas de exemplo criadas!',
-  'welcome.samplePagesFailed': 'Não foi possível criar as páginas de exemplo',
-  'welcome.sampleGettingStartedTitle': 'Primeiros passos',
-  'welcome.sampleGettingStartedBody1':
-    'Boas-vindas ao Agaric! Este é um aplicativo de notas que funciona localmente.',
-  'welcome.sampleGettingStartedBody2':
-    'Cada página é feita de **blocos** — pequenos trechos de texto que você pode aninhar e reorganizar.',
-  'welcome.sampleGettingStartedBody3':
-    'Use a barra lateral para navegar entre páginas, o diário, etiquetas e muito mais.',
-  'welcome.sampleQuickTipsTitle': 'Dicas rápidas',
-  'welcome.sampleQuickTipsBody1': 'Pressione **?** para abrir a referência de atalhos de teclado.',
-  'welcome.sampleQuickTipsBody2': 'Use **Ctrl+N** para criar rapidamente uma nova página.',
-  'welcome.sampleQuickTipsBody3':
-    'Digite **/** para abrir o menu de comandos de barra e inserir datas, modelos e muito mais.',
+    'Notas, um diário e tarefas em um só lugar. Tudo fica nos seus dispositivos.',
+  'welcome.getStarted': 'Começar a escrever',
+  'welcome.examplePage': 'Explorar uma página de exemplo',
+  'welcome.examplePageDesc': 'Links, etiquetas e tarefas para experimentar.',
+  'welcome.importNotes': 'Trazer minhas notas',
+  'welcome.importNotesDesc':
+    'Do Obsidian, Logseq, Notion, Evernote, Joplin ou de arquivos Markdown.',
+  'welcome.pairDevice': 'Conectar meu outro dispositivo',
+  'welcome.pairComputer': 'Conectar ao meu computador',
+  'welcome.pairDesc': 'Mantenha os dois em dia.',
+  'welcome.examplePageFailed': 'Não foi possível criar a página de exemplo',
+  'welcome.examplePageTitle': 'Comece aqui',
+  'welcome.exampleIdeasTitle': 'Ideias',
+  'welcome.exampleIdeasLine': 'As linhas com link para cá aparecem mais abaixo.',
+  'welcome.exampleTagName': 'exemplo',
+  'welcome.exampleBlock': 'Esta linha é um bloco. Pressione Enter para criar outro.',
+  'welcome.exampleTask': 'Marque esta caixa.',
+  'welcome.exampleDue': 'Esta vence hoje. Clique na data para alterá-la.',
+  'welcome.exampleDueTouch': 'Esta vence hoje. Toque na data para alterá-la.',
+  'welcome.exampleUnder': 'Linhas podem ficar embaixo de outras linhas.',
+  'welcome.exampleIndent': 'Tab move uma linha para dentro, Shift+Tab a traz de volta.',
+  'welcome.exampleIndentTouch':
+    'Deslize para a direita para mover uma linha para dentro e para a esquerda para trazê-la de volta.',
+  'welcome.exampleSlash':
+    'Digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
+  'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
+  'welcome.exampleTags': 'Etiquetas reúnem linhas de toda parte: {{tag}}.',
+  'welcome.exampleUndo': 'Excluiu algo? Ctrl+Z traz de volta, e a lixeira também guarda.',
+  'welcome.exampleUndoTouch':
+    'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
+  'welcome.exampleDone': 'Terminou? Exclua esta página pelo menu ⋮ dela.',
   'sidebar.settings': 'Configurações',
   'recent.ariaLabel': 'Páginas visitadas recentemente',
   'recent.untitled': 'Sem título',
   'tabs.close': 'Fechar aba',
   'tabs.closeTab': 'Fechar aba: {{label}}',
-  'tabs.openInNewTabEmpty': 'Nenhuma página para abrir em uma nova aba',
   'tabs.openInNewTab': 'Abrir em nova aba',
   'tabs.openedInBackground': 'Página {{title}} aberta em uma nova aba',
   'sidePane.label': 'Painel lateral: {{title}}',
@@ -294,6 +292,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Para mover uma aba, pressione a barra de espaço para pegá-la, use as teclas de seta para a esquerda e para a direita para movê-la e pressione a barra de espaço novamente para soltá-la. Pressione Esc para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
+  'launcherShortcut.newNote': 'Nova nota',
   'gestures.coachmark.title': 'Gestos de toque',
   'gestures.coachmark.description':
     'O Agaric tem alguns gestos de toque ocultos. Aqui estão os essenciais.',
@@ -401,9 +400,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Atualizar uma página existente?',
   'data.importMergeTitle_other': 'Atualizar {{count}} páginas existentes?',
   'data.importMergeDescription_one':
-    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. Desfazer na página reverte a atualização.',
+    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. O histórico da página permite reverter a atualização.',
   'data.importMergeDescription_other':
-    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. Desfazer em uma página reverte a atualização dela.',
+    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. O histórico de uma página permite reverter a atualização dela.',
   'data.importMergeConfirm': 'Atualizar e importar',
   'data.importMergeSpace': 'No espaço {{name}}:',
   'data.importVaultTitle_one': 'Restaurar {{count}} espaço?',
@@ -459,7 +458,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'O instantâneo não foi restaurado: {{reason}}',
   'data.mirrorTitle': 'Espelho Markdown',
   'data.mirrorDesc':
-    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e Desfazer nessa página reverte isso. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
+    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e o histórico da página permite reverter a mudança. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
   'data.mirrorFolderLabel': 'Pasta do espelho',
   'data.mirrorUnsupported':
     'Ainda não disponível neste dispositivo: o espelho só funciona no aplicativo para desktop. Ative-o no seu computador; as notas escritas aqui chegam à pasta dele pela sincronização.',
@@ -551,7 +550,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstrói as contagens de páginas, os links, as etiquetas e a agenda a partir das suas notas e informa qualquer linha divergente. Ela apenas lê suas notas e pode demorar em um acervo grande.',
   'integrity.runButton': 'Executar verificação',
-  'integrity.running': 'Verificando…',
   'integrity.resultLabel': 'Resultado da verificação de integridade',
   'integrity.runFailed': 'A verificação de integridade falhou',
   'integrity.cleanTitle': 'Tudo confere',
@@ -658,7 +656,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.sampleKeysMore_other': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.rebuildButton': 'Reconstruir caches',
-  'integrity.rebuilding': 'Reconstruindo…',
   'integrity.rebuilt': 'Caches reconstruídos',
   'integrity.rebuildFailed': 'Não foi possível reconstruir os caches',
   'help.reportBugTitle': 'Relatar um bug',

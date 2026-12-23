@@ -16,6 +16,7 @@ import {
   mermaidThemeVariables,
   readDiagramColors,
 } from '@/components/rendering/mermaid-theme'
+import { Alert } from '@/components/ui/alert'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useTheme } from '@/hooks/useTheme'
@@ -116,7 +117,6 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   const [loading, setLoading] = useState(true)
   const uniqueId = useId()
   const renderId = `mermaid-${uniqueId.replace(/:/g, '-')}`
-  const cancelledRef = useRef(false)
   const scrollRootRef = useRef<HTMLDivElement>(null)
   const diagramRef = useRef<HTMLDivElement>(null)
   const expandedSvg = useMemo(() => (svg ? viewerSvg(svg, renderId) : ''), [svg, renderId])
@@ -132,7 +132,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   }, [svg])
 
   useEffect(() => {
-    cancelledRef.current = false
+    let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- starts an async `mermaid.render` for the current code and theme; `loading` tracks that promise, cleared by its resolve/reject handlers; see #4407
     setLoading(true)
     setSvg(null)
@@ -144,20 +144,20 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
     mermaid
       .render(renderId, code)
       .then(({ svg: rendered }) => {
-        if (!cancelledRef.current) {
+        if (!cancelled) {
           setSvg(rendered)
           setLoading(false)
         }
       })
       .catch((err: unknown) => {
-        if (!cancelledRef.current) {
+        if (!cancelled) {
           setError(formatErrorForDisplay(err))
           setLoading(false)
         }
       })
 
     return () => {
-      cancelledRef.current = true
+      cancelled = true
     }
   }, [code, renderId, theme, isDark])
 
@@ -175,20 +175,21 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
 
   if (error) {
     return (
-      <div
-        className="rounded-md border border-alert-error-border bg-alert-error p-3"
-        role="alert"
+      <Alert
+        tone="error"
         data-testid="mermaid-error"
+        title={
+          <>
+            {t('mermaid.error')}: {error}
+          </>
+        }
       >
-        <p className="text-sm font-semibold text-alert-error-foreground mb-2">
-          {t('mermaid.error')}: {error}
-        </p>
-        <ScrollArea orientation="horizontal" className="rounded-sm bg-muted">
+        <ScrollArea orientation="horizontal" className="rounded-sm bg-muted text-foreground">
           <pre className="text-xs font-mono p-2">
             <code>{code}</code>
           </pre>
         </ScrollArea>
-      </div>
+      </Alert>
     )
   }
 

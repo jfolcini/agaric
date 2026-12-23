@@ -247,13 +247,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             />
             {builder.children.length > 0 && (
               <div>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleClearAll}
-                  aria-label={t('advancedQuery.builder.clearAll')}
-                >
-                  {t('advancedQuery.builder.clearAll')}
+                <Button variant="ghost" size="xs" onClick={handleClearAll}>
+                  {t('filter.clearAll')}
                 </Button>
               </div>
             )}
@@ -353,8 +348,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                 size="sm"
                 onClick={fetchResults}
                 aria-label={t('action.retry')}
-                disabled={loadingMore}
-                aria-busy={loadingMore}
+                loading={loadingMore}
               >
                 {t('action.retry')}
               </Button>

@@ -39,6 +39,7 @@ async function commit(content: string, pageStore?: ReturnType<typeof createPageB
     edit,
     pageStore,
     rootParentId: null,
+    spaceId: useSpaceStore.getState().currentSpaceId,
   })
   return edit
 }
@@ -159,6 +160,37 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     await commit('task\nrepeat:: +1w')
 
     expect(stored().properties.find((p) => p.key === 'repeat')?.value_text).toBe('+1w')
+  })
+
+  // These four are columns of the block, which its row draws its chips from.
+  it('shows a typed date, priority and task state on the page at once', async () => {
+    const pageStore = createPageBlockStore(SEED_IDS.PAGE_GETTING_STARTED)
+    await pageStore.getState().load()
+    const shown = () => {
+      const block = pageStore.getState().blocksById.get(BLOCK)
+      return [block?.due_date, block?.scheduled_date, block?.priority, block?.todo_state]
+    }
+    expect(shown()).toEqual([null, null, null, null])
+    const others = pageStore.getState().blocks.filter((b) => b.id !== BLOCK)
+
+    await commit(
+      'task\ndue-date:: 2026-12-25\nscheduled-date:: 2026-12-24\npriority:: 1\ntodo-state:: DOING',
+      pageStore,
+    )
+
+    expect(shown()).toEqual(['2026-12-25', '2026-12-24', '1', 'DOING'])
+    expect(pageStore.getState().blocks.filter((b) => b.id !== BLOCK)).toEqual(others)
+  })
+
+  it('leaves the rows of the page alone for a property that is no column', async () => {
+    const pageStore = createPageBlockStore(SEED_IDS.PAGE_GETTING_STARTED)
+    await pageStore.getState().load()
+    const { blocks } = pageStore.getState()
+
+    await commit('task\nmood:: calm', pageStore)
+
+    expect(stored().properties.map((p) => p.key)).toContain('mood')
+    expect(pageStore.getState().blocks).toBe(blocks)
   })
 
   it('a typed DONE on an undated repeating task says the repeat needs a date', async () => {

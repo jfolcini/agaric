@@ -66,7 +66,7 @@ vi.mock('@/lib/notify', () => ({
 import { makeBlock } from '@/__tests__/fixtures'
 import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
-import { clearProjectedCache, extractUlidRefs, useDuePanelData } from '@/hooks/useDuePanelData'
+import { clearProjectedCache, useDuePanelData } from '@/hooks/useDuePanelData'
 import type { BlockRow, PageResponse, ResolvedBlock } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -609,21 +609,6 @@ describe('useDuePanelData', () => {
     expect(resolvedIds).toContain(ULID_B)
   })
 
-  it('extractUlidRefs extracts all reference types', () => {
-    const content =
-      'See [[01ABCDEFGHJKLMNPQRSTUVWXYZ]] and #[01ZYXWVUTSRQPNMLKJHGFEDCBA] and ((01AAAAAAAAAAAAAAAAAAAAAAAA))'
-    const refs = extractUlidRefs(content)
-    expect(refs).toHaveLength(3)
-    expect(refs).toContain('01ABCDEFGHJKLMNPQRSTUVWXYZ')
-    expect(refs).toContain('01ZYXWVUTSRQPNMLKJHGFEDCBA')
-    expect(refs).toContain('01AAAAAAAAAAAAAAAAAAAAAAAA')
-  })
-
-  it('extractUlidRefs returns empty array for content without refs', () => {
-    expect(extractUlidRefs('plain text content')).toHaveLength(0)
-    expect(extractUlidRefs('')).toHaveLength(0)
-  })
-
   it('reads every open task, page by page, on today (#7155)', async () => {
     const page = (id: string, next: string | null) => ({
       items: [makeBlock({ id, todo_state: 'TODO', due_date: null, scheduled_date: null })],
@@ -732,9 +717,9 @@ describe('useDuePanelData', () => {
 
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
-        'useDuePanelData',
+        'useOpenTasks',
         'open tasks fetch failed',
-        { date: '2026-04-15' },
+        undefined,
         fetchErr,
       )
     })

@@ -140,7 +140,7 @@ describe('TaggedItemsSection', () => {
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    await screen.findByText('No blocks have this tag.')
+    await screen.findByText(/^Nothing has this tag yet/)
     for (const kind of ['page', 'content']) {
       expect(mockedInvoke).toHaveBeenCalledWith('run_advanced_query', {
         request: {
@@ -230,14 +230,40 @@ describe('TaggedItemsSection', () => {
     expect(group).toHaveAttribute('aria-activedescendant', `tagged-block-${REPORT.id}`)
   })
 
-  it('shows its own empty state in each panel', async () => {
+  it('leaves out the panel that has no rows', async () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    expect(await within(pagesPanel()).findByText('No pages have this tag.')).toBeInTheDocument()
     expect(await within(blocksPanel()).findByText('Call the plumber')).toBeInTheDocument()
-    expect(screen.queryByText('No blocks have this tag.')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Pages' })).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['idea', '#idea'],
+    ['deep work', '#[[deep work]]'],
+  ])('says in one line how to use %s while it is on nothing', async (tagName, written) => {
+    stub({ page: () => response([]), content: () => response([]) })
+
+    const { container } = render(<TaggedItemsSection tagId={TAG} tagName={tagName} />)
+
+    expect(
+      await screen.findByText(`Nothing has this tag yet. Write ${written} in a note to use it.`),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('does not say a tag is on nothing when a list could not be read', async () => {
+    stub({ page: () => Promise.reject(new Error('boom')), content: () => response([]) })
+
+    render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
+
+    expect(await within(pagesPanel()).findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
   })
 
   it('shows a skeleton while the first load is in flight', async () => {
@@ -248,7 +274,8 @@ describe('TaggedItemsSection', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
     })
-    expect(screen.queryByText('No pages have this tag.')).not.toBeInTheDocument()
+    expect(pagesPanel()).toBeInTheDocument()
+    expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
   })
 
   it('logs a failed load and retries it', async () => {
@@ -298,7 +325,7 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response(pages), content: () => response([]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await screen.findByText('No pages have this tag.')
+    await screen.findByText(/^Nothing has this tag yet/)
 
     pages = [PLANS]
     act(() => invalidateNameCaches())
@@ -430,17 +457,6 @@ describe('TaggedItemsSection', () => {
 
     const { container } = render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
     await within(blocksPanel()).findByText(/^Work/)
-
-    await waitFor(async () => {
-      expect(await axe(container)).toHaveNoViolations()
-    })
-  })
-
-  it('has no a11y violations when empty', async () => {
-    stub({ page: () => response([]), content: () => response([]) })
-
-    const { container } = render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await screen.findByText('No blocks have this tag.')
 
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()

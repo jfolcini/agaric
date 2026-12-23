@@ -17,13 +17,14 @@
  */
 
 import type React from 'react'
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
@@ -62,6 +63,8 @@ export function BlockDatePicker({
   const returnFocus = useReturnFocus(true)
   const [dateTextInput, setDateTextInput] = useState('')
   const [dateTextPreview, setDateTextPreview] = useState<string | null>(null)
+  const errorId = useId()
+  const parseError = dateTextInput !== '' && dateTextPreview === null
 
   /** Convert a parsed YYYY-MM-DD string to a Date and call onSelect. */
   const handleDateSelected = useCallback(
@@ -75,7 +78,7 @@ export function BlockDatePicker({
 
   const body = (
     <>
-      <div className="flex flex-col gap-1.5 pb-3">
+      <div className="pb-3">
         <Input
           type="text"
           className="w-full"
@@ -95,21 +98,22 @@ export function BlockDatePicker({
             }
           }}
           aria-label={t('journal.typeDateLabel')}
+          aria-invalid={parseError}
+          aria-describedby={parseError ? errorId : undefined}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- block date picker opens inside a Dialog; focus the natural-language date input on open so the user can type a date immediately
           autoFocus
         />
-        {dateTextInput && (
-          <p className="text-xs text-muted-foreground">
-            {dateTextPreview ? (
-              <>
-                {t('datePicker.parsed')}{' '}
-                <strong className="text-foreground">{dateTextPreview}</strong> (
-                {t('datePicker.pressEnter')})
-              </>
-            ) : (
-              <span className="text-destructive">{t('property.dateParseError')}</span>
-            )}
+        {dateTextInput && dateTextPreview && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('datePicker.parsed')} <strong className="text-foreground">{dateTextPreview}</strong>{' '}
+            ({t('datePicker.pressEnter')})
           </p>
+        )}
+        {parseError && (
+          // Shown from the first letter of a date still being typed, so not announced.
+          <FieldError id={errorId} role={undefined}>
+            {t('property.dateParseError')}
+          </FieldError>
         )}
       </div>
       <div className="flex justify-center border-t border-border/60 pt-1">

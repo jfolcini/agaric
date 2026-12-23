@@ -89,7 +89,7 @@ Any other folder, a single space's export among them, imports into the active sp
 ### Re-importing
 
 A file whose title names an existing page with content updates that page in place, as an *Edit as Markdown* save would: lines pair with blocks by id or text, new lines add blocks, and missing ones go to the Trash.
-The import lists those pages and asks first; one Undo on a page reverts its update.
+The import lists those pages and asks first; a page's history can revert its update.
 An update too large to undo in one step fails that file.
 Re-importing the same file, or an export of the space, changes nothing.
 Two files of one import with the same title make two pages (`Title (2)`), with a warning.
@@ -198,7 +198,7 @@ A file keeps its own formatting (`*` bullets, indents, key order, CRLF line ends
 - A renamed or moved file renames or moves its page, to another space if it moved into that space's folder.
   A move the page cannot make (the title is taken) is not made, and the file is listed.
 - A deleted file sends its page to the Trash after a few seconds, in case it turns up renamed.
-- One Undo on the page reverts each change, and one toast sums up pages created, renamed, moved or trashed.
+- One Undo reverts a change read in while its page is open, the page's history any change at any time, and one toast sums up pages created, renamed, moved or trashed.
 
 Until read, an edited file is listed under *Changed outside Agaric; not read in yet*; a file that cannot be read (empty, not UTF-8, or too large a change to undo) is listed under *Could not be written or read*.
 With *Read changes back* off, Agaric still writes every page and never overwrites a file changed elsewhere, but nothing outside reaches Agaric, so a folder kept in git or a synced backup can be rolled back safely.

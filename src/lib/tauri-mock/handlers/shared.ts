@@ -2669,10 +2669,17 @@ export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, un
   // Before the revert: see `reversePayloadFor`.
   const reversePayload = reversePayloadFor(effective)
   applyRevertForOp(effective, blocks, { properties, blockTags, attachments, pageAliases })
+  // The op undone is the redo's, where one re-applied `effective`: a created
+  // block's is a `restore_block`.
+  const redo = opLog.findLast((o) => {
+    const { re_applied } = JSON.parse(o.payload) as { re_applied?: MockOpLogEntry }
+    return re_applied?.device_id === effective.device_id && re_applied.seq === effective.seq
+  })
   const newOp = pushOp(reverseOpType, { ...reversePayload, reversed: effective }, true)
   return {
     reversed_op: { device_id: effective.device_id, seq: effective.seq },
-    reversed_op_type: effective.op_type,
+    reversed_op_type: (redo ?? effective).op_type,
+    block_id: payloadBlockId(reversePayload) ?? null,
     new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
     new_op_type: reverseOpType,
     is_redo: false,

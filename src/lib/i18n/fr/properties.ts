@@ -136,7 +136,6 @@ export const properties: Record<string, string> = {
     'Aucune condition pour l’instant\u00A0: tous les blocs correspondent',
   'advancedQuery.builder.emptyGroupOr':
     'Aucune condition pour l’instant\u00A0: aucun bloc ne correspond',
-  'advancedQuery.builder.clearAll': 'Tout effacer',
   'advancedQuery.savedViews.label': 'Vues enregistrées',
   'advancedQuery.savedViews.save': 'Enregistrer la vue',
   'advancedQuery.savedViews.saveTitle': 'Enregistrer la requête actuelle comme vue nommée',
@@ -511,6 +510,7 @@ export const properties: Record<string, string> = {
   'filter.summary.sourcePageIsNot': 'page source n’est pas {{page}}',
   'filter.remove': 'Retirer le filtre {{summary}}',
   'filter.group': 'Filtre\u00A0: {{summary}}',
+  'filter.clearAll': 'Tout effacer',
   'group.collapseGroup': 'Réduire le groupe',
   'group.expandGroup': 'Développer le groupe',
   'list.rangeSelectHint': 'Astuce\u00A0: Shift+clic pour sélectionner une plage',
@@ -537,6 +537,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description': 'Trouve une paire clé/valeur de propriété personnalisée',
 
   'property.suggestedFrom': 'De #{{tag}}',
+  'tagProperties.section': 'Champs et modification groupée',
   'tagProperties.title': 'Propriétés des blocs étiquetés',
   'tagProperties.description':
     'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette.',

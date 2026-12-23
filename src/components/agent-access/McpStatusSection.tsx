@@ -20,9 +20,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { Switch } from '@/components/ui/switch'
 import type { McpStatus } from '@/lib/bindings'
 
@@ -65,9 +67,9 @@ export function McpStatusSection({
       </div>
 
       {status?.foreign_path_bridge && (
-        <p className="rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-xs text-alert-warning-foreground break-all">
+        <Alert tone="warning">
           {t('agentAccess.foreignPathBridge', { path: status.foreign_path_bridge })}
-        </p>
+        </Alert>
       )}
 
       {enabled && (
@@ -99,7 +101,9 @@ export function McpStatusSection({
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-sm font-medium">{t('agentAccess.killSwitchLabel')}</h2>
+            <SectionHeading level={2} size="sub">
+              {t('agentAccess.killSwitchLabel')}
+            </SectionHeading>
             <p className="text-xs text-muted-foreground">
               {activeConnections === 0
                 ? t('agentAccess.killSwitchDescriptionNone')

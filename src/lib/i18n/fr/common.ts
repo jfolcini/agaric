@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Ouvrir le menu de navigation',
   'nav.back': 'Précédent',
   'nav.forward': 'Suivant',
-  'sidebar.newPageTooltip': 'Nouvelle page (Ctrl+N)',
   'sidebar.offline': 'Hors ligne',
   'sidebar.syncTooltip': 'Synchroniser tous les appareils',
   'sidebar.syncing': 'Synchronisation...',
@@ -62,7 +61,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Échec du déplacement de la page',
   'spaceMove.lossTitle': 'Déplacer et retirer les propriétés\u00A0?',
   'spaceMove.lossDescription':
-    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’annulation les rétablit.',
+    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’historique d’une page permet de les rétablir.',
   'spaceMove.lossConfirm': 'Déplacer et retirer',
   'spaceMove.lossChanged':
     'Quelque chose a changé depuis votre confirmation. Vérifiez de nouveau la liste.',
@@ -238,44 +237,43 @@ export const common: Record<string, string> = {
   'sidebar.daysAgo': 'il y a {{count}} j',
   'welcome.title': 'Bienvenue dans Agaric',
   'welcome.description':
-    'Une application de prise de notes qui fonctionne d’abord en local, pour organiser vos idées.',
-  'welcome.workflowSlash': 'Tapez / pour les tâches et les dates',
-  'welcome.workflowSlashDesc':
-    'Ouvrez le menu des commandes pour ajouter des tâches, des dates, des titres et plus encore.',
-  'welcome.workflowLinkTag': 'Tapez [[ pour lier, @ pour étiqueter',
-  'welcome.workflowLinkTagDesc':
-    'Reliez les pages avec des [[liens]] et organisez les blocs avec des @étiquettes.',
-  'welcome.workflowFormat': 'Sélectionnez du texte pour le mettre en forme',
-  'welcome.workflowFormatDesc':
-    'Sélectionnez n’importe quel texte pour le mettre en gras, en italique ou le souligner.',
-  'welcome.workflowFormatTouch': 'Mettez en forme avec la barre d’outils',
-  'welcome.workflowFormatDescTouch':
-    'Touchez un bloc, puis utilisez la barre d’outils au-dessus du clavier pour mettre le texte en gras, en italique ou le souligner.',
-  'welcome.importNotes': 'Importer des notes',
-  'welcome.pairDevice': 'Associer un appareil',
-  'welcome.pairComputer': 'Associer à votre ordinateur',
-  'welcome.getStarted': 'Commencer',
-  'welcome.createSamplePages': 'Créer des pages d’exemple',
-  'welcome.samplePagesCreated': 'Pages d’exemple créées\u00A0!',
-  'welcome.samplePagesFailed': 'Échec de la création des pages d’exemple',
-  'welcome.sampleGettingStartedTitle': 'Premiers pas',
-  'welcome.sampleGettingStartedBody1':
-    'Bienvenue dans Agaric\u00A0! C’est une application de prise de notes qui fonctionne d’abord en local.',
-  'welcome.sampleGettingStartedBody2':
-    'Chaque page est composée de **blocs** — de petits morceaux de texte que vous pouvez imbriquer et réorganiser.',
-  'welcome.sampleGettingStartedBody3':
-    'Utilisez la barre latérale pour naviguer entre les pages, le journal, les étiquettes et plus encore.',
-  'welcome.sampleQuickTipsTitle': 'Astuces',
-  'welcome.sampleQuickTipsBody1': 'Appuyez sur **?** pour ouvrir l’aide des raccourcis clavier.',
-  'welcome.sampleQuickTipsBody2': 'Utilisez **Ctrl+N** pour créer rapidement une nouvelle page.',
-  'welcome.sampleQuickTipsBody3':
-    'Tapez **/** pour ouvrir le menu des commandes slash et insérer des dates, des modèles et plus encore.',
+    'Vos notes, un journal quotidien et vos tâches au même endroit. Tout reste sur vos appareils.',
+  'welcome.getStarted': 'Commencer à écrire',
+  'welcome.examplePage': 'Découvrir une page d’exemple',
+  'welcome.examplePageDesc': 'Des liens, des étiquettes et des tâches à essayer.',
+  'welcome.importNotes': 'Apporter mes notes',
+  'welcome.importNotesDesc':
+    'Depuis Obsidian, Logseq, Notion, Evernote, Joplin ou des fichiers Markdown.',
+  'welcome.pairDevice': 'Connecter mon autre appareil',
+  'welcome.pairComputer': 'Connecter mon ordinateur',
+  'welcome.pairDesc': 'Gardez les deux à jour.',
+  'welcome.examplePageFailed': 'Échec de la création de la page d’exemple',
+  'welcome.examplePageTitle': 'Commencez ici',
+  'welcome.exampleIdeasTitle': 'Idées',
+  'welcome.exampleIdeasLine': 'Les lignes qui mènent ici sont listées plus bas.',
+  'welcome.exampleTagName': 'exemple',
+  'welcome.exampleBlock': 'Cette ligne est un bloc. Appuyez sur Enter pour en créer un autre.',
+  'welcome.exampleTask': 'Cochez cette case.',
+  'welcome.exampleDue': 'Celle-ci est à faire aujourd’hui. Cliquez sur la date pour la changer.',
+  'welcome.exampleDueTouch': 'Celle-ci est à faire aujourd’hui. Touchez la date pour la changer.',
+  'welcome.exampleUnder': 'Des lignes peuvent se placer sous d’autres lignes.',
+  'welcome.exampleIndent': 'Tab décale une ligne vers l’intérieur, Shift+Tab la ramène.',
+  'welcome.exampleIndentTouch':
+    'Balayez vers la droite pour décaler une ligne vers l’intérieur, vers la gauche pour la ramener.',
+  'welcome.exampleSlash':
+    'Tapez / pour ajouter ce que vous voulez\u00A0: un titre, un tableau, une photo.',
+  'welcome.exampleLink': 'Voici un lien\u00A0: {{ideas}}. Tapez [[ pour créer le vôtre.',
+  'welcome.exampleTags': 'Les étiquettes rassemblent des lignes de partout\u00A0: {{tag}}.',
+  'welcome.exampleUndo':
+    'Vous avez supprimé quelque chose\u00A0? Ctrl+Z le ramène, et la corbeille le garde aussi.',
+  'welcome.exampleUndoTouch':
+    'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
+  'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',
   'sidebar.settings': 'Paramètres',
   'recent.ariaLabel': 'Pages consultées récemment',
   'recent.untitled': 'Sans titre',
   'tabs.close': 'Fermer l’onglet',
   'tabs.closeTab': 'Fermer l’onglet\u00A0: {{label}}',
-  'tabs.openInNewTabEmpty': 'Aucune page à ouvrir dans un nouvel onglet',
   'tabs.openInNewTab': 'Ouvrir dans un nouvel onglet',
   'tabs.openedInBackground': 'Page {{title}} ouverte dans un nouvel onglet',
   'sidePane.label': 'Panneau latéral : {{title}}',
@@ -296,6 +294,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Pour déplacer un onglet, appuyez sur la barre d’espace pour le saisir, utilisez les flèches gauche et droite pour le déplacer, puis appuyez de nouveau sur la barre d’espace pour le déposer. Appuyez sur Échap pour annuler.',
   'quickCapture.fabLabel': 'Capture rapide',
+  'launcherShortcut.newNote': 'Nouvelle note',
   'gestures.coachmark.title': 'Gestes tactiles',
   'gestures.coachmark.description':
     'Agaric propose quelques gestes tactiles cachés. Voici l’essentiel.',
@@ -403,9 +402,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Mettre à jour une page existante\u00A0?',
   'data.importMergeTitle_other': 'Mettre à jour {{count}} pages existantes\u00A0?',
   'data.importMergeDescription_one':
-    'Un fichier porte le titre de cette page, l’import la met donc à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes du fichier vont dans la corbeille. Une annulation sur la page annule la mise à jour.',
+    'Un fichier porte le titre de cette page, l’import la met donc à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes du fichier vont dans la corbeille. L’historique de la page permet d’annuler la mise à jour.',
   'data.importMergeDescription_other':
-    'Ces fichiers portent les titres de pages existantes, l’import met donc chacune à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes d’un fichier vont dans la corbeille. Une annulation sur une page annule sa mise à jour.',
+    'Ces fichiers portent les titres de pages existantes, l’import met donc chacune à jour sur place\u00A0: les lignes modifiées mettent à jour leurs blocs, les nouvelles lignes ajoutent des blocs et les lignes absentes d’un fichier vont dans la corbeille. L’historique d’une page permet d’annuler sa mise à jour.',
   'data.importMergeConfirm': 'Mettre à jour et importer',
   'data.importMergeSpace': 'Dans l’espace {{name}}\u00A0:',
   'data.importVaultTitle_one': 'Restaurer {{count}} espace\u00A0?',
@@ -462,7 +461,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'L’instantané n’a pas été restauré\u00A0: {{reason}}',
   'data.mirrorTitle': 'Miroir Markdown',
   'data.mirrorDesc':
-    'Agaric écrit chaque page sous forme de fichier .md dans un dossier de votre choix et le tient à jour. Un fichier que vous modifiez ailleurs est réintégré dans sa page, et Annuler sur cette page revient en arrière. Supprimer un fichier envoie sa page à la Corbeille, qui la supprime définitivement au bout de 90\u00A0jours.',
+    'Agaric écrit chaque page sous forme de fichier .md dans un dossier de votre choix et le tient à jour. Un fichier que vous modifiez ailleurs est réintégré dans sa page, et l’historique de la page permet de revenir en arrière. Supprimer un fichier envoie sa page à la Corbeille, qui la supprime définitivement au bout de 90\u00A0jours.',
   'data.mirrorFolderLabel': 'Dossier miroir',
   'data.mirrorUnsupported':
     'Pas encore disponible sur cet appareil\u00A0: le miroir ne fonctionne que dans l’application de bureau. Activez-le sur votre ordinateur\u00A0; les notes écrites ici rejoignent son dossier par synchronisation.',
@@ -560,7 +559,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstruit les compteurs des pages, les liens, les étiquettes et l’agenda à partir de vos notes et signale toute ligne divergente. Elle ne fait que lire vos notes et peut prendre du temps sur un grand volume de notes.',
   'integrity.runButton': 'Lancer la vérification',
-  'integrity.running': 'Vérification…',
   'integrity.resultLabel': 'Résultat de la vérification de l’intégrité',
   'integrity.runFailed': 'Échec de la vérification de l’intégrité',
   'integrity.cleanTitle': 'Tout correspond',
@@ -667,7 +665,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Exemples\u00A0: {{keys}} et {{count}} autre',
   'integrity.sampleKeysMore_other': 'Exemples\u00A0: {{keys}} et {{count}} autres',
   'integrity.rebuildButton': 'Reconstruire les caches',
-  'integrity.rebuilding': 'Reconstruction…',
   'integrity.rebuilt': 'Caches reconstruits',
   'integrity.rebuildFailed': 'Impossible de reconstruire les caches',
   'help.reportBugTitle': 'Signaler un bug',

@@ -30,6 +30,11 @@ function addAliasItem(page: Page): Locator {
   return page.getByRole('menuitem', { name: 'Add alias', exact: true })
 }
 
+/** An alias under the title: a badge, or a pill with a × while the aliases are edited. */
+function aliasChip(page: Page, alias: string): Locator {
+  return page.locator('[data-slot="badge"], [data-slot="filter-pill"]').filter({ hasText: alias })
+}
+
 function pageActions(page: Page): Locator {
   return page.getByRole('button', { name: 'Page actions', exact: true })
 }
@@ -44,7 +49,7 @@ async function typeAndAdd(page: Page, alias: string): Promise<void> {
   await expect(input).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(input).toHaveValue('')
-  await expect(page.locator('[data-slot="badge"]').filter({ hasText: alias })).toBeVisible()
+  await expect(aliasChip(page, alias)).toBeVisible()
 }
 
 test.describe('Page actions → Add alias @pages @mobile', () => {
@@ -115,7 +120,7 @@ test('Ctrl+Z removes the alias just added, and the page keeps only the other one
   // when the undone one is written; a second clears it.
   const keptAt = Date.now()
   await openPage(page, PAGE)
-  const badge = (alias: string) => page.locator('[data-slot="badge"]').filter({ hasText: alias })
+  const badge = (alias: string) => aliasChip(page, alias)
   await expect(badge('Kept')).toBeVisible()
   await expect.poll(() => Date.now() - keptAt).toBeGreaterThan(1_000)
 
@@ -146,7 +151,7 @@ test('Edit shows a remove button on each alias; one removed and Done keep the ot
   })
   await settleBackend(page)
   await openPage(page, PAGE)
-  const badge = (alias: string) => page.locator('[data-slot="badge"]').filter({ hasText: alias })
+  const badge = (alias: string) => aliasChip(page, alias)
   const remove = (alias: string) =>
     page.getByRole('button', { name: `Remove alias ${alias}`, exact: true })
   await expect(badge('Dropped')).toBeVisible()
@@ -175,7 +180,7 @@ test(
   async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
-    const badge = (alias: string) => page.locator('[data-slot="badge"]').filter({ hasText: alias })
+    const badge = (alias: string) => aliasChip(page, alias)
     await expect(badge('getting-started')).toBeVisible()
     await page.keyboard.press('Control+k')
     await page.getByRole('combobox').first().fill('Projects')

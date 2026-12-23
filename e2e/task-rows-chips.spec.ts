@@ -133,9 +133,10 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
 
   // Seeded on Projects: "Fix login bug" is DOING and due today; "Ship v2.0
   // release" is TODO, scheduled today and due tomorrow.
-  for (const [group, task] of [
-    ['DOING', 'Fix login bug'],
-    ['TODO', 'Ship v2.0 release'],
+  // Under Today the first shows no chip for its date, only the calendar button.
+  for (const [group, task, dateControls] of [
+    ['DOING', 'Fix login bug', ['[data-testid="reschedule-btn"]']],
+    ['TODO', 'Ship v2.0 release', ['[data-date-kind="due"]', '[data-testid="reschedule-btn"]']],
   ] as const) {
     test(`a ${group} row in the Due panel is checkbox, title, then chips, in under 60 px`, async ({
       page,
@@ -155,16 +156,15 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
         m.title.left,
       )
       expect(m.height, 'row height, px').toBeLessThanOrEqual(60)
-      // Its dates are chips under the title, never before it.
-      const due = await box(row.locator('[data-date-kind="due"]'))
-      expect(due.y, 'due chip top vs title bottom').toBeGreaterThanOrEqual(m.title.bottom - 1)
       // The controls on the chips' line take taps 44 px across and 32 px down
       // from their top edge, over the row after it, and none on the title above.
-      for (const control of [
-        row.locator('[data-date-kind="due"]'),
-        row.getByTestId('reschedule-btn'),
-      ]) {
-        expect(await hitsBelow(control)).toEqual({
+      for (const selector of dateControls) {
+        const control = row.locator(selector)
+        // Its dates are under the title, never before it.
+        expect((await box(control)).y, `${selector} top vs title bottom`).toBeGreaterThanOrEqual(
+          m.title.bottom - 1,
+        )
+        expect(await hitsBelow(control), selector).toEqual({
           left: true,
           right: true,
           bottom: true,
@@ -188,16 +188,14 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
       const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT)
       let title = walker.nextNode()
       while (title && !title.textContent?.includes('Fix login bug')) title = walker.nextNode()
-      const chip = [...li.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Oct 14',
-      )
+      const chip = [...li.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Today')
       if (!title || !chip) return 'no title or no date chip'
       return title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING
         ? 'title, chip'
         : 'chip, title'
     })
     expect(order).toBe('title, chip')
-    const chip = await box(row.getByText('Oct 14', { exact: true }))
+    const chip = await box(row.getByText('Today', { exact: true }))
     expect(chip.y, 'date chip top vs title bottom').toBeGreaterThanOrEqual(m.title.bottom - 1)
   })
 
@@ -233,7 +231,7 @@ test.describe('One task row on a desktop (#7040 S6) @journal', () => {
     const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Fix login bug' })
     const m = await rowBoxes(row, 'Fix login bug')
     expect(m.box.right, 'checkbox, then title').toBeLessThanOrEqual(m.title.left)
-    const chip = await box(row.getByText('Oct 14', { exact: true }))
+    const chip = await box(row.getByText('Today', { exact: true }))
     expect(chip.x, 'title, then date chip').toBeGreaterThanOrEqual(m.title.right)
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeGreaterThanOrEqual(m.title.top)
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeLessThanOrEqual(m.title.bottom)
@@ -316,7 +314,7 @@ test.describe('Chip vocabulary (#7040 S7) @pages @editor @search', () => {
     // A tag: a fill, no outline, and the same chip in the page header as in the text.
     await openPage(page, 'Projects')
     const headerTag = page
-      .locator('[data-slot="badge"]')
+      .locator('[data-slot="filter-pill"]')
       .filter({ hasText: /^work$/ })
       .first()
     const tag = await paint(headerTag)
