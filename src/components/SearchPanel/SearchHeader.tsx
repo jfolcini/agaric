@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { SearchInput } from '@/components/ui/search-input'
 import { Spinner } from '@/components/ui/spinner'
@@ -150,14 +151,9 @@ export function SearchHeader({
           {keyboardHints && ` ${t('search.filterHelpKey')}`}
         </p>
         {inlineError ? (
-          <p
-            id="search-inline-error"
-            role="alert"
-            data-testid="search-inline-error"
-            className="mt-1 text-xs text-destructive"
-          >
+          <FieldError id="search-inline-error" data-testid="search-inline-error">
             {inlineError}
-          </p>
+          </FieldError>
         ) : null}
         {historyDropdown}
       </div>

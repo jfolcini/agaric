@@ -35,6 +35,7 @@ import { SearchPriorityFilterForm } from '@/components/search/filter-forms/Searc
 import { SearchPropertyFilterForm } from '@/components/search/filter-forms/SearchPropertyFilterForm'
 import { SearchStateFilterForm } from '@/components/search/filter-forms/SearchStateFilterForm'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
@@ -411,14 +412,12 @@ export function FilterHelperPopover({
               placeholder={t('search.filterHelper.pathPlaceholder')}
               className="mt-2"
               aria-invalid={showPathError || undefined}
-              aria-errormessage={showPathError ? pathErrorId : undefined}
+              aria-describedby={showPathError ? pathErrorId : undefined}
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- this path input renders only after the user switches into pathInclude/pathExclude mode inside the open filter popover; focusing it lets them type the path immediately without an extra click/tab
               autoFocus
             />
             {showPathError ? (
-              <p id={pathErrorId} role="alert" className="mt-1 text-xs text-destructive">
-                {t('search.filterHelper.pathValueInvalid')}
-              </p>
+              <FieldError id={pathErrorId}>{t('search.filterHelper.pathValueInvalid')}</FieldError>
             ) : null}
             <div className="mt-2 flex gap-2 justify-end">
               <Button type="button" variant="outline" size="sm" onClick={() => setMode('menu')}>

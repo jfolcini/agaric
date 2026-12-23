@@ -202,27 +202,21 @@ describe('DateChipEditor', () => {
   })
 
   // Invalid input also marks the input itself as invalid
-  it('sets aria-invalid + border-destructive on the input when parse fails', async () => {
+  it('marks the input invalid, and says why, when parse fails', async () => {
     const user = userEvent.setup()
 
     render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
 
     const input = screen.getByRole('textbox')
 
-    // Helper: detect the unconditional `border-destructive` class (separate from
-    // the `aria-invalid:border-destructive` Tailwind variant that the Input
-    // primitive bakes in for free).
-    const hasStandaloneBorderDestructive = (el: HTMLElement) =>
-      el.className.split(/\s+/).includes('border-destructive')
-
     // Initial state: not invalid
     expect(input).toHaveAttribute('aria-invalid', 'false')
-    expect(hasStandaloneBorderDestructive(input)).toBe(false)
 
     await user.type(input, 'xyz')
 
-    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
-    expect(hasStandaloneBorderDestructive(input)).toBe(true)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not parse date')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription('Could not parse date')
   })
 
   // Clearing the input restores the valid state
@@ -232,15 +226,13 @@ describe('DateChipEditor', () => {
     render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
 
     const input = screen.getByRole('textbox')
-    const hasStandaloneBorderDestructive = (el: HTMLElement) =>
-      el.className.split(/\s+/).includes('border-destructive')
 
     await user.type(input, 'xyz')
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
 
     await user.clear(input)
     expect(input).toHaveAttribute('aria-invalid', 'false')
-    expect(hasStandaloneBorderDestructive(input)).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('opens on the date it edits without an error or an offer to apply it', async () => {
