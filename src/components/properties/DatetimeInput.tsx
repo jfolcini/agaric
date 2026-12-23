@@ -35,11 +35,15 @@ export function DatetimeInput({
   const parts = value === null ? { date: '', time: '' } : datetimeToLocalParts(value)
   const [day, setDay] = useState(parts.date)
   const [time, setTime] = useState(parts.time)
+  // One effect per part: saving a picked day must not reset the time being typed.
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- resyncs the drafts to a new saved value; a plain derive would discard the user's edits; see #4407
+    // oxlint-disable-next-line react/set-state-in-effect -- resyncs the draft to a new saved value; a plain derive would discard the user's edit; see #4407
     setDay(parts.date)
+  }, [parts.date])
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- as the day's
     setTime(parts.time)
-  }, [parts.date, parts.time])
+  }, [parts.time])
 
   const commit = (onDay: string, at: string): void => {
     const canonical = localPartsToDatetime(onDay, at)

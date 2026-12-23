@@ -30,3 +30,5 @@ A flake met on the way, on `main` too: `BlockTree.test.tsx` opens the real query
 A second one: in `e2e/task-rows-undo.spec.ts` the front toast could cover the older toast's *Undo*, since sonner spreads its stack only under the pointer (1 run in 12). The helper points at the stack first (36 of 36).
 
 A third, seen in CI: `e2e/task-checkbox-rows.spec.ts` read a task's text and its date one after the other, and on a tag's page the blocks move up in between when *Pages* turns out to be empty after them. With that answer held back 2 runs in 24 failed with CI's numbers. The spec reads both at once now (24 of 24).
+
+A fault of this change, found by `e2e/property-datetime.spec.ts` on the bridge: the save of a picked day reset the time being typed after it. Each part follows its own saved value again, as on `main` (`DatetimeInput.test.tsx`, red first).
