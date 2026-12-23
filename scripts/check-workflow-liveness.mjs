@@ -29,7 +29,7 @@
 // its reporter job is scheduled is still reported. That is the whole point:
 // nothing here depends on the thing being watched.
 //
-// ─── Why `--event schedule`, with one exception ──────────────────────────────
+// ─── Why `--event schedule`, with two exceptions ─────────────────────────────
 //
 // A watched cron workflow can also run by hand (`workflow_dispatch`) or, for
 // `scorecard`, on a ruleset edit (`branch_protection_rule`). Those runs are
@@ -43,12 +43,18 @@
 //   * For failures, a run someone triggered is one they are watching; it is
 //     precisely the SCHEDULED run whose failure is surfaced nowhere.
 //
-// The exception, and the reason the second clause above does not cover it:
+// The exceptions, and the reason the second clause above does not cover them:
+//
 // `ci.yml`'s POST-MERGE run on `main`. The PR's checks all went green before
 // the merge, so nobody looks again, and there is no PR left to show the merge
 // commit's own red. That lane is therefore watched on `--event push --branch
 // main`, for the CONCLUSION question only — it has no cron, so the liveness
 // question (and with it staleness and never-ran) does not apply to it.
+//
+// The three store workflows start on a finished Release run, after the
+// maintainer has seen the release go out. They are watched on `--event
+// workflow_run` the same way. A manual run does not clear a failed one;
+// re-running that run's failed job, or the next release, does.
 //
 // ─── Why the conclusion comes from the newest COMPLETED run ──────────────────
 //
@@ -133,8 +139,8 @@ const HOUR_MS = 3600 * 1000
  * its cron implies. `findUnwatchedWorkflows` asserts this list and the
  * `.github/workflows` directory agree in BOTH directions, so adding a cron to
  * a new workflow (or deleting a watched one) fails the daily watchdog run
- * rather than quietly leaving it unobserved. Plus the one PUSH-watched entry below, which
- * has no cron and therefore sits outside that equality (see its comment).
+ * rather than quietly leaving it unobserved. Plus the entries below that name an
+ * `event`, which have no cron and therefore sit outside that equality.
  *
  * How `maxAgeHours` was derived — the watchdog itself runs DAILY at 19:37 UTC,
  * and "age" is measured at a watchdog run against the newest scheduled run.
@@ -204,12 +210,11 @@ const HOUR_MS = 3600 * 1000
  *   createdAt?: string,
  *   url?: string,
  * }} WorkflowRun
- * @typedef {{ runs: WorkflowRun[], workflow: string, excludeRunId?: number | string | undefined }} RunSelection
+ * @typedef {{ runs: WorkflowRun[], workflow: string, excludeRunId?: number | string | undefined, event?: string | undefined }} RunSelection
  * @typedef {RunSelection & {
  *   nowMs: number,
  *   maxAgeHours?: number | undefined,
  *   scheduleState?: { state?: string, error?: string } | undefined,
- *   event?: string | undefined,
  * }} ClassifyArgs
  */
 
@@ -223,8 +228,7 @@ export const WATCHED = Object.freeze([
     why: 'daily 12:00 UTC; guards the ruleset that keeps unreviewed code off main',
   }),
   Object.freeze({
-    // The one PUSH-watched lane, and the only entry here judged on its
-    // conclusion alone. `ci.yml`'s post-merge run on `main` is where a merge
+    // The one PUSH-watched lane, judged on its conclusion alone. `ci.yml`'s post-merge run on `main` is where a merge
     // that breaks main first shows up, and nothing reports it: the PR's own
     // checks went green before the merge, and this is not a scheduled run, so
     // no cron window applies — neither staleness nor never-ran means anything
@@ -239,6 +243,21 @@ export const WATCHED = Object.freeze([
     periodHours: 168,
     maxAgeHours: 200,
     why: 'weekly Tue 06:00 UTC',
+  }),
+  Object.freeze({
+    workflow: 'publish-msstore.yml',
+    event: 'workflow_run',
+    why: 'after each release; its Microsoft Store submission failed seven releases in a row unnoticed',
+  }),
+  Object.freeze({
+    workflow: 'publish-play.yml',
+    event: 'workflow_run',
+    why: 'after each release; a failed Google Play upload is reported nowhere else',
+  }),
+  Object.freeze({
+    workflow: 'publish-snap.yml',
+    event: 'workflow_run',
+    why: 'after each release; a failed Snap Store release is reported nowhere else',
   }),
   Object.freeze({
     workflow: 'scheduled-deep-checks.yml',
@@ -323,9 +342,13 @@ export function runStartedAt(run, workflow) {
  * week. Every reader of this selection now refuses the same input, which is
  * the posture the rest of this file takes: unknown is not green.
  *
+ * A `workflow_run` lane's `skipped` runs are dropped: each stands for a Release
+ * run that failed and had nothing to publish. On any other lane a skipped run
+ * means the checks did not run, so it stays and is judged.
+ *
  * @param {RunSelection} selection
  */
-function orderedRuns({ runs, workflow, excludeRunId }) {
+function orderedRuns({ runs, workflow, excludeRunId, event }) {
   if (!Array.isArray(runs)) {
     throw new Error(
       `${workflow}: the run list is not a JSON array — refusing to assume it is healthy`,
@@ -335,6 +358,7 @@ function orderedRuns({ runs, workflow, excludeRunId }) {
     .filter(
       (r) => excludeRunId === undefined || String(r?.databaseId ?? '') !== String(excludeRunId),
     )
+    .filter((r) => !(event === 'workflow_run' && r?.conclusion === 'skipped'))
     .map((r) => ({
       status: r?.status,
       conclusion: r?.conclusion,
@@ -368,14 +392,15 @@ export function classifyWorkflow({
   scheduleState,
   event = 'schedule',
 }) {
-  const considered = orderedRuns({ runs, workflow, excludeRunId })
+  const considered = orderedRuns({ runs, workflow, excludeRunId, event })
 
   // Both rules below answer "has the CRON stopped firing", so neither applies
-  // to a push-watched lane: it runs when someone merges, and no merges is not
-  // a defect. Such a lane is judged on its newest completed run's conclusion.
-  // (An EMPTY push list falls through to `no-completed-run` below; that needs
-  // no push run inside GitHub's 90-day run retention, i.e. no merge to `main`
-  // in three months, which is worth a red row.)
+  // to a push- or release-watched lane: it runs when someone merges or
+  // releases, and neither happening is not a defect. Such a lane is judged on
+  // its newest completed run's conclusion. (An EMPTY list falls through to
+  // `no-completed-run` below; that needs no such run inside GitHub's 90-day run
+  // retention, i.e. no merge to `main` or no release in three months, which is
+  // worth a red row.)
   if (event === 'schedule' && considered.length === 0) {
     // #4478 — an empty run list is THREE different situations, and they need
     // opposite handling. Which one it is cannot be read from the run list (it
@@ -464,7 +489,7 @@ export function classifyWorkflow({
   if (event === 'schedule') {
     const ageHours =
       (nowMs - /** @type {{ startedAtMs: number }} */ (considered[0]).startedAtMs) / HOUR_MS
-    // A scheduled entry always carries a window; only the push-watched entry omits it.
+    // A scheduled entry always carries a window; only the entries that name an `event` omit it.
     if (ageHours > /** @type {number} */ (maxAgeHours)) {
       return `stale (newest scheduled run started ${formatAge(ageHours)} ago; window is ${maxAgeHours}h)`
     }
@@ -512,8 +537,8 @@ export function classifyWorkflow({
  *
  * @param {RunSelection} selection
  */
-export function newestCompletedRunId({ runs, workflow, excludeRunId }) {
-  return judgedRun(orderedRuns({ runs, workflow, excludeRunId }))?.databaseId ?? null
+export function newestCompletedRunId({ runs, workflow, excludeRunId, event }) {
+  return judgedRun(orderedRuns({ runs, workflow, excludeRunId, event }))?.databaseId ?? null
 }
 
 /**
@@ -708,7 +733,12 @@ export function buildResults({
     // filer's own poll identity takes over instead of a frozen run id or an
     // unknowable-and-therefore-held `null`.
     if (carriesRunId(result)) {
-      entryOut.runId = newestCompletedRunId({ runs, workflow: entry.workflow, excludeRunId: excl })
+      entryOut.runId = newestCompletedRunId({
+        runs,
+        workflow: entry.workflow,
+        excludeRunId: excl,
+        event: entry.event,
+      })
     }
     out[entry.workflow] = entryOut
   }
@@ -774,11 +804,11 @@ export function hasCronTrigger(workflowText) {
 export function findUnwatchedWorkflows(files, watched = WATCHED) {
   /** @type {Set<string>} */
   const scheduled = new Set(files.filter((f) => hasCronTrigger(f.text)).map((f) => f.name))
-  // The invariant is over the CRON-watched entries only. A push-watched entry
-  // has no cron, so it is neither a phantom nor a licence: were `ci.yml` to
+  // The invariant is over the CRON-watched entries only. An entry that names an
+  // `event` has no cron, so it is neither a phantom nor a licence: were `ci.yml` to
   // grow one, it would be absent from this set and reported as unwatched,
   // which is what forces a proper windowed entry for it.
-  const watchedNames = new Set(watched.filter((w) => w.event !== 'push').map((w) => w.workflow))
+  const watchedNames = new Set(watched.filter((w) => w.event === undefined).map((w) => w.workflow))
   return {
     unwatched: [...scheduled].filter((n) => !watchedNames.has(n)).toSorted(),
     phantom: [...watchedNames].filter((n) => !scheduled.has(n)).toSorted(),
@@ -879,8 +909,9 @@ function watchedEntry(name) {
  * The last few runs of one workflow on the watched event (and branch, when the
  * entry names one — `ci.yml` is watched on `main` alone).
  *
- * Ten, not one: the newest run may be in progress, and the conclusion question
- * needs the newest COMPLETED run behind it. Any failure here — `gh` missing,
+ * A page, not one: the newest run may be in progress, and the conclusion
+ * question needs the newest COMPLETED run behind it, which on a store workflow
+ * sits behind one skipped run per failed Release attempt. Any failure here — `gh` missing,
  * `gh` exiting non-zero (rate limit, auth, API 5xx), output that is not JSON —
  * propagates as a throw. There is no fallback value, because every possible
  * fallback would be a claim about health that this process cannot substantiate.
@@ -905,7 +936,7 @@ export function fetchWorkflowRuns(repo, workflow, { event = 'schedule', branch }
         event,
         ...(branch === undefined ? [] : ['--branch', branch]),
         '--limit',
-        '10',
+        '100',
         '--json',
         'databaseId,status,conclusion,createdAt,url',
       ],
