@@ -97,6 +97,7 @@ import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import { BatchPropertiesProvider, type BatchPropertiesPeek } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCounts'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
@@ -576,12 +577,15 @@ export function BlockTree({
     [handleNavigate],
   )
 
+  const isTouch = useIsTouch()
   // ── Context-aware placeholder for the editor ────────────────────────
   // The default placeholder advertises the slash-command palette. The page's
   // first block, empty, says what it says at rest (`StaticBlock`), so focusing
   // it changes nothing but the caret; page mode's first line says the same.
   const editorPlaceholder = useMemo(() => {
-    const defaultPlaceholder = t('editor.emptyBlockPlaceholder')
+    const defaultPlaceholder = t(
+      isTouch ? 'editor.emptyBlockPlaceholderTouch' : 'editor.emptyBlockPlaceholder',
+    )
     if (!focusedBlockId || blocks.length === 0) return defaultPlaceholder
     const focused = blocksById.get(focusedBlockId)
     if (!focused) return defaultPlaceholder
@@ -591,7 +595,7 @@ export function BlockTree({
       return t('block.emptyPlaceholder')
     }
     return defaultPlaceholder
-  }, [focusedBlockId, blocks, blocksById, t])
+  }, [focusedBlockId, blocks, blocksById, isTouch, t])
 
   // `rovingEditor` is a `RovingEditorHandle` facade; the TipTap module and
   // `Editor` instance load off the cold-start path via `editorHost`.

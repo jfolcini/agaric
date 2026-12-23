@@ -4,7 +4,7 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
@@ -17,6 +17,7 @@ import {
   stubInvoke,
 } from '@/__tests__/helpers/invoke'
 import type { BlockRow } from '@/lib/bindings'
+import { LINE_WRITTEN_EVENT } from '@/lib/gesture-coachmark'
 import { t as translate } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { _resetPrefetchPageSubtreeForTest } from '@/lib/prefetch-page-subtree'
@@ -1321,6 +1322,27 @@ describe('PageBlockStore', () => {
       const reloaded = createPageBlockStore(SEED_IDS.PAGE_GETTING_STARTED)
       await reloaded.getState().load()
       expect(reloaded.getState().blocksById.get(SEED_IDS.BLOCK_GS_1)?.content).toBe('new')
+    })
+
+    // The gestures of a phone follow the first line (`useWelcomeGate`).
+    it('says a line was written once the text is saved, and not when it is not', async () => {
+      const written = vi.fn()
+      window.addEventListener(LINE_WRITTEN_EVENT, written)
+      onTestFinished(() => window.removeEventListener(LINE_WRITTEN_EVENT, written))
+      store.setState({ blocks: [makeBlock({ id: 'A', content: '' })] })
+      stubInvoke(mockedInvoke, {
+        edit_block: () => Promise.reject(new Error('database is locked')),
+        save_draft: () => undefined,
+      })
+      await store.getState().edit('A', 'Buy milk')
+      expect(written).not.toHaveBeenCalled()
+
+      stubInvoke(mockedInvoke, {
+        edit_block: () => withOps(makeBlockRow({ id: 'A', content: 'Buy milk' })),
+        delete_draft: () => undefined,
+      })
+      await store.getState().edit('A', 'Buy milk')
+      expect(written).toHaveBeenCalledTimes(1)
     })
 
     it('#753 — adopts the backend-normalized content echo on success', async () => {

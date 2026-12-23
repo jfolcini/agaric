@@ -413,6 +413,8 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'miroir markdown fichiers',
   'settings.search.snapshot': 'sauvegarde copie backup restaurer',
   'settings.search.history': 'historique versions annuler',
+  'settings.search.reference':
+    'aide touches clavier markdown mise en forme guide manuel aide-mémoire',
   'settings.search.reportBug': 'retour problème erreur plantage',
   'settings.search.welcomeTour': 'aide introduction tutoriel visite',
   'settings.search.updates': 'version nouvelle',

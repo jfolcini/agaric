@@ -27,6 +27,11 @@ const OPEN_OVERLAY_SELECTOR = [
   '[role="listbox"][data-state="open"]',
 ].join(', ')
 
+/** Whether a dialog, menu or list is open over the view. */
+export function isOverlayOpen(): boolean {
+  return document.querySelector(OPEN_OVERLAY_SELECTOR) !== null
+}
+
 /**
  * Step 1 — overlay close: with an overlay open, dispatch a synthetic Escape
  * `keydown` on the focused element and consume the press, reusing the desktop
@@ -39,9 +44,7 @@ const OPEN_OVERLAY_SELECTOR = [
  */
 export function overlayBackHandler(): boolean {
   if (typeof document === 'undefined') return false
-  if (document.querySelector(OPEN_OVERLAY_SELECTOR) === null && !isSuggestionPopupVisible()) {
-    return false
-  }
+  if (!isOverlayOpen() && !isSuggestionPopupVisible()) return false
   const target = document.activeElement ?? document.body
   target.dispatchEvent(
     new KeyboardEvent('keydown', {

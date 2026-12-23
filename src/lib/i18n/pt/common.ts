@@ -293,19 +293,14 @@ export const common: Record<string, string> = {
     'Para mover uma aba, pressione a barra de espaço para pegá-la, use as teclas de seta para a esquerda e para a direita para movê-la e pressione a barra de espaço novamente para soltá-la. Pressione Esc para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
   'launcherShortcut.newNote': 'Nova nota',
-  'gestures.coachmark.title': 'Gestos de toque',
-  'gestures.coachmark.description':
-    'O Agaric tem alguns gestos de toque ocultos. Aqui estão os essenciais.',
+  'gestures.coachmark.title': 'Dois gestos que vale a pena conhecer',
   'gestures.coachmark.dismiss': 'Entendi',
-  'gestures.swipe.title': 'Deslize um bloco',
+  'gestures.swipe.title': 'Deslize uma linha',
   'gestures.swipe.desc':
     'Deslize para a direita para aumentar o recuo, um pouco para a esquerda para diminuir o recuo, ou mais para a esquerda para revelar a opção de excluir.',
-  'gestures.longPress.title': 'Mantenha um bloco pressionado',
+  'gestures.longPress.title': 'Mantenha uma linha pressionada',
   'gestures.longPress.desc':
-    'Mantenha um bloco pressionado e arraste para movê-lo — ou solte para abrir o menu dele.',
-  'gestures.quickCapture.title': 'Botão de captura rápida',
-  'gestures.quickCapture.desc':
-    'Toque no botão flutuante de caneta para anotar algo no seu diário.',
+    'Mantenha uma linha pressionada e arraste para movê-la, ou solte para abrir o menu dela.',
   'dialog.cancel': 'Cancelar',
   'dialog.confirm': 'Confirmar',
   'data.importTitle': 'Importar',
@@ -659,6 +654,13 @@ export const common: Record<string, string> = {
   'integrity.rebuildButton': 'Reconstruir caches',
   'integrity.rebuilt': 'Caches reconstruídos',
   'integrity.rebuildFailed': 'Não foi possível reconstruir os caches',
+  'help.referenceTitle': 'Atalhos e sintaxe',
+  'help.referenceDescription':
+    'Todos os atalhos de teclado e o que você pode digitar em uma linha.',
+  'help.guideTitle': 'Guia de escrita',
+  'help.guideDescription': 'O que você pode digitar em uma linha e no que se transforma.',
+  'help.referenceButton': 'Abrir',
+  'help.referenceButtonLabel': 'Abrir {{name}}',
   'help.reportBugTitle': 'Relatar um bug',
   'help.reportBugDescription':
     'Encontrou um problema? Envie para nós o que aconteceu e — se quiser — os registros recentes do seu dispositivo.',
