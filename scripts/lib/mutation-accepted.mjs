@@ -1,7 +1,7 @@
 // #5986 — the accepted-equivalent mutant record, `mutation-accepted.tsv`: how a
 // frontend mutant is fingerprinted and how the file is parsed. Shared by the
 // weekly filer (`file-mutation-survivors.mjs`) and the summary renderer
-// (`render-mutation-summary.mjs`) so a PR's comment and the tracking issue
+// (`render-mutation-summary.mjs`) so a PR's report and the tracking issue
 // subtract the same set. No import-time work: the renderer must never fail.
 
 /**

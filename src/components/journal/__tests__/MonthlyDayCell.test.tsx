@@ -12,7 +12,7 @@
  *  8. Has aria-label with full date
  *  9. Has tabIndex 0 for current month, -1 for adjacent
  *  10. Marks a day that has a journal page
- *  11. In a wide cell: the first words, two tasks, and other dates' dots
+ *  11. In a wide cell: the first words, two tasks, and the dots of what is not written
  *  12. axe audit
  */
 
@@ -352,7 +352,10 @@ describe('MonthlyDayCell', () => {
 
     it('keeps the mark on a page whose first block has no words', () => {
       render(
-        <MonthlyDayCell {...written} detail={{ firstBlock: { id: 'N', text: ' ' }, tasks: [] }} />,
+        <MonthlyDayCell
+          {...written}
+          detail={{ firstBlock: { id: 'N', text: ' ' }, tasks: [], otherCounts: {} }}
+        />,
       )
       expect(screen.getByTestId('day-has-page')).toBeInTheDocument()
       expect(cell()).toHaveTextContent(/^15$/)
@@ -360,10 +363,24 @@ describe('MonthlyDayCell', () => {
     })
 
     it('shows up to three lines of the first words in place of the mark', () => {
-      render(<MonthlyDayCell {...written} detail={{ firstBlock: note, tasks: [] }} />)
+      render(
+        <MonthlyDayCell {...written} detail={{ firstBlock: note, tasks: [], otherCounts: {} }} />,
+      )
       expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-3', 'text-xs')
       expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
       expect(cell()).toHaveAccessibleName(`${DATE}, Walked to the lake`)
+    })
+
+    it('says no more than the start of a long line in its name', () => {
+      const long = 'a'.repeat(200)
+      render(
+        <MonthlyDayCell
+          {...written}
+          detail={{ firstBlock: { id: 'NOTE', text: long }, tasks: [], otherCounts: {} }}
+        />,
+      )
+      expect(cell()).toHaveTextContent(long)
+      expect(cell()).toHaveAccessibleName(`${DATE}, ${'a'.repeat(119)}…`)
     })
 
     it('gives the words one line when the day has a task', () => {
@@ -372,7 +389,7 @@ describe('MonthlyDayCell', () => {
           {...written}
           agendaCount={1}
           agendaCountsBySource={{ 'column:due_date': 1 }}
-          detail={{ firstBlock: note, tasks: [task(1)] }}
+          detail={{ firstBlock: note, tasks: [task(1)], otherCounts: {} }}
         />,
       )
       expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-1')
@@ -382,7 +399,10 @@ describe('MonthlyDayCell', () => {
 
     it('writes one task on a day without a page', () => {
       render(
-        <MonthlyDayCell {...defaultProps} detail={{ firstBlock: undefined, tasks: [task(1)] }} />,
+        <MonthlyDayCell
+          {...defaultProps}
+          detail={{ firstBlock: undefined, tasks: [task(1)], otherCounts: {} }}
+        />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1$/)
       expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
@@ -392,7 +412,7 @@ describe('MonthlyDayCell', () => {
       const { rerender } = render(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1), task(2)] }}
+          detail={{ firstBlock: undefined, tasks: [task(1), task(2)], otherCounts: {} }}
         />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1Task 2$/)
@@ -400,7 +420,11 @@ describe('MonthlyDayCell', () => {
       rerender(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1), task(2), task(3), task(4)] }}
+          detail={{
+            firstBlock: undefined,
+            tasks: [task(1), task(2), task(3), task(4)],
+            otherCounts: {},
+          }}
         />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1Task 22 more$/)
@@ -411,7 +435,7 @@ describe('MonthlyDayCell', () => {
       const { rerender } = render(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'T2', text: 'Task 2' }, tasks }}
+          detail={{ firstBlock: { id: 'T2', text: 'Task 2' }, tasks, otherCounts: {} }}
         />,
       )
       expect(screen.getAllByText('Task 2')).toHaveLength(1)
@@ -420,7 +444,7 @@ describe('MonthlyDayCell', () => {
       rerender(
         <MonthlyDayCell
           {...written}
-          detail={{ firstBlock: { id: 'T3', text: 'Task 3' }, tasks }}
+          detail={{ firstBlock: { id: 'T3', text: 'Task 3' }, tasks, otherCounts: {} }}
         />,
       )
       expect(screen.getByText('Task 3')).toHaveClass('line-clamp-1')
@@ -430,7 +454,11 @@ describe('MonthlyDayCell', () => {
       render(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1, { late: true }), task(2)] }}
+          detail={{
+            firstBlock: undefined,
+            tasks: [task(1, { late: true }), task(2)],
+            otherCounts: {},
+          }}
         />,
       )
       expect(screen.getByText('Task 1')).toHaveClass('text-alert-error-foreground')
@@ -441,7 +469,11 @@ describe('MonthlyDayCell', () => {
       render(
         <MonthlyDayCell
           {...defaultProps}
-          detail={{ firstBlock: undefined, tasks: [task(1), task(2, { state: 'DOING' })] }}
+          detail={{
+            firstBlock: undefined,
+            tasks: [task(1), task(2, { state: 'DOING' })],
+            otherCounts: {},
+          }}
         />,
       )
       expect(screen.getByTestId('task-checkbox-todo').closest('[aria-hidden]')).not.toBeNull()
@@ -449,40 +481,28 @@ describe('MonthlyDayCell', () => {
       expect(cell().querySelector('button, input, a, [tabindex]')).toBeNull()
     })
 
-    it('keeps the dots of other dates and links on the number’s line with their own count', () => {
+    it('has the dots of dates not written out and of links on the number’s line with their own count', () => {
       render(
         <MonthlyDayCell
           {...defaultProps}
           agendaCount={6}
-          agendaCountsBySource={{
-            'column:due_date': 3,
-            'column:scheduled_date': 1,
-            'property:birthday': 2,
-          }}
+          agendaCountsBySource={{ 'column:due_date': 4, 'property:birthday': 2 }}
           backlinkCount={1}
-          detail={{ firstBlock: undefined, tasks: [task(1)] }}
+          detail={{
+            firstBlock: undefined,
+            tasks: [task(1)],
+            otherCounts: { 'column:scheduled_date': 1, 'property:birthday': 2 },
+          }}
         />,
       )
       const line = screen.getByText('15').parentElement as HTMLElement
-      expect(line).toHaveTextContent(/^153$/)
-      expect(cell()).toHaveTextContent(/^153Task 1$/)
+      expect(line).toHaveTextContent(/^154$/)
+      expect(cell()).toHaveTextContent(/^154Task 1$/)
       expect(line.querySelector('.bg-date-property-foreground')).toBeInTheDocument()
+      expect(line.querySelector('.bg-date-scheduled-foreground')).toBeInTheDocument()
       expect(line.querySelector('.bg-muted-foreground')).toBeInTheDocument()
       expect(cell().querySelector('.bg-date-due-foreground')).toBeNull()
-      expect(cell().querySelector('.bg-date-scheduled-foreground')).toBeNull()
       expect(cell()).toHaveAccessibleName(`${DATE}, 6 agenda items, 1 reference`)
-    })
-
-    it('has no dots where every date is a due or scheduled one', () => {
-      render(
-        <MonthlyDayCell
-          {...defaultProps}
-          agendaCount={1}
-          agendaCountsBySource={{ 'column:due_date': 1 }}
-          detail={{ firstBlock: undefined, tasks: [task(1)] }}
-        />,
-      )
-      expect(cell()).toHaveTextContent(/^15Task 1$/)
     })
 
     it('dims a neighbouring month’s day, its words and tasks too', () => {
@@ -490,7 +510,7 @@ describe('MonthlyDayCell', () => {
         <MonthlyDayCell
           {...written}
           isCurrentMonth={false}
-          detail={{ firstBlock: note, tasks: [task(1)] }}
+          detail={{ firstBlock: note, tasks: [task(1)], otherCounts: {} }}
         />,
       )
       expect(cell()).toHaveClass('[&>*]:opacity-40', 'pointer-events-none')
@@ -505,7 +525,11 @@ describe('MonthlyDayCell', () => {
             <MonthlyDayCell
               {...written}
               backlinkCount={1}
-              detail={{ firstBlock: note, tasks: [task(1, { late: true }), task(2), task(3)] }}
+              detail={{
+                firstBlock: note,
+                tasks: [task(1, { late: true }), task(2), task(3)],
+                otherCounts: {},
+              }}
             />
           </div>
         </div>,

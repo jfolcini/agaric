@@ -16,7 +16,8 @@ import {
 
 /**
  * Month in a wide window: a day shows its first words and its open tasks, both
- * read again after they change, and the grid fills the window.
+ * read again after they change, a dot for a date on a line that is no task, and
+ * the grid fills the window.
  *
  * The days are in next month, past every seeded task (due at most a week from
  * today).
@@ -46,18 +47,24 @@ async function openNextMonth(page: Page): Promise<Locator> {
   return page.getByRole('grid', { name: 'Monthly calendar' })
 }
 
-test('Month shows what a day says and what is due, and follows an edit and a tick @journal @tasks', async ({
+test('Month shows what a day says and what is due, and follows an edit and a tick @journal', async ({
   page,
 }) => {
   await waitForBoot(page)
   const journalId = await createDayPage(page, DAY)
-  await seedSearchBlocks(page, [
+  const [, taskId] = await seedSearchBlocks(page, [
     { content: 'Walked to the lake', parentId: journalId },
-    { content: 'Renew the passport', todo: 'TODO', due: DAY },
+    { content: 'Renew the visa', todo: 'TODO', due: DAY },
+    { content: 'The lease ends', due: dayIso(20) },
   ])
 
   const grid = await openNextMonth(page)
   const cell = grid.locator(`[role="gridcell"][data-date="${DAY}"]`)
+  await expect(cell).toHaveText('12Walked to the lakeRenew the visa')
+  await expect(grid.locator(`[data-date="${dayIso(20)}"]`)).toHaveText('201')
+
+  // A task renamed beside the open Month, as from the side pane.
+  await ipc(page, 'edit_block', { blockId: taskId, toText: 'Renew the passport' })
   await expect(cell).toHaveText('12Walked to the lakeRenew the passport')
   await expect(cell).toHaveAccessibleName(/, Walked to the lake, 1 agenda item$/)
 

@@ -447,6 +447,7 @@ describe('MonthlyView', () => {
           first_child_for_blocks: () => ({
             'page-2025-01-10': makeBlockRow({ id: 'NOTE', content: `**Met** [[${LINKED}]]` }),
             'page-2025-01-11': makeBlockRow({ id: 'EMPTY', content: '' }),
+            'page-2025-01-08': makeBlockRow({ id: 'QUERY', content: '{{query todo:TODO}}' }),
           }),
           query_by_property: () => ({
             items: [
@@ -488,10 +489,13 @@ describe('MonthlyView', () => {
         expect(detailOf('2025-01-10').firstBlock).toEqual({ id: 'NOTE', text: 'Met Ana' }),
       )
       expect(detailOf('2025-01-11').firstBlock).toEqual({ id: 'EMPTY', text: '' })
-      expect(detailOf('2025-01-12')).toEqual({ tasks: [] })
+      expect(detailOf('2025-01-08').firstBlock).toEqual({ id: 'QUERY', text: '' })
+      expect(detailOf('2025-01-12')).toEqual({ tasks: [], otherCounts: {} })
       const call = { id: 'TASK', text: 'Call Ana', state: 'DOING', late: true }
       await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call]))
       expect(detailOf('2025-01-14').tasks).toEqual([call])
+      // Nothing is left of counts that are not in yet.
+      expect(detailOf('2025-01-14').otherCounts).toEqual({})
       expect(detailOf('2025-01-15').tasks).toEqual([
         { id: 'BLANK', text: 'Untitled', state: 'TODO', late: false },
       ])
@@ -501,6 +505,55 @@ describe('MonthlyView', () => {
       const grid = screen.getAllByRole('gridcell').map((cell) => `page-${cell.dataset['date']}`)
       expect(grid).toHaveLength(35)
       expect(firstBlockReads[0]?.[1]).toEqual({ blockIds: grid })
+    })
+
+    it('leaves the counts of the dates it does not write out as a task', async () => {
+      // The tasks: one due on the 14th and scheduled on the 13th, one due on the 15th.
+      mockBatchCounts.agendaCountsBySource = {
+        '2025-01-13': { 'column:due_date': 1, 'column:scheduled_date': 1 },
+        '2025-01-14': { 'column:due_date': 3, 'property:birthday': 1 },
+        '2025-01-15': { 'column:due_date': 1 },
+      }
+      mountPane(768)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+
+      await waitFor(() => expect(detailOf('2025-01-15').otherCounts).toEqual({}))
+      expect(detailOf('2025-01-14').otherCounts).toEqual({
+        'column:due_date': 2,
+        'property:birthday': 1,
+      })
+      expect(detailOf('2025-01-13').otherCounts).toEqual({ 'column:due_date': 1 })
+    })
+
+    it('counts a task due and scheduled on one day once, as due', async () => {
+      const day = '2025-01-15'
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          first_child_for_blocks: () => ({}),
+          query_by_property: () => ({
+            items: [
+              makeBlockRow({
+                id: 'BOTH',
+                content: 'Pack',
+                todo_state: 'TODO',
+                due_date: day,
+                scheduled_date: day,
+              }),
+            ],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+          batch_resolve: () => [],
+        }),
+      )
+      mockBatchCounts.agendaCountsBySource = {
+        [day]: { 'column:due_date': 1, 'column:scheduled_date': 1 },
+      }
+      mountPane(768)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      await waitFor(() => expect(detailOf(day).tasks).toHaveLength(1))
+      expect(detailOf(day).otherCounts).toEqual({ 'column:scheduled_date': 1 })
     })
 
     it('asks for no page that is not there', async () => {

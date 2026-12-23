@@ -34,11 +34,11 @@
 //
 // ─── Saying how much of the diff this covers (#3691) ─────────────────────
 //
-// The rendered comment used to be "Selection: 1 enrolled module(s) touched"
+// The rendered report used to be "Selection: 1 enrolled module(s) touched"
 // followed by a table whose bottom row said **All modules 100.0%**. On #3685
 // that was literally true of the two lines it mutated and read as a statement
 // about the PR: ~46 lines of new application logic across five unenrolled
-// files drew no mutation signal at all, and nothing in the comment said so.
+// files drew no mutation signal at all, and nothing in the report said so.
 // 23 modules are enrolled while the frontend has far more source files than
 // that, so "this diff touched something unenrolled" is the normal case, not
 // the edge case — and the two scopes diverge most exactly when a PR adds new,
@@ -67,7 +67,7 @@
 // Output: a JSON object on stdout —
 //   { "selected": [names…], "skipped": [names…], "reason": "…", "coverage": {…} }
 // or, with `--markdown`, the same selection rendered as the Markdown
-// paragraph the step summary / PR comment opens with (kept here rather than
+// paragraph the step summary opens with (kept here rather than
 // as a shell one-liner in the workflow). Either way, when `$GITHUB_OUTPUT` is
 // set,
 // `modules=<space-separated>` and `count=<n>` are appended to it for the
@@ -234,7 +234,7 @@ export function diffCoverage({ changedFiles, selected, modules = MODULES }) {
   }
 }
 
-// How many unmutated paths the comment names before it truncates. Long enough
+// How many unmutated paths the report names before it truncates. Long enough
 // that a normal PR lists all of them, short enough that a repo-wide rename
 // does not bury the table under a hundred lines.
 const MAX_NAMED_PATHS = 12
@@ -300,7 +300,7 @@ function namedPaths(paths) {
 // ---------------------------------------------------------------------------
 
 /**
- * Renders a selection as the Markdown paragraph the PR comment opens with.
+ * Renders a selection as the Markdown paragraph the step summary opens with.
  * Exported so the wording is testable; the workflow shells out for it rather
  * than embedding JS in a `run:` block.
  */
@@ -365,7 +365,7 @@ function main(argv) {
   // `--markdown` is a pure RENDERING mode and writes no step outputs (#3728).
   // `mutation-pr.yml`'s "Render report" step re-invokes this script to draw the
   // report paragraph, from a step with no `id:` — so the second run appended a
-  // duplicate `modules=`/`count=`/`unmutated=` triple to `$GITHUB_OUTPUT` that
+  // duplicate `modules=`/`count=` pair to `$GITHUB_OUTPUT` that
   // nothing could ever read, under a step nothing could reference. Harmless in
   // effect, but it makes the output file a misleading record of what the job
   // decided, and the decision belongs to the `select` step alone.
@@ -373,15 +373,9 @@ function main(argv) {
   if (out) {
     // Space-separated so the workflow can pass it straight to
     // `scripts/run-mutation.mjs`, which takes module names as argv.
-    //
-    // `unmutated` (#3691) is how the workflow knows a diff that selected
-    // NOTHING still has something worth saying: posting no comment on a PR
-    // that changed six unenrolled source files reads as "nothing to report"
-    // when the truth is "no mutation signal exists for this change".
     appendFileSync(
       out,
-      `modules=${result.selected.join(' ')}\ncount=${result.selected.length}\n` +
-        `unmutated=${result.coverage.unmutatedFiles.length}\n`,
+      `modules=${result.selected.join(' ')}\ncount=${result.selected.length}\n`,
       'utf8',
     )
   }
