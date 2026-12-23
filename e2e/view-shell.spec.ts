@@ -106,11 +106,6 @@ test.describe('the view shell at 1440 px @pages @journal @settings @graph @searc
 
   test('the journal, a page and Settings share one centred 736 px column', async ({ page }) => {
     await waitForBoot(page)
-    await openView(page, 'Journal')
-    const journal = await titleGeometry(page, 'Journal')
-    expect(journal.width).toBe(READING_WIDTH)
-    await expectCentred(page, journal, 'Journal')
-
     await openView(page, 'Settings')
     const settings = await titleGeometry(page, 'Settings')
     expect(settings.width).toBe(READING_WIDTH)
@@ -127,8 +122,16 @@ test.describe('the view shell at 1440 px @pages @journal @settings @graph @searc
     const pageHeader = page.locator('[data-testid="view-header-outlet"]:visible .page-header')
     const column = await box(pageHeader, 'page header')
     expect(column.width, 'page column').toBe(READING_WIDTH)
-    expect(Math.round(column.x), 'page edge').toBe(Math.round(journal.x))
-    expect(Math.round(settings.x), 'Settings title edge').toBe(Math.round(journal.x))
+    expect(Math.round(settings.x), 'Settings title edge').toBe(Math.round(column.x))
+
+    // Under 1200 px of pane: in a wider one the day keeps room for its tasks.
+    await page.setViewportSize({ width: 1360, height: 900 })
+    const narrow = await box(pageHeader, 'page header')
+    await openView(page, 'Journal')
+    const journal = await titleGeometry(page, 'Journal')
+    expect(journal.width).toBe(READING_WIDTH)
+    await expectCentred(page, journal, 'Journal')
+    expect(Math.round(journal.x), 'Journal edge').toBe(Math.round(narrow.x))
   })
 
   test('Graph puts its title in the content at the full width', async ({ page }) => {

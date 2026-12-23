@@ -49,6 +49,7 @@ export interface UseBlockTreeContextBagsParams {
   // menu "Delete N selected"); optional so existing callers/tests don't break.
   onBatchDelete?: BlockActions['onBatchDelete']
   onBatchMove?: BlockActions['onBatchMove']
+  onMoveToPage?: BlockActions['onMoveToPage']
   onBatchCyclePriority?: BlockActions['onBatchCyclePriority']
 
   // ── Resolvers ────────────────────────────────────────────────────
@@ -85,6 +86,7 @@ export function useBlockTreeContextBags({
   onDuplicate,
   onBatchDelete,
   onBatchMove,
+  onMoveToPage,
   onBatchCyclePriority,
   resolveBlockTitle,
   resolveTagName,
@@ -114,6 +116,7 @@ export function useBlockTreeContextBags({
       onDuplicate,
       onBatchDelete,
       onBatchMove,
+      onMoveToPage,
       onBatchCyclePriority,
     }),
     [
@@ -138,6 +141,7 @@ export function useBlockTreeContextBags({
       onDuplicate,
       onBatchDelete,
       onBatchMove,
+      onMoveToPage,
       onBatchCyclePriority,
     ],
   )

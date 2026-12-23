@@ -4599,4 +4599,68 @@ mod tag_convergence_tests {
              tag reusing the old name (tag2/#foo) is added — got {tags_a:?}"
         );
     }
+
+    /// A chain of renames: A leaves "this-week" for "last-week" and B takes
+    /// "this-week" over from "next-week". A new tag named "next-week" added to
+    /// the block must not overwrite B, whose entry still sits under its old
+    /// "next-week" key: B's target key is held by A, which is moving away.
+    #[test]
+    fn a_rename_chain_then_old_name_reuse_keeps_every_tag() {
+        const TAG_Z: &str = "01HZ0000000000000000000T03";
+        let mut a = LoroEngine::with_peer_id("device-chain-a").expect("peer a");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "this-week", None, 1)
+            .expect("create A");
+        a.apply_create_block(TAG_Y, "tag", "next-week", None, 2)
+            .expect("create B");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add A");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add B");
+
+        a.apply_edit_via_diff_splice(TAG_X, "last-week")
+            .expect("rename A");
+        a.apply_edit_via_diff_splice(TAG_Y, "this-week")
+            .expect("rename B");
+        a.apply_create_block(TAG_Z, "tag", "next-week", None, 3)
+            .expect("create the new next-week");
+        a.apply_add_tag(BLOCK_A, TAG_Z).expect("add it");
+
+        let mut tags = a.read_tags(BLOCK_A).expect("read tags");
+        tags.sort();
+        assert_eq!(
+            tags,
+            vec![TAG_Z.to_string(), TAG_X.to_string(), TAG_Y.to_string()],
+            "the block keeps both renamed tags and gains the new one"
+        );
+    }
+
+    /// The re-key leaves an entry whose target key is held by a tag that
+    /// really has that name now, so the two same-named tags still coalesce on
+    /// the later add and nothing is moved onto a rightful holder.
+    #[test]
+    fn a_rekey_does_not_displace_a_tag_that_holds_its_name() {
+        let mut a = LoroEngine::with_peer_id("device-chain-b").expect("peer a");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "foo", None, 1)
+            .expect("create X");
+        a.apply_create_block(TAG_Y, "tag", "bar", None, 2)
+            .expect("create Y");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add X under foo");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add Y under bar");
+        // X takes Y's name: its entry is stale under "foo", and its target key
+        // "bar" is held by Y, which is named "bar".
+        a.apply_edit_via_diff_splice(TAG_X, "bar")
+            .expect("rename X");
+        a.apply_add_tag(BLOCK_A, TAG_Y)
+            .expect("re-add Y: runs the re-key");
+
+        let mut tags = a.read_tags(BLOCK_A).expect("read tags");
+        tags.sort();
+        assert_eq!(
+            tags,
+            vec![TAG_X.to_string(), TAG_Y.to_string()],
+            "Y keeps its key and X stays under its stale one"
+        );
+    }
 }

@@ -130,6 +130,12 @@ pub enum ValidationCode {
     /// Renaming a tag whose page would move onto a title another page of the
     /// space holds (#6755).
     TagPageTitleTaken,
+    /// Moving a block under itself or a block below it (`validate_move_in_tx`).
+    /// Coded, like [`Self::MoveTooDeep`], so *Move to page…* can say why
+    /// nothing moved.
+    MoveUnderItself,
+    /// A move that would nest a block past `MAX_BLOCK_DEPTH`.
+    MoveTooDeep,
 }
 
 /// Helper struct matching the `{ kind, message, code? }` JSON shape that
@@ -912,7 +918,7 @@ mod tests {
         // The exact strings the old `"<Code>: …"` message prefixes spelled —
         // and the strings the TS `ValidationCode` union in bindings.ts (and
         // its runtime mirror in validation-codes.ts) discriminates on.
-        let cases: [(ValidationCode, &str); 16] = [
+        let cases: [(ValidationCode, &str); 18] = [
             (ValidationCode::InvalidGlob, "InvalidGlob"),
             (ValidationCode::InvalidRegex, "InvalidRegex"),
             (ValidationCode::InvalidDateFilter, "InvalidDateFilter"),
@@ -935,6 +941,8 @@ mod tests {
             (ValidationCode::TagNameWhitespace, "TagNameWhitespace"),
             (ValidationCode::ReservedTagPageTitle, "ReservedTagPageTitle"),
             (ValidationCode::TagPageTitleTaken, "TagPageTitleTaken"),
+            (ValidationCode::MoveUnderItself, "MoveUnderItself"),
+            (ValidationCode::MoveTooDeep, "MoveTooDeep"),
         ];
         for (code, expected) in cases {
             assert_eq!(
@@ -981,6 +989,8 @@ mod tests {
                 ValidationCode::TagNameWhitespace => "TagNameWhitespace",
                 ValidationCode::ReservedTagPageTitle => "ReservedTagPageTitle",
                 ValidationCode::TagPageTitleTaken => "TagPageTitleTaken",
+                ValidationCode::MoveUnderItself => "MoveUnderItself",
+                ValidationCode::MoveTooDeep => "MoveTooDeep",
             }
         }
         for code in [
@@ -1000,6 +1010,8 @@ mod tests {
             ValidationCode::TagNameWhitespace,
             ValidationCode::ReservedTagPageTitle,
             ValidationCode::TagPageTitleTaken,
+            ValidationCode::MoveUnderItself,
+            ValidationCode::MoveTooDeep,
         ] {
             assert_eq!(
                 serde_json::to_value(code).expect("code serializes"),

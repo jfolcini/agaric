@@ -3066,7 +3066,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # gitleaks (run via prek) inspects git history; fetch the full graph.
+          # The gitleaks hook scans the whole history; it fails on a shallow checkout.
           fetch-depth: 0
           persist-credentials: false
 

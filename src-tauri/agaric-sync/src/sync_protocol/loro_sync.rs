@@ -1587,14 +1587,30 @@ pub async fn sweep_deferred_purges(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
-    sweep_deferred_purges_if_last(pool, registry, None).await
+    // A sweep writes only engines the registry holds, so this names none.
+    let swept = sweep_deferred_purges_if_last(pool, registry, "", None).await?;
+    Ok(swept.purged)
+}
+
+/// What a sweep of the deferred purges did.
+#[derive(Debug, Default)]
+pub struct Swept {
+    /// The blocks it purged.
+    pub purged: Vec<agaric_core::ulid::BlockId>,
+    /// The blocks it kept from the purge, their rows rewritten: written here
+    /// under a purged block while its rows waited for this sweep.
+    pub changed: Vec<agaric_core::ulid::BlockId>,
+    /// The Trash pages it made for the ones this device created there.
+    pub kept: Vec<agaric_engine::loro::engine::KeptLocalText>,
 }
 
 /// End a pull session, or a snapshot catch-up, by purging the blocks
 /// its imports took out of a doc (Pass D) that no engine holds now that every
 /// space's doc has landed. Every recorded row is cleared: an id an engine
 /// holds was claimed by its new doc's import, which owns its rows. Returns the
-/// purged ids, for the caller's cache fan-out.
+/// purged ids, for the caller's cache fan-out, with the blocks it kept: a
+/// block written here under a purged one, which no purging device saw
+/// (`deferred_keep`).
 ///
 /// Only a completed pull calls this. A failed or interrupted one leaves its
 /// rows for the next, whose docs usually claim them; until then a real
@@ -1616,14 +1632,15 @@ pub async fn sweep_deferred_purges(
 pub async fn sweep_deferred_purges_if_last(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
+    device_id: &str,
     session: Option<InboundSync>,
-) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+) -> Result<Swept, AppError> {
     let last = session.map_or_else(
         || registry.inbound_syncs_in_flight() == 0,
         InboundSync::leave,
     );
     if !last {
-        return Ok(Vec::new());
+        return Ok(Swept::default());
     }
     // Most pulls defer nothing; they need not wait for the writer lock.
     let any: Option<i64> =
@@ -1631,38 +1648,100 @@ pub async fn sweep_deferred_purges_if_last(
             .fetch_optional(pool)
             .await?;
     if any.is_none() {
-        return Ok(Vec::new());
+        return Ok(Swept::default());
     }
-    let mut tx = agaric_store::db::begin_immediate_logged(pool, "sweep_deferred_purges").await?;
+    let tx = agaric_store::db::begin_immediate_logged(pool, "sweep_deferred_purges").await?;
     if registry.inbound_syncs_in_flight() != 0 {
-        return Ok(Vec::new());
+        return Ok(Swept::default());
     }
-    let deferred: Vec<String> =
-        sqlx::query_scalar!("SELECT block_id FROM sync_deferred_purges ORDER BY block_id")
-            .fetch_all(&mut **tx)
-            .await?;
-    let unheld: Vec<&str> = deferred
-        .iter()
-        .map(String::as_str)
-        .filter(|id| registry.spaces_containing(id).is_empty())
-        .collect();
-    let fts_referrers =
-        agaric_engine::loro::projection::project_purge_blocks_to_sql(&mut tx, &unheld).await?;
-    agaric_engine::loro::projection::project_unheld_page_alias_claims(&mut tx, registry).await?;
-    sqlx::query!("DELETE FROM sync_deferred_purges")
-        .execute(&mut **tx)
-        .await?;
-    let purged: Vec<agaric_core::ulid::BlockId> = unheld
-        .into_iter()
-        .map(agaric_core::ulid::BlockId::from_trusted)
-        .collect();
-    // The rebuilds the caller fans out over the purged set, owed from the
-    // commit on.
-    agaric_engine::materializer::seed_inbound_sync_rebuilds_tx(&mut tx, &[], &purged).await?;
-    tx.commit().await?;
+    let (swept, fts_referrers) = sweep_under_the_lock(tx, registry, device_id).await?;
     // A `((ref))` to a purged block no longer shows its text.
     agaric_engine::materializer::reindex_purge_referrers_fts(pool, &fts_referrers).await;
-    Ok(purged)
+    Ok(swept)
+}
+
+/// The sweep itself, under `tx`'s write lock: rescue what was written on the
+/// deferred blocks no engine holds, purge the rest, and commit with what the
+/// rescue added to the engines. Returns the sweep and the blocks whose
+/// `((ref))` to a purged one needs its search text rebuilt.
+async fn sweep_under_the_lock(
+    mut tx: agaric_store::db::WriteTx,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+) -> Result<(Swept, Vec<String>), AppError> {
+    use agaric_engine::loro::revert::{RevertLog, RevertScope};
+
+    let deferred = sqlx::query!(
+        r#"SELECT block_id, edited AS "edited: bool" FROM sync_deferred_purges ORDER BY block_id"#
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let unheld_of = |edited: bool| -> Vec<&str> {
+        deferred
+            .iter()
+            .filter(|row| row.edited == edited)
+            .map(|row| row.block_id.as_str())
+            .filter(|id| registry.spaces_containing(id).is_empty())
+            .collect()
+    };
+    let (edited, unheld) = (unheld_of(true), unheld_of(false));
+    let rescued =
+        super::deferred_keep::rescue_strays(&mut tx, registry, device_id, &unheld, &edited).await?;
+    let purging: Vec<&str> = unheld
+        .into_iter()
+        .filter(|id| !rescued.left.contains(*id))
+        .chain(rescued.textless.iter().map(String::as_str))
+        .collect();
+    let fts_referrers =
+        agaric_engine::loro::projection::project_purge_blocks_to_sql(&mut tx, &purging).await?;
+    agaric_engine::loro::projection::project_unheld_page_alias_claims(&mut tx, registry).await?;
+    let left =
+        serde_json::Value::from(rescued.left.iter().cloned().collect::<Vec<_>>()).to_string();
+    sqlx::query!(
+        "DELETE FROM sync_deferred_purges \
+         WHERE block_id NOT IN (SELECT value FROM json_each(?))",
+        left,
+    )
+    .execute(&mut **tx)
+    .await?;
+    // After the purge, so the seed reads no row it took. Dropped still armed
+    // on an error, which rewinds the engines with the transaction. A seed
+    // that fails here fails the whole sweep: the purge above is in this
+    // transaction, which can no longer keep one page back.
+    let log = RevertLog::new();
+    let engine_writes = RevertScope::arm_log(&log);
+    let mut kept = Vec::with_capacity(rescued.kept.len());
+    for (page, space_id) in rescued.kept {
+        super::deferred_keep::seed_kept_page(
+            &mut tx,
+            (registry, &log),
+            device_id,
+            &page,
+            &space_id,
+        )
+        .await?;
+        kept.push(page);
+    }
+    let mut changed = rescued.changed;
+    changed.retain(|id| !purging.contains(&id.as_str()));
+    let swept = Swept {
+        purged: purging
+            .into_iter()
+            .map(agaric_core::ulid::BlockId::from_trusted)
+            .collect(),
+        changed,
+        kept,
+    };
+    // The rebuilds the caller fans out over the swept set, owed from the
+    // commit on.
+    agaric_engine::materializer::seed_inbound_sync_rebuilds_tx(
+        &mut tx,
+        &swept.changed,
+        &swept.purged,
+    )
+    .await?;
+    agaric_engine::loro::delta::commit_with_deltas(tx, registry, engine_writes.detach()).await?;
+    Ok((swept, fts_referrers))
 }
 
 /// The space's own block travels in its own doc, and its `is_space`
