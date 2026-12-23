@@ -1,4 +1,4 @@
-# Session 5099 — A new view is on screen from its first frame
+# Session 5145 — A new view is on screen from its first frame
 
 #7606, third part. A change of view hid the pane, waited 150 ms and faded it back in. Now the new view is there in its first frame, at part strength, and fades in over `--duration-fast`. The timer, its state and the A→B→A test that guarded it are gone.
 
