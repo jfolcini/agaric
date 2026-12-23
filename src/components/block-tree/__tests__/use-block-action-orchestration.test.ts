@@ -79,6 +79,7 @@ const mockedSetListStyle = vi.mocked(setListStyle)
 const mockedClearListStyle = vi.mocked(clearListStyle)
 
 type OrchestrationParams = Parameters<typeof useBlockActionOrchestration>[0]
+type PageStoreState = ReturnType<typeof pageStore.getState>
 
 /**
  * The hook's `collapsedVisible` is brand-gated (`MountedBlocks`), so a
@@ -91,6 +92,15 @@ type OrchestrationParams = Parameters<typeof useBlockActionOrchestration>[0]
  * importable export.
  */
 const mountScoped = (blocks: readonly FlatBlock[]): MountedBlocks => blocks as MountedBlocks
+
+/** The editor holds a block stored as `stored`; unmounting gives `typed` and forgets `stored`. */
+function unmountsTo(params: OrchestrationParams, stored: string, typed: string | null): void {
+  params.rovingEditor.storedMarkdown = stored
+  params.rovingEditor.unmount = vi.fn(() => {
+    params.rovingEditor.storedMarkdown = ''
+    return typed
+  })
+}
 
 // A REAL per-page store: the remount baseline reads `blocksById` after
 // the flush, so a stub Map would pin the helper against itself rather than
@@ -157,6 +167,14 @@ function makeDefaultParams(
     t: vi.fn((key: string) => key) as unknown as TFunction,
     ...rest,
   }
+}
+
+function deferredMerge() {
+  let resolve!: (v: boolean) => void
+  const promise = new Promise<boolean>((res) => {
+    resolve = res
+  })
+  return { mergeInto: vi.fn<OrchestrationParams['mergeInto']>(() => promise), resolve }
 }
 
 beforeEach(() => {
@@ -1187,9 +1205,11 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     )
   })
 
-  it('a merge that fails after the user moved on leaves the focus where it is', async () => {
+  it('a merge that fails after the user moved on leaves the focus where it is and saves what they typed', async () => {
+    const edit = vi.fn<PageStoreState['edit']>(async () => true)
+    pageStore.setState({ edit })
     const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
+    unmountsTo(params, 'Beta', 'Beta typed')
     let answer: (ok: boolean) => void = () => undefined
     params.mergeInto = vi.fn<OrchestrationParams['mergeInto']>(
       () =>
@@ -1210,8 +1230,9 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     })
 
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
-    expect(params.rovingEditor.mount).not.toHaveBeenCalledWith('B', 'Beta')
+    expect(params.rovingEditor.mount).not.toHaveBeenCalledWith('B', 'Beta typed')
     expect(useBlockStore.getState().focusedBlockId).toBe('C')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('B', 'Beta typed', { baseText: 'Beta' })
   })
 
   // ------------------------------------------------------------------------
@@ -1390,14 +1411,6 @@ describe('merge honors mergeInto() resolving false (store contract)', () => {
 // The merge needs its own in-progress guard, honored by delete/enter too.
 // ---------------------------------------------------------------------------
 describe('merge in-progress guard (autorepeat Backspace)', () => {
-  function deferredMerge() {
-    let resolve!: (v: boolean) => void
-    const promise = new Promise<boolean>((res) => {
-      resolve = res
-    })
-    return { mergeInto: vi.fn<OrchestrationParams['mergeInto']>(() => promise), resolve }
-  }
-
   it('handleDeleteBlock is a no-op while a merge is in flight; nothing else deletes', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.unmount = vi.fn(() => 'Beta')
@@ -1719,6 +1732,42 @@ describe('useBlockActionOrchestration handleMergeById', () => {
     expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('Charlie')
     expect(params.setFocused).not.toHaveBeenCalled()
   })
+
+  it.each([
+    { merge: 'lands', merged: true, typed: 'Beta typed', saves: [] },
+    {
+      merge: 'fails',
+      merged: false,
+      typed: 'Beta typed',
+      saves: [['B', 'Beta typed', { baseText: 'Beta' }]],
+    },
+    { merge: 'fails', merged: false, typed: null, saves: [] },
+  ])(
+    'leaves the user in the block they moved to while it ran when it $merge, and saves what they had typed: $saves',
+    async (row) => {
+      const edit = vi.fn<PageStoreState['edit']>(async () => true)
+      pageStore.setState({ edit })
+      const params = makeDefaultParams()
+      unmountsTo(params, 'Beta', row.typed)
+      const answer = deferredMerge()
+      params.mergeInto = answer.mergeInto
+      const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+      let merge: Promise<void> = Promise.resolve()
+      act(() => {
+        merge = result.current.handleMergeById('B')
+      })
+      useBlockStore.setState({ focusedBlockId: 'C' })
+      await act(async () => {
+        answer.resolve(row.merged)
+        await merge
+      })
+
+      expect(params.setFocused).not.toHaveBeenCalled()
+      expect(params.rovingEditor.mount).not.toHaveBeenCalled()
+      expect(edit.mock.calls).toEqual(row.saves)
+    },
+  )
 })
 
 describe('useBlockActionOrchestration handleEnterSave', () => {
@@ -2068,7 +2117,10 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   it('a failed splitOff gives the block back with what was typed at the split', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'hello world' })] })
     let answer: (ok: boolean) => void = () => undefined
+    const edit = vi.fn<PageStoreState['edit']>(async () => true)
+    pageStore.setState({ edit })
     const params = makeDefaultParams()
+    params.rovingEditor.unmount = vi.fn(() => 'hello world')
     params.rovingEditor.getMarkdown = vi
       .fn<() => string | null>()
       .mockReturnValueOnce('hello world')
@@ -2094,10 +2146,42 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
 
     expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'hello big world')
     expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('hello world')
+    // The editor holds the text again; leaving it saves it.
+    expect(edit).not.toHaveBeenCalled()
   })
 
   // Rejoined halves need not read as the text they came from: a mark spanning
   // the caret closes in one and opens in the other.
+  it.each([
+    { typed: 'hello world', to: 'C', saves: [['B', 'hello world', { baseText: 'hello' }]] },
+    { typed: null, to: 'C', saves: [] },
+    { typed: 'hello world', to: 'B', saves: [] },
+  ])(
+    'a splitOff that fails once the user moved on to $to saves the $typed they had typed, but not over B',
+    async ({ typed, to, saves }) => {
+      const edit = vi.fn<PageStoreState['edit']>(async () => true)
+      pageStore.setState({ edit })
+      const params = makeDefaultParams()
+      params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
+      params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
+      unmountsTo(params, 'hello', typed)
+      params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => {
+        // After Enter has moved the focus to the new block.
+        await Promise.resolve()
+        useBlockStore.setState({ focusedBlockId: to })
+        return false
+      })
+      const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+      await act(async () => {
+        await result.current.handleEnterSave()
+      })
+
+      expect(edit.mock.calls).toEqual(saves)
+      expect(params.rovingEditor.mount).not.toHaveBeenCalled()
+    },
+  )
+
   it('a failed splitOff with nothing typed gives the block back as it was', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: '**bold**' })] })
     const params = makeDefaultParams()

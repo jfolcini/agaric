@@ -70,6 +70,7 @@ beforeEach(() => {
   // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   vi.clearAllMocks()
+  useBlockStore.setState({ focusedBlockId: 'A' })
   store = createPageBlockStore('PAGE_1')
   store.setState({
     loading: false,
@@ -105,48 +106,54 @@ beforeEach(() => {
   })
 })
 
+/** The real flush and store around block A, focused in `handle`. */
+function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) => void) {
+  const rovingRef = { current: handle as RovingEditorHandle | null }
+  const state = store.getState()
+  return renderHook(() => {
+    const handleFlush = useBlockFlush({
+      rovingEditorRef: rovingRef,
+      edit: state.edit,
+      splitBlock: state.splitBlock,
+      rootParentId: 'PAGE_1',
+      pageStore: store,
+    })
+    return useBlockActionOrchestration({
+      focusedBlockId: 'A',
+      // `collapsedVisible` is brand-gated so no command path can be handed the
+      // un-zoomed page list. These tests are not zoomed, where the real
+      // derivation returns the page list verbatim; stand in for it.
+      collapsedVisible: store.getState().blocks as unknown as MountedBlocks,
+      blocks: store.getState().blocks,
+      rovingEditor: handle,
+      listStyleOf: () => 'none',
+      setFocused,
+      setSelected: vi.fn(),
+      handleFlush,
+      pageStore: store,
+      remove: state.remove,
+      moveBlocks: state.moveBlocks,
+      splitOff: state.splitOff,
+      mergeInto: state.mergeInto,
+      indent: state.indent,
+      dedent: state.dedent,
+      moveUp: state.moveUp,
+      moveDown: state.moveDown,
+      createBelow: state.createBelow,
+      discardDraft: vi.fn(),
+      t,
+    })
+  })
+}
+
 describe('#2914 — Enter on multi-block content does not race splitBlock vs createBelow', () => {
   it('awaits the split, skips the extra empty createBelow, and focuses the last split block', async () => {
     const setFocused = vi.fn()
     // Blank-line separated: a single newline is a line inside one paragraph
     // and would not split at all.
     const handle = makeHandle('A', 'alpha\n\nbravo\n\ncharlie')
-    const rovingRef = { current: handle as RovingEditorHandle | null }
 
-    const { result } = renderHook(() => {
-      const handleFlush = useBlockFlush({
-        rovingEditorRef: rovingRef,
-        edit: store.getState().edit,
-        splitBlock: store.getState().splitBlock,
-        rootParentId: 'PAGE_1',
-        pageStore: store,
-      })
-      return useBlockActionOrchestration({
-        focusedBlockId: 'A',
-        // `collapsedVisible` is brand-gated so no command path can be
-        // handed the un-zoomed page list. This test is not zoomed, where the
-        // real derivation returns the page list verbatim; stand in for it.
-        collapsedVisible: store.getState().blocks as unknown as MountedBlocks,
-        blocks: store.getState().blocks,
-        rovingEditor: handle,
-        listStyleOf: () => 'none',
-        setFocused,
-        setSelected: vi.fn(),
-        handleFlush,
-        pageStore: store,
-        remove: store.getState().remove,
-        moveBlocks: store.getState().moveBlocks,
-        splitOff: store.getState().splitOff,
-        mergeInto: store.getState().mergeInto,
-        indent: store.getState().indent,
-        dedent: store.getState().dedent,
-        moveUp: store.getState().moveUp,
-        moveDown: store.getState().moveDown,
-        createBelow: store.getState().createBelow,
-        discardDraft: vi.fn(),
-        t,
-      })
-    })
+    const { result } = renderOnA(handle, setFocused)
 
     await act(async () => {
       await result.current.handleEnterSave()
@@ -197,38 +204,7 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
       return answer?.(cmd, args)
     })
     const handle = makeHandle('A', 'alpha\n\nbravo\n\ncharlie')
-    const rovingRef = { current: handle as RovingEditorHandle | null }
-    const { result } = renderHook(() => {
-      const handleFlush = useBlockFlush({
-        rovingEditorRef: rovingRef,
-        edit: store.getState().edit,
-        splitBlock: store.getState().splitBlock,
-        rootParentId: 'PAGE_1',
-        pageStore: store,
-      })
-      return useBlockActionOrchestration({
-        focusedBlockId: 'A',
-        collapsedVisible: store.getState().blocks as unknown as MountedBlocks,
-        blocks: store.getState().blocks,
-        rovingEditor: handle,
-        listStyleOf: () => 'none',
-        setFocused: vi.fn(),
-        setSelected: vi.fn(),
-        handleFlush,
-        pageStore: store,
-        remove: store.getState().remove,
-        moveBlocks: store.getState().moveBlocks,
-        splitOff: store.getState().splitOff,
-        mergeInto: store.getState().mergeInto,
-        indent: store.getState().indent,
-        dedent: store.getState().dedent,
-        moveUp: store.getState().moveUp,
-        moveDown: store.getState().moveDown,
-        createBelow: store.getState().createBelow,
-        discardDraft: vi.fn(),
-        t,
-      })
-    })
+    const { result } = renderOnA(handle, vi.fn())
 
     let first: Promise<void> = Promise.resolve()
     act(() => {
@@ -249,6 +225,37 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
       await first
     })
     expect(store.getState().blocks.map((b) => b.content)).toEqual(['alpha', 'bravo', 'charlie'])
+  })
+
+  it.each([
+    { split: 'lands', fails: false },
+    { split: 'fails', fails: true },
+  ])('leaves the user in the block they moved to when the split $split', async ({ fails }) => {
+    const bravoCreated = deferred<void>()
+    const answer = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'create_block') {
+        await bravoCreated.promise
+        if (fails) throw new Error('create failed')
+      }
+      return answer?.(cmd, args)
+    })
+    const handle = makeHandle('A', 'alpha\n\nbravo')
+    const setFocused = vi.fn()
+    const { result } = renderOnA(handle, setFocused)
+
+    let enter: Promise<void> = Promise.resolve()
+    act(() => {
+      enter = result.current.handleEnterSave()
+    })
+    useBlockStore.setState({ focusedBlockId: 'ELSEWHERE' })
+    bravoCreated.resolve()
+    await act(async () => {
+      await enter
+    })
+
+    expect(setFocused).not.toHaveBeenCalled()
+    expect(handle.mount).not.toHaveBeenCalled()
   })
 })
 

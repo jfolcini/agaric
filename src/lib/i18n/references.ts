@@ -730,9 +730,11 @@ export const references: Record<string, string> = {
   'search.searching': 'Searching\u2026',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
+  // deleted permanently; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
+  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Under a page (PageEditor): the small label heading its three reference sections

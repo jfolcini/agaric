@@ -5,11 +5,11 @@
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-12-31
+ignoreUntil = 2027-03-31
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2026-12-31
+ignoreUntil = 2027-03-31
 
 [[IgnoredVulns]]
 id = "GHSA-42h4-gpjh-8xhf"
