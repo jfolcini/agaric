@@ -2729,7 +2729,9 @@ describe('PairingDialog', () => {
       // without waiting for it.
       await user.keyboard('{Escape}')
       await screen.findByText('Stop pairing?')
-      await user.click(screen.getByRole('button', { name: 'Stop' }))
+      const stop = screen.getByRole('button', { name: 'Stop' })
+      expect(stop).not.toHaveClass('bg-destructive')
+      await user.click(stop)
 
       await waitFor(() => {
         expect(countInvokes('cancel_pairing')).toBe(1)

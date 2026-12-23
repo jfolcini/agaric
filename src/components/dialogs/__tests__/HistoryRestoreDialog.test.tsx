@@ -82,7 +82,9 @@ describe('HistoryRestoreDialog', () => {
         onSuccess={onSuccess}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Go back' }))
+    const confirm = screen.getByRole('button', { name: 'Go back' })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
     await waitFor(() => {
       expect(mockRestore).toHaveBeenCalledTimes(1)
       expect(mockNotify.success).toHaveBeenCalled()

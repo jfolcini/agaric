@@ -221,7 +221,9 @@ describe('KeyboardTab', () => {
 
     // One of the shortcuts is changed.
     expect(await screen.findByText('Your change is lost.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Reset all' }))
+    const confirm = screen.getByRole('button', { name: 'Reset all' })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
 
     expect(mockResetAllShortcuts).toHaveBeenCalled()
   })

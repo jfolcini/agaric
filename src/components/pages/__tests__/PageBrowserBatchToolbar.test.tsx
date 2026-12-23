@@ -191,7 +191,9 @@ describe('PageBrowserBatchToolbar', () => {
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
+    const confirm = await screen.findByRole('button', { name: t('action.moveToTrash') })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: SELECTED })

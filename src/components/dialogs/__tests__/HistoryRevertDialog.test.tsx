@@ -94,7 +94,9 @@ describe('HistoryRevertDialog', () => {
         onSuccess={onSuccess}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Revert/i }))
+    const confirm = screen.getByRole('button', { name: /Revert/i })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
     await waitFor(() => {
       expect(mockRevert).toHaveBeenCalledTimes(1)
       expect(onSuccess).toHaveBeenCalled()
