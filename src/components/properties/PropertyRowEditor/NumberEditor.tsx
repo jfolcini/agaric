@@ -17,7 +17,7 @@ export function NumberEditor({ state, ariaLabel, unfit }: NumberEditorProps) {
   const { localValue, handleChange, handleBlur } = state
   return (
     <Input
-      className="h-7 text-xs"
+      size="sm"
       type={unfit ? 'text' : 'number'}
       value={localValue}
       onChange={handleChange}

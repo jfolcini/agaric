@@ -532,11 +532,10 @@ export function GraphView(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
-              className="mt-3 mx-auto flex items-center gap-1"
               onClick={handleRetry}
               data-testid="graph-error-retry"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw />
               {t('action.retry')}
             </Button>
           }

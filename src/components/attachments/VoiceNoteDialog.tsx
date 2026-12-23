@@ -21,7 +21,6 @@ import {
   type VoiceRecorder,
 } from '@/components/attachments/voice-recorder'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { type DialogOrSheetParts, useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -247,9 +246,9 @@ function VoiceNoteRecorder({
 
   const primary = {
     idle: { label: t('voiceNote.record'), icon: <Mic />, onClick: () => void startRecording() },
-    starting: { label: t('voiceNote.record'), icon: <Spinner />, onClick: undefined },
+    starting: { label: t('voiceNote.record'), icon: <Mic />, onClick: undefined },
     recording: { label: t('voiceNote.stop'), icon: <Square />, onClick: stopRecording },
-    saving: { label: t('voiceNote.saving'), icon: <Spinner />, onClick: undefined },
+    saving: { label: t('voiceNote.stop'), icon: <Square />, onClick: undefined },
     failed: { label: t('voiceNote.retry'), icon: <RotateCcw />, onClick: retrySave },
   }[phase]
 
@@ -305,7 +304,7 @@ function VoiceNoteRecorder({
         <Button variant="outline" onClick={onClose} disabled={phase === 'saving'}>
           {t('action.cancel')}
         </Button>
-        <Button ref={primaryButtonRef} onClick={primary.onClick} disabled={busy}>
+        <Button ref={primaryButtonRef} onClick={primary.onClick} loading={busy}>
           {primary.icon}
           {primary.label}
         </Button>

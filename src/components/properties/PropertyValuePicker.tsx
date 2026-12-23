@@ -75,7 +75,7 @@ export function PropertyValuePicker({
       </Label>
       <Input
         id="prop-filter-value"
-        className="h-7 text-xs"
+        size="sm"
         placeholder={t('agendaFilter.propertyValuePlaceholder')}
         value={propertyValue}
         onChange={(e) => change(propertyKey, e.target.value)}

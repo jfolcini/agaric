@@ -7,7 +7,6 @@
 export const references: Record<string, string> = {
   'references.incomingLinks': 'Links de entrada',
   'references.loadMore': 'Carregar mais',
-  'references.loading': 'Carregando...',
   'references.loadFailed': 'Não foi possível carregar os links de entrada',
   'references.loadPropertiesFailed': 'Não foi possível carregar as chaves de propriedade',
   'references.loadTagsFailed': 'Não foi possível carregar as etiquetas',
@@ -84,7 +83,6 @@ export const references: Record<string, string> = {
   'unlinkedRefs.linkIt': 'Vincular',
   'unlinkedRefs.loadMore': 'Carregar mais',
   'unlinkedRefs.loading': 'Carregando…',
-  'unlinkedRefs.loadingDots': 'Carregando...',
   'unlinkedRefs.loadFailed': 'Não foi possível carregar as menções',
   'unlinkedRefs.linkFailed': 'Não foi possível vincular a menção',
   'unlinkedRefs.noResults': 'Nenhuma menção encontrada.',

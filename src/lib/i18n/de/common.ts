@@ -556,7 +556,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Erstellt Seitenzählungen, Links, Tags und die Agenda aus deinen Notizen neu und meldet jede abweichende Zeile. Deine Notizen werden dabei nur gelesen; bei einem großen Bestand kann das eine Weile dauern.',
   'integrity.runButton': 'Prüfung starten',
-  'integrity.running': 'Wird geprüft…',
   'integrity.resultLabel': 'Ergebnis der Integritätsprüfung',
   'integrity.runFailed': 'Integritätsprüfung fehlgeschlagen',
   'integrity.cleanTitle': 'Alles stimmt überein',
@@ -663,7 +662,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Beispiele: {{keys}} und {{count}} weiteres',
   'integrity.sampleKeysMore_other': 'Beispiele: {{keys}} und {{count}} weitere',
   'integrity.rebuildButton': 'Caches neu erstellen',
-  'integrity.rebuilding': 'Wird neu erstellt…',
   'integrity.rebuilt': 'Caches neu erstellt',
   'integrity.rebuildFailed': 'Die Caches konnten nicht neu erstellt werden',
   'help.reportBugTitle': 'Fehler melden',

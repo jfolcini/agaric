@@ -149,7 +149,8 @@ export function SelectOptionsList({
       </ScrollArea>
       <div className="flex gap-1">
         <Input
-          className="h-7 flex-1 text-xs"
+          size="sm"
+          className="flex-1"
           placeholder={t('pageProperty.newOptionPlaceholder')}
           value={newOptionInput}
           onChange={(e) => setNewOptionInput(e.target.value)}
@@ -208,7 +209,8 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
       >
         <div className="flex items-center gap-1">
           <Input
-            className="h-7 flex-1 text-xs"
+            size="sm"
+            className="flex-1"
             value={renaming}
             onChange={(e) => setRenaming(e.target.value)}
             aria-label={t('properties.renameOptionInput', { option: opt })}

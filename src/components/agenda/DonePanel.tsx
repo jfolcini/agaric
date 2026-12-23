@@ -404,7 +404,6 @@ export function DonePanel({
             onLoadMore={loadMore}
             className="done-panel-load-more"
             label={t('donePanel.loadMore')}
-            loadingLabel={t('donePanel.loading')}
             ariaLabel={t('donePanel.loadMoreLabel')}
             ariaLoadingLabel={t('donePanel.loadingMore')}
           />

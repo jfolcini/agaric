@@ -145,12 +145,11 @@ export function QuickCaptureRow(): React.ReactElement | null {
               onChange={(e) => setDraft(e.target.value)}
               placeholder={defaultQuickCaptureShortcut()}
               disabled={pending}
-              className="h-8 w-40"
+              className="w-40"
               aria-describedby={settingDescriptionId('quick-capture-shortcut')}
               data-testid="quick-capture-shortcut-input"
             />
             <Button
-              size="sm"
               onClick={() => {
                 void handleSave()
               }}
@@ -160,7 +159,6 @@ export function QuickCaptureRow(): React.ReactElement | null {
               {t('keyboard.settings.saveButton')}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={handleCancel}
               disabled={pending}

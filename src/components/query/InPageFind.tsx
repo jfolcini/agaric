@@ -557,14 +557,10 @@ export function InPageFind({
         aria-invalid={regexError != null ? true : undefined}
         aria-errormessage={regexError ? 'in-page-find-error' : undefined}
         data-testid="in-page-find-input"
-        className={cn(
-          'text-sm',
-          // Overlay and header: compact 7-row inline strip, narrow enough to
-          // fit the header's row beside Today and Search. Embedded: full row 1
-          // inside the sheet — default Input height matches the
-          // 44-px touch targets on row 2.
-          variant === 'embedded' ? 'w-full' : 'h-7 w-48',
-        )}
+        // Narrow enough to fit the header's row beside Today and Search; a row
+        // of its own in the sheet.
+        size={variant === 'embedded' ? 'default' : 'sm'}
+        className={variant === 'embedded' ? undefined : 'w-48'}
       />
       {/* Controls split into two logical groups: toggles (case /
           whole-word / regex, then replace) and navigation (counter +

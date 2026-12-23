@@ -206,6 +206,19 @@ describe('Input', () => {
     expect(el.className).toContain('coarse:text-base')
   })
 
+  // `SelectTrigger size="sm"`: 28 px with a mouse, a button's 36 px on touch,
+  // where the text stays 16 px (iOS zooms into anything smaller).
+  it('size="sm" is small with a mouse and a button high on touch', async () => {
+    const { container } = render(<Input size="sm" aria-label="Field" />)
+
+    const el = screen.getByRole('textbox', { name: 'Field' })
+    expect(el).toHaveClass('h-7', 'px-2', 'text-xs', 'coarse:h-9', 'coarse:text-base')
+    expect(el).not.toHaveClass('h-9')
+    expect(el).not.toHaveClass('text-sm')
+    expect(el).not.toHaveAttribute('size')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   // -- Focus-visible ring -----------------------------------------------------
 
   it('includes focus-visible ring classes', () => {

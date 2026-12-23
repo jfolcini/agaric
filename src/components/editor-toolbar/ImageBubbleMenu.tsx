@@ -198,9 +198,8 @@ export function ImageBubbleMenu({ editor }: { editor: Editor }): React.ReactElem
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     aria-label={t('editor.image.altText')}
-                    className="h-8"
                   />
-                  <Button type="submit" variant="ghost" size="sm">
+                  <Button type="submit" variant="ghost">
                     {t('action.save')}
                   </Button>
                 </form>
