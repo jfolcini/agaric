@@ -241,9 +241,6 @@ rust	agaric-engine/src/repair/engine_missing_blocks.rs	replace < with > in hydra
 # repair.rs: the label only names the repair in log lines
 rust	src/repair.rs	replace Repair::label -> &'static str with ""	match self {
 rust	src/repair.rs	replace Repair::label -> &'static str with "xyzzy"	match self {
-# repair.rs `backfilled`: the ops describe rows SQL already holds, and the caches the dispatch rebuilds from them were right before; the summary is a log field. Tried: every repair test
-rust	src/repair.rs	replace backfilled -> (Vec<RepairOp>, String) with (vec![], "xyzzy".into())	let summary = format!("backfilled = {}", ops.len());
-rust	src/repair.rs	replace backfilled -> (Vec<RepairOp>, String) with (vec![], String::new())	let summary = format!("backfilled = {}", ops.len());
 # reconciliation_oracle: the first window ends the day before the second starts; one more day repeats occurrences the second window holds, and the result is a set
 rust	src/reconciliation_oracle.rs	replace - with + in fold_projected_agenda_from_base	today - chrono::Duration::days(1),
 # recovery/engine.rs: the count is a log field
@@ -260,3 +257,6 @@ rust	agaric-engine/src/loro/projection.rs	replace || with && in reproject_attach
 rust	agaric-engine/src/loro/projection.rs	replace == with != in project_block_full_to_sql	.is_some_and(|code| code == "787")
 # projection: `datetime` is called once on each side of a `!=`, and negating both sides changes nothing
 rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str_values	let datetime = |value_type| value_type == Some("datetime");
+# snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
+rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
+rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;

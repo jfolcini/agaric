@@ -256,12 +256,12 @@ mod tests {
         (page, children)
     }
 
-    /// `(op_type, seq)` for every op, in seq order.
     async fn pending(pool: &SqlitePool) -> bool {
         let mut conn = pool.acquire().await.unwrap();
         journal_duplicates_pending(&mut conn).await.unwrap()
     }
 
+    /// `(op_type, seq)` for every op, in seq order.
     async fn op_sequence(pool: &SqlitePool) -> Vec<(String, i64)> {
         sqlx::query_as::<_, (String, i64)>("SELECT op_type, seq FROM op_log ORDER BY seq")
             .fetch_all(pool)

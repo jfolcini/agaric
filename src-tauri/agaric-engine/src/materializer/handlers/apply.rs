@@ -973,7 +973,7 @@ pub(crate) fn dispatch_unswept_cohort(
                 block_id: BlockId::from_trusted(&block.block_id),
                 // Per-block-id on the engine; `apply_restore_block` clears the
                 // marker regardless of the SQL timestamp, exactly as
-                // `fan_out_restore` documents for its own synthesised value.
+                // `dispatch_restored` documents for its own synthesised value.
                 deleted_at_ref: root_record.created_at,
             }),
             // The sweep re-stamped it at the new ancestor's cohort.

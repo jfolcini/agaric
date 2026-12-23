@@ -2367,7 +2367,7 @@ async fn restore_ancestor_chains_in_tx(
     // early exit in it is a `?` return rather than a `continue`. That is an
     // UNENFORCED invariant, and `zip` fails SILENTLY by truncating — a future
     // `continue` would mis-pair root i's op record with root j's ancestor
-    // chain. `fan_out_restore` resolves the target space from the OP RECORD, so
+    // chain. `dispatch_restored` resolves the target space from the OP RECORD, so
     // a mis-pair applies one root's ancestors against another root's engine:
     // they stay CRDT-tombstoned in their own space (silently reintroducing the
     // #3834 bug this fixes) while the last root's chain is dropped entirely.

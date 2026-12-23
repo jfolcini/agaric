@@ -1089,7 +1089,7 @@ jobs:
         # missing from `missed.txt` without anything going red (#3364). The
         # per-mutant cost is the build and test durations `outcomes.json`
         # records, averaged over the last weekly run; the figures and the
-        # arithmetic are in that PR's session log. A package grows until its
+        # arithmetic are in session 5095's log. A package grows until its
         # slice no longer fits, and its PARTIAL notice says when.
         #
         # `-p` runs only the examined package's tests, so a mutant that only
@@ -1605,7 +1605,7 @@ jobs:
   # ---------------------------------------------------------------------------
   mutants-merge:
     needs: [mutants, select-lanes]
-    # `always()`: a dead shard must not take the surviving 20 shards' results
+    # `always()`: a dead shard must not take the surviving shards' results
     # with it. A SHORT merge is published for the same reason and reported as
     # a warning — see the merge step, which also puts the filer in dry-run.
     # The lane clause is what `always()` would otherwise defeat: without it a
@@ -2145,7 +2145,7 @@ jobs:
         # update the same children instead of filing new ones. See the
         # § Parent/child section in the script header.
         #
-        # `--dry-run` ALSO on a short merge (#3393 review): with 21 shards the
+        # `--dry-run` ALSO on a short merge (#3393 review): with this many shards the
         # realistic failure is a handful of dead ones, and their survivors are
         # then absent from `missed.txt` — present-and-shorter, which
         # `--require-input` cannot tell from real data. Rewriting the body from

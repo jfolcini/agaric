@@ -1,4 +1,4 @@
-# Session 5089 — The seam's mutants
+# Session 5095 — The seam's mutants
 
 Second PR for #7587: the mutation run over the code that keeps SQL and the Loro documents equal, except `registry.rs`, `loro_apply.rs` and `loro_sync.rs`, which #7586 was changing until today and which follow in a third.
 
@@ -16,4 +16,4 @@ What stays alive changes only a log line or a metric, or repeats work whose resu
 
 ## The weekly lane
 
-The files are in `examine_globs`, and the `agaric` package is back in the matrix for the oracle, the repairs and the recovery. The last weekly run (Actions run 50799796750) gives the engine 32 s of build and 17 s of tests per mutant, so its 18 shards hold 69 mutants each in about an hour of their 90 minutes. `cargo mutants` here took about 80 s for an app mutant and 390 s for the baseline, so 12 shards of at most 53 mutants take about 80 of their 90 minutes each; the first weekly run gives the figure for CI. The cache saver is an `agaric` shard again, as the one package that depends on all the others.
+The files are in `examine_globs`, and the `agaric` package is back in the matrix for the oracle, the repairs and the recovery. The last weekly run (Actions run 50799796750) gives the engine 32 s of build and 17 s of tests per mutant. The scan filter now selects 959 tests instead of 342, which is about 30 s, so its 18 shards of at most 72 mutants take about 80 of their 90 minutes. `cargo mutants` here took about 80 s for an app mutant and 390 s for the baseline, so 12 shards of at most 53 mutants take about 80 of their 90 minutes each; the first weekly run gives the figure for CI. The cache saver is an `agaric` shard again, as the one package that depends on all the others.
