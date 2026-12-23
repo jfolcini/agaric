@@ -725,9 +725,12 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  // An open page has Back in the menu button's place, so the way to the drawer is another view.
+  // Back stands in the menu button's place in a Settings section, where it leads to the list, and
+  // on an open page, where the way to the drawer is another view.
   if (await phoneMenuOrBack(page)) {
-    await tapPhoneNavCell(page, 'Journal')
+    const toSections = page.getByRole('button', { name: 'Back to all settings', exact: true })
+    if (await toSections.isVisible()) await toSections.click()
+    else await tapPhoneNavCell(page, 'Journal')
   }
   await expect(trigger).toBeVisible()
   await trigger.click()
