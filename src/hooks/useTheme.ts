@@ -20,8 +20,8 @@
  * is `plain`.
  *
  * Adding `.dark` in addition to the theme class ensures any dark-mode-specific
- * styles (e.g. `hljs` syntax highlighting overrides) still apply to the new
- * dark variants without duplication.
+ * styles (e.g. `color-scheme: dark`) still apply to the new dark variants
+ * without duplication.
  *
  * Returns `{ theme, isDark, look, setTheme }`; `setTheme(value)` sets a specific
  * theme directly (used by the Settings cards, one per option).

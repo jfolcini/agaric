@@ -2700,7 +2700,33 @@ mark[data-highlight-color='purple'] {
 
 /* ── Syntax highlighting ───────────────────────────────────────────── */
 /* highlight.js's classes, for the code of a static block and of the editor.
- * What has no rule here is drawn in the block's own colour. */
+ * What has no rule here is drawn in the block's own colour. The order counts:
+ * a static block nests the span of a string's `${…}` in the string's, and the
+ * editor puts both classes on one span, so what stands inside comes after what
+ * it stands in. */
+.hljs-comment,
+.hljs-quote,
+.hljs-code,
+.hljs-formula {
+  color: var(--muted-foreground);
+}
+.hljs-literal,
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta,
+.hljs-operator,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--syntax-number);
+}
+.hljs-string,
+.hljs-regexp {
+  color: var(--syntax-string);
+}
+.hljs-subst {
+  color: var(--foreground);
+}
 .hljs-keyword,
 .hljs-doctag,
 .hljs-template-tag,
@@ -2711,20 +2737,8 @@ mark[data-highlight-color='purple'] {
 .hljs-selector-pseudo {
   color: var(--syntax-keyword);
 }
-.hljs-string,
-.hljs-regexp {
-  color: var(--syntax-string);
-}
 .hljs-number,
-.hljs-literal,
-.hljs-attr,
-.hljs-attribute,
-.hljs-meta,
-.hljs-operator,
-.hljs-variable:not(.language_),
-.hljs-selector-attr,
-.hljs-selector-class,
-.hljs-selector-id {
+.hljs-variable:not(.language_) {
   color: var(--syntax-number);
 }
 .hljs-title,
@@ -2737,15 +2751,6 @@ mark[data-highlight-color='purple'] {
 .hljs-symbol,
 .hljs-bullet {
   color: var(--syntax-type);
-}
-.hljs-comment,
-.hljs-quote,
-.hljs-code,
-.hljs-formula {
-  color: var(--muted-foreground);
-}
-.hljs-subst {
-  color: var(--foreground);
 }
 .hljs-section,
 .hljs-strong {
@@ -2833,6 +2838,12 @@ mark[data-highlight-color='purple'] {
     --foreground: oklch(0.2 0.008 70);
     --secondary-foreground: oklch(0.3 0.01 70);
     --muted-foreground: oklch(0.38 0.012 70);
+    /* And code to the inks this block raises below. */
+    --syntax-keyword: var(--alert-error-foreground);
+    --syntax-string: var(--alert-tip-foreground);
+    --syntax-number: var(--alert-info-foreground);
+    --syntax-title: var(--alert-note-foreground);
+    --syntax-type: var(--alert-warning-foreground);
   }
   .dark {
     --foreground: oklch(0.98 0.004 70);
