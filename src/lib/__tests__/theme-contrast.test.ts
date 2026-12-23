@@ -854,7 +854,7 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Crimson, link and muted text in the default themes.
+// Crimson and muted text in the default themes.
 //
 // Only Light and Dark: the alternate themes keep their own --destructive and
 // --muted-foreground. The destructive label is pinned in every theme above.
@@ -862,7 +862,6 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
 
 const DEFAULT_THEME_PAIRS = [
   { pair: 'destructive text on the page', fg: 'destructive', bg: 'background' },
-  { pair: 'link text on the page', fg: 'foreground', bg: 'background' },
   { pair: 'muted text on --muted (tag chip)', fg: 'muted-foreground', bg: 'muted' },
   { pair: 'muted text on the page', fg: 'muted-foreground', bg: 'background' },
   { pair: 'muted text on a hovered row', fg: 'muted-foreground', bg: 'accent' },
@@ -881,7 +880,7 @@ const DEFAULT_CASES = [false, true].flatMap((highContrast) =>
   ),
 )
 
-describe('crimson, link and muted text clears WCAG AA in the default themes (#5332)', () => {
+describe('crimson and muted text clears WCAG AA in the default themes (#5332)', () => {
   it.each(DEFAULT_CASES)('$label — $pair', ({ theme, highContrast, fg, bg }) => {
     const ratio = contrastRatio(
       resolveToken(theme, highContrast, fg),
@@ -945,6 +944,54 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
       expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
     },
   )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// Links.
+//
+// A web link, a page link and a block reference all take
+// `--block-ref-foreground` (`--color-link`), on whatever the note's text sits
+// on: the page, a card, a popover's preview, a table's header, the sidebar, a
+// hovered row, a callout, and a canvas card in a colour. Light and Dark's pair;
+// every theme takes theirs under more contrast, and its own otherwise.
+// ─────────────────────────────────────────────────────────────────────────
+
+const LINK_CASES = [
+  ...THEMES.slice(0, 2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
+  ...THEMES.map((theme) => ({
+    theme,
+    highContrast: true,
+    label: `${theme.theme} (high contrast)`,
+  })),
+]
+
+describe('blue-green links read on every ground (#7593)', () => {
+  it.each(LINK_CASES)('$label — link text', ({ theme, highContrast }) => {
+    const link = resolveToken(theme, highContrast, 'block-ref-foreground')
+    const card = resolveToken(theme, highContrast, 'card')
+    const grounds = [
+      ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', ...CALLOUTS].map(
+        (bg) => [bg, resolveToken(theme, highContrast, bg)] as const,
+      ),
+      ...TAG_COLOR_PRESETS.map(({ name }) => {
+        const accent = resolveToken(theme, highContrast, `accent-${name}`)
+        return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
+      }),
+    ]
+    const unreadable = grounds
+      .map(([bg, ground]) => `${bg} ${contrastRatio(link, ground).toFixed(2)}`)
+      .filter((row) => Number(row.split(' ').at(-1)) < AA_NORMAL)
+    expect(unreadable).toEqual([])
+  })
+
+  // Violet reads as a visited link.
+  it.each(LINK_CASES)('$label — links and their chip are blue-green', ({ theme, highContrast }) => {
+    for (const token of ['block-ref-foreground', 'block-ref']) {
+      const hue = resolveToken(theme, highContrast, token)[2]
+      expect(hue, token).toBeGreaterThan(195)
+      expect(hue, token).toBeLessThan(230)
+    }
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────
