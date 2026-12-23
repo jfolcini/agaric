@@ -19,25 +19,25 @@ inputs:
       passes its `backend` classifier flag so a backend-less PR skips all of it.
     required: false
     default: 'true'
-  bundle-deps:
+  system-deps:
     description: >-
-      Also install the AppImage bundling deps (patchelf, libayatana-appindicator3-dev,
-      the GStreamer plugins the AppImage bundles for camera and microphone
-      capture, #5718, and zsync, whose zsyncmake writes the AppImage's .zsync).
+      Install the apt packages the Rust build links against. Off for a job that
+      compiles only in the container of scripts/in-jammy.sh, which has its own.
     required: false
-    default: 'false'
+    default: 'true'
 
 runs:
   using: composite
   steps:
     - name: Prepare apt (free dpkg lock, bound downloads)
+      if: inputs.system-deps == 'true'
       uses: ./.github/actions/prepare-apt
 
     - name: Install system dependencies
       # webkit/gtk/ssl/rsvg/soup compile the Tauri crates; mold links them.
       # #4163: `apt-get update` is ADVISORY inside this action — only the
       # INSTALL decides whether the step reds.
-      if: inputs.rust == 'true'
+      if: inputs.rust == 'true' && inputs.system-deps == 'true'
       uses: ./.github/actions/apt-install
       with:
         cache: 'true'
@@ -49,11 +49,11 @@ runs:
           libsoup-3.0-dev
           pkg-config
           mold
-          ${{ inputs.bundle-deps == 'true' && 'libayatana-appindicator3-dev patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire gstreamer1.0-gl zsync' || '' }}
 
     - name: Enable mold linker (CI-only .cargo/config.toml)
       # Shipped as `.example` so a dev box without mold still builds; CI always
-      # has it (installed above), so materialise the active config here.
+      # has it (installed above, or in in-jammy.sh's image), so materialise the
+      # active config here.
       if: inputs.rust == 'true'
       shell: bash
       run: |

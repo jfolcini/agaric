@@ -22,6 +22,9 @@ import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 
+/** The width in percent of a picture with no `image_width`. */
+const DEFAULT_IMAGE_WIDTH = '100'
+
 export interface ImageProperties {
   imageWidth: string
   imageAlignment: ImageAlignment
@@ -37,7 +40,7 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
   // Image resize / alignment / caption state. Alignment and
   // caption ride the same per-block property mechanism as `image_width`
   // (setProperty/getProperty) — no schema migration.
-  const [imageWidth, setImageWidth] = useState('100')
+  const [imageWidth, setImageWidth] = useState(DEFAULT_IMAGE_WIDTH)
   const [imageAlignment, setImageAlignment] = useState<ImageAlignment>(DEFAULT_IMAGE_ALIGNMENT)
   const [imageCaption, setImageCaption] = useState('')
   const [hasImageProperties, setHasImageProperties] = useState(false)
@@ -64,13 +67,11 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
     const applyImageProps = (rows: readonly PropertyRow[]): void => {
       const byKey = new Map(rows.map((r) => [r.key, r]))
       const width = byKey.get('image_width')?.value_text
-      if (width) setImageWidth(width)
+      setImageWidth(width || DEFAULT_IMAGE_WIDTH)
       const align = byKey.get('image_alignment')?.value_text
-      if (align === 'left' || align === 'center' || align === 'right') {
-        setImageAlignment(align)
-      }
+      setImageAlignment(align === 'left' || align === 'right' ? align : DEFAULT_IMAGE_ALIGNMENT)
       const caption = byKey.get('image_caption')?.value_text
-      if (caption != null) setImageCaption(caption)
+      setImageCaption(caption ?? '')
       setHasImageProperties(Boolean(width || align || caption))
     }
 

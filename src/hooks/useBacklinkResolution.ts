@@ -128,7 +128,8 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   // Latch set by `clearCache()`: forces the next resolve pass to re-fetch the
   // current content ids even when already cached in the store, so a renamed
   // target re-resolves instead of serving the stale store entry.
-  const forceReresolveRef = useRef(false)
+  // A fresh object per call, so an answer to an earlier call does not end it.
+  const forceReresolveRef = useRef<object | null>(null)
 
   // Resolve [[ULID]] and #[ULID] tokens in block content against the store.
   useEffect(() => {
@@ -136,13 +137,14 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
     if (contentIds.size === 0) return
 
     const store = useResolveStore.getState()
-    // Consume the `clearCache()` latch: when set, re-resolve ALL current
-    // content ids (ignore the store cache) so a renamed target refreshes.
+    // The `clearCache()` latch: when set, re-resolve ALL current content ids
+    // (ignore the store cache) so a renamed target refreshes. Its answer ends it.
     const force = forceReresolveRef.current
-    forceReresolveRef.current = false
 
     const idsToResolve = [...contentIds].filter((id) =>
-      force ? true : !store.has(id) && !attemptedRef.current.has(keyFor(currentSpaceId, id)),
+      force !== null
+        ? true
+        : !store.has(id) && !attemptedRef.current.has(keyFor(currentSpaceId, id)),
     )
     if (idsToResolve.length === 0) return
     // Fail closed until the space store hydrates: an unverifiable
@@ -158,6 +160,10 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
       .then(unwrap)
       .then((resolved) => {
         if (cancelled) return
+        if (force !== null) {
+          if (forceReresolveRef.current === force) forceReresolveRef.current = null
+          attemptedRef.current.clear()
+        }
         const returnedIds = new Set(resolved.map((r) => r.id))
         // Real resolutions → shared store (per-block-type titles, see
         // `storeTitle` above, + the real deleted flag).
@@ -233,12 +239,11 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
 
   const clearCache = useCallback(() => {
     // Do NOT clear the shared store (that would nuke every other
-    // consumer's cache). Clear only the backlink-local attempted set and latch
-    // a forced re-resolve so the current content ids are re-fetched against the
-    // store, so a renamed linked target re-resolves rather than staying stale.
-    attemptedRef.current.clear()
-    forceReresolveRef.current = true
-    setLocalVersion((v) => v + 1)
+    // consumer's cache). Latch a forced re-resolve, so the next pass re-fetches
+    // the current content ids and a renamed linked target does not stay stale.
+    // The attempted set stays until that pass answers: a refetch that brings the
+    // same groups runs no pass, and without the set its broken links read active.
+    forceReresolveRef.current = {}
   }, [])
 
   return {

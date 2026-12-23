@@ -1808,6 +1808,23 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
+    it('retitles a renamed page in a closed tab, which reopens with the titles it holds', async () => {
+      const closed: Tab = {
+        id: '1',
+        pageStack: [{ pageId: 'PAGE_1', title: 'Foo' }],
+        label: 'Foo',
+      }
+      useTabsStore.setState({ closedTabs: [{ tab: closed, index: 0, spaceKey: 'SPACE_TEST' }] })
+      mockResolvedPages.set('PAGE_1', { title: 'Bar', deleted: false })
+      const { unmount } = await fire(['PAGE_1'])
+
+      await vi.waitFor(() => {
+        expect(useTabsStore.getState().closedTabs.map(({ tab }) => tab.label)).toEqual(['Bar'])
+      })
+
+      unmount()
+    })
+
     it('with no changed ids compares every held page, skipping trashed and unresolved ones (#5242)', async () => {
       holdInTabsAndRecents([
         { pageId: 'PAGE_TRASHED', title: 'Trashed' },

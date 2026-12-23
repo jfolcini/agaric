@@ -1,8 +1,8 @@
 /**
- * Tests for AppearanceTab's tooltip-delay, note-text-size and
- * interface-zoom Selects, and the custom CSS stylesheet.
+ * Tests for AppearanceTab's theme and typeface cards, its tooltip-delay,
+ * note-text-size and interface-zoom Selects, and the custom CSS stylesheet.
  *
- * The theme / font-size / motion controls on this tab are already covered
+ * What picking a theme, a text size or an animation speed does is covered
  * end-to-end via `SettingsView.test.tsx`; this file focuses on the rest plus
  * a standalone a11y audit of the tab.
  *
@@ -11,7 +11,7 @@
  * so it's exercised with `getByLabelText` + `userEvent.selectOptions`.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -31,7 +31,128 @@ afterEach(async () => {
   document.documentElement.style.removeProperty('--agaric-font-size')
   document.documentElement.style.removeProperty('--motion-scale')
   document.documentElement.removeAttribute('data-motion')
+  document.documentElement.removeAttribute('data-note-font')
+  document.documentElement.removeAttribute('class')
   document.getElementById(CUSTOM_CSS_ELEMENT_ID)?.remove()
+})
+
+/** The card named `name` in the group named `group`: both groups have a *System*. */
+function cardIn(group: string, name: string): HTMLElement {
+  return within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name })
+}
+
+/** The group's cards are exactly `names`, in order. */
+function expectCards(group: string, names: string[]): void {
+  const cards = within(screen.getByRole('radiogroup', { name: group })).getAllByRole('radio')
+  expect(cards).toEqual(names.map((name) => cardIn(group, name)))
+}
+
+describe('AppearanceTab — theme cards (#7593)', () => {
+  const card = (name: string) => cardIn(t('settings.themeLabel'), name)
+
+  it('shows one named card per theme, with the stored theme chosen', () => {
+    localStorage.setItem('theme-preference', 'dracula')
+    render(<AppearanceTab />)
+    expectCards(t('settings.themeLabel'), [
+      'Light',
+      'Dark',
+      'System',
+      'Solarized Light',
+      'Solarized Dark',
+      'Dracula',
+      'One Dark Pro',
+    ])
+    expect(card('Dracula')).toBeChecked()
+    expect(card('System')).not.toBeChecked()
+  })
+
+  it('draws each card in its own theme, and System in both', () => {
+    render(<AppearanceTab />)
+    const previews = (name: string) =>
+      [...card(name).querySelectorAll('[data-slot="theme-preview"]')].map((el) =>
+        [...el.classList].filter((c) => c === 'dark' || c.startsWith('theme-')).join(' '),
+      )
+    expect(previews('Light')).toEqual(['theme-light'])
+    expect(previews('Dark')).toEqual(['dark'])
+    expect(previews('System')).toEqual(['theme-light', 'dark'])
+    expect(previews('Solarized Light')).toEqual(['theme-light theme-solarized-light'])
+    expect(previews('Solarized Dark')).toEqual(['dark theme-solarized-dark'])
+    expect(previews('Dracula')).toEqual(['dark theme-dracula'])
+    expect(previews('One Dark Pro')).toEqual(['dark theme-one-dark-pro'])
+  })
+
+  it('never puts the cards’ light class on the document', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceTab />)
+    await user.click(card('Solarized Light'))
+    expect(document.documentElement.className).toBe('theme-solarized-light')
+    await user.click(card('Light'))
+    expect(document.documentElement.className).toBe('')
+  })
+
+  it('moves the choice between cards with the arrow keys', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('theme-preference', 'light')
+    render(<AppearanceTab />)
+    await user.tab()
+    expect(card('Light')).toHaveFocus()
+
+    await user.keyboard('{ArrowRight}')
+    expect(card('Dark')).toHaveFocus()
+    expect(card('Dark')).toBeChecked()
+    expect(localStorage.getItem('theme-preference')).toBe('dark')
+
+    await user.keyboard('{End}')
+    expect(card('One Dark Pro')).toBeChecked()
+  })
+
+  it('keeps the theme when its own card is pressed again', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('theme-preference', 'dracula')
+    render(<AppearanceTab />)
+    await user.click(card('Dracula'))
+    expect(card('Dracula')).toBeChecked()
+    expect(localStorage.getItem('theme-preference')).toBe('dracula')
+
+    // Radix reports pressing the chosen card again as no choice.
+    await user.click(card('Dracula'))
+    expect(card('Dracula')).toBeChecked()
+    expect(localStorage.getItem('theme-preference')).toBe('dracula')
+  })
+})
+
+describe('AppearanceTab — note typeface cards (#7593)', () => {
+  const FONT_KEY = 'agaric:note-font'
+  const card = (name: string) => cardIn(t('settings.noteFontLabel'), name)
+
+  it('offers the four typefaces, with Inter as the unpicked one', () => {
+    render(<AppearanceTab />)
+    expect(screen.getByRole('heading', { name: t('settings.makeItYours') })).toBeInTheDocument()
+    const group = screen.getByRole('radiogroup', { name: t('settings.noteFontLabel') })
+    expect(group).toHaveAccessibleDescription(t('settings.noteFontHelp'))
+    expectCards(t('settings.noteFontLabel'), ['Inter', 'Literata', 'Hyperlegible', 'System'])
+    expect(card('Literata')).toHaveTextContent(t('settings.noteFontSample'))
+    expect(card('Inter')).toBeChecked()
+    expect(localStorage.getItem(FONT_KEY)).toBe('default')
+  })
+
+  it('saves a picked typeface, and picking Inter stores the default again', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceTab />)
+
+    await user.click(card('Literata'))
+    expect(card('Literata')).toBeChecked()
+    expect(localStorage.getItem(FONT_KEY)).toBe('literata')
+    expect(document.documentElement).toHaveAttribute('data-note-font', 'literata')
+
+    await user.click(card('Literata'))
+    expect(card('Literata')).toBeChecked()
+    expect(localStorage.getItem(FONT_KEY)).toBe('literata')
+
+    await user.click(card('Inter'))
+    expect(localStorage.getItem(FONT_KEY)).toBe('default')
+    expect(document.documentElement).not.toHaveAttribute('data-note-font')
+  })
 })
 
 describe('AppearanceTab — tooltip delay', () => {

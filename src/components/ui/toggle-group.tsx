@@ -15,6 +15,9 @@
  *
  * Radix reports pressing the checked segment again as `''`; callers ignore it.
  *
+ * `variant="cards"` lays the choices out as a grid of `ToggleGroupCard`s, each a
+ * picture over its name, for a choice better made by looking than by reading.
+ *
  * On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four
  * segments fills the room its row leaves it, in equal segments, as Material's
  * fixed tabs and iOS's segmented control do; elsewhere, and with more
@@ -24,6 +27,7 @@
 'use client'
 
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Check } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import type * as React from 'react'
 import { Children, useRef } from 'react'
@@ -47,26 +51,30 @@ const ROVING_KEYS = new Set([
   'PageDown',
 ])
 
-const toggleGroupVariants = cva(
-  // On a coarse pointer the frame is one button high (`Button`): 32 px
-  // items, a 1 px inset and the border make 36 px, at every size.
-  'inline-flex items-center rounded-md border border-input bg-background p-0.5 coarse:p-px',
-  {
-    variants: {
-      size: {
-        // 32 px on a fine pointer.
-        default: '',
-        // 28 px on a fine pointer, as tall as an `xs` Button and a `sm` Select
-        // in the same row.
-        sm: '[&>[data-slot=toggle-group-item]]:py-0.5',
-      },
+const toggleGroupVariants = cva('', {
+  variants: {
+    variant: {
+      // On a coarse pointer the frame is one button high (`Button`): 32 px
+      // items, a 1 px inset and the border make 36 px, at every size.
+      segmented:
+        'inline-flex items-center rounded-md border border-input bg-background p-0.5 coarse:p-px',
+      // By the room the group has, not the window's: a settings panel is narrower.
+      cards: 'grid grid-cols-2 gap-3 @md:grid-cols-4',
     },
-    defaultVariants: { size: 'default' },
+    size: {
+      // 32 px on a fine pointer.
+      default: '',
+      // 28 px on a fine pointer, as tall as an `xs` Button and a `sm` Select
+      // in the same row.
+      sm: '[&>[data-slot=toggle-group-item]]:py-0.5',
+    },
   },
-)
+  defaultVariants: { size: 'default' },
+})
 
 function ToggleGroup({
   className,
+  variant = 'segmented',
   size,
   onKeyDown,
   onFocus,
@@ -79,12 +87,15 @@ function ToggleGroup({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const spans =
-    isTouch && phoneLayout && Children.toArray(props.children).length <= MAX_SPANNING_SEGMENTS
+    variant === 'segmented' &&
+    isTouch &&
+    phoneLayout &&
+    Children.toArray(props.children).length <= MAX_SPANNING_SEGMENTS
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
       className={cn(
-        toggleGroupVariants({ size }),
+        toggleGroupVariants({ variant, size }),
         // `max-h-fit`: in a flex column `grow` would stretch it down, not across.
         spans && 'flex grow max-h-fit [&>[data-slot=toggle-group-item]]:flex-1',
         className,
@@ -141,4 +152,45 @@ function ToggleGroupItem({
 }
 ToggleGroupItem.displayName = 'ToggleGroupItem'
 
-export { ToggleGroup, ToggleGroupItem }
+/**
+ * One choice of a `cards` group: `children` is its picture, hidden from assistive
+ * tech, and `label` names it. The frame and the check mark key on `aria-checked`.
+ */
+function ToggleGroupCard({
+  className,
+  label,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof ToggleGroupPrimitive.Item>, 'aria-label'> & {
+  label: string
+}) {
+  return (
+    <ToggleGroupPrimitive.Item
+      data-slot="toggle-group-card"
+      className={cn(
+        'group/card flex min-w-0 flex-col items-center gap-1.5 rounded-lg text-sm text-muted-foreground',
+        'transition-colors hover:text-foreground focus-ring-visible',
+        'aria-checked:font-medium aria-checked:text-foreground',
+        'disabled:pointer-events-none disabled:opacity-50',
+        // Forced colours outline the chosen card on its own edge, which the name sits on.
+        'forced-colors:pb-1',
+        className,
+      )}
+      {...props}
+    >
+      <span
+        aria-hidden="true"
+        className="relative w-full rounded-lg border-2 border-transparent p-0.5 group-hover/card:border-border group-aria-checked/card:border-foreground"
+      >
+        {children}
+        <span className="absolute top-2 right-2 hidden size-5 items-center justify-center rounded-full bg-foreground text-background ring-2 ring-background group-aria-checked/card:flex">
+          <Check className="size-3.5" strokeWidth={3} />
+        </span>
+      </span>
+      <span className="max-w-full">{label}</span>
+    </ToggleGroupPrimitive.Item>
+  )
+}
+ToggleGroupCard.displayName = 'ToggleGroupCard'
+
+export { ToggleGroup, ToggleGroupCard, ToggleGroupItem }

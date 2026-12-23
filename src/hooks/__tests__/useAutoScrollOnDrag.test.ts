@@ -124,6 +124,35 @@ describe('useAutoScrollOnDrag', () => {
     expect(container.scrollTop).toBeGreaterThan(initialScrollTop)
   })
 
+  it('does not scroll by where the last drag ended before this one moves', () => {
+    const container = makeContainer({ top: 100, bottom: 600 })
+    const ref = { current: container }
+    const { rerender } = renderHook(({ active }) => useAutoScrollOnDrag(ref, active), {
+      initialProps: { active: true },
+    })
+    act(() => firePointerMove(580))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBeGreaterThan(200)
+
+    rerender({ active: false })
+    rerender({ active: true })
+    const before = container.scrollTop
+    act(() => flushRAF(3))
+    expect(container.scrollTop).toBe(before)
+
+    act(() => firePointerMove(580))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBeGreaterThan(before)
+  })
+
+  it('does not scroll a container at the top of the window before the pointer moves', () => {
+    const container = makeContainer({ top: 0, bottom: 600 })
+    const ref = { current: container }
+    renderHook(() => useAutoScrollOnDrag(ref, true))
+    act(() => flushRAF(3))
+    expect(container.scrollTop).toBe(200)
+  })
+
   // 3. Speed increases as pointer approaches edge (top)
   it('scrolls faster when pointer is closer to top edge', () => {
     const container1 = makeContainer({ top: 100, bottom: 600 })

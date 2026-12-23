@@ -83,8 +83,10 @@ export function retitleHeldPages(
   targeted: ReadonlySet<string> | null,
   spaceId: string | null,
 ): void {
+  const { tabs, closedTabs } = useTabsStore.getState()
   const held = [
-    ...useTabsStore.getState().tabs.flatMap((tab) => tab.pageStack),
+    ...tabs.flatMap((tab) => tab.pageStack),
+    ...closedTabs.flatMap(({ tab }) => tab.pageStack),
     ...selectRecentPagesForSpace(useRecentPagesStore.getState(), spaceId),
   ]
   const resolve = useResolveStore.getState()
