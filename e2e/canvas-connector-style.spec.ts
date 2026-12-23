@@ -6,7 +6,6 @@ import {
   expect,
   ipc,
   openPage,
-  outlastUndoGroup,
   reopenPage,
   settleBackend,
   test,
@@ -199,12 +198,8 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     await expect(edges(page)).toHaveCount(1)
   })
 
-  test('the toolbar’s Delete connector removes it, and Ctrl+Z brings it back after leaving the page and returning', async ({
-    page,
-  }) => {
+  test('the toolbar’s Delete connector removes it, and Ctrl+Z brings it back', async ({ page }) => {
     const { alpha, beta } = await seedBoard(page)
-    // The return leaves only the positional undo, which would take the seed's writes with the delete.
-    await outlastUndoGroup()
     await openBoard(page)
 
     await clickConnector(page)
@@ -215,11 +210,6 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     await expect.poll(() => storedEdges(page, alpha)).toEqual({})
     await expect(cards(page)).toHaveCount(3)
 
-    await reopenPage(page, BOARD)
-    await expect(cards(page)).toHaveCount(3)
-    await expect(edges(page)).toHaveCount(0)
-
-    await viewport(page).focus()
     await page.keyboard.press('Control+z')
     await expect(edges(page)).toHaveCount(1)
     await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })

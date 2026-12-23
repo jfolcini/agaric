@@ -57,14 +57,18 @@ test.describe('with a mouse @editor @journal', () => {
     await question(page).getByRole('button', { name: 'Skip this occurrence' }).click()
 
     await expect(rows(page)).toHaveCount(2)
-    await reopenPage(page, 'Projects')
-    await expect(rows(page)).toHaveCount(2)
-    expect(await stateOf(page, task)).toBe('CANCELLED')
+    await expect.poll(() => stateOf(page, task)).toBe('CANCELLED')
 
+    // The closed question gives the focus back to the block it was asked from.
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeFocused()
     await blurEditors(page)
     await page.keyboard.press('Control+z')
     await expect(rows(page)).toHaveCount(1)
     await expect.poll(() => stateOf(page, task)).toBe('TODO')
+    await reopenPage(page, 'Projects')
+    await expect(rows(page)).toHaveCount(1)
   })
 
   test('ending the series of a completed task takes its next occurrence away', async ({ page }) => {

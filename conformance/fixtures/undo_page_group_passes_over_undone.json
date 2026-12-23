@@ -123,8 +123,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",
@@ -149,8 +149,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",
@@ -169,8 +169,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",

@@ -453,7 +453,6 @@ export function LinkedReferences({
                 onLoadMore={loadMore}
                 className="linked-references-load-more"
                 label={t('references.loadMore')}
-                loadingLabel={t('references.loading')}
                 ariaLabel={t('references.loadMoreLabel')}
                 ariaLoadingLabel={t('references.loadingMore')}
                 loadedCount={groups.reduce((sum, g) => sum + g.blocks.length, 0)}

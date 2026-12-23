@@ -112,6 +112,7 @@ describe('SuggestedPropertyRows', () => {
           onSave={(key) => void write.then(() => setHeld((prev) => new Set(prev).add(key)))}
           onWritten={() => setHeld((prev) => new Set(prev).add('genre'))}
         />
+        <button type="button">Add property</button>
       </>
     )
   }
@@ -156,10 +157,11 @@ describe('SuggestedPropertyRows', () => {
     expect(screen.getByLabelText(t('property.addListItem', { key: 'genre' }))).toHaveFocus()
   })
 
+  // A sheet takes a lost focus on itself, and Tab then starts again from its top.
   it.each([
     { left: 'one skipped above', offered: SUGGESTIONS.slice(0, 2), filled: 'pages', remain: 1 },
     { left: 'none', offered: SUGGESTIONS.slice(0, 1), filled: 'isbn', remain: 0 },
-  ])('gives the focus to no field after the last one, with $left', async (c) => {
+  ])('gives the focus to what follows the rows after the last one, with $left', async (c) => {
     const user = userEvent.setup()
     const write = deferred<void>()
     render(<Surface write={write.promise} suggestions={c.offered} />)
@@ -168,7 +170,7 @@ describe('SuggestedPropertyRows', () => {
     await act(async () => write.resolve())
 
     expect(screen.queryAllByTestId(/^suggested-property-/)).toHaveLength(c.remain)
-    expect(document.body).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Add property' })).toHaveFocus()
   })
 
   it('leaves the focus where the user took it while the value was stored', async () => {

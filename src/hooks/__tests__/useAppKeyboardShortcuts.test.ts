@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
-import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -169,7 +169,7 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
   // The chord opens the New page dialog; the page is made there.
   it('Ctrl+N (createNewPage) opens the New page dialog and creates nothing itself', () => {
     const opened: string[] = []
-    const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     try {
       renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
@@ -643,6 +643,34 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
       }
     },
   )
+
+  it('Ctrl+T opens the page search for a new tab; Ctrl+O and Ctrl+K open it for this one', async () => {
+    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
+    const palette = useCommandPaletteStore.getState
+    palette().close()
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true })
+    expect(palette()).toMatchObject({ open: true, mode: 'search', newTab: true })
+    fireEvent.keyDown(window, { key: 'o', ctrlKey: true })
+    expect(palette()).toMatchObject({ open: true, newTab: false })
+
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true })
+    palette().close()
+    expect(palette().newTab).toBe(false)
+
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
+    expect(palette()).toMatchObject({ open: true, newTab: false })
+  })
+
+  it('Ctrl+T does nothing on a touch phone, which shows no tabs', async () => {
+    const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')
+    useCommandPaletteStore.getState().close()
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: true }))
+    fireEvent.keyDown(window, { key: 't', ctrlKey: true })
+    expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
 
   it('Ctrl+P on the open quick switcher switches it to commands', async () => {
     const { useCommandPaletteStore } = await import('@/stores/useCommandPaletteStore')

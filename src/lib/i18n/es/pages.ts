@@ -57,10 +57,6 @@ export const pages: Record<string, string> = {
   'pageHeader.pageTitle': 'Título de la página',
   'pageHeader.undoAction': 'Deshacer la última acción en la página',
   'pageHeader.redoAction': 'Rehacer la última acción en la página',
-  'pageHeader.undone': 'Deshecho',
-  'pageHeader.undoFailed': 'No se ha podido deshacer',
-  'pageHeader.redone': 'Rehecho',
-  'pageHeader.redoFailed': 'No se ha podido rehacer',
   'pageHeader.pageRenamed': 'Página renombrada',
   'pageHeader.renameFailed': 'No se ha podido renombrar la página',
   'pageHeader.renameDuplicateTitle': 'Ya existe una página con este título en este espacio',
@@ -363,7 +359,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Crea tu primera página',
   'pageBrowser.untitled': 'Sin título',
   'pageBrowser.loadMore': 'Cargar más',
-  'pageBrowser.loading': 'Cargando...',
   'pageBrowser.deletePage': '¿Eliminar la página?',
   'pageBrowser.deleteDescription':
     'Esto eliminará definitivamente la página “{{name}}” y todos sus bloques hijos. Esta acción no se puede deshacer.',

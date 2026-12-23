@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, navigateToView, openPage, openSearchView, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  openPage,
+  openPageInNewTab,
+  openSearchView,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E — what an out-of-band write refreshes once it lands.
@@ -175,7 +183,7 @@ test.describe('open page after a peer renames it (#5242) @sync @pages', () => {
   test('the page title and tabs show the peer’s new title', async ({ page }) => {
     await openPage(page, 'Meetings')
     // A second tab on the same page makes the (otherwise autohidden) tab bar render.
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Meetings')
     const tabList = page.getByRole('tablist')
     await expect(page.getByRole('tab')).toHaveCount(2)
     await expect(tabList).toContainText('Meetings')

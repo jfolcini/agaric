@@ -68,7 +68,7 @@ export function RefEditor({ prop, state, ariaLabel, hasCreateNewPage }: RefEdito
         aria-label={t('block.refPickerLabel')}
       >
         <Input
-          className="h-7 text-xs"
+          size="sm"
           placeholder={t('block.searchPages')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -117,11 +117,10 @@ function RefPickerEmpty({ search, hasCreateNewPage, onCreateNewPage }: RefPicker
       <Button
         variant="ghost"
         size="xs"
-        className="mt-2 text-muted-foreground"
         onClick={onCreateNewPage}
         data-testid="ref-picker-create-page"
       >
-        <Plus className="h-3 w-3" />
+        <Plus />
         {t('properties.createNewPageAction', { name: trimmed })}
       </Button>
     ) : undefined

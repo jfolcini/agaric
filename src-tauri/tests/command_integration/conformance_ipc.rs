@@ -254,6 +254,18 @@ async fn expand_op_args(
             *op_ref = op_ref_json(label, op_refs);
         }
     }
+    // `undo_page_group`'s bound, an `On` label naming the op whose stamp it is.
+    if let Some(Value::String(label)) = out.get("since") {
+        let (device_id, seq) = resolve_op_ref_label(label, op_refs);
+        let created_at: i64 =
+            sqlx::query_scalar("SELECT created_at FROM op_log WHERE device_id = ? AND seq = ?")
+                .bind(device_id)
+                .bind(seq)
+                .fetch_one(pool)
+                .await
+                .expect("since: read the op's stamp");
+        out.insert("since".to_owned(), json!(created_at));
+    }
     for (label_key, device_key, seq_key) in [
         ("undoOp", "undoDeviceId", "undoSeq"),
         ("targetOp", "targetDeviceId", "targetSeq"),

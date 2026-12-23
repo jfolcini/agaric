@@ -16,8 +16,11 @@
         "title": "Agaric",
         "width": 1024,
         "height": 768,
+        "minWidth": 360,
+        "minHeight": 480,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {

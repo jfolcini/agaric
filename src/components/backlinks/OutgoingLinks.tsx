@@ -215,7 +215,6 @@ export function OutgoingLinks({
                   loading={isFetchingNextPage}
                   onLoadMore={() => void fetchNextPage()}
                   label={t('references.loadMore')}
-                  loadingLabel={t('references.loading')}
                 />
               </div>
             )}

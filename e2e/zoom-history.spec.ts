@@ -6,7 +6,7 @@
 
 import type { Page } from '@playwright/test'
 
-import { expect, focusBlockById, openPage, test, waitForBoot } from './helpers'
+import { expect, focusBlockById, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
 
 function blockRow(page: Page, blockId: string) {
   return page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
@@ -72,7 +72,7 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
 
     // A second tab opens at the page root; the first keeps its zoom, also when
     // the second shows another page and switching back changes the page shown.
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Getting Started')
     await expect(tabs).toHaveCount(2)
     await expect(zoomTrail(page)).toHaveCount(0)
     await openPage(page, 'Quick Notes')

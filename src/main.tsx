@@ -87,6 +87,20 @@ window.addEventListener('unhandledrejection', (event) => {
   logger.error('global', message, { stack: stack ?? '' })
 })
 
+// A file or link dropped where nothing takes it would open in place of the app:
+// the webview handles drops itself (`dragDropEnabled` in `tauri.conf.json`).
+window.addEventListener('dragover', (event) => {
+  if (event.defaultPrevented || !event.dataTransfer) return
+  const { types } = event.dataTransfer
+  // A text field takes a link as text.
+  const isLink =
+    types.includes('text/uri-list') &&
+    !(event.target as Element).closest('input, textarea, [contenteditable="true"]')
+  if (!types.includes('Files') && !isLink) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'none'
+})
+
 async function main() {
   // Wire the IPC log call into the logger's backend-transport seam.
   // Explicit, and first: nothing but this call keeps frontend warn/error
