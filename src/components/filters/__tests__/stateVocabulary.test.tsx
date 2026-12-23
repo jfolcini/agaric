@@ -1,6 +1,6 @@
 /**
  * The search "State" builder form and the backlink
- * "Status" category form MUST share ONE canonical task-state vocabulary so
+ * "Status" rows MUST share ONE canonical task-state vocabulary so
  * the two surfaces can never re-diverge.
  *
  * This test renders both forms and asserts:
@@ -12,10 +12,10 @@
  * `src/test-setup.ts`), so options surface as `<option>` elements.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { BacklinkStateFilterForm } from '@/components/backlink-filter/categories/BacklinkStateFilterForm'
+import { BacklinkFilterForm } from '@/components/backlink-filter/BacklinkFilterForm'
 import { STATE_FILTER_VALUES } from '@/components/filters/forms/stateVocabulary'
 import { SearchStateFilterForm } from '@/components/search/filter-forms/SearchStateFilterForm'
 import { t } from '@/lib/i18n'
@@ -31,20 +31,17 @@ describe('state/status vocabulary is a single shared source', () => {
   })
 
   it('search State and backlink Status offer the identical canonical set', () => {
-    const search = render(<SearchStateFilterForm onAddFilter={() => {}} onBack={() => {}} />)
+    const search = render(<SearchStateFilterForm onAddFilter={() => {}} />)
     const searchSelect = search.getByLabelText(t('search.filterHelper.stateValueLabel'))
     const searchValues = optionValuesOf(searchSelect)
+    const searchLabels = [...searchSelect.querySelectorAll('option')].map((o) => o.textContent)
     search.unmount()
 
-    const backlink = render(<BacklinkStateFilterForm />)
-    const statusSelect = screen.getByLabelText(t('backlink.statusValueLabel'))
-    const statusValues = optionValuesOf(statusSelect)
+    const backlink = render(<BacklinkFilterForm kind="status" sourcePages={[]} onAdd={() => {}} />)
+    const statusLabels = backlink.getAllByRole('button').map((row) => row.textContent)
     backlink.unmount()
 
-    // Both pinned to the one canonical source...
     expect(searchValues).toEqual([...STATE_FILTER_VALUES])
-    expect(statusValues).toEqual([...STATE_FILTER_VALUES])
-    // ...and therefore identical to each other (drift-guard).
-    expect(statusValues).toEqual(searchValues)
+    expect(statusLabels).toEqual(searchLabels)
   })
 })

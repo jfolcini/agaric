@@ -48,6 +48,8 @@ const heading = (page: Page, iso: string): Locator => day(page, iso).getByRole('
 const card = (page: Page): Locator => page.getByTestId('task-drag-card')
 const toast = (page: Page, text: string | RegExp): Locator =>
   page.locator('[data-sonner-toast]').filter({ hasText: text })
+const undo = (page: Page, text: string | RegExp): Promise<void> =>
+  toast(page, text).getByRole('button', { name: 'Undo' }).click()
 
 async function openNextWeek(page: Page): Promise<void> {
   await navigateToView(page, 'Journal')
@@ -120,9 +122,7 @@ for (const [name, width] of LAYOUTS) {
       await expect(row(day(page, THURSDAY), 'Oil the hinges')).toBeVisible()
       await expect(row(noDate, 'Oil the hinges')).toHaveCount(0)
 
-      await toast(page, /“Oil the hinges” is due Thu, /)
-        .getByRole('button', { name: 'Undo' })
-        .click()
+      await undo(page, /“Oil the hinges” is due Thu, /)
       await expect(row(noDate, 'Oil the hinges')).toBeVisible()
       await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
       await drag(page, row(noDate, 'Oil the hinges'), heading(page, THURSDAY))
@@ -206,6 +206,47 @@ test.describe(() => {
     await block(page, id).hover()
     return block(page, id).getByTestId('drag-handle')
   }
+
+  test('in Day a task in the notes goes to the tabs that are a day, and to no other place @journal @editor', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const [first, , third] = (await writeWednesday(page)) as [string, string, string]
+    await openNextWeek(page)
+    await heading(page, WEDNESDAY).getByRole('button').click()
+    await expect(block(page, third)).toBeVisible()
+    const order = () =>
+      page
+        .getByTestId('sortable-block')
+        .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-block-id')))
+    const written = await order()
+
+    await drag(page, await grip(page, first), page.getByTestId('due-panel-tab-later'))
+    // It is planned for the day shown, so that day's tab does not take it.
+    await carry(page, await grip(page, third), page.getByTestId('due-panel-tab-today'))
+    await expect(card(page)).toContainText('Third task')
+    await expect(page.locator('[data-drop-over]')).toHaveCount(0)
+    await letGo(page)
+
+    // In a narrow window the row of tabs scrolls to No date.
+    await page.setViewportSize({ width: 420, height: 1200 })
+    const noDate = page.getByTestId('due-panel-tab-noDate')
+    await expect(noDate).not.toBeInViewport()
+    await carry(page, await grip(page, third), page.getByTestId('due-panel-tab-today'))
+    const tabs = await page
+      .getByTestId('due-panel')
+      .getByRole('tablist')
+      .locator('..')
+      .boundingBox()
+    const edge = { x: 400, y: (tabs?.y ?? 0) + (tabs?.height ?? 0) / 2 }
+    await page.mouse.move(edge.x, edge.y, { steps: 3 })
+    await expect(noDate).toBeInViewport({ ratio: 0.9 })
+    await carryOver(edge, noDate, (x, y) => page.mouse.move(x, y), 2)
+    await letGo(page)
+    await expect.poll(() => datesOf(page, third)).toEqual({ due_date: null, scheduled_date: null })
+    expect(await datesOf(page, first)).toEqual({ due_date: null, scheduled_date: null })
+    expect(await order()).toEqual(written)
+  })
 
   test('a task in the notes is lifted by its grip: in its day it reorders, over another it changes the date @journal @editor', async ({
     page,
@@ -300,7 +341,7 @@ test('a repeating task moved to another day repeats from there @journal', async 
   await openNextWeek(page)
   await drag(page, row(day(page, MONDAY), 'Water the plants'), heading(page, THURSDAY))
   const moved = row(day(page, THURSDAY), 'Water the plants')
-  await moved.getByRole('button', { name: /^Task: TODO/ }).click()
+  await moved.getByRole('button', { name: / To do$/ }).click()
   await expect(moved).toHaveCount(0)
   await page.getByRole('button', { name: 'Next week' }).click()
   const [y, m, d] = THURSDAY.split('-').map(Number) as [number, number, number]
@@ -351,4 +392,162 @@ test('the page scrolls while a task is held at its edge @journal', async ({ page
   await page.keyboard.press('Escape')
   await letGo(page)
   await openPage(page, 'Projects')
+})
+
+const dayFromToday = (days: number): string => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const calendarDay = (page: Page, iso: string): Locator =>
+  page.getByRole('dialog', { name: 'Date picker' }).locator(`[data-drop-date="${iso}"]`)
+
+test.describe('the Agenda @journal', () => {
+  async function openAgenda(page: Page, group: 'Date' | 'Page'): Promise<Locator> {
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await page.getByRole('button', { name: 'View', exact: true }).click()
+    await page.getByRole('list', { name: 'Group by' }).getByText(group, { exact: true }).click()
+    await page.keyboard.press('Escape')
+    return page.getByRole('list', { name: 'Agenda results' })
+  }
+
+  test('an overdue task goes to Tomorrow, and to No date @journal', async ({ page }) => {
+    await waitForBoot(page)
+    const [late, coming] = (await seedSearchBlocks(page, [
+      { content: 'Oil the hinges', todo: 'TODO', due: -9, scheduled: -12 },
+      { content: 'Paint the door', todo: 'TODO', due: 1 },
+      { content: 'Someday', todo: 'TODO' },
+    ])) as [string, string, string]
+    const list = await openAgenda(page, 'Date')
+    const task = (text: string) => list.getByTestId('agenda-results-item').filter({ hasText: text })
+    const group = (name: string) =>
+      list.getByRole('heading').filter({ hasText: new RegExp(`^${name}`) })
+
+    await expect(group('Tomorrow')).toContainText('2')
+    await carry(page, task('Oil the hinges'), task('Paint the door'))
+    await expect(page.locator('[data-drop-over]')).toHaveCount(1)
+    await expect(page.locator('[data-drop-over]')).toHaveAttribute(
+      'data-drop-date',
+      dayFromToday(1),
+    )
+    await letGo(page)
+    await expect
+      .poll(() => datesOf(page, late))
+      .toEqual({
+        due_date: dayFromToday(1),
+        scheduled_date: dayFromToday(1),
+      })
+    await leaveAndReturn(page)
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await expect(group('Tomorrow')).toContainText('3')
+
+    await drag(page, task('Paint the door'), group('No date'))
+    await expect.poll(() => datesOf(page, coming)).toEqual({ due_date: null, scheduled_date: null })
+    await undo(page, '“Paint the door” has no date')
+    await expect
+      .poll(() => datesOf(page, coming))
+      .toEqual({ due_date: dayFromToday(1), scheduled_date: null })
+    await expect(group('Tomorrow')).toContainText('3')
+  })
+
+  test('grouped by page, a task goes to the calendar only @journal', async ({ page }) => {
+    await waitForBoot(page)
+    const [id] = (await seedSearchBlocks(page, [
+      { content: 'Oil the hinges', todo: 'TODO', due: 1 },
+    ])) as [string]
+    const list = await openAgenda(page, 'Page')
+    const task = list.getByTestId('agenda-results-item').filter({ hasText: 'Oil the hinges' })
+    await carry(page, task, list.getByRole('heading').last())
+    await expect(card(page)).toBeVisible()
+    await expect(page.locator('[data-drop-over]')).toHaveCount(0)
+    const button = page.getByRole('button', { name: 'Open calendar picker' })
+    await carryOver(await centerOf(task, 'the task'), button, (x, y) => page.mouse.move(x, y))
+    await expect(calendarDay(page, dayFromToday(0))).toBeVisible()
+    await carryOver(
+      await centerOf(button, 'the button'),
+      calendarDay(page, dayFromToday(0)),
+      (x, y) => page.mouse.move(x, y),
+    )
+    await letGo(page)
+    await expect.poll(async () => (await datesOf(page, id)).due_date).toBe(dayFromToday(0))
+    await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
+  })
+})
+
+test('a day’s task goes to No date, to the next day, and through the calendar to the next month @journal', async ({
+  page,
+}) => {
+  // No edge near the tabs: the page would scroll them from under the pointer.
+  await page.setViewportSize({ width: 1280, height: 1100 })
+  await waitForBoot(page)
+  const [id] = (await seedSearchBlocks(page, [
+    { content: 'Oil the hinges', todo: 'TODO', due: 0, scheduled: -1 },
+    { content: 'Someday', todo: 'TODO' },
+  ])) as [string, string]
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Daily view' }).click()
+  const panel = page.getByTestId('due-panel')
+  const task = panel.getByTestId('due-panel-item').filter({ hasText: 'Oil the hinges' })
+
+  // It is due today, so it goes nowhere on Today, by the tab or the heading.
+  await carry(page, task, page.getByTestId('due-panel-tab-today'))
+  await expect(card(page)).toBeVisible()
+  await expect(page.locator('[data-drop-over]')).toHaveCount(0)
+  await letGo(page)
+
+  await drag(page, task, page.getByRole('button', { name: 'Next day' }))
+  // Both hold it under Today: due that day, and planned for one gone by.
+  await expect
+    .poll(() => datesOf(page, id))
+    .toEqual({
+      due_date: dayFromToday(1),
+      scheduled_date: dayFromToday(1),
+    })
+
+  // Drawn where it is now, under This week.
+  await expect(task.getByText('Tomorrow')).toHaveCount(2)
+  await drag(page, task, page.getByTestId('due-panel-tab-noDate'))
+  await expect.poll(() => datesOf(page, id)).toEqual({ due_date: null, scheduled_date: null })
+  await expect(task.getByText('Tomorrow')).toHaveCount(0)
+
+  const button = page.getByRole('button', { name: /Open calendar picker/ })
+  const fifteenth = page
+    .getByRole('dialog', { name: 'Date picker' })
+    .locator('[data-drop-date$="-15"]')
+  await carry(page, task, button)
+  const shown = `${dayFromToday(0).slice(0, 8)}15`
+  await expect(fifteenth).toHaveAttribute('data-drop-date', shown)
+  const arrow = page.getByRole('button', { name: /next month/i })
+  await carryOver(await centerOf(button, 'the button'), arrow, (x, y) => page.mouse.move(x, y))
+  // It turns a month for as long as the task stays on it, so read which one it got to.
+  await expect(fifteenth).not.toHaveAttribute('data-drop-date', shown)
+  const grid = await centerOf(page.getByRole('dialog').getByRole('grid'), 'the month')
+  await page.mouse.move(grid.x, grid.y)
+  const target = (await fifteenth.getAttribute('data-drop-date')) ?? ''
+  await carryOver(grid, fifteenth, (x, y) => page.mouse.move(x, y))
+  await expect(fifteenth).toHaveAttribute('data-drop-over')
+  await letGo(page)
+  await expect.poll(async () => (await datesOf(page, id)).due_date).toBe(target)
+  await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
+
+  await undo(page, /“Oil the hinges” is due \w+, \w+ 15/)
+  await expect.poll(() => datesOf(page, id)).toEqual({ due_date: null, scheduled_date: null })
+  await expect(task).toBeVisible()
+})
+
+test('under the notes a task is dropped on the rows of a day @journal', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1100 })
+  await waitForBoot(page)
+  const [, id] = (await seedSearchBlocks(page, [
+    { content: 'Oil the hinges', todo: 'TODO', due: 0 },
+    { content: 'Someday', todo: 'TODO' },
+  ])) as [string, string]
+  await navigateToView(page, 'Journal')
+  const task = (text: string) => page.getByTestId('due-panel-item').filter({ hasText: text })
+
+  await drag(page, task('Someday'), task('Oil the hinges'))
+  await expect
+    .poll(() => datesOf(page, id))
+    .toEqual({ due_date: dayFromToday(0), scheduled_date: null })
 })

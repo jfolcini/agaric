@@ -13,7 +13,6 @@ import {
   TASK_STATES,
   taskStateFromMarker,
   taskStateRank,
-  taskMarkerNameKey,
 } from '@/lib/task-states'
 
 describe('task state vocabulary', () => {
@@ -59,15 +58,9 @@ describe('task state vocabulary', () => {
     ['WAITING', 'DONE'],
     ['DONE', 'TODO'],
     ['CANCELLED', 'TODO'],
-  ] as const)(
-    'a click on the checkbox sets %s to %s, and its name says so',
-    (current, expected) => {
-      expect(clickedTaskState(current)).toBe(expected)
-      expect(taskMarkerNameKey(current)).toBe(
-        expected === 'DONE' ? 'block.taskComplete' : 'block.taskReopen',
-      )
-    },
-  )
+  ] as const)('a click on the checkbox sets %s to %s', (current, expected) => {
+    expect(clickedTaskState(current)).toBe(expected)
+  })
 
   it('ranks agenda states separately and sends null/unknown values last', () => {
     expect(TASK_STATE_SORT_ORDER.map(taskStateRank)).toEqual([0, 1, 2, 3])

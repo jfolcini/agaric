@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'highlight.js/styles/github.css';
 /* The docs quote class strings; scanned, they ship as rules nothing uses. */
 @source not '../docs';
 /* Only the mock build has the gallery, so a size only a board needs is an inline style. */
@@ -271,6 +270,13 @@
   --task-done-foreground: oklch(1 0 0);
   /* History's Moved label, its text */
   --op-move: oklch(0.5 0.17 303);
+  /* GitHub's colours for code. A theme of its own brings its own palette, each
+   * colour at 4.5:1 or more on --muted. */
+  --syntax-keyword: var(--alert-error-foreground);
+  --syntax-string: oklch(0.31 0.1 256);
+  --syntax-number: oklch(0.49 0.18 258);
+  --syntax-title: oklch(0.5 0.19 295);
+  --syntax-type: var(--alert-warning-foreground);
   /* Date source colors. The due amber is also what `dueDateColor` gives a date
    * due today, apart from the overdue red and the yellow search match (#7040). */
   --date-due: oklch(0.95 0.04 75);
@@ -441,6 +447,10 @@
   --priority-high: oklch(0.4 0.008 70);
   /* History's Moved label, its text */
   --op-move: oklch(0.71 0.17 302);
+  /* Code */
+  --syntax-string: oklch(0.83 0.09 244);
+  --syntax-number: oklch(0.76 0.12 250);
+  --syntax-title: oklch(0.85 0.09 307);
   /* Date source colors */
   --date-due: oklch(0.31 0.055 55);
   --date-due-foreground: oklch(0.84 0.13 66);
@@ -542,7 +552,7 @@
   --destructive: oklch(0.44 0.17 30);
   --destructive-foreground: oklch(0.97 0.02 85);
   --border: oklch(0.9 0.03 85);
-  --input: oklch(0.93 0.03 85);
+  --input: oklch(0.82 0.04 85);
   --ring: var(--primary);
   --graph-journal: oklch(0.56 0.13 279); /* violet */
   /* Solarized blue darkened from 0.61, which was 2.8:1 on the active nav row;
@@ -561,6 +571,12 @@
   --priority-high: oklch(0.87 0.035 85);
   /* History's Moved label, its text */
   --op-move: oklch(0.44 0.14 285);
+  /* Code */
+  --syntax-keyword: oklch(0.5 0.11 119);
+  --syntax-string: oklch(0.5 0.08 187);
+  --syntax-number: oklch(0.54 0.2 356);
+  --syntax-title: oklch(0.51 0.12 245);
+  --syntax-type: oklch(0.51 0.1 86);
   /* Date source colors */
   --date-due: oklch(0.93 0.06 80);
   --date-due-foreground: oklch(0.5 0.1 75);
@@ -644,6 +660,12 @@
   --priority-high: oklch(0.4 0.04 210);
   /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 285);
+  /* Code */
+  --syntax-keyword: oklch(0.67 0.15 119);
+  --syntax-string: oklch(0.67 0.1 187);
+  --syntax-number: oklch(0.71 0.2 356);
+  --syntax-title: oklch(0.68 0.14 245);
+  --syntax-type: oklch(0.68 0.13 86);
   /* Date source colors */
   --date-due: oklch(0.32 0.06 72);
   --date-due-foreground: oklch(0.78 0.13 72);
@@ -735,6 +757,12 @@
   --priority-high: oklch(0.46 0.03 275);
   /* History's Moved label, its text */
   --op-move: oklch(0.82 0.18 335);
+  /* Code */
+  --syntax-keyword: oklch(0.77 0.16 347);
+  --syntax-string: oklch(0.96 0.13 113);
+  --syntax-number: oklch(0.76 0.14 302);
+  --syntax-title: oklch(0.87 0.22 148);
+  --syntax-type: oklch(0.88 0.09 213);
   /* Date source colors */
   --date-due: oklch(0.38 0.08 70);
   --date-due-foreground: oklch(0.86 0.13 70);
@@ -814,6 +842,12 @@
   --priority-high: oklch(0.45 0.02 260);
   /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 300);
+  /* Code */
+  --syntax-keyword: oklch(0.75 0.16 318);
+  --syntax-string: oklch(0.77 0.11 133);
+  --syntax-number: oklch(0.73 0.09 64);
+  --syntax-title: oklch(0.73 0.12 245);
+  --syntax-type: oklch(0.82 0.1 82);
   /* Date source colors */
   --date-due: oklch(0.36 0.06 60);
   --date-due-foreground: oklch(0.74 0.11 60);
@@ -2664,95 +2698,74 @@ mark[data-highlight-color='purple'] {
   border-inline-start-color: var(--embed-rail-unlocked);
 }
 
-/* ── Syntax highlighting — dark mode override ──────────────────────── */
-.hljs {
-  background: transparent;
-}
-/* github.css pads the static render's code, which the editor's has no class for:
-   the box around it is the padding, in both. */
-pre code.hljs {
-  padding: 0;
-}
-/* Where github.css's colour, or the dark palette's below, falls under 4.5:1 on
-   a code block's `bg-muted` (or github.css's #f0fff4 behind an added line): a
-   token's, which keeps it in each theme. */
-.hljs-doctag,
-.hljs-keyword,
-.hljs-meta .hljs-keyword,
-.hljs-template-tag,
-.hljs-template-variable,
-.hljs-type,
-.hljs-variable.language_,
-.dark .hljs-variable.language_ {
-  color: var(--alert-error-foreground);
-}
-.hljs-built_in,
-.hljs-symbol {
-  color: var(--alert-warning-foreground);
-}
-.hljs-code,
+/* ── Syntax highlighting ───────────────────────────────────────────── */
+/* highlight.js's classes, for the code of a static block and of the editor.
+ * What has no rule here is drawn in the block's own colour. The order counts:
+ * a static block nests the span of a string's `${…}` in the string's, and the
+ * editor puts both classes on one span, so what stands inside comes after what
+ * it stands in. */
 .hljs-comment,
+.hljs-quote,
+.hljs-code,
 .hljs-formula {
   color: var(--muted-foreground);
 }
-.hljs-addition,
+.hljs-literal,
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta,
+.hljs-operator,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--syntax-number);
+}
+.hljs-string,
+.hljs-regexp {
+  color: var(--syntax-string);
+}
+.hljs-subst {
+  color: var(--foreground);
+}
+.hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-variable.language_,
 .hljs-name,
-.hljs-quote,
-.hljs-selector-pseudo,
-.hljs-selector-tag {
-  color: var(--alert-tip-foreground);
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: var(--syntax-keyword);
 }
+.hljs-number,
+.hljs-variable:not(.language_) {
+  color: var(--syntax-number);
+}
+.hljs-title,
 .hljs-section {
-  color: var(--alert-info-foreground);
+  color: var(--syntax-title);
 }
-.dark .hljs {
-  color: #adbac7;
-  background: transparent;
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--syntax-type);
 }
-.dark .hljs-title,
-.dark .hljs-title.class_,
-.dark .hljs-title.class_.inherited__,
-.dark .hljs-title.function_ {
-  color: #dcbdfb;
+.hljs-section,
+.hljs-strong {
+  font-weight: bold;
 }
-.dark .hljs-attr,
-.dark .hljs-attribute,
-.dark .hljs-literal,
-.dark .hljs-meta,
-.dark .hljs-number,
-.dark .hljs-operator,
-.dark .hljs-selector-attr,
-.dark .hljs-selector-class,
-.dark .hljs-selector-id,
-.dark .hljs-variable {
-  color: #6cb6ff;
-}
-.dark .hljs-meta .hljs-string,
-.dark .hljs-regexp,
-.dark .hljs-string {
-  color: #96d0ff;
-}
-.dark .hljs-subst {
-  color: #adbac7;
-}
-.dark .hljs-bullet {
-  color: #eac55f;
-}
-.dark .hljs-emphasis {
-  color: #adbac7;
+.hljs-emphasis {
   font-style: italic;
 }
-.dark .hljs-strong {
-  color: #adbac7;
-  font-weight: 700;
+.hljs-addition {
+  background-color: var(--alert-tip);
+  color: var(--alert-tip-foreground);
 }
-.dark .hljs-addition {
-  color: #b4f1b4;
-  background-color: #1b4721;
-}
-.dark .hljs-deletion {
-  color: #ffd8d3;
-  background-color: #78191b;
+.hljs-deletion {
+  background-color: var(--alert-error);
+  color: var(--alert-error-foreground);
 }
 
 /* ── react-colorful (ColorSwatchPicker's custom colour) ────────────── */
@@ -2825,6 +2838,12 @@ pre code.hljs {
     --foreground: oklch(0.2 0.008 70);
     --secondary-foreground: oklch(0.3 0.01 70);
     --muted-foreground: oklch(0.38 0.012 70);
+    /* And code to the inks this block raises below. */
+    --syntax-keyword: var(--alert-error-foreground);
+    --syntax-string: var(--alert-tip-foreground);
+    --syntax-number: var(--alert-info-foreground);
+    --syntax-title: var(--alert-note-foreground);
+    --syntax-type: var(--alert-warning-foreground);
   }
   .dark {
     --foreground: oklch(0.98 0.004 70);
@@ -3393,6 +3412,24 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── A task ticked by hand ─────────────────────────────────────
+ * The box fills while its check is drawn. The check's path runs right to left,
+ * so its dash comes in from past its end, as `icon-draw`'s others do. */
+.task-ticked .task-checkbox-done {
+  animation: task-fill var(--duration-fast) var(--ease-out);
+  path {
+    stroke-dasharray: 23 25;
+    stroke-dashoffset: -24;
+    animation: icon-draw var(--duration-normal) var(--ease-out) forwards;
+  }
+}
+
+@keyframes task-fill {
+  from {
+    background-color: transparent;
+  }
+}
+
 /* ── Block expand animation ────────────────────────────────── */
 .block-children-enter {
   animation: block-children-appear var(--duration-normal) var(--ease-out);
@@ -3673,7 +3710,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 @media (forced-colors: active) {
   :is(
     [role='radio'][aria-checked='true'],
-    [aria-selected='true']:not(.list-cursor),
+    [aria-selected='true']:not(.list-cursor, [data-elsewhere]),
     [aria-pressed='true']:not(.priority-badge),
     button[aria-current='true'],
     [data-slot='sidebar-menu-button'][data-active='true']
@@ -3689,7 +3726,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
   /* A transparent border is forced to the text colour like any other, which
      would underline every tab but the chosen one. */
-  [role='tab'][aria-selected='false'] {
+  [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
     border-color: Canvas;
   }
   [data-slot='switch-thumb'] {

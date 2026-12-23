@@ -46,7 +46,7 @@ import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import { dayFromToday, displayPageTitle, formatDate } from '@/lib/date-utils'
+import { dayFromToday, formatDate } from '@/lib/date-utils'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { parseISODate } from '@/stores/journal'
@@ -285,7 +285,7 @@ export interface BlockListItemProps {
    * The task and the dates that put the row where it is: a drag, where a day
    * takes it (`useRescheduleDragSource`), or the row's calendar moves these.
    */
-  placed?: PlacedTask
+  placed?: PlacedTask | undefined
   /** When set, mounts a `DependencyIndicator` for this block id. */
   dependencyBlockId?: string
 
@@ -295,8 +295,6 @@ export interface BlockListItemProps {
   hideBreadcrumb?: boolean
   /** Page title shown in breadcrumb. */
   pageTitle?: string
-  /** Render breadcrumb title as a PageLink (true) or plain text (false). Default true. */
-  breadcrumbAsLink?: boolean
   /** Click handler for the list item. */
   onClick?: () => void
   /** Keyboard handler for the list item. */
@@ -423,7 +421,6 @@ function BlockListItemInner({
   pageId,
   pageTitle = '',
   hideBreadcrumb,
-  breadcrumbAsLink = true,
   onClick,
   onKeyDown,
   className,
@@ -555,6 +552,7 @@ function BlockListItemInner({
           'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
           // With nothing under the title, the button over the row's corner is beside its last line.
           'not-coarse:in-data-week-columns:has-[+.reschedule-btn:last-child]:pr-6',
+          isClosedTaskState(taskState) && 'line-through text-muted-foreground',
           contentClassName,
         )}
       >
@@ -637,11 +635,7 @@ function BlockListItemInner({
             breadcrumbClassName,
           )}
         >
-          {breadcrumbAsLink ? (
-            <PageLink pageId={pageId} title={pageTitle} />
-          ) : (
-            displayPageTitle(pageTitle)
-          )}
+          <PageLink pageId={pageId} title={pageTitle} />
         </span>
       )}
     </li>

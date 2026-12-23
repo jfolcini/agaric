@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import {
+  type AgendaGroup,
   compareGroupSortKeys,
   getAgendaGroupKey,
   GROUP_RANK,
@@ -15,6 +16,7 @@ import {
   sortByPriority,
   sortByState,
 } from '@/lib/agenda-sort'
+import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
 import { i18n } from '@/lib/i18n'
 
@@ -160,8 +162,24 @@ describe('groupByDate', () => {
     expect(groups[0]?.blocks.length).toBe(1)
   })
 
-  it('does not put DONE tasks in Overdue', () => {
-    const blocks = [makeBlock({ id: 'B1', due_date: '2020-01-01', todo_state: 'DONE' })]
+  it('puts the groups in date order, whatever order the tasks come in', () => {
+    const due = (due_date: string | null) =>
+      makeBlock({ id: `B${due_date}`, due_date, todo_state: 'TODO' })
+    const groups = groupByDate(
+      [null, '2025-02-01', '2025-01-20', '2025-01-16', '2025-01-15', '2020-01-01'].map(due),
+    )
+    expect(groups.map((g) => g.blocks[0]?.due_date)).toEqual([
+      '2020-01-01',
+      '2025-01-15',
+      '2025-01-16',
+      '2025-01-20',
+      '2025-02-01',
+      null,
+    ])
+  })
+
+  it.each(['DONE', 'CANCELLED'])('does not put %s tasks in Overdue', (todo_state) => {
+    const blocks = [makeBlock({ id: 'B1', due_date: '2020-01-01', todo_state })]
     const groups = groupByDate(blocks)
     // Should not be in "Overdue" group
     const overdueGroup = groups.find((g) => g.label === 'Overdue')
@@ -498,17 +516,6 @@ describe('groupByPriority', () => {
     expect(groups[3]?.blocks[0]?.id).toBe('pn')
   })
 
-  it('sorts within groups by date then state', () => {
-    const blocks = [
-      makeBlock({ id: 'late-todo', priority: '1', due_date: '2025-06-20', todo_state: 'TODO' }),
-      makeBlock({ id: 'early-done', priority: '1', due_date: '2025-06-10', todo_state: 'DONE' }),
-      makeBlock({ id: 'early-doing', priority: '1', due_date: '2025-06-10', todo_state: 'DOING' }),
-    ]
-    const groups = groupByPriority(blocks)
-    expect(groups.length).toBe(1)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['early-doing', 'early-done', 'late-todo'])
-  })
-
   it('omits empty priority groups', () => {
     const blocks = [makeBlock({ id: 'p1', priority: '1' })]
     const groups = groupByPriority(blocks)
@@ -550,17 +557,6 @@ describe('groupByState', () => {
     expect(groups[0]?.blocks.map((block) => block.id)).toEqual(['unknown', 'none'])
   })
 
-  it('sorts within groups by date then priority', () => {
-    const blocks = [
-      makeBlock({ id: 'late-p1', todo_state: 'TODO', due_date: '2025-06-20', priority: '1' }),
-      makeBlock({ id: 'early-p3', todo_state: 'TODO', due_date: '2025-06-10', priority: '3' }),
-      makeBlock({ id: 'early-p1', todo_state: 'TODO', due_date: '2025-06-10', priority: '1' }),
-    ]
-    const groups = groupByState(blocks)
-    expect(groups.length).toBe(1)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['early-p1', 'early-p3', 'late-p1'])
-  })
-
   it('omits empty state groups', () => {
     const blocks = [makeBlock({ id: 'doing', todo_state: 'DOING' })]
     const groups = groupByState(blocks)
@@ -572,6 +568,30 @@ describe('groupByState', () => {
     const groups = groupByState([])
     expect(groups).toEqual([])
   })
+})
+
+it('each grouping keeps the order it is given within a group', () => {
+  // In no sort's own order: neither date, state, priority nor title.
+  const same = { due_date: '2099-01-05', todo_state: 'TODO', priority: '2', page_id: 'P' }
+  const ids = (groups: AgendaGroup[]) => groups.map((g) => g.blocks.map((b) => b.id))
+  const later = { due_date: '2099-01-09' }
+  const rows = (...own: Partial<BlockRow>[]) =>
+    own.map((over, i) => makeBlock({ id: 'ABC'.charAt(i), ...same, ...over }))
+
+  const byDate = rows({ todo_state: 'DONE' }, { priority: '3' }, { priority: '1' })
+  expect(ids(groupByDate(byDate))).toEqual([['A', 'B', 'C']])
+  const byPriority = rows(later, { todo_state: 'DONE' }, { todo_state: 'DOING' })
+  expect(ids(groupByPriority(byPriority))).toEqual([['A', 'B', 'C']])
+  const byState = rows(later, { priority: '3' }, { priority: '1' })
+  expect(ids(groupByState(byState))).toEqual([['A', 'B', 'C']])
+  const onPage = rows({ todo_state: 'DONE' }, later, { priority: '1' })
+  expect(ids(groupByPage(onPage, new Map([['P', 'Page']])))).toEqual([['A', 'B', 'C']])
+  const onNone = rows(
+    { page_id: null, todo_state: 'DONE' },
+    { page_id: null, ...later },
+    { page_id: null, priority: '1' },
+  )
+  expect(ids(groupByPage(onNone, new Map()))).toEqual([['A', 'B', 'C']])
 })
 
 describe('sortByPriority', () => {
@@ -744,44 +764,6 @@ describe('groupByPage', () => {
     expect(groups[1]?.label).toBe('No page')
     expect(groups[1]?.className).toBe('text-muted-foreground')
     expect(groups[1]?.blocks[0]?.id).toBe('b1')
-  })
-
-  it('sorts within group by state then priority then date', () => {
-    const blocks = [
-      makeBlock({
-        id: 'done-p1',
-        page_id: 'page-1',
-        todo_state: 'DONE',
-        priority: '1',
-        due_date: '2026-04-10',
-      }),
-      makeBlock({
-        id: 'todo-p3',
-        page_id: 'page-1',
-        todo_state: 'TODO',
-        priority: '3',
-        due_date: '2026-04-10',
-      }),
-      makeBlock({
-        id: 'todo-p1',
-        page_id: 'page-1',
-        todo_state: 'TODO',
-        priority: '1',
-        due_date: '2026-04-10',
-      }),
-      makeBlock({
-        id: 'doing',
-        page_id: 'page-1',
-        todo_state: 'DOING',
-        priority: '2',
-        due_date: '2026-04-15',
-      }),
-    ]
-    const pageTitles = new Map([['page-1', 'Test Page']])
-    const groups = groupByPage(blocks, pageTitles)
-    expect(groups.length).toBe(1)
-    // DOING first, then TODO p1, TODO p3, then DONE
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['doing', 'todo-p1', 'todo-p3', 'done-p1'])
   })
 })
 
@@ -1130,52 +1112,6 @@ describe('mutation coverage: groupByPriority routing and className', () => {
   })
 })
 
-describe('mutation coverage: groupByPriority sortWithin date/state tiebreak', () => {
-  it('keeps an already-correctly-ordered, same-date pair in place within a priority group', () => {
-    const blocks = [
-      makeBlock({ id: 'doing', priority: '1', due_date: '2025-06-15', todo_state: 'DOING' }),
-      makeBlock({ id: 'done', priority: '1', due_date: '2025-06-15', todo_state: 'DONE' }),
-    ]
-    const groups = groupByPriority(blocks)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['doing', 'done'])
-  })
-
-  it('lets an earlier date win over a better state within a priority group', () => {
-    const blocks = [
-      makeBlock({
-        id: 'lateButDoing',
-        priority: '1',
-        due_date: '2025-06-20',
-        todo_state: 'DOING',
-      }),
-      makeBlock({
-        id: 'earlyButCancelled',
-        priority: '1',
-        due_date: '2025-06-10',
-        todo_state: 'CANCELLED',
-      }),
-    ]
-    const groups = groupByPriority(blocks)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['earlyButCancelled', 'lateButDoing'])
-  })
-
-  it('leaves 4 already-ascending distinct dates untouched within a priority group (ternary direction)', () => {
-    // `compareDateStrings` (reached from `groupByPriority`'s `sortWithin`
-    // date tiebreak) — `dateA < dateB ? -1 : ...`. A ConditionalExpression(true)
-    // mutant forces every comparison to -1, which (empirically) reverses an
-    // already-ascending 4+-element array under toSorted, even though a naive
-    // 2-element check can't tell -1 apart from the correct answer.
-    const blocks = [
-      makeBlock({ id: 'a', priority: '1', due_date: '2025-06-10' }),
-      makeBlock({ id: 'b', priority: '1', due_date: '2025-06-15' }),
-      makeBlock({ id: 'c', priority: '1', due_date: '2025-06-20' }),
-      makeBlock({ id: 'd', priority: '1', due_date: '2025-06-25' }),
-    ]
-    const groups = groupByPriority(blocks)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['a', 'b', 'c', 'd'])
-  })
-})
-
 describe('mutation coverage: groupByState className', () => {
   it('assigns the per-state classes, including the CANCELLED token', () => {
     const blocks = [
@@ -1193,43 +1129,6 @@ describe('mutation coverage: groupByState className', () => {
       'text-task-cancelled', // CANCELLED
       'text-muted-foreground', // No state
     ])
-  })
-})
-
-describe('mutation coverage: groupByState sortWithin date/priority tiebreak', () => {
-  it('keeps an already-correctly-ordered, same-date pair in place within a state group', () => {
-    const blocks = [
-      makeBlock({ id: 'p1', todo_state: 'TODO', due_date: '2025-06-15', priority: '1' }),
-      makeBlock({ id: 'p3', todo_state: 'TODO', due_date: '2025-06-15', priority: '3' }),
-    ]
-    const groups = groupByState(blocks)
-    const todoGroup = groups.find((g) => g.label === 'TODO')
-    expect(todoGroup?.blocks.map((b) => b.id)).toEqual(['p1', 'p3'])
-  })
-
-  it('lets an earlier date win over a better priority within a state group', () => {
-    const blocks = [
-      makeBlock({ id: 'lateButP1', todo_state: 'TODO', due_date: '2025-06-20', priority: '1' }),
-      makeBlock({ id: 'earlyButP3', todo_state: 'TODO', due_date: '2025-06-10', priority: '3' }),
-    ]
-    const groups = groupByState(blocks)
-    const todoGroup = groups.find((g) => g.label === 'TODO')
-    expect(todoGroup?.blocks.map((b) => b.id)).toEqual(['earlyButP3', 'lateButP1'])
-  })
-
-  it('leaves 4 already-ascending distinct dates untouched within a state group (ternary direction)', () => {
-    // `compareDateStrings` (reached from `groupByState`'s `sortWithin`
-    // date tiebreak) — same always-(-1)-reverses-a
-    // sorted-4-array discriminator as the sortAgendaBlocks/groupByPriority cases.
-    const blocks = [
-      makeBlock({ id: 'a', todo_state: 'TODO', due_date: '2025-06-10' }),
-      makeBlock({ id: 'b', todo_state: 'TODO', due_date: '2025-06-15' }),
-      makeBlock({ id: 'c', todo_state: 'TODO', due_date: '2025-06-20' }),
-      makeBlock({ id: 'd', todo_state: 'TODO', due_date: '2025-06-25' }),
-    ]
-    const groups = groupByState(blocks)
-    const todoGroup = groups.find((g) => g.label === 'TODO')
-    expect(todoGroup?.blocks.map((b) => b.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 })
 
@@ -1345,111 +1244,12 @@ describe('mutation coverage: sortByState date/priority tiebreak', () => {
   })
 })
 
-describe('mutation coverage: groupByPage sortWithin priority tiebreak', () => {
-  it('lets a better priority win over an earlier date when state ties', () => {
-    const blocks = [
-      makeBlock({
-        id: 'lateButP1',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '1',
-        due_date: '2025-06-20',
-      }),
-      makeBlock({
-        id: 'earlyButP3',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '3',
-        due_date: '2025-06-10',
-      }),
-    ]
-    const pageTitles = new Map([['pg', 'Page']])
-    const groups = groupByPage(blocks, pageTitles)
-    // priority (2nd tiebreak) dominates date (3rd tiebreak) here.
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['lateButP1', 'earlyButP3'])
-  })
-
-  it('falls through to the date tiebreak when state AND priority already tie', () => {
-    // `groupByPage`'s `sortWithin` priority-tiebreak guard — `prioA !== prioB`. A ConditionalExpression(true)
-    // mutant would force entry into `return prioA - prioB` even when the
-    // priorities are equal (0), short-circuiting with 0 instead of falling
-    // through to the date-based order below.
-    const blocks = [
-      makeBlock({
-        id: 'late',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '1',
-        due_date: '2025-06-20',
-      }),
-      makeBlock({
-        id: 'early',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '1',
-        due_date: '2025-06-10',
-      }),
-    ]
-    const pageTitles = new Map([['pg', 'Page']])
-    const groups = groupByPage(blocks, pageTitles)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['early', 'late'])
-  })
-})
-
 describe('mutation coverage: groupByPage "No page" guard', () => {
   it('adds no "No page" group when every block has a page_id', () => {
     const blocks = [makeBlock({ id: 'b1', page_id: 'pg', todo_state: 'TODO' })]
     const pageTitles = new Map([['pg', 'Page']])
     const groups = groupByPage(blocks, pageTitles)
     expect(groups.map((g) => g.label)).toEqual(['Page'])
-  })
-})
-
-describe('mutation coverage: groupByPage sortWithin date tiebreak', () => {
-  it('leaves an already-ascending same-state/same-priority date run untouched (ternary direction)', () => {
-    // `compareDateStrings` (reached from `groupByPage`'s `sortWithin`
-    // date tiebreak) — `dateA < dateB ? -1 : ...`. A
-    // ConditionalExpression(true) mutant on `dateA < dateB` answers -1 for
-    // EVERY differing-date pair ("a before b" even when b is the earlier
-    // one), which reverses this already-ascending run. Only the `: 1` arm
-    // keeps it in place, so the assertion pins the ternary's direction and
-    // not merely the guard above it.
-    //
-    // Note: the assertion (ascending output) is correct and stable, but
-    // whether it actually KILLS this mutant depends on an implementation
-    // detail of `Array.prototype.sort` — specifically, that V8 reorders a
-    // 3-element array when the comparator always answers -1. That is not
-    // guaranteed by the spec. If a future engine/runtime stops doing so,
-    // this test stays green on both the real code and the mutant, and the
-    // mutant would silently go from killed to survived with no local signal
-    // — a mutation run showing it alive again should be read as "the sort
-    // implementation changed," not as a regression in this test.
-    const blocks = [
-      makeBlock({
-        id: 'jun01',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '2',
-        due_date: '2025-06-01',
-      }),
-      makeBlock({
-        id: 'jun10',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '2',
-        due_date: '2025-06-10',
-      }),
-      makeBlock({
-        id: 'jun20',
-        page_id: 'pg',
-        todo_state: 'TODO',
-        priority: '2',
-        due_date: '2025-06-20',
-      }),
-    ]
-    const pageTitles = new Map([['pg', 'Page']])
-    const groups = groupByPage(blocks, pageTitles)
-    expect(groups[0]?.blocks.map((b) => b.id)).toEqual(['jun01', 'jun10', 'jun20'])
   })
 })
 

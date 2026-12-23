@@ -75,8 +75,8 @@ App
 | **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Templates and Query buttons. | Sidebar |
 | **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
-| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
-| **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
+| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
+| **Trash** | Soft-deleted blocks, but empty ones; batch restore / delete for good; original-location breadcrumb; an *Open* button after a restore; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or delete for good, wherever it happens. | Sidebar |
 | **History** | Global op log; multi-select revert; diff toggle. | Trash |
 | **Templates** | Template-tagged pages with first-block preview. | Pages header, template picker |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |
@@ -117,7 +117,7 @@ In a view that shows days, `RescheduleDragSourceProvider` lifts the tasks of its
 
 ## Navigation chrome
 
-- **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; Templates opens from the Pages header and the template picker), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.
+- **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; an open page marks its bookmark, or Pages when no bookmark shows; Templates opens from the Pages header and the template picker), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.
 - **PageHeader** owns the page title, alias section, tag row ending in the Properties chip, the properties dialog it opens, and a kebab menu. See `docs/UX.md` § App-specific features → Kebab menu for the canonical action list.
 - **Keyboard shortcuts** live in `src/lib/keyboard-config/catalog.ts`; rebindable entries are user-customisable in Settings → Keyboard, while structural bindings and picker triggers are not. See [Keyboard](features/keyboard.md) and [Pickers & Slash Menu](features/pickers-and-slash.md#the-pickers) for the current catalogs.
 - **Search surfaces**: three distinct entry points:
@@ -144,6 +144,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 | **DateChipEditor**                        | A task row's date chips (Agenda, Due panel)                            |
 | **PageHeaderMenu**                        | Kebab in PageHeader                                                    |
 | **FormattingToolbar overflow**            | `MoreHorizontal` when toolbar narrows                                  |
+| **AddFilterMenu**                         | *Add filter* in Search, Pages, Query, Graph, the Agenda and References |
 | **TagSearchList** / **InlinePicker**      | Tag- and value-picker popovers inside filter and property surfaces     |
 
 ## Mobile / a11y posture

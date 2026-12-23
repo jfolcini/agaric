@@ -6,10 +6,12 @@ import { axe } from 'vitest-axe'
 
 import type { PageHeaderMenuProps } from '@/components/pages/PageHeaderMenu'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
+import { menuRowVariants } from '@/components/ui/menu-row'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
+import { cn } from '@/lib/utils'
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
@@ -136,17 +138,17 @@ describe('PageHeaderMenu rendering', () => {
     expect(screen.getByText('Add alias')).toBeInTheDocument()
     expect(screen.getByText('Add tag')).toBeInTheDocument()
     expect(screen.getByText('Properties…')).toBeInTheDocument()
-    expect(screen.getByText(/Save as template/i)).toBeInTheDocument()
+    expect(screen.getByText(/Use as template/i)).toBeInTheDocument()
     expect(screen.getByText(/Set as journal template/i)).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toBeInTheDocument()
     expect(screen.getByText(/Delete page/i)).toBeInTheDocument()
   })
 
-  it('shows "Remove template status" when isTemplate is true', () => {
+  it('shows "Stop using as template" when isTemplate is true', () => {
     renderMenu({ kebabOpen: true, isTemplate: true })
 
-    expect(screen.getByText(/Remove template status/i)).toBeInTheDocument()
-    expect(screen.queryByText(/Save as template/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Stop using as template/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Use as template/i)).not.toBeInTheDocument()
   })
 
   it('shows "Remove journal template" when isJournalTemplate is true', () => {
@@ -254,7 +256,7 @@ describe('PageHeaderMenu interaction', () => {
 
     renderMenu({ kebabOpen: true, onToggleTemplate })
 
-    await user.click(screen.getByText(/Save as template/i))
+    await user.click(screen.getByText(/Use as template/i))
     expect(onToggleTemplate).toHaveBeenCalledOnce()
   })
 
@@ -377,6 +379,13 @@ describe('PageHeaderMenu export shortcut hint', () => {
     renderMenu({ kebabOpen: true })
     expect(screen.getByText('Ctrl+Alt+G')).toBeInTheDocument()
     expect(screen.queryByText('Ctrl+Shift+G')).not.toBeInTheDocument()
+  })
+
+  it('shows one shortcut for Redo, the first of its two', () => {
+    renderMenu({ kebabOpen: true, canRedo: true })
+
+    const redo = screen.getByRole('menuitem', { name: /redo last page action/i })
+    expect([...redo.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['Ctrl+Y'])
   })
 
   it('shows the user-rebound binding, not the default', async () => {
@@ -593,14 +602,12 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
 })
 
 describe('PageHeaderMenu delete button danger zone', () => {
-  it('wraps the delete button in a destructive-tinted container', () => {
+  it('is a row of the menu like the others, with no box round it', () => {
     renderMenu({ kebabOpen: true })
 
     const deleteButton = screen.getByText(/Delete page/i).closest('button')
-    expect(deleteButton).toBeTruthy()
-
-    const wrapper = deleteButton?.parentElement
-    expect(wrapper?.className).toContain('bg-destructive/5')
+    expect(deleteButton).toHaveClass(cn(menuRowVariants({ tone: 'destructive' })))
+    expect(deleteButton?.parentElement).toBe(screen.getByRole('menu'))
   })
 
   it('uses destructive hover background (not bg-accent)', () => {

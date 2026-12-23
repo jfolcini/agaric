@@ -5,11 +5,10 @@
  * panel itself; this component is a passive `open` / `onOpenChange`
  * sink so the parent owns trigger state).
  *
- * Five populated sections: Filter syntax, Toggles, Regex syntax,
- * Boolean operators, and Tips. Section headings + the dialog
- * description are i18n'd; the body prose is i18n'd via t()/<Trans>
- *while monospace token identifiers (filter prefixes, regex
- * syntax) render verbatim as code.
+ * Three examples, then five sections: Filter syntax, Toggles, Regex
+ * syntax, Boolean operators, and Tips. The prose is i18n'd via
+ * t()/<Trans>, while monospace token identifiers (filter prefixes,
+ * regex syntax) render verbatim as code.
  *
  * On a phone (`usePhoneLayout`) the dialog renders as a
  * bottom Sheet via `useDialogOrSheet('dialog')` — search is
@@ -30,6 +29,27 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 interface SearchHelpDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+}
+
+/** Three searches to copy, and what each one finds. */
+function Examples() {
+  const { t } = useTranslation()
+  return (
+    <dl className="space-y-2 text-sm">
+      <div>
+        <dt className="font-mono">tag:#work state:TODO</dt>
+        <dd className="text-muted-foreground">{t('search.help.examples.tagState')}</dd>
+      </div>
+      <div>
+        <dt className="font-mono">"exact phrase"</dt>
+        <dd className="text-muted-foreground">{t('search.help.examples.phrase')}</dd>
+      </div>
+      <div>
+        <dt className="font-mono">state:none</dt>
+        <dd className="text-muted-foreground">{t('search.help.examples.none')}</dd>
+      </div>
+    </dl>
+  )
 }
 
 /** Filter syntax section body. */
@@ -238,9 +258,6 @@ function RegexSyntaxBody() {
         <li>
           <Trans i18nKey="search.help.regex.inlineFlags" components={{ mono }} />
         </li>
-        <li>
-          <Trans i18nKey="search.help.regex.caps" components={{ mono }} />
-        </li>
       </ul>
       <p>
         <Trans i18nKey="search.help.regex.bypassesFts" components={{ mono, strong: <strong /> }} />
@@ -317,7 +334,6 @@ function TipsBody() {
         <li>{t('search.help.tips.perSpace')}</li>
         <li>{t('search.help.tips.dropdown')}</li>
         <li>{t('search.help.tips.clear')}</li>
-        <li>{t('search.help.tips.toggleState')}</li>
       </ul>
     </div>
   )
@@ -348,6 +364,7 @@ export function SearchHelpDialog({ open, onOpenChange }: SearchHelpDialogProps) 
           <Description>{t('search.help.description')}</Description>
         </Header>
         <Body>
+          <Examples />
           {/* Filter syntax section (populated). */}
           <section aria-labelledby="search-help-filter-syntax">
             <SectionHeading level={3} id="search-help-filter-syntax" size="section">

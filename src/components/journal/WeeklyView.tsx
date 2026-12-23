@@ -6,24 +6,26 @@
  */
 
 import type React from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { weekTasks } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DaySection } from '@/components/journal/DaySection'
 import { DayTaskList } from '@/components/journal/DayTaskList'
-import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
+import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 interface WeeklyViewProps {
@@ -39,11 +41,13 @@ interface WeeklyViewProps {
 function FoldedTasks({
   heading,
   className,
+  action,
   tasks,
   ...list
 }: {
   heading: string
   className?: string
+  action?: React.ReactNode
 } & Pick<
   React.ComponentProps<typeof DayTaskList>,
   'tasks' | 'titles' | 'onNavigateToPage'
@@ -51,13 +55,16 @@ function FoldedTasks({
   const [open, setOpen] = useState(false)
   return (
     <section aria-label={heading}>
-      <CollapsiblePanelHeader
-        isCollapsed={!open}
-        onToggle={() => setOpen((prev) => !prev)}
-        {...(className !== undefined && { className })}
-      >
-        <SectionCount label={heading} count={tasks.length} />
-      </CollapsiblePanelHeader>
+      <div className="flex items-center gap-2">
+        <CollapsiblePanelHeader
+          isCollapsed={!open}
+          onToggle={() => setOpen((prev) => !prev)}
+          className={cn('flex-1', className)}
+        >
+          <SectionCount label={heading} count={tasks.length} />
+        </CollapsiblePanelHeader>
+        {action}
+      </div>
       {open && <DayTaskList tasks={tasks} label={heading} {...list} />}
     </section>
   )
@@ -81,14 +88,10 @@ export function WeeklyView({
     [tasks, entries, today],
   )
   const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
-  return (
-    <RescheduleDragSourceProvider>
-      {columns ? (
-        <WeekColumns {...shared} tasksRead={!loading && !failed} />
-      ) : (
-        <WeekList {...shared} onPageDeleted={onPageDeleted} />
-      )}
-    </RescheduleDragSourceProvider>
+  return columns ? (
+    <WeekColumns {...shared} tasksRead={!loading && !failed} />
+  ) : (
+    <WeekList {...shared} onPageDeleted={onPageDeleted} />
   )
 }
 
@@ -112,9 +115,11 @@ function WeekList({
   const notes = new Set(entries.map((e) => e.pageId))
   const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
   const lateElsewhere = overdue.filter(elsewhere)
+  const weekRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(weekRef)
 
   return (
-    <div className="space-y-6">
+    <div ref={weekRef} className="space-y-6">
       {entries.map((entry) => {
         const { dateStr, displayDate, pageId } = entry
         const isToday = dateStr === today
@@ -154,6 +159,7 @@ function WeekList({
         <FoldedTasks
           heading={t('duePanel.tabOverdue')}
           className="text-alert-error-foreground"
+          action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
           tasks={lateElsewhere}
           titles={titles}
           onNavigateToPage={onNavigateToPage}

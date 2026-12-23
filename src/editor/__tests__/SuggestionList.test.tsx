@@ -908,22 +908,18 @@ describe('SuggestionList', () => {
 
   // -- Context-aware empty state ---------------------------------------
 
-  it('empty state for `[[` trigger suggests creating a new page', () => {
+  it('empty state for `[[` trigger says to type a name for a page', () => {
     const command = vi.fn()
     render(<SuggestionList items={[]} command={command} triggerChar="[[" />)
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'No results — press Enter to create a new page',
-    )
+    expect(screen.getByRole('status')).toHaveTextContent('Type a name to link a page or make one')
   })
 
-  it('empty state for `@` trigger suggests creating a new tag', () => {
+  it('empty state for `@` trigger says to type a name for a tag', () => {
     const command = vi.fn()
     render(<SuggestionList items={[]} command={command} triggerChar="@" />)
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'No results — press Enter to create a new tag',
-    )
+    expect(screen.getByRole('status')).toHaveTextContent('Type a name to make a tag')
   })
 
   it('empty state for `((` trigger explains block refs need an existing block', () => {

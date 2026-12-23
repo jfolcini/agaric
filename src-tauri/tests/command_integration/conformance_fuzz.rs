@@ -743,7 +743,7 @@ fn read_steps(created: usize, dates: &[String]) -> Vec<Value> {
         json!({ "name": "trash", "command": "list_trash",
             "unordered": "sorted by deleted_at, which each stack stamps from its own clock, then \
                           by raw block id, which op-created rows do not share between the stacks",
-            "args": { "limit": 100, "scope": scope },
+            "args": { "limit": 100, "scope": scope, "includeEmpty": false },
         }),
         json!({ "name": "trash_count", "command": "count_trash", "args": { "scope": scope } }),
         json!({ "name": "subtree", "command": "load_page_subtree", "unordered": POSITION_TIE_ORDER,

@@ -17,25 +17,12 @@ import { useBlockLinkResolve } from '@/components/block-tree/use-block-link-reso
 import { sceneFrom, type UnplacedGrid } from '@/components/canvas/engine/scene'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
-import { unwrap } from '@/lib/app-error'
-import { commands, type PropertyRow } from '@/lib/bindings'
-import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import type { PropertyRow } from '@/lib/bindings'
+import { readProperties } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
 type PropsById = Record<string, PropertyRow[]>
-
-/** The properties of blocks `ids`, read in calls of at most `MAX_BATCH_BLOCK_IDS`. */
-export async function readProperties(ids: readonly string[]): Promise<PropsById> {
-  const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
-    chunks.push(ids.slice(i, i + MAX_BATCH_BLOCK_IDS))
-  }
-  const parts = await Promise.all(
-    chunks.map(async (chunk) => unwrap(await commands.getBatchProperties(chunk))),
-  )
-  return Object.assign({}, ...parts) as PropsById
-}
 
 /** Whether the page's blocks and its cards' properties are in, so the canvas can be drawn. */
 export function useCanvasData(pageId: string, store: CanvasStore): boolean {

@@ -18,7 +18,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByRole('tab', { name: 'Weekly view' }).click()
 
     // The seed has a journal page for today only, so every other day is empty.
-    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' })
+    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     await expect(emptyDays).toHaveCount(6)
     const day = emptyDays.first()
     const dayId = await day.getAttribute('id')

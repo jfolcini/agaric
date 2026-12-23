@@ -37,7 +37,7 @@ import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
+import { useReferenceControls } from '@/hooks/useReferenceControls'
 import { useUnlinkedReferences } from '@/hooks/useUnlinkedReferences'
 import { unwrap } from '@/lib/app-error'
 import type {
@@ -165,8 +165,6 @@ export function UnlinkedReferences({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
   const [filters, setFilters] = useState<BacklinkFilter[]>([])
   const [sort, setSort] = useState<BacklinkSort | null>(null)
-  // The keys only feed the filter builder, which renders while the panel is open.
-  const propertyKeys = usePropertyKeysCache(currentSpaceId, !collapsed)
   // The sort's property definitions load on the first touch of the builder,
   // not on expand.
   const [filterBuilderTouched, setFilterBuilderTouched] = useState(false)
@@ -216,6 +214,7 @@ export function UnlinkedReferences({
     collapsed,
     enabled: countRequested,
   })
+  const showControls = useReferenceControls(pageId, totalCount, filters.length > 0 || sort !== null)
 
   // Resolve the `[[ULID]]` / `((ULID))` / `#[ULID]` tokens INSIDE the matched
   // block content, so a mention that also carries a link shows the person's
@@ -524,7 +523,7 @@ export function UnlinkedReferences({
         )}
       </div>
 
-      {!collapsed && (
+      {!collapsed && showControls && (
         <div
           className={cn('unlinked-references-advanced-filters', REFERENCE_CONTROLS_CLASS)}
           onFocusCapture={() => setFilterBuilderTouched(true)}
@@ -538,7 +537,6 @@ export function UnlinkedReferences({
             onSortChange={setSort}
             totalCount={totalCount}
             filteredCount={filteredCount}
-            propertyKeys={propertyKeys}
             loadSortProperties={filterBuilderTouched}
           />
         </div>

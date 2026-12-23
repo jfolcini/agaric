@@ -254,14 +254,8 @@ export const references: Record<string, string> = {
   'graph.local.depthOption_other': '{{count}} hops',
   'graph.local.depthGroupLabel': 'Neighborhood depth',
 
-  // Translators: Graph view filter bar: "Add filter" button (also the bar's screen-reader name) and
-  // its popover, the "Filters" label at the start of the bar, a chip shown when no filter is set,
-  // and the popover's buttons and dimension dropdown.
-  'graph.filter.addFilter': 'Add filter',
-  'graph.filter.addFilterPopoverLabel': 'Add a graph filter',
-  'graph.filter.apply': 'Apply',
-  'graph.filter.cancel': 'Cancel',
-  'graph.filter.selectDimension': 'Select a dimension',
+  // Translators: Graph view filter bar: its screen-reader name.
+  'graph.filter.legend': 'Graph filters',
 
   // Translators: Graph filter bar: live announcement of the number of filters ({{count}}), and
   // notices at the end of the bar: {{filtered}} of {{total}} pages shown; {{shown}} of {{total}}
@@ -280,12 +274,10 @@ export const references: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'Backlink counts are unavailable while the graph is truncated.',
 
-  // Translators: Graph filter types: options of the dimension dropdown, legends of their forms and
+  // Translators: Graph filter types: rows of the "Add filter" menu, legends of their forms and
   // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "Status: TODO,
   // DONE", "Has due date: Yes"); Yes/No are those values.
   'graph.filter.tag': 'Tag',
-  'graph.filter.tagPlural': 'Tags',
-  'graph.filter.tagNoTags': 'No tags available',
   'graph.filter.status': 'Status',
   'graph.filter.priority': 'Priority',
   'graph.filter.hasDueDate': 'Has due date',
@@ -397,28 +389,9 @@ export const references: Record<string, string> = {
   'tags.pageTitleTaken':
     'A tag and its notes page are renamed together, and another page or tag already has that name. Rename or delete it first.',
 
-  // Translators: References panel › Add filter row: error toasts when a filter cannot be applied.
-  // {{key}} = the property key typed. "after"/"before" are the two date fields; YYYY-MM-DD is the
-  // required date format (ISO).
-  'backlink.searchTextRequired': 'Search text is required',
-  'backlink.propertyKeyRequired': 'Property key is required',
-  'backlink.propertyNotFound': 'No blocks have property "{{key}}"',
-  'backlink.invalidNumber': 'Invalid number',
-  'backlink.dateValueRequired': 'Date value is required',
-  'backlink.dateRangeRequired': 'At least one date boundary is required',
-  'backlink.invalidDateAfter': 'Invalid date format for "after" (expected YYYY-MM-DD)',
-  'backlink.invalidDateBefore': 'Invalid date format for "before" (expected YYYY-MM-DD)',
-  'backlink.tagRequired': 'Tag is required',
-  'backlink.tagPrefixRequired': 'Tag prefix is required',
-  'backlink.sourcePageRequired': 'Source page is required',
-
-  // Translators: References panel filter bar: "Add filter" button (also the add row's aria-label),
-  // the category dropdown's aria-label and placeholder, then its options. "Source page" = the page
-  // a reference is written on; "Block Type" = page, text block or tag; "Contains" = text search;
-  // "Tag Prefix" = tags starting with some text.
-  'backlink.addFilterLabel': 'Add filter',
-  'backlink.filterCategoryLabel': 'Filter category',
-  'backlink.selectFilter': 'Select filter...',
+  // Translators: References panel, "Add filter" menu: its rows. "Source page" = the page a
+  // reference is written on; "Block type" = page, text block or tag; "Contains" = text search;
+  // "Tag prefix" = tags starting with some text.
   'backlink.sourcePageOption': 'Source page',
   'backlink.typeOption': 'Block type',
   'backlink.statusOption': 'Status',
@@ -426,29 +399,15 @@ export const references: Record<string, string> = {
   'backlink.containsOption': 'Contains',
   'backlink.propertyOption': 'Property',
   'backlink.createdDateOption': 'Created date',
-  'backlink.propertyIsSetOption': 'Property is set',
-  'backlink.propertyIsEmptyOption': 'Property is empty',
   'backlink.hasTagOption': 'Has tag',
   'backlink.tagPrefixOption': 'Tag prefix',
 
-  // Translators: Add filter row, Block Type form: dropdown aria-label and options; "Content" = an
-  // ordinary text block (not a page or a tag).
-  'backlink.blockTypeValueLabel': 'Block type value',
-  'backlink.contentType': 'Content',
-  'backlink.pageType': 'Page',
-  'backlink.tagType': 'Tag',
-
-  // Translators: Add filter row, Status form: dropdown aria-label and task-state options.
-  // TODO/DOING/DONE are task keywords written in blocks (normally left in English).
-  'backlink.statusValueLabel': 'Status value',
+  // Translators: task states as the References panel names them. TODO/DOING/DONE are task keywords
+  // written in blocks (normally left in English).
   'backlink.todoStatus': 'TODO',
   'backlink.doingStatus': 'DOING',
   'backlink.doneStatus': 'DONE',
 
-  // The SINGLE canonical task-state vocabulary,
-  // shared by the search "State" builder form and the backlink "Status"
-  // category form (see components/filters/forms/stateVocabulary.ts). One
-  // label set so the two surfaces can never drift.
   // Translators: Task-state choices in the References panel Status filter and in Search › Add
   // filter › State. TODO… are the task keywords written in blocks (normally left in English);
   // "None" = no task state (also "no priority" in the Priority filter).
@@ -458,61 +417,24 @@ export const references: Record<string, string> = {
   'filterState.cancelled': 'CANCELLED',
   'filterState.none': 'None',
 
-  // Translators: Add filter row, Priority form: dropdown aria-label and options; the number in
-  // brackets is the priority level, keep it.
-  'backlink.priorityValueLabel': 'Priority value',
-  'backlink.highPriority': 'High [1]',
-  'backlink.mediumPriority': 'Medium [2]',
-  'backlink.lowPriority': 'Low [3]',
-
-  // Translators: Add filter row, Contains form: text input placeholder and aria-label.
+  // Translators: References panel › Add filter › Contains: text input placeholder and aria-label.
   'backlink.searchTextPlaceholder': 'Search text...',
   'backlink.containsTextLabel': 'Contains text',
 
-  // Translators: Add filter row, property forms: aria-labels and placeholders. "key" and "value"
-  // are lowercase placeholders inside inputs; the type options set how the value is compared (as
-  // text, number or date). "Comparison operator" also labels the Source page form's is / is not.
-  'backlink.propertyKeyLabel': 'Property key',
-  'backlink.keyPlaceholder': 'key',
-  'backlink.comparisonOpLabel': 'Comparison operator',
-  'backlink.propertyTypeLabel': 'Property type',
-  'backlink.textType': 'Text',
-  'backlink.numberType': 'Number',
-  'backlink.dateType': 'Date',
-  'backlink.valuePlaceholder': 'value',
-
-  // Translators: Add filter row, Source page form: the two operator choices (lowercase, read
-  // "Source page is / is not <page>"; "is not" hides the references written on that page), and the
-  // page button's text before a page is chosen.
+  // Translators: References panel › Add filter › Source page: the two choices (lowercase, read
+  // "Source page is / is not <page>"; "is not" hides the references written on that page).
   'backlink.sourcePageIs': 'is',
   'backlink.sourcePageIsNot': 'is not',
-  'backlink.selectSourcePage': 'Select page',
 
-  // Translators: Add filter row, Created Date form: aria-labels of the two date inputs; "to" is the
-  // short lowercase word between them.
-  'backlink.dateAfterLabel': 'Date after',
-  'backlink.dateTo': 'to',
-  'backlink.dateBeforeLabel': 'Date before',
-
-  // Translators: Add filter row, tag forms: field labels (screen-reader).
+  // Translators: References panel › Add filter: tag field labels (screen-reader).
   'backlink.tagLabel': 'Tag',
   'backlink.tagPrefixLabel': 'Tag prefix',
-
-  // Translators: Add filter row: Apply and Cancel buttons; the *Label keys are their screen-reader
-  // labels.
-  'backlink.applyFilterLabel': 'Apply filter',
-  'backlink.applyButton': 'Apply',
-  'backlink.cancelAddingFilterLabel': 'Cancel adding filter',
-  'backlink.cancelButton': 'Cancel',
 
   // Translators: References panel: toast when the same filter is added twice.
   'backlink.filterAlreadyApplied': 'Filter already applied',
 
-  // Translators: Add filter row form controls: property value aria-label, Tag Prefix placeholder,
-  // and the Has Tag picker (search placeholder, empty result, button text before a tag is chosen).
-  'backlink.propertyValueLabel': 'Property value',
+  // Translators: References panel › Add filter › Tag prefix: the field's placeholder.
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
-  'backlink.selectTag': 'Select tag',
 
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
@@ -594,7 +516,6 @@ export const references: Record<string, string> = {
   // Translators: Search view: "Add filter" button beside the input and its popover. The categories
   // are menu items, each shown beside example syntax (tag:#name, path:Journal/*, …), and headings
   // of their forms. In the tip, `tag:` and `path:` are syntax: keep them and the backticks.
-  'search.addFilter': 'Add filter',
   'search.filterCategory.tag': 'Tag',
   'search.filterCategory.pathInclude': 'Page path (include)',
   'search.filterCategory.pathExclude': 'Page path (exclude)',
@@ -674,9 +595,6 @@ export const references: Record<string, string> = {
   // Translators: Search › Add filter popover forms: "Back" returns to the category menu, "Add" adds
   // the filter; the tag list's screen-reader name; an example page-path pattern as placeholder
   // (keep it exactly as written: it matches the path: examples in the search help).
-  'search.filterHelper.back': 'Back',
-  'search.filterHelper.add': 'Add',
-  'search.filterHelper.pathPlaceholder': '2026-01-*',
 
   // Structural filter builder form strings.
   // Translators: Search › Add filter forms (State, Priority, Due/Scheduled date, Property).
@@ -699,18 +617,16 @@ export const references: Record<string, string> = {
   'search.filterHelper.daysInvalid': 'Enter a whole number of days, from 1',
   'search.filterHelper.propKeyLabel': 'Property key',
   // Translators: Example property key in an empty input; may be localized.
-  'search.filterHelper.propKeyPlaceholder': 'area',
   'search.filterHelper.propValueLabel': 'Property value',
   'search.filterHelper.propValuePlaceholder': 'value',
   // Round-trip guards: the forms reject keys/values
   // they can't serialise back unambiguously. Values are quoted, so
   // spaces are fine in VALUES; a literal `"` still has no escape syntax.
-  // Translators: Inline validation errors; = and quotes are literal characters. "Glob" = a
+  // Translators: Inline validation errors; = and quotes are literal characters. "Page path" = a
   // page-name pattern with * wildcards.
-  'search.filterHelper.propKeyInvalid': "Key can't contain spaces, = or quotes",
   'search.filterHelper.propValueInvalid': "Value can't contain quotes",
-  // Same rule for the path-glob form (globs quote like prop values).
-  'search.filterHelper.pathValueInvalid': "Glob can't contain quotes",
+  // Same rule for the page path form (a path quotes like a property value).
+  'search.filterHelper.pathValueInvalid': "A page path can't contain quotes",
 
   // Translators: Search › Add filter: page picker empty result.
   'search.noPagesFound': 'No pages found',
@@ -829,12 +745,16 @@ export const references: Record<string, string> = {
 
   // Search help dialog (structural strings; the dense
   // token reference inside each section is monospace code, not prose).
-  // Translators: Search help dialog: description under the title, then the section headings.
-  'search.help.description': 'Search basics: paginated full-text search across blocks and pages.',
+  // Translators: Search help dialog: description under the title, what each of the
+  // three example searches at the top finds, then the section headings.
+  'search.help.description': 'Finds text in your blocks and pages.',
+  'search.help.examples.tagState': 'Open tasks tagged work.',
+  'search.help.examples.phrase': 'These two words, side by side.',
+  'search.help.examples.none': 'Lines that are not tasks.',
   'search.help.section.filterSyntax': 'Filter syntax',
   'search.help.section.toggles': 'Toggles',
   'search.help.section.regexSyntax': 'Regex syntax',
-  'search.help.section.booleanOperators': 'Boolean operators',
+  'search.help.section.booleanOperators': 'AND, OR, NOT',
   'search.help.section.tips': 'Tips',
 
   // Toggle row (`Aa` / `Ab|` / `.*`) + search history.
@@ -1073,7 +993,7 @@ export const references: Record<string, string> = {
   // is the way back.
   // Translators: Command palette header hint outside search mode; "chip" is the mode chip beside
   // it.
-  'palette.modeBackHint': 'Click chip to return to search',
+  'palette.modeBackHint': 'Back to search',
 
   // Tags mode placeholder + status messages.
   // Translators: Command palette, tags mode: group heading, empty states (Enter is the key), and a
@@ -1129,54 +1049,54 @@ export const references: Record<string, string> = {
   // Text in <mono> is query syntax and stays as written, except "Add filter" here, which should
   // match the button's translated label.
   'search.help.filter.intro':
-    'Filters can be typed directly in the search input or added via the <mono>Add filter</mono> button. Filters AND-combine with the free-text portion.',
+    'Type filters in the search field or add them with the <mono>Add filter</mono> button. Results match your words and every filter.',
 
   // Translators: Column headings of the filter syntax table: the syntax typed in the query, and
   // what it does.
-  'search.help.filter.col.token': 'Token',
-  'search.help.filter.col.meaning': 'Meaning',
+  'search.help.filter.col.token': 'You type',
+  'search.help.filter.col.meaning': 'It finds',
 
   // Translators: Meaning column of the filter syntax table; each row's syntax (tag:#name,
-  // path:GLOB, state:VALUE, …) is shown beside it. `name`, VALUE, KEY, IS NULL, todo_state,
-  // scheduled_date, due:, FTS5, AND/OR are literal: keep them. "Repeats AND" = repeating the filter
-  // combines with AND.
+  // path:GLOB, state:VALUE, …) is shown beside it. `name`, VALUE, KEY, none, TODO, OR and
+  // the other words of the syntax are literal: keep them.
   'search.help.filter.cell.tagName':
-    'Block carries the tag `name` or a tag nested under it (`name/sub`). Repeats AND.',
-  'search.help.filter.cell.bareTag': 'Bare alias for tag:#name.',
+    'Blocks with the tag `name` or one nested under it (`name/sub`). Written twice, both tags.',
+  'search.help.filter.cell.bareTag': 'The same as tag:#name.',
   'search.help.filter.cell.underTag':
-    'Block carries the tag, or a tag nested under it, attached, written inline, or inherited from its page or a parent block.',
+    'The same, and also blocks that have the tag in their text or get it from their page or a parent block.',
   'search.help.filter.cell.notTag':
-    'Block carries neither the tag nor a tag nested under it, attached; inline and inherited tags do not count. Repeats exclude more.',
-  'search.help.filter.cell.path': 'Page-name glob include. Comma-separated values OR-combine.',
-  'search.help.filter.cell.notPath': 'Page-name glob exclude.',
+    'Blocks that tag:#name does not find. Written twice, blocks with neither tag.',
+  'search.help.filter.cell.path':
+    'On pages whose name matches, such as Work/*. With commas between names, any of them.',
+  'search.help.filter.cell.notPath': 'Not on those pages.',
   'search.help.filter.cell.state':
-    "Block's todo_state = VALUE. Repeats OR-combine. state:none = IS NULL.",
+    'Tasks in a state: TODO, DOING, DONE, CANCELLED. none finds lines that are not tasks. Written twice, either state.',
   'search.help.filter.cell.priority':
-    "Block's priority = VALUE. Repeats OR-combine. priority:none = IS NULL.",
+    'A priority: 1, 2 or 3. none finds what has no priority. Written twice, either one.',
   'search.help.filter.cell.due':
-    'Bucket (today, this-week, overdue, …), ISO date, or comparison form (>=2026-01-01).',
-  'search.help.filter.cell.scheduled': 'Same shape as due: but on scheduled_date.',
+    'Due then: today, this-week, overdue, …, a day (2026-01-01) or from a day on (>=2026-01-01).',
+  'search.help.filter.cell.scheduled': 'The same, for the day a task is scheduled.',
   'search.help.filter.cell.edited':
-    'The block itself last changed: today, this-week, this-month (the last 24 hours, 7 and 30 days, not the calendar week or month), older (before that), 7d, ISO date, or comparison form (>=2026-01-01).',
+    'Blocks last changed then: today, this-week, this-month (the last 24 hours, 7 and 30 days), older (before that), 7d, a day (2026-01-01) or from a day on (>=2026-01-01).',
   'search.help.filter.cell.prop':
-    'Block has property KEY with value VALUE. Empty value = key-presence-only.',
-  'search.help.filter.cell.notProp': 'Block does NOT have that property/value.',
-  'search.help.filter.cell.phrase': 'Quoted phrase — passed to FTS5 verbatim.',
-  'search.help.filter.cell.boolean': 'Boolean operators (uppercase) — passed to FTS5.',
+    'Blocks whose property KEY is VALUE. With nothing after the =, any value.',
+  'search.help.filter.cell.notProp': 'Blocks that prop: does not find.',
+  'search.help.filter.cell.phrase': 'These exact words, in this order.',
+  'search.help.filter.cell.boolean': 'cats OR dogs, meeting NOT cancelled.',
 
   // Translators: Filter syntax notes. Keep <mono>/<strong> tags; words inside <mono> are syntax. In
   // globs, {{brace}} = "{a,b}".
   'search.help.filter.datePredicates':
-    '<strong>Date predicates</strong>: bucket keywords are <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Weeks start on the day set in Settings › Week starts on.',
+    '<strong>Dates</strong>: <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Weeks start on the day set in Settings › Week starts on.',
   'search.help.filter.propertyFilters':
-    '<strong>Property filters</strong>: <mono>prop:KEY=VALUE</mono> matches a stored property value; an empty value (<mono>prop:KEY=</mono>) matches key-presence only. Property keys are <strong>case-sensitive</strong>.',
+    "<strong>Properties</strong>: <mono>prop:KEY=</mono> finds every block that has the property. <strong>Capital letters count</strong> in a property's name.",
   'search.help.filter.globs':
-    'Glob filters are <strong>case-insensitive</strong> and match against the page title. A bare token like <mono>path:Journal</mono> wraps to <mono>*Journal*</mono> (substring match); add <mono>*</mono>, <mono>?</mono>, or <mono>[...]</mono> for explicit glob syntax. <mono>{{brace}}</mono> brace-expansion is supported (no nesting).',
+    '<strong>Page names</strong>: capital letters do not count. <mono>path:Journal</mono> finds Journal anywhere in the name. With <mono>*</mono> (any letters), <mono>?</mono> (one letter) or <mono>[...]</mono> (one of these letters) the whole name has to match. <mono>{{brace}}</mono> means one or the other.',
 
   // Translators: Filter syntax examples: the query inside <mono> stays as written (Journal, Notes,
   // Archive are page names); translate the description after the dash. {{brace}} =
   // "{Journal,Notes}".
-  'search.help.filter.examplesIntro': 'Examples:',
+  'search.help.filter.examplesIntro': 'More examples:',
   'search.help.filter.example.todo':
     '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs on journal pages from January 2026 tagged urgent.',
   'search.help.filter.example.meeting':
@@ -1186,29 +1106,26 @@ export const references: Record<string, string> = {
 
   // -- Toggles --
   // Translators: Search help dialog, Toggles section: intro, table column headings, mode names (as
-  // on the toggle buttons) and notes. FTS = the full-text search index; CJK = Chinese, Japanese and
-  // Korean; tag: and path: are syntax.
+  // on the toggle buttons) and notes. tag: and path: are
+  // syntax.
   'search.help.toggles.intro':
-    'Three pressable buttons sit to the right of the input. Click a toggle to flip its mode (icon glows when active). State persists across sessions in localStorage.',
+    'Three buttons beside the search field change how it matches. Your choice is remembered on this device.',
   'search.help.toggles.col.icon': 'Icon',
   'search.help.toggles.col.mode': 'Mode',
   'search.help.toggles.col.notes': 'Notes',
   'search.help.toggles.mode.caseSensitive': 'Case-sensitive',
   'search.help.toggles.mode.wholeWord': 'Whole word',
   'search.help.toggles.mode.regex': 'Regex',
-  'search.help.toggles.notes.caseSensitive':
-    'Forces a post-FTS pass — has a cost even when other toggles are off.',
-  'search.help.toggles.notes.wholeWord':
-    'No letter of any script, digit or underscore may touch the match: caf does not match café.',
+  'search.help.toggles.notes.caseSensitive': 'A and a count as different.',
+  'search.help.toggles.notes.wholeWord': 'Only the word on its own: caf does not find café.',
   'search.help.toggles.notes.regex':
-    'Bypasses the FTS index — the free-text remainder becomes a Rust regex pattern; structural filters (tag:, path:, …) still apply.',
+    'Search by pattern: slower. Filters such as tag: and path: still apply.',
 
   // -- Regex syntax --
   // Translators: Search help dialog, Regex syntax section. Keep <mono>, <strong>, <lnk> tags; each
   // self-closing <m0/>, <m1/>… is replaced by a code token and must appear exactly once. Text in
-  // <mono> (regex, Ctrl+F, RegExp, docs/SEARCH.md, patterns) stays as written.
-  'search.help.regex.intro':
-    'Regex mode uses the Rust <mono>regex</mono> crate (linear-time, no backtracking).',
+  // <mono> (regex, Ctrl+F, patterns) stays as written.
+  'search.help.regex.intro': 'Patterns are written as in the programming language Rust.',
   // The `(?<=…)`, `(?<!…)`, `\k<name>` and `(?u:\b)` code tokens contain
   // angle brackets / backslashes that the `<Trans>` HTML parser would
   // mangle if written as inline text. They are supplied verbatim via
@@ -1222,42 +1139,38 @@ export const references: Record<string, string> = {
     '<strong>ASCII boundaries by default</strong>: <m0/> only asserts between ASCII word chars. Use <m1/> for Unicode word boundaries.',
   'search.help.regex.inlineFlags':
     'Inline flags <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> are supported.',
-  'search.help.regex.caps':
-    'Bounded by design: the pattern length, compiled program size, DFA cache, match-offsets per block, and pre-filter row count are all capped (see the regex constants in the backend; the limits are intentionally not duplicated here).',
   'search.help.regex.bypassesFts':
-    'Regex mode <strong>bypasses the FTS index</strong>: wall-time scales with the structurally-filtered block count, not the FTS candidate count. Anchor your regex (<mono>^foo</mono>, <mono>bar$</mono>, <mono>\\bword\\b</mono>) for tight queries.',
+    'A pattern is <strong>slower</strong> and looks only through the newest blocks that fit the filters beside it, so a filter helps. So does saying where the match stands: <mono>^foo</mono> (at the start), <mono>bar$</mono> (at the end), <mono>\\bword\\b</mono> (a word on its own).',
   // `lnk` (not `link`) is intentional: `<link>` is a void HTML element,
   // so the Trans HTML parser would self-close it and drop the inner text.
   'search.help.regex.seeAlso':
-    "See <lnk>Rust regex syntax</lnk> for the full grammar. The in-page find (<mono>Ctrl+F</mono>) uses JavaScript's native <mono>RegExp</mono> instead — patterns may behave differently between the two surfaces; see <mono>docs/SEARCH.md</mono> for the cross-link.",
+    'All of it: <lnk>Rust regex syntax</lnk>. Finding in a page (<mono>Ctrl+F</mono>) reads patterns as JavaScript does, so some work in only one of the two.',
   // Translators: Screen-reader label of the <lnk> link in seeAlso.
   'search.help.regex.seeAlsoLinkLabel': 'Rust regex syntax documentation',
 
   // -- Boolean operators --
   // Translators: Search help dialog, Boolean operators section. AND, OR, NOT are literal operators:
   // keep them in uppercase English. Sample queries in <mono> may translate their words but keep the
-  // operators and quotes; "trigram" = the 3-character search index.
-  'search.help.boolean.intro':
-    'Non-regex queries support three FTS5 boolean operators (uppercase on the wire, case-insensitive on input):',
-  'search.help.boolean.and': '<mono>AND</mono> — explicit intersection (the default).',
-  'search.help.boolean.or': '<mono>OR</mono> — union, e.g. <mono>cats OR dogs</mono>.',
-  'search.help.boolean.not': '<mono>NOT</mono> — negation, <mono>meeting NOT cancelled</mono>.',
+  // operators and quotes.
+  'search.help.boolean.intro': 'Put these between words, in capital letters or not:',
+  'search.help.boolean.and':
+    '<mono>AND</mono> finds both words. It is the same as writing nothing between them.',
+  'search.help.boolean.or': '<mono>OR</mono> finds either word: <mono>cats OR dogs</mono>.',
+  'search.help.boolean.not':
+    '<mono>NOT</mono> leaves out the second word: <mono>meeting NOT cancelled</mono>.',
   'search.help.boolean.phrases':
-    'Quoted phrases bypass the trigram length filter: <mono>"sprint plan"</mono> matches the literal phrase including 2-char tokens.',
+    'Quotes also find words of one or two letters: <mono>"plan B"</mono>.',
   'search.help.boolean.regexNote':
-    'Boolean operators do NOT apply inside regex mode (everything is treated as the regex).',
+    'They do not work while Regex is on: everything is the pattern then.',
 
   // -- Tips --
   // Translators: Search help dialog, Tips section, about the search history dropdown. Keep <kbd>
   // and <strong> tags; ↑ / ↓ are arrow keys.
   'search.help.tips.recall':
     '<strong>Recall recent queries with</strong> <kbd>↑</kbd> / <kbd>↓</kbd> when the input is empty; <kbd>Delete</kbd> removes the recalled query from the history.',
-  'search.help.tips.dedupe':
-    'History dedupes — re-submitting the same query moves it to the front.',
-  'search.help.tips.perSpace': 'Per-space partitioning — recall stays inside the current space.',
+  'search.help.tips.dedupe': 'Searching for the same thing again moves it to the front.',
+  'search.help.tips.perSpace': 'Each space remembers its own searches.',
   'search.help.tips.dropdown':
-    'The dropdown surfaces the last 20 submitted queries; pressing past the newest entry clears the input.',
-  'search.help.tips.clear':
-    'Clear the per-space history via the footer button below the dropdown — other spaces stay untouched.',
-  'search.help.tips.toggleState': 'Toggle state survives reloads (stored in localStorage).',
+    'The list shows your last 20 searches. Going past the newest one empties the field.',
+  'search.help.tips.clear': 'The button below the list clears the searches of this space only.',
 }

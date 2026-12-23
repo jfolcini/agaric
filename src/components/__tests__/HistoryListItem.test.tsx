@@ -748,19 +748,19 @@ describe('HistoryListItem', () => {
   describe('restore to here button', () => {
     it('renders restore button for reversible ops', () => {
       renderInListbox(defaultProps())
-      expect(screen.getByRole('button', { name: /reset to this point/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /go back to here/i })).toBeInTheDocument()
     })
 
     it('does not render restore button for non-reversible ops', () => {
       renderInListbox(defaultProps({ isNonReversible: true }))
-      expect(screen.queryByRole('button', { name: /reset to this point/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /go back to here/i })).not.toBeInTheDocument()
     })
 
     it('calls onRestoreToHere when clicked', async () => {
       const user = userEvent.setup()
       const onRestoreToHere = vi.fn()
       renderInListbox(defaultProps({ onRestoreToHere }))
-      await user.click(screen.getByRole('button', { name: /reset to this point/i }))
+      await user.click(screen.getByRole('button', { name: /go back to here/i }))
       expect(onRestoreToHere).toHaveBeenCalledWith(defaultProps().entry)
     })
 
@@ -768,7 +768,7 @@ describe('HistoryListItem', () => {
       const user = userEvent.setup()
       const onRowClick = vi.fn()
       renderInListbox(defaultProps({ onRowClick }))
-      await user.click(screen.getByRole('button', { name: /reset to this point/i }))
+      await user.click(screen.getByRole('button', { name: /go back to here/i }))
       expect(onRowClick).not.toHaveBeenCalled()
     })
 
@@ -789,27 +789,15 @@ describe('HistoryListItem', () => {
       expect(screen.queryByTestId('restore-to-here-touch-label')).not.toBeInTheDocument()
     })
 
-    // -- disambiguate point-in-time reset from per-entry revert ------
-    // Pins the new copy so the label/touch-label/tooltip stay distinct from
-    // the per-entry "Revert" action and don't drift back to "Restore". The
-    // tooltip body lives inside Radix's portal and only mounts on
-    // hover/focus, so trigger pointer hover before asserting the tooltip text.
-    it('uses the disambiguated "Reset" copy for label, touch label, and tooltip', async () => {
+    it('names the action in its label, its touch label and its tooltip', async () => {
       const user = userEvent.setup()
       renderInListbox(defaultProps())
-      const button = screen.getByRole('button', { name: 'Reset to this point' })
-      // aria-label distinguishes this point-in-time action from per-entry Revert.
-      expect(button).toBeInTheDocument()
-      // Touch-only visible label is the short "Reset" form.
-      expect(screen.getByTestId('restore-to-here-touch-label')).toHaveTextContent('Reset')
-      // Tooltip text disambiguates from the per-entry Revert action. Radix
-      // mirrors the body into a sr-only `role="tooltip"` node, so multiple
-      // matches are expected — assert at least one carries the new copy.
+      const button = screen.getByRole('button', { name: 'Go back to here' })
+      expect(screen.getByTestId('restore-to-here-touch-label')).toHaveTextContent('Go back')
       await user.hover(button)
-      const tooltipMatches = await screen.findAllByText(
-        /Undoes every operation after this point — use the per-entry Revert action for individual entries\./,
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Undoes every change made after this one.',
       )
-      expect(tooltipMatches.length).toBeGreaterThan(0)
     })
   })
 
@@ -1059,7 +1047,7 @@ describe('BlockHistoryItem', () => {
     // presence would mean the redesign regressed to the dual-button
     // layout.
     renderInList(blockDefaultProps())
-    expect(screen.queryByRole('button', { name: /reset to this point/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /go back to here/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Diff$/ })).not.toBeInTheDocument()
   })
 

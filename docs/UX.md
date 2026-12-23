@@ -75,6 +75,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   `var(--duration-fast | --duration-normal | --duration-moderate)` for durations, and `--duration-icon` for a button icon's move; `var(--ease-out | --ease-in-out)` for easings.
   Reduced-motion overrides apply globally.
   The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal`, so the Animations setting reaches all of them.
+  An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`.
 - **Indent width.**
   `var(--indent-width)` — narrower in a phone's window (under `md`, the phone rule's width).
   JS DnD calculations multiply by this CSS variable, not a literal.
@@ -128,6 +129,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   Desktop = `PointerSensor`, distance threshold (start drag immediately on a few pixels of movement).
   Touch = `TouchSensor` on the whole block row, delay threshold (400 ms hold) — otherwise every scroll gesture would start a drag.
 - **A day that takes a dragged task** is a `data-drop-date` element with `DROP_DAY_CLASS` (`src/hooks/useDropDay.ts`), inside a `RescheduleDragSourceProvider`.
+  In a virtual list, `DropDayBoxes` draws the days behind the rows. `useDropHold` marks what a task opens or turns by staying on it, as the calendar button.
   The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
@@ -286,7 +288,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A lone on/off choice is a `Switch`.
 - **SectionHeading** (`src/components/ui/`) — the title of a part of a view, a dialog or a settings panel: `size="section"` (16 px) or `"sub"` (14 px), with an optional `count` and an `action` at the end of its row.
   `level` is its place in the outline, not its look.
-  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`.
+  The header of a list stays `listHeaderVariants` or `SectionGroupHeader`, which takes an `action` too.
 - **ListItem** / **listRowVariants** / **listCardVariants** / **listHeaderVariants** (`src/components/ui/`) — every table-like list (Pages, Trash, History, Search results, Tags, Templates, Properties, Agenda) is one card (`listCardVariants`: `--card`, 1px `--border`, `lg` radius) on its scroll container, only while it has rows, never one per row.
   Rows inside sit flush and square, separated by a full-width hairline (`list-row`) with none after the last; hover fills, and the keyboard cursor, painted only once a key has moved it (at rest it would read as a selection), adds a 2px `--ring` edge bar so it holds in dark and high contrast. 44px on a coarse pointer.
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.
@@ -295,6 +297,10 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a page's tag or alias, a value of a list. Its × is a 24 px target.
   With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
 - **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
+- **AddFilterMenu** (`src/components/filters/`) — the one *Add filter*: the button and its menu, a popover or a phone's bottom sheet.
+  A view passes its rows (`AddFilterItem`: an icon from `FILTER_ICONS`, a label, an example of the value); a row adds its filter at once (`onSelect`) or turns into its form (`form`) with an arrow back.
+  A form is built from `filters/forms/`: `FilterForm` (fields and *Add*), `ChoiceRows` (one value, added when pressed), `ValuesForm` (several), `PropertyForm`, `PathForm`, `CreatedForm`, `TextForm`.
+- **PropertyKeySelect** (`src/components/filters/forms/`) — a property is picked from the space's list, never typed.
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.

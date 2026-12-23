@@ -1,10 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
 
 import {
-  activePopover,
   expect,
   focusBlock,
   openPage,
+  pickFilterRow,
   reopenPage,
   replaceEditorText,
   saveBlock,
@@ -146,15 +146,11 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('tab', { name: 'Advanced', exact: true }).click()
     const root = dialog.getByRole('group', { name: 'Filter', exact: true })
-    await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-    await activePopover(page)
-      .getByRole('button', { name: /^State/ })
-      .click()
-    await activePopover(page).getByRole('checkbox', { name: 'TODO', exact: true }).click()
-    await activePopover(page).getByRole('button', { name: 'Apply', exact: true }).click()
-    await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-    await activePopover(page).getByRole('button', { name: /^Tag/ }).click()
-    await activePopover(page).getByRole('option', { name: 'work', exact: true }).click()
+    const state = await pickFilterRow(page, 'State', root)
+    await state.getByRole('checkbox', { name: 'TODO', exact: true }).click()
+    await state.getByRole('button', { name: 'Add', exact: true }).click()
+    const tag = await pickFilterRow(page, 'Tag', root)
+    await tag.getByRole('option', { name: 'work', exact: true }).click()
     await expect(dialog.getByTestId('expression-preview')).toHaveText(
       'state:TODO #[000000000000000000000TAG01]',
     )

@@ -266,10 +266,7 @@ export function IntegrityCheckSection({
               headingLevel="p"
               icon={ShieldCheck}
               message={t('integrity.cleanTitle')}
-              description={t('integrity.cleanDetail', {
-                count: report.blocks_scanned,
-                date: report.today,
-              })}
+              description={t('integrity.cleanDetail', { count: report.blocks_scanned })}
             />
           )}
 

@@ -473,7 +473,8 @@ function DaySectionInner({
                 aria-hidden="true"
               />
             ) : (
-              <div ref={contentRef}>
+              // The day is where its notes' tasks are lifted from (`useBlockDnD`).
+              <div ref={contentRef} data-day={entry.dateStr}>
                 <RestingDayContext value={isToday ? entry.dateStr : null}>
                   <PageBlockStoreProvider pageId={entry.pageId}>
                     {mode === 'daily' ? (

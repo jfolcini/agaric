@@ -11,10 +11,10 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { openQueryForm } from './domain'
 import {
-  activePopover,
   chooseSelectOption,
   expect,
   navigateToView,
+  pickFilterRow,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -26,16 +26,8 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-/** Open the "Add filter" popover owned by `group` and pick the facet named `facet`. */
-async function openFacet(page: Page, group: Locator, facet: RegExp): Promise<Locator> {
-  await group.getByRole('button', { name: 'Add filter', exact: true }).click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: facet }).click()
-  return pop
-}
-
 async function addTagLeaf(page: Page, group: Locator, tag: string): Promise<void> {
-  const pop = await openFacet(page, group, /^Tag/)
+  const pop = await pickFilterRow(page, 'Tag', group)
   await pop.getByRole('option', { name: tag, exact: true }).click()
   await expect(group.getByRole('group', { name: `tag: ${tag}`, exact: true })).toBeVisible()
 }
@@ -59,9 +51,9 @@ test('a nested AND / OR / NOT tree returns exactly the blocks it selects @search
   await expect(resultRows(page).filter({ hasText: 'Review pull requests' })).toHaveCount(1)
 
   const root = page.getByRole('group', { name: 'Filter', exact: true })
-  const statePop = await openFacet(page, root, /^State/)
+  const statePop = await pickFilterRow(page, 'State', root)
   await statePop.getByRole('checkbox', { name: 'DONE', exact: true }).click()
-  await statePop.getByRole('button', { name: 'Apply', exact: true }).click()
+  await statePop.getByRole('button', { name: 'Add', exact: true }).click()
   const stateLeaf = root
     .getByTestId('filter-group-leaf')
     .filter({ has: page.getByRole('group', { name: 'state: DONE', exact: true }) })

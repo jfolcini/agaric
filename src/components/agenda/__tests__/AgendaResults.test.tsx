@@ -77,6 +77,14 @@ const mockBatchResolve = vi.fn().mockResolvedValue([])
 // instead of the hand-written wrapper. Route the same spy through both
 // surfaces, wrapping the resolved value in the `{status:'ok', data}`
 // envelope that `unwrap` expects.
+const mockedMoveToToday = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+)
+vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
+  moveToToday: mockedMoveToToday,
+}))
+
 // `DependencyIndicator` moved its blocking-task title lookup
 // onto `commands.batchResolve`, so route that spy through the generated
 // surface too (leaving it on the wrapper alone would have let the real
@@ -108,7 +116,7 @@ import {
 import type { AgendaGroup } from '@/lib/agenda-sort'
 import { formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
-import { taskMarkerNameKey } from '@/lib/task-states'
+import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -181,7 +189,7 @@ describe('AgendaResults', () => {
       ['DONE', 'Ship feature'],
     ] as const) {
       const marker = screen.getByRole('button', {
-        name: `${t(taskMarkerNameKey(state), { state })} ${text}`,
+        name: `${text} ${t(TASK_STATE_LABEL_KEYS[state])}`,
       })
       expect(within(marker).getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeInTheDocument()
     }
@@ -272,11 +280,11 @@ describe('AgendaResults', () => {
     expect(onNavigateToPage).toHaveBeenCalledWith('PAGE1', 'Page Title', 'B1')
   })
 
-  // 5. Empty state without filters shows "No tasks found"
-  it('shows "No tasks found" empty state when no filters active', () => {
+  // 5. Empty state without filters shows "No tasks yet"
+  it('shows "No tasks yet" empty state when no filters active', () => {
     render(<AgendaResults {...defaultProps({ blocks: [], hasActiveFilters: false })} />)
 
-    expect(screen.getByText(/No tasks found/)).toBeInTheDocument()
+    expect(screen.getByText(/No tasks yet/)).toBeInTheDocument()
   })
 
   // 6. Empty state with filters shows "No blocks match" + clear button
@@ -298,7 +306,7 @@ describe('AgendaResults', () => {
   })
 
   // 6b. Error state renders a distinct error card (NOT the benign
-  // "No tasks found" empty state) so a backend failure is distinguishable
+  // "No tasks yet" empty state) so a backend failure is distinguishable
   // from a genuinely empty agenda; Retry re-invokes onRetry.
   it('#1345: renders error card (not empty state) and Retry re-runs the query', async () => {
     const user = userEvent.setup()
@@ -529,6 +537,25 @@ describe('AgendaResults', () => {
     ])
   })
 
+  it('has Move to today beside Overdue alone, for the tasks under it', async () => {
+    const blocks = [
+      makeBlock({ id: 'NOW', due_date: format(new Date(), 'yyyy-MM-dd'), todo_state: 'TODO' }),
+      makeBlock({ id: 'LATE', due_date: '2020-01-02', todo_state: 'TODO' }),
+      makeBlock({ id: 'LATER', scheduled_date: '2020-01-03', todo_state: 'TODO' }),
+    ]
+    const { container } = render(<AgendaResults {...defaultProps({ blocks })} groupBy="date" />)
+    const button = screen.getByRole('button', { name: 'Move to today' })
+    expect(
+      within(button.closest('li') as HTMLElement).getByTestId('agenda-group-header'),
+    ).toHaveTextContent('Overdue')
+    expect(await axe(container)).toHaveNoViolations()
+
+    await userEvent.setup().click(button)
+    expect(mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual([
+      ['LATE', 'LATER'],
+    ])
+  })
+
   // `GROUP_I18N` (the label → i18n-key lookup for grouped headers)
   // used to be a plain `Record<string, string>` object literal indexed by
   // the raw, unsanitized `group.label`. `{}['constructor']` resolves
@@ -697,7 +724,7 @@ describe('AgendaResults', () => {
     expect(screen.getByText('1')).toHaveAttribute('data-variant', 'metadata')
   })
 
-  it('a journal page reads as the journal header does, in its group header and source link (#6544)', async () => {
+  it('a journal page reads as the journal header does, in its group header and its rows’ link (#6544)', async () => {
     localStorage.clear()
     const user = userEvent.setup()
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -706,9 +733,14 @@ describe('AgendaResults', () => {
     const blocks = [makeBlock({ id: 'B1', page_id: 'DAY', content: 'Task today' })]
     const pageTitles = new Map([['DAY', today]])
 
-    render(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />)
+    const { rerender } = render(
+      <AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />,
+    )
 
     expect(screen.getByTestId('agenda-group-header')).toHaveTextContent(`${journalHeader} 1`)
+    // The heading names the page, so its rows do not.
+    expect(screen.queryByRole('link', { name: journalHeader })).toBeNull()
+    rerender(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="date" />)
     useNavigationStore.setState({ currentView: 'pages' })
     await user.click(screen.getByRole('link', { name: journalHeader }))
     // Only the display changes: the stored ISO title still routes to that journal day.
@@ -721,9 +753,12 @@ describe('AgendaResults', () => {
     const blocks = [makeBlock({ id: 'B1', page_id: 'DAY', content: 'Task' })]
     const pageTitles = new Map([['DAY', '2026-11-11']])
 
-    render(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />)
-
+    const { rerender } = render(
+      <AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="page" />,
+    )
     expect(screen.getByTestId('agenda-group-header')).toHaveTextContent('11/11/2026 1')
+
+    rerender(<AgendaResults {...defaultProps({ blocks, pageTitles })} groupBy="date" />)
     expect(screen.getByRole('link', { name: '11/11/2026' })).toBeInTheDocument()
   })
 
@@ -801,6 +836,36 @@ describe('AgendaResults', () => {
     expect(items[0]).toHaveTextContent('High prio')
     expect(items[1]).toHaveTextContent('Low prio')
   })
+
+  it.each(['date', 'priority', 'state', 'page'] as const)(
+    'sorts within a group by what is chosen (group by %s)',
+    (groupBy) => {
+      const task = { due_date: '2099-01-05', todo_state: 'TODO', priority: '2' }
+      // In one group each time, and led by another task in every other sort.
+      const own = {
+        date: { due_date: '2099-01-05', todo_state: 'DONE' },
+        priority: { due_date: '2099-01-04' },
+        state: { due_date: '2099-01-09' },
+        page: { due_date: '2099-01-09', todo_state: 'DONE' },
+      }[groupBy]
+      const sortBy = groupBy === 'priority' ? 'date' : 'priority'
+      const blocks = [
+        makeBlock({ id: 'A', content: 'second', ...task }),
+        makeBlock({
+          id: 'B',
+          content: 'first',
+          ...task,
+          ...own,
+          ...(sortBy === 'priority' && { priority: '1' }),
+        }),
+      ]
+      render(<AgendaResults {...defaultProps({ blocks })} groupBy={groupBy} sortBy={sortBy} />)
+      expect(screen.getAllByTestId('agenda-results-item').map((r) => r.textContent)).toEqual([
+        expect.stringContaining('first'),
+        expect.stringContaining('second'),
+      ])
+    },
+  )
 
   // 13. sortBy="state" sorts blocks by state first
   it('sortBy="state" sorts blocks by state first', () => {

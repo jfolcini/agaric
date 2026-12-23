@@ -55,6 +55,14 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+const mockedMoveToToday = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+)
+vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
+  moveToToday: mockedMoveToToday,
+}))
+
 // jsdom has no scroll geometry, so the virtualizer would lay out no rows: the
 // mock lays out every one.
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
@@ -94,6 +102,7 @@ import { toast } from 'sonner'
 import { makeBlock } from '@/__tests__/fixtures'
 import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { DuePanel } from '@/components/agenda/DuePanel'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -1437,6 +1446,7 @@ describe('DuePanel', () => {
 
     afterEach(() => {
       vi.useRealTimers()
+      localStorage.removeItem('agaric:duePanel:groupBy')
     })
 
     it('counts each tab and shows every bucket under its heading on All', async () => {
@@ -1453,6 +1463,54 @@ describe('DuePanel', () => {
         'No date',
       ])
       expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it.each(['none', 'page'])(
+      'has Move to today beside Overdue alone, for the tasks under it (group by %s)',
+      async (choice) => {
+        localStorage.setItem('agaric:duePanel:groupBy', choice)
+        const user = userEvent.setup()
+        render(<DuePanel date={TODAY} />)
+        await findRows(6)
+        const button = screen.getByRole('button', { name: 'Move to today' })
+        expect(
+          within(button.closest('li') as HTMLElement).getByRole('heading', { level: 2 }),
+        ).toHaveTextContent('Overdue')
+
+        await user.dblClick(button)
+        expect(mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual(
+          [['LATE']],
+        )
+      },
+    )
+
+    it.each(['{Enter}', ' '])('Move to today takes "%s" from the list', async (key) => {
+      const onNavigateToPage = vi.fn()
+      render(<DuePanel date={TODAY} onNavigateToPage={onNavigateToPage} />)
+      await findRows(6)
+      screen.getByRole('button', { name: 'Move to today' }).focus()
+      await userEvent.setup().keyboard(key)
+      expect(mockedMoveToToday).toHaveBeenCalledOnce()
+      expect(onNavigateToPage).not.toHaveBeenCalled()
+    })
+
+    it('takes a dragged task on Today and No date: their tabs, their groups on All, their lists (#7616)', async () => {
+      const { container } = render(<DuePanel date={TODAY} />)
+      await findRows(6)
+      const days = (root: ParentNode) =>
+        [...root.querySelectorAll<HTMLElement>('[data-drop-date]')].map(
+          (el) => el.dataset['dropDate'],
+        )
+      const TABS = [TODAY, NO_DATE]
+      expect(days(screen.getByRole('tablist'))).toEqual(TABS)
+      expect(days(container)).toEqual([...TABS, ...TABS])
+
+      const user = userEvent.setup()
+      const list = () => container.querySelector<HTMLElement>('.due-panel-content')
+      await user.click(screen.getByRole('tab', { name: /^Today/ }))
+      expect(list()?.dataset['dropDate']).toBe(TODAY)
+      await user.click(screen.getByRole('tab', { name: /^Later/ }))
+      expect(list()).not.toHaveAttribute('data-drop-date')
     })
 
     it('says how late a task is once, and leaves today out of the rows under Today (#7590)', async () => {

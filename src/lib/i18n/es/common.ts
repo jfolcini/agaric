@@ -547,11 +547,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Ejecutar comprobación',
   'integrity.resultLabel': 'Resultado de la comprobación de integridad',
   'integrity.runFailed': 'La comprobación de integridad ha fallado',
-  'integrity.cleanTitle': 'Todo coincide',
-  'integrity.cleanDetail_one':
-    'Se han reconstruido todas las tablas derivadas a partir de {{count}} bloque el {{date}} y no se han encontrado diferencias.',
-  'integrity.cleanDetail_other':
-    'Se han reconstruido todas las tablas derivadas a partir de {{count}} bloques el {{date}} y no se han encontrado diferencias.',
+  'integrity.cleanTitle': 'Todo está en orden',
+  'integrity.cleanDetail_one': '{{count}} bloque comprobado.',
+  'integrity.cleanDetail_other': '{{count}} bloques comprobados.',
   'integrity.divergedSummary_one':
     '{{count}} fila no coincide con una reconstrucción nueva ({{blocks}} bloques comprobados, {{date}}).',
   'integrity.divergedSummary_other':
@@ -750,6 +748,24 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Se ha cancelado el arrastre de {{block}}.',
   'dnd.screenReaderInstructions':
     'Para levantar un bloque, pulsa la barra espaciadora o Enter. Mientras lo arrastras, usa las flechas para moverlo arriba, abajo o cambiar su nivel de sangría. Vuelve a pulsar la barra espaciadora o Enter para soltar el bloque en su nueva posición, o pulsa Escape para cancelar.',
+
+  'filters.addFilter': 'Añadir filtro',
+  'filters.add': 'Añadir',
+  'filters.back': 'Volver a todos los filtros',
+  'filters.pickProperty': 'Elige una propiedad',
+  'filters.noProperties': 'Aún no hay propiedades',
+  'filters.pathPlaceholder': 'p. ej., Trabajo/*',
+  'filters.example.tag': '#trabajo',
+  'filters.example.tagPrefix': 'trabajo/',
+  'filters.example.path': 'Trabajo/*',
+  'filters.example.property': 'estado = hecho',
+  'filters.example.text': 'reunión',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'esta semana',
+  'filters.example.dateNear': 'hoy',
+  'filters.example.dateBefore': 'antes de una fecha',
+  'filters.example.dateAfter': 'después de una fecha',
+  'filters.example.page': 'una página',
   'filters.title': 'Filtros',
   'filters.titleWithCount_one': 'Filtros, {{count}} activo',
   'filters.titleWithCount_other': 'Filtros, {{count}} activos',

@@ -81,7 +81,7 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
       'pill right vs list right',
     ).toBeLessThan(2)
 
-    // The type select and its ⓘ share a row; Diff and Reset sit above the text.
+    // The type select and its ⓘ share a row; Diff and Go back sit above the text.
     const select = await box(page.locator('#op-type-filter'))
     const help = await box(page.getByTestId('history-filter-legend-trigger'))
     expect(
@@ -90,7 +90,7 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
     ).toBeLessThan(2)
     const item = page.getByTestId('history-item-0')
     const preview = await box(item.locator('.history-item-preview'))
-    for (const name of ['Diff', 'Reset']) {
+    for (const name of ['Diff', 'Go back to here']) {
       const button = await box(item.getByRole('button', { name: new RegExp(name) }))
       expect(button.y + button.height, `${name} bottom vs the text's top`).toBeLessThanOrEqual(
         preview.y,

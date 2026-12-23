@@ -11,7 +11,7 @@ import {
   failNext,
   getConsoleErrors,
   navigateToView,
-  openAddFilter,
+  pickFilterRow,
   test,
   waitForBoot,
 } from './helpers'
@@ -139,17 +139,14 @@ test('a saved view restores its sort and filter chips, stays out of the list, an
   page,
 }) => {
   const sort = page.getByRole('combobox', { name: 'Sort order' })
-  const orphanChip = page.getByRole('group', { name: 'Filter: Orphan', exact: true })
+  const orphanChip = page.getByRole('group', { name: 'Filter: No links in or out', exact: true })
   const journalChip = page.getByRole('group', { name: 'Filter: Exclude journal pages' })
   const savedViews = page.getByTestId('saved-views-trigger')
   // Orphans outside the journal, most child blocks first (`compareMetaRows`).
   const viewRows = ['Projects', 'Meeting Notes Template', 'Meetings']
 
   await selectSort(page, 'Most content')
-  await openAddFilter(page)
-  await activePopover(page)
-    .getByRole('button', { name: /^Orphan/ })
-    .click()
+  await pickFilterRow(page, 'No links in or out')
   await expect(orphanChip).toBeVisible()
   await expect(flatPageTitles(page)).toHaveText(viewRows)
 

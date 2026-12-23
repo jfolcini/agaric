@@ -9,10 +9,11 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activePopover,
+  chooseSelectOption,
   expect,
   ipc,
   navigateToView,
+  pickFilterRow,
   showJournalPages,
   test,
   waitForBoot,
@@ -46,10 +47,7 @@ test('Exclude journal pages, added back from the menu, hides the daily page and 
   await expect(count).toHaveText('6 pages')
   await expect(daily).toHaveCount(1)
 
-  await filterRow.getByRole('button', { name: 'Add filter', exact: true }).click()
-  await activePopover(page)
-    .getByRole('button', { name: /^Exclude journal pages/ })
-    .click()
+  await pickFilterRow(page, 'Exclude journal pages', filterRow)
   await expect(chip).toBeVisible()
   await expect(count).toHaveText('5 matching pages')
   await expect(daily).toHaveCount(0)
@@ -81,17 +79,12 @@ test('Has property "is" compares a number property as a number @pages', async ({
   })
   await openPagesView(page)
 
-  await page
-    .getByTestId('page-browser-filter-row')
-    .getByRole('button', { name: 'Add filter', exact: true })
-    .click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Has property/ }).click()
-  await pop.getByPlaceholder('Property key').fill('estimate')
+  const pop = await pickFilterRow(page, 'Has property', page.getByTestId('page-browser-filter-row'))
+  await chooseSelectOption(page, 'Property key', 'estimate')
   const value = pop.getByLabel('Value', { exact: true })
   await expect(value).toHaveAttribute('type', 'number')
   await value.fill('3')
-  await pop.getByRole('button', { name: 'Apply' }).click()
+  await pop.getByRole('button', { name: 'Add', exact: true }).click()
 
   await navigateToView(page, 'Journal')
   await openPagesView(page)
@@ -104,13 +97,8 @@ test('Has property "is" compares a number property as a number @pages', async ({
 test('Page path refuses an unclosed bracket in the editor @pages', async ({ page }) => {
   await waitForBoot(page)
   await openPagesView(page)
-  await page
-    .getByTestId('page-browser-filter-row')
-    .getByRole('button', { name: 'Add filter', exact: true })
-    .click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Page path/ }).click()
-  await pop.getByPlaceholder('e.g. Projects/*').fill('Projects/[ab')
-  await expect(pop.getByRole('alert')).toHaveText(/unbalanced bracket/)
-  await expect(pop.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  const pop = await pickFilterRow(page, 'Page path', page.getByTestId('page-browser-filter-row'))
+  await pop.getByLabel('Page path').fill('Projects/[ab')
+  await expect(pop.getByRole('alert')).toHaveText('That page name pattern is not valid.')
+  await expect(pop.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
 })

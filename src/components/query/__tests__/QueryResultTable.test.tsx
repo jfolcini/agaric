@@ -229,7 +229,7 @@ describe('QueryResultTable', () => {
     const rows = screen.getAllByRole('row')
     expect(within(rows[2] as HTMLElement).queryByTestId('task-marker')).toBeNull()
     const checkbox = within(rows[1] as HTMLElement).getByTestId('task-marker')
-    expect(checkbox).toHaveAccessibleName(/DOING.*Task A$/)
+    expect(checkbox).toHaveAccessibleName('Task A In progress')
     expect(await axe(container)).toHaveNoViolations()
 
     await userEvent.setup().click(checkbox)

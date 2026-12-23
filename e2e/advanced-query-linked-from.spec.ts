@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { activePopover, expect, navigateToView, settleBackend, test, waitForBoot } from './helpers'
+import { expect, navigateToView, pickFilterRow, settleBackend, test, waitForBoot } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
@@ -51,9 +51,7 @@ test('Linked from a page matches what a block on that page links to @search @pag
   await navigateToView(page, 'Advanced query')
 
   const root = page.getByRole('group', { name: 'Filter', exact: true })
-  await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Linked from/ }).click()
+  const pop = await pickFilterRow(page, 'Linked from', root)
   await pop.getByRole('textbox', { name: 'Search pages' }).fill('Facet link source')
   await pop.getByRole('button', { name: 'Facet link source', exact: true }).click()
   await expect(root.getByRole('group', { name: /^linked from / })).toBeVisible()

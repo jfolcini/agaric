@@ -323,6 +323,22 @@ function compareSortKeys(x: SortKey, y: SortKey): number {
   return 0
 }
 
+/**
+ * The Trash lists a block with nothing in it only when asked to. Mirrors the
+ * condition `pagination::list_trash` and `count_trash_inner` share.
+ */
+function hasSomethingToRestore(b: Record<string, unknown>): boolean {
+  const id = b['id'] as string
+  return (
+    ((b['content'] as string | null) ?? '').trim() !== '' ||
+    ['todo_state', 'priority', 'due_date', 'scheduled_date'].some((key) => b[key] != null) ||
+    [...blocks.values()].some((child) => child['parent_id'] === id) ||
+    [...attachments.values()].some((file) => file['block_id'] === id) ||
+    (properties.get(id)?.size ?? 0) > 0 ||
+    (blockTags.get(id)?.size ?? 0) > 0
+  )
+}
+
 /** `ORDER BY deleted_at DESC, id ASC` — `list_trash` (`pagination::list_trash`). */
 function compareTrashKeys(x: SortKey, y: SortKey): number {
   const lead = compareSortKeys(x.slice(0, 1), y.slice(0, 1))
@@ -1407,6 +1423,7 @@ export const blocksHandlers = {
     const roots = [...blocks.values()].filter((b) => {
       if (!b['deleted_at']) return false
       if (ownerSpaceOf(b) !== spaceId) return false
+      if (!a['includeEmpty'] && !hasSomethingToRestore(b)) return false
       const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
       return parent == null || parent['deleted_at'] !== b['deleted_at']
     })
@@ -2390,7 +2407,7 @@ export const blocksHandlers = {
     const spaceId = readActiveSpaceScope('count_trash', a)
     let count = 0
     for (const b of blocks.values()) {
-      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId) count++
+      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId && hasSomethingToRestore(b)) count++
     }
     return count
   },

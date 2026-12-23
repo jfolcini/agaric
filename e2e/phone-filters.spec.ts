@@ -8,11 +8,11 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import {
   addPagesFilterInSheet,
-  chooseSelectOption,
   expect,
   navigateToView,
   openFiltersSheet,
   openMobileSidebar,
+  pickFilterRow,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -93,8 +93,8 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await page.setViewportSize({ width: 320, height: 700 })
     await navigateToView(page, 'Pages')
     const sheet = await openFiltersSheet(page)
-    await addPagesFilterInSheet(page, sheet, 'Orphan')
-    await addPagesFilterInSheet(page, sheet, 'Stub')
+    await addPagesFilterInSheet(page, sheet, 'No links in or out')
+    await addPagesFilterInSheet(page, sheet, 'Empty page')
     await addPagesFilterInSheet(page, sheet, 'No inbound links')
     await closeSheet(sheet)
     await expect(filtersButton(page)).toHaveAccessibleName('Filters, 4 active')
@@ -104,7 +104,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     expect(await filtersButton(page).getByText('4').evaluate(right)).toBeLessThan(button)
 
     const chips = chipLine(page).locator('[data-slot="filter-pill"]')
-    await expect(chips).toHaveText(['Orphan', 'Stub', 'No inbound links'])
+    await expect(chips).toHaveText(['No links in or out', 'Empty page', 'No inbound links'])
     // One line, wider than the screen, that scrolls by itself.
     const tops = await chips.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
     expect(new Set(tops).size).toBe(1)
@@ -116,7 +116,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
 
     // The chip taken away is the one tapped, not the one before it in the whole list.
     await chips.last().getByRole('button').tap()
-    await expect(chips).toHaveText(['Orphan', 'Stub'])
+    await expect(chips).toHaveText(['No links in or out', 'Empty page'])
     await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 active')
 
     await openFiltersSheet(page)
@@ -183,9 +183,8 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     const sheet = await openFiltersSheet(page)
     await sheet.getByRole('switch', { name: 'Exclude journal pages', exact: true }).tap()
     await expect(nodes).toHaveCount(6)
-    await sheet.getByRole('button', { name: 'Add filter', exact: true }).tap()
-    await chooseSelectOption(page, 'Select a dimension', 'Has backlinks')
-    await page.getByRole('button', { name: 'Apply', exact: true }).tap()
+    const menu = await pickFilterRow(page, 'Has backlinks', sheet)
+    await menu.getByRole('button', { name: 'Yes', exact: true }).tap()
     await expect(sheet.getByTestId('graph-filter-count')).toBeVisible()
     await closeSheet(sheet)
     await expect(nodes).toHaveCount(2)

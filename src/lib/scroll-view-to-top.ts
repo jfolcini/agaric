@@ -1,4 +1,4 @@
-/** The view's scroller and the lists that scroll inside it (Pages, Agenda, Search). */
+/** The view's scroller and the lists that scroll inside it (Pages, Search). */
 const SCROLLERS =
   '#main-content, #main-content [data-slot="scroll-area-viewport"], #main-content .overflow-y-auto'
 

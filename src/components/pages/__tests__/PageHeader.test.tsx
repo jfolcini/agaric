@@ -23,6 +23,7 @@ import type { StoreApi } from 'zustand'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
 import {
   HeaderBarSlot,
   ViewHeaderOutletProvider,
@@ -667,8 +668,52 @@ describe('PageHeader title left while it is edited', () => {
 
     expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Tag/new', baseText: null }])
     expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack).toHaveLength(1)
-    // One op: no tag was renamed with the page, so none is looked up.
-    expect(tagLookups()).toBe(lookupsBefore)
+    // One op: no tag was renamed with the page, so only the look for tags under it reads them.
+    expect(tagLookups()).toBe(lookupsBefore + 1)
+  })
+
+  it('asks whether the pages under it follow, and one undo entry holds them all', async () => {
+    const { unmount } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    mockedInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'edit_block')
+        return { block_type: 'page', op_refs: [{ device_id: 'dev1', seq: 9 }] }
+      if (cmd === 'edit_blocks_batch')
+        return { skipped: [], op_refs: [{ device_id: 'dev1', seq: 10 }] }
+      return cmd === 'list_all_pages_in_space' ? [{ id: 'PAGE_2', content: 'Old/Sub' }] : null
+    })
+    await retypeTitle('New')
+    unmount()
+
+    expect((await answerNestedRename(true)).renames).toEqual([
+      { id: 'PAGE_2', from: 'Old/Sub', to: 'New/Sub' },
+    ])
+
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('2 pages renamed'))
+    expect(
+      useUndoStore
+        .getState()
+        .pages.get('PAGE_1')
+        ?.undoStack.map((entry) => entry.refs?.map((ref) => ref.seq)),
+    ).toEqual([[9, 10]])
+  })
+
+  it('keeps two renames of a page two undo steps', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => void vi.useRealTimers())
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    let seq = 0
+    mockedInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'edit_block')
+        return { block_type: 'page', op_refs: [{ device_id: 'dev1', seq: ++seq }] }
+      return cmd === 'list_all_pages_in_space' ? [] : null
+    })
+    for (const title of ['New', 'Newer']) {
+      vi.setSystemTime(Date.now() + 60_000)
+      await (await retypeTitle(title)).tab()
+      await waitFor(() => expect(editBlockCalls().at(-1)).toMatchObject({ toText: title }))
+      await act(async () => {})
+    }
+    expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack).toHaveLength(2)
   })
 
   it('leaves a title typed back as it was alone, so the caret stays', async () => {
@@ -1909,7 +1954,7 @@ describe('PageHeader kebab menu (#639)', () => {
     })
   })
 
-  it('shows "Save as template" when page is not a template', async () => {
+  it('shows "Use as template" when page is not a template', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -1924,10 +1969,10 @@ describe('PageHeader kebab menu (#639)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Save as template/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Use as template/i)).toBeInTheDocument()
   })
 
-  it('shows "Remove template status" when page is a template', async () => {
+  it('shows "Stop using as template" when page is a template', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -1951,7 +1996,7 @@ describe('PageHeader kebab menu (#639)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Remove template status/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Stop using as template/i)).toBeInTheDocument()
   })
 
   it('shows "Set as journal template" when page is not a journal template', async () => {
@@ -2014,7 +2059,7 @@ describe('PageHeader kebab menu (#639)', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Save as template/i))
+    await user.click(await screen.findByText(/Use as template/i))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
@@ -2309,7 +2354,7 @@ describe('PageHeader error paths', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Save as template/i))
+    await user.click(await screen.findByText(/Use as template/i))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to update template status')
@@ -2341,7 +2386,7 @@ describe('PageHeader error paths', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Remove template status/i))
+    await user.click(await screen.findByText(/Stop using as template/i))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to update template status')

@@ -798,17 +798,14 @@ describe('AdvancedQueryView', () => {
     const groupBy = (key: GroupSpec['key']) =>
       useAdvancedQueryStore.getState().setGroupBy(SPACE_ID, { key })
 
-    it('lays a State grouping out as one column per task state once Board is picked', async () => {
+    it('groups by State, one column per task state, once Board is picked with no group key', async () => {
       const user = userEvent.setup()
       serveMockBackend()
       render(<AdvancedQueryView />)
-      expect(boardSegment()).toBeDisabled()
-
-      act(() =>
-        useAdvancedQueryStore.getState().setGroupBy(SEEDED_SPACE, { key: { type: 'State' } }),
-      )
-      await waitFor(() => expect(boardSegment()).toBeEnabled())
       await user.click(boardSegment())
+      expect(screen.getByTestId('advanced-query-group')).toHaveTextContent(
+        t('advancedQuery.group.state'),
+      )
 
       const columns = await screen.findAllByTestId('query-board-column')
       expect(columns.map((c) => c.getAttribute('aria-label'))).toEqual([
@@ -875,8 +872,12 @@ describe('AdvancedQueryView', () => {
       )
       groupBy({ type: 'Property', key: 'stage' })
       render(<AdvancedQueryView />)
-      await unfoldForm(userEvent.setup())
+      const user = userEvent.setup()
+      await unfoldForm(user)
       await waitFor(() => expect(boardSegment()).toBeEnabled())
+      // The key that was chosen stays.
+      await user.click(boardSegment())
+      expect(await screen.findByRole('region', { name: 'later' })).toBeInTheDocument()
 
       act(() => groupBy({ type: 'Property', key: 'effort' }))
       await waitFor(() => expect(boardSegment()).toBeDisabled())
@@ -978,7 +979,7 @@ describe('AdvancedQueryView', () => {
       // Add a Tag leaf into the nested mini-builder (a SECOND Add-filter dialog).
       await user.click(within(editor).getByRole('button', { name: 'Add filter' }))
       const inner = await waitFor(() => {
-        const all = screen.getAllByRole('dialog', { name: 'Add a filter' })
+        const all = screen.getAllByRole('dialog', { name: 'Add filter' })
         if (all.length < 2) throw new Error('inner popover not yet open')
         return all.at(-1) as HTMLElement
       })
@@ -989,13 +990,13 @@ describe('AdvancedQueryView', () => {
       await waitFor(() =>
         expect(
           within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-            name: 'Apply',
+            name: 'Add',
           }),
         ).toBeEnabled(),
       )
       await user.click(
         within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
-          name: 'Apply',
+          name: 'Add',
         }),
       )
 
@@ -1041,28 +1042,33 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     )
   })
 
+  const trigger = () => screen.getByTestId('saved-views-trigger')
+
+  async function openMenu(): Promise<HTMLElement> {
+    await userEvent.setup().click(trigger())
+    return screen.findByTestId('saved-views-menu')
+  }
+
   async function saveViewNamed(name: string): Promise<void> {
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: t('advancedQuery.savedViews.saveTitle') }),
-    )
+    await user.click(within(await openMenu()).getByTestId('saved-views-save-current'))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox'), name)
-    await user.click(within(dialog).getByRole('button', { name: t('rename.save') }))
+    await user.click(within(dialog).getByRole('button', { name: t('pageBrowser.savedViews.save') }))
   }
 
   it('saves the current query as a view page of this space and lists it after a remount', async () => {
     const { unmount } = render(<AdvancedQueryView />)
     await saveViewNamed('My saved query')
 
-    const list = await screen.findByTestId('saved-views-list')
-    expect(within(list).getByText('My saved query')).toBeInTheDocument()
+    // The button names the view the query on screen now is.
+    await waitFor(() => expect(trigger()).toHaveTextContent('My saved query'))
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
     unmount()
 
     render(<AdvancedQueryView />)
-    const rows = await screen.findAllByTestId('saved-view-row')
-    expect(rows.map((row) => row.querySelector('span')?.textContent)).toEqual(['My saved query'])
+    const rows = await within(await openMenu()).findAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(['My saved query'])
     // The stored spec is the serialized filter + controls (no pagination).
     const [view] = await loadSavedViews(SEED_IDS.SPACE_PERSONAL)
     expect(view?.payload).toEqual({
@@ -1084,13 +1090,12 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     expect(edit).toHaveAttribute('aria-expanded', 'true')
 
     await userEvent.setup().click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.loadTitle', { name: 'My saved query' }),
+      await within(await openMenu()).findByRole('button', {
+        name: t('pageBrowser.savedViews.apply', { name: 'My saved query' }),
       }),
     )
     expect(edit).toHaveAttribute('aria-expanded', 'false')
-    // The Load button folded away with the form; focus moves to Edit query.
-    expect(edit).toHaveFocus()
+    await waitFor(() => expect(trigger()).toHaveFocus())
   })
 
   it('refuses a name a page of the space holds, and stamps nothing', async () => {
@@ -1137,12 +1142,13 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
   it("does not list another space's views", async () => {
     const { unmount } = render(<AdvancedQueryView />)
     await saveViewNamed('Personal view')
-    await screen.findByText('Personal view')
+    await waitFor(() => expect(trigger()).toHaveTextContent('Personal view'))
     unmount()
 
     useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
     render(<AdvancedQueryView />)
-    expect(await screen.findByText(t('advancedQuery.savedViews.empty'))).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(await within(menu).findByText(t('pageBrowser.savedViews.empty'))).toBeInTheDocument()
   })
 
   it('refuses to save with no active space', async () => {

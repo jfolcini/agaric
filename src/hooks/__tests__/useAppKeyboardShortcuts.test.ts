@@ -656,10 +656,6 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
     expect(palette()).toMatchObject({ open: true, newTab: false })
 
     fireEvent.keyDown(window, { key: 't', ctrlKey: true })
-    palette().close()
-    expect(palette().newTab).toBe(false)
-
-    fireEvent.keyDown(window, { key: 't', ctrlKey: true })
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
     expect(palette()).toMatchObject({ open: true, newTab: false })
   })

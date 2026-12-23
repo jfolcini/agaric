@@ -438,6 +438,15 @@ describe('ConfirmDialog', () => {
       expect(actionBtn.querySelector('.animate-spin')).toBeTruthy()
     })
 
+    it('scrolls a tall body, so the buttons stay in view', () => {
+      render(
+        <ConfirmDialog {...mobileProps}>
+          <p>Body</p>
+        </ConfirmDialog>,
+      )
+      expect(screen.getByText('Body').closest('[data-slot="sheet-body"]')).toBeInTheDocument()
+    })
+
     it('renders children slot content', () => {
       render(
         <ConfirmDialog {...mobileProps}>

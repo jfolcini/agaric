@@ -23,8 +23,6 @@ const {
   toastMock,
   mockSetState,
   mockSetWaiting,
-  mockSetOpsReceived,
-  mockSetOpsSent,
   mockUpdateLastSynced,
   mockLoad,
   mockLoad1Embed,
@@ -46,8 +44,6 @@ const {
 
   const setState = vi.fn()
   const setWaiting = vi.fn()
-  const setOpsReceived = vi.fn()
-  const setOpsSent = vi.fn()
   const updateLastSynced = vi.fn()
   const load = vi.fn().mockResolvedValue(undefined)
   // A SECOND mounted page store so targeted-vs-fallback tests can
@@ -107,8 +103,6 @@ const {
     toastMock: mock,
     mockSetState: setState,
     mockSetWaiting: setWaiting,
-    mockSetOpsReceived: setOpsReceived,
-    mockSetOpsSent: setOpsSent,
     mockUpdateLastSynced: updateLastSynced,
     mockLoad: load,
     mockLoad1Embed: load1Embed,
@@ -138,8 +132,6 @@ vi.mock('@/stores/sync', () => ({
     getState: vi.fn(() => ({
       setState: mockSetState,
       setWaiting: mockSetWaiting,
-      setOpsReceived: mockSetOpsReceived,
-      setOpsSent: mockSetOpsSent,
       updateLastSynced: mockUpdateLastSynced,
       peers: mockSyncPeers,
     })),
@@ -411,8 +403,6 @@ describe('useSyncEvents', () => {
       })
 
       expect(mockSetState).toHaveBeenCalledWith('idle')
-      expect(mockSetOpsReceived).toHaveBeenCalledWith(10)
-      expect(mockSetOpsSent).toHaveBeenCalledWith(7)
       expect(mockUpdateLastSynced).toHaveBeenCalledWith(expect.any(String))
 
       unmount()
@@ -737,7 +727,6 @@ describe('useSyncEvents', () => {
       // The liveness signals still fire — silence is not the same as the app
       // pretending no sync happened.
       expect(mockUpdateLastSynced).toHaveBeenCalledTimes(10)
-      expect(mockSetOpsReceived).toHaveBeenCalledWith(2)
 
       unsubscribe()
       unmount()
@@ -1134,7 +1123,6 @@ describe('useSyncEvents', () => {
       // Unlike sync:complete, blocks:changed carries no ops counts and shows
       // no toast — it is a pure reconciliation signal.
       expect(mockSetState).not.toHaveBeenCalled()
-      expect(mockSetOpsReceived).not.toHaveBeenCalled()
 
       unmount()
     })

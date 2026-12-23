@@ -10,6 +10,7 @@ import {
   focusBlockById,
   navigateToView,
   openPage,
+  pickFilterRow,
   saveBlock,
   searchResultIds,
   seedSearchBlocks,
@@ -86,8 +87,7 @@ test.describe('The edited: filter @search @editor', () => {
     await submitSearch(page, 'path:Projects dunnart')
     await expect.poll(() => searchResultIds(page)).toEqual([edited, untouched].toSorted())
 
-    await page.getByTestId('add-filter-button').click()
-    await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
+    await pickFilterRow(page, 'Last edited')
     await chooseSelectOption(page, 'Date filter shape', 'Number of days')
     await page.getByRole('spinbutton', { name: 'Number of days' }).fill('3')
     await page.getByRole('button', { name: 'Add', exact: true }).click()

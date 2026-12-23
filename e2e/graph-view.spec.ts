@@ -1,7 +1,15 @@
 import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, navigateToView, openPage, settleBackend, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  openPage,
+  pickFilterRow,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E tests for the GraphView component.
@@ -194,10 +202,7 @@ test.describe('Graph view @graph @pages', () => {
     const templateNode = nodeGroups.filter({ hasText: 'Meeting Notes Template' })
     await expect(templateNode).toHaveCount(1)
 
-    await page.getByRole('button', { name: 'Add filter' }).click()
-    await page.getByRole('combobox', { name: 'Select a dimension' }).click()
-    await page.getByRole('option', { name: 'Exclude templates' }).click()
-    await page.getByRole('button', { name: 'Apply' }).click()
+    await pickFilterRow(page, 'Exclude templates')
 
     // The template page's node disappears and the total node count drops by
     // exactly one — a broken filter would either change nothing (matcher

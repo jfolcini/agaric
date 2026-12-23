@@ -89,14 +89,14 @@ test.describe('Task state changes in agenda @journal @editor', () => {
       .filter({ has: todoCheckbox })
       .first()
     const id = await task.getAttribute('data-block-id')
-    await task.getByRole('button', { name: 'Task: TODO. Click to complete.' }).click()
+    await task.getByRole('button', { name: /To do$/ }).click()
 
     await expect(blockRow(page, id ?? '').getByTestId('task-checkbox-done')).toBeVisible()
   })
 
   test('clicking task checkbox marks DOING as DONE', async ({ page }) => {
     // BLOCK_DAILY_4 has todo_state = 'DOING'
-    const doingButton = page.locator('button[aria-label*="Task: DOING"]').first()
+    const doingButton = page.locator('button[aria-label="In progress"]').first()
     await expect(doingButton).toBeVisible({ timeout: 5000 })
 
     await doingButton.click()
@@ -438,21 +438,6 @@ test.describe('Page-centric agenda defaults @journal', () => {
     // BLOCK_PROJ_3 "Update dependencies" is undated (todo_state=DONE, no dates)
     // It should appear in the agenda results
     await expect(page.getByText('Update dependencies')).toBeVisible()
-  })
-
-  test('agenda view groups by page by default', async ({ page }) => {
-    // Switch to agenda view — default groupBy is 'page' since
-    await page.getByRole('tab', { name: 'Agenda view' }).click()
-    await expect(page.locator('[data-testid="agenda-view"]')).toBeVisible()
-
-    // Wait for results to load
-    const items = page.getByTestId('agenda-results-item')
-    await expect(items.first()).toBeVisible({ timeout: 5000 })
-
-    // Page group headers should appear (agenda groups by page by default)
-    const groupHeaders = page.getByTestId('agenda-group-header')
-    const headerCount = await groupHeaders.count()
-    expect(headerCount).toBeGreaterThanOrEqual(1)
   })
 
   test('group by page shows page name headers', async ({ page }) => {

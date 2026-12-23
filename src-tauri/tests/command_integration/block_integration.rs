@@ -751,7 +751,7 @@ async fn deleted_blocks_visible_in_list_blocks_show_deleted() {
     // Drain bg dispatches before reading materializer-affected state.
     settle(&mat).await;
     assign_all_to_test_space(&pool).await;
-    let trash = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into())
+    let trash = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
 
@@ -1589,7 +1589,7 @@ async fn list_blocks_show_deleted_returns_only_deleted() {
         .unwrap();
 
     assign_all_to_test_space(&pool).await;
-    let trash = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into())
+    let trash = list_trash_inner(&pool, None, None, TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
 

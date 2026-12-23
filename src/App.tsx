@@ -16,7 +16,9 @@ import { reloadMeetingLink } from '@/components/attachments/meeting-link'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
+import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
+import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -108,10 +110,8 @@ const WelcomeModal = lazy(() =>
 const GestureCoachMark = lazy(() =>
   import('@/components/mobile/GestureCoachMark').then((m) => ({ default: m.GestureCoachMark })),
 )
-// PERF (design-system review tier-2 #12): the shell-level dialogs
-// below are mounted unconditionally near the bottom of `App` but only
-// render content when their `open` boolean flips true. Code-splitting
-// them keeps `BugReportDialog → bug-report-zip.ts → jszip` (≈96 KB
+// PERF: code-splitting the shell-level dialogs, which `LazyOverlay` mounts on
+// their first opening, keeps `BugReportDialog → bug-report-zip.ts → jszip` (≈96 KB
 // `export-graph` chunk) and the `QuickCaptureDialog` editor surface off
 // the critical path until the user actually triggers each one. Each
 // component is a named export, so the dynamic-import re-export shape is
@@ -306,11 +306,10 @@ function syncStateLine(
 }
 
 /**
- * The App-level search overlays, each mounted only while its store's `open`
- * flag is set — the `KeyboardShortcuts` gate. All three render nothing
- * while closed, so mounting them at boot fetched and evaluated their chunks on
- * the boot path. They load on the first idle period instead, so the first
- * Cmd+K or sheet tap does not wait on the chunk.
+ * The App-level search overlays, each mounted once its store's `open` flag is
+ * set: all three render nothing while closed, so mounting them at boot fetched
+ * and evaluated their chunks on the boot path. They load on the first idle
+ * period instead, so the first Cmd+K or sheet tap does not wait on the chunk.
  *
  * Mutual exclusion: when the mobile search sheet shows a segment it mounts that
  * segment's body itself, so the matching App-level overlay hides rather than
@@ -321,8 +320,11 @@ function syncStateLine(
  * and because App sits at its cyclomatic-complexity ceiling.
  */
 function SearchOverlays(): ReactElement {
-  const paletteOpen = useCommandPaletteStore((s) => s.open)
-  const sheetSegment = useSearchSheetStore((s) => (s.open ? s.mode : null))
+  // The palette the sheet opened is the sheet's until it closes, not this one
+  // for the moment between the two.
+  const paletteOpen = useCommandPaletteStore((s) => s.open && !s.inSheet)
+  const sheetOpen = useSearchSheetStore((s) => s.open)
+  const sheetShowsPalette = useSearchSheetStore((s) => s.open && s.mode === 'all-pages')
   useEffect(() => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadTypedOverlays)
     else setTimeout(preloadTypedOverlays, 0)
@@ -330,20 +332,16 @@ function SearchOverlays(): ReactElement {
   return (
     <>
       <FindBar variant="overlay" />
-      {paletteOpen && sheetSegment !== 'all-pages' && (
-        <FeatureErrorBoundary name="Command palette" nameKey="errorBoundary.section.commandPalette">
-          <Suspense fallback={null}>
-            <CommandPalette />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
-      {sheetSegment !== null && (
-        <FeatureErrorBoundary name="Search sheet" nameKey="errorBoundary.section.searchSheet">
-          <Suspense fallback={null}>
-            <SearchSheet />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
+      <LazyOverlay
+        open={paletteOpen && !sheetShowsPalette}
+        name="Command palette"
+        nameKey="errorBoundary.section.commandPalette"
+      >
+        <CommandPalette open={paletteOpen && !sheetShowsPalette} />
+      </LazyOverlay>
+      <LazyOverlay open={sheetOpen} name="Search sheet" nameKey="errorBoundary.section.searchSheet">
+        <SearchSheet />
+      </LazyOverlay>
     </>
   )
 }
@@ -497,7 +495,6 @@ function App() {
     bugReportOpen,
     setBugReportOpen,
     bugReportPrefill,
-    setBugReportPrefill,
     quickCaptureOpen,
     quickCaptureOpened,
     setQuickCaptureOpen,
@@ -507,8 +504,9 @@ function App() {
     setShowNoPeersDialog,
     shortcutsOpen,
     setShortcutsOpen,
+    newPageOpen,
+    setNewPageOpen,
     newPage,
-    setNewPage,
     newMeetingOpen,
     setNewMeetingOpen,
   } = useAppDialogs()
@@ -930,20 +928,17 @@ function App() {
           float above every view without each view having to participate. */}
       <SearchOverlays />
       <ImportQuestionsHost />
-      {/* #754 — both overlays are gate-mounted so their lazy chunks stay
-          off the boot path. The `?` / palette open path lives in
-          `useAppDialogs` (the sheet can't open itself while unmounted);
-          the welcome gate reads the onboarding flag once per session. */}
-      {shortcutsOpen && (
-        <FeatureErrorBoundary
-          name="Keyboard shortcuts"
-          nameKey="errorBoundary.section.keyboardShortcuts"
-        >
-          <Suspense fallback={null}>
-            <KeyboardShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
+      {/* The `?` / palette open path lives in `useAppDialogs`: the sheet
+          can't open itself while unmounted. */}
+      <LazyOverlay
+        open={shortcutsOpen}
+        name="Keyboard shortcuts"
+        nameKey="errorBoundary.section.keyboardShortcuts"
+      >
+        <KeyboardShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      </LazyOverlay>
+      {/* Gate-mounted, so its chunk stays off the boot path; the gate reads
+          the onboarding flag once per session. */}
       {showWelcome && (
         <FeatureErrorBoundary name="Welcome" nameKey="errorBoundary.section.welcome">
           <Suspense fallback={null}>
@@ -967,33 +962,22 @@ function App() {
        * the dialog only sees them once a prefill payload exists, keeping
        * `exactOptionalPropertyTypes` happy.
        *
-       * PERF (design-system review tier-2 #12): gated on `bugReportOpen`
-       * and wrapped in `<Suspense fallback={null}>` so the jszip-heavy
-       * `export-graph` chunk only loads when the user actually opens the
-       * dialog. `useAppDialogs` sets the prefill payload *before*
-       * flipping `bugReportOpen=true`, so by the time the gate evaluates
-       * truthy the prefill is already in place.
+       * `useAppDialogs` sets the payload with `bugReportOpen`, so it is in
+       * place when the dialog mounts.
        */}
-      {bugReportOpen && (
-        <FeatureErrorBoundary name="Bug report" nameKey="errorBoundary.section.bugReport">
-          <Suspense fallback={null}>
-            <BugReportDialog
-              open={bugReportOpen}
-              onOpenChange={(open) => {
-                setBugReportOpen(open)
-                if (!open) setBugReportPrefill(null)
-              }}
-              {...(bugReportPrefill != null
-                ? {
-                    initialTitle: bugReportPrefill.message,
-                    initialDescription: bugReportPrefill.stack ?? '',
-                    integrityReport: bugReportPrefill.integrityReport,
-                  }
-                : {})}
-            />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
+      <LazyOverlay open={bugReportOpen} name="Bug report" nameKey="errorBoundary.section.bugReport">
+        <BugReportDialog
+          open={bugReportOpen}
+          onOpenChange={setBugReportOpen}
+          {...(bugReportPrefill != null
+            ? {
+                initialTitle: bugReportPrefill.message,
+                initialDescription: bugReportPrefill.stack ?? '',
+                integrityReport: bugReportPrefill.integrityReport,
+              }
+            : {})}
+        />
+      </LazyOverlay>
       <FeatureErrorBoundary name="Bottom bar" nameKey="errorBoundary.section.bottomBar">
         {/* Keyed by view: a new screen shows it again after a scroll down hid it. */}
         <PhoneNavBar key={viewKey} setQuickCaptureOpen={setQuickCaptureOpen} />
@@ -1020,36 +1004,33 @@ function App() {
       )}
       {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}
       <RepeatCancelDialog />
+      {/* Asked by `renameNested` after a rename; the renamed page may be gone by then. */}
+      <NestedRenameDialog />
       {/* The New page dialog (#5637): every new-page entry point opens it
-          through `openNewPageDialog`. Keyed by the pre-filled title so a
-          second open with another title starts fresh. */}
-      {newPage !== null && (
-        <FeatureErrorBoundary name="New page" nameKey="errorBoundary.section.newPage">
-          <Suspense fallback={null}>
-            <NewPageDialog
-              key={newPage.title}
-              open
-              onOpenChange={(open) => {
-                if (!open) setNewPage(null)
-              }}
-              initialTitle={newPage.title}
-              onOpenPage={newPage.newTab ? openInNewTab : handlePageSelect}
-            />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
+          through `openNewPageDialog`. Keyed by the pre-filled title so that
+          asking for another one while it is open starts fresh. */}
+      <LazyOverlay open={newPageOpen} name="New page" nameKey="errorBoundary.section.newPage">
+        <NewPageDialog
+          key={newPage.title}
+          open={newPageOpen}
+          onOpenChange={setNewPageOpen}
+          initialTitle={newPage.title}
+          onOpenPage={newPage.newTab ? openInNewTab : handlePageSelect}
+        />
+      </LazyOverlay>
       {/* The palette's New meeting (#5364): no block to link from, so the
           meeting is linked from its day's journal. */}
-      {newMeetingOpen && (
-        <FeatureErrorBoundary name="New meeting" nameKey="errorBoundary.section.newMeeting">
-          <Suspense fallback={null}>
-            <MeetingDialog
-              onClose={() => setNewMeetingOpen(false)}
-              onCreated={(created) => void reloadMeetingLink(created)}
-            />
-          </Suspense>
-        </FeatureErrorBoundary>
-      )}
+      <LazyOverlay
+        open={newMeetingOpen}
+        name="New meeting"
+        nameKey="errorBoundary.section.newMeeting"
+      >
+        <MeetingDialog
+          open={newMeetingOpen}
+          onClose={() => setNewMeetingOpen(false)}
+          onCreated={(created) => void reloadMeetingLink(created)}
+        />
+      </LazyOverlay>
       {/* #754 — sonner defaults `theme` to 'light', so without the prop
           `richColors` toasts rendered the light palette in dark themes.
           #733 — `isDark` comes from the now-module-level theme store, so

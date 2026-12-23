@@ -14,6 +14,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  openPageInNewTab,
   openSettingsTab,
   test,
   typeSlashCommand,
@@ -129,6 +130,18 @@ test('the current nav row, the chosen view and the selected tab stand out @setti
   await expect(tab('Appearance')).toBeFocused()
   await expect(tab('Appearance')).toHaveAttribute('aria-selected', 'true')
   expect(await seen(tab('Appearance'))).not.toEqual(selected)
+})
+
+test('the tab of a page left for another view does not look open @pages', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  await openPageInNewTab(page, 'Quick Notes')
+  const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
+  await expect(tabs).toHaveCount(2)
+  await expectApart(tabs.nth(1), tabs.nth(0))
+
+  await navigateToView(page, 'Tags')
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+  expect(await seen(tabs.nth(1))).toEqual(await seen(tabs.nth(0)))
 })
 
 test('only the chosen view of the journal is marked, not the others underlined @journal', async ({

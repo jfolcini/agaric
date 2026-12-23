@@ -287,7 +287,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
       await navigateToView(page, 'Journal')
       await page.getByRole('tab', { name: 'Weekly view' }).click()
       await page.setViewportSize({ width, height: 800 })
-      const day = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' }).first()
+      const day = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' }).first()
       await day.getByRole('button', { name: 'Add block', exact: true }).click()
       await expect(editor(page)).toBeFocused()
       await page.evaluate(() => {
@@ -388,7 +388,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
   }) => {
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'No blocks for' })
+    const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     const [upperId, lowerId] = await Promise.all([
       emptyDays.nth(0).getAttribute('id'),
       emptyDays.nth(1).getAttribute('id'),
@@ -414,7 +414,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
     await lower.locator('[data-testid="block-static"]').getByText('lower').click()
     await expect(lower.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     await expect(toolbar(page)).toHaveCount(1)
-    await toolbar(page).getByRole('button', { name: 'Toggle TODO state', exact: true }).click()
+    await toolbar(page).getByRole('button', { name: 'Make this a task', exact: true }).click()
     // In the notes: a day lists its tasks from other pages too.
     const ticks = (day: Locator) => day.getByTestId('block-tree').getByTestId('task-checkbox-todo')
     await expect(ticks(lower)).toHaveCount(1)
@@ -548,7 +548,7 @@ test.describe('page mode’s formatting toolbar in the view’s slot (#5691) @ed
 
     // A block command, which reaches page mode through the block command bus.
     await caret(page, 1, 'end')
-    await toolbar(page).getByRole('button', { name: 'Toggle TODO state', exact: true }).click()
+    await toolbar(page).getByRole('button', { name: 'Make this a task', exact: true }).click()
     await expect(
       page.locator(`${PAGE_EDITOR} [data-page-block-id="${ids[1]}"] [data-testid="task-marker"]`),
     ).toHaveCount(1)

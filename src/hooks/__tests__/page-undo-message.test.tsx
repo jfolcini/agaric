@@ -306,26 +306,41 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectMessage('Undid delete: “const a = 1”')
   })
 
-  it('is the last press’s, when the page reloads slower for the one before', async () => {
-    await act(() => store.getState().remove(idOf('Second idea')))
-    nextStep()
-    await act(() => store.getState().remove(idOf('Third idea')))
-    const load = store.getState().load
-    let finishFirst = () => {}
-    const firstLoad = new Promise<void>((resolve) => {
-      finishFirst = resolve
-    })
-    store.setState({
-      load: vi.fn(load).mockImplementationOnce(() => firstLoad.then(load)),
-    })
+  it.each([
+    ['Undid delete: “Second idea”', ['Second idea', 'Third idea']],
+    ['Nothing left to undo from this visit.', ['Third idea']],
+  ])(
+    'is the last press’s, when the page reloads slower for the one before: %s',
+    async (last, removed) => {
+      for (const text of removed) {
+        nextStep()
+        await act(() => store.getState().remove(idOf(text)))
+      }
+      const load = store.getState().load
+      let finishFirst = () => {}
+      const firstLoad = new Promise<void>((resolve) => {
+        finishFirst = resolve
+      })
+      store.setState({
+        load: vi.fn(load).mockImplementationOnce(() => firstLoad.then(load)),
+      })
 
-    const first = performPageUndo(PAGE)
+      const first = performPageUndo(PAGE)
+      await undo()
+      await expectMessage(last)
+      finishFirst()
+      await act(() => first)
+      await drawn()
+      await expectMessage(last)
+    },
+  )
+
+  it('stays for a redo when a second press finds none left', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
     await undo()
-    await expectMessage('Undid delete: “Second idea”')
-    finishFirst()
-    await act(() => first)
+    await act(() => Promise.all([performPageRedo(PAGE), performPageRedo(PAGE)]))
     await drawn()
-    await expectMessage('Undid delete: “Second idea”')
+    await expectMessage('Redid delete: “Second idea”')
   })
 
   it('says nothing is left only until there is something to undo', async () => {

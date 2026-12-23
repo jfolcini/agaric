@@ -16,7 +16,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useLongPress } from '@/hooks/useLongPress'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { haptic } from '@/lib/haptics'
-import { clickedTaskState, TASK_STATES, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
+import { shouldReduceMotion } from '@/lib/preferences'
+import {
+  clickedTaskState,
+  isTodoState,
+  TASK_STATE_LABEL_KEYS,
+  TASK_STATES,
+  type TodoState,
+} from '@/lib/task-states'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 
@@ -205,6 +212,13 @@ export function TaskMarkerButton({
   const id = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Set by the tick itself, not by the state: a row that scrolls into view or a
+  // change from elsewhere draws a ticked box with nothing moving.
+  const [ticked, setTicked] = useState(false)
+  const setTodo = (state: TodoState) => {
+    setTicked(state === 'DONE' && !shouldReduceMotion())
+    void onSetTodo?.(blockId, state)
+  }
   const longPress = useLongPress({
     delay: LONG_PRESS_DELAY,
     onLongPress: () => {
@@ -224,13 +238,19 @@ export function TaskMarkerButton({
             tabIndex={tabIndex}
             // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
             // pushed the text away and hung the box below its line.
-            className="task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area"
+            className={cn(
+              'task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area',
+              ticked && 'task-ticked',
+            )}
+            onAnimationEnd={(e) => {
+              if (e.animationName === 'icon-draw') setTicked(false)
+            }}
             data-testid="task-marker"
             // Keep editor focus on click (see collapse-toggle note).
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation()
-              void onSetTodo?.(blockId, clicked)
+              setTodo(clicked)
             }}
             {...longPress}
             onPointerDown={(e) => {
@@ -260,8 +280,8 @@ export function TaskMarkerButton({
                 setMenuOpen(true)
               }
             }}
-            aria-label={t(taskMarkerNameKey(todoState), { state: todoState })}
-            aria-labelledby={textId && `${id} ${textId}`}
+            aria-label={isTodoState(todoState) ? t(TASK_STATE_LABEL_KEYS[todoState]) : todoState}
+            aria-labelledby={textId && `${textId} ${id}`}
             // Only while it is open, which keeps the tooltip shut: a click opens no menu.
             {...(menuOpen && { 'aria-haspopup': 'dialog', 'aria-expanded': true })}
           >
@@ -278,7 +298,7 @@ export function TaskMarkerButton({
         <TaskStateMenu
           buttonRef={buttonRef}
           todoState={todoState}
-          onPick={(state) => void onSetTodo?.(blockId, state)}
+          onPick={setTodo}
           onClose={() => setMenuOpen(false)}
         />
       )}

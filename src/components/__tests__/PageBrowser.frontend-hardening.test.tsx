@@ -98,14 +98,12 @@ beforeEach(() => {
 
 /** Mounts the New page dialog the way App does: on `openNewPageDialog`. */
 function DialogHost() {
-  const { newPage, setNewPage } = useAppDialogs()
-  if (newPage === null) return null
+  const { newPageOpen, setNewPageOpen, newPage } = useAppDialogs()
+  if (!newPageOpen) return null
   return (
     <NewPageDialog
       open
-      onOpenChange={(open) => {
-        if (!open) setNewPage(null)
-      }}
+      onOpenChange={setNewPageOpen}
       initialTitle={newPage.title}
       onOpenPage={() => {}}
     />
@@ -208,7 +206,7 @@ describe('PageBrowser', () => {
     // the refetch shows the page only where the server's filtered answer
     // includes it.
     it.each([
-      ['with a Stub chip active, the unmatched new page stays out', true],
+      ['with an Empty page chip active, the unmatched new page stays out', true],
       ['with no chips active, the new page appears', false],
     ])('%s', async (_name, withChip) => {
       const user = userEvent.setup()
@@ -262,9 +260,9 @@ describe('PageBrowser', () => {
 
       if (withChip) {
         await user.click(screen.getByRole('button', { name: 'Add filter' }))
-        await user.click(await screen.findByText('Stub'))
+        await user.click(await screen.findByText('Empty page'))
         await waitFor(() => {
-          expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
+          expect(screen.getByRole('group', { name: 'Filter: Empty page' })).toBeInTheDocument()
         })
       }
 
@@ -313,7 +311,7 @@ describe('PageBrowser', () => {
             items,
             next_cursor: null,
             has_more: false,
-            // Server-side filtered total: 1 with the Stub chip, 2 without.
+            // Server-side filtered total: 1 with the Empty page chip, 2 without.
             total_count: hasStub ? 1 : 2,
           })
         }
@@ -327,10 +325,10 @@ describe('PageBrowser', () => {
       const chip = await screen.findByTestId('page-browser-count')
       expect(chip).toHaveTextContent(t('pageBrowser.countAll', { count: 2 }))
 
-      // Add a Stub chip (no text) → "1 matching page" (countMatching),
+      // Add an Empty page chip (no text) → "1 matching page" (countMatching),
       // NOT "1 of 2 matching".
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
 
       await waitFor(() => {
         expect(screen.getByTestId('page-browser-count')).toHaveTextContent(
@@ -361,28 +359,28 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText('Apple')
 
-      // Add a Stub chip once.
+      // Add an Empty page chip once.
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
       await waitFor(() => {
-        expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: 'Filter: Empty page' })).toBeInTheDocument()
       })
 
-      // Add the identical Stub chip again — it must be a no-op. Scope the
+      // Add the identical Empty page chip again — it must be a no-op. Scope the
       // option click to the Add-Filter dialog so it isn't confused with
-      // the existing "Stub" chip pill that now also reads "Stub".
+      // the existing "Empty page" chip pill that now also reads "Empty page".
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
       const dialog = await screen.findByRole('dialog', {
-        name: t('pageBrowser.filter.addFilterDialogLabel'),
+        name: t('filters.addFilter'),
       })
-      await user.click(within(dialog).getByText('Stub'))
+      await user.click(within(dialog).getByText('Empty page'))
 
-      // Exactly one Stub chip remains.
+      // Exactly one Empty page chip remains.
       await waitFor(() => {
-        expect(screen.getAllByRole('group', { name: 'Filter: Stub' })).toHaveLength(1)
+        expect(screen.getAllByRole('group', { name: 'Filter: Empty page' })).toHaveLength(1)
       })
       // And only one remove-control exists for it.
-      expect(screen.getAllByRole('button', { name: 'Remove filter Stub' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Remove filter Empty page' })).toHaveLength(1)
     })
 
     // ── withCursorRecovery: retry-also-fails propagates error ───

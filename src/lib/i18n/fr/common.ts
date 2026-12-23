@@ -554,11 +554,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Lancer la vérification',
   'integrity.resultLabel': 'Résultat de la vérification de l’intégrité',
   'integrity.runFailed': 'Échec de la vérification de l’intégrité',
-  'integrity.cleanTitle': 'Tout correspond',
-  'integrity.cleanDetail_one':
-    'Toutes les tables dérivées ont été reconstruites à partir de {{count}} bloc le {{date}}, sans aucune différence.',
-  'integrity.cleanDetail_other':
-    'Toutes les tables dérivées ont été reconstruites à partir de {{count}} blocs le {{date}}, sans aucune différence.',
+  'integrity.cleanTitle': 'Tout est en ordre',
+  'integrity.cleanDetail_one': '{{count}} bloc vérifié.',
+  'integrity.cleanDetail_other': '{{count}} blocs vérifiés.',
   'integrity.divergedSummary_one':
     '{{count}} ligne ne correspond pas à une reconstruction à neuf ({{blocks}} blocs vérifiés, {{date}}).',
   'integrity.divergedSummary_other':
@@ -760,6 +758,24 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Déplacement de {{block}} annulé.',
   'dnd.screenReaderInstructions':
     'Pour saisir un bloc, appuyez sur la barre d’espace ou sur Entrée. Pendant le glissement, utilisez les flèches pour déplacer le bloc vers le haut, vers le bas ou modifier son niveau de retrait. Appuyez de nouveau sur la barre d’espace ou sur Entrée pour déposer le bloc à sa nouvelle position, ou appuyez sur Échap pour annuler.',
+
+  'filters.addFilter': 'Ajouter un filtre',
+  'filters.add': 'Ajouter',
+  'filters.back': 'Retour à tous les filtres',
+  'filters.pickProperty': 'Choisir une propriété',
+  'filters.noProperties': 'Aucune propriété pour l’instant',
+  'filters.pathPlaceholder': 'p. ex. Travail/*',
+  'filters.example.tag': '#travail',
+  'filters.example.tagPrefix': 'travail/',
+  'filters.example.path': 'Travail/*',
+  'filters.example.property': 'statut = terminé',
+  'filters.example.text': 'réunion',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'cette semaine',
+  'filters.example.dateNear': 'aujourd’hui',
+  'filters.example.dateBefore': 'avant une date',
+  'filters.example.dateAfter': 'après une date',
+  'filters.example.page': 'une page',
   'filters.title': 'Filtres',
   'filters.titleWithCount_one': 'Filtres, {{count}} actif',
   'filters.titleWithCount_other': 'Filtres, {{count}} actifs',

@@ -161,9 +161,10 @@ test.describe('Block-level undo/redo @editor', () => {
   test('Ctrl+Z after reopening the page leaves the earlier visit alone and offers history', async ({
     page,
   }) => {
+    // Each press replaces the message, and the last one is still there while it slides out.
     const nothingLeft = page
-      .getByLabel('Notifications alt+T')
-      .getByText('Nothing left to undo from this visit.')
+      .locator('[data-sonner-toast][data-removed="false"]')
+      .filter({ hasText: 'Nothing left to undo from this visit.' })
     await openGettingStarted(page)
     const typed = await addTypedBlock(page, 'typed on the first visit')
     await deleteBlockViaContextMenu(page, row(page, SEED_IDS.BLOCK_GS_1))
@@ -185,7 +186,7 @@ test.describe('Block-level undo/redo @editor', () => {
     expect(await storedText(page, typed)).toBe('typed on the first visit')
     expect(await storedText(page, SEED_IDS.BLOCK_GS_1)).toBeNull()
 
-    await page.getByRole('button', { name: 'Open history' }).click()
+    await nothingLeft.getByRole('button', { name: 'Open history' }).click()
     await expect(page.getByTestId('header-label')).toHaveText('History')
     await expect(page.getByText('Changes to Getting Started')).toBeVisible()
     await expect(

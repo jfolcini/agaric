@@ -29,7 +29,7 @@ export const properties: Record<string, string> = {
   // `key:NAME` / `target:ULID` are the inline-query mini-language's own
   // literal parameter syntax (not the search-DSL glossary) — kept verbatim.
   'query.propertyRequiresKey': 'Property query requires key:NAME parameter',
-  'query.backlinksRequiresTarget': 'Backlinks query requires target:ULID parameter',
+  'query.backlinksRequiresTarget': 'This query needs a page: add target: and pick one',
   'query.unknownType': 'Unknown query type: {{type}}',
   'query.expressionEmpty': 'Query expression is empty',
   'query.failed': 'Query failed',
@@ -117,7 +117,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Advanced Query view, "Group by" dropdown and its options. "None" = no grouping;
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
-  // a text box for the property key (placeholder and screen-reader label).
+  // a drop-down of properties (screen-reader label).
   'advancedQuery.group.label': 'Group by',
   'advancedQuery.group.none': 'None',
   'advancedQuery.group.tag': 'Tag',
@@ -127,7 +127,6 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.priority': 'Priority',
   'advancedQuery.group.property': 'Property',
   'advancedQuery.group.propertyKeyLabel': 'Property key to group by',
-  'advancedQuery.group.propertyKeyPlaceholder': 'Property key',
 
   // Translators: Advanced Query view, "Group by" › "Date": groups results by a date. Two dropdowns
   // follow (screen-reader labels): which date (due, scheduled, created, last edited) and the
@@ -182,7 +181,7 @@ export const properties: Record<string, string> = {
 
   // Translators: What a summary is computed over: options of the target dropdown. "Rows" = the
   // result rows themselves; "Position" = the block's place in its outline. "Property" shows a
-  // text box for the property key (placeholder and screen-reader label).
+  // drop-down of properties (screen-reader label).
   'advancedQuery.aggregate.target.none': 'Rows',
   'advancedQuery.aggregate.target.priority': 'Priority',
   'advancedQuery.aggregate.target.position': 'Position',
@@ -190,7 +189,6 @@ export const properties: Record<string, string> = {
   // named property's numeric value, not just the two fixed columns above.
   'advancedQuery.aggregate.target.property': 'Property',
   'advancedQuery.aggregate.propertyKeyLabel': 'Property to summarize',
-  'advancedQuery.aggregate.propertyKeyPlaceholder': 'Property key',
 
   // Translators: Advanced Query summary chip suffix, after a chip like "Average: 2.5". Keep the
   // math notation "n="; {{n}} = how many numeric values were counted.
@@ -261,34 +259,18 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.emptyGroupAnd': 'No conditions yet: every block matches',
   'advancedQuery.builder.emptyGroupOr': 'No conditions yet: no block matches',
 
-  // Translators: Advanced Query view, "Saved views" (named queries saved in this space): heading,
-  // "Save view" button (tooltip saveTitle) opening a name dialog (namePrompt), toasts, and the
-  // empty list. {{name}} = the view name; nameIsDate: a name may not look like a date.
-  // Saved views (persist / list / load / rename / delete).
-  'advancedQuery.savedViews.label': 'Saved views',
-  'advancedQuery.savedViews.save': 'Save view',
-  'advancedQuery.savedViews.saveTitle': 'Save the current query as a named view',
-  'advancedQuery.savedViews.namePrompt': 'Name this view:',
+  // Translators: Advanced Query view, its "Saved views" menu (named queries saved in this space;
+  // the menu's other texts are pageBrowser.savedViews.*): toasts when saving, renaming or applying
+  // a view fails, and the Rename row with its dialog. {{name}} = the view name; nameIsDate: a name
+  // may not look like a date.
   'advancedQuery.savedViews.saveError': 'Could not save the view',
   'advancedQuery.savedViews.nameTaken':
     'A page or view named "{{name}}" already exists in this space',
   'advancedQuery.savedViews.nameIsDate': 'A view cannot be named like a date: "{{name}}"',
   'advancedQuery.savedViews.renameError': 'Could not rename the view',
-  'advancedQuery.savedViews.deleteError': 'Could not delete the view',
-  'advancedQuery.savedViews.empty': 'No saved views yet',
-
-  // Translators: Each saved view row: short Load / Rename / Delete buttons, with screen-reader
-  // labels naming the view ({{name}}); then the rename and delete dialogs and their toasts.
-  'advancedQuery.savedViews.load': 'Load',
-  'advancedQuery.savedViews.loadTitle': 'Load "{{name}}"',
   'advancedQuery.savedViews.loadError': 'Could not load this view',
   'advancedQuery.savedViews.rename': 'Rename',
-  'advancedQuery.savedViews.renameTitle': 'Rename "{{name}}"',
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
-  'advancedQuery.savedViews.delete': 'Delete',
-  'advancedQuery.savedViews.deleteTitle': 'Delete "{{name}}"',
-  'advancedQuery.savedViews.deleteConfirm': 'Move the saved view “{{name}}” to the Trash?',
-  'advancedQuery.savedViews.deleted': 'Deleted view "{{name}}"',
 
   // Translators: Build Query dialog, Operator dropdown: description shown beside each math symbol
   // (=, ≠, <, >, ≤, ≥). Lowercase.
@@ -309,15 +291,8 @@ export const properties: Record<string, string> = {
   'queryBuilder.type.property': 'Property',
   'queryBuilder.type.backlinks': 'Backlinks',
 
-  // Translators: Build Query dialog form fields (label, placeholder, help) for each query type.
-  // The tag examples may be translated ("/" nests a tag); keep the property keys "priority" and
-  // "due_date" and the ID format name "ULID". {{key}} = the property key typed.
-  'queryBuilder.tagPrefix': 'Tag prefix',
-  'queryBuilder.tagPrefixPlaceholder': 'e.g. work, project/active',
+  // Translators: Build Query dialog form fields (label, placeholder) for each query type.
   'queryBuilder.propertyKey': 'Property key',
-  'queryBuilder.propertyKeyPlaceholder': 'e.g. priority, due_date',
-  'queryBuilder.propertyKeyUnknown':
-    '"{{key}}" is not yet defined on this device. The query will still run; matches appear once the property exists.',
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Value',
   'queryBuilder.propertyValuePlaceholder': 'e.g. 1, 2025-04-01',
@@ -857,10 +832,10 @@ export const properties: Record<string, string> = {
   // Translators: Agenda, add-filter menu: tooltip describing each filter type. Keep TODO, DOING,
   // DONE, CANCELLED and "#tag" as they are.
   'filter.dimension.status.description': 'Task workflow state — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Priority level — 1 (highest) through 3',
+  'filter.dimension.priority.description': 'P1 (highest) to P3',
   'filter.dimension.dueDate.description': 'Hard due date — overdue if past',
   'filter.dimension.scheduledDate.description': 'Soft scheduled start — not overdue if past',
-  'filter.dimension.completedDate.description': 'When the task was marked DONE or CANCELLED',
+  'filter.dimension.completedDate.description': 'When the task was marked done',
   'filter.dimension.createdDate.description': 'When the block was first created',
   'filter.dimension.tag.description': 'Match blocks carrying a specific #tag',
   'filter.dimension.property.description': 'Match a custom property key/value pair',

@@ -67,7 +67,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
 - **Rename**: *Rename tag* on its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
   Every chip shows the new name at once.
-  The tag and its notes rename together, so one Undo puts both back; tags nested under it keep their names.
+  The tag and its notes rename together, so one Undo puts both back.
+  When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.
+  It works as for [pages](views.md#pages); a nested tag with a space in its name keeps it.
   A name another page or tag already holds is refused.
 - **No spaces in a new name**: creating or renaming a tag to a name with a space is refused with a hint to use `-` (`deep-work`), since `#tag` ends at a space; a picker's *Create* row offers the dashed name instead.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, with a warning.
@@ -189,7 +191,8 @@ The page's last line, below them, is a muted *words · blocks · created* line.
 
 ### Filter dimensions
 
-Incoming links and Incoming mentions each have a filter bar, with their own filters, offering:
+Incoming links and Incoming mentions each have an *Add filter* menu, with their own filters.
+It shows from six references up, with the sort and the link kind, or while one of them is set; below that there is only the list.
 
 | Filter | What it does |
 | --- | --- |
@@ -197,8 +200,7 @@ Incoming links and Incoming mentions each have a filter bar, with their own filt
 | Block type | Content, page or tag blocks |
 | Status / Priority | A task state, a priority, or none |
 | Contains | Text in the block |
-| Property | A key compared to a value (as text, number or date) |
-| Property is set / is empty | Whether the block has the key |
+| Property | A property from the space's list, compared to a value of its type (a page property has no comparison), or whether the block has it |
 | Created date | Created between two dates |
 | Has tag / Tag prefix | One tag, or the tags whose names start with some text |
 
@@ -209,7 +211,7 @@ The picker offers Created (the default, oldest first), Due date, Scheduled, Prio
 Text, URL, reference and checkbox properties, properties holding several values, and the keys the app keeps for itself are not offered.
 The arrow button beside it reverses the direction; references with no value stay last either way.
 
-Incoming links and Outgoing links also carry a **link kind** toggle, All / Page links (`[[…]]`) / Block refs (`((…))`), which scopes the whole section, header count included.
+Incoming links and Outgoing links also carry a **link kind** toggle from six links up, All / Page links (`[[…]]`) / Block refs (`((…))`), which scopes the whole section, header count included.
 
 ## Inline query blocks
 
@@ -218,7 +220,7 @@ An `{{query …}}` block shows a live, filtered list inside any page.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag picked from the space's list, or with any whose name starts the same), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
 A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
 

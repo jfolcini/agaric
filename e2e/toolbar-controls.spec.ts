@@ -17,7 +17,7 @@
  *
  * Toolbar accessible names (from `toolbar.ts`):
  *   Cycle priority | Date, whose menu holds Set due date and Set scheduled date |
- *   Toggle TODO state | Properties | Heading level | Code block language | Table;
+ *   Make this a task | Properties | Heading level | Code block language | Table;
  *   in More, Block reference and Insert table.
  *
  * Char-0 footgun: any selection-based action marks a MIDDLE word so the
@@ -166,11 +166,11 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     await expect(editor).toBeFocused()
   })
 
-  test('Toggle TODO state button sets the checkbox to TODO', async ({ page }) => {
+  test('Make this a task button sets the checkbox to TODO', async ({ page }) => {
     await focusBlock(page)
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()
     // none → TODO on first toggle (TASK_CYCLE = [null,TODO,DOING,DONE,CANCELLED]).
-    await page.getByRole('button', { name: 'Toggle TODO state' }).click()
+    await page.getByRole('button', { name: 'Make this a task' }).click()
     await expect(firstBlock.locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
   })
 
@@ -425,7 +425,7 @@ test.describe('the rarer inserts @editor', () => {
     await page.keyboard.press('Delete')
 
     await pressInMore(page, 'Insert query')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query', exact: true }).click()
 
     await expect
@@ -454,7 +454,7 @@ test.describe('the rarer inserts @editor', () => {
     await page.keyboard.type('Just typed')
 
     await pressInMore(page, 'Insert query')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query', exact: true }).click()
 
     const blocks = page.getByTestId('sortable-block')

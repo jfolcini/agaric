@@ -8,11 +8,13 @@
  */
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { openSavedViews, saveQueryView } from './domain'
 import {
   chooseSelectOption,
   expect,
   expectNoHorizontalOverflow,
   navigateToView,
+  pickFilterRow,
   test,
   waitForBoot,
 } from './helpers'
@@ -51,18 +53,13 @@ async function box(el: Locator): Promise<{ x: number; y: number; width: number; 
 /** Save "tag work, sorted by Created" as a view, clear the builder, and load the view. */
 async function loadWorkView(page: Page): Promise<void> {
   await navigateToView(page, 'Advanced query')
-  await rootGroup(page).getByRole('button', { name: 'Add filter', exact: true }).click()
-  // An anchored popover on a desktop, a bottom sheet on a phone.
-  const pop = page.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').last()
-  await pop.getByRole('button', { name: /^Tag/ }).click()
+  const pop = await pickFilterRow(page, 'Tag', rootGroup(page))
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
-  await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox').fill('Work blocks')
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await saveQueryView(page, 'Work blocks')
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
-  await page.getByRole('button', { name: 'Load "Work blocks"' }).click()
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: 'Apply view Work blocks', exact: true }).click()
   await expect(resultList(page).getByRole('listitem')).toHaveCount(3)
 }
 
@@ -108,6 +105,18 @@ test.describe('on a phone @search @mobile @pages', () => {
     await resultsFirstJourney(page)
   })
 
+  test('Saved views and Edit query fit a narrow screen in German, the longest', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await navigateToView(page, 'Advanced query')
+    await page.evaluate(() => localStorage.setItem('agaric-language', 'de'))
+    await page.reload()
+    for (const name of ['Gespeicherte Ansichten', 'Abfrage bearbeiten']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    }
+  })
+
   test('the query form fits the screen, its add buttons in the form column', async ({ page }) => {
     await navigateToView(page, 'Advanced query')
     const row = resultList(page).getByRole('listitem').first()
@@ -132,7 +141,7 @@ test.describe('on a phone @search @mobile @pages', () => {
     // A summary's two pickers share a line; its property key takes the next.
     const opPicker = await box(page.getByRole('combobox', { name: 'Summary type' }))
     const target = await box(page.getByRole('combobox', { name: 'Summarize', exact: true }))
-    const key = await box(page.getByRole('textbox', { name: 'Property to summarize' }))
+    const key = await box(page.getByRole('combobox', { name: 'Property to summarize' }))
     expect(Math.round(target.y)).toBe(Math.round(opPicker.y))
     expect(key.y).toBeGreaterThan(opPicker.y + opPicker.height)
 

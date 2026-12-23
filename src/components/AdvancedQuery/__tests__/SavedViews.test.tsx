@@ -8,7 +8,7 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -20,11 +20,15 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import {
+  type SavedQuerySpec,
   selectAdvancedQueryBuilderForSpace,
   selectAdvancedQueryControlsForSpace,
   useAdvancedQueryStore,
 } from '@/stores/advancedQuery'
 import { useSpaceStore } from '@/stores/space'
+
+const device = vi.hoisted(() => ({ phone: false }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
 
 const mockedToastSuccess = vi.mocked(toast.success)
 const mockedToastError = vi.mocked(toast.error)
@@ -32,13 +36,15 @@ const mockedToastError = vi.mocked(toast.error)
 const SPACE_ID = SEED_IDS.SPACE_PERSONAL
 
 /** A spec used by the load path. */
-const SAMPLE_SPEC = {
+const SAMPLE_SPEC: SavedQuerySpec = {
   filter: { type: 'And', children: [{ type: 'Leaf', primitive: { type: 'Tag', tag: 'work' } }] },
   sort: [],
   fulltext: 'hello',
   group_by: null,
   aggregates: [],
 }
+
+const OTHER_SPEC: SavedQuerySpec = { ...SAMPLE_SPEC, fulltext: '' }
 
 function resetStore(): void {
   useAdvancedQueryStore.setState({
@@ -49,8 +55,33 @@ function resetStore(): void {
   })
 }
 
-function renderPicker(): ReturnType<typeof render> {
-  return render(<SavedViews spaceKey={SPACE_ID} />)
+/** The menu over a query that no view holds, or over `spec`. */
+function renderPicker(spec: SavedQuerySpec = OTHER_SPEC): ReturnType<typeof render> {
+  return render(<SavedViews spaceKey={SPACE_ID} spec={spec} />)
+}
+
+const trigger = (): HTMLElement => screen.getByTestId('saved-views-trigger')
+
+async function openMenu(user: UserEvent): Promise<HTMLElement> {
+  await user.click(trigger())
+  return screen.findByTestId('saved-views-menu')
+}
+
+/** Open the menu and turn it into `name`'s own. */
+async function openActions(user: UserEvent, name: string): Promise<HTMLElement> {
+  const menu = await openMenu(user)
+  await user.click(
+    await within(menu).findByRole('button', {
+      name: t('pageBrowser.savedViews.actions', { name }),
+    }),
+  )
+  return menu
+}
+
+async function openRename(user: UserEvent, name: string): Promise<HTMLElement> {
+  const menu = await openActions(user, name)
+  await user.click(within(menu).getByRole('button', { name: t('advancedQuery.savedViews.rename') }))
+  return screen.findByRole('dialog', { name: t('advancedQuery.savedViews.rename') })
 }
 
 /** The names of the space's live saved views, read back from the store. */
@@ -58,14 +89,15 @@ async function storedNames(spaceId = SPACE_ID): Promise<string[]> {
   return (await loadSavedViews(spaceId)).map((v) => v.name)
 }
 
-/** The rows the picker shows, once it has read the views. */
-async function rowNames(): Promise<string[]> {
-  const rows = await screen.findAllByTestId('saved-view-row')
+/** The views the open menu lists, once it has read them. */
+async function rowNames(menu: HTMLElement): Promise<string[]> {
+  const rows = await within(menu).findAllByRole('listitem')
   return rows.map((row) => row.textContent ?? '')
 }
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  device.phone = false
   localStorage.clear()
   seedBlocks()
   vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
@@ -84,29 +116,32 @@ describe('SavedViews', () => {
     await saveView(SPACE_ID, 'A Pages view', { kind: 'pages', sort: 'recent', filters: [] })
     renderPicker()
 
-    expect(await rowNames()).toEqual([expect.stringContaining('My view')])
+    expect(await rowNames(await openMenu(userEvent.setup()))).toEqual(['My view'])
   })
 
   it('shows the empty state when the space has no views', async () => {
     const view = [...blocks.values()].find((b) => b['content'] === 'My view')
     if (view) view['deleted_at'] = 1
     renderPicker()
-    expect(await screen.findByText(t('advancedQuery.savedViews.empty'))).toBeInTheDocument()
+    const menu = await openMenu(userEvent.setup())
+    expect(await within(menu).findByText(t('pageBrowser.savedViews.empty'))).toBeInTheDocument()
   })
 
   it('lists a view saved while it is mounted', async () => {
     renderPicker()
-    await rowNames()
+    const menu = await openMenu(userEvent.setup())
+    await rowNames(menu)
     await act(() => saveView(SPACE_ID, 'Saved later', { kind: 'query', spec: SAMPLE_SPEC }))
-    expect(await screen.findByText('Saved later')).toBeInTheDocument()
+    expect(await within(menu).findByText('Saved later')).toBeInTheDocument()
   })
 
   it('loads a view: parses its spec and hydrates the builder + controls', async () => {
     renderPicker()
     const user = userEvent.setup()
+    const menu = await openMenu(user)
     await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.loadTitle', { name: 'My view' }),
+      await within(menu).findByRole('button', {
+        name: t('pageBrowser.savedViews.apply', { name: 'My view' }),
       }),
     )
 
@@ -121,17 +156,29 @@ describe('SavedViews', () => {
     expect(mockedToastSuccess).not.toHaveBeenCalled()
   })
 
+  it('names the view on screen on its button, past one that cannot be read, and no other', async () => {
+    await saveView(SPACE_ID, 'Aardvark', { kind: 'query', spec: { sort: [] } })
+    const { rerender } = renderPicker(SAMPLE_SPEC)
+    await waitFor(() => expect(trigger()).toHaveTextContent('My view'))
+
+    rerender(<SavedViews spaceKey={SPACE_ID} spec={OTHER_SPEC} />)
+    expect(trigger()).toHaveTextContent(t('pageBrowser.savedViews.trigger'))
+  })
+
   it('surfaces a toast error and leaves the builder alone when the spec is invalid', async () => {
     await saveView(SPACE_ID, 'No filter', { kind: 'query', spec: { sort: [] } })
-    renderPicker()
+    const onLoad = vi.fn()
+    render(<SavedViews spaceKey={SPACE_ID} spec={OTHER_SPEC} onLoad={onLoad} />)
     const user = userEvent.setup()
+    const menu = await openMenu(user)
     await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.loadTitle', { name: 'No filter' }),
+      await within(menu).findByRole('button', {
+        name: t('pageBrowser.savedViews.apply', { name: 'No filter' }),
       }),
     )
 
     expect(mockedToastError).toHaveBeenCalledTimes(1)
+    expect(onLoad).not.toHaveBeenCalled()
     const builder = selectAdvancedQueryBuilderForSpace(useAdvancedQueryStore.getState(), SPACE_ID)
     expect(builder.children).toHaveLength(0)
   })
@@ -139,86 +186,85 @@ describe('SavedViews', () => {
   it('renames a view and keeps the new name, with no toast to repeat it', async () => {
     renderPicker()
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.renameTitle', { name: 'My view' }),
-      }),
-    )
-
     // Rename dialog (portal) — clear + type the new name, confirm via Save.
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openRename(user, 'My view')
     const input = within(dialog).getByRole('textbox')
+    expect(input).toHaveValue('My view')
     await user.clear(input)
     await user.type(input, 'Renamed view')
     await user.click(within(dialog).getByRole('button', { name: t('rename.save') }))
 
-    expect(await screen.findByText('Renamed view')).toBeInTheDocument()
-    expect(await storedNames()).toEqual(['Renamed view'])
+    await waitFor(async () => expect(await storedNames()).toEqual(['Renamed view']))
+    expect(await rowNames(await openMenu(user))).toEqual(['Renamed view'])
     expect(mockedToastSuccess).not.toHaveBeenCalled()
   })
 
-  it('refuses a rename onto a title the space holds, and keeps the name', async () => {
+  it('closes the sheet for the rename dialog on a phone', async () => {
+    device.phone = true
+    renderPicker()
+    const dialog = await openRename(userEvent.setup(), 'My view')
+    expect(within(dialog).getByRole('textbox')).toHaveValue('My view')
+    await waitFor(() => expect(screen.queryByTestId('saved-views-menu')).not.toBeInTheDocument())
+  })
+
+  it.each([
+    ['a title the space holds', 'Projects', 'advancedQuery.savedViews.nameTaken'],
+    ['a date', '2031-04-05', 'advancedQuery.savedViews.nameIsDate'],
+  ] as const)('refuses a rename onto %s, saying why, and keeps the name', async (_, name, key) => {
     renderPicker()
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.renameTitle', { name: 'My view' }),
-      }),
-    )
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openRename(user, 'My view')
     const input = within(dialog).getByRole('textbox')
     await user.clear(input)
-    await user.type(input, 'Projects')
+    await user.type(input, name)
     await user.click(within(dialog).getByRole('button', { name: t('rename.save') }))
 
-    await waitFor(() =>
-      expect(mockedToastError).toHaveBeenCalledWith(
-        t('advancedQuery.savedViews.nameTaken', { name: 'Projects' }),
-      ),
-    )
+    await waitFor(() => expect(mockedToastError).toHaveBeenCalledWith(t(key, { name })))
     expect(await storedNames()).toEqual(['My view'])
   })
 
-  it('refuses a rename onto a date, telling the user why, and keeps the name', async () => {
+  it("goes back from a view's own menu to the ⋯ that opened it, and opens on the list again", async () => {
     renderPicker()
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.renameTitle', { name: 'My view' }),
-      }),
-    )
-    const dialog = await screen.findByRole('dialog')
-    const input = within(dialog).getByRole('textbox')
-    await user.clear(input)
-    await user.type(input, '2031-04-05')
-    await user.click(within(dialog).getByRole('button', { name: t('rename.save') }))
+    const menu = await openActions(user, 'My view')
+    const back = within(menu).getByRole('button', { name: t('pageBrowser.savedViews.back') })
+    expect(back).toHaveFocus()
+    expect(within(menu).getByRole('heading')).toHaveTextContent('My view')
 
-    await waitFor(() =>
-      expect(mockedToastError).toHaveBeenCalledWith(
-        t('advancedQuery.savedViews.nameIsDate', { name: '2031-04-05' }),
-      ),
-    )
-    expect(await storedNames()).toEqual(['My view'])
+    await user.click(back)
+    const more = within(menu).getByRole('button', {
+      name: t('pageBrowser.savedViews.actions', { name: 'My view' }),
+    })
+    expect(more).toHaveFocus()
+
+    await user.click(more)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(menu).not.toBeInTheDocument())
+    expect(await rowNames(await openMenu(user))).toEqual(['My view'])
   })
 
-  it('deletes a view only after confirming, to the Trash', async () => {
+  it('deletes a view to the Trash, and Undo in the toast brings it back', async () => {
     renderPicker()
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.deleteTitle', { name: 'My view' }),
-      }),
+    const menu = await openActions(user, 'My view')
+    await user.click(within(menu).getByRole('button', { name: t('action.delete') }))
+
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenCalledWith(
+        t('pageBrowser.savedViews.deleted', { name: 'My view' }),
+        expect.anything(),
+      ),
     )
-
-    const dialog = await screen.findByRole('alertdialog')
-    const confirm = within(dialog).getByRole('button', { name: t('action.moveToTrash') })
-    expect(confirm).not.toHaveClass('bg-destructive')
-    await user.click(confirm)
-
-    expect(await screen.findByText(t('advancedQuery.savedViews.empty'))).toBeInTheDocument()
+    expect(menu).not.toBeInTheDocument()
     expect(await storedNames()).toEqual([])
     const page = [...blocks.values()].find((b) => b['content'] === 'My view')
     expect(page?.['deleted_at']).not.toBeNull()
+
+    const options = mockedToastSuccess.mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    act(() => options.action.onClick())
+    await waitFor(async () => expect(await storedNames()).toEqual(['My view']))
   })
 
   it('reports a delete the backend refuses, and keeps listing the view', async () => {
@@ -229,38 +275,27 @@ describe('SavedViews', () => {
     )
     renderPicker()
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.deleteTitle', { name: 'My view' }),
-      }),
-    )
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: t('action.moveToTrash') }))
+    const menu = await openActions(user, 'My view')
+    await user.click(within(menu).getByRole('button', { name: t('action.delete') }))
 
     await waitFor(() =>
-      expect(mockedToastError).toHaveBeenCalledWith(t('advancedQuery.savedViews.deleteError')),
+      expect(mockedToastError).toHaveBeenCalledWith(t('pageBrowser.savedViews.deleteFailed')),
     )
     expect(await storedNames()).toEqual(['My view'])
   })
 
-  it('does not delete when the confirm dialog is cancelled', async () => {
-    renderPicker()
+  it("has no axe violations, closed, open and on a view's own menu", async () => {
+    const { container } = renderPicker()
+    expect(await axe(container)).toHaveNoViolations()
     const user = userEvent.setup()
+    const menu = await openMenu(user)
+    await rowNames(menu)
+    expect(await axe(menu)).toHaveNoViolations()
     await user.click(
-      await screen.findByRole('button', {
-        name: t('advancedQuery.savedViews.deleteTitle', { name: 'My view' }),
+      within(menu).getByRole('button', {
+        name: t('pageBrowser.savedViews.actions', { name: 'My view' }),
       }),
     )
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: t('dialog.cancel') }))
-
-    expect(screen.getByText('My view')).toBeInTheDocument()
-    expect(await storedNames()).toEqual(['My view'])
-  })
-
-  it('has no axe violations', async () => {
-    const { container } = renderPicker()
-    await rowNames()
-    expect(await axe(container)).toHaveNoViolations()
+    expect(await axe(menu)).toHaveNoViolations()
   })
 })

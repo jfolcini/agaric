@@ -72,6 +72,19 @@ export async function renameTagPagePartner(
   }
 }
 
+/** Read the current names of the pages and tags among `ids` into every copy. Never rejects. */
+export async function refreshTitles(ids: string[], spaceId: string | null): Promise<void> {
+  if (spaceId == null) return
+  try {
+    const blocks = unwrap(await commands.batchResolve(ids, requireActiveScope(spaceId)))
+    for (const { id, title, block_type, deleted } of blocks) {
+      if (block_type !== 'content' && !deleted && title) renamePage(id, title, spaceId)
+    }
+  } catch (err) {
+    logger.warn('pageRename', 'Failed to read titles again', { ids }, err)
+  }
+}
+
 /**
  * Carry out-of-band renames into the title copies the active space's tabs and
  * recents persist, which only local renames reach otherwise. Reads the

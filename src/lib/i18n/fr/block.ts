@@ -28,7 +28,7 @@ export const block: Record<string, string> = {
     'Aucune voix n’est disponible pour la lecture à voix haute. Ajoutez-en une dans les paramètres de voix ou de synthèse vocale de votre système.',
   'readAloud.failed':
     'Lecture à voix haute interrompue\u00A0: le moteur de synthèse vocale a signalé une erreur',
-  'block.reorder': 'Réorganiser le bloc (faire glisser ou utiliser le clavier)',
+  'block.reorder': 'Déplacer',
   'block.reorderTip': 'Réorganiser — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   'block.notSaved': 'Non enregistré',
@@ -46,8 +46,6 @@ export const block: Record<string, string> = {
   'block.swipe.outdented': 'Retrait du bloc diminué',
   'block.swipe.indentHint': 'Augmenter le retrait',
   'block.swipe.outdentHint': 'Diminuer le retrait',
-  'block.taskComplete': 'Tâche\u00A0: {{state}}. Cliquez pour la terminer.',
-  'block.taskReopen': 'Tâche\u00A0: {{state}}. Cliquez pour la rouvrir.',
   'block.taskCompleteTip': '{{state}}. Cliquez pour la terminer (Ctrl+Enter pour l’état suivant)',
   'block.taskReopenTip': '{{state}}. Cliquez pour la rouvrir',
   'taskRow.done': 'Terminée\u00A0: «\u00A0{{text}}\u00A0»',
@@ -71,6 +69,12 @@ export const block: Record<string, string> = {
   'taskRow.menuDueToday': 'Échéance aujourd’hui',
   'taskRow.menuPickDate': 'Choisir une date…',
   'taskRow.menuCancel': 'Annuler la tâche',
+  'taskRow.moveToToday': 'Déplacer à aujourd’hui',
+  'taskRow.movedToToday_one': '{{count}} tâche déplacée à aujourd’hui',
+  'taskRow.movedToToday_other': '{{count}} tâches déplacées à aujourd’hui',
+  'taskRow.repeatingNotMoved_one': '{{count}} tâche récurrente non déplacée',
+  'taskRow.repeatingNotMoved_other': '{{count}} tâches récurrentes non déplacées',
+  'taskRow.moveToTodayFailed': 'Impossible de déplacer les tâches à aujourd’hui',
   'block.taskStateMenu': 'État de la tâche',
   'block.priorityCycle': 'Priorité {{level}}. Cliquez pour la changer.',
   'block.priorityTip': 'Priorité {{level}} (cliquez pour la changer)',
@@ -162,8 +166,7 @@ export const block: Record<string, string> = {
   'status.importButton': 'Sélectionner des fichiers .md',
   'status.foregroundQueueInfo':
     'Opérations en attente d’application à la base de données. Ce nombre devrait rester proche de zéro.',
-  'status.backgroundQueueInfo':
-    'Tâches de reconstruction du cache et d’indexation FTS. Traitement non critique, effectué au mieux.',
+  'status.backgroundQueueInfo': 'La recherche, l’agenda et les totaux encore à mettre à jour.',
   'status.opsDispatchedInfo':
     'Nombre total d’opérations traitées depuis le démarrage de l’application.',
   'status.backgroundDispatchedInfo':
@@ -174,13 +177,16 @@ export const block: Record<string, string> = {
     'Suppressions ou restaurations de blocs imbriqués que le moteur de synchronisation n’a pas suivies depuis le démarrage de l’application. Ce nombre devrait rester à zéro\u00A0; sinon, lancez la vérification d’intégrité.',
   'status.peerCountInfo': 'Nombre d’appareils associés',
   'status.lastSyncedInfo': 'Temps écoulé depuis la dernière synchronisation réussie',
-  'status.opsReceivedInfo':
-    'Nombre total de messages de synchronisation reçus des pairs, un par espace synchronisé (remis à zéro au redémarrage de l’application)',
-  'status.opsSentInfo':
-    'Nombre total de messages de synchronisation envoyés aux pairs, un par espace synchronisé (remis à zéro au redémarrage de l’application)',
   'status.importedMessage': '{{totalBlocks}} blocs importés depuis {{fileCount}} fichier(s)',
-  'status.materializerStatusTitle': 'État du matérialiseur',
   'status.loadingLabel': 'Chargement de l’état',
+  'status.upToDate': 'Tout est à jour.',
+  'status.workingThrough_one': 'Traitement de {{count}} modification.',
+  'status.workingThrough_other': 'Traitement de {{count}} modifications.',
+  'status.missedChanges_one':
+    '{{count}} modification risque de ne pas atteindre vos autres appareils. Lancez la vérification.',
+  'status.missedChanges_other':
+    '{{count}} modifications risquent de ne pas atteindre vos autres appareils. Lancez la vérification.',
+  'status.details': 'Détails pour un rapport de bug',
   'status.foregroundQueueLabel': 'File de premier plan',
   'status.peakLabel': 'Pic\u00A0:',
   'status.backgroundQueueLabel': 'File d’arrière-plan',
@@ -217,8 +223,6 @@ export const block: Record<string, string> = {
   'status.peerLabel_one': 'Pair',
   'status.peerLabel_other': 'Pairs',
   'status.lastSyncedLabel': 'Dernière synchronisation',
-  'status.opsReceivedLabel': 'Opérations reçues',
-  'status.opsSentLabel': 'Opérations envoyées',
   'status.importingMessage': 'Importation...',
   'blockTree.updateFailedMessage': 'Échec de la mise à jour de {{failCount}} sur {{totalCount}}',
   'blockTree.setStateMessage': 'État de {{successCount}} bloc(s) défini sur {{state}}',

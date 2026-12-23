@@ -31,7 +31,7 @@ export const toolbar: Record<string, string> = {
   'toolbar.insertDate': 'Insert date',
   'toolbar.dueDate': 'Due date',
   // Translators: TODO is the task-state keyword, written in English in notes; keep it as is.
-  'toolbar.todoToggle': 'Toggle TODO state',
+  'toolbar.todoToggle': 'Make this a task',
   'toolbar.heading': 'Heading',
 
   // Translators: Cancel button of the toolbar in "Edit as Markdown" mode: throws away the edits

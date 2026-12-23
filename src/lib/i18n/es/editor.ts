@@ -270,8 +270,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.sourceLabel': 'Abrir {{filename}} en la página {{page}}',
   'pdfViewer.sourceUnknownLabel': 'Abrir el PDF en la página {{page}}',
   'suggestion.noResults': 'Sin resultados',
-  'suggestion.noResults.atTag': 'Sin resultados — pulsa Enter para crear una etiqueta nueva',
-  'suggestion.noResults.blockLink': 'Sin resultados — pulsa Enter para crear una página nueva',
+  'suggestion.noResults.atTag': 'Escribe un nombre para crear una etiqueta',
+  'suggestion.noResults.blockLink': 'Escribe un nombre para enlazar una página o crearla',
   'suggestion.noResults.blockRef':
     'Sin resultados — las referencias a bloques solo pueden apuntar a bloques existentes',
   'suggestion.noResults.emoji': 'Ningún emoji coincide',

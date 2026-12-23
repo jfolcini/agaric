@@ -30,7 +30,7 @@ export const agenda: Record<string, string> = {
   // Translators: Agenda tab of the Journal (the list of all your tasks, with filters): loading
   // text and empty states. "todo state" = a task keyword such as TODO or DONE set on a block.
   'agenda.loadingTasks': 'Loading tasks...',
-  'agenda.noTasks': 'No tasks found. Set a todo state on your blocks to see them here.',
+  'agenda.noTasks': 'No tasks yet. Type /todo in any block and it shows up here.',
   // Translators: Shown when the filters hide every task, above a "Clear all filters" button.
   'agenda.noMatch': 'No blocks match your filters.',
 
@@ -148,18 +148,13 @@ export const agenda: Record<string, string> = {
   'agendaFilter.tag': 'Tag',
   'agendaFilter.property': 'Property',
 
-  // Translators: Agenda filters, "Property" filter form: field labels, the value input's
-  // placeholder, and the drop-down placeholder for choosing which property to filter on.
+  // Translators: Agenda filters, "Property" filter form: field labels and the value
+  // input's placeholder.
   'agendaFilter.propertyKey': 'Property key',
   'agendaFilter.propertyValue': 'Value (optional)',
   'agendaFilter.propertyValuePlaceholder': 'Filter value...',
-  'agendaFilter.selectProperty': 'Select property...',
 
-  // Translators: Agenda filters: the "Add filter" button, the Apply button of the filter form (with
-  // its screen-reader label), and the Remove button in a chip's edit menu.
-  'agendaFilter.addFilter': 'Add filter',
-  'agendaFilter.apply': 'Apply',
-  'agendaFilter.applyFilter': 'Apply filter',
+  // Translators: Agenda filters: the Remove button in a chip's edit menu.
   'agendaFilter.removeFilter': 'Remove filter',
 
   // Translators: Agenda filters: hint next to the chips saying a task must match every filter
@@ -167,13 +162,6 @@ export const agenda: Record<string, string> = {
   'agendaFilter.combinedWithAnd': 'Filters combined with AND',
   'agendaFilter.filterAppliedOne': '1 filter applied',
   'agendaFilter.filtersApplied': '{{count}} filters applied',
-
-  // Translators: Agenda filters: screen-reader name of the "Add filter" menu, and the headings of
-  // its three sections (task fields, dates, and tags/properties).
-  'agendaFilter.filterDimensions': 'Filter dimensions',
-  'agendaFilter.group.taskMetadata': 'Task metadata',
-  'agendaFilter.group.dates': 'Dates',
-  'agendaFilter.group.organisation': 'Organisation',
 
   // Translators: Agenda filters: screen-reader names of the whole filter bar and of the list of
   // active filter chips.
@@ -247,6 +235,6 @@ export const agenda: Record<string, string> = {
   // Translators: A Journal day that has no blocks yet: screen-reader-only text and the "+" button
   // that adds the first block (screen-reader label and tooltip); {{date}} = the day's title, a
   // date in the user's chosen format.
-  'agenda.day.empty': 'No blocks for {{date}}.',
+  'agenda.day.empty': 'Nothing written on {{date}}.',
   'agenda.day.addBlock': 'Add block',
 }

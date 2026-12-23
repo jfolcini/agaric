@@ -21,8 +21,8 @@ test('a block names its handle and its checkbox, links by their titles, edited o
 
   const text =
     'Use the sidebar to navigate between pages, tags, and search. See Quick Notes for tips.'
-  const handle = row.getByRole('button', { name: `Reorder block (drag or use keyboard) ${text}` })
-  const checkbox = row.getByRole('button', { name: `Task: TODO. Click to complete. ${text}` })
+  const handle = row.getByRole('button', { name: `Move ${text}` })
+  const checkbox = row.getByRole('button', { name: `${text} To do` })
   await expect(handle).toHaveCount(1)
   await expect(checkbox).toHaveCount(1)
 
@@ -40,7 +40,7 @@ test('an attachment shown under a block is not part of its handle’s name @edit
   const row = page.getByTestId('sortable-block').first()
   await expect(row.getByTestId('markdown-attachment-body')).toBeVisible()
   await expect(row.getByTestId('drag-handle')).toHaveAccessibleName(
-    'Reorder block (drag or use keyboard) Welcome to Agaric! This is your personal knowledge base.',
+    'Move Welcome to Agaric! This is your personal knowledge base.',
   )
 })
 

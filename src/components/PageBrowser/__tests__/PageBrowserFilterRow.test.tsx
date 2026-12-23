@@ -64,8 +64,8 @@ describe('pageFilterSummary', () => {
   // One row per discriminated-union arm. A swapped i18n key or a flipped
   // `=`/`≠` glyph would otherwise ship silently (P1-G).
   const cases: ReadonlyArray<[string, FilterPrimitive, string]> = [
-    ['Orphan', { type: 'Orphan' }, 'Orphan'],
-    ['Stub', { type: 'Stub' }, 'Stub'],
+    ['Orphan', { type: 'Orphan' }, 'No links in or out'],
+    ['Stub', { type: 'Stub' }, 'Empty page'],
     ['HasNoInboundLinks', { type: 'HasNoInboundLinks' }, 'No inbound links'],
     ['Tag', { type: 'Tag', tag: 'urgent' }, 'tag: urgent'],
     ['Priority', { type: 'Priority', values: ['A'], is_null: false, exclude: false }, 'priority A'],
@@ -388,7 +388,7 @@ describe('pageFilterChipInfo', () => {
   // chip's ⓘ; value-bearing facets have none.
   it('returns the long-form description for the boolean Pages facets', () => {
     expect(pageFilterChipInfo({ type: 'Orphan' }, t)).toBe(
-      'Fully isolated — no inbound links and no outbound links.',
+      'Nothing links to this page, and it links to nothing.',
     )
     expect(pageFilterChipInfo({ type: 'Stub' }, t)).toBe('A titled page with no content blocks.')
     expect(pageFilterChipInfo({ type: 'HasNoInboundLinks' }, t)).toBe(
@@ -414,9 +414,9 @@ describe('PageBrowserFilterRow', () => {
       />,
     )
     // Scope to the FilterPill group labels — the popover menu also has
-    // "Orphan" / "Stub" items, so a bare getByText would be ambiguous.
-    expect(screen.getByRole('group', { name: 'Filter: Orphan' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
+    // rows of the same name, so a bare getByText would be ambiguous.
+    expect(screen.getByRole('group', { name: 'Filter: No links in or out' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Filter: Empty page' })).toBeInTheDocument()
   })
 
   // D24: the boolean Pages facets explain themselves from an ⓘ beside the chip.
@@ -430,9 +430,9 @@ describe('PageBrowserFilterRow', () => {
     )
     expect(screen.queryAllByRole('button', { name: /^About the .* filter$/ })).toHaveLength(1)
     // Popover is mocked in this file to always render its content.
-    const info = screen.getByRole('button', { name: 'About the Orphan filter' })
+    const info = screen.getByRole('button', { name: 'About the No links in or out filter' })
     expect(info.closest('li')).toHaveTextContent(
-      'Fully isolated — no inbound links and no outbound links.',
+      'Nothing links to this page, and it links to nothing.',
     )
   })
 
@@ -445,14 +445,14 @@ describe('PageBrowserFilterRow', () => {
         onRemoveFilter={onRemoveFilter}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Stub' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Empty page' }))
     expect(onRemoveFilter).toHaveBeenCalledWith(1)
   })
 
   it('fires onAddFilter when a primitive is chosen', async () => {
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     render(<PageBrowserFilterRow filters={[]} onAddFilter={onAddFilter} onRemoveFilter={vi.fn()} />)
-    await userEvent.click(screen.getByText('Stub'))
+    await userEvent.click(screen.getByText('Empty page'))
     expect(onAddFilter).toHaveBeenCalledWith({ type: 'Stub' })
   })
 

@@ -22,6 +22,7 @@ import {
   reopenPage,
   replaceEditorText,
   saveBlock,
+  seedSearchBlocks,
   settleBackend,
   test,
   typeSlashCommand,
@@ -176,32 +177,33 @@ test.describe('Outgoing links @editor @pages', () => {
   test('the kind toggle narrows the rows and the count to page links or block refs', async ({
     page,
   }) => {
+    // Six links, from which the toggle shows.
     await seedPage(page, ISLAND, [
-      `Plans live in [[${SEED_IDS.PAGE_PROJECTS}]]`,
-      `Quoting ((${SEED_IDS.BLOCK_GS_1}))`,
+      ...Array.from({ length: 4 }, () => `Plans live in [[${SEED_IDS.PAGE_PROJECTS}]]`),
+      ...Array.from({ length: 2 }, () => `Quoting ((${SEED_IDS.BLOCK_GS_1}))`),
     ])
     await openPage(page, ISLAND)
-    await expect(header(page)).toHaveText('Outgoing links 2')
+    await expect(header(page)).toHaveText('Outgoing links 6')
     await expand(page)
     const kinds = section(page).getByRole('radiogroup', {
       name: 'Filter by link kind',
       exact: true,
     })
-    await expect(group(page, 'Projects').getByRole('button')).toHaveCount(1)
-    await expect(group(page, 'Getting Started').getByRole('button')).toHaveCount(1)
+    await expect(group(page, 'Projects').getByRole('button')).toHaveCount(4)
+    await expect(group(page, 'Getting Started').getByRole('button')).toHaveCount(2)
 
     await kinds.getByRole('radio', { name: 'Page links', exact: true }).click()
-    await expect(header(page)).toHaveText('Outgoing links 1')
-    await expect(group(page, 'Projects').getByRole('button')).toHaveCount(1)
+    await expect(header(page)).toHaveText('Outgoing links 4')
+    await expect(group(page, 'Projects').getByRole('button')).toHaveCount(4)
     await expect(group(page, 'Getting Started')).toHaveCount(0)
 
     await kinds.getByRole('radio', { name: 'Block refs', exact: true }).click()
-    await expect(header(page)).toHaveText('Outgoing links 1')
-    await expect(group(page, 'Getting Started').getByRole('button')).toHaveCount(1)
+    await expect(header(page)).toHaveText('Outgoing links 2')
+    await expect(group(page, 'Getting Started').getByRole('button')).toHaveCount(2)
     await expect(group(page, 'Projects')).toHaveCount(0)
 
     await kinds.getByRole('radio', { name: 'All', exact: true }).click()
-    await expect(header(page)).toHaveText('Outgoing links 2')
+    await expect(header(page)).toHaveText('Outgoing links 6')
   })
 
   test('a link to a trashed page groups under Unresolved, with no link to open', async ({
@@ -246,6 +248,13 @@ test.describe('Outgoing links @editor @pages', () => {
   })
 
   test('another page opens the section collapsed, on every kind', async ({ page }) => {
+    // The link kinds show from six links up, on both pages.
+    const more = (parentId: string, target: string) =>
+      Array.from({ length: 5 }, (_, i) => ({ content: `More ${i} [[${target}]]`, parentId }))
+    await seedSearchBlocks(page, [
+      ...more(SEED_IDS.PAGE_GETTING_STARTED, SEED_IDS.PAGE_PROJECTS),
+      ...more(SEED_IDS.PAGE_QUICK_NOTES, SEED_IDS.PAGE_MEETINGS),
+    ])
     await openPage(page, 'Getting Started')
     await expand(page)
     await section(page)
@@ -257,7 +266,7 @@ test.describe('Outgoing links @editor @pages', () => {
     // Quick Notes links back to Getting Started, so it has a section of its own.
     await page.locator('[data-testid="block-link-chip"]', { hasText: 'Quick Notes' }).click()
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
-    await expect(header(page)).toHaveText('Outgoing links 1')
+    await expect(header(page)).toHaveText('Outgoing links 6')
     await expect(header(page)).toHaveAttribute('aria-expanded', 'false')
     await expand(page)
     await expect(

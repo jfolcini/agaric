@@ -4,7 +4,11 @@
  * that day on, sorted by the date that put it there, then priority.
  */
 
-import { type PlacedTask, RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
+import {
+  type PlacedTask,
+  RESCHEDULE_FIELDS,
+  type RescheduleField,
+} from '@/hooks/useBlockReschedule'
 import type { BlockRow } from '@/lib/bindings'
 import { priorityRank } from '@/lib/priority-levels'
 
@@ -92,6 +96,44 @@ export function bucketTasks(
   const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)
   for (const bucket of TASK_BUCKETS) buckets[bucket].sort(order)
   return buckets
+}
+
+/** Its dates that are gone by: a task lifted out of *Overdue* moves them all, or it would still be late. */
+const passedFields = (task: BlockRow, today: string): RescheduleField[] =>
+  RESCHEDULE_FIELDS.filter((field) => task[field] && task[field] < today)
+
+/**
+ * A row of the day's panel as dragging takes it; `undefined` for one that is no
+ * task, or that another date lists. A past day (`dates` null) lists only its own.
+ */
+export function placedInPanel(
+  task: BlockRow,
+  day: string,
+  dates: BucketDates | null,
+): PlacedTask | undefined {
+  if (task.todo_state === null) return undefined
+  const place = dates && placeOf(task, dates)
+  // Today's page also holds a plan gone by, so that moves with a due date of today.
+  const passed =
+    dates && (place?.bucket === 'overdue' || day === dates.today)
+      ? passedFields(task, dates.today)
+      : []
+  const date = place && place.bucket !== 'today' ? place.date : day
+  const fields = RESCHEDULE_FIELDS.filter((field) => task[field] === date || passed.includes(field))
+  return fields.length > 0 || place?.bucket === 'noDate' ? { task, fields } : undefined
+}
+
+/** A row of the Agenda, which files a task under its due date, or its scheduled one without. */
+export function placedInAgenda(task: BlockRow, today: string): PlacedTask | undefined {
+  if (task.todo_state === null) return undefined
+  const date = task.due_date || task.scheduled_date
+  const late = task.todo_state !== 'DONE' && isOverdue(task, today)
+  return {
+    task,
+    fields: late
+      ? passedFields(task, today)
+      : RESCHEDULE_FIELDS.filter((field) => date && task[field] === date),
+  }
 }
 
 /**

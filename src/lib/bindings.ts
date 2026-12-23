@@ -156,7 +156,7 @@ export const commands = {
 	 */
 	listBlocks: (request: ListBlocksRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_blocks", { request, scope }, options)),
 	/**  Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
-	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope }, options)),
+	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, includeEmpty: boolean, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope, includeEmpty }, options)),
 	/**
 	 *  Tauri command: fetch a single block by ID. Delegates to
 	 *  [`get_active_block_inner`].
@@ -5219,7 +5219,7 @@ export type StatusInfo = {
 	/**
 	 *  #2031: process-global count of descendant fan-out
 	 *  skips that left the Loro engine potentially divergent from SQL.
-	 *  Bumped whenever `super::handlers::apply::dispatch_restore_descendants`,
+	 *  Bumped whenever `super::handlers::apply::dispatch_restored`,
 	 *  `super::handlers::apply::dispatch_delete_descendants` or — since
 	 *  #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
 	 *  divergence-leaving early-return: a malformed root payload, a
@@ -5229,7 +5229,7 @@ export type StatusInfo = {
 	 *  divergence" signal for the fan-out paths, which otherwise heal only
 	 *  on full boot replay. A non-zero value means SQL
 	 *  deleted/restored/re-derived a cohort the engine did not mirror on
-	 *  this run — pair with the `restore-cascade fanout` / `delete-cascade
+	 *  this run — pair with the `restore fanout` / `delete-cascade
 	 *  fanout` / `un-sweep fanout` warn/trace lines for triage. Sourced from
 	 *  [`super::handlers::descendant_fanout_dropped::count`].
 	 */

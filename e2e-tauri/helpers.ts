@@ -46,7 +46,7 @@
 //     (`agenda.day.addBlock`).
 //   - `#journal-tab-weekly`                 JournalControls week tab
 //     (`journalTabId('weekly')`); `section[id="journal-<date>"]` is a
-//     DaySection, and "No blocks for" (`agenda.day.empty`) marks a day with
+//     DaySection, and "Nothing written on" (`agenda.day.empty`) marks a day with
 //     no page. In the week and stream views that sentence is for screen
 //     readers only: read it from `textContent`, which `getText()` leaves out.
 //   - `#new-page-name`                      the New page dialog's title field

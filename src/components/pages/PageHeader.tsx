@@ -50,6 +50,7 @@ import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { useNavigationStore } from '@/stores/navigation'
+import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
@@ -531,7 +532,8 @@ export function PageHeader({
       if (!newTitle || newTitle === typed.savedTitle) return
       // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
       const resp = unwrap(await commands.editBlock(typed.pageId, newTitle, null))
-      useUndoStore.getState().onNewAction(typed.pageId, resp.op_refs)
+      const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
+      useUndoStore.getState().onNewAction(typed.pageId, resp.op_refs, coalesceKey)
       // One fan-out to every store that holds a title copy (tabs +
       // recents + resolve); see `@/stores/page-rename`.
       renamePage(typed.pageId, newTitle, typed.spaceId)
@@ -540,6 +542,13 @@ export function PageHeader({
         void renameTagPagePartner(resp.block_type, typed.savedTitle, newTitle, typed.spaceId)
       }
       notify.success(t('pageHeader.pageRenamed'))
+      void renameNested({
+        blockType: resp.block_type,
+        from: typed.savedTitle,
+        to: newTitle,
+        spaceId: typed.spaceId,
+        undo: { pageId: typed.pageId, coalesceKey },
+      })
     } catch (err) {
       logger.error('PageHeader', 'Failed to rename page', { pageId: typed.pageId }, err)
       // The refusals that are the user's to resolve are named.

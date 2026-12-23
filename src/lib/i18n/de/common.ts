@@ -553,11 +553,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Prüfung starten',
   'integrity.resultLabel': 'Ergebnis der Integritätsprüfung',
   'integrity.runFailed': 'Integritätsprüfung fehlgeschlagen',
-  'integrity.cleanTitle': 'Alles stimmt überein',
-  'integrity.cleanDetail_one':
-    'Alle abgeleiteten Tabellen am {{date}} aus {{count}} Block neu erstellt, keine Abweichungen gefunden.',
-  'integrity.cleanDetail_other':
-    'Alle abgeleiteten Tabellen am {{date}} aus {{count}} Blöcken neu erstellt, keine Abweichungen gefunden.',
+  'integrity.cleanTitle': 'Alles ist in Ordnung',
+  'integrity.cleanDetail_one': '{{count}} Block geprüft.',
+  'integrity.cleanDetail_other': '{{count}} Blöcke geprüft.',
   'integrity.divergedSummary_one':
     '{{count}} Zeile stimmt nicht mit einer frischen Neuerstellung überein ({{blocks}} Blöcke geprüft, {{date}}).',
   'integrity.divergedSummary_other':
@@ -753,6 +751,24 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Ziehen von {{block}} abgebrochen.',
   'dnd.screenReaderInstructions':
     'Um einen Block aufzunehmen, drücke die Leertaste oder Enter. Verwende beim Ziehen die Pfeiltasten, um den Block nach oben oder unten zu verschieben oder seine Einrückungsebene zu ändern. Drücke erneut die Leertaste oder Enter, um den Block an seiner neuen Position abzulegen, oder drücke Escape zum Abbrechen.',
+
+  'filters.addFilter': 'Filter hinzufügen',
+  'filters.add': 'Hinzufügen',
+  'filters.back': 'Zurück zu allen Filtern',
+  'filters.pickProperty': 'Eigenschaft auswählen',
+  'filters.noProperties': 'Noch keine Eigenschaften',
+  'filters.pathPlaceholder': 'z. B. Arbeit/*',
+  'filters.example.tag': '#arbeit',
+  'filters.example.tagPrefix': 'arbeit/',
+  'filters.example.path': 'Arbeit/*',
+  'filters.example.property': 'status = fertig',
+  'filters.example.text': 'besprechung',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'diese Woche',
+  'filters.example.dateNear': 'heute',
+  'filters.example.dateBefore': 'vor einem Datum',
+  'filters.example.dateAfter': 'nach einem Datum',
+  'filters.example.page': 'eine Seite',
   'filters.title': 'Filter',
   'filters.titleWithCount_one': 'Filter, {{count}} aktiv',
   'filters.titleWithCount_other': 'Filter, {{count}} aktiv',

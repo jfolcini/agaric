@@ -8,6 +8,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   axeViolations,
@@ -17,6 +18,7 @@ import {
   readClipboard,
   test,
   waitForBoot,
+  TASK_STATE_NAME,
 } from './helpers'
 import { openInPageMode, openPageByTitle } from './page-mode'
 
@@ -285,7 +287,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     expect((await state(ids[0])).todo_state).toBeNull()
     await expect(
       page.locator(`${EDITOR} [data-page-block-id="${ids[1]}"] [data-testid="task-marker"]`),
-    ).toHaveAttribute('aria-label', /^Task: TODO\./)
+    ).toHaveAttribute('aria-label', 'To do')
 
     await rightClick(page, ids[1])
     await pick(page, 'TODO → DOING')
@@ -404,7 +406,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
               .todo_state,
         ),
       )
-    const expected = [null, 'DONE', 'DONE', 'DONE', 'TODO', null]
+    const expected: (TodoState | null)[] = [null, 'DONE', 'DONE', 'DONE', 'TODO', null]
 
     await selectBlocks(page, 1, 3)
     await rightClick(page, ids[2])
@@ -417,7 +419,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
       if (state === null) continue
       await expect(
         page.locator(`${EDITOR} [data-page-block-id="${ids[i]}"] [data-testid="task-marker"]`),
-      ).toHaveAttribute('aria-label', new RegExp(`^Task: ${state}\\.`))
+      ).toHaveAttribute('aria-label', TASK_STATE_NAME[state])
     }
   })
 

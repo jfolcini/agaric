@@ -5,6 +5,7 @@ import { basename, join, relative } from 'node:path'
 import { test as baseTest, expect, type Locator, type Page } from '@playwright/test'
 
 import { UNDO_GROUP_WINDOW_MS } from '../src/lib/constants'
+import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { BRIDGE_BINARY, type Bridge, startBridge } from './bridge'
 import { COVERAGE_DIR, recordCoverage } from './coverage'
@@ -557,7 +558,7 @@ export async function expectNoHorizontalOverflow(
 // React may keep the DOM node around for a commit or two (e.g. during the
 // unmount animation), and the next test can briefly see both the stale and
 // the fresh portal container at the same time. Root-level queries like
-// `page.getByRole('button', { name: 'Apply' })` then either:
+// `page.getByRole('button', { name: 'Add' })` then either:
 //   - match two elements → `toBeVisible()` throws "resolved to N elements"
 //   - match the stale one first → the assertion hits the wrong subtree.
 //
@@ -588,16 +589,8 @@ export function activePopover(page: Page): Locator {
   return page.locator('[data-slot="popover-content"]').last()
 }
 
-/** Pick `option` in the Radix Select whose trigger is `select`, and wait for its list to close. */
-export async function pickOption(page: Page, select: Locator, option: string): Promise<void> {
-  await select.click()
-  const list = page.locator('[data-slot="select-content"]')
-  await list.getByRole('option', { name: option, exact: true }).click()
-  await expect(list).toHaveCount(0)
-}
-
 /**
- * Open the Pages-view "Add filter" popover (a bottom sheet on a phone)
+ * Open the *Add filter* menu in `scope` (a popover, a bottom sheet on a phone)
  * and return its content locator, guaranteeing it is visible before the caller
  * interacts with it.
  *
@@ -609,8 +602,8 @@ export async function pickOption(page: Page, select: Locator, option: string): P
  * The re-click fires solely on the not-opened path, so it can't toggle an
  * already-open popover shut.
  */
-export async function openAddFilter(page: Page): Promise<Locator> {
-  const trigger = page.getByRole('button', { name: 'Add filter' })
+export async function openAddFilter(page: Page, scope: Page | Locator = page): Promise<Locator> {
+  const trigger = scope.getByRole('button', { name: 'Add filter', exact: true })
   const pop = activePopover(page).or(activeSheet(page))
   await trigger.click()
   try {
@@ -619,6 +612,17 @@ export async function openAddFilter(page: Page): Promise<Locator> {
     await trigger.click()
     await expect(pop).toBeVisible({ timeout: 10000 })
   }
+  return pop
+}
+
+/** Press the row `filter` of the *Add filter* menu in `scope`, and return the popover it is in. */
+export async function pickFilterRow(
+  page: Page,
+  filter: string,
+  scope: Page | Locator = page,
+): Promise<Locator> {
+  const pop = await openAddFilter(page, scope)
+  await pop.getByTestId('add-filter-menu').getByText(filter, { exact: true }).click()
   return pop
 }
 
@@ -797,6 +801,11 @@ async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
     const bar = await phoneNavBar(page)
     await bar.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
   }).toPass({ timeout: 20_000 })
+}
+
+/** The id of what scrolls `list`: `main-content` when that is the page. */
+export function scrollerOf(list: Locator): Promise<string | undefined> {
+  return list.evaluate((el) => el.closest('[data-slot="scroll-area-viewport"]')?.id)
 }
 
 /**
@@ -1010,6 +1019,19 @@ export async function axeViolations(
   options?: AxeRunOptions,
 ): Promise<string[]> {
   return (await runAxe(page, scope, options)).violations.map((v) => v.id)
+}
+
+/** What a task checkbox is called in each state: its accessible name, after the block's text. */
+export const TASK_STATE_NAME: Record<TodoState, string> = {
+  TODO: 'To do',
+  DOING: 'In progress',
+  DONE: 'Done',
+  CANCELLED: 'Cancelled',
+}
+
+/** Unfold the counters of Settings › App health. */
+export async function openHealthDetails(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Expand Details for a bug report' }).click()
 }
 
 /**
@@ -1347,6 +1369,14 @@ export async function seedSearchBlocks(page: Page, seeds: SearchSeed[]): Promise
   )
   await settleBackend(page)
   return created
+}
+
+/** `count` blocks on Projects linking to `target`; the References' filter controls start at six. */
+export async function seedLinksTo(page: Page, target: string, count: number): Promise<void> {
+  await seedSearchBlocks(
+    page,
+    Array.from({ length: count }, (_, i) => ({ content: `Link ${i + 1} to [[${target}]]` })),
+  )
 }
 
 /** Type `query` into the Search view and submit it. */
@@ -2106,7 +2136,7 @@ export async function chooseSelectOption(
   combobox: string,
   option: string,
 ): Promise<void> {
-  const trigger = page.getByRole('combobox', { name: combobox })
+  const trigger = page.getByRole('combobox', { name: combobox, exact: true })
   await trigger.click()
   // Enter, not a click. In a list long enough to scroll, Radix mounts and unmounts its scroll
   // buttons as the list moves, so the options shift between a click's press and its release and

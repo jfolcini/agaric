@@ -1,24 +1,23 @@
 /**
- * Advanced query saved views: a saved query is listed after leaving
- * the view and coming back, Load restores its tree and results, rename and
- * delete stick, and another space does not list it. A view is a page carrying
+ * Advanced query saved views: a saved query is in the *Saved views* menu after
+ * leaving the view and coming back, applying it restores its tree and results,
+ * rename, delete and its Undo stick, and another space does not list it. A view is a page carrying
  * the `saved_view` property, left out of the Pages list and the `[[`
- * picker, and a deleted one waits in the Trash. Each is one surface's state
- * over IPC calls the mock models, so the mock lane shows it failing.
+ * picker, and a deleted one waits in the Trash.
  *
  * Seed ids pointer: `SEED_IDS` in `src/lib/tauri-mock/seed.ts`; the opt-in
  * second space "Work" is `seedWorkSpace` there.
  */
 import type { Locator, Page } from '@playwright/test'
 
-import { openQueryForm } from './domain'
+import { openQueryForm, openSavedViews, saveQueryView } from './domain'
 import {
-  activePopover,
   activeSuggestionList,
   expect,
   focusBlock,
   navigateToView,
   openPage,
+  pickFilterRow,
   switchToSpace,
   test,
   waitForBoot,
@@ -35,8 +34,23 @@ function resultRows(page: Page): Locator {
   return page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
 }
 
-function savedViews(page: Page): Locator {
-  return page.getByRole('region', { name: 'Saved views', exact: true })
+const savedViews = (page: Page): Locator => page.getByTestId('saved-views-trigger')
+
+/** Press `row` in the own menu of the view named `name`. */
+async function pickViewAction(page: Page, name: string, row: string): Promise<void> {
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
+  await menu.getByRole('button', { name: row, exact: true }).click()
+  await expect(menu).toBeHidden()
+}
+
+/** The menu lists `names`, or says that there are none. */
+async function expectSavedViews(page: Page, names: string[]): Promise<void> {
+  const menu = await openSavedViews(page)
+  await expect(menu.getByRole('listitem')).toHaveText(names)
+  await expect(menu.getByText('No saved views yet')).toHaveCount(names.length === 0 ? 1 : 0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
 }
 
 function tagLeaf(page: Page): Locator {
@@ -60,24 +74,21 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
 }) => {
   await navigateToView(page, 'Advanced query')
   const root = page.getByRole('group', { name: 'Filter', exact: true })
-  await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: /^Tag/ }).click()
+  const pop = await pickFilterRow(page, 'Tag', root)
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await expect(tagLeaf(page)).toBeVisible()
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
 
-  await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
-  const saveDialog = page.getByRole('dialog')
-  await saveDialog.getByRole('textbox').fill(VIEW)
-  await saveDialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await saveQueryView(page, VIEW)
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
 
-  // Clear the builder so only Load can bring the leaf back.
+  // Clear the builder so only the view can bring the leaf back.
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   await expect(tagLeaf(page)).toHaveCount(0)
+  await expect(savedViews(page)).toHaveAccessibleName('Saved views')
 
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(VIEW)])
+  await expectSavedViews(page, [VIEW])
   await expect(tagLeaf(page)).toHaveCount(0)
 
   // The view's page is in no page list: not in the Pages view, not offered by `[[`.
@@ -93,41 +104,41 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   ])
   await page.keyboard.press('Escape')
   await navigateToView(page, 'Advanced query')
-  await savedViews(page)
-    .getByRole('button', { name: `Load "${VIEW}"` })
-    .click()
-  // Loading folds the form under the query's summary.
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: `Apply view ${VIEW}`, exact: true }).click()
+  // Applying it folds the form under the query's summary.
   await expect(page.getByTestId('advanced-query-summary')).toHaveText('tag: work')
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
   await openQueryForm(page)
   await expect(tagLeaf(page)).toBeVisible()
 
-  await savedViews(page)
-    .getByRole('button', { name: `Rename "${VIEW}"` })
-    .click()
-  const renameDialog = page.getByRole('dialog')
+  await pickViewAction(page, VIEW, 'Rename')
+  const renameDialog = page.getByRole('dialog', { name: 'Rename', exact: true })
+  await expect(renameDialog.getByRole('textbox')).toBeFocused()
   await renameDialog.getByRole('textbox').fill(RENAMED)
   await renameDialog.getByRole('button', { name: 'Save', exact: true }).click()
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(RENAMED)])
+  await expectSavedViews(page, [RENAMED])
 
   await switchToSpace(page, 'Work')
   await navigateToView(page, 'Advanced query')
-  await expect(savedViews(page).getByText('No saved views yet')).toBeVisible()
+  await expectSavedViews(page, [])
   await switchToSpace(page, 'Personal')
   await navigateToView(page, 'Advanced query')
   await openQueryForm(page)
-  await expect(savedViews(page).getByTestId('saved-view-row')).toHaveText([new RegExp(RENAMED)])
+  await expectSavedViews(page, [RENAMED])
 
-  await savedViews(page)
-    .getByRole('button', { name: `Delete "${RENAMED}"` })
-    .click()
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Move to Trash', exact: true })
-    .click()
+  await pickViewAction(page, RENAMED, 'Delete')
+  const deleted = page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: `Deleted view "${RENAMED}"` })
+  await deleted.getByRole('button', { name: 'Undo', exact: true }).click()
   await reopenAdvancedQuery(page)
-  await expect(savedViews(page).getByText('No saved views yet')).toBeVisible()
+  await expectSavedViews(page, [RENAMED])
+
+  await pickViewAction(page, RENAMED, 'Delete')
+  await reopenAdvancedQuery(page)
+  await expectSavedViews(page, [])
 
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)

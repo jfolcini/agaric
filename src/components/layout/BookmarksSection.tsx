@@ -65,12 +65,13 @@ interface BookmarkEntry {
 }
 
 interface SortableBookmarkProps extends BookmarkEntry {
+  isOpen: boolean
   onOpen: (pageId: string, title: string) => void
   onRemove: (pageId: string) => void
 }
 
 /** One bookmark row. The whole button is the drag handle; the remove action is not. */
-function SortableBookmark({ pageId, title, onOpen, onRemove }: SortableBookmarkProps) {
+function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableBookmarkProps) {
   const { t } = useTranslation()
   const {
     attributes,
@@ -100,6 +101,8 @@ function SortableBookmark({ pageId, title, onOpen, onRemove }: SortableBookmarkP
           tooltip={fullTitle}
           {...attributes}
           {...listeners}
+          isActive={isOpen}
+          aria-current={isOpen ? 'page' : undefined}
           onClick={() => onOpen(pageId, title)}
         >
           <Bookmark />
@@ -121,7 +124,12 @@ function SortableBookmark({ pageId, title, onOpen, onRemove }: SortableBookmarkP
   )
 }
 
-export function BookmarksSection(): ReactElement {
+export interface BookmarksSectionProps {
+  /** The page on screen, whose row is marked. */
+  openPageId?: string | undefined
+}
+
+export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactElement {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = usePreference(PREFERENCES.bookmarksCollapsed)
 
@@ -307,6 +315,7 @@ export function BookmarksSection(): ReactElement {
                       key={page.pageId}
                       pageId={page.pageId}
                       title={page.title}
+                      isOpen={page.pageId === openPageId}
                       onOpen={openBookmark}
                       onRemove={toggle}
                     />

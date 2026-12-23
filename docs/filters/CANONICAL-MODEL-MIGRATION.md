@@ -9,14 +9,14 @@
 ## The four vocabularies
 
 The same user concept — *filter by tag / status / priority / property / date /
-block-type* — is implemented across **four independent type vocabularies** and
-**two unrelated builder interaction models**:
+block-type* — is implemented across **four independent type vocabularies**, all but the typed
+query string behind one *Add filter* menu (`src/components/filters/AddFilterMenu.tsx`):
 
 | # | Surface | File(s) | Vocabulary (TS type) | Interaction model | Emits / consumes |
 |---|---------|---------|----------------------|-------------------|------------------|
-| 1 | **Backlink builder** | `src/components/backlink-filter/AddFilterRow.tsx` (+ `categories/*`) | `BacklinkFilter` (`src/lib/bindings.ts`) | `<Select>` picks a category → inline form swaps in → Apply | `BacklinkFilter[]` → backlink query IPC |
-| 2 | **Pages browser / advanced query / search-compound** | `src/components/PageBrowser/AddFilterPopover.tsx` | `FilterPrimitive` / `FilterExpr` (`src/lib/bindings.ts`) | Categorised **Add-Filter popover**: boolean facets add on click, value facets open an inline editor inside the popover | `FilterPrimitive` chips → advanced-query / pages IPC |
-| 3 | **Graph view** | `src/components/graph/GraphFilterBar.tsx` | `GraphFilter` (`src/lib/graph-filters.ts`) | Popover + `<Select>` dimension picker → multi-checkbox value list → Apply | `GraphFilter[]` → **client-side** `applyGraphFilters`, persisted to localStorage |
+| 1 | **Backlink builder** | `src/components/BacklinkFilterBuilder.tsx` | `BacklinkFilter` (`src/lib/bindings.ts`) | **Add filter** menu | `BacklinkFilter[]` → backlink query IPC |
+| 2 | **Pages browser / advanced query / search-compound** | `src/components/PageBrowser/AddFilterPopover.tsx` | `FilterPrimitive` / `FilterExpr` (`src/lib/bindings.ts`) | **Add filter** menu | `FilterPrimitive` chips → advanced-query / pages IPC |
+| 3 | **Graph view** | `src/components/graph/GraphFilterBar.tsx` | `GraphFilter` (`src/lib/graph-filters.ts`) | **Add filter** menu | `GraphFilter[]` → **client-side** `applyGraphFilters`, persisted to localStorage |
 | 4 | **Search query-string** | `src/components/SearchPanel/searchFilterParams.ts` (+ `src/lib/search-query/`) | `AstFilterProjection` → `SearchFilterParams` | Query-string **AST** (typed in a text box, parsed to chips) | `SearchFilterParams` (loose IPC fields) → FTS search IPC |
 
 ### Per-category support matrix (which surface offers which category)
@@ -55,11 +55,9 @@ absorb the backlink-only (`tagPrefix`, `sourcePage`, `contains`) and graph-only
 
 ### Shared pieces (build on these, don't re-invent)
 
-- `src/components/filters/forms/` — `FilterValueSelect` (parametrised
-  single-select) + `stateVocabulary.ts`, the *single* canonical task-state value
-  set shared by search State and backlink Status.
-- The pages popover's `add-filter/{editors,menu,vocab}` modules are the reusable
-  categorised-popover building blocks.
+- `src/components/filters/AddFilterMenu.tsx` — the menu every surface passes its
+  rows to, and `src/components/filters/forms/`, the forms more than one of them
+  uses (`stateVocabulary.ts` is the *single* canonical task-state value set).
 
 ## What survives
 
@@ -72,8 +70,7 @@ backlink converters were removed because each surface converted its wire shape
 to a `FilterPredicate` and straight back at the IPC boundary — the identity for
 every value it produces.
 
-Out of scope: converging the backlink builder's `<Select>` swap onto the shared
-popover (a user-visible UX change), a canonical compound `FilterGroup` layer
+Out of scope: a canonical compound `FilterGroup` layer
 (the unrelated `src/components/AdvancedQuery/FilterGroup.tsx` builds
 `FilterExpr` trees directly), and the agenda filter vocabulary
 (`src/lib/filter-dimension-metadata.ts` + `src/lib/agenda-filters.ts`).

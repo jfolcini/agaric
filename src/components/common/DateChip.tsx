@@ -74,7 +74,7 @@ export function DateChip({
   const { text, label, name, daysLate } = chipWords(date, today, closed, labelKey, t)
   const overdue = kind === 'due' && daysLate > 0
   const color = kind === 'scheduled' || closed ? NEUTRAL_CHIP : dueDateColor(date)
-  const classes = cn(chipClass, metaChipVariants({ tone: 'coloured' }), color, className)
+  const classes = cn(chipClass, metaChipVariants(), color, className)
   const icon = (
     <Icon
       className="size-[calc(var(--agaric-font-size,1rem)*0.875)] flex-shrink-0"

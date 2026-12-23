@@ -15,7 +15,6 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -60,11 +59,6 @@ describe('FilterValueSelect — render', () => {
     setup()
     expect(screen.getByLabelText('Pick value')).toBeInTheDocument()
   })
-
-  it('forwards triggerClassName onto the control', () => {
-    setup({ triggerClassName: 'custom-cls' })
-    expect(screen.getByLabelText('Pick value')).toHaveClass('custom-cls')
-  })
 })
 
 describe('FilterValueSelect — interaction', () => {
@@ -73,14 +67,6 @@ describe('FilterValueSelect — interaction', () => {
     const { onValueChange } = setup()
     await user.selectOptions(screen.getByLabelText('Pick value'), 'b')
     expect(onValueChange).toHaveBeenCalledWith('b')
-  })
-
-  it('forwards the trigger ref to the control element', () => {
-    const ref = createRef<HTMLButtonElement>()
-    setup({ triggerRef: ref })
-    // The mock renders the trigger as the native <select> that owns the
-    // aria-label; the ref resolves to that element.
-    expect(ref.current).toBe(screen.getByLabelText('Pick value'))
   })
 })
 

@@ -27,7 +27,7 @@ export const block: Record<string, string> = {
   'readAloud.noVoice':
     'Nenhuma voz disponível para ler em voz alta. Adicione uma nas configurações de fala ou de conversão de texto em fala do sistema.',
   'readAloud.failed': 'A leitura em voz alta parou: o mecanismo de fala informou um erro',
-  'block.reorder': 'Reordenar bloco (arraste ou use o teclado)',
+  'block.reorder': 'Mover',
   'block.reorderTip': 'Reordenar — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   'block.notSaved': 'Não salvo',
@@ -44,8 +44,6 @@ export const block: Record<string, string> = {
   'block.swipe.outdented': 'Recuo do bloco diminuído',
   'block.swipe.indentHint': 'Aumentar recuo',
   'block.swipe.outdentHint': 'Diminuir recuo',
-  'block.taskComplete': 'Tarefa: {{state}}. Clique para concluir.',
-  'block.taskReopen': 'Tarefa: {{state}}. Clique para reabrir.',
   'block.taskCompleteTip': '{{state}}. Clique para concluir (Ctrl+Enter para o próximo estado)',
   'block.taskReopenTip': '{{state}}. Clique para reabrir',
   'taskRow.done': 'Concluída: “{{text}}”',
@@ -69,6 +67,12 @@ export const block: Record<string, string> = {
   'taskRow.menuDueToday': 'Vence hoje',
   'taskRow.menuPickDate': 'Escolher uma data…',
   'taskRow.menuCancel': 'Cancelar tarefa',
+  'taskRow.moveToToday': 'Mover para hoje',
+  'taskRow.movedToToday_one': '{{count}} tarefa movida para hoje',
+  'taskRow.movedToToday_other': '{{count}} tarefas movidas para hoje',
+  'taskRow.repeatingNotMoved_one': '{{count}} tarefa recorrente não movida',
+  'taskRow.repeatingNotMoved_other': '{{count}} tarefas recorrentes não movidas',
+  'taskRow.moveToTodayFailed': 'Não foi possível mover as tarefas para hoje',
   'block.taskStateMenu': 'Estado da tarefa',
   'block.priorityCycle': 'Prioridade {{level}}. Clique para alternar.',
   'block.priorityTip': 'Prioridade {{level}} (clique para alternar)',
@@ -161,7 +165,7 @@ export const block: Record<string, string> = {
   'status.foregroundQueueInfo':
     'Operações aguardando para serem aplicadas ao banco de dados. Deve ficar perto de zero.',
   'status.backgroundQueueInfo':
-    'Tarefas de reconstrução de cache e indexação FTS. Processamento não crítico, por melhor esforço.',
+    'A pesquisa, a agenda e as contagens que ainda precisam ser atualizadas.',
   'status.opsDispatchedInfo': 'Total de operações processadas desde o início do aplicativo.',
   'status.backgroundDispatchedInfo':
     'Total de tarefas de cache em segundo plano concluídas desde o início do aplicativo.',
@@ -171,13 +175,16 @@ export const block: Record<string, string> = {
     'Exclusões ou restaurações de blocos aninhados que o mecanismo de sincronização não acompanhou desde o início do aplicativo. Deve ficar em zero; caso contrário, execute a verificação de integridade.',
   'status.peerCountInfo': 'Número de dispositivos pareados',
   'status.lastSyncedInfo': 'Tempo desde a última sincronização bem-sucedida',
-  'status.opsReceivedInfo':
-    'Total de mensagens de sincronização recebidas dos pares, uma por espaço sincronizado (zera ao reiniciar o aplicativo)',
-  'status.opsSentInfo':
-    'Total de mensagens de sincronização enviadas aos pares, uma por espaço sincronizado (zera ao reiniciar o aplicativo)',
   'status.importedMessage': '{{totalBlocks}} blocos importados de {{fileCount}} arquivo(s)',
-  'status.materializerStatusTitle': 'Status do materializador',
   'status.loadingLabel': 'Carregando status',
+  'status.upToDate': 'Está tudo em dia.',
+  'status.workingThrough_one': 'Processando {{count}} alteração.',
+  'status.workingThrough_other': 'Processando {{count}} alterações.',
+  'status.missedChanges_one':
+    '{{count}} alteração pode não chegar aos seus outros dispositivos. Execute a verificação.',
+  'status.missedChanges_other':
+    '{{count}} alterações podem não chegar aos seus outros dispositivos. Execute a verificação.',
+  'status.details': 'Detalhes para um relatório de erro',
   'status.foregroundQueueLabel': 'Fila em primeiro plano',
   'status.peakLabel': 'Pico:',
   'status.backgroundQueueLabel': 'Fila em segundo plano',
@@ -214,8 +221,6 @@ export const block: Record<string, string> = {
   'status.peerLabel_one': 'Par',
   'status.peerLabel_other': 'Pares',
   'status.lastSyncedLabel': 'Última sincronização',
-  'status.opsReceivedLabel': 'Operações recebidas',
-  'status.opsSentLabel': 'Operações enviadas',
   'status.importingMessage': 'Importando...',
   'blockTree.updateFailedMessage': 'Não foi possível atualizar {{failCount}} de {{totalCount}}',
   'blockTree.setStateMessage': 'Estado definido como {{state}} em {{successCount}} bloco(s)',

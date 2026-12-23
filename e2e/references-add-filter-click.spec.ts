@@ -10,44 +10,30 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, openPage, openPageMobile, reopenPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  ipc,
+  openPage,
+  openPageMobile,
+  reopenPage,
+  seedLinksTo,
+  seedSearchBlocks,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const TARGET = 'Refclick Target'
 const TYPED = 'saved on the press'
 
-/** An empty page, a block on Projects linking to it, and one naming it in plain text. */
-function seed(page: Page): Promise<void> {
-  return page.evaluate(
-    async ({ target, spaceId }) => {
-      const { invoke } = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__
-      const targetId = (await invoke('create_page_in_space', {
-        parentId: null,
-        content: target,
-        spaceId,
-      })) as string
-      await invoke('create_blocks_batch', {
-        specs: [
-          {
-            blockType: 'content',
-            content: `See [[${targetId}]]`,
-            parentId: '00000000000000000000PAGE04',
-            position: null,
-          },
-          {
-            blockType: 'content',
-            content: `Mentions ${target} in passing`,
-            parentId: '00000000000000000000PAGE04',
-            position: null,
-          },
-        ],
-      })
-    },
-    { target: TARGET, spaceId: SEED_IDS.SPACE_PERSONAL },
-  )
+/** An empty page, six blocks on Projects linking to it, and one naming it in plain text. */
+async function seed(page: Page): Promise<void> {
+  const target = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: TARGET,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  await seedLinksTo(page, target, 6)
+  await seedSearchBlocks(page, [{ content: `Mentions ${TARGET} in passing` }])
 }
 
 const editor = (page: Page) => page.locator('[data-testid="block-editor"] [contenteditable="true"]')
@@ -73,8 +59,7 @@ const references = (page: Page) => page.getByTestId('linked-references')
 const ADD_FILTER: Control = {
   name: 'Add filter',
   locate: (page) => references(page).getByRole('button', { name: 'Add filter', exact: true }),
-  expectLanded: (page) =>
-    expect(references(page).getByRole('combobox', { name: 'Filter category' })).toBeVisible(),
+  expectLanded: (page) => expect(page.getByTestId('add-filter-menu')).toBeVisible(),
 }
 
 const CONTROLS: Control[] = [
@@ -87,7 +72,7 @@ const CONTROLS: Control[] = [
   {
     name: 'the Incoming links header',
     locate: (page) =>
-      references(page).getByRole('button', { name: 'Incoming links 1', exact: true }),
+      references(page).getByRole('button', { name: 'Incoming links 6', exact: true }),
     expectLanded: (_page, control) => expect(control).toHaveAttribute('aria-expanded', 'false'),
   },
   {

@@ -581,13 +581,13 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText(t('pageBrowser.countAll', { count: 3 }))
 
-      // Add a Stub chip so the SR announcement effect arms + appends a
+      // Add an Empty page chip so the SR announcement effect arms + appends a
       // result count once the (settled) refetch completes. The text query
       // "work" matches all three loaded pages.
       const searchInput = screen.getByLabelText(t('pageBrowser.searchPlaceholder'))
       await user.type(searchInput, 'work')
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
 
       const liveRegion = screen.getByTestId('filter-announcement')
       // The settled count appended to the announcement is the DISTINCT
@@ -706,16 +706,18 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText('Apple')
 
-      // Add two chips (Stub + Orphan).
+      // Add two chips (Empty page + No links in or out).
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
       await waitFor(() => {
-        expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: 'Filter: Empty page' })).toBeInTheDocument()
       })
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Orphan'))
+      await user.click(await screen.findByText('No links in or out'))
       await waitFor(() => {
-        expect(screen.getByRole('group', { name: 'Filter: Orphan' })).toBeInTheDocument()
+        expect(
+          screen.getByRole('group', { name: 'Filter: No links in or out' }),
+        ).toBeInTheDocument()
       })
 
       const liveRegion = screen.getByTestId('filter-announcement')
@@ -726,7 +728,7 @@ describe('PageBrowser', () => {
       })
       // It must not announce only the first removed chip.
       expect(liveRegion).not.toHaveTextContent(
-        t('pageBrowser.filter.announceRemoved', { label: 'Stub' }),
+        t('pageBrowser.filter.announceRemoved', { label: 'Empty page' }),
       )
     })
 
@@ -762,7 +764,7 @@ describe('PageBrowser', () => {
 
       // Add a chip → the metadata refetch rejects with InvalidFilter.
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
 
       // The specific invalid-filter toast fires.
       await waitFor(() => {

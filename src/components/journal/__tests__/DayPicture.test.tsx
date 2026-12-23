@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
 import { DayPicture } from '@/components/journal/DayPicture'
 import {
   ViewHeaderOutletProvider,
@@ -30,15 +31,21 @@ const box = () => document.querySelector<HTMLElement>('[data-day-picture]')
 
 const outlet = () => document.querySelector('[data-testid="view-header-outlet"]')
 
-const inApp = (props: React.ComponentProps<typeof DayPicture>) => (
+const inApp = (props: React.ComponentProps<typeof DayPicture>, tasksBeside = false) => (
   <ViewHeaderOutletProvider>
     <ViewHeaderOutletSlot />
-    <DayPicture key={props.date} {...props} />
+    <TasksBesideContext.Provider value={tasksBeside}>
+      <DayPicture key={props.date} {...props} />
+    </TasksBesideContext.Provider>
   </ViewHeaderOutletProvider>
 )
 
-function show(date: string, props: Partial<React.ComponentProps<typeof DayPicture>> = {}) {
-  const view = render(inApp({ date, previewsTemplate: false, tasksBeside: false, ...props }))
+function show(
+  date: string,
+  props: Partial<React.ComponentProps<typeof DayPicture>> = {},
+  tasksBeside = false,
+) {
+  const view = render(inApp({ date, previewsTemplate: false, ...props }, tasksBeside))
   act(() => {
     vi.runAllTimers()
   })
@@ -65,7 +72,7 @@ afterEach(() => {
 
 describe('DayPicture (#7594)', () => {
   it('hangs from the day’s heading beside the notes, drawn at two pixels to one after they paint', async () => {
-    render(inApp({ date: '2026-11-01', previewsTemplate: false, tasksBeside: false }))
+    render(inApp({ date: '2026-11-01', previewsTemplate: false }))
     expect(drawn).not.toHaveBeenCalled()
     act(() => {
       vi.runAllTimers()
@@ -100,7 +107,7 @@ describe('DayPicture (#7594)', () => {
   )
 
   it('stands behind the head of the tasks where they are beside the notes', () => {
-    show('2026-11-03', { tasksBeside: true })
+    show('2026-11-03', {}, true)
     expect(box()).toHaveAttribute('data-day-picture', 'tasks')
   })
 

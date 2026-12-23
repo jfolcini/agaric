@@ -24,6 +24,7 @@ import {
   cancelledError,
   createBlock,
   importMarkdown,
+  inChunks,
   logFrontend,
   MAX_BATCH_BLOCK_IDS,
   PartialPurgeError,
@@ -402,6 +403,7 @@ describe('restoreAllDeletedInSpace', () => {
             cursor: null,
             limit: 50,
             scope: { kind: 'active', space_id: 'SPACE_A' },
+            includeEmpty: false,
           })
           return trashPage(['A1', 'A2'])
         },
@@ -476,7 +478,7 @@ describe('restoreAllDeletedInSpace', () => {
 })
 
 describe('purgeAllDeletedInSpace', () => {
-  it('drains listTrash for the space and purges the collected root ids', async () => {
+  it('drains listTrash for the space and purges the collected root ids, the empty blocks the list leaves out among them', async () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_trash: (args) => {
@@ -484,6 +486,7 @@ describe('purgeAllDeletedInSpace', () => {
             cursor: null,
             limit: 50,
             scope: { kind: 'active', space_id: 'SPACE_B' },
+            includeEmpty: true,
           })
           return trashPage(['B1'])
         },
@@ -955,4 +958,12 @@ describe('logFrontend', () => {
       data: null,
     })
   })
+})
+
+it.each([
+  [0, []],
+  [2, [[0, 1]]],
+  [5, [[0, 1], [2, 3], [4]]],
+])('inChunks splits %i items into runs of at most two', (length, chunks) => {
+  expect(inChunks([...Array(length).keys()], 2)).toEqual(chunks)
 })
