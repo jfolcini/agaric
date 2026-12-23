@@ -173,16 +173,11 @@ pub(crate) async fn dispatch_cohorts(
     effects: &ApplyEffects,
     state: &crate::loro::shared::LoroState,
 ) {
-    let restored: Vec<&str> = effects
-        .restored_cohort
-        .iter()
-        .chain(&effects.restored_ancestors)
-        .map(String::as_str)
-        .collect();
     dispatch_restored(
         conn,
         record,
-        &restored,
+        &effects.restored_cohort,
+        &effects.restored_ancestors,
         effects.restore_space_id.as_ref(),
         state,
     )
@@ -460,14 +455,15 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
     }
 }
 
-/// Un-delete in the engine every block a restore un-deleted in SQL: the seed
-/// and its descendants, and the contiguous tombstoned ancestor chain above it.
+/// Un-delete in the engine every block a restore un-deleted in SQL: `cohort`,
+/// the seed and its descendants, then `ancestors`, the contiguous tombstoned
+/// chain above it.
 ///
 /// The engine's `apply_restore_block` is per block, and the op's own engine
 /// apply (`apply_restore_block_via_loro`) reaches the seed at most. A block
 /// left out is live in SQL and tombstoned in the engine, and the next
 /// `reproject_block_deleted_at_from_engine` deletes it in SQL again. The seed
-/// is in `restored` because the op's apply can fall back to SQL alone, and the
+/// is in `cohort` because the op's apply can fall back to SQL alone, and the
 /// engine's restore of a live block is a no-op.
 ///
 /// The space is `space_id` when boot replay pinned one, else the seed's. The
@@ -477,14 +473,15 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
 pub async fn dispatch_restored(
     conn: &mut sqlx::SqliteConnection,
     root_record: &OpRecord,
-    restored: &[&str],
+    cohort: &[String],
+    ancestors: &[String],
     space_id: Option<&agaric_store::space::SpaceId>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{OpPayload, RestoreBlockPayload};
 
-    if restored.is_empty() {
+    if cohort.is_empty() && ancestors.is_empty() {
         return;
     }
 
@@ -510,7 +507,7 @@ pub async fn dispatch_restored(
         return;
     };
 
-    for id in restored {
+    for id in cohort.iter().chain(ancestors) {
         // The engine's `apply_restore_block` only clears the deleted marker, so
         // the root's `deleted_at_ref` serves every block.
         let payload = OpPayload::RestoreBlock(RestoreBlockPayload {

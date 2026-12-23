@@ -1120,30 +1120,35 @@ jobs:
           - { package: agaric, shard: 9, shards: 12 }
           - { package: agaric, shard: 10, shards: 12 }
           - { package: agaric, shard: 11, shards: 12 }
-          - { package: agaric-sync, shard: 0, shards: 3 }
-          - { package: agaric-sync, shard: 1, shards: 3 }
-          - { package: agaric-sync, shard: 2, shards: 3 }
+          - { package: agaric-sync, shard: 0, shards: 4 }
+          - { package: agaric-sync, shard: 1, shards: 4 }
+          - { package: agaric-sync, shard: 2, shards: 4 }
+          - { package: agaric-sync, shard: 3, shards: 4 }
           - { package: agaric-store, shard: 0, shards: 3 }
           - { package: agaric-store, shard: 1, shards: 3 }
           - { package: agaric-store, shard: 2, shards: 3 }
-          - { package: agaric-engine, shard: 0, shards: 18 }
-          - { package: agaric-engine, shard: 1, shards: 18 }
-          - { package: agaric-engine, shard: 2, shards: 18 }
-          - { package: agaric-engine, shard: 3, shards: 18 }
-          - { package: agaric-engine, shard: 4, shards: 18 }
-          - { package: agaric-engine, shard: 5, shards: 18 }
-          - { package: agaric-engine, shard: 6, shards: 18 }
-          - { package: agaric-engine, shard: 7, shards: 18 }
-          - { package: agaric-engine, shard: 8, shards: 18 }
-          - { package: agaric-engine, shard: 9, shards: 18 }
-          - { package: agaric-engine, shard: 10, shards: 18 }
-          - { package: agaric-engine, shard: 11, shards: 18 }
-          - { package: agaric-engine, shard: 12, shards: 18 }
-          - { package: agaric-engine, shard: 13, shards: 18 }
-          - { package: agaric-engine, shard: 14, shards: 18 }
-          - { package: agaric-engine, shard: 15, shards: 18 }
-          - { package: agaric-engine, shard: 16, shards: 18 }
-          - { package: agaric-engine, shard: 17, shards: 18 }
+          - { package: agaric-engine, shard: 0, shards: 22 }
+          - { package: agaric-engine, shard: 1, shards: 22 }
+          - { package: agaric-engine, shard: 2, shards: 22 }
+          - { package: agaric-engine, shard: 3, shards: 22 }
+          - { package: agaric-engine, shard: 4, shards: 22 }
+          - { package: agaric-engine, shard: 5, shards: 22 }
+          - { package: agaric-engine, shard: 6, shards: 22 }
+          - { package: agaric-engine, shard: 7, shards: 22 }
+          - { package: agaric-engine, shard: 8, shards: 22 }
+          - { package: agaric-engine, shard: 9, shards: 22 }
+          - { package: agaric-engine, shard: 10, shards: 22 }
+          - { package: agaric-engine, shard: 11, shards: 22 }
+          - { package: agaric-engine, shard: 12, shards: 22 }
+          - { package: agaric-engine, shard: 13, shards: 22 }
+          - { package: agaric-engine, shard: 14, shards: 22 }
+          - { package: agaric-engine, shard: 15, shards: 22 }
+          - { package: agaric-engine, shard: 16, shards: 22 }
+          - { package: agaric-engine, shard: 17, shards: 22 }
+          - { package: agaric-engine, shard: 18, shards: 22 }
+          - { package: agaric-engine, shard: 19, shards: 22 }
+          - { package: agaric-engine, shard: 20, shards: 22 }
+          - { package: agaric-engine, shard: 21, shards: 22 }
     # Job-level so the run step and the guard step below quote the SAME
     # number: the guard names the budget in its partial-coverage notice, and
     # two copies of it would drift (#3386).

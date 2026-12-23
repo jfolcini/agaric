@@ -3584,11 +3584,10 @@ async fn account_batch_survivors(
     registry: &LoroEngineRegistry,
     device_id: &str,
     space: &SpaceId,
-    inbox_ids: &[i64],
     declared_end_vv: &[(i64, Vec<(PeerID, Counter)>)],
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
-    for id in inbox_ids {
+    for (id, declared) in declared_end_vv {
         let still_there: Option<i64> = sqlx::query_scalar!(
             r#"SELECT 1 as "exists!: i64" FROM loro_sync_inbox WHERE id = ?"#,
             id,
@@ -3603,19 +3602,14 @@ async fn account_batch_survivors(
                 // MOVE to `loro_sync_quarantine` and the retry loop for
                 // this blob ends — without ever deleting an unprojected
                 // payload.
-                let declared: Vec<(PeerID, Counter)> = declared_end_vv
-                    .iter()
-                    .find(|(slot, _)| slot == id)
-                    .map(|(_, vv)| vv.clone())
-                    .unwrap_or_default();
                 let reason = registry
-                    .with_engine(space, device_id, |engine| engine.oplog_shortfall(&declared))?
+                    .with_engine(space, device_id, |engine| engine.oplog_shortfall(declared))?
                     .unwrap_or_else(|| {
                         "kept after a committed projection although the op-log \
                          reports no shortfall (#3194/#535)"
                             .to_string()
                     });
-                account_unresolved_slot(pool, space.as_str(), *id, &declared, &reason, out).await?;
+                account_unresolved_slot(pool, space.as_str(), *id, declared, &reason, out).await?;
             }
         }
     }
@@ -3800,7 +3794,6 @@ pub async fn replay_inbox_batch(
                 registry,
                 device_id,
                 &space,
-                &inbox_ids,
                 &declared_end_vv,
                 &mut out,
             )
