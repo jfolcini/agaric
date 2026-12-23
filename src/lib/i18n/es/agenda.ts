@@ -123,8 +123,6 @@ export const agenda: Record<string, string> = {
   'duePanel.scheduledDaysAgo_other': 'hace {{count}} días',
   'donePanel.empty': 'Aún no hay elementos completados.',
   'donePanel.noneYet': 'Aún no hay elementos completados.',
-  'agendaFilter.clearAll': 'Borrar todo',
-  'agendaFilter.clearAllLabel': 'Borrar todos los filtros',
   'duePanel.daysOverdue_one': '{{count}} día de retraso',
   'duePanel.daysOverdue_other': '{{count}} días de retraso',
   'datePicker.parsed': 'Interpretado:',

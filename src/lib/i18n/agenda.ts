@@ -249,11 +249,6 @@ export const agenda: Record<string, string> = {
   'donePanel.empty': 'No completed items yet.',
   'donePanel.noneYet': 'No completed items yet.',
 
-  // Translators: Agenda filters: button that removes every filter chip (short), and its
-  // screen-reader label.
-  'agendaFilter.clearAll': 'Clear all',
-  'agendaFilter.clearAllLabel': 'Clear all filters',
-
   // Translators: DuePanel, after the due date of an overdue task, inside parentheses; "d" = days,
   // very short. {{count}} = number of days, e.g. "(3d overdue)".
   'duePanel.daysOverdue_one': '{{count}}d overdue',

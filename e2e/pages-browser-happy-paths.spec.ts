@@ -160,7 +160,7 @@ test('a saved view restores its sort and filter chips, stays out of the list, an
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
 
-  await page.getByRole('button', { name: 'Clear all filters' }).click()
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   await selectSort(page, 'Alphabetical')
   await expect(journalChip).toHaveCount(0)
   // The six seeded pages, and not the view's own page.

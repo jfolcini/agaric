@@ -1,40 +1,45 @@
 /**
- * FilterPill -- generic removable filter badge with accessible touch targets.
+ * FilterPill — a chip that can be taken away: its text, then a × with a 24 px
+ * target. Delete and Backspace on the × remove it too.
  *
- * Extracted from FilterPillRow (#) to eliminate the duplicated
- * Badge + X button pattern. Provides keyboard handling (Delete/Backspace),
- * ARIA labelling, and coarse-pointer touch targets out of the box.
+ * With `onClick` the text is a button (it edits what the chip says), and every
+ * prop that is not the pill's own goes to that button, so
+ * `<PopoverTrigger asChild>` can wrap the pill.
  */
 
 import { X } from 'lucide-react'
 import type React from 'react'
 
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { cn } from '@/lib/utils'
 
 // No `title`: a native title never shows on a tap. An explanation goes in an ⓘ beside
 // the pill; a long label is already a `TruncatedText`.
-export interface FilterPillProps extends Omit<
-  React.ComponentProps<typeof Badge>,
-  'children' | 'title'
-> {
+interface FilterPillOwnProps {
   /** The label to display in the pill. */
   label: string
   /** Called when the remove button is clicked or Delete/Backspace is pressed. */
   onRemove: () => void
   /** Accessible label for the remove button (e.g., "Remove filter status = TODO"). */
   removeAriaLabel: string
+  tone?: BadgeProps['tone']
+  style?: React.CSSProperties | undefined
   /** Optional className for the Badge wrapper. */
   className?: string
   /** Optional aria-label for the Badge group wrapper. Defaults to `label`. */
   groupAriaLabel?: string
 }
 
+export type FilterPillProps = FilterPillOwnProps &
+  Omit<React.ComponentProps<'button'>, keyof FilterPillOwnProps | 'children' | 'title'>
+
 export function FilterPill({
   label,
   onRemove,
   removeAriaLabel,
+  tone = 'secondary',
+  style,
   className,
   groupAriaLabel,
   ...rest
@@ -46,23 +51,37 @@ export function FilterPill({
   return (
     <Badge
       data-slot="filter-pill"
-      tone="secondary"
-      {...rest}
+      tone={tone}
+      style={style}
+      {...(rest.onClick ? {} : (rest as React.ComponentProps<'span'>))}
       className={cn(
-        'filter-pill rounded-md min-w-0 max-w-[16rem] shrink-0 gap-1 text-xs',
+        'filter-pill min-w-0 max-w-[16rem] shrink-0 gap-1 text-xs',
+        // A filter is a control and takes a control's corner. A tag or an alias
+        // keeps the corner its chip has everywhere else.
+        tone === 'secondary' && 'rounded-md',
         className,
       )}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- role is forwarded to a <Badge> wrapper grouping a label + remove button; <fieldset>/<optgroup> etc. would break the inline pill layout and carry form/list semantics
       role="group"
       aria-label={groupAriaLabel ?? label}
     >
-      <TruncatedText>{label}</TruncatedText>
+      {rest.onClick ? (
+        <button
+          type="button"
+          className="-my-0.5 -ms-2 flex min-w-0 cursor-pointer rounded-sm py-0.5 ps-2 hover:bg-accent focus-ring-visible touch-hit-area"
+          {...rest}
+        >
+          <TruncatedText>{label}</TruncatedText>
+        </button>
+      ) : (
+        <TruncatedText>{label}</TruncatedText>
+      )}
       <button
         type="button"
         // The margins cancel all but the glyph of its 24 px box, so it sits as far
         // from the pill's edge as the label does and adds no height; the 44 px
         // target is invisible.
-        className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
+        className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted-foreground/20 active:bg-muted-foreground/20 active:scale-95 focus-ring-visible touch-hit-area"
         onClick={onRemove}
         onKeyDown={(e: React.KeyboardEvent) => {
           if (e.key === 'Delete' || e.key === 'Backspace') {

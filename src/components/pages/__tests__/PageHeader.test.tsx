@@ -1610,7 +1610,7 @@ describe('PageHeader alias display', () => {
     })
 
     const aliasBadge = screen.getByText('alias-1').closest('[data-slot="badge"]')
-    const tagBadge = screen.getByText('urgent').closest('[data-slot="badge"]')
+    const tagBadge = screen.getByText('urgent').closest('[data-slot="filter-pill"]')
     expect(aliasBadge).toHaveAttribute('data-variant', 'property')
     expect(tagBadge).toHaveAttribute('data-variant', 'tag')
   })

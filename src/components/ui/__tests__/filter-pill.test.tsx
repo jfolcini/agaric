@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FilterPill } from '@/components/ui/filter-pill'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const defaultProps = {
   label: 'status = TODO',
@@ -45,6 +46,14 @@ describe('FilterPill', () => {
     expect(pill).not.toHaveClass('rounded-full')
     expect(remove).toHaveClass('rounded-sm')
     expect(remove).not.toHaveClass('rounded-full')
+  })
+
+  it('keeps a tag’s own corner', () => {
+    render(<FilterPill {...defaultProps} tone="tag" />)
+
+    const pill = screen.getByRole('group', { name: 'status = TODO' })
+    expect(pill).toHaveClass('rounded-sm')
+    expect(pill).not.toHaveClass('rounded-md')
   })
 
   it('uses groupAriaLabel when provided (overrides label)', () => {
@@ -213,6 +222,34 @@ describe('FilterPill', () => {
     expect(badge).toHaveAttribute('aria-label', 'status = TODO')
     expect(badge.className).toContain('extra-class')
     expect(badge.className).toContain('filter-pill')
+  })
+
+  // -- A body that does something ---------------------------------------------
+
+  it('is a popover’s trigger by its text, and still removable by its ×', async () => {
+    const user = userEvent.setup()
+    const onRemove = vi.fn()
+    const { container } = render(
+      <Popover>
+        <PopoverTrigger asChild>
+          <FilterPill {...defaultProps} onRemove={onRemove} aria-label="Edit filter" />
+        </PopoverTrigger>
+        <PopoverContent aria-label="Values">values</PopoverContent>
+      </Popover>,
+    )
+    const body = screen.getByRole('button', { name: 'Edit filter' })
+    expect(body).toHaveAttribute('aria-expanded', 'false')
+    // The group keeps its own name; the button's name does not spill onto it.
+    expect(screen.getByRole('group', { name: 'status = TODO' })).toContainElement(body)
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(screen.getByRole('button', { name: 'Remove filter status = TODO' }))
+    expect(onRemove).toHaveBeenCalledOnce()
+    expect(screen.queryByText('values')).not.toBeInTheDocument()
+
+    await user.click(body)
+    expect(screen.getByText('values')).toBeInTheDocument()
+    expect(onRemove).toHaveBeenCalledOnce()
   })
 
   // -- a11y -------------------------------------------------------------------

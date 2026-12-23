@@ -720,7 +720,7 @@ describe('PageBrowser', () => {
 
       const liveRegion = screen.getByTestId('filter-announcement')
       // Clear all → a single dedicated message, NOT a per-chip removal.
-      await user.click(screen.getByRole('button', { name: t('pageBrowser.filter.clearAllLabel') }))
+      await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
       await waitFor(() => {
         expect(liveRegion).toHaveTextContent(t('pageBrowser.filter.announceCleared'))
       })
