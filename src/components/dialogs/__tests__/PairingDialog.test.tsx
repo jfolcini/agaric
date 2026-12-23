@@ -244,7 +244,7 @@ async function flushMicrotasks() {
 // `waitFor`/`findBy` under fake timers, per the house rule above the
 // paste-focus-unmount test) and `flushMicrotasks()` in place of the
 // `findBy*` queries `enterWaitingState` uses.
-async function enterWaitingStateFake() {
+async function pressPairFake() {
   // Flush the host-mount init promises (start_pairing + list_peer_refs)
   // fired by the dialog-open effect.
   await flushMicrotasks()
@@ -262,7 +262,10 @@ async function enterWaitingStateFake() {
   fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
   // Flush confirmPairing.
   await flushMicrotasks()
+}
 
+async function enterWaitingStateFake() {
+  await pressPairFake()
   expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
 }
 
@@ -2009,6 +2012,28 @@ describe('PairingDialog', () => {
         }
       },
     )
+
+    it("joiner: a pairing that completes before confirm_pairing's reply is not waited for", async () => {
+      let reply: () => void = () => {}
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return [listed]
+        if (cmd === 'confirm_pairing') return new Promise<void>((resolve) => (reply = resolve))
+        return AMBIENT_INVOKES[cmd]
+      })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await pressPairFake()
+      vi.mocked(announce).mockClear()
+      expect(countInvokes('confirm_pairing')).toBe(1)
+
+      await emitToDialog('sync:paired', paired)
+      reply()
+      await flushMicrotasks()
+
+      expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+      expect(vi.mocked(announce)).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
+    })
 
     it('says nothing for a pairing that completes after the dialog closed', async () => {
       mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })

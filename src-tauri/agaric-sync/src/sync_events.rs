@@ -232,9 +232,11 @@ pub enum SyncEvent {
         changed_blocks: Option<usize>,
     },
     /// The pairing this device's window was open for completed, with this
-    /// device. No other session says so: one with a paired device, or with
-    /// another device while the window is open, moves the same `peer_refs`
-    /// columns.
+    /// device. The `peer_refs` rows cannot say it: a sync with another device
+    /// while the window is open moves the same columns. A listed device with no
+    /// key yet, on a version that does not say how it admitted this one, is
+    /// taken for the paired one when it binds: that sync and a pairing with it
+    /// look the same from here.
     Paired { remote_device_id: String },
 }
 

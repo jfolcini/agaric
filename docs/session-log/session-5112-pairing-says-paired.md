@@ -11,7 +11,7 @@ The dialog guessed from the peer rows before and after. A healthy pair's row doe
 - The responder announces last in `record_settled_peer`, so the row the dialog re-reads has its name.
 - The dialog checks its armed ref, not the phase on screen, because the event can beat `confirm_pairing`'s own reply.
 
-**Known limit.** With a peer too old to send `admitted_by_proof`, the dialling device cannot tell a healthy re-pair from a normal sync and still times out. `docs/features/sync.md` says so.
+**Known limit.** With a peer too old to send `admitted_by_proof`, the dialling device cannot tell a healthy re-pair from a normal sync and still times out. `docs/features/sync.md` says so. With such a peer the bind stands in for the word, as on `main`, so a listed device without a key that syncs while the window is open for another is still taken for the paired one.
 
 **Traps.** The mock's `confirm_pairing` used to reveal a peer on the third `list_peer_refs` read; it now answers after two seconds and emits the event, so a spec that needs the wait pauses the clock before *Pair* and resumes it after `runFor`, or the toast never draws. A spec that counted those reads (`sync-events.spec.ts`) broke and was caught in review; it uses `pairOnePeer` now.
 
@@ -22,3 +22,5 @@ The dialog guessed from the peer rows before and after. A healthy pair's row doe
 - `cargo mutants --in-diff` over the `agaric-sync` changes (`--no-config --test-tool nextest`, since the config leaves `sync_daemon` out): 6 mutants, 6 caught.
 
 **Suites run.** `nextest -p agaric-sync`, workspace clippy, `npm run typecheck`, oxlint, the pairing, device-list, mock and `src/__tests__` vitest files, and the eight Playwright specs that pair on the mock. The new case in `e2e-tauri/sync-two-device.e2e.ts` runs only in CI: this box has no `tauri-driver`.
+
+**Review.** Five findings, all taken: the spec above; nothing pinned `by_proof` on the answering side (`answering_a_paired_device_leaves_another_devices_window_open`, red with `if authenticated`); the event beating `confirm_pairing`'s reply left the closed dialog announcing the wait (now an early return, red without it); the old-peer limit above was not written down; and two stale descriptions of the mock's counted reads.

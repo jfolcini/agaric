@@ -603,6 +603,8 @@ export function PairingDialog({
     module: 'PairingDialog',
     errorLogMessage: 'Pairing failed',
     onSuccess: () => {
+      // The pairing can complete before this reply lands: nothing is left to wait for.
+      if (!backendArmedRef.current) return
       setWaitCountdown(PAIRING_TIMEOUT_SECONDS)
       setDialTarget(parseDialTarget(scannedPeerRef.current?.addrs[0]))
       setJoinerPhase('waiting')

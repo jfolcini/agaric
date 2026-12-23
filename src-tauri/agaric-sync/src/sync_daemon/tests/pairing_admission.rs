@@ -320,6 +320,30 @@ async fn binding_a_listed_devices_key_leaves_another_devices_window_open() {
     );
 }
 
+/// The answering side of the same rule: a paired device's ordinary sync, while
+/// a window is open here for another device, is not the pairing that window is
+/// for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn answering_a_paired_device_leaves_another_devices_window_open() {
+    let after = dial(Devices {
+        answerer_lists_dialer: true,
+        dialer_lists_answerer: Some(Listed::Bound),
+        answerer_window: Some(PASSPHRASE),
+        ..Devices::default()
+    })
+    .await;
+
+    assert!(after.merged, "the two synced");
+    assert!(
+        paired_with(&after.answerer_events).is_empty(),
+        "no pairing is announced for it"
+    );
+    assert!(
+        after.answerer_window_open,
+        "the window is still the other device's"
+    );
+}
+
 /// A peer on a version that says nothing of how it admitted this device pairs
 /// as it always did: its key is bound and the bind closes the window, with or
 /// without a row for it. Refusing it would break pairing with a device not

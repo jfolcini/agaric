@@ -35,6 +35,7 @@ Edits from different devices merge automatically, so there is no conflict dialog
 3. Press *Pair*; once the other device confirms, both show *Device paired successfully* and remember each other.
    Pairing again with a device that is already listed says the same.
    If that device runs an older version, the device that enters the code may instead report no response, although the two stay paired.
+   A listed device on an older version that has not connected yet can be taken for the one you are pairing, if it syncs while the dialog is open.
 4. The first sync starts at once and brings over the whole vault; later syncs send only what changed.
 
 While the pairing dialog is open the screen stays on, since Android cuts a sleeping app off the network.
