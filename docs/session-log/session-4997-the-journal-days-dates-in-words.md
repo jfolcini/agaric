@@ -19,3 +19,4 @@ PR 3 of #7590, the last of its four, on top of #7633.
 ## Traps
 
 - A chip that shows only on focus is not there to press at rest: a spec or a user reaches it by focusing the block first.
+- The mock lane does not run the specs on `REAL_BACKEND_SPECS`, and those date from the real clock. Thirteen of them read "Oct 20" off a chip that now says "64d ago"; they read its `datetime` instead, which holds on any day.
