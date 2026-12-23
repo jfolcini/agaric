@@ -3365,10 +3365,10 @@ jobs:
           toolchain: ${{ steps.pins.outputs.rust }}
           targets: ${{ matrix.target }}
 
-      - name: Install cargo-auditable, and cargo-nextest for the Windows tests
+      - name: Install cargo-auditable
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}${{ runner.os == 'Windows' && format(',cargo-nextest@{0}', steps.pins.outputs.cargo_nextest) || '' }}
+          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
       - name: Embed the crate list in the binaries (cargo auditable)
         shell: bash
@@ -3428,6 +3428,12 @@ jobs:
           sleep 20
           kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
           kill "$pid"
+
+      - name: Install cargo-nextest
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
       - name: Run the tests only Windows compiles
         if: ${{ !cancelled() && runner.os == 'Windows' }}
