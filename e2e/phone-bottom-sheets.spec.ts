@@ -29,12 +29,13 @@ import {
   ipc,
   navigateMobile,
   navigateToView,
-  openFindInPageMobile,
   openFiltersSheet,
+  openFindInPageMobile,
   openMobileSidebar,
   openPage,
   openPageMobile,
   openSearchSheet,
+  pickTagAction,
   saveBlock,
   scrollerOf,
   settleBackend,
@@ -683,9 +684,7 @@ async function openTagPicker(page: Page): Promise<void> {
 /** The Tags view's colour picker for `work`, opened from its row. */
 async function openTagColorPicker(page: Page): Promise<Locator> {
   await navigateToView(page, 'Tags')
-  const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-  await row.hover()
-  await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+  await pickTagAction(page, 'work', 'Set tag color')
   return page.getByRole('dialog', { name: 'Set tag color' })
 }
 

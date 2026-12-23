@@ -37,8 +37,8 @@ test('Tab walks the tag list past its initial window @pages', async ({ page }) =
   await expect(target).toHaveCount(0)
 
   await first.focus()
-  // Four tab stops per row: the tag, its color, rename and delete.
-  for (let i = 0; i < 30 * 4; i++) await page.keyboard.press('Tab')
+  // Two tab stops per row: the tag and its ⋮.
+  for (let i = 0; i < 30 * 2; i++) await page.keyboard.press('Tab')
 
   await expect(target).toBeFocused()
   await expect(target).toBeInViewport()

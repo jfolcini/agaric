@@ -16,6 +16,7 @@ import {
   navigateToView,
   openPage,
   openSearchView,
+  settleBackend,
   submitSearch,
   test,
 } from './helpers'
@@ -36,6 +37,8 @@ async function seedPage(page: Page, title: string, contents: string[]): Promise<
       position: null,
     })),
   })
+  // A search is run once, so the blocks are indexed before it.
+  await settleBackend(page)
   return pageId
 }
 
@@ -186,6 +189,37 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     await expect(page.getByTestId('search-replace-bar')).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: 'Search blocks' })).toBeFocused()
     expect(await stored(page, alpha)).toEqual(['first needle', 'second needle'])
+  })
+
+  test('Ctrl+H puts the cursor in Replace with, once there is a text to replace', async ({
+    page,
+  }) => {
+    const search = await openSearchView(page)
+    await search.focus()
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toBeVisible()
+    await page.keyboard.type('needle')
+    await expect(search).toHaveValue('needle')
+    // The row is open, so this goes to it.
+    await page.keyboard.press('Control+h')
+    await page.keyboard.type('zorbex')
+    const replacement = page.getByRole('textbox', { name: 'Replace with' })
+    await expect(replacement).toHaveValue('zorbex')
+    await expect(search).toHaveValue('needle')
+
+    // From the replacement it closes the row, and opens it again with the cursor in it.
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toHaveCount(0)
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Control+h')
+    await expect(replacement).toBeFocused()
+
+    // A filter alone is no text to replace.
+    await page.keyboard.press('Control+h')
+    await search.fill('state:TODO')
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toBeVisible()
+    await expect(search).toBeFocused()
   })
 
   // One list, one cursor: the Search results' list cursor.

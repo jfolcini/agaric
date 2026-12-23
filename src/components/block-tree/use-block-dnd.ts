@@ -34,9 +34,9 @@ import {
 
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
 import { moveTasks } from '@/hooks/block-value-write'
+import type { PlacedTask } from '@/hooks/task-dates'
+import { RESCHEDULE_FIELDS } from '@/hooks/task-dates'
 import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
-import { RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
 import { dropDayAt, dropDayOf, type Point, useDropDay } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'

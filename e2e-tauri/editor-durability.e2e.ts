@@ -426,15 +426,16 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
 
   it('keeps a tag colour from its property after a restart with localStorage cleared (#6544)', async () => {
     await navigateTo('Tags')
-    await typeInputVerified('[aria-label="New tag name"]', COLOUR_TAG)
-    const addTag = $('button*=Add tag')
-    await addTag.waitForClickable({ timeout: ACTION_TIMEOUT })
-    await addTag.click()
+    await typeInputVerified('[aria-label="Find or create a tag"]', COLOUR_TAG)
+    const create = $('[data-testid="tag-create-row"]')
+    await create.waitForClickable({ timeout: ACTION_TIMEOUT })
+    await create.click()
     await $(tagItem).waitForDisplayed({ timeout: ACTION_TIMEOUT })
 
-    const row = $(`//li[.//*[@data-testid="tag-item-${COLOUR_TAG}"]]`)
-    await row.moveTo()
-    await row.$('button[aria-label="Set tag color"]').click()
+    await $(`button[aria-label="Actions for ${COLOUR_TAG}"]`).click()
+    const setColour = $('button*=Set tag color')
+    await setColour.waitForClickable({ timeout: ACTION_TIMEOUT })
+    await setColour.click()
     const rose = $('[data-radix-popper-content-wrapper] button[aria-label="Rose"]')
     await rose.waitForClickable({ timeout: ACTION_TIMEOUT })
     await rose.click()

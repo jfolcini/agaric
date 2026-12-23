@@ -18,6 +18,7 @@ import {
   searchResultIds,
   type SearchSeed,
   seedSearchBlocks,
+  settleBackend,
   submitSearch,
   test,
 } from './helpers'
@@ -61,6 +62,8 @@ test.describe('Filter helper popover @search', () => {
 
     // One more than the picker lists.
     for (let i = 0; i < 49; i++) await createTag(page, `quartz-${i}`)
+    // The picker reads the tag list once per text, and the backend rebuilds that list later.
+    await settleBackend(page)
     await pickFilterRow(page, 'Tag')
     await field.fill('quartz')
     await expect(tagPicker.getByRole('option')).toHaveCount(50)

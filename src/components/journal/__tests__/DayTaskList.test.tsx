@@ -9,7 +9,7 @@ import { axe } from 'vitest-axe'
 import { makeBlock } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { DayTaskList } from '@/components/journal/DayTaskList'
-import type { PlacedTask, RescheduleField } from '@/hooks/useBlockReschedule'
+import type { PlacedTask, RescheduleField } from '@/hooks/task-dates'
 import { t } from '@/lib/i18n'
 
 const TITLES = new Map([['PAGE_1', 'Projects']])

@@ -56,6 +56,8 @@ export const pages: Record<string, string> = {
   'journal.goToDailyView': 'Ir para a visualização diária de {{date}}',
   'journal.agendaCountBadge_one': '{{count}} item ({{label}}), clique para ver',
   'journal.agendaCountBadge_other': '{{count}} itens ({{label}}), clique para ver',
+  'journal.countMeetingDate': 'Data da reunião',
+  'journal.countDateTag': 'Etiqueta de data',
   'journal.backlinkCountBadge_one': '{{count}} referência, clique para ver',
   'journal.backlinkCountBadge_other': '{{count}} referências, clique para ver',
   'journal.dayCellHasNotes': 'com notas',

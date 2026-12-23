@@ -35,7 +35,7 @@ Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is 
 - Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR between filters](../SEARCH.md#or-between-filters)).
 - Case-sensitive, whole-word and regex toggles beside the box; the `?` button opens the in-app help.
 - On a phone the toggles and **Add filter** are in a sheet behind the **Filters** button, which shows how many are on; the chips stay on one line under the box.
-- With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
+- With the box empty, a line under it shows how to filter, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a touch device one sheet has *This page* and *All pages* segments: a phone opens it from the bottom bar, a tablet with no keyboard from the header ([Mobile](../SEARCH.md#mobile)).
@@ -368,7 +368,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 ## First run
 
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
-It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only.
+It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only, or, when it started the app, waits until you have closed it.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.

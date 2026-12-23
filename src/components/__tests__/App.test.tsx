@@ -407,9 +407,8 @@ describe('App', () => {
 
     // TagList should render
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('New tag name...')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText(t('tagList.fieldLabel'))).toBeInTheDocument()
     })
-    expect(screen.getByRole('button', { name: t('tag.addTag') })).toBeInTheDocument()
   })
 
   it('switches to Trash view', async () => {

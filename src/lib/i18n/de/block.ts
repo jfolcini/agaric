@@ -54,6 +54,12 @@ export const block: Record<string, string> = {
   'taskRow.noDueDate': '„{{text}}“: kein Fälligkeitsdatum',
   'taskRow.noScheduledDate': '„{{text}}“: kein geplantes Datum',
   'taskRow.noDate': '„{{text}}“: kein Datum',
+  'taskRow.moved': '„{{text}}“: verschoben auf {{day}}',
+  'taskRow.scheduledFailed': '„{{text}}“: Geplantes Datum konnte nicht geändert werden',
+  'taskRow.tasksScheduledFailed_one':
+    '{{count}} Aufgabe: Geplantes Datum konnte nicht geändert werden',
+  'taskRow.tasksScheduledFailed_other':
+    '{{count}} Aufgaben: Geplantes Datum konnte nicht geändert werden',
   'taskRow.tasksDue_one': '{{count}} Aufgabe: fällig {{day}}',
   'taskRow.tasksDue_other': '{{count}} Aufgaben: fällig {{day}}',
   'taskRow.tasksScheduled_one': '{{count}} Aufgabe: geplant für {{day}}',

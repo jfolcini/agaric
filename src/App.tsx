@@ -97,6 +97,7 @@ import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
@@ -572,11 +573,13 @@ function App() {
   // input, first list item, first block, etc.) via `useRegisterPrimaryFocus`.
   // We defer one rAF so the new view has mounted and registered its ref
   // before we attempt `focus()`; if nothing registered, fall back to the
-  // generic main-content container.
+  // generic main-content container. A sheet or dialog open over the new view
+  // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
   useEffect(() => {
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
+      if (isOverlayOpen()) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         mainContentRef.current?.focus({ preventScroll: true, focusVisible: false })

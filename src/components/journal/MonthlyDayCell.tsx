@@ -8,7 +8,7 @@ import { format } from 'date-fns'
 import type React from 'react'
 
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import type { PlacedTask } from '@/hooks/task-dates'
 import { DROP_DAY_CLASS } from '@/hooks/useDropDay'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { getDateLocale } from '@/lib/date-locale'

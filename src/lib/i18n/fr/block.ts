@@ -56,6 +56,13 @@ export const block: Record<string, string> = {
   'taskRow.noDueDate': '«\u00A0{{text}}\u00A0»\u00A0: sans échéance',
   'taskRow.noScheduledDate': '«\u00A0{{text}}\u00A0»\u00A0: sans date planifiée',
   'taskRow.noDate': '«\u00A0{{text}}\u00A0»\u00A0: sans date',
+  'taskRow.moved': '«\u00A0{{text}}\u00A0»\u00A0: nouvelle date, {{day}}',
+  'taskRow.scheduledFailed':
+    '«\u00A0{{text}}\u00A0»\u00A0: impossible de modifier la date planifiée',
+  'taskRow.tasksScheduledFailed_one':
+    '{{count}} tâche\u00A0: impossible de modifier la date planifiée',
+  'taskRow.tasksScheduledFailed_other':
+    '{{count}} tâches\u00A0: impossible de modifier la date planifiée',
   'taskRow.tasksDue_one': '{{count}} tâche\u00A0: échéance {{day}}',
   'taskRow.tasksDue_other': '{{count}} tâches\u00A0: échéance {{day}}',
   'taskRow.tasksScheduled_one': '{{count}} tâche\u00A0: planifiée pour {{day}}',

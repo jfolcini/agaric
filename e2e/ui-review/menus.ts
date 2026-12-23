@@ -9,6 +9,7 @@ import {
   openPageInNewTab,
   openSearchSheet,
   openSettingsTab,
+  pickTagAction,
 } from '../helpers'
 import {
   blockMenu,
@@ -142,9 +143,7 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
     'tag-color',
     async () => {
       await navigateToView(page, 'Tags')
-      const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-      await row.hover()
-      await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+      await pickTagAction(page, 'work', 'Set tag color')
     },
     dialog,
   )

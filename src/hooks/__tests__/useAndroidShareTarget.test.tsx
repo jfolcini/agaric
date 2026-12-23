@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
+import { markOnboardingDone, WELCOME_CLOSED_EVENT } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT, OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
 import { useBootStore } from '@/stores/boot'
 import { useJournalStore } from '@/stores/journal'
@@ -51,6 +52,7 @@ beforeEach(() => {
   pendingAction = null
   labels = []
   opened = []
+  markOnboardingDone()
   useBootStore.setState({ state: 'ready' })
   useNavigationStore.getState().setView('pages')
   useJournalStore.getState().navigateToDate(new Date(2020, 0, 15), 'weekly')
@@ -79,6 +81,7 @@ beforeEach(() => {
 afterEach(() => {
   window.removeEventListener(OPEN_QUICK_CAPTURE_EVENT, recordOpen)
   delete window.AgaricShareBridge
+  localStorage.clear()
   vi.restoreAllMocks()
 })
 
@@ -239,6 +242,49 @@ describe('useAndroidShareTarget', () => {
       setVisibility('visible')
 
       expect(shown()).toEqual(expected)
+    })
+  })
+
+  describe('before the welcome is answered', () => {
+    const closeWelcome = () => window.dispatchEvent(new CustomEvent(WELCOME_CLOSED_EVENT))
+    beforeEach(() => localStorage.clear())
+
+    it('a shortcut that started the app opens once, when the welcome has closed', () => {
+      pendingAction = 'search'
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen), {
+        reactStrictMode: true,
+      })
+      setVisibility('hidden')
+      setVisibility('visible')
+      expect(shown()).toEqual(untouched)
+
+      closeWelcome()
+      expect(shown()).toEqual({ ...untouched, search: 'all-pages' })
+
+      useSearchSheetStore.getState().close()
+      closeWelcome()
+      expect(shown()).toEqual(untouched)
+    })
+
+    it('opens nothing once unmounted', () => {
+      pendingAction = 'search'
+      const { unmount } = renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+      unmount()
+
+      closeWelcome()
+
+      expect(shown()).toEqual(untouched)
+    })
+
+    it('a shortcut into the running app opens at once, in place of the one that waits', () => {
+      pendingAction = 'search'
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+
+      pendingAction = 'capture'
+      setVisibility('visible')
+      closeWelcome()
+
+      expect(shown()).toEqual({ ...untouched, captured: [''] })
     })
   })
 
