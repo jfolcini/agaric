@@ -5,6 +5,8 @@
  * the redo.
  */
 
+import { trackWrite } from '@/lib/unanswered-writes'
+
 const held = new Map<string | null, Set<Promise<void>>>()
 
 /** Make undos and redos of `pageId` pressed from now on wait until the returned function is called. */
@@ -15,7 +17,7 @@ export function holdUndo(pageId: string | null): () => void {
   const recorded = new Promise<void>((resolve) => {
     release = resolve
   })
-  page.add(recorded)
+  page.add(trackWrite(recorded))
   return () => {
     page.delete(recorded)
     release()

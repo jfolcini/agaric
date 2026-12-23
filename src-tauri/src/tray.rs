@@ -7,6 +7,10 @@
 //! start, because the menu's words live in its catalogs; a window closed before
 //! that quits.
 //!
+//! Without the icon, closing ends the app as *Quit* does: the window hides at
+//! once, and the app ends when the frontend says that every save is answered,
+//! because a save can wait in the page behind another one.
+//!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
 //! is missing, which `panic = "abort"` turns into the end of the app. A desktop
@@ -82,11 +86,13 @@ pub use desktop::{plugin, set_icon, show_window};
 
 #[cfg(desktop)]
 mod desktop {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
     use tauri::menu::MenuBuilder;
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-    use tauri::{AppHandle, Manager, RunEvent, Runtime, WindowEvent};
+    use tauri::{AppHandle, Listener, Manager, RunEvent, Runtime, WindowEvent};
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
     use super::{AppError, TrayText};
     use crate::main_thread;
@@ -100,9 +106,18 @@ mod desktop {
     /// Tells the frontend what happened: `useTray` answers each payload.
     const TRAY_EVENT: &str = "tray";
 
-    /// How long *Quit* waits for the frontend to save what was being typed. The
-    /// window is already gone, and an app that does not answer still ends.
-    const QUIT_GRACE: Duration = Duration::from_secs(1);
+    /// `useTray`'s: whether it hears [`TRAY_EVENT`], and that everything is saved.
+    const LISTENING_EVENT: &str = "tray-listening";
+    const SAVED_EVENT: &str = "tray-saved";
+
+    /// Off until the page is up, and again on the crash screen: nobody would
+    /// answer *Quit* there, so the app ends at once.
+    struct PageListens(AtomicBool);
+
+    /// When the app ends although the frontend has not said so: it hangs, or a
+    /// save is still unanswered. Two waits for the database's write lock
+    /// (`busy_timeout`) fit in it.
+    const QUIT_LIMIT: Duration = Duration::from_secs(10);
 
     /// Make the icon, put new words on its menu, or (`None`) remove it.
     pub fn set_icon<R: Runtime>(
@@ -176,14 +191,30 @@ mod desktop {
     pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         // Not "tray": Tauri's own plugin of that name would replace this one.
         tauri::plugin::Builder::new("keep-running")
+            .setup(|app, _| {
+                app.manage(PageListens(AtomicBool::new(false)));
+                let page = app.clone();
+                app.listen(LISTENING_EVENT, move |event| {
+                    page.state::<PageListens>()
+                        .0
+                        .store(event.payload() == "true", Ordering::Relaxed);
+                });
+                let page = app.clone();
+                app.listen(SAVED_EVENT, move |_| end(&page));
+                Ok(())
+            })
             .on_event(|app, event| match event {
                 RunEvent::WindowEvent {
                     event: WindowEvent::CloseRequested { api, .. },
                     ..
-                } if app.tray_by_id(TRAY_ID).is_some() => {
+                } => {
                     api.prevent_close();
-                    main_thread::emit(app, TRAY_EVENT, "hide");
-                    hide_window(app);
+                    if app.tray_by_id(TRAY_ID).is_some() {
+                        main_thread::emit(app, TRAY_EVENT, "hide");
+                        hide_window(app);
+                    } else {
+                        quit(app);
+                    }
                 }
                 RunEvent::MenuEvent(event) => on_menu(app, event.id().as_ref()),
                 RunEvent::TrayIconEvent(TrayIconEvent::Click {
@@ -209,16 +240,46 @@ mod desktop {
                 show_window(app);
                 main_thread::emit(app, TRAY_EVENT, "today");
             }
-            QUIT => {
-                main_thread::emit(app, TRAY_EVENT, "quit");
-                hide_window(app);
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(QUIT_GRACE).await;
-                    app.exit(0);
-                });
-            }
+            QUIT => quit(app),
             _ => {}
+        }
+    }
+
+    /// End the app once `useTray` says that everything typed is saved.
+    fn quit<R: Runtime>(app: &AppHandle<R>) {
+        if !app.state::<PageListens>().0.load(Ordering::Relaxed) {
+            return end(app);
+        }
+        main_thread::emit(app, TRAY_EVENT, "quit");
+        remember_window(app);
+        hide_window(app);
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(QUIT_LIMIT).await;
+            end(&app);
+        });
+    }
+
+    /// A hidden window may no longer read as maximized, so its state is kept
+    /// before it hides.
+    fn remember_window<R: Runtime>(app: &AppHandle<R>) {
+        let shown = app
+            .get_webview_window("main")
+            .is_some_and(|window| window.is_visible().unwrap_or(false));
+        if shown && let Err(e) = app.save_window_state(StateFlags::all()) {
+            tracing::warn!(error = %e, "could not keep the window's state");
+        }
+    }
+
+    /// Destroy the last window, which ends the app. `exit` would have
+    /// `tauri-plugin-window-state` read the hidden window again.
+    fn end<R: Runtime>(app: &AppHandle<R>) {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        if let Err(e) = window.destroy() {
+            tracing::warn!(error = %e, "could not destroy the window");
+            app.exit(0);
         }
     }
 }
@@ -263,27 +324,62 @@ mod tests {
         assert!(!keep_running(&pool).await.unwrap());
     }
 
+    /// Close the window of an app whose page has `said` those events, and return
+    /// what happened, in order.
     #[cfg(desktop)]
-    #[test]
-    fn closing_without_an_icon_ends_the_app() {
+    fn close_after(said: &'static [(&'static str, bool)]) -> Vec<String> {
+        use std::time::Duration;
+        use tauri::Listener as _;
         let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_window_state::Builder::default().build())
             .plugin(plugin())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
-        let (tx, ended) = std::sync::mpsc::channel();
+        let (tx, happened) = std::sync::mpsc::channel();
+        let asked = tx.clone();
+        app.listen("tray", move |event| {
+            asked.send(event.payload().to_owned()).unwrap();
+        });
         std::thread::spawn(move || {
-            app.run(move |_, event| match event {
-                RunEvent::Ready => window.close().unwrap(),
-                RunEvent::ExitRequested { .. } => tx.send(()).unwrap(),
+            app.run(move |app, event| match event {
+                RunEvent::Ready => {
+                    for (event, payload) in said {
+                        crate::main_thread::emit(app, event, payload);
+                    }
+                    window.close().unwrap();
+                }
+                RunEvent::ExitRequested { .. } => tx.send("ended".to_owned()).unwrap(),
                 _ => {}
             });
         });
+        let first = happened.recv_timeout(Duration::from_secs(10)).unwrap();
+        let rest = std::iter::from_fn(|| happened.recv_timeout(Duration::from_millis(200)).ok());
+        std::iter::once(first).chain(rest).collect()
+    }
 
-        ended
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .expect("the app kept running with no icon to say so");
+    #[cfg(desktop)]
+    #[test]
+    fn closing_without_an_icon_lets_the_page_save_first() {
+        assert_eq!(close_after(&[("tray-listening", true)]), ["\"quit\""]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn closing_ends_the_app_at_once_while_no_page_listens() {
+        assert_eq!(close_after(&[]), ["ended"]);
+        assert_eq!(
+            close_after(&[("tray-listening", true), ("tray-listening", false)]),
+            ["ended"]
+        );
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn the_app_ends_when_the_page_has_saved() {
+        let happened = close_after(&[("tray-listening", true), ("tray-saved", true)]);
+        assert_eq!(happened.last().map(String::as_str), Some("ended"));
     }
 }
