@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE chain(op_type, reverses_device_id, reverses_seq, depth) AS (\n               SELECT op_type, reverses_device_id, reverses_seq, 0\n                 FROM op_log WHERE device_id = ?1 AND seq = ?2\n               UNION ALL\n               SELECT o.op_type, o.reverses_device_id, o.reverses_seq, chain.depth + 1\n                 FROM op_log o JOIN chain\n                   ON o.device_id = chain.reverses_device_id AND o.seq = chain.reverses_seq\n                WHERE chain.depth < 100\n           )\n           SELECT op_type AS \"op_type!: String\" FROM chain ORDER BY depth DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "op_type!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "op_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3ca081c92d888216ec828fdd51a5ca440df4917785a9bfc672f5d41397f3b020"
+}
