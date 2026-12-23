@@ -74,6 +74,26 @@ export function writer(page: Page) {
   return { at, tag, block, blocks, pageOf, prop, task, edit, trash }
 }
 
+/** `count` blocks on the page `from` that link to the page `to`; References has its filter controls from six. */
+export async function linkFrom(page: Page, from: string, to: string, count: number): Promise<void> {
+  const pages = await ipc<{ id: string; content: string | null }[]>(
+    page,
+    'list_all_pages_in_space',
+    { scope: SCOPE, tagIds: null },
+  )
+  const idOf = (title: string) => {
+    const id = pages.find((row) => row.content === title)?.id
+    if (id === undefined) throw new Error(`ui-review: no page "${title}"`)
+    return id
+  }
+  const target = idOf(to)
+  await writer(page).blocks(
+    idOf(from),
+    ...Array.from({ length: count }, (_, i) => `Link ${i + 1} to [[${target}]]`),
+  )
+  await settleBackend(page)
+}
+
 /**
  * The vault the tour shows: eight months of one person's notes, written through
  * the app's own commands with the clock moved to when each was written, so

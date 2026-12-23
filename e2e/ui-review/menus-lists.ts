@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-import { SEED_IDS } from '@/lib/tauri-mock/seed'
-
 import { selectPageByHold } from '../domain'
 import {
   activeAlertDialog,
@@ -17,10 +15,9 @@ import {
   pairOnePeer,
   pickFilterRow,
   pickTagAction,
-  seedLinksTo,
 } from '../helpers'
-import { dismiss, goToPage, journalMode, type Scene, SETTINGS_TABS } from './app'
-import { seedShowcase } from './seed'
+import { dismiss, goToPage, journalMode, ROADMAP, type Scene, SETTINGS_TABS } from './app'
+import { linkFrom, seedShowcase } from './seed'
 import { answerWith } from './states'
 
 const box = (page: Page, title: string) =>
@@ -50,17 +47,19 @@ async function answerSearch(page: Page, text: string, blockType: string): Promis
 
 /** Two selected blocks, their bar and what its buttons open. */
 async function selectionMenus({ page, layout, shot }: Scene): Promise<void> {
-  const row = (id: string) => page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+  const [first, second] = ['Audit every screen', 'Define the spacing'].map((text) =>
+    page.getByTestId('sortable-block').filter({ hasText: text }),
+  ) as [Locator, Locator]
   const bar = page.getByTestId('batch-toolbar').getByRole('button')
   await shot('blocks-selected', async () => {
-    await goToPage(page, layout, 'Getting Started')
+    await goToPage(page, layout, ROADMAP)
     if (layout === 'phone') {
-      await row(SEED_IDS.BLOCK_GS_1).click({ button: 'right' })
+      await first.click({ button: 'right' })
       await activeMenu(page).getByRole('menuitem', { name: 'Select', exact: true }).click()
-      await row(SEED_IDS.BLOCK_GS_3).tap()
+      await second.tap()
     } else
-      for (const id of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3])
-        await row(id)
+      for (const row of [first, second])
+        await row
           .getByTestId('block-static')
           .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
   })
@@ -68,7 +67,7 @@ async function selectionMenus({ page, layout, shot }: Scene): Promise<void> {
     await shot(`blocks-selected-${name.toLowerCase()}`, () =>
       bar.and(page.getByRole('button', { name, exact: true })).click(),
     )
-    await page.keyboard.press('Escape')
+    await dismiss(page, layout, 1)
   }
   await page.getByRole('button', { name: 'Clear selection' }).click()
 }
@@ -331,8 +330,8 @@ async function filterMenus({ page, layout, shot }: Scene): Promise<void> {
   await navigateToView(page, 'Advanced query')
   await shotMenu('query-add-filter')
   await shotForm('filter-form-date', 'Due date')
-  await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
-  await goToPage(page, layout, 'Getting Started')
+  await linkFrom(page, 'Reading list', ROADMAP, 6)
+  await goToPage(page, layout, ROADMAP)
   const references = page.getByTestId('linked-references')
   await shotMenu('references-add-filter', references)
   await shotForm('filter-form-source-page', 'Source page', references)
