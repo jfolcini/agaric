@@ -745,11 +745,11 @@ export const pages: Record<string, string> = {
   'pageBrowser.sortMostContent': 'Most content',
   'pageBrowser.sortPersistedTooltip': 'Your sort choice is saved across sessions',
 
-  // Saved Pages views (sort + filters snapshot).
-  // Translators: Pages view saved views (a saved sort and set of filters): the dropdown button in
-  // the header (also a heading in the phone menu), its menu (empty state, "Save current view…"
-  // item, screen-reader labels of each view's apply and delete buttons) and the toasts after
-  // applying, deleting or restoring a view. {{name}} = a saved view's name.
+  // Translators: Saved views, in the Pages view (a saved sort and set of filters) and in Advanced
+  // Query (a saved query): the menu's button (also a heading in the phone menu), its menu (empty
+  // state, "Save current view…" item, screen-reader labels of each view's apply and delete buttons,
+  // of its ⋯ button, which opens that view's own menu, and of the way back from there) and the
+  // toasts after deleting or restoring a view. {{name}} = a saved view's name.
   'pageBrowser.savedViews.trigger': 'Saved views',
   // Translators: Phones only: tooltip and aria-label of the "more" (⋮) button in the Pages view
   // header; "Pages" is the view name.
@@ -759,6 +759,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.saveCurrentView': 'Save current view…',
   'pageBrowser.savedViews.apply': 'Apply view {{name}}',
   'pageBrowser.savedViews.delete': 'Delete view {{name}}',
+  'pageBrowser.savedViews.actions': 'Actions for {{name}}',
+  'pageBrowser.savedViews.back': 'Back to saved views',
   'pageBrowser.savedViews.deleted': 'Deleted view "{{name}}"',
   'pageBrowser.savedViews.restored': 'Restored view "{{name}}"',
 
@@ -776,7 +778,7 @@ export const pages: Record<string, string> = {
   // buttons.
   'pageBrowser.savedViews.dialogTitle': 'Save current view',
   'pageBrowser.savedViews.dialogDescription':
-    'Saves the current sort and filters so you can reapply them later.',
+    'Saves the current view so you can come back to it later.',
   'pageBrowser.savedViews.namePlaceholder': 'View name…',
   'pageBrowser.savedViews.nameLabel': 'Name',
   'pageBrowser.savedViews.nameEmpty': 'Enter a name for this view',

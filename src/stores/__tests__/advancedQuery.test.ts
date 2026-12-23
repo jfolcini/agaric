@@ -71,6 +71,21 @@ describe('advancedQuery store — controls', () => {
     ).toBeNull()
   })
 
+  it('groups a board by state when nothing is chosen, and by nothing for a list', () => {
+    const { setGroupBy, setView } = useAdvancedQueryStore.getState()
+    const controls = () =>
+      selectAdvancedQueryControlsForSpace(useAdvancedQueryStore.getState(), SPACE)
+    setView(SPACE, 'list')
+    expect(controls().groupBy).toBeNull()
+    setView(SPACE, 'board')
+    expect(controls()).toMatchObject({ view: 'board', groupBy: { key: { type: 'State' } } })
+
+    const stage: GroupSpec = { key: { type: 'Property', key: 'stage' } }
+    setGroupBy(SPACE, stage)
+    setView(SPACE, 'board')
+    expect(controls().groupBy).toEqual(stage)
+  })
+
   it('replaces the aggregate specs', () => {
     const aggregates: AggregateSpec[] = [
       { op: 'count', target: null },

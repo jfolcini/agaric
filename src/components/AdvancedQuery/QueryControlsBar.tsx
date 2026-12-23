@@ -12,7 +12,8 @@
  *     single-dimension `GroupKey`s, a `Property` key, or a `DateBucket`
  *     source × unit pair).
  *   - Aggregates → `AdvancedQueryRequest.aggregates` (op + optional column target).
- *   - View: list or board; the board only for a group key that has one.
+ *   - View: list or board; the board only for a group key that has one, or for
+ *     none, where it groups by state.
  *
  * Controls are inline form rows (not behind a popover) so they
  * stay keyboard-reachable and screen-reader-labelled; every control owns an
@@ -131,13 +132,14 @@ export function QueryControlsBar({
   onAggregatesChange,
   view,
   onViewChange,
-  boardAvailable,
+  boardAvailable: keyHasBoard,
 }: QueryControlsBarProps): React.ReactElement {
   const { t } = useTranslation()
   const fulltextId = useId()
   const groupId = useId()
   const viewId = useId()
   const groupKey = groupBy?.key
+  const boardAvailable = groupKey == null || keyHasBoard
 
   // Local mirror of the full-text input so typing is responsive while the
   // committed value is debounced into the store.

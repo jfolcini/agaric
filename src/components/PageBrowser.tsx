@@ -46,6 +46,7 @@ import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
+import { useDeleteSavedView } from '@/hooks/useSavedViews'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
@@ -222,8 +223,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     views: savedViews,
     activeView: activeSavedView,
     saveView,
-    deleteView,
-    restoreView,
   } = useSavedPagesViews(currentViewTuple)
 
   const handleApplySavedView = useCallback(
@@ -258,33 +257,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [saveView, currentViewTuple, t],
   )
 
-  // The delete button sits one row-item away from the apply target,
-  // so the toast offers an Undo besides the Trash.
-  const handleDeleteSavedView = useCallback(
-    (view: SavedPagesView) => {
-      const undo = (deletedAt: number) => {
-        restoreView(view.id, deletedAt)
-          .then(() => notify.success(t('pageBrowser.savedViews.restored', { name: view.name })))
-          .catch((err: unknown) => {
-            reportIpcError('PageBrowser', 'pageBrowser.savedViews.restoreFailed', err, t, {
-              id: view.id,
-            })
-          })
-      }
-      deleteView(view.id)
-        .then((deletedAt) => {
-          notify.success(t('pageBrowser.savedViews.deleted', { name: view.name }), {
-            action: { label: t('action.undo'), onClick: () => undo(deletedAt) },
-          })
-        })
-        .catch((err: unknown) => {
-          reportIpcError('PageBrowser', 'pageBrowser.savedViews.deleteFailed', err, t, {
-            id: view.id,
-          })
-        })
-    },
-    [deleteView, restoreView, t],
-  )
+  const handleDeleteSavedView = useDeleteSavedView()
 
   const [loadMoreAnnouncement, setLoadMoreAnnouncement] = useState('')
   // Stable id base for section header `aria-labelledby` wiring. Two

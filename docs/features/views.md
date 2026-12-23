@@ -93,7 +93,7 @@ Browse every tag and the blocks that carry them.
 
 A dedicated builder for queries too complex for the search box.
 
-- **Results first**: once a query has run, or a saved view is loaded, the view opens on its results under a one-line summary of the query (its conditions, full-text term, sort and grouping); *Edit query* unfolds the builder, the controls and the saved views.
+- **Results first**: once a query has run, or a saved view is loaded, the view opens on its results under a one-line summary of the query (its conditions, full-text term, sort and grouping); *Edit query* unfolds the builder and the controls.
   A new, empty query opens with them unfolded.
   On a phone each section's *Add* button sits under its rows, at the start of the column.
 - **Nested boolean tree**: arbitrary AND / OR / NOT groups over filter leaves, composed visually.
@@ -110,8 +110,10 @@ A dedicated builder for queries too complex for the search box.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
   The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
   A card cannot be moved into *Other values*.
+  *Board* with nothing chosen to group by groups by state.
   A saved view remembers the layout.
-- **Saved views** keep a query to load, rename or delete later.
+- **Saved views**, beside *Edit query*, is the menu [Pages](#pages) has: it applies a view, saves the current query as one, and is named after the view on screen.
+  A view's ⋯ renames or deletes it; the *Deleted view* toast offers Undo.
   Each is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search; a deleted one waits in the Trash.
 
 ## Trash
