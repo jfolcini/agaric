@@ -18,4 +18,6 @@ The `desktop-boot` lane of `scheduled-deep-checks.yml` builds `release.yml`'s Wi
 - Run 51222757550 built a commit that panics before the end-of-boot line: both systems failed at the start step with "the app ended before it logged …" and the panic in the printed log.
 - The step's script, run here against stub apps, also fails when the app dies before the web view reports, when the web view never does, when it reports the retry screen, and when the app dies within the 20 s after.
 
+Green on both systems with the fixes: run 51233784295. `just clippy` and the related Rust tests pass. The independent review had no finding in this diff; it noted that `release.yml`'s comment above the AppImage boot smoke still calls this spike open, which that file's owner takes.
+
 Not covered: installing the bundles, and an Intel processor.
