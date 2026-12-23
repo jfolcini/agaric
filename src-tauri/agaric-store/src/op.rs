@@ -658,6 +658,8 @@ pub struct UndoResult {
     /// The op_type of the reversed op (e.g. `create_block`, `edit_block`, `set_property`).
     /// Used by the frontend to show a descriptive toast ("Undid create", "Undid edit", etc.).
     pub reversed_op_type: String,
+    /// The block the reverse op names ([`OpPayload::block_id`]), whose text the toast shows.
+    pub block_id: Option<String>,
     /// The newly appended reverse op.
     pub new_op_ref: OpRef,
     /// The op_type of the newly appended op.

@@ -17,11 +17,9 @@ const {
   mockGetBlock,
   mockGetPageStore,
   mockPageBlockRegistry,
+  mockUndoPages,
 } = vi.hoisted(() => {
-  const mock: ReturnType<typeof vi.fn> & { error: ReturnType<typeof vi.fn> } = Object.assign(
-    vi.fn(),
-    { error: vi.fn() },
-  )
+  const mock = Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() })
 
   const undoFn = vi.fn().mockResolvedValue(null)
   const redoFn = vi.fn().mockResolvedValue(null)
@@ -31,6 +29,7 @@ const {
 
   const mockPageBlockStoreState = {
     load: loadFn,
+    blocksById: new Map(),
     rootParentId: 'PAGE_1',
   }
   // Production code now resolves stores via `getPageStore(pageId)`
@@ -42,6 +41,11 @@ const {
   })
   const getPageStoreFn = vi.fn((pageId: string) => registry.get(pageId))
 
+  // Each page with one step to undo and one to redo, so either message has its button.
+  const undoPages = new Map(
+    ['PAGE_1', 'PAGE_3'].map((id) => [id, { undoStack: [{}], redoStack: [{}] }]),
+  )
+
   return {
     toastMock: mock,
     mockUndo: undoFn,
@@ -51,6 +55,7 @@ const {
     mockGetBlock: getBlockFn,
     mockGetPageStore: getPageStoreFn,
     mockPageBlockRegistry: registry,
+    mockUndoPages: undoPages,
   }
 })
 
@@ -86,11 +91,14 @@ vi.mock('@/stores/tabs', () => ({
 
 vi.mock('@/stores/undo', () => ({
   NOTHING_LEFT: 'nothing-left',
+  latestUndoEntry: (pageId: string) => mockUndoPages.get(pageId)?.undoStack[0],
   useUndoStore: {
     getState: vi.fn(() => ({
       undo: mockUndo,
       redo: mockRedo,
+      pages: mockUndoPages,
     })),
+    subscribe: vi.fn(() => () => {}),
   },
 }))
 
@@ -210,6 +218,7 @@ beforeEach(() => {
   mockedUndoGetState.mockReturnValue({
     undo: mockUndo,
     redo: mockRedo,
+    pages: mockUndoPages,
   } as unknown as ReturnType<typeof useUndoStore.getState>)
 
   mockLoad.mockResolvedValue(undefined)
@@ -514,15 +523,17 @@ describe('nothing left to undo from this visit', () => {
 
   it('says so in one message each press renews, and offers the page’s history', async () => {
     mockUndo.mockResolvedValue(NOTHING_LEFT)
+    mockedToast.mockReturnValueOnce('first')
 
     expect(await performPageUndo('PAGE_1')).toBe(false)
+    expect(toastMock.dismiss).not.toHaveBeenCalledWith('first')
     expect(await performPageUndo('PAGE_1')).toBe(false)
 
     expect(mockedToast).toHaveBeenCalledTimes(2)
     const [message, options] = mockedToast.mock.calls[0] ?? []
     expect(message).toBe('Nothing left to undo from this visit.')
-    expect(options).toMatchObject({ id: 'undo-nothing-left', duration: 5000 })
-    expect(mockedToast.mock.calls[1]?.[1]?.id).toBe('undo-nothing-left')
+    expect(options).toMatchObject({ duration: 5000 })
+    expect(toastMock.dismiss).toHaveBeenCalledWith('first')
     // Nothing changed, so nothing is read again.
     expect(mockLoad).not.toHaveBeenCalled()
 
@@ -742,8 +753,8 @@ describe('error handling', () => {
 })
 
 describe('toast feedback', () => {
-  it('shows "Undone" toast after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+  it('shows a toast after successful undo', async () => {
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
@@ -751,7 +762,10 @@ describe('toast feedback', () => {
 
     // Wait for the promise .then() to resolve
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Undone', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Undid edit',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
@@ -773,15 +787,18 @@ describe('toast feedback', () => {
     unmount()
   })
 
-  it('shows "Redone" toast after successful redo', async () => {
-    mockRedo.mockResolvedValueOnce({ type: 'redo' })
+  it('shows a toast after successful redo', async () => {
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'y', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Redone', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Redid edit',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
@@ -811,15 +828,18 @@ describe('toast feedback', () => {
     ['set_property', 'Undid property change'],
     ['add_tag', 'Undid tag'],
     ['remove_tag', 'Undid tag'],
-  ])('shows op-type-aware toast for undo of %s', async (reversedOpType, expected) => {
-    mockUndo.mockResolvedValueOnce({ reversed_op_type: reversedOpType })
+  ])('shows op-type-aware toast for undo of %s', async (changeType, expected) => {
+    mockUndo.mockResolvedValueOnce({ changeType, changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith(expected, { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        expected,
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
@@ -831,43 +851,52 @@ describe('toast feedback', () => {
     ['delete_block', 'Redid delete'],
     ['move_block', 'Redid move'],
     ['set_property', 'Redid property change'],
-  ])('shows op-type-aware toast for redo of %s', async (reversedOpType, expected) => {
-    mockRedo.mockResolvedValueOnce({ reversed_op_type: reversedOpType })
+  ])('shows op-type-aware toast for redo of %s', async (changeType, expected) => {
+    mockRedo.mockResolvedValueOnce({ changeType, changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'y', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith(expected, { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        expected,
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
   })
 
-  it('falls back to "Undone" for unknown reversed_op_type', async () => {
-    mockUndo.mockResolvedValueOnce({ reversed_op_type: 'unknown_op_xyz' })
+  it('falls back to "Undone" for unknown op type', async () => {
+    mockUndo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Undone', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Undone',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
   })
 
-  it('falls back to "Redone" for unknown reversed_op_type', async () => {
-    mockRedo.mockResolvedValueOnce({ reversed_op_type: 'unknown_op_xyz' })
+  it('falls back to "Redone" for unknown op type', async () => {
+    mockRedo.mockResolvedValueOnce({ changeType: 'unknown_op_xyz', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'y', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Redone', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Redone',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
 
     unmount()
@@ -876,7 +905,7 @@ describe('toast feedback', () => {
 
 describe('refresh after undo/redo', () => {
   it('reloads block store after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -891,7 +920,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('updates nav store page title after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -947,7 +976,7 @@ describe('refresh after undo/redo', () => {
     })
 
     await act(async () => {
-      settleUndo({ type: 'undo' })
+      settleUndo({ changeType: 'edit_block', changeCount: 1 })
       await Promise.resolve()
     })
 
@@ -975,7 +1004,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('reloads block store after successful redo', async () => {
-    mockRedo.mockResolvedValueOnce({ type: 'redo' })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Re-applied Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1021,7 +1050,7 @@ describe('refresh after undo/redo', () => {
   it('invalidates the picker name caches after an undo, even when the title refresh fails', async () => {
     const events: NameChange[] = []
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1061,7 +1090,7 @@ describe('refresh after undo/redo', () => {
   it('invalidates the picker name caches after a redo', async () => {
     const events: NameChange[] = []
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
-    mockRedo.mockResolvedValueOnce({ type: 'redo' })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1102,7 +1131,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('handles getBlock failure gracefully (best-effort title refresh)', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1120,7 +1149,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('updates resolve cache after successful undo', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: 'Reverted Title' })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1136,7 +1165,7 @@ describe('refresh after undo/redo', () => {
   })
 
   it('does not update resolve cache when getBlock fails', async () => {
-    mockUndo.mockResolvedValueOnce({ type: 'undo' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
     mockGetBlock.mockRejectedValueOnce(new Error('not found'))
 
     const { unmount } = renderHook(() => useUndoShortcuts())
@@ -1158,14 +1187,17 @@ describe('refresh after undo/redo', () => {
 // hears; a second `announce()` of the same event would say it twice.
 describe('screen reader feedback is the toast alone', () => {
   it('toasts a successful undo without a second "Undone" announcement', async () => {
-    mockUndo.mockResolvedValueOnce({ reversed_op_type: 'edit_block' })
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Undid edit', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Undid edit',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
 
@@ -1173,14 +1205,17 @@ describe('screen reader feedback is the toast alone', () => {
   })
 
   it('toasts a successful redo without a second "Redone" announcement', async () => {
-    mockRedo.mockResolvedValueOnce({ reversed_op_type: 'edit_block' })
+    mockRedo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1 })
 
     const { unmount } = renderHook(() => useUndoShortcuts())
 
     fireEvent.keyDown(document, { key: 'y', ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(mockedToast).toHaveBeenCalledWith('Redid edit', { duration: 1500 })
+      expect(mockedToast).toHaveBeenCalledWith(
+        'Redid edit',
+        expect.objectContaining({ duration: 5000 }),
+      )
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
 

@@ -89,6 +89,7 @@ function makeUndoResult(
     new_op_ref: { device_id: deviceId, seq: newSeq },
     new_op_type: 'edit_block',
     reversed_op_type: 'edit_block',
+    block_id: null,
     is_redo: overrides.isRedo ?? false,
   }
 }
@@ -134,7 +135,7 @@ describe('useUndoStore', () => {
       expect(mockedUndoPageGroup).toHaveBeenCalledTimes(1)
       expect(mockedUndoPageGroup).toHaveBeenCalledWith('page1', VISIT_START, UNDO_GROUP_WINDOW_MS)
       // Returns the newest reverted op (group[0]).
-      expect(returned).toEqual(makeUndoResult({ seq: 5, newSeq: 6 }))
+      expect(returned).toMatchObject(makeUndoResult({ seq: 5, newSeq: 6 }))
     })
 
     it('single-op group: pushes one redo entry, records size 1', async () => {
@@ -160,7 +161,7 @@ describe('useUndoStore', () => {
       // Exactly one IPC for the whole group.
       expect(mockedUndoPageGroup).toHaveBeenCalledTimes(1)
       // undo() returns the newest reverted op.
-      expect(returned).toEqual(group[0])
+      expect(returned).toMatchObject(group[0] as object)
 
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.redoStack).toHaveLength(3)
@@ -313,7 +314,7 @@ describe('useUndoStore', () => {
       // Redo targets the undo's `new_op_ref` (the reverse op, seq 6) — not the
       // original forward op (seq 5), which `redo_page_op` rejects.
       expect(mockedRedoPageOp).toHaveBeenCalledWith('dev1', 6)
-      expect(returned).toEqual(redoResult)
+      expect(returned).toMatchObject(redoResult)
     })
 
     it('takes one group off the redo stack after successful redo', async () => {
@@ -849,7 +850,7 @@ describe('useUndoStore', () => {
     it('takes back an op of no recorded action, such as an agent’s while the page is open', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
 
-      expect(await useUndoStore.getState().undo('page1')).toEqual(makeUndoResult({ seq: 5 }))
+      expect(await useUndoStore.getState().undo('page1')).toMatchObject(makeUndoResult({ seq: 5 }))
     })
 
     it('goes on past the entries the stack holds, down to its start', async () => {
@@ -862,7 +863,7 @@ describe('useUndoStore', () => {
       for (let i = 0; i < MAX_UNDO_STACK; i++) await useUndoStore.getState().undo('page1')
 
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 0 })]))
-      expect(await useUndoStore.getState().undo('page1')).toEqual(makeUndoResult({ seq: 0 }))
+      expect(await useUndoStore.getState().undo('page1')).toMatchObject(makeUndoResult({ seq: 0 }))
       expect(mockedUndoPageGroup).toHaveBeenCalledWith('page1', VISIT_START, UNDO_GROUP_WINDOW_MS)
     })
 
@@ -1308,7 +1309,7 @@ describe('useUndoStore', () => {
         expect(mockedUndoOp).toHaveBeenCalledWith(ref(5))
         expect(mockedUndoOps).not.toHaveBeenCalled()
         expect(mockedUndoPageGroup).not.toHaveBeenCalled()
-        expect(returned).toEqual(makeUndoResult({ deviceId: 'dev1', seq: 5, newSeq: 100 }))
+        expect(returned).toMatchObject(makeUndoResult({ deviceId: 'dev1', seq: 5, newSeq: 100 }))
 
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
@@ -1387,7 +1388,7 @@ describe('useUndoStore', () => {
           expect(mockedUndoOps).toHaveBeenCalledWith([ref(3), ref(2), ref(1)])
           expect(mockedUndoOp).not.toHaveBeenCalled()
           expect(mockedUndoPageGroup).not.toHaveBeenCalled()
-          expect(returned).toEqual(makeUndoResult({ deviceId: 'dev1', seq: 3, newSeq: 103 }))
+          expect(returned).toMatchObject(makeUndoResult({ deviceId: 'dev1', seq: 3, newSeq: 103 }))
 
           const after = useUndoStore.getState().pages.get('page1')
           expect(after?.undoStack).toEqual([])
@@ -1925,7 +1926,7 @@ describe('useUndoStore', () => {
 
         const restored = makeUndoResult({ deviceId: 'dev1', seq: 5, newSeq: 100 })
         mockedUndoOp.mockResolvedValueOnce(ok(restored))
-        expect(await useUndoStore.getState().undo('page1')).toEqual(restored)
+        expect(await useUndoStore.getState().undo('page1')).toMatchObject(restored)
         expect(mockedUndoOp.mock.calls).toEqual([[ref(5)], [ref(5)]])
         expect(useUndoStore.getState().pages.get('page1')?.undoStack).toEqual([])
       })
@@ -1942,7 +1943,7 @@ describe('useUndoStore', () => {
 
         const redone = makeUndoResult({ deviceId: 'dev1', seq: 6, newSeq: 7, isRedo: true })
         mockedRedoPageOp.mockResolvedValueOnce(ok(redone))
-        expect(await useUndoStore.getState().redo('page1')).toEqual(redone)
+        expect(await useUndoStore.getState().redo('page1')).toMatchObject(redone)
         expect(mockedRedoPageOp.mock.calls).toEqual([
           ['dev1', 6],
           ['dev1', 6],
