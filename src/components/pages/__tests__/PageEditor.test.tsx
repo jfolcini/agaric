@@ -1054,7 +1054,7 @@ describe('PageEditor tag page (#4725, #6755)', () => {
     expect(await screen.findByTestId('tagged-items')).toHaveAttribute('data-tag-id', 'TAG_1')
   })
 
-  it("mounts the tag's notes above what it is on", async () => {
+  it("mounts the tag's notes, then what it is on, then its fields", async () => {
     stubTagPage()
 
     render(<PageEditor pageId="TAG_1" title="urgent" />)
@@ -1062,10 +1062,11 @@ describe('PageEditor tag page (#4725, #6755)', () => {
     const notes = await screen.findByTestId('tag-notes')
     expect(notes).toHaveAttribute('data-tag-id', 'TAG_1')
     expect(notes).toHaveAttribute('data-tag-name', 'urgent')
-    expect(
-      notes.compareDocumentPosition(screen.getByTestId('tag-properties')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const items = screen.getByTestId('tagged-items')
+    expect(notes.compareDocumentPosition(items)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(items.compareDocumentPosition(screen.getByTestId('tag-properties'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
     expect(screen.queryByTestId('tag-page-link')).not.toBeInTheDocument()
   })
 
