@@ -157,12 +157,12 @@ test.describe('Settings › Help @settings @sync @boot', () => {
 
   test('Check for updates now reports up to date, then an available release', async ({ page }) => {
     await openAbout(page)
-    const button = page.getByRole('button', { name: 'Check for updates now' })
+    const button = page.getByRole('button', { name: /^(Try again|Check for updates now)$/ })
     const status = page.getByTestId('settings-panel-help').getByRole('status')
     const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
     // The boot check fails on the mock; its outcome on the card means it is
     // over, so a click cannot join it and inherit its silence.
-    await expect(status).toHaveText(/^Last check failed/)
+    await expect(status).toHaveText(/^Couldn't check for updates/)
 
     await answerUpdateCheck(page, null)
     await button.click()
@@ -189,7 +189,7 @@ test.describe('Settings › Help @settings @sync @boot', () => {
   }) => {
     await openAbout(page)
     await expect(page.getByTestId('settings-panel-help').getByRole('status')).toHaveText(
-      /^Last check failed/,
+      /^Couldn't check for updates/,
     )
     await answerUpdateCheck(page, {
       rid: 7,
@@ -221,7 +221,7 @@ test.describe('Settings › Help @settings @sync @boot', () => {
         return original(cmd, args, opts)
       }
     })
-    await page.getByRole('button', { name: 'Check for updates now' }).click()
+    await page.getByRole('button', { name: 'Try again', exact: true }).click()
     const available = page
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Agaric 9.9.9 is available' })

@@ -665,3 +665,30 @@ async fn a_block_edited_down_to_nothing_is_purged() {
     assert_eq!(titles(&swept), Vec::<&str>::new());
     dev.assert_holds(&[UNTOUCHED_ERRANDS]).await;
 }
+
+/// A block left with no text is kept for the tag it was given: a tag is as
+/// much to keep as a line.
+#[tokio::test]
+async fn a_block_with_no_text_is_kept_for_its_tag() {
+    let dev = b_awaits_the_purge_of(&[PAGE, LIVE]).await;
+    dev.edit(KID, " ").await;
+    for sql in [
+        "INSERT INTO blocks (id, block_type, content, space_id) \
+         SELECT '01HZ0000000000000000KEEPW9', 'tag', 'urgent', space_id FROM blocks WHERE id = ?1",
+        "INSERT INTO block_tags (block_id, tag_id) VALUES (?1, '01HZ0000000000000000KEEPW9')",
+    ] {
+        sqlx::query(sql)
+            .bind(KID)
+            .execute(&dev.pool)
+            .await
+            .expect("tag");
+    }
+
+    let swept = dev.sweep().await;
+
+    assert_eq!(
+        tails(&swept.purged),
+        ["KEEPG2", "KEEPM5", "KEEPM6", "KEEPP0", "KEEPV4"]
+    );
+    assert_eq!(titles(&swept), ["Groceries"]);
+}

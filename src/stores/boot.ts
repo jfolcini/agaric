@@ -9,6 +9,7 @@
 
 import { create } from 'zustand'
 
+import { BootFailure } from '@/lib/app-error'
 import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import { formatDate, getCalendarMonthRange } from '@/lib/date-utils'
 import { formatErrorForDisplay } from '@/lib/error-display'
@@ -77,12 +78,30 @@ function logBootResolved(outcome: 'ready' | 'error'): void {
   )
 }
 
+/**
+ * The kinds of a failed start whose message is written for the reader: a vault
+ * the backend refuses to open. Any other kind names only its technical cause.
+ */
+const WRITTEN_FAILURE = /^(Invalid operation|Snapshot error): /
+
+/** What the error screen says for `err` in place of its general advice, or `null`. */
+function adviceFor(err: unknown): string | null {
+  const spacesUnread = i18n.t('boot.spacesLoadFailed')
+  const text = formatErrorForDisplay(err, { fallback: spacesUnread })
+  if (text === spacesUnread) return text
+  if (!(err instanceof BootFailure)) return null
+  return WRITTEN_FAILURE.test(err.message) ? text : i18n.t('boot.failedToStartHintPhone')
+}
+
 interface BootStore {
   state: BootState
+  /** The failure with its machine details, for the report the screen can copy. */
   error: string | null
+  /** What the error screen says in place of its general advice, when the failure has better. */
+  advice: string | null
   /**
    * Hydrate the space store and move to `ready`, or to `error` with a
-   * display-ready message on a hard failure. Awaitable, so BootGate's retry
+   * message on a hard failure. Awaitable, so BootGate's retry
    * can disable itself meanwhile; a retry that succeeds clears `error`.
    */
   boot: () => Promise<void>
@@ -91,6 +110,7 @@ interface BootStore {
 export const useBootStore = create<BootStore>((set) => ({
   state: 'booting',
   error: null,
+  advice: null,
   boot: async () => {
     // `refreshAvailableSpaces` never rejects; it records a hard failure instead.
     applyStartupView()
@@ -98,10 +118,11 @@ export const useBootStore = create<BootStore>((set) => ({
     await useSpaceStore.getState().refreshAvailableSpaces()
     const outcome = useSpaceStore.getState().lastRefreshOutcome
     if (outcome.kind === 'hard-error') {
-      set({
-        state: 'error',
-        error: formatErrorForDisplay(outcome.error, { fallback: i18n.t('boot.spacesLoadFailed') }),
+      const error = formatErrorForDisplay(outcome.error, {
+        fallback: i18n.t('boot.spacesLoadFailed'),
+        debug: true,
       })
+      set({ state: 'error', error, advice: adviceFor(outcome.error) })
       logBootResolved('error')
       return
     }

@@ -10,9 +10,19 @@ import { EXTERNAL_IMAGE_ALLOWLIST_KEY } from '@/lib/external-image-policy'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
+const { mockIsMobile } = vi.hoisted(() => ({ mockIsMobile: vi.fn(() => false) }))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMobilePlatform: mockIsMobile,
+}))
+const { mockKeyboardHints } = vi.hoisted(() => ({ mockKeyboardHints: vi.fn(() => true) }))
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: mockKeyboardHints }))
+
 describe('EditorTab', () => {
   afterEach(() => {
     vi.clearAllMocks()
+    mockIsMobile.mockReturnValue(false)
+    mockKeyboardHints.mockReturnValue(true)
     localStorage.clear()
   })
 
@@ -34,6 +44,24 @@ describe('EditorTab', () => {
     localStorage.setItem(EMOJI_PICKER_ENABLED_KEY, 'false')
     render(<EditorTab />)
     expect(screen.getByTestId('emoji-picker-toggle')).not.toBeChecked()
+  })
+
+  it.each([
+    { mobile: false, keyboard: true, shown: ['tabIndent', 'linkPreview'] },
+    { mobile: true, keyboard: true, shown: ['tabIndent'] },
+    { mobile: true, keyboard: false, shown: [] },
+  ])('Tab needs a keyboard and the preview a pointer: %o', ({ mobile, keyboard, shown }) => {
+    mockIsMobile.mockReturnValue(mobile)
+    mockKeyboardHints.mockReturnValue(keyboard)
+
+    render(<EditorTab />)
+
+    expect(
+      ['tabIndent', 'linkPreview'].filter(
+        (row) => screen.queryByRole('switch', { name: t(`settings.editor.${row}Label`) }) !== null,
+      ),
+    ).toEqual(shown)
+    expect(screen.getByTestId('emoji-picker-toggle')).toBeInTheDocument()
   })
 
   it('link-preview hover-fetch toggle defaults to on', () => {

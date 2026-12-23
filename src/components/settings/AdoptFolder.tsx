@@ -106,7 +106,11 @@ export function AdoptFolderRow({ disabled }: { disabled: boolean }): React.React
   const { source, currentFileIndex, totalFiles } = useImportRunner()
   const adopting = source === 'adopt'
   return (
-    <SettingRow label={t('data.mirrorAdoptLabel')} description={t('data.mirrorAdoptDesc')}>
+    <SettingRow
+      label={t('data.mirrorAdoptLabel')}
+      description={t('data.mirrorAdoptDesc')}
+      info={t('data.mirrorAdoptInfo')}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"

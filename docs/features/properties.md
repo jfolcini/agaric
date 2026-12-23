@@ -145,7 +145,7 @@ It is a side sheet on the focused block, a bottom sheet on a phone.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the property of the name you typed, else the first match.
+- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the property of the name you typed, else the first match; on the name of one that is already there it adds nothing.
   A name the app keeps for itself, such as `bookmark`, is not offered.
   A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 
@@ -201,6 +201,7 @@ A value a block already holds under a key whose type changes on another device i
 A new space starts with the built-ins plus editable `status` (select: active, paused, done, archived), `url`, `effort` (select: 15m to 1d), `assignee` and `location`; it does not copy another space's definitions.
 
 **Settings › Properties** lists the property definitions of the space picked in its *Definitions in* selector (the active space by default), each with its type and how many of that space's blocks use it (blocks in the Trash left out).
+Yours come first; *Built-in properties* unfolds the others, and is open while one of them has values that don't fit.
 A search box filters the list, and you can create a definition from there.
 The `agaric://settings/properties` deep link opens it too.
 Tapping a definition you created opens its sheet (a dialog on a wide screen, a bottom sheet on a phone): its name, its description and, for a select, its options, saved together, then *Change type…*, *Merge into another property…*, *Copy to another space…* and *Delete property*.

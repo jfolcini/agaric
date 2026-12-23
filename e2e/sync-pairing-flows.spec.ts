@@ -36,25 +36,11 @@ import {
  * What the mock models, precisely:
  *
  * ```
- * list_peer_refs: reads the peerRefs store, and advances a pending reveal
+ * list_peer_refs: reads the peerRefs store
  * delete_peer_ref: removes from that same store
- * confirm_pairing: arms a pending reveal — adds NO peer synchronously
+ * confirm_pairing: adds a peer and emits `sync:paired` two seconds later
  * update_peer_name / set_peer_address: write the row
  * ```
- *
- * The reveal timing is the load-bearing part, and it is COUNTED IN READS,
- * not scheduled on a timer (a `setTimeout` would desync from the
- * `page.clock` this file's tests install). A `confirm_pairing` arms a
- * three-read countdown; the peer materializes on the third subsequent
- * `list_peer_refs`. The first two are the joiner's own pre-tick reads —
- * `PairingDialog`'s authoritative baseline snapshot (taken inside
- * `executePair`'s `call`, right after `confirm_pairing` resolves) and
- * `usePollingQuery`'s immediate fetch when polling is enabled — and BOTH
- * must come back empty, or the flow breaks: a peer in the baseline can
- * never read as "new", so the wait would deadlock for the full 5-minute
- * TTL; a peer in the immediate fetch would resolve the wait in the frame it
- * opened, which is the pre-#3469 false success wearing a poll's clothes.
- * The peer therefore appears on the first real 2s poll tick.
  *
  * What the mock still does NOT model: a WRONG passphrase. There is no peer
  * transport in a single-process browser mock for a proof comparison to fail
@@ -203,15 +189,13 @@ test.describe('Sync pairing flows @sync', () => {
   // only discoverable later, on the wire. A dialog that closes there has
   // claimed an outcome it has no evidence for. The contract now is the
   // opposite: the dialog STAYS OPEN in a waiting state, and closes only when
-  // a peer that was absent at confirm time actually shows up.
+  // the backend says the pairing completed.
   test('entering a passphrase submits confirm_pairing and holds the honest waiting state until a peer actually appears', async ({
     page,
   }) => {
-    // The fake clock makes "still waiting" an assertion about elapsed time
-    // rather than a race: while it is frozen, the joiner's 2s
-    // `list_peer_refs` poll cannot tick, so the only reads that can have
-    // happened are the two the mock deliberately keeps peer-free.
+    // On a paused clock the mock's other device answers only when `runFor` says so.
     const dialog = await openPairNewDevice(page, () => page.clock.install())
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await chooseJoinerRole(dialog)
     // Install AFTER boot — `installIpcRecorder` wraps
     // `window.__TAURI_INTERNALS__.invoke`, which the mock only installs
@@ -234,19 +218,13 @@ test.describe('Sync pairing flows @sync', () => {
       waiting.getByText('Keep Agaric open on both devices until they connect.'),
     ).toBeVisible()
 
-    // ...and it PERSISTS. Both of the joiner's pre-tick reads have already
-    // resolved by now (the baseline snapshot and the poll's immediate
-    // fetch — neither is timer-driven, so the frozen clock does not hold
-    // them back), and neither produced a peer. Nothing further can happen
-    // until time moves, so a dialog still open here is open on purpose.
+    // ...and it PERSISTS: nothing has answered yet.
     await expect(activeDialog(page)).toHaveCount(1)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
 
-    // One poll interval (PAIRING_PEER_POLL_INTERVAL_MS = 2000 in
-    // PairingDialog.tsx) later, the mock materializes the pinned peer on
-    // the third read and the wait resolves — for the first time with actual
-    // evidence behind it.
+    // The other device answers, and the backend says the pairing completed.
     await page.clock.runFor(2000)
+    await page.clock.resume()
 
     await expect(
       page.locator('[data-sonner-toast]').getByText('Device paired successfully'),
@@ -301,8 +279,8 @@ test.describe('Sync pairing flows @sync', () => {
 
   // A VPN or firewall that drops the joiner's dial leaves it nothing but
   // silence, so past two dial budgets the wait says what to try. The mock's
-  // `confirm_pairing` arms a peer reveal for the first poll; answering it here
-  // instead, without reaching the mock, is a dial that never gets through.
+  // `confirm_pairing` answers two seconds later; resolving it here instead,
+  // without reaching the mock, is a dial that never gets through.
   test('a wait nothing answers says what to try once it outlasts the dial', async ({ page }) => {
     const dialog = await openPairNewDevice(page, () => page.clock.install())
     // An installed clock still runs in real time; paused, the countdown moves only by `runFor`.
@@ -396,8 +374,8 @@ test.describe('Sync pairing flows @sync', () => {
         draw()
         setInterval(draw, 100)
         MediaDevices.prototype.getUserMedia = () => Promise.resolve(canvas.captureStream(10))
-        // The mock's `confirm_pairing` reveals a peer on the first poll; answered
-        // here instead, it is a dial that never gets through.
+        // The mock's `confirm_pairing` answers two seconds later; resolved here
+        // instead, it is a dial that never gets through.
         const internals = (
           window as unknown as {
             __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
@@ -471,8 +449,11 @@ test.describe('Sync pairing flows @sync', () => {
     await waiting.getByRole('button', { name: 'Cancel', exact: true }).click()
 
     await expect(activeDialog(page)).toHaveCount(0)
-    // Whether the attempt still pairs is not observable on the mock: it pins the armed peer on a
-    // read count, and the device list's reload on close reads before the queued cancel lands.
+    // The cancelled attempt pairs nothing once the other device would have answered.
+    await page.clock.runFor(5000)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await reopenSyncPanel(page)
+    await expect(page.getByTestId('device-no-peers')).toBeVisible()
   })
 
   test.describe('confirm_pairing failure', () => {

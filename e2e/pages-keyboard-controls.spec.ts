@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 
-import { pageRow } from './domain'
+import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
+  activeMenu,
   expect,
   navigateToView,
   seedBulkPages,
@@ -105,24 +106,45 @@ test.describe('Enter and Space press the focused control in the Pages view @page
     await expectStillOnPages(page)
   })
 
-  test('Enter on Delete opens its confirm dialog, and Cancel or Escape close it on the list', async ({
+  test('Delete in a row’s menu opens its confirm dialog, and Cancel or Escape close it on the list', async ({
     page,
   }) => {
-    const remove = pageRow(page, 'Quick Notes').getByRole('button', { name: 'Delete page' })
-    await remove.focus()
+    await pageRow(page, 'Quick Notes')
+      .locator('.page-browser-item-title')
+      .click({ button: 'right' })
+    await expect(activeMenu(page)).toBeVisible()
+    await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     const dialog = activeAlertDialog(page)
     await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeFocused()
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
     await expectStillOnPages(page)
-    await expect(remove).toBeVisible()
 
-    await remove.click()
+    await pickInPageMenu(page, 'Quick Notes', 'Delete')
     await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expectStillOnPages(page)
+  })
+
+  test('Escape from Rename and Move to space… gives the focus back to the row', async ({
+    page,
+  }) => {
+    const row = pageRow(page, 'Quick Notes').locator('.page-browser-item')
+    for (const [item, dialogName] of [
+      ['Rename', 'Rename page'],
+      ['Move to space…', 'Move “Quick Notes” to'],
+    ] as const) {
+      await row.focus()
+      await page.keyboard.press('Shift+F10')
+      await activeMenu(page).getByRole('menuitem', { name: item, exact: true }).press('Enter')
+      const dialog = page.getByRole('dialog', { name: dialogName, exact: true })
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(row).toBeFocused()
+    }
   })
 })
 

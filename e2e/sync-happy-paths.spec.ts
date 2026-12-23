@@ -343,9 +343,7 @@ test('the internet fallback switch starts off, turns on for the next launch, and
 
   await fallback.click()
   await expect(fallback).toBeChecked()
-  await expect(fallback).toHaveAccessibleDescription(
-    /it takes effect the next time Agaric starts\.$/,
-  )
+  await expect(fallback).toHaveAccessibleDescription(/^From the next start, /)
   await expect.poll(() => relayEnabled(page)).toBe(true)
 
   await navigateToView(page, 'Journal')

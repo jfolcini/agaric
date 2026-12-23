@@ -80,4 +80,12 @@ describe('searchSettings', () => {
     const keys = SETTINGS_INDEX.flatMap(({ labelKey, keywordsKey }) => [labelKey, keywordsKey])
     expect(keys.filter((key) => key !== undefined && !i18n.exists(key))).toEqual([])
   })
+  it.each(['en', 'de', 'es', 'fr', 'pt'] as const)(
+    'gives no two settings of a section the same name in %s',
+    async (locale) => {
+      await setLocale(locale)
+      const names = SETTINGS_INDEX.map(({ tab, labelKey }) => `${tab}: ${i18n.t(labelKey)}`)
+      expect(names.filter((name, at) => names.indexOf(name) !== at)).toEqual([])
+    },
+  )
 })

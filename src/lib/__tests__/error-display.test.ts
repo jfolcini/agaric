@@ -85,18 +85,16 @@ describe('formatErrorForDisplay', () => {
       )
     })
 
-    it('preserves the (err: <id>) correlation code in both modes', () => {
+    it('leaves the (err: <id>) correlation code to debug mode', () => {
       // Sanitized internal failures arrive with wire `kind:"internal"`
       // and the Rust `Internal error: ` Display prefix.
       const sanitized = {
         kind: 'internal',
         message: 'Internal error: an internal error occurred (err: 7F3A2)',
       }
-      expect(formatErrorForDisplay(sanitized, { debug: false })).toBe(
-        'Something went wrong (err: 7F3A2)',
-      )
+      expect(formatErrorForDisplay(sanitized, { debug: false })).toBe('Something went wrong.')
       expect(formatErrorForDisplay(sanitized, { debug: true })).toBe(
-        'Something went wrong (err: 7F3A2) · an internal error occurred (err: 7F3A2) · code: internal',
+        'Something went wrong. · an internal error occurred (err: 7F3A2) · code: internal',
       )
     })
   })
@@ -132,10 +130,8 @@ describe('backend errors in the UI language', () => {
     )
   })
 
-  it('renders a sanitized internal error as a sentence that keeps its correlation id', () => {
-    expect(formatErrorForDisplay(sanitized, { debug: false })).toBe(
-      'Algo ha salido mal (err: 7F3A2)',
-    )
+  it('renders a sanitized internal error as a sentence', () => {
+    expect(formatErrorForDisplay(sanitized, { debug: false })).toBe('Algo ha salido mal.')
   })
 
   it('shows the raw message and the code after the sentence in debug mode', () => {
@@ -143,7 +139,7 @@ describe('backend errors in the UI language', () => {
       'Esa expresión regular no es válida. · unclosed group · code: validation/InvalidRegex',
     )
     expect(formatErrorForDisplay(sanitized, { debug: true })).toBe(
-      'Algo ha salido mal (err: 7F3A2) · an internal error occurred (err: 7F3A2) · code: internal',
+      'Algo ha salido mal. · an internal error occurred (err: 7F3A2) · code: internal',
     )
   })
 

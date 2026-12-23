@@ -1770,53 +1770,26 @@ describe('HistoryView screen reader announcements', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // ===========================================================================
-  // Sub-fix 7: error-banner categorization (server / unknown).
-  // ===========================================================================
-  describe(' error categorization', () => {
-    it('does not classify a native Error from its message text', async () => {
-      stubHistory({ list_page_history: () => Promise.reject(new TypeError('Failed to fetch')) })
-
-      render(<HistoryView />)
-
-      const alert = await screen.findByRole('alert')
-      expect(alert).toHaveAttribute('data-error-category', 'unknown')
-      // Heading remains the generic title; detail line is category-specific.
-      expect(alert).toHaveTextContent(t('history.loadFailed'))
-      expect(screen.getByTestId('history-error-detail')).toHaveTextContent(/unexpected/i)
-    })
-
-    it('classifies a typed pool-busy AppError and shows server-specific copy', async () => {
-      // unwrap() throws this serialized IPC object directly, not an Error.
+  describe('a history that does not load', () => {
+    it('says so in the words of the app, and logs those of the failure', async () => {
+      const loggerError = vi.spyOn(logger, 'error')
       stubHistory({
         list_page_history: () =>
-          Promise.reject({
-            kind: 'pool_busy',
-            message: 'Failed to fetch while offline',
-          }),
+          Promise.reject({ kind: 'pool_busy', message: 'Database connection pool timed out' }),
       })
 
       render(<HistoryView />)
 
-      const alert = await screen.findByRole('alert')
-      expect(alert).toHaveAttribute('data-error-category', 'server')
-      expect(screen.getByTestId('history-error-detail')).toHaveTextContent(/local backend/i)
-    })
-
-    it('classifies a typed not-found AppError as unknown', async () => {
-      stubHistory({
-        list_page_history: () =>
-          Promise.reject({
-            kind: 'not_found',
-            message: 'Database network timeout (503)',
-          }),
-      })
-
-      render(<HistoryView />)
-
-      const alert = await screen.findByRole('alert')
-      expect(alert).toHaveAttribute('data-error-category', 'unknown')
-      expect(screen.getByTestId('history-error-detail')).toHaveTextContent(/unexpected/i)
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        `${t('history.loadFailed')}${t('history.retryButton')}`,
+      )
+      expect(loggerError).toHaveBeenCalledExactlyOnceWith(
+        'HistoryView',
+        'Failed to load history page',
+        expect.anything(),
+        expect.objectContaining({ message: 'Database connection pool timed out' }),
+      )
+      loggerError.mockRestore()
     })
 
     it('suppresses a typed cancelled AppError without logging, toast, or retry UI', async () => {
@@ -1843,7 +1816,7 @@ describe('HistoryView screen reader announcements', () => {
       }
     })
 
-    it('clears the categorised banner after a successful retry', async () => {
+    it('clears the banner after a successful retry', async () => {
       const user = userEvent.setup()
       // The FIRST load fails with a serialized IPC error; the retry succeeds.
       let attempt = 0
@@ -1862,9 +1835,7 @@ describe('HistoryView screen reader announcements', () => {
 
       render(<HistoryView />)
 
-      // Wait for the initial typed server-error banner.
-      const alert = await screen.findByRole('alert')
-      expect(alert).toHaveAttribute('data-error-category', 'server')
+      await screen.findByRole('alert')
 
       await user.click(screen.getByRole('button', { name: /Retry/i }))
 

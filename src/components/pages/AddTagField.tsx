@@ -27,6 +27,7 @@ export function AddTagField({
       definitions={definitions.filter(
         (d) => !d.builtin && !isInternalPropertyKey(d.key) && !keys.includes(d.key),
       )}
+      heldKeys={keys}
       onAdd={async (def) => {
         // Creating a key the space declares answers its definition.
         if (keys.includes(def.key)) return

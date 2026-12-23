@@ -123,6 +123,8 @@ describe('ChangePropertyType', () => {
     await user.click(within(sheet).getByRole('button', { name: t('action.cancel') }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(changeButton(await openSheet('template', 'Template'))).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: /Built-in properties/ }))
     expect(screen.getByTestId('builtin-lock-due_date')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', {

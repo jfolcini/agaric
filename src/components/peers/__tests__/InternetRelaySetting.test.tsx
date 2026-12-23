@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { InternetRelaySetting } from '@/components/peers/InternetRelaySetting'
+import { t } from '@/lib/i18n'
 
 interface Settings {
   enabled: boolean
@@ -75,7 +76,12 @@ describe('InternetRelaySetting', () => {
   it('renders off by default', async () => {
     await renderLoaded()
     expect(screen.getByTestId('internet-relay-switch')).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByText(/takes effect the next time Agaric starts/)).toBeInTheDocument()
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: t('settings.moreAbout', { setting: t('device.internetRelayLabel') }),
+      }),
+    )
+    expect(await screen.findByText(t('device.internetRelayInfo'))).toBeInTheDocument()
   })
 
   it('hydrates the switch from the stored setting', async () => {

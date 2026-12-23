@@ -265,7 +265,7 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
         const input = page.getByPlaceholder('Search blocks...')
         await input.fill('Review')
         await input.press('Enter')
-        const result = page.locator('[data-testid^="search-result-row-"] > span').first()
+        const result = page.locator('[data-testid^="search-result-row-"] > div > span').first()
         await expect(result).toBeVisible()
         expect(await textBox(result), 'search result').toBe(listText)
 

@@ -355,7 +355,7 @@ test(
       ).__injectMockError('list_page_history', { kind: 'database', message: 'disk I/O error' })
     })
     await navigateToView(page, 'History')
-    const banner = page.getByRole('alert').filter({ hasText: 'Failed to load history' })
+    const banner = page.getByRole('alert').filter({ hasText: "Couldn't load the history" })
     await expect(banner).toBeVisible()
     await expect(page.locator('[data-history-item]')).toHaveCount(0)
 

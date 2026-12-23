@@ -7,6 +7,7 @@
  * - #752 clobber guard: a block that appeared while the create IPC was in
  *   flight is never replaced by the wholesale setState
  * - Page-identity guard: result is discarded after a page switch
+ * - Focus guard: a page left before the reply takes no focus
  * - Error path: failure toast
  */
 
@@ -198,6 +199,35 @@ describe('useBlockAutoCreateFirstBlock', () => {
     })
 
     expect(pageStore.getState().blocks).toHaveLength(0)
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  })
+
+  it.each([
+    ['the view closed', 'unmount'],
+    ['another page opened in its place', 'switch'],
+  ] as const)('focuses nothing when %s while the IPC was in flight', async (_what, how) => {
+    const create = deferred<CommandReturns['create_block']>()
+    stubInvoke(mockedInvoke, { create_block: () => create.promise })
+    const { rerender, unmount } = renderHook((params) => useBlockAutoCreateFirstBlock(params), {
+      initialProps: makeParams(),
+    })
+    const seeding = pageStore.getState().seeding
+
+    if (how === 'unmount') unmount()
+    // Each page has a store of its own, so the one left still names its page.
+    else {
+      rerender(
+        makeParams({
+          rootParentId: 'PAGE_2',
+          pageStore: createPageBlockStore('PAGE_2'),
+          blocksLength: 1,
+        }),
+      )
+    }
+    create.resolve(created('NEW_1'))
+    await seeding
+
+    expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(['NEW_1'])
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 

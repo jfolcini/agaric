@@ -157,6 +157,28 @@ describe('TagPropertiesSection', () => {
     expect(tagKeys()).toEqual(['context'])
   })
 
+  it('Enter on the name of a key it already lists adds no other one', async () => {
+    const user = userEvent.setup()
+    await dispatch('create_property_def', {
+      spaceId: useSpaceStore.getState().currentSpaceId,
+      key: 'subcontext',
+      valueType: 'text',
+      options: null,
+      multiple: null,
+      blockId: null,
+    })
+    render(<TagPropertiesSection tagId={WORK} />)
+    await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
+    const search = await screen.findByLabelText(t('pageProperty.searchLabel'))
+    expect(await screen.findByText('Subcontext')).toBeInTheDocument()
+    await user.type(search, 'context{Enter}')
+    expect(tagKeys()).toEqual(['context'])
+
+    await user.clear(search)
+    await user.type(search, 'subcontext{Enter}')
+    await waitFor(() => expect(tagKeys()).toEqual(['context', 'subcontext']))
+  })
+
   it('offers a definition written elsewhere while the section is open', async () => {
     const user = userEvent.setup()
     render(<TagPropertiesSection tagId={WORK} />)

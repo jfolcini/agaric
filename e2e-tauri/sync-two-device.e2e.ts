@@ -1141,6 +1141,21 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       expect(await address.getText()).toMatch(/^\d+\.\d+\.\d+\.\d+:[1-9]\d*$/)
     })
 
+    // Neither device's row for the other changes, so the dialog has only the
+    // backend's word that this window completed its pairing.
+    it('pairing again with the paired device says they are paired (#7574)', async () => {
+      if (peer === undefined || paired === undefined) throw new Error('the pairing test failed')
+      await openSyncSettings()
+      await openPairing()
+      await peer.pair(await readPairingQr())
+      await waitForToast('Device paired successfully')
+      await $('[data-testid="pairing-qr-code"]').waitForExist({
+        reverse: true,
+        timeout: ACTION_TIMEOUT,
+      })
+      expect(await peer.listPeers()).toEqual([paired.appDeviceId])
+    })
+
     // The peer freezes, so the app's dial gets no answer. Cancel must end
     // it at once and as idle: without the cancel the dial runs out its budget into
     // an uncoded failure, which sets the state card to Error and raises a "Sync
