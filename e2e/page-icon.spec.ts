@@ -6,7 +6,6 @@ import {
   navigateToView,
   openPage,
   pageTitle,
-  reopenPage,
   test,
   waitForBoot,
 } from './helpers'
@@ -37,7 +36,16 @@ const bookmark = (page: Page) =>
   page.getByTestId('sidebar-bookmarks').getByRole('button', { name: TITLE, exact: true })
 const tab = (page: Page) => page.getByRole('tab', { name: TITLE })
 const pagesRow = (page: Page) =>
-  page.locator('[data-page-section="starred"] [data-page-item]', { hasText: TITLE })
+  page.locator('[data-page-item][data-starred="true"]', { hasText: TITLE })
+const recentPage = (page: Page) =>
+  page.getByRole('list', { name: 'Recent' }).getByRole('button', { name: TITLE, exact: true })
+
+/** Leave the page and open it from its row in Pages; its name is on tabs and a bookmark too. */
+async function reopen(page: Page): Promise<void> {
+  await navigateToView(page, 'Pages')
+  await pagesRow(page).getByText(TITLE, { exact: true }).click()
+  await expect(pageTitle(page)).toHaveText(TITLE)
+}
 
 test('an icon set from the page menu stands before the name everywhere, until it is removed @pages', async ({
   page,
@@ -47,7 +55,7 @@ test('an icon set from the page menu stands before the name everywhere, until it
   await page.getByRole('button', { name: 'Bookmark this page', exact: true }).click()
   const properties = await page.getByRole('button', { name: /^Properties \d+$/ }).allTextContents()
   // A second tab, so the tab bar shows.
-  await page.keyboard.press('Control+t')
+  await pageAction(page, 'Open in new tab')
   await expect(tab(page).first()).toBeVisible()
 
   await pageAction(page, 'Set icon…')
@@ -66,18 +74,20 @@ test('an icon set from the page menu stands before the name everywhere, until it
   await pickEmoji(page, 'seedling')
   await expect(titleIcon(page)).toHaveText('🌱')
 
-  await reopenPage(page, TITLE)
+  await reopen(page)
   await expect(titleIcon(page)).toHaveText('🌱')
   await expect(icon(bookmark(page))).toHaveText('🌱')
   await expect(icon(tab(page).first())).toHaveText('🌱')
   await navigateToView(page, 'Pages')
   await expect(icon(pagesRow(page))).toHaveText('🌱')
+  await navigateToView(page, 'Search')
+  await expect(icon(recentPage(page))).toHaveText('🌱')
 
-  await openPage(page, TITLE)
+  await reopen(page)
   await pageAction(page, 'Remove icon')
   await expect(titleIcon(page)).toHaveCount(0)
   await expect(page.locator('[data-page-icon]')).toHaveCount(0)
-  await reopenPage(page, TITLE)
+  await reopen(page)
   await expect(pageTitle(page)).toHaveText(TITLE)
   await expect(page.locator('[data-page-icon]')).toHaveCount(0)
   await navigateToView(page, 'Pages')
