@@ -296,6 +296,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Pour déplacer un onglet, appuyez sur la barre d’espace pour le saisir, utilisez les flèches gauche et droite pour le déplacer, puis appuyez de nouveau sur la barre d’espace pour le déposer. Appuyez sur Échap pour annuler.',
   'quickCapture.fabLabel': 'Capture rapide',
+  'launcherShortcut.newNote': 'Nouvelle note',
   'gestures.coachmark.title': 'Gestes tactiles',
   'gestures.coachmark.description':
     'Agaric propose quelques gestes tactiles cachés. Voici l’essentiel.',

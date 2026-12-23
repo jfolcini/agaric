@@ -293,6 +293,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Para mover una pestaña, pulsa la barra espaciadora para levantarla, usa las flechas izquierda y derecha para moverla y vuelve a pulsar la barra espaciadora para soltarla. Pulsa Escape para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
+  'launcherShortcut.newNote': 'Nueva nota',
   'gestures.coachmark.title': 'Gestos táctiles',
   'gestures.coachmark.description':
     'Agaric tiene algunos gestos táctiles ocultos. Estos son los esenciales.',
