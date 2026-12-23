@@ -5,6 +5,7 @@
 - The path of a page inside a folder stands above its title, in Focus mode too. A folder opens the page with that title, else *Pages* at the folder (`src/stores/open-page-folder.ts`).
 - `Ctrl+H` alone moves the cursor to *Replace with*; the button beside the search only opens and closes the row. WebKit on macOS leaves the cursor in the search when a button is clicked, so the button needed two clicks to close it.
 - In a tag's ⋮, `ArrowUp` after a click beside the rows goes to the last one.
+- On a phone the parts of a long path overlapped, so a tap could open the folder beside the one pressed. The parts give way now, in the zoom trail too (`ui/breadcrumb.tsx`).
 
 Decisions and traps:
 
@@ -15,4 +16,6 @@ Decisions and traps:
 
 A flake met on the way, on `main` too (13 runs in 24): *a page-level Ctrl+Z after leaving page mode* in `e2e/page-mode.spec.ts` clicked *Blocks*, which scrolls away with the title since #7610, so the page went to the top and the block it looks at was not drawn. It switches by the shortcut now.
 
-Ran, each red first: `open-page-folder`, `pageBrowserFilters`, `PagesTreeSection`, `PageHeader`, `SearchPanel.replace` and `TagList` tests; `e2e/breadcrumb-navigation.spec.ts` (red on `main`'s header).
+The review found the overlap, a stale comment, and that `breadcrumb-navigation.spec.ts` belongs on `REAL_BACKEND_SPECS`: it reads `pages_cache`.
+
+Ran, each red first: `open-page-folder`, `pageBrowserFilters`, `PagesTreeSection`, `PageHeader`, `SearchPanel.replace` and `TagList` tests; `e2e/breadcrumb-navigation.spec.ts` (red on `main`'s header, and at phone width without the fix).

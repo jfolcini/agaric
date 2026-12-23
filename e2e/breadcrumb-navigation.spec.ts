@@ -227,4 +227,28 @@ test.describe('Breadcrumb navigation — PageHeader namespace path @pages', () =
     await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
     await expect(page.locator('[data-page-item]')).toHaveText([/Project/, /Page A/])
   })
+
+  test('at phone width the parts of a long path keep apart and inside the screen', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await createPageFromPagesView(
+      page,
+      'A folder with quite a long name/Second level folder here/Third one/A page with a long title',
+    )
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    const parts = page
+      .getByRole('navigation', { name: 'Page breadcrumb' })
+      .locator('[data-breadcrumb-crumb]')
+    await expect(parts).toHaveCount(4)
+    await expect
+      .poll(() =>
+        parts.evaluateAll((els) => {
+          const boxes = els.map((el) => el.getBoundingClientRect())
+          return boxes.every((box, i) => box.right <= (boxes[i + 1]?.left ?? innerWidth))
+        }),
+      )
+      .toBe(true)
+  })
 })

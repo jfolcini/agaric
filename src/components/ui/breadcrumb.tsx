@@ -14,7 +14,7 @@
  *   span — the user is already there). `"page"` is the conventional ARIA
  *   value for breadcrumb final segments.
  * - Per-crumb truncation: intermediate crumbs `max-w-[160px]`, final
- *   `max-w-[280px]` (the page title above the bar is the focal point).
+ *   `max-w-[280px]`.
  * - Overflow: when more than `OVERFLOW_THRESHOLD` (5) crumbs exist, middle
  *   crumbs collapse into a `…` Radix `Popover` (per AGENTS.md — never custom
  *   dropdowns).
@@ -119,10 +119,12 @@ export interface BreadcrumbProps {
 // hover-bg, no focus ring). See the file's top doc comment for the rationale
 // behind the focus-style deviation from AGENTS.md.
 const itemButtonClass = cn(
-  'inline-flex max-w-[160px] items-center text-muted-foreground transition-colors hover:underline focus-visible:underline focus-visible:outline-hidden',
+  'inline-flex min-w-0 max-w-[160px] items-center text-muted-foreground transition-colors hover:underline focus-visible:underline focus-visible:outline-hidden',
 )
 
-const itemActiveClass = cn('inline-flex max-w-[280px] items-center font-medium text-foreground')
+const itemActiveClass = cn(
+  'inline-flex min-w-0 max-w-[280px] items-center font-medium text-foreground',
+)
 
 // Icon-only triggers (Home, overflow `…`) get the standard 3 px form-control
 // focus ring + a subtle hover-chip — see the file's top doc comment for the

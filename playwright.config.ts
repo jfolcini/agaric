@@ -54,6 +54,7 @@ const REAL_BACKEND_SPECS = [
   'block-reorder-persist.spec.ts',
   'block-undo-chains-page-undo.spec.ts',
   'bookmarked-pages.spec.ts',
+  'breadcrumb-navigation.spec.ts',
   'canvas-connect.spec.ts',
   'canvas-connector-style.spec.ts',
   'canvas-create.spec.ts',
