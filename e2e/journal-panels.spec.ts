@@ -200,7 +200,7 @@ test.describe('Today’s tabs @journal', () => {
 // co-render. This test instead dispatches a real `DataTransfer`-carrying
 // native `dragover`/`drop` DOM event straight at the drop zone (Chromium
 // supports constructing `DataTransfer` directly), exercising the exact same
-// `handleDrop` -> `useBlockReschedule` -> `setDueDate` IPC path a real drag
+// `handleDrop` -> `setRowTaskDates` path a real drag
 // would, without fabricating the result.
 test.describe('Reschedule drop zone @journal', () => {
   test.beforeEach(async ({ page }) => {
@@ -232,19 +232,12 @@ test.describe('Reschedule drop zone @journal', () => {
       { testId: dropZoneTestId, blockId: BLOCK_OVERDUE_1, mime: RESCHEDULE_DRAG_TYPE },
     )
 
-    // journal.rescheduled toast. Scoped to the Sonner toast container: the
-    // same string is ALSO mirrored into the `#sr-announcer` aria-live region
-    // (`announce()` in RescheduleDropZone.tsx), so an unscoped `getByText`
-    // hits both and trips Playwright's strict-mode duplicate-match check.
-    await expect(
-      page.locator('[data-sonner-toast]').getByText(`Task rescheduled to ${todayStr}`),
-    ).toBeVisible({ timeout: 5000 })
+    await expect(page.locator('[data-sonner-toast]').getByText(/” is due today$/)).toBeVisible()
 
-    // The real IPC call: BLOCK_OVERDUE_1 has due_date set and no
-    // scheduled_date, so useBlockReschedule picks setDueDate (set_due_date).
-    const calls = await getInvokeCalls(page, 'set_due_date')
+    // BLOCK_OVERDUE_1 has a due date and no scheduled one, so the due date moves.
+    const calls = await getInvokeCalls(page, 'set_property_batch')
     expect(calls).toContainEqual(
-      expect.objectContaining({ blockId: BLOCK_OVERDUE_1, date: todayStr }),
+      expect.objectContaining({ blockIds: [BLOCK_OVERDUE_1], key: 'due_date', value: todayStr }),
     )
 
     // Resulting-state verification (not just the IPC call): switch to

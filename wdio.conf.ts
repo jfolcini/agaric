@@ -1354,11 +1354,13 @@ export const config: WebdriverIO.Config = {
       }
     }
 
-    // (c) Sidebar innerHTML (capped) — the nav is where 4 specs failed.
+    // (c) Sidebar HTML (capped) — the nav is where 4 specs failed. Read in the
+    // page: `getHTML()` needs cheerio, which `e2e-tauri/cheerio-stub` leaves out.
     try {
-      const sidebar = $('[data-slot="sidebar"]')
-      if (await sidebar.isExisting()) {
-        const html = await sidebar.getHTML()
+      const html = await browser.execute(
+        () => document.querySelector('[data-slot="sidebar"]')?.outerHTML ?? null,
+      )
+      if (html !== null) {
         console.warn(`[afterTest] sidebar HTML (capped): ${html.slice(0, DIAG_EXCERPT_CAP)}`)
       } else {
         console.warn('[afterTest] sidebar [data-slot="sidebar"] not present')

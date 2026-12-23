@@ -52,6 +52,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
+  Light and Dark come in two looks, Spore print (the default) and Plain, so judge a colour in both.
   Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
   A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
@@ -296,6 +297,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
   Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
+- **PriorityBadge** (`src/components/editor/`) — the priority a click steps to the next one: on a block and in a task row.
+- **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it; a phone shows a menu with items as a bottom sheet.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.

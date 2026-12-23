@@ -30,6 +30,7 @@ import { useExtraBlockProperties } from '@/hooks/useExtraBlockProperties'
 import { useListStyles } from '@/hooks/useListStyles'
 import { delegatedLinkClickProps } from '@/hooks/useOpenInBackgroundTab'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
+import { DROP_LINE_CLASS, DROP_ROW_CLASS } from '@/lib/drop-line'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
@@ -436,7 +437,7 @@ export function BlockListRenderer({
  *
  * Resting guides stay faint (`w-px bg-primary/10`); the single line at
  * the level the projection will land on (`activeDepth`) is drawn bold
- * (`w-0.5 bg-ring/70`) so the snap target is legible during rapid moves
+ * (`w-0.5`, the drop line's blue) so the snap target is legible during rapid moves
  * without darkening every line into clutter. No animation. `activeDepth` is
  * the in-scope `projected.depth` (0-based) or null when there's no projection.
  */
@@ -463,7 +464,7 @@ function DragIndentGuides({
             data-target={isTarget ? 'true' : undefined}
             className={cn(
               'absolute inset-y-0',
-              isTarget ? 'w-0.5 bg-ring/70' : 'w-px bg-primary/10',
+              isTarget ? 'w-0.5 bg-(--accent-blue)/70' : 'w-px bg-primary/10',
             )}
             style={{ left: `calc(var(--indent-width) * ${level})` }}
           />
@@ -523,16 +524,11 @@ function SentinelDropZone({
   return (
     <li
       ref={setNodeRef}
-      className={cn('list-none m-0 p-0', showDropIndicator && 'bg-ring/5')}
+      className={cn('list-none m-0 p-0', showDropIndicator && DROP_ROW_CLASS)}
       aria-hidden
     >
       {/* Drop indicator when hovering over sentinel */}
-      {showDropIndicator && (
-        <div
-          className="drop-indicator h-[5px] bg-ring rounded-full ring-2 ring-ring/20"
-          style={{ marginLeft: 0 }}
-        />
-      )}
+      {showDropIndicator && <div className={DROP_LINE_CLASS} style={{ marginLeft: 0 }} />}
       {/* Room to drop below the last block, only while dragging: at rest it
           was a blank band under every list. dnd-kit re-measures droppables
           once the drag starts, after this has grown. */}

@@ -366,6 +366,9 @@ export function DonePanel({
                     style={rowStyle}
                     content={block.content}
                     taskState={block.todo_state}
+                    priority={block.priority}
+                    dueDate={block.due_date}
+                    scheduledDate={block.scheduled_date}
                     dueDateBlockId={block.id}
                     pageId={block.page_id}
                     pageTitle={

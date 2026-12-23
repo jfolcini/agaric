@@ -1046,7 +1046,7 @@ const LANGUAGE_PREFERENCE: PreferenceDefinition<LanguagePreference> = {
 /** The looks (`LOOKS`, `src/lib/looks.ts`). */
 export type Look = 'plain' | 'spore'
 
-/** What is stored (`src/hooks/useLook.ts`): `default` until a look is picked. */
+/** What is stored: `default` only before a device's first start with looks (`applyStoredTheme`). */
 export type LookPreference = 'default' | Look
 
 /** `agaric:look` — device-scoped bare-string look; `default` as `agaric:note-font`'s is. */

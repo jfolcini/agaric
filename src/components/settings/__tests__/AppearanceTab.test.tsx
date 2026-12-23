@@ -127,18 +127,19 @@ describe('AppearanceTab — note typeface cards (#7593)', () => {
   const FONT_KEY = 'agaric:note-font'
   const card = (name: string) => cardIn(t('settings.noteFontLabel'), name)
 
-  it('offers the four typefaces, with Inter as the unpicked one', () => {
+  it('offers the four typefaces, with the look’s as the unpicked one', () => {
     render(<AppearanceTab />)
     expect(screen.getByRole('heading', { name: t('settings.makeItYours') })).toBeInTheDocument()
     const group = screen.getByRole('radiogroup', { name: t('settings.noteFontLabel') })
     expect(group).toHaveAccessibleDescription(t('settings.noteFontHelp'))
     expectCards(t('settings.noteFontLabel'), ['Inter', 'Literata', 'Hyperlegible', 'System'])
     expect(card('Literata')).toHaveTextContent(t('settings.noteFontSample'))
-    expect(card('Inter')).toBeChecked()
+    expect(card('Literata')).toBeChecked()
     expect(localStorage.getItem(FONT_KEY)).toBe('default')
   })
 
   it('saves a picked typeface, Inter included', async () => {
+    localStorage.setItem('agaric:look', 'plain')
     const user = userEvent.setup()
     render(<AppearanceTab />)
 
@@ -163,7 +164,7 @@ describe('AppearanceTab — look cards (#7594)', () => {
   const typeface = (name: string) => cardIn(t('settings.noteFontLabel'), name)
   const group = () => screen.getByRole('radiogroup', { name: t('settings.lookLabel') })
 
-  it('offers Plain and Spore print, each with a line about it, Plain unpicked', () => {
+  it('offers Plain and Spore print, each with a line about it, Spore print unpicked', () => {
     render(<AppearanceTab />)
     expectCards(t('settings.lookLabel'), ['Plain', 'Spore print'])
     const face = (name: string) => card(name).querySelector('[data-look]')
@@ -172,12 +173,12 @@ describe('AppearanceTab — look cards (#7594)', () => {
     expect(group()).toHaveAccessibleDescription(t('settings.lookHelp'))
     expect(card('Plain')).toHaveAccessibleDescription('Ink on paper')
     expect(card('Spore print')).toHaveAccessibleDescription('Cream, a book face')
-    expect(card('Plain')).toBeChecked()
-    expect(localStorage.getItem(LOOK_KEY)).toBe('default')
+    expect(card('Spore print')).toBeChecked()
   })
 
   it('applies and saves a pick, and Plain again', async () => {
     const user = userEvent.setup()
+    localStorage.setItem(LOOK_KEY, 'plain')
     render(<AppearanceTab />)
 
     await user.click(card('Spore print'))

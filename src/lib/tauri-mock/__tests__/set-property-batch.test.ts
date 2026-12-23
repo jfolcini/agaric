@@ -50,13 +50,13 @@ describe('tauri-mock set_property_batch', () => {
   })
 
   it('routes todo_state/priority to value_text and counts live ids', () => {
-    const updated = dispatch('set_property_batch', {
+    const set = dispatch('set_property_batch', {
       blockIds: [A, B],
       key: 'todo_state',
       value: 'TODO',
     })
 
-    expect(updated).toBe(2)
+    expect(set).toMatchObject({ updated: 2 })
     // The edge into an open state also stamps `created_at`, after the state.
     const payload = lastPayload('todo_state')
     expect(payload).toMatchObject({ key: 'todo_state', value_text: 'TODO' })
@@ -100,12 +100,12 @@ describe('tauri-mock set_property_batch', () => {
   })
 
   it('null value clears — emits an op with no value_* field', () => {
-    const updated = dispatch('set_property_batch', {
+    const set = dispatch('set_property_batch', {
       blockIds: [A],
       key: 'todo_state',
       value: null,
     })
-    expect(updated).toBe(1)
+    expect(set).toMatchObject({ updated: 1 })
     const payload = lastPayload()
     expect(payload).toMatchObject({ key: 'todo_state' })
     expect(payload).not.toHaveProperty('value_text')
@@ -114,12 +114,12 @@ describe('tauri-mock set_property_batch', () => {
   })
 
   it('skips missing / soft-deleted ids and counts only live ids', () => {
-    const updated = dispatch('set_property_batch', {
+    const set = dispatch('set_property_batch', {
       blockIds: [A, DELETED, MISSING],
       key: 'priority',
       value: '2',
     })
-    expect(updated).toBe(1)
+    expect(set).toMatchObject({ updated: 1 })
   })
 
   it('rejects an empty id list', () => {

@@ -5,11 +5,20 @@
  * into the red. The alert is the failure's one report, with no toast beside it.
  */
 
-import { clearConsoleErrors, expect, navigateToView, test, waitForBoot } from './helpers'
+import {
+  clearConsoleErrors,
+  expect,
+  navigateToView,
+  storeTheme,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const THEMES = [
   'light',
   'dark',
+  'spore-light',
+  'spore-dark',
   'solarized-light',
   'solarized-dark',
   'dracula',
@@ -25,7 +34,7 @@ for (const theme of THEMES) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await waitForBoot(page)
     await page.evaluate(() =>
       (window as unknown as MockErrorWindow).__injectMockError(

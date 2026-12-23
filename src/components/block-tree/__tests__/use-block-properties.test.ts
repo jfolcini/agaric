@@ -1232,7 +1232,10 @@ describe('cyclePriorityOnBlocks', () => {
     const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `B${i}`)
     pageStore.setState({ blocks: ids.map((id) => makeBlock({ id })) })
     stubPropertiesInvoke({
-      set_property_batch: (args) => (args['blockIds'] as string[]).length,
+      set_property_batch: (args) => ({
+        updated: (args['blockIds'] as string[]).length,
+        op_refs: [],
+      }),
     })
     const onNewAction = vi.fn()
     useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
@@ -1258,7 +1261,7 @@ describe('cyclePriorityOnBlocks', () => {
     stubPropertiesInvoke({
       set_property_batch: (args) => {
         if (args['value'] === '2') throw new Error('locked')
-        return (args['blockIds'] as string[]).length
+        return { updated: (args['blockIds'] as string[]).length, op_refs: [] }
       },
     })
     const onNewAction = vi.fn()

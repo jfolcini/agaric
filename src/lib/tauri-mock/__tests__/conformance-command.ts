@@ -189,11 +189,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   set_priority: { idKey: 'id', attrs: ['priority'], lists: [] },
   set_due_date: { idKey: 'id', attrs: ['due_date'], lists: [] },
   set_scheduled_date: { idKey: 'id', attrs: ['scheduled_date'], lists: [] },
-  // The three batch COUNTERS answer with a bare number, which carries
-  // no field to name it. The shape's single attribute names the scalar, so the
-  // token reads `set_property_batch#updated=3` instead of exposing a synthetic
-  // key. See `projectReturn`. `set_todo_state_batch` answers `{ updated,
-  // op_refs }`, which its attribute reads the same token off.
+  // The two batch writers, each how many blocks it wrote.
   set_property_batch: { idKey: HEADED_ID_KEY, attrs: ['updated'], lists: [] },
   set_todo_state_batch: {
     idKey: HEADED_ID_KEY,

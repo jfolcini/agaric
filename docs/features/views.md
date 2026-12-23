@@ -114,7 +114,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together, and the message after it says where it went and offers to open it.
-- **An empty block** (no text, children, files, properties or tags) is not listed or counted; *Empty Trash* removes it with the rest.
+- **An empty block** (no text, children, files, properties, tags, task state, priority or dates) is not listed or counted; *Empty Trash* removes it with the rest.
 - **Search** the trash with a text field.
 - **Restore** or **Delete for good** a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
   Every delete asks first, and so does restoring more than five items at once.

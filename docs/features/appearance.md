@@ -11,13 +11,15 @@ Both are drawn on the Plain look.
 
 *Make it yours* › *Look* dresses Light, Dark and System:
 
-- **Plain** (the default): ink on white paper, notes in Inter.
-- **Spore print**: cream paper by day and dark brown by night, notes in Literata, squarer corners, and no shadow under a resting card.
+- **Spore print** (the default): cream paper by day and dark brown by night, notes in Literata, squarer corners, and no shadow under a resting card.
+- **Plain**: ink on white paper, notes in Inter.
 
 Light and dark follow the theme.
 With Solarized, Dracula or One Dark Pro the two cards are off, and your pick comes back with Light, Dark or System.
 They are off as well while the system asks for more contrast or its own colours.
 A typeface you pick yourself wins over the look's.
+
+On a device that had Agaric before looks came, the first start decides once: somebody who had picked a theme other than System keeps it in Plain, and everybody else gets Spore print.
 
 In Spore print every journal day has a picture, the print a mushroom leaves on paper.
 The date draws it, so a day has the same one on every device, and each weekday has its colour.
@@ -91,10 +93,11 @@ Override a token on `:root`, which beats every theme and look:
 ```
 
 To change one theme only, scope the rule to its class on `<html>`: `.dark` (also set with Solarized Dark, Dracula and One Dark Pro), `.theme-solarized-light`, `.theme-solarized-dark`, `.theme-dracula`, `.theme-one-dark-pro`; the light theme has no class.
+A look is an attribute on `<html>`: `.dark[data-look='spore']` is Dark in Spore print alone, and `.dark` is Dark in either.
 
 ### What is a promise
 
-The tokens listed below are the compatibility promise: each is defined in every one of the six themes, and none is renamed or removed without a new version of this list and a note in the release.
+The tokens listed below are the compatibility promise: each is defined in every one of the six themes and in both looks, and none is renamed or removed without a new version of this list and a note in the release.
 Everything else can change in any release: selectors, class names, `data-*` attributes, the DOM structure, and any token not on the list.
 
 ### Token list, version 1
