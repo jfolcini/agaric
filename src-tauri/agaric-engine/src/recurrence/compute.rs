@@ -33,7 +33,7 @@ use crate::loro::shared::LoroState;
 /// 2. Evaluates end conditions (`repeat-until`, `repeat-count`/`repeat-seq`)
 /// 3. Creates a new sibling block with TODO state and shifted dates
 /// 4. Copies the priority, tags and properties to the new block, but the
-///    values the app keeps for itself and the sub-blocks
+///    values the app keeps for itself; the caller copies the sub-blocks
 ///
 /// Returns [`RecurrenceOutcome::Created`] with the sibling's ops, or no ops
 /// with [`RecurrenceOutcome::Skipped`] (no repeat rule, an end condition met,
@@ -144,7 +144,7 @@ pub async fn build_recurrence_sibling_in_tx(
     }
     let origin_id = series_origin(&mut *tx, block_id).await?;
 
-    let op_records = create_recurrence_sibling(
+    let (next, op_records) = create_recurrence_sibling(
         &mut *tx,
         state,
         device_id,
@@ -159,7 +159,7 @@ pub async fn build_recurrence_sibling_in_tx(
     .await?;
 
     // Hand the op records back to the caller, which drives commit + dispatch.
-    Ok((RecurrenceOutcome::Created, op_records))
+    Ok((RecurrenceOutcome::Created(next), op_records))
 }
 
 /// Whether the series of `block_id`, itself completed or cancelled by now, has
@@ -245,10 +245,10 @@ async fn series_origin(
 }
 
 /// What completing a task did about its next occurrence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecurrenceOutcome {
-    /// The next occurrence was created.
-    Created,
+    /// The next occurrence was created: its id.
+    Created(BlockId),
     /// None was due: no `repeat` rule, an end condition fired, or the series
     /// already has an open task on that date.
     Skipped,
@@ -353,7 +353,8 @@ async fn remaining_repeat_bounds(
 }
 
 /// Create the next occurrence as a sibling of `original` and write every
-/// recurrence property onto it, returning the ops for the caller to dispatch.
+/// recurrence property onto it, returning its id and the ops for the caller to
+/// dispatch.
 #[allow(clippy::too_many_arguments)]
 async fn create_recurrence_sibling(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -366,7 +367,7 @@ async fn create_recurrence_sibling(
     shifted_sched: Option<String>,
     bounds: RepeatBounds,
     origin_id: String,
-) -> Result<Vec<op_log::OpRecord>, AppError> {
+) -> Result<(BlockId, Vec<op_log::OpRecord>), AppError> {
     // --- Create the recurrence sibling ---
     // All writes below happen in the same IMMEDIATE tx the caller opened.
     let mut op_records: Vec<op_log::OpRecord> = Vec::new();
@@ -428,7 +429,7 @@ async fn create_recurrence_sibling(
         &mut *tx,
         state,
         device_id,
-        &new_block,
+        &new_block.id,
         block_id,
         &mut op_records,
     )
@@ -443,15 +444,19 @@ async fn create_recurrence_sibling(
     )
     .await?;
 
-    Ok(op_records)
+    Ok((new_block.id, op_records))
 }
 
-/// Copy the live tags `block_id` holds onto the new sibling.
-async fn copy_tags(
+/// Copy the live tags `block_id` holds onto `new_id`, its copy.
+///
+/// # Errors
+///
+/// Returns [`AppError`] if a query or an op write fails.
+pub async fn copy_tags(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
     device_id: &str,
-    new_block: &BlockRow,
+    new_id: &BlockId,
     block_id: &str,
     op_records: &mut Vec<op_log::OpRecord>,
 ) -> Result<(), AppError> {
@@ -465,7 +470,7 @@ async fn copy_tags(
     .await?;
     for tag_id in tags {
         let payload = OpPayload::AddTag(AddTagPayload {
-            block_id: new_block.id.clone(),
+            block_id: new_id.clone(),
             tag_id,
         });
         let op = op_log::append_local_op_in_tx(tx, device_id, payload, agaric_store::db::now_ms())
@@ -1074,8 +1079,10 @@ mod tests {
 
             async fn next_of(&self, id: &str) -> String {
                 let (outcome, created) = self.complete(id).await;
-                assert_eq!(outcome, RecurrenceOutcome::Created);
-                created.expect("a created occurrence has a create_block op")
+                let created = created.expect("a created occurrence has a create_block op");
+                let id = BlockId::from_trusted(&created);
+                assert_eq!(outcome, RecurrenceOutcome::Created(id));
+                created
             }
 
             async fn complete_again(&self, id: &str) -> RecurrenceOutcome {
@@ -1128,18 +1135,22 @@ mod tests {
             let first = v.daily_task().await;
             let next = v.next_of(&first).await;
             v.text(&next, "todo_state", "DONE").await;
-            assert_eq!(
-                v.complete_again(&first).await,
-                RecurrenceOutcome::Created,
+            assert!(
+                matches!(
+                    v.complete_again(&first).await,
+                    RecurrenceOutcome::Created(_)
+                ),
                 "a completed occurrence is not open"
             );
 
             let first = v.daily_task().await;
             let next = v.next_of(&first).await;
             v.date(&next, "due_date", "2025-06-20").await;
-            assert_eq!(
-                v.complete_again(&first).await,
-                RecurrenceOutcome::Created,
+            assert!(
+                matches!(
+                    v.complete_again(&first).await,
+                    RecurrenceOutcome::Created(_)
+                ),
                 "an occurrence moved to another day leaves this one free"
             );
 
@@ -1150,9 +1161,11 @@ mod tests {
                 .execute(&v.pool)
                 .await
                 .unwrap();
-            assert_eq!(
-                v.complete_again(&first).await,
-                RecurrenceOutcome::Created,
+            assert!(
+                matches!(
+                    v.complete_again(&first).await,
+                    RecurrenceOutcome::Created(_)
+                ),
                 "an occurrence in the Trash is not open"
             );
         }

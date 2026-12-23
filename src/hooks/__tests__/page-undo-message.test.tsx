@@ -1,0 +1,373 @@
+/**
+ * The message of a page undo or redo, on the real Toaster, over the tauri-mock
+ * backend and a page store mounted as a provider registers it: what it names,
+ * what its button does, and when it goes.
+ */
+
+import { invoke } from '@tauri-apps/api/core'
+import { act, render, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+import type { StoreApi } from 'zustand'
+
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { Toaster } from '@/components/ui/sonner'
+import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+
+vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
+
+const { PAGE_GETTING_STARTED: PAGE, PAGE_QUICK_NOTES: OTHER, SPACE_PERSONAL } = SEED_IDS
+const scope = { kind: 'active', space_id: SPACE_PERSONAL }
+
+let store: StoreApi<PageBlockState>
+
+const add = (content: string): string =>
+  (
+    dispatch('create_block', {
+      blockType: 'content',
+      content,
+      parentId: PAGE,
+      index: null,
+      scope,
+    }) as {
+      id: string
+    }
+  ).id
+
+/** The page's block texts as the backend holds them. */
+const stored = (): (string | null)[] =>
+  (
+    dispatch('list_blocks', { request: { parentId: PAGE, limit: 100 }, scope }) as {
+      items: { content: string | null }[]
+    }
+  ).items.map((row) => row.content)
+
+const idOf = (text: string): string => {
+  const block = store.getState().blocks.find((b) => b.content === text)
+  if (block === undefined) throw new Error(`no block says ${text}`)
+  return block.id
+}
+
+/** Changes made within one window are one step, so the clock moves on between steps. */
+const nextStep = () => vi.setSystemTime(Date.now() + 60_000)
+
+/** The messages on screen, without one that is on its way out. */
+const messages = () => [
+  ...document.querySelectorAll<HTMLElement>('[data-sonner-toast][data-removed="false"]'),
+]
+
+/** Sooner than the five seconds a message stays by itself, which would hide one too many. */
+const SOON = { timeout: 2_000 }
+const expectNoMessage = () => waitFor(() => expect(messages()).toHaveLength(0), SOON)
+
+/** The one message on screen says `text`, and nothing else is left beside it. */
+async function expectMessage(text: string): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(messages().map((el) => el.querySelector('[data-title]')?.textContent)).toEqual([text])
+  }, SOON)
+  return messages()[0] as HTMLElement
+}
+
+/** Sonner draws a message on the next timer turn. */
+const drawn = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+const undo = () => act(() => performPageUndo(PAGE))
+const redo = () => act(() => performPageRedo(PAGE))
+const press = async (name: string) =>
+  await userEvent.click(within(messages()[0] as HTMLElement).getByRole('button', { name }))
+
+describe('the message of a page undo or redo (#7599)', () => {
+  let unmountPage: () => void
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    seedBlocks()
+    useUndoStore.setState({ pages: new Map() })
+    useSpaceStore.setState({ currentSpaceId: SPACE_PERSONAL })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({}, { fallback: async (cmd, args) => dispatch(cmd, args) }),
+    )
+    const rows = dispatch('list_blocks', { request: { parentId: PAGE, limit: 100 }, scope }) as {
+      items: { id: string }[]
+    }
+    for (const row of rows.items) dispatch('delete_block', { blockId: row.id })
+    for (const text of ['First idea', 'Second idea', 'Third idea']) add(text)
+    nextStep()
+    render(<Toaster />)
+    unmountPage = render(
+      <PageBlockStoreProvider pageId={PAGE}>{null}</PageBlockStoreProvider>,
+    ).unmount
+    store = getPageStore(PAGE) as StoreApi<PageBlockState>
+    await act(() => store.getState().load())
+  })
+
+  afterEach(async () => {
+    act(() => {
+      toast.dismiss()
+    })
+    await expectNoMessage()
+    vi.useRealTimers()
+  })
+
+  it('names the block that came back, and Redo and Undo go back and forth', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid delete: “Second idea”')
+    expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
+
+    await press('Redo')
+    await expectMessage('Redid delete: “Second idea”')
+    expect(stored()).toEqual(['First idea', 'Third idea'])
+
+    await press('Undo')
+    const message = await expectMessage('Undid delete: “Second idea”')
+    expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
+    expect(await axe(message)).toHaveNoViolations()
+  })
+
+  it('answers a click on Redo while more is left to redo', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    nextStep()
+    await act(() => store.getState().remove(idOf('Third idea')))
+    await undo()
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+
+    await press('Redo')
+    await expectMessage('Redid delete: “Second idea”')
+    expect(stored()).toEqual(['First idea', 'Third idea'])
+  })
+
+  it('names a new block its undo takes away, and still as new once it is redone', async () => {
+    await act(() => store.getState().createBelow(idOf('Third idea'), 'Fourth idea'))
+
+    await undo()
+    await expectMessage('Undid create block: “Fourth idea”')
+    await redo()
+    await expectMessage('Redid create block: “Fourth idea”')
+    await undo()
+    await expectMessage('Undid create block: “Fourth idea”')
+    await redo()
+    await expectMessage('Redid create block: “Fourth idea”')
+  })
+
+  it('shows the first line of a long text as it reads on the page, shortened', async () => {
+    act(() => useResolveStore.getState().set(OTHER, 'Quick Notes', false))
+    const id = idOf('First idea')
+    const text = `## See [[${OTHER}]] before **anything** else gets decided\nand a second line`
+    await act(() => store.getState().edit(id, text))
+    nextStep()
+    await act(() => store.getState().remove(id))
+
+    await undo()
+    await expectMessage('Undid delete: “See Quick Notes before anything else ge…”')
+  })
+
+  it('names an edit by the text left after it, or the one it took when none is', async () => {
+    await act(() => store.getState().edit(idOf('First idea'), 'First idea, reworded'))
+    nextStep()
+    await act(() => store.getState().createBelow(idOf('Third idea'), ''))
+    nextStep()
+    await act(() => store.getState().edit(idOf(''), 'typed into it \nand on'))
+
+    await undo()
+    await expectMessage('Undid edit: “typed into it”')
+    await undo()
+    await expectMessage('Undid create block')
+    await undo()
+    await expectMessage('Undid edit: “First idea”')
+  })
+
+  it('says only the kind of change for the page itself', async () => {
+    dispatch('set_property', {
+      blockId: PAGE,
+      key: 'source',
+      value: {
+        value_text: 'draft',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+
+    await undo()
+    await expectMessage('Undid property change')
+  })
+
+  it('counts the changes of a step, and one block’s typing as one', async () => {
+    const id = idOf('First idea')
+    await act(() => store.getState().edit(id, 'First idea,'))
+    await act(() => store.getState().edit(id, 'First idea, typed on'))
+    nextStep()
+    await act(() => store.getState().removeMany([idOf('Second idea'), idOf('Third idea')]))
+
+    await undo()
+    await expectMessage('Undid 2 changes')
+    await undo()
+    await expectMessage('Undid edit: “First idea”')
+    await redo()
+    await expectMessage('Redid edit: “First idea, typed on”')
+    await redo()
+    await expectMessage('Redid 2 changes')
+  })
+
+  it('is replaced by the one for nothing left', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+    await undo()
+    const message = await expectMessage('Nothing left to undo from this visit.')
+    expect(
+      within(message)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Open history'])
+  })
+
+  it('comes to the front of the toasts each time, and stays its own five seconds', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    nextStep()
+    await act(() => store.getState().remove(idOf('Third idea')))
+
+    await undo()
+    const first = await expectMessage('Undid delete: “Third idea”')
+    act(() => {
+      toast('Copied')
+    })
+    await undo()
+    await waitFor(() => {
+      expect(messages().map((el) => el.querySelector('[data-title]')?.textContent)).toEqual([
+        'Undid delete: “Second idea”',
+        'Copied',
+      ])
+    }, SOON)
+    expect(messages()[0]).toHaveAttribute('data-front', 'true')
+    expect(messages()[0]).not.toBe(first)
+  })
+
+  it('shows for a press that lands while the one before is being closed', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    nextStep()
+    await act(() => store.getState().remove(idOf('Third idea')))
+    await undo()
+    await expectMessage('Undid delete: “Third idea”')
+
+    await userEvent.click(messages()[0]?.querySelector('[data-close-button]') as HTMLElement)
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+  })
+
+  it('never takes back a change its button’s press saves', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
+    await redo()
+    await expectMessage('Redid delete: “Second idea”')
+
+    // Leaving the block for the button saves what was typed in it.
+    const saved = store.getState().edit(idOf('First idea'), 'First idea, typed on')
+    await press('Undo')
+    await act(() => saved)
+    await expectMessage('The page has changed since, so that is no longer possible')
+    expect(stored()).toEqual(['First idea, typed on', 'Third idea'])
+  })
+
+  it('names a code block by its code, and a block that starts blank by its text', async () => {
+    const code = idOf('First idea')
+    const blank = idOf('Second idea')
+    await act(() => store.getState().edit(code, '```js\nconst a = 1\n```'))
+    await act(() => store.getState().edit(blank, '\nbelow a blank line'))
+    nextStep()
+    await act(() => store.getState().remove(code))
+    nextStep()
+    await act(() => store.getState().remove(blank))
+
+    await undo()
+    await expectMessage('Undid delete: “below a blank line”')
+    await undo()
+    await expectMessage('Undid delete: “const a = 1”')
+  })
+
+  it('is the last press’s, when the page reloads slower for the one before', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    nextStep()
+    await act(() => store.getState().remove(idOf('Third idea')))
+    const load = store.getState().load
+    let finishFirst = () => {}
+    const firstLoad = new Promise<void>((resolve) => {
+      finishFirst = resolve
+    })
+    store.setState({
+      load: vi.fn(load).mockImplementationOnce(() => firstLoad.then(load)),
+    })
+
+    const first = performPageUndo(PAGE)
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+    finishFirst()
+    await act(() => first)
+    await drawn()
+    await expectMessage('Undid delete: “Second idea”')
+  })
+
+  it('says nothing is left only until there is something to undo', async () => {
+    await undo()
+    await expectMessage('Nothing left to undo from this visit.')
+    act(() => useUndoStore.getState().beginVisit(OTHER))
+    await drawn()
+    expect(messages()).toHaveLength(1)
+
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await expectNoMessage()
+  })
+
+  it('says nothing is left for a page that is not open', async () => {
+    unmountPage()
+    expect(await undo()).toBe(false)
+    await expectMessage('Nothing left to undo from this visit.')
+  })
+
+  it('goes away when the page is left', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+
+    unmountPage()
+    await expectNoMessage()
+  })
+
+  it('goes away once its button would take a later change, and makes way for the next', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
+    await redo()
+    await expectMessage('Redid delete: “Second idea”')
+
+    nextStep()
+    await act(() => store.getState().edit(idOf('First idea'), 'First idea, reworded'))
+    await expectNoMessage()
+    await undo()
+    await expectMessage('Undid edit: “First idea”')
+  })
+
+  it('is not shown when the page was left before the undo finished', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    const undone = performPageUndo(PAGE)
+    unmountPage()
+    expect(await act(() => undone)).toBe(true)
+    expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
+    await drawn()
+    expect(messages()).toHaveLength(0)
+  })
+})

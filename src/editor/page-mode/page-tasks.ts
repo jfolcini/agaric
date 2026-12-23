@@ -126,9 +126,11 @@ export interface PageTaskSource extends PageTaskActions {
   attachmentsOf: (id: string) => AttachmentRow[]
   /** How many blocks reference block `id`. */
   refCountOf: (id: string) => number
+  /** The day whose date chips only the caret's block shows (`RestingDayContext`), or `null`. */
+  restingDayOf: () => string | null
   /** Show block `id`'s references, as its reference count does in block mode: zoomed there. */
   openReferences: (id: string) => void
-  /** Call `listener` on every change of the page store, the properties or the attachments. */
+  /** Call `listener` on every change of the page store, the properties, the attachments or the resting day. */
   subscribe: (listener: () => void) => () => void
   /**
    * Where a ref property's chip, a query result or an embed's open-source goes:
@@ -384,6 +386,7 @@ class PageBlockView implements NodeView {
   private shownState: string | null = null
   private shownMetadata: Metadata | null = null
   private revealed = false
+  private current: boolean
   private node: PMNode
   private readonly editor: Editor
   private readonly tasks: PageTaskSource
@@ -407,6 +410,7 @@ class PageBlockView implements NodeView {
     this.editor = editor
     this.tasks = tasks
     this.gate = gateOf(editor)
+    this.current = isCurrentBlock(decorations)
     this.dom.setAttribute('data-page-block', '')
     for (const [key, value] of Object.entries(attributes)) this.dom.setAttribute(key, String(value))
     // The chevron shows on hovering the block, as block mode's row (`COLLAPSE_TOGGLE_HIDDEN_AT_REST`).
@@ -475,12 +479,15 @@ class PageBlockView implements NodeView {
     const { id } = this
     const block = this.tasks.blockOf(id)
     const attachments = this.tasks.attachmentsOf(id)
+    const restingDay = this.current ? null : this.tasks.restingDayOf()
+    const shownDate = (date: string | null | undefined): string | null =>
+      date == null || date === restingDay ? null : date
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
       closed: isClosedTaskState(block?.todo_state),
       priority: block?.priority ?? null,
-      dueDate: block?.due_date ?? null,
-      scheduledDate: block?.scheduled_date ?? null,
+      dueDate: shownDate(block?.due_date),
+      scheduledDate: shownDate(block?.scheduled_date),
       properties: this.tasks.propertiesOf(id),
       attachments,
       inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
@@ -624,9 +631,10 @@ class PageBlockView implements NodeView {
       return false
     }
     this.node = node
+    this.current = isCurrentBlock(decorations)
     this.show()
     this.gutter.show(foldIn(decorations))
-    if (!isCurrentBlock(decorations)) this.showRendered(renderedText(node))
+    if (!this.current) this.showRendered(renderedText(node))
     return true
   }
 

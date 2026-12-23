@@ -25,10 +25,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-// Side-effect import: src/test-setup.ts already initialises i18next, but make
-// the dependency explicit so `useTranslation()` resolves real English strings
-// (aria-labels / aria-keyshortcuts) rather than dropping the attributes.
-import { t } from '@/lib/i18n'
 
 // DateChipEditor pulls in tauri-backed reschedule hooks; stub it to a sentinel
 // so the date-chip surface tests focus on the Sheet-vs-Popover wrapper.
@@ -43,7 +39,6 @@ import { BlockGutterControls } from '@/components/editor/BlockGutterControls'
 import { BlockCollapseControl } from '@/components/editor/BlockInlineControls'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
-import { formatCompactDate } from '@/lib/date-utils'
 
 /** Override window.matchMedia so `(pointer: coarse)` reports the given value. */
 function setCoarse(coarse: boolean): void {
@@ -85,7 +80,7 @@ afterEach(() => {
 // pointer events don't open them reliably under happy-dom, so use fireEvent.
 
 describe('#216 A — keyboard-aware due-date chip (BlockListItem)', () => {
-  const DUE_CHIP = t('block.dueDate', { date: formatCompactDate('2026-01-15') })
+  const DUE_CHIP = /Due Thursday, January 15, 2026/
 
   function renderChip() {
     return render(

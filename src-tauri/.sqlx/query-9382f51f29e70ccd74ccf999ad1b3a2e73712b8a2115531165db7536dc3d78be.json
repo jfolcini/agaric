@@ -1,0 +1,40 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.page_id AS \"page_id: BlockId\",\n                  CAST(julianday(COALESCE(n.due_date, n.scheduled_date))\n                       - julianday(COALESCE(t.due_date, t.scheduled_date)) AS INTEGER)\n                      AS \"days: i64\",\n                  EXISTS (SELECT 1 FROM blocks c\n                          WHERE c.parent_id = t.id AND c.deleted_at IS NULL\n                            AND c.block_type != 'page') AS \"has_lines!: bool\"\n           FROM blocks t JOIN blocks n ON n.id = ?2\n           WHERE t.id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "page_id: BlockId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "page_id"
+          }
+        }
+      },
+      {
+        "name": "days: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "has_lines!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9382f51f29e70ccd74ccf999ad1b3a2e73712b8a2115531165db7536dc3d78be"
+}
