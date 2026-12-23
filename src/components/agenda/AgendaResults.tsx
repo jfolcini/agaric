@@ -491,9 +491,7 @@ export function AgendaResults({
               - `filtered_blocks_query` (src-tauri/src/commands/queries.rs)
             all end in `ORDER BY b.id ASC`. So the fetched 200 rows are the 200
             oldest-created matches — a set uncorrelated with due date. `'date'`
-            (this component's prop default; the SHIPPED default from
-            `useAgendaPreferences` is `'state'`) therefore orders an arbitrary
-            window exactly as `'priority'` does, and exempting it would promise
+            therefore orders an arbitrary window exactly as `'priority'` does, and exempting it would promise
             a completeness the backend never provides. Truncation, not the
             choice of sort key, is the whole defect.
 

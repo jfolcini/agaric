@@ -88,8 +88,6 @@ frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRend
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.end > end) end = r.end
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.start < start) start = r.start
-# agenda-sort groupByDate: Overdue is the first group built (the pass is date-ascending and lists the special groups first), so a key comparing equal to every other leaves it first, where its rank puts it
-frontend	src/lib/agenda-sort.ts	ArrayDeclaration	10	1	Overdue: [GROUP_RANK.beforeDates, null],
 # block-tree-ops serializeSingleBlock: `serialize` reads only `doc.content`, never `doc.type`; the literal is there for the `DocNode` type
 frontend	src/lib/block-tree-ops.ts	StringLiteral	26	1	return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
 # page-blocks-move reconcileBatchMove: a placeholder row is no object with an id, so buildFlatTree reaches nothing through it

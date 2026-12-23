@@ -162,6 +162,22 @@ describe('groupByDate', () => {
     expect(groups[0]?.blocks.length).toBe(1)
   })
 
+  it('puts the groups in date order, whatever order the tasks come in', () => {
+    const due = (due_date: string | null) =>
+      makeBlock({ id: `B${due_date}`, due_date, todo_state: 'TODO' })
+    const groups = groupByDate(
+      [null, '2025-02-01', '2025-01-20', '2025-01-16', '2025-01-15', '2020-01-01'].map(due),
+    )
+    expect(groups.map((g) => g.blocks[0]?.due_date)).toEqual([
+      '2020-01-01',
+      '2025-01-15',
+      '2025-01-16',
+      '2025-01-20',
+      '2025-02-01',
+      null,
+    ])
+  })
+
   it.each(['DONE', 'CANCELLED'])('does not put %s tasks in Overdue', (todo_state) => {
     const blocks = [makeBlock({ id: 'B1', due_date: '2020-01-01', todo_state })]
     const groups = groupByDate(blocks)

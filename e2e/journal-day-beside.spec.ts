@@ -183,6 +183,8 @@ test('under the notes the page scrolls both lists, and moves only when it is scr
   await expect(page.locator('.done-panel')).toBeAttached()
   expect(await scrollerOf(page.locator('.due-panel-blocks'))).toBe('main-content')
   expect(await scrollerOf(page.locator('.done-panel-blocks'))).toBe('main-content')
+  const done = page.locator('.done-panel-blocks')
+  expect((await box(done.locator('li'))).y).toBeCloseTo((await box(done)).y, 0)
   // The lists' cursors stand on their first rows, far below the notes.
   expect(await top()).toBe(0)
 

@@ -7,14 +7,12 @@ import { expect, ipc, navigateToView, settleBackend, test, waitForBoot } from '.
  * round trip remounts AgendaView and the choices are re-read from where they
  * were kept.
  *
- * A grouped list orders rows by its group's own key chain (AgendaResults) and
- * ignores Sort by, so the row order pins the grouping and only the Sort by
- * list's current choice pins the sort.
+ * The rows of a group follow Sort by, and the headings pin the grouping.
  * Default TODO + DOING list (seed.ts), grouped by state:
  *   DOING: Fix login bug (due today, P1), Review pull requests (due today, P2)
  *   TODO:  Submit report (yesterday), Buy groceries (today),
  *          Ship v2.0 release (tomorrow), Design new dashboard (next week)
- * The default grouping, by page, orders them differently.
+ * The default grouping, by date, orders them differently.
  */
 
 const BY_STATE = [

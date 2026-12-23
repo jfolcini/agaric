@@ -1,6 +1,7 @@
 import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
 import { displayPageTitle } from '@/lib/date-utils'
+import type { AgendaGroupBy, AgendaSortBy } from '@/lib/preferences'
 import { PRIORITY_LEVELS, priorityRank } from '@/lib/priority-levels'
 import {
   isClosedTaskState,
@@ -9,8 +10,7 @@ import {
   type TodoState,
 } from '@/lib/task-states'
 
-export type AgendaSortBy = 'date' | 'priority' | 'state' | 'page'
-export type AgendaGroupBy = 'date' | 'priority' | 'state' | 'page' | 'none'
+export type { AgendaGroupBy, AgendaSortBy }
 
 /**
  * Effective date for a block: prefer due_date, then scheduled_date.
@@ -162,13 +162,8 @@ export type GroupSortKey =
 /**
  * Order two group keys: by rank, then chronologically within a rank.
  *
- * The rank comparison is the only half that reorders anything in production:
- * `groupByDate` builds its buckets from a date-ascending pass, so the `dated`
- * groups already arrive chronologically and only `Overdue` has to move. The
- * date half is nonetheless the ordering CONTRACT — it is what makes the
- * comparator total and independent of insertion order — so it is tested here
- * directly instead of being left implicit in how the buckets happen to be
- * built.
+ * `groupByDate` builds its buckets in the order the user's sort gives the
+ * tasks, so both halves reorder groups.
  */
 export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
   const [rankA, dateA] = a
@@ -244,7 +239,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
   // The key is a composite `[rank, date]`, not a magic date string (see
   // `GroupSortKey` / `compareGroupSortKeys`): `beforeDates` pins `Overdue`
   // ahead of every real date, `dated` holds the special day groups and the
-  // raw-date keys (which sort by themselves — already chronological),
+  // raw-date keys,
   // and `afterDates` sinks `No date` last. Labels are formatted only after
   // ordering.
   // An object literal is safe HERE, where a Map was required before.

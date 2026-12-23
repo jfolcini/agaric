@@ -108,7 +108,6 @@
  * existing user's stored value.
  */
 
-import type { AgendaGroupBy, AgendaSortBy } from '@/lib/agenda-sort'
 import type { FilterPrimitive, PageBuffer } from '@/lib/bindings'
 import {
   DEFAULT_LOCAL_GRAPH_HOPS,
@@ -1703,6 +1702,10 @@ const AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE: PreferenceDefinition<boolean> = {
   parse: (raw) => raw === 'true',
   serialize: String,
 }
+
+// Defined here and re-exported by `agenda-sort`, as `SortOption` is by its hook.
+export type AgendaSortBy = 'date' | 'priority' | 'state' | 'page'
+export type AgendaGroupBy = AgendaSortBy | 'none'
 
 const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
 const AGENDA_SORT_BYS: readonly AgendaSortBy[] = ['date', 'priority', 'state', 'page']

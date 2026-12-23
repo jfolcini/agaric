@@ -440,21 +440,6 @@ test.describe('Page-centric agenda defaults @journal', () => {
     await expect(page.getByText('Update dependencies')).toBeVisible()
   })
 
-  test('agenda view groups by page by default', async ({ page }) => {
-    // Switch to agenda view — default groupBy is 'page' since
-    await page.getByRole('tab', { name: 'Agenda view' }).click()
-    await expect(page.locator('[data-testid="agenda-view"]')).toBeVisible()
-
-    // Wait for results to load
-    const items = page.getByTestId('agenda-results-item')
-    await expect(items.first()).toBeVisible({ timeout: 5000 })
-
-    // Page group headers should appear (agenda groups by page by default)
-    const groupHeaders = page.getByTestId('agenda-group-header')
-    const headerCount = await groupHeaders.count()
-    expect(headerCount).toBeGreaterThanOrEqual(1)
-  })
-
   test('group by page shows page name headers', async ({ page }) => {
     // Switch to agenda view
     await page.getByRole('tab', { name: 'Agenda view' }).click()

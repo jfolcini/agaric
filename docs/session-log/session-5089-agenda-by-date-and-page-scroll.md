@@ -19,6 +19,7 @@
 - `AgendaResults`, `DonePanel`: a page's name is found once, in the heading.
 - `BlockListItem`: the plain-text page name is gone with its only user, *Completed*; its cursor is the hand.
 - `agenda-sort-group`: it starts from the new default in place of choosing *Date*.
+- `agenda-advanced`: *groups by page by default* is gone. It asked only for a heading, and `agenda-sort-group` holds the default.
 - `strip-scrollbars`: the tab stop before the first row is *Move to today* now, which the default grouping shows.
 - `agenda-virtualization`, `due-panel`, `phone-view-headers`, `phone-bottom-sheets`: what scrolls the list is asked of the list (`scrollerOf`). An absent class would hold for any list.
 
@@ -32,6 +33,9 @@
 | `DuePanel.tsx`: the list's place in the page not taken off | under the notes the page scrolls both lists… |
 | `AgendaResults.tsx`, `DonePanel.tsx`: the page named on each row | the case of each |
 | `BlockListItem.tsx`: no line through | strikes the text of a DONE task through… |
+| `DonePanel.tsx`: the list's place in the page not taken off | under the notes the page scrolls both lists… |
 | `AgendaResults.tsx`: each grouping given the tasks unsorted | sorts within a group by what is chosen (the grouping's own case) |
 
 **StrykerJS** on the changed lines. What survives in `useListScroller` and `useVirtualizedGroupedRows` is where a list stands and what scrolls it: jsdom lays nothing out, and the specs above hold it in a browser. The rest are log texts, the new preference's key and scope, its `parse` (a value only this app writes), and the default of a context whose one provider always sets it.
+
+The accepted mutant of `groupByDate`'s *Overdue* key is killed now, and its waiver deleted: its reason was a pass in date order, which the user's sort replaced.
