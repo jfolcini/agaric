@@ -177,6 +177,7 @@ export const history: Record<string, string> = {
   'undo.redoFailedMessage': 'Échec du rétablissement',
   'undo.batchUnavailable': 'Échec de l’annulation\u00A0; rien n’a été annulé.',
   'undo.named': '{{what}}\u00A0: «\u00A0{{text}}\u00A0»',
+  'undo.stale': 'La page a changé depuis, ce n’est donc plus possible',
   'undo.changes_one': '{{count}} modification annulée',
   'undo.changes_other': '{{count}} modifications annulées',
   'undo.op.createBlock': 'Création du bloc annulée',

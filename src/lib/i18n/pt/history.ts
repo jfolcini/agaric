@@ -175,6 +175,7 @@ export const history: Record<string, string> = {
   'undo.redoFailedMessage': 'Não foi possível refazer',
   'undo.batchUnavailable': 'Não foi possível desfazer; nada foi desfeito.',
   'undo.named': '{{what}}: “{{text}}”',
+  'undo.stale': 'A página mudou desde então, por isso já não é possível',
   'undo.changes_one': '{{count}} alteração desfeita',
   'undo.changes_other': '{{count}} alterações desfeitas',
   'undo.op.createBlock': 'Criação de bloco desfeita',

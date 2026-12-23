@@ -177,6 +177,7 @@ export const history: Record<string, string> = {
   'undo.redoFailedMessage': 'Wiederholen fehlgeschlagen',
   'undo.batchUnavailable': 'Rückgängig machen fehlgeschlagen; es wurde nichts rückgängig gemacht.',
   'undo.named': '{{what}}: „{{text}}“',
+  'undo.stale': 'Die Seite wurde seitdem geändert, daher geht das nicht mehr',
   'undo.changes_one': '{{count}} Änderung rückgängig gemacht',
   'undo.changes_other': '{{count}} Änderungen rückgängig gemacht',
   'undo.op.createBlock': 'Erstellen des Blocks rückgängig gemacht',

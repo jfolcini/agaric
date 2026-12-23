@@ -64,14 +64,15 @@ const messages = () => [
   ...document.querySelectorAll<HTMLElement>('[data-sonner-toast][data-removed="false"]'),
 ]
 
-/** Sooner than the five seconds a message stays by itself. */
-const expectNoMessage = () => waitFor(() => expect(messages()).toHaveLength(0), { timeout: 2_000 })
+/** Sooner than the five seconds a message stays by itself, which would hide one too many. */
+const SOON = { timeout: 2_000 }
+const expectNoMessage = () => waitFor(() => expect(messages()).toHaveLength(0), SOON)
 
 /** The one message on screen says `text`, and nothing else is left beside it. */
 async function expectMessage(text: string): Promise<HTMLElement> {
   await waitFor(() => {
     expect(messages().map((el) => el.querySelector('[data-title]')?.textContent)).toEqual([text])
-  })
+  }, SOON)
   return messages()[0] as HTMLElement
 }
 
@@ -236,20 +237,67 @@ describe('the message of a page undo or redo (#7599)', () => {
     ).toEqual(['Open history'])
   })
 
-  it('changes in place while presses the same way follow each other', async () => {
+  it('comes to the front of the toasts each time, and stays its own five seconds', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
     nextStep()
     await act(() => store.getState().remove(idOf('Third idea')))
 
     await undo()
     const first = await expectMessage('Undid delete: “Third idea”')
+    act(() => {
+      toast('Copied')
+    })
     await undo()
-    expect(await expectMessage('Undid delete: “Second idea”')).toBe(first)
+    await waitFor(() => {
+      expect(messages().map((el) => el.querySelector('[data-title]')?.textContent)).toEqual([
+        'Undid delete: “Second idea”',
+        'Copied',
+      ])
+    }, SOON)
+    expect(messages()[0]).toHaveAttribute('data-front', 'true')
+    expect(messages()[0]).not.toBe(first)
+  })
 
+  it('shows for a press that lands while the one before is being closed', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    nextStep()
+    await act(() => store.getState().remove(idOf('Third idea')))
+    await undo()
+    await expectMessage('Undid delete: “Third idea”')
+
+    await userEvent.click(messages()[0]?.querySelector('[data-close-button]') as HTMLElement)
+    await undo()
+    await expectMessage('Undid delete: “Second idea”')
+  })
+
+  it('never takes back a change its button’s press saves', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
     await redo()
-    const second = await expectMessage('Redid delete: “Second idea”')
-    await redo()
-    expect(await expectMessage('Redid delete: “Third idea”')).toBe(second)
+    await expectMessage('Redid delete: “Second idea”')
+
+    // Leaving the block for the button saves what was typed in it.
+    const saved = store.getState().edit(idOf('First idea'), 'First idea, typed on')
+    await press('Undo')
+    await act(() => saved)
+    await expectMessage('The page has changed since, so that is no longer possible')
+    expect(stored()).toEqual(['First idea, typed on', 'Third idea'])
+  })
+
+  it('names a code block by its code, and a block that starts blank by its text', async () => {
+    const code = idOf('First idea')
+    const blank = idOf('Second idea')
+    await act(() => store.getState().edit(code, '```js\nconst a = 1\n```'))
+    await act(() => store.getState().edit(blank, '\nbelow a blank line'))
+    nextStep()
+    await act(() => store.getState().remove(code))
+    nextStep()
+    await act(() => store.getState().remove(blank))
+
+    await undo()
+    await expectMessage('Undid delete: “below a blank line”')
+    await undo()
+    await expectMessage('Undid delete: “const a = 1”')
   })
 
   it('is the last press’s, when the page reloads slower for the one before', async () => {
@@ -276,10 +324,10 @@ describe('the message of a page undo or redo (#7599)', () => {
 
   it('says nothing is left only until there is something to undo', async () => {
     await undo()
-    const message = await expectMessage('Nothing left to undo from this visit.')
-    await undo()
+    await expectMessage('Nothing left to undo from this visit.')
+    act(() => useUndoStore.getState().beginVisit(OTHER))
     await drawn()
-    expect(await expectMessage('Nothing left to undo from this visit.')).toBe(message)
+    expect(messages()).toHaveLength(1)
 
     await act(() => store.getState().remove(idOf('Second idea')))
     await expectNoMessage()

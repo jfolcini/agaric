@@ -37,7 +37,7 @@ import { renamePage } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
-import { type HistoryStep, NOTHING_LEFT, useUndoStore } from '@/stores/undo'
+import { type HistoryStep, latestUndoEntry, NOTHING_LEFT, useUndoStore } from '@/stores/undo'
 
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
@@ -52,9 +52,8 @@ import { type HistoryStep, NOTHING_LEFT, useUndoStore } from '@/stores/undo'
  * caches, which the delete evicted, are dropped here.
  *
  * Why a blanket invalidation and not a targeted re-add: the undo store is
- * ref-addressed and reports only `reversed_op_type` — it cannot say WHICH
- * pages (if any) came back, and a delete cascades to nested pages nobody
- * named. An EMPTY cache means "not fetched for this space yet", so re-adding the one id
+ * ref-addressed and names only the block an op was on, not WHICH pages (if any)
+ * came back: a delete cascades to nested pages nobody named. An EMPTY cache means "not fetched for this space yet", so re-adding the one id
  * we could name would latch a partial list as the whole space. Drop both
  * caches and let the next picker read re-fetch. Unconditional on purpose —
  * `invalidated` needs no space to compare against (see the name-change-bus
@@ -105,14 +104,7 @@ function snakeToCamel(s: string | null | undefined): string {
   return s.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase())
 }
 
-let messageNumber = 0
-let stopWatching = (): void => {}
-
-/** The message is on its way out, so the next one needs an id its exit cannot take along. */
-function retireMessage(): void {
-  stopWatching()
-  messageNumber += 1
-}
+let dismissMessage = (): void => {}
 
 /**
  * The one message of page undo and redo: each press replaces the last one's, and
@@ -124,24 +116,17 @@ function showMessage(
   onClick: () => void,
   stands: () => boolean,
 ): void {
-  stopWatching()
-  const id = `page-undo-${messageNumber}`
-  notify(message, {
-    id,
-    duration: 5000,
-    action: {
-      label,
-      onClick: () => {
-        retireMessage()
-        onClick()
-      },
-    },
+  dismissMessage()
+  // A toast of its own: one updated in place keeps its spot behind newer toasts and
+  // what is left of its time, and goes with the old one if that is on its way out.
+  const id = notify(message, { duration: 5000, action: { label, onClick } })
+  const stopWatching = useUndoStore.subscribe(() => {
+    if (!stands()) dismissMessage()
   })
-  stopWatching = useUndoStore.subscribe(() => {
-    if (stands()) return
-    retireMessage()
+  dismissMessage = () => {
+    stopWatching()
     notify.dismiss(id)
-  })
+  }
 }
 
 /** Every change of this visit is undone: say so, and offer the page's older ones. */
@@ -162,12 +147,10 @@ function notifyNothingLeft(pageId: string): void {
 
 type Direction = 'undo' | 'redo'
 
-/** What the message's button would take: the newest undone step, or the newest step if a redo made it. */
+/** What the message's button would take: the newest step to redo after an undo, and the reverse. */
 function buttonTarget(pageId: string, direction: Direction): unknown {
-  const page = useUndoStore.getState().pages.get(pageId)
-  if (direction === 'undo') return page?.redoStack[0]
-  const newest = page?.undoStack[0]
-  return newest?.redone ? newest : undefined
+  if (direction === 'redo') return latestUndoEntry(pageId)
+  return useUndoStore.getState().pages.get(pageId)?.redoStack[0]
 }
 
 const blocksOf = (pageId: string) => getPageStore(pageId)?.getState().blocksById
@@ -183,11 +166,11 @@ function stepMessage(step: HistoryStep, direction: Direction, text: string): str
   return text === '' ? what : translate('undo.named', { what, text })
 }
 
-/** The first line of a block as it reads on screen, shortened to fit the message. */
-function shownText(content: string | null | undefined): string {
-  const firstLine = content?.split('\n')[0] ?? ''
-  const text = blockFindText(firstLine, (id) => useResolveStore.getState().resolveTitle(id))
-  return clampText(text.trim(), 40)
+/** The first line a block shows, as it reads on screen, shortened to fit the message. */
+function shownText(content: string): string {
+  const { resolveTitle } = useResolveStore.getState()
+  const lines = content.split('\n').map((line) => blockFindText(line, resolveTitle).trim())
+  return clampText(lines.find((line) => line !== '') ?? '', 40)
 }
 
 /**
@@ -207,19 +190,21 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   if (step === NOTHING_LEFT || !step) return false
   const target = buttonTarget(pageId, direction)
   await refreshAfterUndoRedo(pageId, spaceId)
-  if (target === undefined || buttonTarget(pageId, direction) !== target) return true
+  const stands = () => buttonTarget(pageId, direction) === target
+  if (target === undefined || !stands()) return true
 
   // The step may have taken the block off the page, or emptied it.
-  const textIn = (blocks: typeof before) => shownText(blocks?.get(step.block_id ?? '')?.content)
+  const textIn = (blocks: typeof before) =>
+    shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
   const message = stepMessage(step, direction, textIn(blocksOf(pageId)) || textIn(before))
-  const back = direction === 'undo' ? 'redo' : 'undo'
-  showMessage(
-    message,
-    translate(`action.${back}`),
-    () => void (back === 'redo' ? performPageRedo(pageId) : performPageUndo(pageId)),
-    // Another press the same way keeps a target, and replaces this message itself.
-    () => buttonTarget(pageId, direction) !== undefined,
-  )
+  const goBack = () => {
+    // The press itself can save what was typed in a block, a newer change than this step.
+    if (!stands()) notify(translate('undo.stale'))
+    else if (direction === 'undo') void performPageRedo(pageId)
+    else void performPageUndo(pageId)
+  }
+  const label = translate(direction === 'undo' ? 'action.redo' : 'action.undo')
+  showMessage(message, label, goBack, stands)
   return true
 }
 

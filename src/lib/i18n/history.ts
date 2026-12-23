@@ -315,6 +315,8 @@ export const history: Record<string, string> = {
   // `undo.named` puts the changed block's first line after it, also after a redo: {{what}} is one of
   // these texts.
   'undo.named': '{{what}}: “{{text}}”',
+  // Translators: undo.stale answers a press of the message's Redo or Undo button that came after another change.
+  'undo.stale': 'The page has changed since, so that is no longer possible',
   'undo.changes_one': 'Undid {{count}} change',
   'undo.changes_other': 'Undid {{count}} changes',
   'undo.op.createBlock': 'Undid create block',

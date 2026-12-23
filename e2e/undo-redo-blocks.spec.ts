@@ -7,6 +7,7 @@ import {
   deleteBlockViaContextMenu,
   expect,
   focusBlock,
+  focusBlockById,
   ipc,
   navigateToView,
   openPage,
@@ -223,6 +224,33 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(messages).toHaveCount(0, { timeout: 2_000 })
     await openPage(page, 'Getting Started')
     await expect(row(page, id)).toHaveText('a line to delete')
+  })
+
+  // Pressing the button takes the focus from the block, which saves what was typed in it.
+  test('the message’s Undo leaves text typed since alone and says so', async ({ page }) => {
+    await openGettingStarted(page)
+    const { BLOCK_GS_1: deleted, BLOCK_GS_3: typedIn } = SEED_IDS
+    const before = await storedText(page, typedIn)
+    await deleteBlockViaContextMenu(page, row(page, deleted))
+    await expect.poll(() => storedText(page, deleted)).toBeNull()
+    await blurEditors(page)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => storedText(page, deleted)).not.toBeNull()
+    await page.keyboard.press('Control+y')
+    const toasts = page.locator('[data-sonner-toast]')
+    const redid = toasts.filter({ hasText: 'Redid delete' })
+    await expect(redid).toBeVisible()
+
+    await focusBlockById(page, typedIn)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed since')
+    await redid.getByRole('button', { name: 'Undo', exact: true }).click()
+
+    await expect(toasts.filter({ hasText: 'The page has changed since' })).toBeVisible()
+    await expect.poll(() => storedText(page, typedIn)).toBe(`${before} typed since`)
+    expect(await storedText(page, deleted)).toBeNull()
+    await reopenPage(page, 'Getting Started')
+    await expect(row(page, typedIn)).toContainText('typed since')
   })
 
   // The block menu's "Set as TODO" is one `set_todo_state`, which the page's undo reverses

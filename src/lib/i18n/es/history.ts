@@ -177,6 +177,7 @@ export const history: Record<string, string> = {
   'undo.redoFailedMessage': 'No se ha podido rehacer',
   'undo.batchUnavailable': 'No se ha podido deshacer; no se ha deshecho nada.',
   'undo.named': '{{what}}: «{{text}}»',
+  'undo.stale': 'La página ha cambiado desde entonces, así que ya no es posible',
   'undo.changes_one': '{{count}} cambio deshecho',
   'undo.changes_other': '{{count}} cambios deshechos',
   'undo.op.createBlock': 'Creación de bloque deshecha',

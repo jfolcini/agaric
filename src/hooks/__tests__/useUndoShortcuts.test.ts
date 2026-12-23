@@ -19,10 +19,7 @@ const {
   mockPageBlockRegistry,
   mockUndoPages,
 } = vi.hoisted(() => {
-  const mock: ReturnType<typeof vi.fn> & { error: ReturnType<typeof vi.fn> } = Object.assign(
-    vi.fn(),
-    { error: vi.fn() },
-  )
+  const mock = Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() })
 
   const undoFn = vi.fn().mockResolvedValue(null)
   const redoFn = vi.fn().mockResolvedValue(null)
@@ -46,7 +43,7 @@ const {
 
   // Each page with one step to undo and one to redo, so either message has its button.
   const undoPages = new Map(
-    ['PAGE_1', 'PAGE_3'].map((id) => [id, { undoStack: [{ redone: true }], redoStack: [{}] }]),
+    ['PAGE_1', 'PAGE_3'].map((id) => [id, { undoStack: [{}], redoStack: [{}] }]),
   )
 
   return {
@@ -94,6 +91,7 @@ vi.mock('@/stores/tabs', () => ({
 
 vi.mock('@/stores/undo', () => ({
   NOTHING_LEFT: 'nothing-left',
+  latestUndoEntry: (pageId: string) => mockUndoPages.get(pageId)?.undoStack[0],
   useUndoStore: {
     getState: vi.fn(() => ({
       undo: mockUndo,
@@ -525,16 +523,17 @@ describe('nothing left to undo from this visit', () => {
 
   it('says so in one message each press renews, and offers the page’s history', async () => {
     mockUndo.mockResolvedValue(NOTHING_LEFT)
+    mockedToast.mockReturnValueOnce('first')
 
     expect(await performPageUndo('PAGE_1')).toBe(false)
+    expect(toastMock.dismiss).not.toHaveBeenCalledWith('first')
     expect(await performPageUndo('PAGE_1')).toBe(false)
 
     expect(mockedToast).toHaveBeenCalledTimes(2)
     const [message, options] = mockedToast.mock.calls[0] ?? []
     expect(message).toBe('Nothing left to undo from this visit.')
     expect(options).toMatchObject({ duration: 5000 })
-    expect(options?.id).toBeDefined()
-    expect(mockedToast.mock.calls[1]?.[1]?.id).toBe(options?.id)
+    expect(toastMock.dismiss).toHaveBeenCalledWith('first')
     // Nothing changed, so nothing is read again.
     expect(mockLoad).not.toHaveBeenCalled()
 
