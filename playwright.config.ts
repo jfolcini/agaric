@@ -226,6 +226,7 @@ const REAL_BACKEND_SPECS = [
   'tag-management.spec.ts',
   'tag-name-whitespace.spec.ts',
   'tag-page-notes.spec.ts',
+  'tag-page-table.spec.ts',
   'tag-page-tagged-items.spec.ts',
   'tag-suggested-properties.spec.ts',
   'tags-and-links-happy-paths.spec.ts',

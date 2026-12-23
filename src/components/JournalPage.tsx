@@ -41,7 +41,7 @@ import type { DayEntry } from '@/lib/date-utils'
 import { formatDate, formatJournalTitle, getCalendarMonthRange } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
-import { useJournalStore } from '@/stores/journal'
+import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -71,6 +71,16 @@ interface JournalPageProps {
 
 /** The narrowest pane that holds the notes at about 700 px beside the 408 px of `--side-room`. */
 const TASKS_BESIDE_MIN_WIDTH = 1200
+/** 1280 px of content, where a week's day is about 145 px wide, and the pane's two 24 px gutters. */
+const WEEK_COLUMNS_MIN_WIDTH = 1328
+
+/** What a view has beside its narrow layout, by the width of the pane. */
+function usePaneLayout(mode: JournalMode) {
+  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily'
+  const weekColumns = usePaneAtLeast(WEEK_COLUMNS_MIN_WIDTH) && mode === 'weekly'
+  // The month grid and the week's columns take the pane's width and height.
+  return { tasksBeside, weekColumns, fillsPane: mode === 'monthly' || weekColumns }
+}
 
 export function JournalPage({
   onBlockClick: _onBlockClick,
@@ -141,7 +151,7 @@ export function JournalPage({
     [pageMap, createdPages, journalDateFormat],
   )
 
-  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily'
+  const { tasksBeside, weekColumns, fillsPane } = usePaneLayout(mode)
   const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
@@ -204,16 +214,15 @@ export function JournalPage({
     // `outline-none` is still needed: at app start no pointer has moved yet, so
     // the programmatic `.focus()` App.tsx fires matches `:focus-visible` and
     // the base-layer `:focus:not(:focus-visible)` rule does not cover it.
-    // The month grid is a calendar, not text,
-    // so it keeps the full width. `w-full`: auto margins turn off the stretch.
+    // `w-full`: auto margins turn off the stretch.
     <div
       ref={journalRef}
       tabIndex={-1}
       data-tasks-beside={tasksBeside ? '' : undefined}
       className={cn(
         'space-y-4 outline-none',
-        // The month grid fills the pane's height, through the panel below too.
-        mode === 'monthly' ? 'flex flex-1 flex-col' : 'outline-column w-full max-w-reading mx-auto',
+        // Through the panel below too.
+        fillsPane ? 'flex flex-1 flex-col' : 'outline-column w-full max-w-reading mx-auto',
       )}
     >
       {/* The view's `<h1>`, in the header outlet. The Agenda's sits above its filter
@@ -223,7 +232,9 @@ export function JournalPage({
         ? dailyLoading && <DayHeader date={dailyEntry.date} />
         : // `dailyEntry` is null only outside Day; the check narrows `mode` for the title.
           mode !== 'daily' &&
-          mode !== 'agenda' && <JournalModeTitle mode={mode} date={currentDate} />}
+          mode !== 'agenda' && (
+            <JournalModeTitle mode={mode} date={currentDate} fullWidth={fillsPane} />
+          )}
 
       {/* View content — the tabpanel for the active mode tab. `id` +
           `aria-labelledby` complete the WAI-ARIA tab↔panel relationship with
@@ -237,7 +248,7 @@ export function JournalPage({
         role="tabpanel"
         id={journalPanelId(mode)}
         aria-labelledby={journalTabId(mode)}
-        className={cn(mode === 'monthly' && 'flex flex-1 flex-col')}
+        className={cn(fillsPane && 'flex flex-1 flex-col')}
       >
         {/* Loading indicator on initial fetch */}
         {dailyLoading && (
@@ -254,6 +265,7 @@ export function JournalPage({
         )}
         {!loading && mode === 'weekly' && (
           <WeeklyView
+            columns={weekColumns}
             makeDayEntry={makeDayEntry}
             onNavigateToPage={onNavigateToPage}
             onAddBlock={handleAddBlock}

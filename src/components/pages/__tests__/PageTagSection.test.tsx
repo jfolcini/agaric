@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -344,6 +344,71 @@ describe('PageTagSection interaction', () => {
     await user.keyboard('{Enter}')
 
     expect(onCreateTag).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['the first match', 'ork', 'T_HOME'],
+    ['the tag of exactly that name', 'Work', 'T_WORK'],
+  ])('Enter adds %s', async (_what, tagQuery, expected) => {
+    const onAddTag = vi.fn()
+    const onCreateTag = vi.fn()
+    const user = userEvent.setup()
+    const tags = [
+      { id: 'T_HOME', name: 'homework' },
+      { id: 'T_WORK', name: 'work' },
+    ]
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery={tagQuery}
+        availableTags={tags}
+        allTags={tags}
+        onAddTag={onAddTag}
+        onCreateTag={onCreateTag}
+      />,
+    )
+
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+
+    expect(onAddTag.mock.calls).toEqual([[expected]])
+    expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
+  it('Enter that ends an input method’s word adds no tag', () => {
+    const onAddTag = vi.fn()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="wo"
+        availableTags={[TAG_1]}
+        allTags={[TAG_1]}
+        onAddTag={onAddTag}
+      />,
+    )
+    const input = screen.getByLabelText('Search tags')
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(onAddTag).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAddTag).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter with nothing typed adds no tag', async () => {
+    const onAddTag = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery=""
+        availableTags={[TAG_1]}
+        allTags={[TAG_1]}
+        onAddTag={onAddTag}
+      />,
+    )
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+    expect(onAddTag).not.toHaveBeenCalled()
   })
 
   it('calls onTagPickerChange when add tag button is clicked', async () => {

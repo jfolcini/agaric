@@ -45,8 +45,6 @@ import {
   createRefsAndBlocks,
   createStructureButtons,
   createTaskButtons,
-  toolbarActiveClass,
-  toolbarMenuRowClass,
   type ToolbarButtonConfig,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { ToolbarFrame } from '@/components/FormattingToolbar/ToolbarFrame'
@@ -60,6 +58,7 @@ import {
   sourceMenuRows,
 } from '@/components/pages/source-toolbar-actions'
 import { Button } from '@/components/ui/button'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import {
   blockAtCursor,
   blockProperty,
@@ -78,7 +77,6 @@ import type { ToolbarItem } from '@/hooks/useToolbarOverflow'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { formatDate } from '@/lib/date-utils'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
-import { cn } from '@/lib/utils'
 
 const SAVE = 'action.save'
 /** The buffer's Cancel, its own: the block editor's toolbar has no discard (#6541). */
@@ -417,32 +415,27 @@ function SourceTurnIntoMenu({ editor, run, onClose }: SourceMenuProps & { onClos
       {TURN_INTO_OPTIONS.map((option) => {
         const type = option.blockType as BlockTypeToken
         return (
-          <Button
+          <PopoverMenuItem
             key={option.id}
             role="menuitemradio"
             aria-checked={active === type ? 'true' : 'false'}
-            variant="ghost"
-            size="sm"
             disabled={block === null}
-            className={cn(toolbarMenuRowClass, active === type && toolbarActiveClass)}
+            checked={active === type}
             {...toolbarPressHandlers(() => pick(type))}
           >
-            <option.icon className="mr-2" />
+            <option.icon />
             <span>{t(turnIntoTypeKey(option.blockType))}</span>
-          </Button>
+          </PopoverMenuItem>
         )
       })}
-      <Button
+      <PopoverMenuItem
         role="menuitem"
-        variant="ghost"
-        size="sm"
         disabled={block === null}
-        className={toolbarMenuRowClass}
         {...toolbarPressHandlers(() => pick('divider'))}
       >
-        <Minus className="mr-2" />
+        <Minus />
         <span>{t('toolbar.divider')}</span>
-      </Button>
+      </PopoverMenuItem>
     </div>
   )
 }

@@ -128,7 +128,7 @@ function TaskStateMenu({
       {TASK_STATES.map((state) => (
         <li key={state}>
           <PopoverMenuItem
-            active={state === todoState}
+            checked={state === todoState}
             aria-current={state === todoState ? 'true' : undefined}
             onClick={() => {
               if (state !== todoState) picked.current = state

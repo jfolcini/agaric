@@ -3,7 +3,7 @@
  *
  * Validates:
  *  - Renders children
- *  - Applies active styling when active=true
+ *  - Ends a checked row in a check
  *  - Applies disabled styling when disabled=true
  *  - Calls onClick handler
  *  - a11y compliance via axe audit
@@ -23,11 +23,23 @@ describe('PopoverMenuItem', () => {
     expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument()
   })
 
-  it('applies active styling when active=true', () => {
-    render(<PopoverMenuItem active>Active item</PopoverMenuItem>)
-    const btn = screen.getByRole('button', { name: 'Active item' })
-    expect(btn.className).toContain('bg-accent')
-    expect(btn.className).toContain('font-medium')
+  it('ends in a check, with heavier text, when checked', () => {
+    const { rerender } = render(<PopoverMenuItem checked>Table</PopoverMenuItem>)
+    const row = screen.getByRole('button', { name: 'Table' })
+    expect(row).toHaveClass('font-medium')
+    expect(row).not.toHaveClass('bg-accent')
+    expect(row.lastElementChild).toHaveClass('lucide-check', 'ml-auto')
+
+    rerender(<PopoverMenuItem>Table</PopoverMenuItem>)
+    expect(row).not.toHaveClass('font-medium')
+    expect(row.querySelector('svg')).toBeNull()
+  })
+
+  it('is red, under the pointer too, with the destructive tone', () => {
+    render(<PopoverMenuItem tone="destructive">Delete</PopoverMenuItem>)
+    const row = screen.getByRole('button', { name: 'Delete' })
+    expect(row).toHaveClass('text-destructive', 'hover:text-destructive', 'hover:bg-destructive/10')
+    expect(row).not.toHaveClass('hover:bg-accent')
   })
 
   it('applies disabled styling when disabled=true', () => {

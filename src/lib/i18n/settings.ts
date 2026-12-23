@@ -159,6 +159,11 @@ export const settings: Record<string, string> = {
   // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
   // device's own font. The sample is shown in each font, in little room: two words.
   'settings.makeItYours': 'Make it yours',
+  'settings.accentLabel': 'Accent',
+  'settings.accentHelp':
+    'Buttons, icons, links and selected rows. When your system asks for more contrast, the theme’s own colors are used.',
+  'settings.accentDefault': 'Theme default',
+  'settings.accentSpace': 'Each space’s own',
   'settings.noteFontLabel': 'Note typeface',
   'settings.noteFontHelp':
     'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
@@ -646,6 +651,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',

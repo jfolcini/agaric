@@ -5,7 +5,7 @@
  * the daily surfaces (`SIDEBAR_NAV_ITEMS`) above Bookmarks, Graph and Trash
  * (`SIDEBAR_LOWER_NAV_ITEMS`) at the foot of the list, and a footer
  * with the Sync and Settings rows. The other views open from the Pages header or
- * Settings. `CollapseButton` is a
+ * the Trash. `CollapseButton` is a
  * sidebar-internal helper and lives alongside the JSX it supports;
  * `syncDotClass` colours the dot on the phone header's drawer button (App.tsx).
  *

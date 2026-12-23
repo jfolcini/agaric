@@ -26,15 +26,12 @@
  * (the callout picker) is still reachable by Tab + Enter.
  */
 
-import { Check } from 'lucide-react'
 import type React from 'react'
 
 import { toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { cn } from '@/lib/utils'
 
 export interface UseInlinePickerKeyboardOptions {
   /** Number of keyboard-selectable rows currently rendered. */
@@ -135,21 +132,15 @@ export function PickerRow({
   testId,
 }: PickerRowProps): React.ReactElement {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
+    <PopoverMenuItem
       data-testid={testId}
       aria-current={active ? 'true' : undefined}
-      className={cn(
-        toolbarMenuRowClass,
-        active && 'font-medium',
-        focused && 'bg-accent text-accent-foreground',
-      )}
+      checked={active}
+      className={focused ? 'bg-accent text-accent-foreground' : undefined}
       {...toolbarPressHandlers(onSelect)}
     >
-      {Icon ? <Icon className="shrink-0 mr-2" /> : null}
+      {Icon ? <Icon /> : null}
       <span>{label}</span>
-      {active && <Check className="ml-auto" aria-hidden="true" />}
-    </Button>
+    </PopoverMenuItem>
   )
 }

@@ -210,6 +210,16 @@ describe('SuggestionList', () => {
     expect(command).toHaveBeenCalledWith(sampleItems[1])
   })
 
+  it('shows a day that has no page yet like a page, not as a Create row', () => {
+    const items: PickerItem[] = [
+      { id: '__create_day__', label: 'Fri, Dec 25, 2026', title: '2026-12-25', isCreate: true },
+    ]
+    render(<SuggestionList items={items} command={vi.fn()} />)
+    const row = screen.getByRole('option')
+    expect(row).toHaveTextContent(/^Fri, Dec 25, 2026$/)
+    expect(row).not.toHaveClass('border-t')
+  })
+
   it('renders "Create" item styling with isCreate=true', () => {
     const command = vi.fn()
     const items: PickerItem[] = [
@@ -671,7 +681,7 @@ describe('SuggestionList', () => {
     const { container } = render(<SuggestionList items={items} command={command} />)
 
     // A rule between groups (2 for 3 groups), drawn only: a separator is no child of a listbox.
-    expect(container.querySelectorAll('hr')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-slot="separator"]')).toHaveLength(2)
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
   })
 

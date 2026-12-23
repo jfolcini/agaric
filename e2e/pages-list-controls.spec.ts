@@ -195,13 +195,13 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
     })
   })
 
-  test('the ⋮ menu’s Tags row opens the Tags view', async ({ page }) => {
+  test('the ⋮ menu’s Templates row opens the Templates view', async ({ page }) => {
     await page.getByRole('button', { name: 'More Pages options', exact: true }).click()
     await page
       .getByTestId('saved-views-menu')
-      .getByRole('button', { name: 'Tags', exact: true })
+      .getByRole('button', { name: 'Templates', exact: true })
       .click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tags')
-    await expect(page.getByTestId('tag-item-idea')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Templates')
+    await expect(page.getByText('Meeting Notes Template', { exact: true })).toBeVisible()
   })
 })

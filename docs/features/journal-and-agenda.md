@@ -10,7 +10,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | Mode | What you see |
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
-| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages. |
+| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages. In a wide window, a column for each day. |
 | **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two open tasks due or scheduled that day, a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
@@ -32,7 +32,12 @@ In the Week and Stream views, the ⋮ at the right of a saved day's header holds
 
 In the Week view, a day lists the open tasks from other pages that are due or scheduled that day, under its own notes; a task with both dates is under both days.
 Its header counts the entries dated by any other date property, and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
-After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
+In a wide window (about 1550 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
+A column has the first words of the day's notes and the open tasks dated that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
+*Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
+Notes are not edited in the columns, and the two counts of the list's day headers are not there.
+
+In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 On desktop, dragging a task onto another day of the week moves the date it was listed by to that day.
 A task in the day's own notes moves its due date, or its scheduled date when it has only that.
 Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.

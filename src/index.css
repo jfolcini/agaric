@@ -14,12 +14,12 @@
 /* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
 @custom-variant tasks-beside (&:where([data-tasks-beside] *));
 
-/* A task row takes two lines: on a narrow window, and in the column beside the notes. */
+/* A task row takes two lines: on a narrow window, beside the day's notes, and in the week's columns. */
 @custom-variant two-line {
   @media (width < 40rem) {
     @slot;
   }
-  &:where([data-tasks-beside] *) {
+  &:where([data-tasks-beside] *, [data-week-columns] *) {
     @slot;
   }
 }
@@ -969,6 +969,36 @@
 }
 :root:where([data-note-font='system']) {
   --font-note: var(--font-system);
+}
+
+/* ── Accent ────────────────────────────────────────────────────────── */
+/* `useAccent` sets the attribute and `--accent-seed`, one of the seven
+ * `--accent-*` colours. Under more contrast and forced colours the theme keeps
+ * its own. `:where()` as above: a custom stylesheet's `:root` wins. */
+@media (not (prefers-contrast: more)) and (forced-colors: none) {
+  :root:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 62%, black);
+    --primary: var(--accent-ink);
+    --primary-foreground: var(--background);
+    --ring: var(--accent-ink);
+    --icon: var(--accent-ink);
+    --accent: color-mix(in oklab, var(--accent-seed) 12%, var(--background));
+    --accent-foreground: var(--foreground);
+    --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
+    --sidebar-accent-foreground: var(--foreground);
+    --block-ref: color-mix(in oklab, var(--accent-seed) 16%, var(--background));
+    --block-ref-foreground: var(--accent-ink);
+  }
+  .dark:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 75%, white);
+    /* Over the popover, the lightest surface, or the keyboard's row in a menu
+     * would not show. */
+    --accent: color-mix(in oklab, var(--accent-seed) 10%, var(--popover));
+  }
+  /* Its muted text has less room. */
+  .theme-one-dark-pro:where([data-accent]) {
+    --accent: color-mix(in oklab, var(--accent-seed) 6%, var(--popover));
+  }
 }
 
 /* ── Edges on a dark popover ───────────────────────────────────────── */

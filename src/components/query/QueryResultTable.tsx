@@ -60,6 +60,16 @@ export interface QueryResultTableProps {
    * operation that cannot see rows 51+.
    */
   partial?: boolean | undefined
+  /** A page's own table: larger text and taller rows than inside a block. */
+  roomy?: boolean | undefined
+  /** Open a row from its title, instead of `onNavigate` with the row's page. */
+  onOpen?: ((block: BlockRow) => void) | undefined
+  /** Told when a cell's editor opens and when it is gone. Stable. */
+  onEditing?: ((editing: boolean) => void) | undefined
+  /** Stands after the last heading. */
+  headEnd?: React.ReactNode
+  /** Stands below the last row, over the table's whole width. */
+  lastRow?: React.ReactNode
 }
 
 const DATE_COLUMNS: ReadonlySet<string> = new Set(['due_date', 'scheduled_date'])
@@ -96,6 +106,11 @@ export function QueryResultTable({
   customProps,
   propertyRows,
   partial = false,
+  roomy = false,
+  onOpen,
+  onEditing,
+  headEnd,
+  lastRow,
 }: QueryResultTableProps): React.ReactElement {
   const { t } = useTranslation()
   // A cell edits through its key's definition, so none does until they are read.
@@ -114,9 +129,12 @@ export function QueryResultTable({
   const pageOf = ({ block, pageTitle }: (typeof rows)[number]) =>
     pageTitle && block.parent_id && block.page_id ? { id: block.page_id, title: pageTitle } : null
   const showPage = rows.some((row) => pageOf(row) !== null)
+  const cellClass = roomy
+    ? 'relative h-10 px-3 py-1.5 coarse:h-(--touch-target)'
+    : 'relative px-3 py-1.5 coarse:py-3'
   return (
     <ScrollArea orientation="horizontal" className="w-full" viewportProps={SCROLL_ONLY_WHEN_WIDER}>
-      <table className="w-full text-xs">
+      <table className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
         <thead>
           <tr className="whitespace-nowrap border-b border-muted-foreground/20">
             {columns.map((col) => (
@@ -158,6 +176,7 @@ export function QueryResultTable({
                 {t('query.column.page')}
               </th>
             )}
+            {headEnd && <th className="w-px px-1">{headEnd}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -167,7 +186,7 @@ export function QueryResultTable({
             return (
               <tr key={block.id} className="hover:bg-muted/40 transition-colors">
                 {columns.map((col) => (
-                  <td key={col.key} className="relative px-3 py-1.5 coarse:py-3">
+                  <td key={col.key} className={cellClass}>
                     {col.key === 'content' ? (
                       <div className="flex items-center gap-2">
                         {block.todo_state && (
@@ -178,24 +197,35 @@ export function QueryResultTable({
                             onSetTodo={(_, state) => setRowTaskState(block, state)}
                           />
                         )}
-                        <button
-                          type="button"
-                          id={`${tableId}${block.id}`}
-                          className="block max-w-[300px] truncate text-left font-note hover:underline"
-                          // See `resolveBlockDisplay` for why this string is
-                          // safe as a name.
-                          aria-label={title}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleBlockNavigation(block, onNavigate)
-                          }}
-                        >
-                          {displayMarkdown !== null ? (
-                            <QueryResultRowContent content={displayMarkdown} />
-                          ) : (
-                            title
-                          )}
-                        </button>
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            id={`${tableId}${block.id}`}
+                            className={cn(
+                              'touch-hit-area block max-w-[300px] text-left font-note hover:underline',
+                              // A title asks for 300 px at most, and takes the whole
+                              // of its column: at layout the minimum wins.
+                              roomy && 'min-w-full',
+                            )}
+                            // See `resolveBlockDisplay` for why this string is
+                            // safe as a name.
+                            aria-label={title}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (onOpen) onOpen(block)
+                              else handleBlockNavigation(block, onNavigate)
+                            }}
+                          >
+                            {/* Inside, for a clipped button would clip its touch area too. */}
+                            <span className="block truncate">
+                              {displayMarkdown !== null ? (
+                                <QueryResultRowContent content={displayMarkdown} />
+                              ) : (
+                                title
+                              )}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <ValueCell
@@ -208,18 +238,26 @@ export function QueryResultTable({
                         }
                         prop={cellProperty(block, col, propertyRows)}
                         defs={defs}
+                        onEditing={onEditing}
                       />
                     )}
                   </td>
                 ))}
                 {showPage && (
-                  <td className="px-3 py-1.5 coarse:py-3 text-muted-foreground truncate max-w-[120px]">
+                  <td className={cn(cellClass, 'text-muted-foreground truncate max-w-[120px]')}>
                     {page && <PageLink pageId={page.id} title={page.title} />}
                   </td>
                 )}
+                {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty cell under `headEnd`, which completes the row's hover; not a control */}
+                {headEnd && <td />}
               </tr>
             )
           })}
+          {lastRow && (
+            <tr>
+              <td colSpan={columns.length + (showPage ? 1 : 0) + (headEnd ? 1 : 0)}>{lastRow}</td>
+            </tr>
+          )}
         </tbody>
       </table>
     </ScrollArea>
@@ -233,12 +271,14 @@ function ValueCell({
   display,
   prop,
   defs,
+  onEditing,
 }: {
   block: BlockRow
   col: TableColumn
   display: string
   prop: PropertyRow
   defs: ReturnType<typeof useSpacePropertyDefs>
+  onEditing: QueryResultTableProps['onEditing']
 }): React.ReactElement {
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
   if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
@@ -253,6 +293,7 @@ function ValueCell({
       prop={prop}
       def={defs.get(prop.key)}
       display={display}
+      onEditing={onEditing}
     />
   )
 }

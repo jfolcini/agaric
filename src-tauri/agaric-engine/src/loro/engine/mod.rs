@@ -248,6 +248,10 @@ const FIELD_CONTENT: &str = "content";
 /// is the dense 1-based rank derived from [`LoroTree::children`].
 const FIELD_POSITION: &str = "position";
 const FIELD_DELETED_AT: &str = "deleted_at";
+/// When a space move put the block in this doc, in ms: see
+/// [`LoroEngine::stamp_moved_at`]. Optional, and a build that does not know
+/// the key reads the node without it.
+const FIELD_MOVED_AT: &str = "moved_at";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
@@ -3835,6 +3839,23 @@ mod tree_tests {
             e.read_parent("c").unwrap().as_deref(),
             Some("p"),
             "reconciled pending intent must not re-fire",
+        );
+    }
+
+    #[test]
+    fn a_move_to_the_root_drops_the_wait_for_an_absent_parent() {
+        let mut e = LoroEngine::with_peer_id("DEV-E").unwrap();
+        e.apply_create_block("c", "content", "C", Some("ghost"), 0)
+            .unwrap();
+        e.apply_move_block("c", None, 0).unwrap();
+
+        e.apply_create_block("ghost", "content", "G", None, 1)
+            .unwrap();
+
+        assert_eq!(
+            e.read_parent("c").unwrap(),
+            None,
+            "the block was moved to the root after it was parked there",
         );
     }
 

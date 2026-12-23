@@ -145,7 +145,7 @@ It is a side sheet on the focused block, a bottom sheet on a phone.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the match when there is only one.
+- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the property of the name you typed, else the first match.
   A name the app keeps for itself, such as `bookmark`, is not offered.
   A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 

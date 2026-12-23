@@ -22,11 +22,14 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-import { getPaletteCommand, PALETTE_COMMANDS } from '@/hooks/palette-commands'
+import { allPaletteCommands, getPaletteCommand, PALETTE_COMMANDS } from '@/hooks/palette-commands'
+import { notify } from '@/lib/notify'
 import {
   type NewPageRequest,
   OPEN_NEW_PAGE_DIALOG_EVENT,
+  OPEN_QUICK_CAPTURE_EVENT,
   SHOW_SHORTCUTS_EVENT,
+  SYNC_NOW_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
 } from '@/lib/overlay-events'
 import {
@@ -279,5 +282,89 @@ describe('PALETTE_COMMANDS — the Obsidian keymap’s global chords', () => {
     } finally {
       window.removeEventListener(TOGGLE_PAGE_MODE_EVENT, listener)
     }
+  })
+})
+
+describe('commands for views, spaces and Settings sections (#7604)', () => {
+  const run = (id: string) => {
+    const onClose = vi.fn()
+    getPaletteCommand(id)?.run({ onClose, onEscalate: vi.fn() })
+    expect(onClose).toHaveBeenCalledOnce()
+  }
+  const space = (id: string, name: string) => ({ id, name, accent_color: null })
+
+  beforeEach(() => {
+    useNavigationStore.setState({ currentView: 'pages', pendingSettingsTab: null })
+    useSpaceStore.setState({
+      currentSpaceId: 'S1',
+      availableSpaces: [space('S1', 'Personal'), space('S2', 'Work')],
+    })
+  })
+  afterEach(() => useSpaceStore.setState({ currentSpaceId: null, availableSpaces: [] }))
+
+  it.each([
+    ['go-agenda', 'agenda'],
+    ['go-week', 'weekly'],
+    ['go-month', 'monthly'],
+    ['go-stream', 'stream'],
+  ])('%s opens the journal in its %s mode', (id, mode) => {
+    run(id)
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    expect(useJournalStore.getState().mode).toBe(mode)
+  })
+
+  it('offers the other spaces, and running one switches to it', () => {
+    const ids = () => allPaletteCommands().flatMap(({ id }) => (id.startsWith('switch-') ? id : []))
+    expect(ids()).toEqual(['switch-space-S2'])
+    run('switch-space-S2')
+    expect(useSpaceStore.getState().currentSpaceId).toBe('S2')
+    expect(ids()).toEqual(['switch-space-S1'])
+  })
+
+  it.each([
+    ['settings-appearance', 'appearance'],
+    ['import', 'data'],
+  ])('%s opens Settings on %s', (id, tab) => {
+    run(id)
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+    expect(useNavigationStore.getState().pendingSettingsTab).toBe(tab)
+  })
+
+  it('ends with one command per Settings section, App health last', () => {
+    expect(
+      allPaletteCommands()
+        .slice(-13)
+        .map(({ id }) => id),
+    ).toEqual([
+      'settings-general',
+      'settings-appearance',
+      'settings-editor',
+      'settings-keyboard',
+      'settings-notifications',
+      'settings-spaces',
+      'settings-properties',
+      'settings-agent',
+      'settings-integrations',
+      'settings-sync',
+      'settings-data',
+      'settings-help',
+      'go-status',
+    ])
+  })
+
+  it.each([
+    ['quick-capture', OPEN_QUICK_CAPTURE_EVENT],
+    ['sync-now', SYNC_NOW_EVENT],
+  ])('%s asks the app for it', (id, event) => {
+    const heard = vi.fn()
+    window.addEventListener(event, heard, { once: true })
+    run(id)
+    expect(heard).toHaveBeenCalledOnce()
+  })
+
+  it('Bookmark this page says so when no page is on screen', () => {
+    const error = vi.spyOn(notify, 'error')
+    run('bookmark-page')
+    expect(error).toHaveBeenCalledWith('No page is open to bookmark')
   })
 })
