@@ -1,4 +1,4 @@
-# Session 5085 — the page menu's rows are menu rows
+# Session 5089 — the page menu's rows are menu rows
 
 The rest of PR 6 of the design-system sweep (#7602), which waited for the phone's bars (#7609).
 
