@@ -324,7 +324,7 @@ async function filterMenus({ page, layout, shot }: Scene, roadmap: string): Prom
   })
   await inFilters('Graph', async (scope) => {
     await shotMenu('graph-add-filter', scope)
-    await shotForm('filter-form-values', 'Status', scope)
+    await shotForm('filter-form-values', 'State', scope)
     await shotForm('filter-form-tag', 'Tag', scope)
   })
   await navigateToView(page, 'Advanced query')

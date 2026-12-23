@@ -1,5 +1,5 @@
 /**
- * The References panel's filters, all added from Add filter: Status, Priority,
+ * The References panel's filters, all added from Add filter: State, Priority,
  * Has tag, Property, and Source page's include ("is") and exclude ("is not").
  *
  * A task's state and priority live in their `blocks` columns, so the builder
@@ -66,7 +66,7 @@ test.describe('References filters @pages @search', () => {
     await seedTasks(page)
   })
 
-  test('Status, Priority and a source-page exclude narrow the references', async ({ page }) => {
+  test('State, Priority and a source-page exclude narrow the references', async ({ page }) => {
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
     // Groups sort by page title: Meetings, Projects, Quick Notes.
@@ -74,7 +74,7 @@ test.describe('References filters @pages @search', () => {
     const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
     await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /task E/, /complement/])
 
-    await addFilter(page, references, 'Status', 'TODO')
+    await addFilter(page, references, 'State', 'TODO')
     await expect(rows).toHaveText([/task D/, /task A/, /task B/])
     await expect(showing).toHaveText('Showing 3 of 6 backlinks')
 
@@ -125,6 +125,34 @@ test.describe('References filters @pages @search', () => {
     await expect(rows).toHaveText(everyRow)
     await expect(pills).toHaveCount(0)
   })
+
+  test("a journal source page is named and found in the user's date format, and found by its title", async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [
+      { content: `Filter task F on [[${GETTING_STARTED}]]`, parentId: SEED_IDS.PAGE_DAILY },
+    ])
+    // The seeded journal page is today's.
+    const today = await page.evaluate(() => {
+      localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+      return new Date().toLocaleDateString('en-CA')
+    })
+    const shown = today.split('-').toReversed().join('/')
+    await openPage(page, 'Getting Started')
+    const references = page.getByTestId('linked-references')
+    const form = await pickFilterRow(page, 'Source page', references)
+    const search = form.getByRole('textbox', { name: 'Search source pages' })
+    const pages = form.getByRole('button', { name: /\(\d+\)$/ })
+    for (const typed of [shown.slice(0, 5), today]) {
+      await search.fill(typed)
+      await expect(pages).toHaveText([`${shown}(1)`])
+    }
+    await pages.click()
+    await expect(
+      references.getByRole('group', { name: `Filter: source page is ${shown}` }),
+    ).toBeVisible()
+    await expect(references.getByText(/Filter task [A-F]|complement the/)).toHaveText([/task F/])
+  })
 })
 
 test.describe('References tag and property filters @pages @search', () => {
@@ -166,7 +194,7 @@ test.describe('References tag and property filters @pages @search', () => {
 })
 
 /**
- * Status and Priority `none`, and a Contains term under three characters. `none` is
+ * State and Priority `none`, and a Contains term under three characters. `none` is
  * `Not(Or(<every state or level>))`, which the backend compiles as `NOT COALESCE((inner), 0)` so a
  * NULL column joins the complement; Contains reads the FTS index, which dropped a term under three
  * characters until #6752.
@@ -177,7 +205,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     todoHigh: { content: 'Ref todo-high +1', todo: 'TODO', priority: '1' },
     todoMedium: { content: 'Ref todo-medium', todo: 'TODO', priority: '2' },
     doneHigh: { content: 'Ref done-high', todo: 'DONE', priority: '1' },
-    // A state but no priority, so Status none and Priority none differ.
+    // A state but no priority, so State none and Priority none differ.
     todoBare: { content: 'Ref todo-bare', todo: 'TODO' },
     doneBare: { content: 'Ref done-bare', todo: 'DONE' },
     plain: { content: 'Ref plain +1' },
@@ -218,7 +246,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     }
     await expect(rows).toHaveCount(6)
 
-    await addFilter(page, references, 'Status', 'None')
+    await addFilter(page, references, 'State', 'None')
     await expectListed(['plain'], 'Showing 1 of 6 backlinks')
     await clearFilters()
     await addFilter(page, references, 'Priority', 'None')

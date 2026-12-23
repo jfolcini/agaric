@@ -15,6 +15,7 @@ import {
 } from 'date-fns'
 
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
 
 /** Dynamic week options — reads weekStartsOn from user preference. */
@@ -311,6 +312,11 @@ export function displayPageTitle(title: string): string {
   return isDateFormattedPage(title)
     ? formatJournalTitle(title, readPreference(PREFERENCES.journalDateFormat))
     : title
+}
+
+/** Whether `typed` is in a page's title, as a list shows it or as it is stored. */
+export function matchesPageTitle(title: string, typed: string): boolean {
+  return matchesSearchFolded(displayPageTitle(title), typed) || matchesSearchFolded(title, typed)
 }
 
 /**

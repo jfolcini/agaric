@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 
 import { FilterPill } from '@/components/ui/filter-pill'
 import type { BacklinkFilter, CompareOp } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 
 // ---------------------------------------------------------------------------
 // Props
@@ -77,7 +78,7 @@ function sourcePageSummary(
 ): string {
   const isNot = filter.included.length === 0
   const page = (isNot ? filter.excluded : filter.included)
-    .map((id) => (pageResolver ? pageResolver(id) : `${id.slice(0, 8)}...`))
+    .map((id) => (pageResolver ? displayPageTitle(pageResolver(id)) : `${id.slice(0, 8)}...`))
     .join(', ')
   if (!t) return `source page ${isNot ? 'is not' : 'is'} ${page}`
   return t(isNot ? 'filter.summary.sourcePageIsNot' : 'filter.summary.sourcePageIs', { page })
@@ -97,16 +98,16 @@ export function filterSummary(
       return `${tr('filter.summary.type', 'type')} = ${filter.block_type}`
     }
     case 'TodoState': {
-      return `${tr('filter.summary.status', 'status')} = ${filter.state}`
+      return `${tr('filter.summary.status', 'state')} = ${filter.state}`
     }
     case 'Priority': {
       return `${tr('filter.summary.priority', 'priority')} = ${filter.level}`
     }
     case 'Not': {
-      // The Status / Priority `none` sentinel (`noneOf` in BacklinkFilterForm).
+      // The State / Priority `none` sentinel (`noneOf` in BacklinkFilterForm).
       const inner = filter.filter
       const leaf = inner.type === 'Or' ? inner.filters[0]?.type : undefined
-      if (leaf === 'TodoState') return `${tr('filter.summary.status', 'status')} = none`
+      if (leaf === 'TodoState') return `${tr('filter.summary.status', 'state')} = none`
       if (leaf === 'Priority') return `${tr('filter.summary.priority', 'priority')} = none`
       return tr('filter.default', 'filter')
     }

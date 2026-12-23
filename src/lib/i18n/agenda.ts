@@ -136,10 +136,10 @@ export const agenda: Record<string, string> = {
   'dateChip.clear': 'Clear',
 
   // Translators: Agenda filters (the filter bar above the Agenda's task list): names of the things
-  // you can filter by, in the "Add filter" menu and on filter chips ("Status: TODO"). They are
-  // also inserted as {{label}} in the agendaFilter strings below. "Status" = the task state
+  // you can filter by, in the "Add filter" menu and on filter chips ("State: TODO"). They are
+  // also inserted as {{label}} in the agendaFilter strings below. "State" = the task state
   // (TODO, DONE …); "Property" = a custom field set on blocks.
-  'agendaFilter.status': 'Status',
+  'agendaFilter.status': 'State',
   'agendaFilter.priority': 'Priority',
   'agendaFilter.dueDate': 'Due date',
   'agendaFilter.scheduledDate': 'Scheduled date',
@@ -168,8 +168,8 @@ export const agenda: Record<string, string> = {
   'agendaFilter.agendaFilters': 'Agenda filters',
   'agendaFilter.appliedFilters': 'Applied filters',
 
-  // Translators: Agenda filters: screen-reader labels; {{label}} = a filter name such as "Status"
-  // or "Priority", or a chip's text such as "Status: TODO" or "effort = 2".
+  // Translators: Agenda filters: screen-reader labels; {{label}} = a filter name such as "State"
+  // or "Priority", or a chip's text such as "State: TODO" or "effort = 2".
   'agendaFilter.optionsLabel': '{{label}} options',
   'agendaFilter.editFilter': 'Edit {{label}} filter',
   'agendaFilter.removeFilterLabel': 'Remove {{label}} filter',

@@ -490,7 +490,7 @@ export const properties: Record<string, string> = {
   'filter.tagPrefix': 'préfixe d’étiquette',
   'filter.default': 'filtre',
   'filter.summary.type': 'type',
-  'filter.summary.status': 'statut',
+  'filter.summary.status': 'état',
   'filter.summary.priority': 'priorité',
   'filter.summary.hasTag': 'a l’étiquette',
   'filter.summary.created': 'créé',

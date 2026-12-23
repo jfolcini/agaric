@@ -193,7 +193,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     // The agenda opens on its default status filter.
     const chip = page
       .getByTestId('agenda-filter-builder')
-      .getByRole('button', { name: /^Edit Status: .* filter$/ })
+      .getByRole('button', { name: /^Edit State: .* filter$/ })
     await expect44(chip, 'status chip')
   })
 

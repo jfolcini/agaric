@@ -11,7 +11,8 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
@@ -87,5 +88,34 @@ describe('LinkTargetForm load branches (#2245)', () => {
     await screen.findByText('Roadmap')
 
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('LinkTargetForm journal pages', () => {
+  afterEach(() => localStorage.clear())
+
+  it("shows them in the user's date format, and finds them by it and by the stored title", async () => {
+    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    stubInvoke(mockedInvoke, {
+      list_all_pages_in_space: () => [
+        makePageHeading({ id: 'DAY', content: '2026-06-17' }),
+        makePageHeading({ id: 'PAGE_A', content: 'Roadmap' }),
+      ],
+    })
+    const user = userEvent.setup()
+    const { onSelect } = renderEditor()
+    const rows = () => screen.queryAllByRole('button').map((row) => row.textContent)
+    await screen.findByText('Roadmap')
+    expect(rows()).toEqual(['17/06/2026', 'Roadmap'])
+
+    const field = screen.getByRole('textbox')
+    for (const typed of ['17/06', '2026-06-17']) {
+      await user.clear(field)
+      await user.type(field, typed)
+      expect(rows()).toEqual(['17/06/2026'])
+    }
+    await user.click(screen.getByRole('button', { name: '17/06/2026' }))
+    expect(onSelect).toHaveBeenCalledWith('DAY')
   })
 })

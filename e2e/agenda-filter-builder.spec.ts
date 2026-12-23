@@ -28,7 +28,7 @@ import {
  * inline by a Getting Started block, a `block_tag_refs` row the mock does not
  * model, so a filter on them would pin seed drift.
  *
- * | Task                  | Status | Priority | errand |
+ * | Task                  | State  | Priority | errand |
  * |-----------------------|--------|----------|--------|
  * | Buy groceries         | TODO   | 1        | yes    |
  * | Review pull requests  | DOING  | 2        |        |
@@ -117,7 +117,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
   })
 
   test('status alone, then clearing restores the full list', async ({ page }) => {
-    await addFilter(page, 'Status', check('TODO'))
+    await addFilter(page, 'State', check('TODO'))
     await expectListed(page, [
       'Buy groceries',
       'Ship v2.0 release',
@@ -153,7 +153,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
   test('status, priority and tag combine, then clearing restores the full list', async ({
     page,
   }) => {
-    await addFilter(page, 'Status', check('TODO'))
+    await addFilter(page, 'State', check('TODO'))
     await addFilter(page, 'Priority', check('1'))
     await expectListed(page, ['Buy groceries', 'Ship v2.0 release', 'Submit report'])
 
@@ -228,7 +228,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
 
     await page.getByRole('button', { name: 'Remove context = @office filter', exact: true }).click()
     await page.getByRole('button', { name: 'Remove Due date filter', exact: true }).click()
-    await expect(page.getByRole('group', { name: 'Edit Status: TODO, DOING filter' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Edit State: TODO, DOING filter' })).toBeVisible()
     await expectListed(page, DEFAULT_LIST)
   })
 })
@@ -370,7 +370,7 @@ test.describe('Agenda date dimensions and the chip edit popover (#7343) @journal
     await expect(page.getByTestId('agenda-results-item')).toHaveCount(0)
 
     await noMatch.getByRole('button', { name: 'Clear all filters', exact: true }).click()
-    await expect(page.getByRole('group', { name: 'Edit Status: TODO, DOING filter' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Edit State: TODO, DOING filter' })).toBeVisible()
     await expectListed(page, OPEN_TASKS)
   })
 })

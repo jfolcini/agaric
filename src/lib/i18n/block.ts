@@ -490,13 +490,13 @@ export const block: Record<string, string> = {
   'block.attachDropZoneCaption': 'Drop to attach — images, text, PDF, JSON, ZIP (max 50 MB)',
 
   // Translators: Toolbar shown when several blocks are selected. "selected" follows the number of
-  // selected blocks ("3 selected"). State, Priority, Date and Tag are its buttons; "No status" and
+  // selected blocks ("3 selected"). State, Priority, Date and Tag are its buttons; "No state" and
   // "No priority" take the state or the priority off. The toast after Tag: {{tag}} is the tag's
   // name, {{count}} = tagged blocks. Then the Delete button and its confirmation dialog (title, body,
   // confirm button); {{count}} = selected blocks.
   'blockContext.selected': 'selected',
   'blockContext.state': 'State',
-  'blockContext.noStatus': 'No status',
+  'blockContext.noStatus': 'No state',
   'blockContext.priority': 'Priority',
   'blockContext.noPriority': 'No priority',
   'blockContext.date': 'Date',

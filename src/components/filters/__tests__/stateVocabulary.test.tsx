@@ -1,6 +1,6 @@
 /**
  * The search "State" builder form and the backlink
- * "Status" rows MUST share ONE canonical task-state vocabulary so
+ * "State" rows MUST share ONE canonical task-state vocabulary so
  * the two surfaces can never re-diverge.
  *
  * This test renders both forms and asserts:
@@ -30,7 +30,7 @@ describe('state/status vocabulary is a single shared source', () => {
     expect(STATE_FILTER_VALUES).toBe(TASK_STATE_AUTOCOMPLETE_VALUES)
   })
 
-  it('search State and backlink Status offer the identical canonical set', () => {
+  it('search State and backlink State offer the identical canonical set', () => {
     const search = render(<SearchStateFilterForm onAddFilter={() => {}} />)
     const searchSelect = search.getByLabelText(t('search.filterHelper.stateValueLabel'))
     const searchValues = optionValuesOf(searchSelect)

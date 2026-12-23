@@ -45,7 +45,7 @@ describe('useQueryTableColumns', () => {
   it('leaves out the task fields no loaded row holds, and still offers them', () => {
     const { headings, pickable } = renderColumns({ results: [plain] })
     expect(headings()).toEqual(['Content'])
-    expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled'])
+    expect(pickable()).toEqual(['State', 'Priority', 'Due date', 'Scheduled'])
   })
 
   it('brings a task field back, in its place, when a row that holds it loads', () => {
@@ -55,10 +55,10 @@ describe('useQueryTableColumns', () => {
     })
     expect(headings()).toEqual(['Content', 'Author'])
     rerender({ results: [plain, task], props: { B1: { author: 'Herbert' } } })
-    expect(headings()).toEqual(['Content', 'Status', 'Due date', 'Author'])
+    expect(headings()).toEqual(['Content', 'State', 'Due date', 'Author'])
     const planned = makeBlock({ id: 'B3', priority: '1', scheduled_date: '2099-01-02' })
     rerender({ results: [plain, task, planned], props: { B1: { author: 'Herbert' } } })
-    expect(headings()).toEqual(['Content', 'Status', 'Priority', 'Due date', 'Scheduled', 'Author'])
+    expect(headings()).toEqual(['Content', 'State', 'Priority', 'Due date', 'Scheduled', 'Author'])
   })
 
   it('names each property once, by key, as the property dialog writes it', () => {
@@ -66,7 +66,7 @@ describe('useQueryTableColumns', () => {
       results: [plain, task],
       props: { B1: { 'year-read': '2026', author: 'Herbert' }, B2: { author: 'Le Guin' } },
     })
-    expect(headings()).toEqual(['Content', 'Status', 'Due date', 'Author', 'Year Read'])
+    expect(headings()).toEqual(['Content', 'State', 'Due date', 'Author', 'Year Read'])
     expect(result.current.columns.at(-1)).toEqual({
       key: 'prop:year-read',
       label: 'Year Read',
@@ -86,15 +86,15 @@ describe('useQueryTableColumns', () => {
     })
     const emptied = [plain, { ...task, todo_state: null, due_date: null }]
     rerender({ results: emptied })
-    expect(headings()).toEqual(['Content', 'Status', 'Due date', 'Author'])
-    expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled', 'Author'])
+    expect(headings()).toEqual(['Content', 'State', 'Due date', 'Author'])
+    expect(pickable()).toEqual(['State', 'Priority', 'Due date', 'Scheduled', 'Author'])
 
     // Also when more columns come than have gone.
     const props = { B1: { genre: 'a', isbn: 'b', pages: 'c', rating: 'd' } }
     rerender({ results: emptied, props })
     expect(headings()).toEqual([
       'Content',
-      'Status',
+      'State',
       'Due date',
       'Author',
       'Genre',
@@ -105,7 +105,7 @@ describe('useQueryTableColumns', () => {
 
     rerender({ expression: `${TABLE} type:tag`, results: emptied })
     expect(headings()).toEqual(['Content'])
-    expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled'])
+    expect(pickable()).toEqual(['State', 'Priority', 'Due date', 'Scheduled'])
   })
 
   it('shows the columns a query names in its order, whether a row holds them or not', () => {
@@ -115,7 +115,7 @@ describe('useQueryTableColumns', () => {
       props: { B2: { author: 'Le Guin' } },
     })
     expect(headings()).toEqual(['Content', 'Rating', 'Priority'])
-    expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled', 'Author', 'Rating'])
+    expect(pickable()).toEqual(['State', 'Priority', 'Due date', 'Scheduled', 'Author', 'Rating'])
     expect(result.current.picker.columns.map((col) => col.label)).toEqual(['Rating', 'Priority'])
     expect(result.current.picker.named).toBe(true)
   })

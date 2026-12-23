@@ -291,8 +291,8 @@ describe('BacklinkFilterBuilder', () => {
 
     // The filters the parent holds carry the `_addId` stamp; a fresh one does not.
     it.each([
-      ['Status', 'TODO'],
-      ['Status', 'None'],
+      ['State', 'TODO'],
+      ['State', 'None'],
       ['Priority', '1'],
       ['Priority', 'None'],
     ])('detects a duplicate %s = %s filter', async (row, choice) => {
