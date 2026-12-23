@@ -359,7 +359,7 @@ impl ChunkAccumulator {
 /// asymmetry with `restored_cohort`, which is alive again after its UPDATE so
 /// `dispatch_restore_descendants` can resolve the space inline. Boot replay
 /// takes both cohorts from the engine (`engine_cohort`) and the space from the
-/// seed's own `space_id`.
+/// seed's own `space_id`, when that space's engine holds the seed.
 #[derive(Debug, Default)]
 pub struct ApplyEffects {
     /// Block ids restored by a `RestoreBlock` apply: seed AND every descendant
@@ -387,9 +387,10 @@ pub struct ApplyEffects {
     /// on boot replay, which reads the engine.
     pub deleted_cohort: Vec<String>,
     /// Space id resolved for the `DeleteBlock` seed at PRE-UPDATE time (on boot
-    /// replay, from the seed's own `space_id`). `None` for every other op type and for deletes of blocks with
-    /// no resolvable space (rare, pre-spaces data). Required because
-    /// `resolve_block_space` filters `deleted_at IS NULL`.
+    /// replay, from the seed's own `space_id`). `None` for every other op type
+    /// and for deletes of blocks with no resolvable space (rare, pre-spaces
+    /// data). Required because `resolve_block_space` filters
+    /// `deleted_at IS NULL`.
     pub delete_space_id: Option<agaric_store::space::SpaceId>,
     /// Blocks whose INHERITED tombstone a `MoveBlock`'s un-sweep re-derived,
     /// with the `deleted_at` the move's tail settled on. Empty for every op type
@@ -736,10 +737,7 @@ async fn apply_delete_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: DeleteBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay
-        && let Some(space) =
-            agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id).await?
-    {
+    if replay && let Some(space) = replayed_cascade_space(conn, state, record, &p.block_id).await? {
         effects.deleted_cohort = {
             let mut guard = state.registry.for_space(&space, &record.device_id)?;
             engine_cohort(guard.engine_mut(), p.block_id.as_str(), None)?
@@ -779,10 +777,7 @@ async fn apply_restore_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay
-        && let Some(space) =
-            agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id).await?
-    {
+    if replay && let Some(space) = replayed_cascade_space(conn, state, record, &p.block_id).await? {
         {
             let mut guard = state.registry.for_space(&space, &record.device_id)?;
             let engine = guard.engine_mut();
@@ -833,6 +828,29 @@ async fn apply_restore_block_op(
     .await?;
 
     Ok(PreOpState::Deferred)
+}
+
+/// The space whose engine shows the cascade of a replayed delete or restore.
+/// `None` when that engine does not hold the block, which sends the op down the
+/// live path, over SQL alone: SQL already names the space of a later move in the
+/// tail, and that move's replay seeds the new space's engine from SQL.
+async fn replayed_cascade_space(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    record: &OpRecord,
+    block_id: &agaric_core::ulid::BlockId,
+) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
+    let Some(space) =
+        agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, block_id).await?
+    else {
+        return Ok(None);
+    };
+    let held = state
+        .registry
+        .for_space(&space, &record.device_id)?
+        .engine_mut()
+        .contains_block(block_id.as_str());
+    Ok(held.then_some(space))
 }
 
 /// The cascade of a replayed delete or restore: `seed`'s subtree reached

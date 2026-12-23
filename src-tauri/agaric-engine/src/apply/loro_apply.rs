@@ -1355,7 +1355,7 @@ pub async fn apply_delete_block_via_loro(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    // Not `replay`: a replayed delete of a block whose space resolves takes the
+    // Not `replay`: a replayed delete of a block its engine holds takes the
     // engine's cascade instead (`kernel::apply_delete_block_op`).
     let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, false).await? else {
         super::sql_only_fallback::record(
