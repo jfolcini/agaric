@@ -112,6 +112,18 @@ describe('#3336 mobile command palette shell', () => {
     expect(palette).not.toHaveClass('max-h-[80dvh]')
   })
 
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])('lists Focus mode only beside a sidebar (phone layout: %s)', async (phone, count) => {
+    mockedUseIsMobile.mockReturnValue(phone)
+    render(<CommandPalette />)
+    openPalette()
+    await userEvent.type(screen.getByTestId('command-palette-input'), '>')
+    await screen.findByTestId('palette-cmd-toggle-theme')
+    expect(screen.queryAllByTestId('palette-cmd-toggle-focus-mode')).toHaveLength(count)
+  })
+
   it('retains the wider, viewport-capped desktop dialog shell', () => {
     mockedUseIsMobile.mockReturnValue(false)
     render(<CommandPalette />)

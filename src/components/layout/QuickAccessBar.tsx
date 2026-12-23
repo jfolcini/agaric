@@ -37,6 +37,7 @@ import { PageIcon } from '@/components/common/PageIcon'
 import { RecentPageChip } from '@/components/ui/recent-page-chip'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
@@ -72,6 +73,7 @@ export function QuickAccessBar(): React.ReactElement | null {
   // A touch phone, portrait or landscape: the phone header has no room for it.
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
+  const focusMode = useFocusMode().on
 
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
   const isSettings = useNavigationStore((s) => s.currentView === 'settings')
@@ -148,7 +150,10 @@ export function QuickAccessBar(): React.ReactElement | null {
     return () => ro.disconnect()
   }, [])
 
-  if (visible.length === 0 || isSettings || tabBarShown || (isTouch && phoneLayout)) return null
+  // Focus mode takes the row out here, not in CSS: the scroller's layout counts on it.
+  if (visible.length === 0 || isSettings || tabBarShown || focusMode || (isTouch && phoneLayout)) {
+    return null
+  }
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- roving-tabindex keyboard navigation: the <nav> intercepts arrow keys delegated up from its focused recent chips to move focus between them. The chips are the interactive controls; the <nav> only routes keys.

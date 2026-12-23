@@ -6,12 +6,14 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands, strictInvokeFallback, stubInvoke } from '@/__tests__/helpers/invoke'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { toast } from '@/__tests__/mocks/sonner'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { i18n } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 vi.mock('@tauri-apps/api/core', async () => {
@@ -57,9 +59,37 @@ beforeEach(() => {
     tabs: [{ id: '0', pageStack: [], label: '' }],
     activeTabIndex: 0,
   })
+  useSpaceStore.setState({ currentSpaceId: null })
 })
 
 describe('QueryResultTable', () => {
+  it('shows a page’s icon before its title, which stays the name', () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    seedPageIcons('SPACE_1', { P1: '🌱' })
+    stubInvoke(vi.mocked(invoke), {
+      list_property_defs: () => ({ items: [], next_cursor: null, has_more: false, total_count: 0 }),
+    })
+    render(
+      <QueryResultTable
+        results={[
+          makeBlock({
+            id: 'P1',
+            block_type: 'page',
+            content: 'Plan',
+            parent_id: null,
+            page_id: 'P1',
+          }),
+        ]}
+        columns={defaultColumns}
+        pageTitles={new Map()}
+        sortKey={null}
+        sortDir="asc"
+        onColumnSort={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Plan' })).toHaveTextContent('🌱Plan')
+  })
+
   it('renders a table with correct column headers', () => {
     const columns: TableColumn[] = [
       { key: 'content', label: 'Content' },

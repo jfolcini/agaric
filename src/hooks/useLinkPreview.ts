@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { unwrap } from '@/lib/app-error'
 import { commands, type LinkMetadata } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 
@@ -195,6 +196,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       if (e.key !== 'Escape') return
       if (e.defaultPrevented) return
       if (activeUrlRef.current === null) return
+      e.preventDefault()
       dismissPreview()
     },
     [dismissPreview],
@@ -210,6 +212,8 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
     container.addEventListener('focusin', handleFocusIn)
     container.addEventListener('focusout', handleFocusOut)
     window.addEventListener('keydown', handleKeyDown)
+    // The app's own Escape listener, where it runs first, prevents the key and sends this.
+    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, dismissPreview)
 
     return () => {
       container.removeEventListener('pointerenter', handlePointerEnter, true)
@@ -217,6 +221,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
       container.removeEventListener('focusin', handleFocusIn)
       container.removeEventListener('focusout', handleFocusOut)
       window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, dismissPreview)
       activeUrlRef.current = null
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current)
@@ -230,6 +235,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
     handleFocusIn,
     handleFocusOut,
     handleKeyDown,
+    dismissPreview,
   ])
 
   return state

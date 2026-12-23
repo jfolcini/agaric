@@ -67,6 +67,7 @@ import {
   writePreference,
 } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 
 /** localStorage key holding the ISO timestamp of the last successful update check. */
 export const LAST_UPDATE_CHECK_STORAGE_KEY = PREFERENCES.lastUpdateCheck.key
@@ -241,6 +242,7 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
     // again would be replayed on the text the flush wrote, its change twice.
     unwrap(await commands.flushAllDrafts())
     await update.downloadAndInstall()
+    await saveBeforeExit()
     await relaunch()
   } catch (err) {
     logger.error('updater', 'Update install failed', undefined, err)

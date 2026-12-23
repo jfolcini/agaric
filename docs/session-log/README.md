@@ -8,7 +8,7 @@ Per-session entries. **One file per session.**
 - `session-NNNa-<slug>.md` — a merged duplicate number, split. When two merged logs share a number, every log holding it gets a, b and so on in merge order, retroactively, and its `# Session NNN` heading gains the same letter; that rename is the one change to a merged log the guards accept. New logs never take a suffix.
 - `sessions-NNNN-NNNN.md` — frozen archives of 100 sessions each (`sessions-0001-0100.md` … `sessions-4601-4700.md`), newest first, one `## Session N` section per session.
 
-`just session-archive` folds every closed hundred (every hundred below the one holding the highest number) into its archive: headings down one level, newest first, links pointed at the archive. It prints the commit command, which skips `session-log-immutable`. The newest, still-partial hundred stays as individual files; the numbering guard reads its max from them. The [reflect](../../.claude/skills/reflect/SKILL.md) skill runs it first.
+`just session-archive` folds every closed hundred (every hundred below the one holding the highest number) into its archive: headings down one level, newest first, links pointed at the archive. It prints the commit command, which skips `session-log-immutable`. The newest hundred stays as individual files, even once it is complete; the numbering guard reads its max from them. The [reflect](../../.claude/skills/reflect/SKILL.md) skill runs it first.
 
 ## Discovery
 

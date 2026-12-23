@@ -12,7 +12,7 @@
 
 import { CalendarCheck, FilterX } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
@@ -21,6 +21,7 @@ import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import { placedInAgenda } from '@/components/agenda/task-buckets'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { PageIcon } from '@/components/common/PageIcon'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
@@ -49,6 +50,7 @@ import {
 } from '@/lib/agenda-sort'
 import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
@@ -73,6 +75,8 @@ export interface AgendaResultsProps {
   onNavigateToPage?: NavigateToPageFn | undefined
   /** Whether any filters are active (affects empty state messaging) */
   hasActiveFilters: boolean
+  /** The filters the blocks answer: other ones are another list, so its cursor starts over. */
+  filters?: AgendaFilter[] | undefined
   /** Clear all filters callback */
   onClearFilters: () => void
   /** Resolved page titles for breadcrumbs */
@@ -130,6 +134,7 @@ export function AgendaResults({
   onLoadMore,
   onNavigateToPage,
   hasActiveFilters,
+  filters,
   onClearFilters,
   pageTitles,
   groupBy,
@@ -203,12 +208,9 @@ export function AgendaResults({
   // reference with identical contents does NOT trigger a refetch.
   const allBlockIds = useMemo(() => blocks.map((b) => b.id), [blocks])
 
-  const {
-    focusedIndex,
-    setFocusedIndex,
-    handleKeyDown: navHandleKeyDown,
-  } = useListKeyboardNavigation({
+  const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
     itemCount: flatItems.length,
+    resetKey: JSON.stringify([currentSpaceId, filters, sortBy, groupBy]),
     homeEnd: true,
     pageUpDown: true,
     onSelect: (idx) => {
@@ -216,11 +218,6 @@ export function AgendaResults({
       if (block) handleItemClick(block)
     },
   })
-
-  // Reset focused index when blocks / sort / group change
-  useEffect(() => {
-    setFocusedIndex(0)
-  }, [blocks, sortBy, groupBy, setFocusedIndex])
 
   // ── Virtualization ──────────────────────────────────────────────
   // Map group labels to i18n keys for known groups; consumed by the
@@ -455,6 +452,12 @@ export function AgendaResults({
                 action={row.group.special === 'Overdue' && <MoveToToday tasks={row.group.blocks} />}
               >
                 <h2 data-testid="agenda-group-header">
+                  {groupBy === 'page' && (
+                    <PageIcon
+                      pageId={row.group.blocks[0]?.page_id ?? ''}
+                      className="me-1 align-text-bottom"
+                    />
+                  )}
                   <SectionCount label={displayLabel} count={row.group.blocks.length} />
                 </h2>
               </SectionGroupHeader>

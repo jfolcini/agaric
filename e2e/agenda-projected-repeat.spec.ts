@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  activePopover,
   activeSheet,
   expect,
   focusBlockById,
@@ -48,7 +49,7 @@ function iso(d: Date): string {
 }
 
 /**
- * The local calendar day `offset` days from today as the drawer's date field shows it at rest:
+ * The local calendar day `offset` days from today as the drawer's date shows it:
  * as the date chips do, "Dec 3", with the year when it is not this year's.
  */
 function chipDay(offset: number): string {
@@ -194,17 +195,27 @@ async function setDrawerField(page: Page, key: string, value: string): Promise<v
   await input.press('Enter')
 }
 
-/** The open drawer's value for each of `keys`. */
+/** Type `value` in the date editor of the open drawer's `key`. */
+async function setDrawerDate(page: Page, key: string, value: string): Promise<void> {
+  await activeSheet(page).getByTestId(`property-value-input-${key}`).click()
+  await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill(value)
+  await page.keyboard.press('Enter')
+  await expect(activePopover(page)).toHaveCount(0)
+}
+
+/** The open drawer's value for each of `keys`; a date is the text of its button. */
 async function drawerValues(page: Page, keys: string[]): Promise<Record<string, string>> {
   const sheet = activeSheet(page)
   const values: Record<string, string> = {}
   for (const key of keys) {
-    const input =
+    const control =
       key === 'due'
-        ? sheet.locator('input[aria-label="Due value"]')
-        : sheet.locator(`input[data-testid="property-value-input-${key}"]`)
-    await expect(input).toBeVisible()
-    values[key] = await input.inputValue()
+        ? sheet.getByRole('button', { name: 'Due value' })
+        : sheet.getByTestId(`property-value-input-${key}`)
+    await expect(control).toBeVisible()
+    values[key] = ['due', 'repeat-until'].includes(key)
+      ? ((await control.textContent()) ?? '')
+      : await control.inputValue()
   }
   return values
 }
@@ -363,7 +374,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
     await setDrawerField(page, 'repeat-count', '1')
     await closePropertyDrawer(page)
     await openPropertyDrawer(page, boundedId)
-    await setDrawerField(page, 'repeat-until', today)
+    await setDrawerDate(page, 'repeat-until', today)
     await closePropertyDrawer(page)
     await settleBackend(page)
 
@@ -401,7 +412,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
       boundedRows,
     }).toEqual({
       ruledAfterReopen: { repeat: 'weekly', 'repeat-count': '1' },
-      boundedAfterReopen: { 'repeat-until': today },
+      boundedAfterReopen: { 'repeat-until': chipDay(0) },
       nextOccurrence: {
         due: chipDay(7),
         repeat: 'weekly',

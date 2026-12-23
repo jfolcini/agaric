@@ -908,10 +908,16 @@
  * comes later and wins. A colour neither block names is Light's or Dark's own. */
 :root:where([data-look='spore']) {
   --font-note: var(--font-literata);
-  --radius: 0.375rem;
   /* Not `none`, which would void the ring it shares a `box-shadow` with. */
   --elevation-resting: 0 0 #0000;
   --graph-node: oklch(0.6 0.04 65);
+}
+/* The corners are on the cards of *Look* too, where the other look is around them. */
+:is(:root, .theme-light, .dark):where([data-look='spore']) {
+  --radius: 0.375rem;
+}
+:is(.theme-light, .dark):where([data-look='plain']) {
+  --radius: 0.5rem;
 }
 :is(:root, .theme-light):where([data-look='spore']:not(.dark)) {
   --background: oklch(0.972 0.014 88);
@@ -1271,11 +1277,12 @@
     );
   mask-composite: intersect;
 }
-/* From the scroller's corner, past its padding; full above the first note alone,
- * which has the day's heading over it only where that is shown. */
+/* From the pane's corner, which on a phone's side is far past the centred column;
+ * full above the first note alone, which has the day's heading over it only where
+ * that is shown. */
 [data-day-picture='phone'] {
   top: calc(-1 * var(--pane-gutter));
-  right: calc(-1 * var(--pane-gutter));
+  right: calc((100% - 100vw + var(--safe-area-left) + var(--safe-area-right)) / 2);
   mask-image: linear-gradient(#000, var(--under-text) var(--pane-gutter));
 
   @media (width >= 48rem) {
@@ -2390,6 +2397,13 @@ mark[data-highlight-color='purple'] {
 .block-link-chip:hover,
 .block-link-chip:active {
   @apply decoration-link;
+}
+/* The page's icon, before its name. Generated, so it is not text: a copy and
+   Find in page pass it by, and `/ ''` keeps it out of the link's accessible
+   name. The no-break space keeps it on the line of the name's first word,
+   which a margin would not. */
+.block-link-chip[data-icon]::before {
+  content: attr(data-icon) '\202F' / '';
 }
 /* Broken / deleted block link: visual affordance for [[ULID]] pointing
    to a soft-deleted or purged block. Below `.block-link-chip`: same
@@ -3746,7 +3760,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
     background-color: Highlight;
   }
   /* A transparent border is forced to the text colour like any other, which
-     would underline every tab but the chosen one. */
+     would draw a line over every page tab but the chosen one. */
   [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
     border-color: Canvas;
   }
@@ -3941,6 +3955,29 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   --recents-shift: calc(-1 * var(--recents-h));
   > [data-recents] {
     visibility: hidden;
+  }
+}
+
+/* ── Focus mode (#7600) ───────────────────────────────────────
+ * The title, its tags and the notes: `display: none`, so neither Tab nor a screen reader reaches
+ * the rest. `QuickAccessBar` takes itself out. On touch the text's bar is pinned over the keyboard
+ * and stays. */
+[data-focus-mode] {
+  :is(
+    [data-slot='sidebar'],
+    [data-slot='app-header'],
+    [data-slot='tab-bar'],
+    [data-slot='title-actions'],
+    [data-slot='feature-page-header-actions'],
+    [data-slot='feature-page-header-kebab'],
+    [data-slot='below-notes'],
+    [data-view-toolbar]:not(:has([data-pinned]))
+  ) {
+    display: none !important;
+  }
+  /* What the pinned bar keeps clear of on its left. */
+  [data-slot='sidebar-inset'] {
+    --sidebar-cover: 0px !important;
   }
 }
 

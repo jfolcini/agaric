@@ -395,7 +395,13 @@ describe('useBlockTouchLongPress', () => {
       } as unknown as React.MouseEvent)
     })
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(hook.openContextMenu).toHaveBeenCalledWith(300, 400, undefined, undefined)
+    expect(hook.openContextMenu).toHaveBeenCalledWith(
+      300,
+      400,
+      undefined,
+      undefined,
+      expect.any(Element),
+    )
     div.remove()
     hook.unmount()
   })
@@ -414,7 +420,13 @@ describe('useBlockTouchLongPress', () => {
         target: span,
       } as unknown as React.MouseEvent)
     })
-    expect(hook.openContextMenu).toHaveBeenCalledWith(50, 60, 'https://fallback.com', undefined)
+    expect(hook.openContextMenu).toHaveBeenCalledWith(
+      50,
+      60,
+      'https://fallback.com',
+      undefined,
+      expect.any(Element),
+    )
     span.remove()
     hook.unmount()
   })
@@ -440,7 +452,13 @@ describe('useBlockTouchLongPress', () => {
         target: label,
       } as unknown as React.MouseEvent)
     })
-    expect(hook.openContextMenu).toHaveBeenCalledWith(5, 6, undefined, 'TARGET01')
+    expect(hook.openContextMenu).toHaveBeenCalledWith(
+      5,
+      6,
+      undefined,
+      'TARGET01',
+      expect.any(Element),
+    )
     chip.remove()
     hook.unmount()
   })
@@ -470,7 +488,13 @@ describe('useBlockTouchLongPress', () => {
         target: div,
       } as unknown as React.MouseEvent)
     })
-    expect(hook.openContextMenu).toHaveBeenCalledWith(10, 20, undefined, undefined)
+    expect(hook.openContextMenu).toHaveBeenCalledWith(
+      10,
+      20,
+      undefined,
+      undefined,
+      expect.any(Element),
+    )
     div.remove()
     hook.unmount()
   })
@@ -508,7 +532,13 @@ describe('useBlockTouchLongPress', () => {
     // The press is over: a later right-click opens as usual.
     contextMenuAt(0)
     expect(hook.openContextMenu).toHaveBeenCalledTimes(2)
-    expect(hook.openContextMenu).toHaveBeenLastCalledWith(300, 400, undefined, undefined)
+    expect(hook.openContextMenu).toHaveBeenLastCalledWith(
+      300,
+      400,
+      undefined,
+      undefined,
+      expect.any(Element),
+    )
     div.remove()
     hook.unmount()
   })

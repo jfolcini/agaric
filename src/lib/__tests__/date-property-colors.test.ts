@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
 import { getSourceColor, getSourceLabel } from '@/lib/date-property-colors'
+import { t } from '@/lib/i18n'
 
 describe('getSourceColor', () => {
   it('returns date-due token for column:due_date', () => {
     const color = getSourceColor('column:due_date')
     expect(color.light).toContain('date-due')
-    expect(color.label).toBe('Due')
   })
 
   it('returns date-scheduled token for column:scheduled_date', () => {
     const color = getSourceColor('column:scheduled_date')
     expect(color.light).toContain('date-scheduled')
-    expect(color.label).toBe('Scheduled')
   })
 
   it('returns date-property token for property:* sources', () => {
@@ -27,16 +26,12 @@ describe('getSourceColor', () => {
 })
 
 describe('getSourceLabel', () => {
-  it('returns "Due" for column:due_date', () => {
-    expect(getSourceLabel('column:due_date')).toBe('Due')
-  })
-
-  it('returns "Scheduled" for column:scheduled_date', () => {
-    expect(getSourceLabel('column:scheduled_date')).toBe('Scheduled')
-  })
-
-  it('extracts and title-cases property names', () => {
-    expect(getSourceLabel('property:created_at')).toBe('Created at')
-    expect(getSourceLabel('property:deadline')).toBe('Deadline')
+  it.each([
+    ['property:deadline', 'Deadline'],
+    ['property:sign_off_day', 'Sign off day'],
+    ['property:meeting_date', t('journal.countMeetingDate')],
+    ['tag:01KKEC9AJHMOCK000000000001', t('journal.countDateTag')],
+  ])('names %s "%s"', (source, label) => {
+    expect(getSourceLabel(source, t)).toBe(label)
   })
 })

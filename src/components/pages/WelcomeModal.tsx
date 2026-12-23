@@ -19,10 +19,11 @@ import { notify } from '@/lib/notify'
 // The onboarding flag helpers live in `@/lib/onboarding` (outside
 // this lazy chunk) so the App shell can gate-mount the modal without
 // fetching this chunk on every boot.
-import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
+import { isOnboardingDone, markOnboardingDone, WELCOME_CLOSED_EVENT } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
 import { useJournalStore } from '@/stores/journal'
@@ -127,7 +128,8 @@ async function ensureExamplePage(t: TFunction, touch: boolean): Promise<string> 
 
 /**
  * Put the caret in the last line of today's page. The journal does it itself
- * where the day has no line yet, but not for one it finds written on.
+ * where the day has no line yet, but not for one it finds written on. A sheet
+ * that an Android shortcut opened as the welcome closed keeps the focus.
  */
 async function focusToday(): Promise<void> {
   const spaceId = useSpaceStore.getState().currentSpaceId
@@ -136,7 +138,7 @@ async function focusToday(): Promise<void> {
   const page = unwrap(await commands.getJournalPageByDate(getTodayString(), scope))
   if (page === null) return
   const line = (await loadLines(page.id, spaceId)).findLast((b) => b.parent_id === page.id)
-  if (line) useBlockStore.getState().setFocused(line.id)
+  if (line && !isOverlayOpen()) useBlockStore.getState().setFocused(line.id)
 }
 
 interface WelcomeRowProps {
@@ -201,8 +203,12 @@ export function WelcomeModal() {
     [handleDismiss],
   )
 
-  // Close for now, and come back at the next start: an Android shortcut behind
-  // the app's icon asks for this, and its user has not answered the welcome. So
+  useEffect(() => {
+    if (!open) window.dispatchEvent(new CustomEvent(WELCOME_CLOSED_EVENT))
+  }, [open])
+
+  // Close for now, and come back at the next start: an Android shortcut into the
+  // running app asks for this, and its user has not answered the welcome. So
   // does the `closeOverlays` key, but Escape, its default, reaches the dialog
   // first and dismisses it for good.
   useEffect(() => {
@@ -302,14 +308,15 @@ export function WelcomeModal() {
           e.preventDefault()
           startRef.current?.focus({ focusVisible: false })
         }}
-        // Not when the close left the view that block is on (the example page, Settings).
+        // Not when the close left the view that block is on (the example page, Settings),
+        // or an Android shortcut opened a sheet that has the focus.
         onCloseAutoFocus={() => {
           const blockId = caretBlock.current
           let shown = false
           forEachPageStore((_pageId, store) => {
             shown ||= storeOwnsBlock(store, blockId)
           })
-          if (!shown) return
+          if (!shown || isOverlayOpen()) return
           useBlockStore.getState().setFocused(blockId)
           // An editor that opened behind the welcome was refused the focus, so it is
           // still open and the store already names its block.

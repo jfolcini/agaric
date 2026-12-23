@@ -32,7 +32,7 @@ The Week and Stream views always edit in blocks.
 In the Week and Stream views, the ⋮ at the right of a saved day's header holds *Bookmark* and *Move to Trash*, and a line down its left side marks today.
 
 In the Week view, a day lists the open tasks from other pages that are due or scheduled that day, under its own notes; a task with both dates is under both days.
-Its header counts the entries dated by any other date property, and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
+Its header counts the entries dated by any other date property or by a date tag (`#date/2026-06-15`), and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
 In a wide window (about 1550 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
 A column has the first words of the day's notes and the open tasks dated that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
@@ -82,7 +82,7 @@ A row is dragged from anywhere on it, a task in the notes by its grip, which ins
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
 Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
 `Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing.
-A toast names the task and its new date, and offers *Undo*.
+A toast names the task and its new date, and offers *Undo*. When a drop changes both dates and the scheduled one cannot be saved, it says so, and its *Undo* takes back the due date.
 
 ## Tasks panel (Day view)
 
@@ -184,7 +184,11 @@ In the Week view a task leaves out the day it is listed under, from today on.
 ## Inline date editing
 
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
-Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
+Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
+A block's dates, a date property and a date in a query's table open the same editor.
+
+The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15` and `2026-04-15`, and says which day it read; Enter applies it, Escape cancels.
+A weekday or a day of the month is the next one, today included.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks

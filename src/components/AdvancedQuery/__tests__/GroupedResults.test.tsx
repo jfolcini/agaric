@@ -22,8 +22,10 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { GroupedResults } from '@/components/AdvancedQuery/GroupedResults'
 import type { ActiveBlockRow, GroupSpec, QueryGroup } from '@/lib/bindings'
+import { useSpaceStore } from '@/stores/space'
 
 /** Build a `QueryResultRow`-shaped member row (ActiveBlockRow + score). */
 function makeRow(overrides: Partial<ActiveBlockRow> = {}): ActiveBlockRow & { score: null } {
@@ -74,8 +76,10 @@ describe('GroupedResults header labels (#1447)', () => {
     expect(screen.queryByText(tagId)).not.toBeInTheDocument()
   })
 
-  it('resolves a Page group key (block id) to its title via pageTitles', () => {
+  it('resolves a Page group key (block id) to its icon and its title via pageTitles', () => {
     const pageId = '01J000000000000000000PAGE0'
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    seedPageIcons('SPACE_1', { [pageId]: '🌱' })
     render(
       <GroupedResults
         groups={[makeGroup({ key: pageId, count: 2 })]}
@@ -83,7 +87,7 @@ describe('GroupedResults header labels (#1447)', () => {
         pageTitles={new Map([[pageId, 'Roadmap']])}
       />,
     )
-    expect(groupKeyText()).toBe('Roadmap')
+    expect(groupKeyText()).toBe('🌱Roadmap')
   })
 
   it('shows a journal Page group in the journal date format (#6544)', () => {

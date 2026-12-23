@@ -35,6 +35,7 @@ import { AggregateSummary } from '@/components/AdvancedQuery/AggregateSummary'
 import type { BoardColumn } from '@/components/AdvancedQuery/board-columns'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import { reorderAccessibility, usePointerDragSensor } from '@/components/layout/reorder-dnd'
@@ -204,6 +205,7 @@ function BoardCard({
         {...listeners}
       >
         <span id={textId} className="line-clamp-3 font-note">
+          <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
         {(pageTitle || hasTaskMarks(block)) && (
@@ -217,7 +219,10 @@ function BoardCard({
               scheduledDate={block.scheduled_date}
             />
             {pageTitle && (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">{pageTitle}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+                {pageTitle}
+              </span>
             )}
           </span>
         )}

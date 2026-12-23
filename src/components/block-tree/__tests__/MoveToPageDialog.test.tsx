@@ -24,15 +24,17 @@ const searchPages = vi.fn<(query: string) => Promise<PickerItem[]>>()
 const onPick = vi.fn()
 const onClose = vi.fn()
 
-const open = () =>
-  render(
-    <MoveToPageDialog
-      excludedIds={['HERE', 'MOVED']}
-      searchPages={searchPages}
-      onPick={onPick}
-      onClose={onClose}
-    />,
-  )
+const dialog = (isOpen: boolean) => (
+  <MoveToPageDialog
+    open={isOpen}
+    excludedIds={['HERE', 'MOVED']}
+    searchPages={searchPages}
+    onPick={onPick}
+    onClose={onClose}
+  />
+)
+
+const open = () => render(dialog(true))
 
 const field = () => screen.getByRole('combobox')
 const rows = () => screen.queryAllByRole('option').map((row) => row.textContent)
@@ -198,9 +200,9 @@ describe('MoveToPageDialog', () => {
     const user = userEvent.setup()
     render(<button type="button">opener</button>)
     screen.getByRole('button', { name: 'opener' }).focus()
-    const { unmount } = open()
+    const { rerender } = open()
     await user.keyboard('{Escape}')
-    unmount()
+    rerender(dialog(false))
     await waitFor(() => expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus())
   })
 

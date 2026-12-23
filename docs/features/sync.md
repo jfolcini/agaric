@@ -117,6 +117,11 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   A tag that both devices refiled while apart is settled the same way.
 - **A page moved out of a space and back** returns as it left: an alias you removed and an attachment you deleted while it was away do not come back with the old copy, and an alias another page took meanwhile stays with that page.
   A vault an older version left with a page in two spaces, or twice in one, keeps it that way until the page syncs again; the integrity check (Settings › App health) lists its blocks as *blocks the sync engine holds more than once*.
+- **Undoing a block another device has added to** takes back your block and leaves theirs.
+  If you add a block, another device writes or drags blocks under it, and you then undo adding it, your block goes to the Trash with what you put under it yourself, and the other device's blocks move to where your block was, each with what lies under it.
+  Redo brings your block back; the other device's blocks stay where the undo put them, just above it.
+  Undoing a new page is the exception, unless the page is inside another page: it has no such place, so what the other device wrote on it goes to the Trash with the page, and restoring the page brings it back.
+  An undo made before the other device's blocks reached this device is a delete like any other: at the next sync they go to the Trash under your block, and redo, or restoring your block, brings them back.
 
 ## Snapshot catch-up
 

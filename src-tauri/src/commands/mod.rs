@@ -699,6 +699,13 @@ pub struct PropertyBatch {
     pub updated: i64,
 }
 
+/// Reply of [`add_tags_by_ids`]; same envelope as [`TodoStateBatch`].
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TagBatch {
+    /// How many blocks it newly tagged.
+    pub tagged: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct TagResponse {
     pub block_id: String,

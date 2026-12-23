@@ -12154,6 +12154,95 @@ async fn undo_page_group_takes_an_op_whose_undo_was_reverted() {
     mat.shutdown();
 }
 
+/// The undo of an edit, taken back from the History view again and again: each
+/// time the edit is in effect or not, and the page undo goes by that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_page_group_passes_over_an_op_whose_undo_was_put_back() {
+    // Two ops of one millisecond would fall in one zero-width window.
+    agaric_store::db::distinct_now_ms();
+    // Which of the undo and the reverts after it each revert takes back.
+    for (reverts, shown, after_undo) in [
+        (&[0][..], "v2", "v1"),
+        (&[0, 1], "v1", "v0"),
+        (&[0, 1, 2], "v2", "v1"),
+        (&[0, 1, 0], "v2", "v1"),
+    ] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        let block = append_child(&pool, &mat, &page, "v0").await;
+        for text in ["v1", "v2"] {
+            edit_block_inner(&pool, DEV, &mat, block.clone(), text.into())
+                .await
+                .unwrap();
+            settle(&mat).await;
+        }
+        let undo = async || {
+            let undone = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
+                .await
+                .unwrap();
+            settle(&mat).await;
+            undone[0].new_op_ref.clone()
+        };
+
+        let mut made = vec![undo().await];
+        for &taken_back in reverts {
+            let reverted = revert_ops_inner(&pool, DEV, &mat, vec![made[taken_back].clone()])
+                .await
+                .unwrap();
+            made.push(reverted[0].new_op_ref.clone());
+            settle(&mat).await;
+        }
+        assert_eq!(text_of(&pool, &block).await.as_deref(), Some(shown));
+
+        undo().await;
+        assert_eq!(
+            text_of(&pool, &block).await.as_deref(),
+            Some(after_undo),
+            "reverts {reverts:?}"
+        );
+        mat.shutdown();
+    }
+}
+
+/// A redo stands in for the edit it brought back, so a group that reaches both
+/// takes the edit back once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_page_group_takes_a_redone_edit_once() {
+    // Two ops of one millisecond would fall in one zero-width window.
+    agaric_store::db::distinct_now_ms();
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "v0").await;
+    edit_block_inner(&pool, DEV, &mat, block, "v1".into())
+        .await
+        .unwrap();
+    settle(&mat).await;
+    let undo = async |window_ms: i64| {
+        let undone =
+            undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, window_ms).await;
+        settle(&mat).await;
+        undone.unwrap()
+    };
+
+    let edit_undone = undo(0).await[0].new_op_ref.clone();
+    redo_page_op_inner(&pool, DEV, &mat, edit_undone.device_id, edit_undone.seq)
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        undo(60_000)
+            .await
+            .iter()
+            .map(|r| r.reversed_op_type.as_str())
+            .collect::<Vec<_>>(),
+        ["edit_block", "create_block"]
+    );
+    mat.shutdown();
+}
+
 /// The positional undo takes the newest op that is still in effect: past one
 /// already undone, over one a redo brought back only once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

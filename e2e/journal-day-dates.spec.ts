@@ -4,7 +4,7 @@
  * that chip is on the task after leaving the view and coming back.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -167,21 +167,26 @@ for (const [where, viewport] of [
   test(`grouped by page ${where}, a row under Today with no chip takes one line @journal @mobile`, async ({
     page,
   }) => {
+    // Set before the boot: a resize moves the panel, so the row could move while it is measured.
+    await page.setViewportSize(viewport)
     await page.addInitScript(() => localStorage.setItem('agaric:duePanel:groupBy', 'page'))
     await waitForBoot(page)
     await seedSearchBlocks(page, [{ content: 'Post the parcel', todo: 'TODO', due: 0 }])
     await leaveAndReturn(page)
-    await page.setViewportSize(viewport)
-    const panel = page.getByTestId('due-panel')
-    const row = panel.getByTestId('due-panel-item').filter({ hasText: 'Post the parcel' })
-    const middle = (el: Locator) =>
-      el.evaluate((node) => {
-        const box = node.getBoundingClientRect()
-        return box.top + box.height / 2
-      })
-    const text = await middle(row.locator('.due-panel-item-text'))
-    for (const control of [row.getByTestId('task-marker'), row.getByTestId('reschedule-btn')]) {
-      expect(Math.abs(text - (await middle(control)))).toBeLessThanOrEqual(3)
+    const row = page
+      .getByTestId('due-panel')
+      .getByTestId('due-panel-item')
+      .filter({ hasText: 'Post the parcel' })
+    const [text = NaN, marker, reschedule] = await row.evaluate((node) =>
+      ['.due-panel-item-text', '[data-testid="task-marker"]', '[data-testid="reschedule-btn"]'].map(
+        (part) => {
+          const box = node.querySelector(part)?.getBoundingClientRect()
+          return box === undefined ? NaN : box.top + box.height / 2
+        },
+      ),
+    )
+    for (const control of [marker, reschedule]) {
+      expect(Math.abs(text - (control ?? NaN))).toBeLessThanOrEqual(3)
     }
   })
 }

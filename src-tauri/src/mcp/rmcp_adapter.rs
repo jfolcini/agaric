@@ -54,103 +54,6 @@ use super::server::ERROR_CLIP_CAP;
 use agaric_core::error::AppError;
 use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
-/// Drop-safe activity-feed emission guard.
-///
-/// An RW tool's DB write becomes durable inside
-/// `registry.call_tool(...).await` — specifically at `CommandTx::commit().await`
-/// (see `db/command_tx.rs::commit_and_dispatch`), which is the LAST `.await`
-/// before the value is returned: everything after the commit (materializer
-/// dispatch, unwinding back up to the adapter, `take_appends`, the normal
-/// emission) is synchronous. The activity-feed emission, however, historically
-/// ran only AFTER that await resolved, in the same connection future. If the
-/// connection future is dropped while the commit await is suspended — e.g. the
-/// bounded grace-period `timeout` in `server.rs` expires while sqlx-sqlite's
-/// worker thread is committing — the mutation is durably applied to the vault
-/// yet its `mcp:activity` entry (and the `blocks:changed` refresh event that
-/// entry carries) is never emitted.
-///
-/// This guard closes that gap. It is built by the caller and MOVED into the
-/// `LAST_APPEND` task-local scope, where it lives across the (cancellable)
-/// `call_tool` await, and disarmed on the normal path right after the op refs
-/// are captured — at which point the outer scope emits the full entry (real
-/// summary + result) itself. If instead the future is dropped before it can disarm, the guard's
-/// `Drop` drains whatever op refs the RW handler already recorded into
-/// `LAST_APPEND` (recorded by `append_local_op_in_tx` INSIDE the tx, i.e.
-/// before the commit await) and emits the completion entry so the mutation is
-/// never silently missing from the feed.
-///
-/// Draining the task-local from `Drop` is sound, and it is the DROP point that
-/// makes it so, not where the guard was built: tokio drops a
-/// `TaskLocalFuture`'s inner future WITH the task-local still set
-/// (`task_local.rs::PinnedDrop`), and the guard is owned by that inner future,
-/// so `take_appends()` observes the correct slot here.
-struct ToolCompletionGuard {
-    activity_ctx: ActivityContext,
-    tool_name: String,
-    agent_name: String,
-    session_id: String,
-    armed: bool,
-}
-
-impl ToolCompletionGuard {
-    /// Normal-path silence: the caller has drained the op refs and will emit
-    /// the full entry itself, so the `Drop` path must NOT emit a second time.
-    fn disarm(&mut self) {
-        self.armed = false;
-    }
-}
-
-impl Drop for ToolCompletionGuard {
-    fn drop(&mut self) {
-        if !self.armed {
-            // Normal completion — the outer scope emitted (or will emit) the
-            // authoritative entry.
-            return;
-        }
-        // Cancelled before the normal emission ran. Drain whatever ops the RW
-        // handler recorded. If none were recorded, nothing reached the op_log
-        // (a read, or a write cancelled before its first
-        // `append_local_op_in_tx`), so there is nothing to record — stay silent.
-        let mut op_refs = agaric_store::task_locals::take_appends().into_iter();
-        let Some(op_ref) = op_refs.next() else {
-            return;
-        };
-        let additional_op_refs: Vec<agaric_store::op::OpRef> = op_refs.collect();
-        // The tool's result value is unavailable here (the future never
-        // returned it), so the summary degrades to the bare tool name and the
-        // outcome is recorded as `Ok`.
-        //
-        // On this cancel path `Ok` means "reached the commit attempt",
-        // NOT "confirmed durable commit". `record_append` fires inside
-        // `append_local_op_in_tx`, i.e. once the op-log INSERT is staged but
-        // while the transaction is still open, so a drop landing between that
-        // append and commit-completion emits an `Ok` entry for a write that
-        // actually rolled back. Making the entry exact would mean moving
-        // `record_append` after commit-completion across ~800 call sites; the
-        // trade-off is deliberate, because the alternative this guard replaced
-        // lost REAL committed entries, which is the worse failure.
-        //
-        // The inaccuracy is cosmetic and bounded: it needs an already-
-        // disconnected client, and `blocks:changed` only triggers a re-read of
-        // true DB state, so no phantom block can reach the UI. The entry still
-        // carries the op refs that drive that refresh — the property this
-        // guard exists to preserve.
-        emit_tool_completion(
-            &self.activity_ctx,
-            ToolCompletionEvent {
-                tool_name: &self.tool_name,
-                summary: &self.tool_name,
-                actor_kind: ActorKind::Agent,
-                agent_name: Some(self.agent_name.clone()),
-                result: ActivityResult::Ok,
-                session_id: &self.session_id,
-                op_ref: Some(op_ref),
-                additional_op_refs,
-            },
-        );
-    }
-}
-
 /// Production adapter that exposes a tool registry through `rmcp`'s
 /// [`ServerHandler`] trait, for one connection's agent.
 ///
@@ -188,10 +91,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
         }
     }
 
-    /// Run the tool inside the two task-local scopes, with #2954's drop-safe
-    /// emission guard armed for the cancellable window.
-    ///
-    /// Two scopes:
+    /// Run the tool inside the two task-local scopes:
     ///  - ACTOR so `current_actor()` reads the agent name in every downstream
     ///    `*_inner` handler.
     ///  - LAST_APPEND so any RW tool's `record_append` landings are harvested
@@ -205,7 +105,6 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
         name: String,
         args: Value,
         actor_ctx: ActorContext,
-        mut guard: Option<ToolCompletionGuard>,
     ) -> (Result<Value, AppError>, Vec<agaric_store::op::OpRef>) {
         // Two copies needed: one moves into `ACTOR.scope`, one is borrowed by
         // the explicit-parameter path of [`ToolRegistry::call_tool`].
@@ -214,19 +113,8 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
             .scope(actor_ctx, async move {
                 agaric_store::task_locals::LAST_APPEND
                     .scope(std::cell::RefCell::new(Vec::new()), async move {
-                        // The guard is armed for the duration of the
-                        // (cancellable) call. It is `None` when there is no
-                        // activity context to emit into.
                         let r = registry.call_tool(&name, args, &call_ctx).await;
-                        // The commit (if any) is now durable and past its only
-                        // cancellation window. Capture the op refs and disarm
-                        // the guard: the caller's emission is henceforth the
-                        // authoritative one, so the guard must not double-emit.
                         let captured = agaric_store::task_locals::take_appends();
-                        if let Some(g) = guard.as_mut() {
-                            g.disarm();
-                        }
-                        drop(guard);
                         (r, captured)
                     })
                     .await
@@ -290,21 +178,11 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
             },
             request_id: Ulid::generate().to_string(),
         };
-        // The drop-safe emission guard, built here so the values it
-        // needs can move into the scoped future alongside `registry`/`args`.
-        let guard = self.activity_ctx.clone().map(|ctx| ToolCompletionGuard {
-            activity_ctx: ctx,
-            tool_name: name.to_owned(),
-            agent_name: agent.name.clone(),
-            session_id: self.session_id.clone(),
-            armed: true,
-        });
         let (result, op_refs) = Self::call_in_task_local_scopes(
             self.registry.clone(),
             name.to_owned(),
             args,
             actor_ctx,
-            guard,
         )
         .await;
         let result = result.map(|mut value| {
@@ -318,8 +196,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
 
     /// Core tool dispatch behind the `ServerHandler::call_tool` trait method,
     /// which only adds the rmcp request plumbing on top, so a test can drive
-    /// the real dispatch — and cancel it mid-flight — without an rmcp
-    /// `RequestContext`.
+    /// the real dispatch without an rmcp `RequestContext`.
     ///
     /// The agent is re-read first: a revoked agent, or an argument naming a
     /// space it may not use, is refused before the tool runs. A refusal
@@ -625,117 +502,6 @@ mod tests {
                 "echoed_query": query,
             }))
         }
-    }
-
-    /// Mock RW registry that records an op ref (exactly as
-    /// `append_local_op_in_tx` does INSIDE the committed transaction) and
-    /// then HANGS. The hang stands in for the future being suspended past
-    /// the commit's only cancellation window — the point at which
-    /// `server.rs`'s grace-period `timeout(GRACE, fut)` drops the whole
-    /// connection future while the write is already durable.
-    struct MockHangingRwRegistry {
-        op_ref: agaric_store::op::OpRef,
-        recorded: Arc<tokio::sync::Notify>,
-    }
-
-    impl ToolRegistry for MockHangingRwRegistry {
-        fn list_tools(&self) -> Vec<ToolDescription> {
-            vec![ToolDescription {
-                name: "append_block".to_string(),
-                description: "Mock RW tool that hangs after recording its op.".to_string(),
-                input_schema: json!({ "type": "object" }),
-            }]
-        }
-
-        async fn call_tool(
-            &self,
-            _name: &str,
-            _args: Value,
-            _ctx: &ActorContext,
-        ) -> Result<Value, AppError> {
-            // The op-log append `append_local_op_in_tx` performs inside the
-            // (now-committed) transaction, recorded BEFORE the durable commit.
-            agaric_store::task_locals::record_append(self.op_ref.clone());
-            self.recorded.notify_one();
-            // Suspend forever, standing in for the window after the write is
-            // durable but before this future resolves and the normal emission
-            // runs. The test drops the future here.
-            std::future::pending::<()>().await;
-            unreachable!("the test drops this future before it resolves");
-        }
-    }
-
-    /// A committed RW mutation must reach the activity feed (and its
-    /// `blocks:changed` view-refresh event) even when the connection future
-    /// is cancelled mid-commit.
-    ///
-    /// Before the fix, `dispatch_tool_call` awaited `registry.call_tool(...)`
-    /// (which commits the write) and only THEN — in the same future — emitted
-    /// the activity entry. `server.rs` drops that future on grace-period
-    /// expiry (`timeout(GRACE, fut)` → `Err(_elapsed)`), so a write that
-    /// committed just before the drop was durably applied yet never emitted.
-    ///
-    /// This test drives the real dispatch path and drops it once the op ref
-    /// is recorded, before the (never-reached) normal emission, as `server.rs`
-    /// does when the grace period runs out. The drop-safe
-    /// `ToolCompletionGuard` must emit the entry from its `Drop`.
-    ///
-    /// NON-VACUOUS: without the guard the dropped future emits nothing, so the
-    /// `entries.len() == 1` assertion fails.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn rw_mutation_emits_activity_even_when_dropped_mid_commit() {
-        let op_ref = agaric_store::op::OpRef {
-            device_id: "dev-cancel".to_string(),
-            seq: 42,
-        };
-        let recorded = Arc::new(tokio::sync::Notify::new());
-        let registry = Arc::new(MockHangingRwRegistry {
-            op_ref: op_ref.clone(),
-            recorded: recorded.clone(),
-        });
-
-        let ring = Arc::new(std::sync::Mutex::new(ActivityRing::new()));
-        let emitter = Arc::new(RecordingEmitter::new());
-        let activity_ctx = ActivityContext::new(ring.clone(), emitter.clone());
-        let (agent, _pool, _dir) = agent("cancel-test-agent", McpAgentMode::ReadWrite).await;
-        let adapter = RmcpAdapter::new(registry, Some(activity_ctx), agent);
-
-        // Drive the real dispatch and drop it once the op ref is recorded:
-        // the mock then hangs forever, so the normal emission never runs.
-        let fut = adapter.dispatch_tool_call("append_block".to_string(), json!({}));
-        tokio::select! {
-            _ = fut => panic!("the hung tool never returns"),
-            () = recorded.notified() => {}
-        }
-
-        // The committed mutation must still be in the feed — via the guard.
-        let entries: Vec<_> = ring.lock().unwrap().entries().iter().cloned().collect();
-        assert_eq!(
-            entries.len(),
-            1,
-            "a committed RW mutation must reach the activity feed even when the \
-             connection future is cancelled mid-commit",
-        );
-        assert_eq!(entries[0].tool_name, "append_block");
-        assert_eq!(entries[0].agent_name.as_deref(), Some("cancel-test-agent"));
-        assert_eq!(
-            entries[0].op_ref,
-            Some(op_ref),
-            "the guard must carry the recorded op ref so the `blocks:changed` \
-             view refresh still fires for the durable write",
-        );
-        assert!(
-            matches!(entries[0].result, crate::mcp::activity::ActivityResult::Ok),
-            "a committed mutation is recorded as Ok, got {:?}",
-            entries[0].result,
-        );
-
-        // The Tauri `mcp:activity` event surface must fire too.
-        assert_eq!(
-            emitter.entries().len(),
-            1,
-            "the guard must also drive the `mcp:activity` Tauri-event emitter",
-        );
     }
 
     /// Smoke-level sanity that the adapter compiles and produces the

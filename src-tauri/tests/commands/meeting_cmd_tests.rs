@@ -3,11 +3,13 @@
 
 use crate::prelude::*;
 use agaric_core::ulid::ActiveBlockId;
+use agaric_engine::materializer::LeftOutValue;
 use agaric_lib::commands::meeting_attachments::{
     AddMeetingRequest, MeetingFile, MeetingLink, MeetingResult, MeetingSummary, MeetingTarget,
     add_meeting_inner,
 };
 use chrono::NaiveDate;
+use std::sync::{Arc, Mutex};
 use tempfile::TempDir;
 
 /// A day far from the clock, so a variable expanded against today shows.
@@ -369,6 +371,69 @@ async fn one_revert_takes_the_whole_meeting_back_5364() {
     assert_eq!(f.live_pages_titled("Sync 2031-03-14").await, 0);
     assert_eq!(f.content(&source).await, "Standup");
     assert_eq!(f.files(&with_ops.inner.recording_block_id).await, vec![]);
+}
+
+/// The meeting is made without a value its key refuses, and the user is told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_meeting_leaves_out_a_template_value_its_key_refuses_and_says_so_7597() {
+    let f = fixture().await;
+    let template = f.template("T", &["Notes"]).await;
+    let line = f.block(&template, "Review").await;
+    set_property_inner(
+        &f.pool,
+        DEV,
+        &f.mat,
+        ActiveBlockId::from(line.into_string()),
+        "reviewer".into(),
+        Some("Ana".into()),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    // As a sync brings it: declaring it here is refused over the stored text.
+    sqlx::query(
+        "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+         SELECT space_id, 'reviewer', 'ref', 'T' FROM blocks WHERE id = ?1 \
+         ON CONFLICT (space_id, key) DO UPDATE SET value_type = 'ref'",
+    )
+    .bind(template.as_str())
+    .execute(&f.pool)
+    .await
+    .unwrap();
+
+    let left_out = Arc::new(Mutex::new(Vec::new()));
+    f.mat.on_left_out({
+        let left_out = Arc::clone(&left_out);
+        move |values| left_out.lock().unwrap().extend_from_slice(values)
+    });
+
+    let result = f
+        .add(request(new_meeting(
+            "",
+            Some(template),
+            MeetingLink::Journal(day()),
+        )))
+        .await
+        .unwrap();
+
+    let contents: Vec<String> = f
+        .children(&result.page_id)
+        .await
+        .into_iter()
+        .map(|(_, content)| content)
+        .collect();
+    assert_eq!(contents, ["", "Notes", "Review"], "every block is copied");
+    assert_eq!(
+        *left_out.lock().unwrap(),
+        [LeftOutValue {
+            key: "reviewer".into(),
+            value: "Ana".into()
+        }]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

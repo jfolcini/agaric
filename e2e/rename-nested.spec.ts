@@ -10,6 +10,7 @@ import {
   openPage,
   openPageInNewTab,
   pageTitle,
+  pickTagAction,
   test,
   waitForBoot,
 } from './helpers'
@@ -146,6 +147,26 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     expect(await titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
   })
 
+  for (const width of [1280, 600]) {
+    test(`Ctrl+Z leaves the rename alone while the question is open, ${width} px wide`, async ({
+      page,
+    }) => {
+      await addPages(page, ...HEALTH)
+      await openPage(page, 'Health')
+      await page.setViewportSize({ width, height: 800 })
+      await rename(page, 'Wellness')
+      const question = page.locator('[data-question]')
+      await expect(question).toContainText('Rename the 3 pages under it too?')
+
+      await page.keyboard.press('Control+z')
+      await question.getByRole('button', { name: 'Rename 3 pages', exact: true }).click()
+
+      await expect(question).toHaveCount(0)
+      await expect(pageTitle(page)).toHaveText('Wellness')
+      await expect.poll(() => titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
+    })
+  }
+
   test('leaves the pages under it for "Only this page"', async ({ page }) => {
     await addPages(page, ...HEALTH)
     await openPage(page, 'Health')
@@ -242,11 +263,7 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     const novel = await addBlock(page, null, 'Book/novel', 'tag')
     await ipc(page, 'create_tag_page', { tagId: novel.id })
     await navigateToView(page, 'Tags')
-    await page
-      .getByRole('listitem')
-      .filter({ has: page.getByTestId('tag-item-book') })
-      .getByRole('button', { name: /^Rename tag/ })
-      .click()
+    await pickTagAction(page, 'book', 'Rename tag')
     const field = page.getByRole('dialog').getByRole('textbox')
     await field.fill('read')
     await field.press('Enter')
@@ -264,7 +281,8 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await expect(pageTitle(page)).toHaveText('read')
     await rename(page, 'text')
     await question.getByRole('button', { name: 'Rename 1 tag', exact: true }).click()
-    await expect(toast(page, '2 tags renamed').first()).toBeVisible()
+    // It stays open until the rename is done; the first rename's toast can still be up.
+    await expect(question).toHaveCount(0)
     await expect.poll(() => tagNames(page, 'read', 'text')).toEqual(['text', 'text/novel'])
     expect(await titles(page, 'Tag/')).toEqual(['Tag/text/novel'])
 

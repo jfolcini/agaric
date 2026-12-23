@@ -181,8 +181,9 @@ pub async fn reproject_dense_positions(
 ///
 /// Returns `false`, having written nothing, when the sibling right before the
 /// tail is off its rank: the caller then writes the whole group. A vault whose
-/// purges ran before [`rank_purged_groups`] still holds their gaps, which lift
-/// every later sibling above its rank. The check reads one row, so it does not
+/// purges ran before [`rank_purged_groups`] holds their gaps until the boot
+/// repair ([`crate::repair::sibling_order`]), and a gap lifts every later
+/// sibling above its rank. The check reads one row, so it does not
 /// prove the siblings ahead are dense: a trashed block left on a stale rank
 /// can cancel a gap. The tail then leaves those ranks as it found them, where
 /// the whole-group write would have reset them; every rank it does write is
@@ -587,7 +588,7 @@ pub async fn project_set_property_to_sql(
 /// `block_tag_inherited`, `block_links`, `agenda_cache`, `tags_cache`,
 /// `pages_cache`, `attachments`, `block_drafts`, `fts_blocks`,
 /// `page_aliases`, `projected_agenda_cache`, and `blocks` — lives in
-/// `apply_purge_block_tx`. This projection handles only the per-
+/// `apply::loro_apply::purge_block_sql_cascade`. This projection handles only the per-
 /// block-id rows in the three tables the engine knows about
 /// (`blocks`, `block_properties`, `block_tags`); the cascade caller
 /// invokes the engine's `apply_purge_block` for the seed plus every

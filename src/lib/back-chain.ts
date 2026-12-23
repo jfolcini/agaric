@@ -17,6 +17,8 @@
  *     walks), or
  *     leave a Settings section for the section list (`SettingsView`, on a
  *     phone while a section is open).
+ *   - `BACK_PRIORITY_FOCUS_MODE` (150) — leave Focus mode
+ *     (`FocusModeProvider`, while it is on).
  *   - `BACK_PRIORITY_NAVIGATION` (100) — pop the in-app navigation
  *     stack: page-stack `goBack()`, then the view the stack was opened
  *     from, then non-root view → journal.
@@ -38,6 +40,7 @@ export type BackHandler = () => boolean
 
 export const BACK_PRIORITY_OVERLAY = 300
 export const BACK_PRIORITY_ZOOM = 200
+export const BACK_PRIORITY_FOCUS_MODE = 150
 export const BACK_PRIORITY_NAVIGATION = 100
 
 interface BackHandlerEntry {

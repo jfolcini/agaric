@@ -29,6 +29,7 @@ const BACK: &str = "01HZ0000000000000000KEEPM6";
 const NEW: &str = "01HZ0000000000000000KEEPN7";
 const NEW_KID: &str = "01HZ0000000000000000KEEPN8";
 const NEW_PAGE: &str = "01HZ0000000000000000KEEPN9";
+const TAG: &str = "01HZ0000000000000000KEEPW9";
 
 struct Devices {
     pool: SqlitePool,
@@ -41,6 +42,15 @@ struct Devices {
 /// a pull that never ended: each purged block is in `sync_deferred_purges`,
 /// still in SQL, and out of B's engine.
 async fn b_awaits_the_purge_of(purged: &[&str]) -> Devices {
+    b_writes_then_awaits_the_purge_of(purged, async |_| ()).await
+}
+
+/// As [`b_awaits_the_purge_of`], with `write` run on B before the purge
+/// arrives.
+async fn b_writes_then_awaits_the_purge_of(
+    purged: &[&str],
+    write: impl AsyncFnOnce(&Devices),
+) -> Devices {
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("deferred_keep.db"))
         .await
@@ -82,6 +92,7 @@ async fn b_awaits_the_purge_of(purged: &[&str]) -> Devices {
         _dir: dir,
     };
     dev.pull_from(&a).await;
+    write(&dev).await;
     for id in purged {
         a.for_space(&dev.space, "device-A")
             .expect("for_space")
@@ -132,6 +143,22 @@ impl Devices {
             .fetch_all(&self.pool)
             .await
             .expect("read sync_deferred_purges")
+    }
+
+    /// B's row of the tag "urgent" on `id`.
+    async fn tag(&self, id: &str) {
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, space_id) \
+             SELECT ?2, 'tag', 'urgent', space_id FROM blocks WHERE id = ?1",
+            "INSERT INTO block_tags (block_id, tag_id) VALUES (?1, ?2)",
+        ] {
+            sqlx::query(sql)
+                .bind(id)
+                .bind(TAG)
+                .execute(&self.pool)
+                .await
+                .expect("tag");
+        }
     }
 
     /// A local create that reached SQL alone: `id`, last under `parent`.
@@ -672,17 +699,7 @@ async fn a_block_edited_down_to_nothing_is_purged() {
 async fn a_block_with_no_text_is_kept_for_its_tag() {
     let dev = b_awaits_the_purge_of(&[PAGE, LIVE]).await;
     dev.edit(KID, " ").await;
-    for sql in [
-        "INSERT INTO blocks (id, block_type, content, space_id) \
-         SELECT '01HZ0000000000000000KEEPW9', 'tag', 'urgent', space_id FROM blocks WHERE id = ?1",
-        "INSERT INTO block_tags (block_id, tag_id) VALUES (?1, '01HZ0000000000000000KEEPW9')",
-    ] {
-        sqlx::query(sql)
-            .bind(KID)
-            .execute(&dev.pool)
-            .await
-            .expect("tag");
-    }
+    dev.tag(KID).await;
 
     let swept = dev.sweep().await;
 
@@ -690,5 +707,27 @@ async fn a_block_with_no_text_is_kept_for_its_tag() {
         tails(&swept.purged),
         ["KEEPG2", "KEEPM5", "KEEPM6", "KEEPP0", "KEEPV4"]
     );
+    assert_eq!(titles(&swept), ["Groceries"]);
+}
+
+/// B tagged the block before the purge reached it, and A purged the page
+/// without having seen the tag: the import marks the block, so the sweep keeps
+/// it.
+#[tokio::test]
+async fn a_block_tagged_before_its_purge_arrived_is_kept() {
+    let dev = b_writes_then_awaits_the_purge_of(&[PAGE], async |dev| {
+        dev.tag(KID).await;
+        dev.b
+            .for_space(&dev.space, "device-B")
+            .expect("for_space")
+            .engine_mut()
+            .apply_add_tag(KID, TAG)
+            .expect("tag it in the doc");
+    })
+    .await;
+
+    let swept = dev.sweep().await;
+
+    assert_eq!(tails(&swept.purged), ["KEEPG2", "KEEPP0"]);
     assert_eq!(titles(&swept), ["Groceries"]);
 }

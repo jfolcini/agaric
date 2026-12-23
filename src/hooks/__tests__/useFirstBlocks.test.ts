@@ -92,8 +92,10 @@ describe('useFirstBlocks', () => {
     expect(Object.keys(result.current)).toEqual(['P2'])
   })
 
-  it('reads nothing without pages', () => {
+  it('reads nothing without pages, or before the space is known', () => {
     renderHook(() => useFirstBlocks([]))
+    useSpaceStore.setState({ currentSpaceId: null })
+    renderHook(() => useFirstBlocks(['P1']))
     expect(vi.mocked(invoke)).not.toHaveBeenCalled()
   })
 

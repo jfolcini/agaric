@@ -1130,7 +1130,18 @@ export const config: WebdriverIO.Config = {
           '-p',
           'agaric-diagnostics',
         ],
-        { cwd: rootDir, stdio: 'inherit' },
+        {
+          cwd: rootDir,
+          stdio: 'inherit',
+          // WebdriverIO leaves two things here that the build must not see: its tsx
+          // loader breaks the React Compiler preset, and NODE_ENV=test packs
+          // development React, whose StrictMode runs every effect twice.
+          env: {
+            ...process.env,
+            NODE_ENV: undefined,
+            NODE_OPTIONS: process.env['NODE_OPTIONS']?.replace(/--import \S*tsx\S*/, ''),
+          },
+        },
       )
       if (result.status !== 0) {
         failPrepare(`tauri debug build failed with exit code ${String(result.status)}`)

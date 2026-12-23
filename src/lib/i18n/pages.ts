@@ -74,6 +74,14 @@ export const pages: Record<string, string> = {
   'journal.newTemplate': 'New journal template',
   'journal.templatePageTitle': 'Journal template',
 
+  // Translators: Toast (pop-up message) after a new journal day or meeting page was made from a
+  // template without a property value that its property no longer accepts, for example text where the property
+  // now holds a link. {{key}} = the property's name, {{value}} = the value; {{count}} = how many.
+  'journal.templateValuesLeftOut_one':
+    'Left out “{{value}}” from the template: the property no longer takes that value.',
+  'journal.templateValuesLeftOut_other':
+    'Left out {{count}} values from the template: their properties no longer take them.',
+
   // Translators: Journal header navigation: tooltips and aria-labels of the previous / next arrows
   // (which one depends on the current mode), the Today button's tooltip and aria-label, and the
   // date button that opens the calendar picker (read after the date, e.g.
@@ -100,10 +108,14 @@ export const pages: Record<string, string> = {
   // Translators: Week and Stream journal views, day heading: screen-reader labels of the clickable
   // date (opens that day in the Day view) and of the count badges beside it (a click jumps to the
   // list). {{date}} = a localized date like "Mon, Jun 17, 2026"; {{count}} = number of items;
-  // {{label}} = the kind of date, e.g. "Due", "Scheduled" or a property name.
+  // {{label}} = a property name, or one of the two names below.
   'journal.goToDailyView': 'Go to daily view for {{date}}',
   'journal.agendaCountBadge_one': '{{count}} {{label}} item, click to view',
   'journal.agendaCountBadge_other': '{{count}} {{label}} items, click to view',
+  // Translators: The {{label}} of those counts for the date of a meeting (a property the app comes
+  // with), and for blocks tagged with a day, such as #date/2026-06-15.
+  'journal.countMeetingDate': 'Meeting date',
+  'journal.countDateTag': 'Date tag',
   'journal.backlinkCountBadge_one': '{{count}} reference, click to view',
   'journal.backlinkCountBadge_other': '{{count}} references, click to view',
 
@@ -187,6 +199,10 @@ export const pages: Record<string, string> = {
   'pageHeader.edit': 'Edit',
   'pageHeader.removeAlias': 'Remove alias {{alias}}',
 
+  // Translators: the page title's right-click menu.
+  'pageHeader.cut': 'Cut',
+  'pageHeader.copy': 'Copy',
+  'pageHeader.paste': 'Paste',
   // Translators: aria-label of the emoji button in the page's tag picker.
   'pageHeader.insertEmoji': 'Insert emoji',
 
@@ -978,7 +994,6 @@ export const pages: Record<string, string> = {
   'journal.datePickerLabel': 'Date picker',
   'journal.viewModeLabel': 'Journal view mode',
   'journal.viewModeMenuLabel': 'Journal view mode: {{mode}}',
-  'journal.typeDateLabel': 'Type a date',
   'journal.chooseMonth': 'Choose month',
   'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',

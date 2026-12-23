@@ -956,7 +956,7 @@ use agaric_store::op_log::OpRecord;
 /// materializer's internal payload parse will fail and emit a
 /// `warn`, which is exactly what `Materializer::dispatch_commit`
 /// promises to do). No real op-log row is written.
-fn fake_op_record(device_id: &str, seq: i64, op_type: &str) -> OpRecord {
+pub(crate) fn fake_op_record(device_id: &str, seq: i64, op_type: &str) -> OpRecord {
     OpRecord {
         device_id: device_id.to_string(),
         seq,
@@ -4282,7 +4282,10 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
     // sqlx 0.9 would reject as dynamic SQL.
     macro_rules! by_source {
         () => {
-            "SELECT ac.date, ac.source, COUNT(*) AS cnt \
+            "SELECT ac.date, ac.source, COUNT(*) AS cnt, \
+               COUNT(*) FILTER (WHERE b.todo_state IS NOT NULL AND b.due_date = ac.date) AS due, \
+               COUNT(*) FILTER (WHERE b.todo_state IS NOT NULL AND b.scheduled_date = ac.date \
+                 AND b.due_date IS NOT ac.date) AS scheduled \
              FROM agenda_cache ac \
              JOIN blocks b ON b.id = ac.block_id \
              WHERE ac.date IN (SELECT value FROM json_each(?1)) \

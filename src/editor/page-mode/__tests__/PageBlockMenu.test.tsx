@@ -355,6 +355,39 @@ describe('PageBlockMenu: opening', () => {
     expect(maybeRow(t('contextMenu.expand'))).toBeNull()
   })
 
+  it('Insert emoji puts the cursor at the end of the block whose grip opened it, and keeps it where it is for the menu key', async () => {
+    const view = await open([
+      [0, 'First'],
+      [0, 'Second'],
+    ])
+    const cursor = () => {
+      const { $head } = view.editor.state.selection
+      return `${$head.parent.textContent}@${$head.parentOffset}`
+    }
+    act(() => void view.editor.commands.setTextSelection(4))
+    const at = cursor()
+    expect(at).toMatch(/^First@/)
+
+    fireEvent.click(await gripOn(view, view.ids[1] as string))
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    expect(cursor()).toBe('Second@6')
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    act(() => void view.editor.commands.setTextSelection(4))
+    fireEvent.keyDown(view.editor.view.dom, { key: 'F10', shiftKey: true })
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    expect(cursor()).toBe(at)
+  })
+
+  it('does not offer an emoji in a query', async () => {
+    const view = await open([[0, '{{query tag:work}}']])
+    act(() => void view.editor.commands.setTextSelection(4))
+    fireEvent.keyDown(view.editor.view.dom, { key: 'F10', shiftKey: true })
+    expect(row(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(maybeRow(t('contextMenu.insertEmoji'))).toBeNull()
+  })
+
   it('returns the focus to the document when it closes', async () => {
     const view = await open([[0, 'first']])
     act(() => view.editor.view.focus())
@@ -1000,7 +1033,7 @@ describe('PageBlockMenu: a selection of several blocks', () => {
       expect(reads()).toHaveLength(readsBefore)
     })
 
-    it('lists Clear first, as block mode’s batch toolbar does', async () => {
+    it('lists Clear first, then every state', async () => {
       const { menu } = await openOnSelection()
 
       const expected: string[] = [
@@ -1008,6 +1041,7 @@ describe('PageBlockMenu: a selection of several blocks', () => {
         t('contextMenu.setTodoSelected', { state: 'TODO' }),
         t('contextMenu.setTodoSelected', { state: 'DOING' }),
         t('contextMenu.setTodoSelected', { state: 'DONE' }),
+        t('contextMenu.setTodoSelected', { state: 'CANCELLED' }),
       ]
       const offered = within(menu)
         .getAllByRole('menuitem')

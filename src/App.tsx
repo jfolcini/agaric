@@ -29,6 +29,7 @@ import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-too
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
 import { AppSidebar, syncDotClass } from '@/components/layout/AppSidebar'
+import { FocusModeExit } from '@/components/layout/FocusModeExit'
 import { QuickAccessBar } from '@/components/layout/QuickAccessBar'
 import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
@@ -58,10 +59,12 @@ import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { useAppSpaceLifecycle } from '@/hooks/useAppSpaceLifecycle'
 import { useCustomCss } from '@/hooks/useCustomCss'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLanguage } from '@/hooks/useLanguage'
+import { useLeftOutNotices } from '@/hooks/useLeftOutNotices'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useMirrorIngestEvents } from '@/hooks/useMirrorIngestEvents'
 import { useMotionPreference } from '@/hooks/useMotionPreference'
@@ -94,6 +97,8 @@ import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
+import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -152,7 +157,9 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
   const phoneLayout = usePhoneLayout()
   const toolbarPinned = usePinnedToolbarShown()
   const bottomSheetOpen = useBottomSheetOpen()
-  const toTop = phoneLayout && bottomSheetOpen
+  // The bar for selected blocks stands where a toast would, and is needed again after each change.
+  const pickingBlocks = useBlockStore(selectIsPicking)
+  const toTop = phoneLayout && (bottomSheetOpen || pickingBlocks)
   const mobile = toTop
     ? { top: 'calc(0.5rem + var(--safe-area-top))', left: '1rem', right: '1rem' }
     : {
@@ -332,15 +339,17 @@ function ImportQuestionsHost(): ReactElement | null {
 
 /**
  * Find in page, while its store is open. On desktop it sits in the App header,
- * so it covers nothing; a phone's header has no room for it, so there it floats
- * below. Each placement mounts its own, and neither while the search sheet
- * shows its own find.
+ * so it covers nothing; a phone's header has no room for it and Focus mode hides
+ * the header, so there it floats below. Each placement mounts its own, and
+ * neither while the search sheet shows its own find.
  */
 function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement | null {
   const findOpen = useInPageFindStore((s) => s.open)
   const sheetShowsFind = useSearchSheetStore((s) => s.open && s.mode === 'in-page')
   const phoneLayout = usePhoneLayout()
-  if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
+  const focusMode = useFocusMode().on
+  const floats = phoneLayout || focusMode
+  if (!findOpen || sheetShowsFind || floats !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
       <InPageFind variant={variant} />
@@ -542,6 +551,9 @@ function App() {
   // name with another page of its space (`Foo (2)`); say so.
   usePageRenameNotices()
 
+  // ── Template values a day or a meeting leaves out ───────────
+  useLeftOutNotices()
+
   // ── Desktop auto-update check (FEAT: updater wire-up) ─────────────
   // Fires at most once per 24 h to ask the Tauri updater plugin whether
   // a new release is available. Surfaces an "update available" sonner
@@ -561,11 +573,13 @@ function App() {
   // input, first list item, first block, etc.) via `useRegisterPrimaryFocus`.
   // We defer one rAF so the new view has mounted and registered its ref
   // before we attempt `focus()`; if nothing registered, fall back to the
-  // generic main-content container.
+  // generic main-content container. A sheet or dialog open over the new view
+  // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
   useEffect(() => {
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
+      if (isOverlayOpen()) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         mainContentRef.current?.focus({ preventScroll: true, focusVisible: false })
@@ -715,6 +729,7 @@ function App() {
         <NoPeersPairing open={showNoPeersDialog} onOpenChange={setShowNoPeersDialog} />
         <SidebarInset>
           <ViewHeaderOutletProvider>
+            <FocusModeExit />
             <AppHeader>
               {/* Leads the header row, before the view title, because that
                   is where a navigation-drawer trigger is looked for. Renders

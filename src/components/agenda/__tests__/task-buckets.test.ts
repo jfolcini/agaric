@@ -11,7 +11,7 @@ import {
   tasksByDay,
   weekTasks,
 } from '@/components/agenda/task-buckets'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import type { PlacedTask } from '@/hooks/task-dates'
 import type { BlockRow } from '@/lib/bindings'
 
 const TODAY = '2026-11-25'
@@ -298,6 +298,11 @@ describe('placedInPanel', () => {
   it('a day gone by gives its own tasks', () => {
     const row = task('T', FRIDAY, PAST)
     expect(placedInPanel(row, PAST, null)).toEqual({ task: row, fields: [DUE] })
+  })
+
+  it('is nothing on a coming day’s page for a task dated between today and that day', () => {
+    const dates = { day: FRIDAY, today: TODAY, weekEnd: WEEK_END }
+    expect(placedInPanel(task('T', null, '2026-11-26'), FRIDAY, dates)).toBeUndefined()
   })
 
   it('is nothing for a line that is no task, or a task another property lists', () => {

@@ -287,16 +287,19 @@ describe('SearchSheet', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
-  it('closes the palette store when the sheet closes', async () => {
+  it('closes the palette store when the sheet closes, keeping its query', async () => {
     useSearchSheetStore.getState().open$('all-pages')
     render(<SearchSheet />)
     await waitFor(() => {
       expect(useCommandPaletteStore.getState().open).toBe(true)
     })
+    useCommandPaletteStore.getState().setQuery('milk')
     useSearchSheetStore.getState().close()
     await waitFor(() => {
       expect(useCommandPaletteStore.getState().open).toBe(false)
     })
+    // What it found stays while the sheet slides away.
+    expect(useCommandPaletteStore.getState().query).toBe('milk')
   })
 
   it('closes the palette store when the user switches to the in-page segment', async () => {
@@ -566,7 +569,7 @@ describe('SearchSheet', () => {
       await user.click(screen.getByTestId('search-sheet-segment-all-pages'))
 
       await waitFor(() => expect(searched()).toContain('Bread'))
-      expect(searched()).not.toContain('Milk')
+      expect(new Set(searched())).toEqual(new Set(['Bread']))
     } finally {
       host.remove()
     }

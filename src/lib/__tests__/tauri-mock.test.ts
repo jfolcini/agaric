@@ -3192,9 +3192,8 @@ describe('get_device_id', () => {
 
 describe('start_pairing', () => {
   it('returns pairing info with passphrase and qr_svg', () => {
-    // PairingInfo carries the passphrase, the QR and its text. mDNS owns
-    // discovery + address resolution end-to-end, so the response has no
-    // host/port fields.
+    // PairingInfo carries the passphrase, the QR and its text, which is where
+    // the host is named: the response has no host/port fields of its own.
     const result = invoke('start_pairing') as Record<string, unknown>
     expect(result).toHaveProperty('passphrase')
     expect(result).toHaveProperty('qr_svg')

@@ -255,7 +255,7 @@ describe('commitGesture', () => {
     store.place([rec(alpha, 50, 0)])
     store.place([rec(alpha, 0, 0)])
 
-    await commitGesture(store, pageId, gesture, 'canvas.moveFailed')
+    expect(await commitGesture(store, pageId, gesture, 'canvas.moveFailed')).toBe(false)
 
     expect(store.writeSeq).toBe(0)
     expect(store.busy).toBe(false)

@@ -8,13 +8,20 @@
 // spec reads the menu and presses its entries over the bus, as a panel does.
 //
 // The order is the app's own life: the case that ends the process with *Quit*
-// starts it again, and the one that closes it with the switch off goes last.
+// starts it again, and the ones that close it with the switch off go last.
+//
+// Ending the app keeps a save that waits behind an unanswered one: the spec
+// holds the database's write lock, so the first save cannot be answered until
+// the window is gone.
 //
 // Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
 // helpers.ts.
 // ---------------------------------------------------------------------------
 
 import { execFileSync, spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import {
   ACTION_TIMEOUT,
@@ -22,13 +29,16 @@ import {
   NAV_TIMEOUT,
   appEnvironment,
   appPids,
+  appVaultDir,
   blockStaticByMarker,
+  caretToEnd,
   invoke,
   isoDay,
   navigateTo,
   openNewPage,
   openSettingsTab,
   pressChord,
+  reopenPageHolding,
   reopenPageByTitle,
   runScopedMarker,
   typeMarkerVerified,
@@ -48,6 +58,8 @@ const LAST_PAGE = runScopedMarker('wdio-tray-later')
 const LINE = runScopedMarker('wdio-tray-line')
 const TASK = runScopedMarker('wdio-tray-task')
 const LAST_LINE = runScopedMarker('wdio-tray-last')
+const QUEUED_AT_QUIT = runScopedMarker('wdio-queued-quit')
+const QUEUED_AT_CLOSE = runScopedMarker('wdio-queued-close')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const SWITCH = '#keep-running-toggle'
 
@@ -164,6 +176,73 @@ async function setSwitch(wanted: boolean): Promise<void> {
   await toggle.click()
   await toggle.waitForEnabled({ timeout: ACTION_TIMEOUT })
   expect(await invoke('get_keep_running')).toBe(wanted)
+}
+
+/** Type `key` at the end of the block that reads `shown`, and leave the block. */
+async function addToBlock(shown: string, key: string): Promise<void> {
+  await blockStaticByMarker(shown).waitForClickable({ timeout: ACTION_TIMEOUT })
+  await blockStaticByMarker(shown).click()
+  await $(EDITOR).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+  await caretToEnd()
+  await browser.keys([key])
+  await browser.keys(['Escape'])
+  await blockStaticByMarker(`${shown}${key}`).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+}
+
+/** Openbox draws no border around a maximized window, so it is as wide as the screen. */
+function isMaximized(): boolean {
+  const width = /WIDTH=(\d+)/.exec(
+    xdotool('getwindowgeometry', '--shell', xdotool('getactivewindow')),
+  )?.[1]
+  return width === xdotool('getdisplaygeometry').split(' ')[0]
+}
+
+async function waitForMaximized(): Promise<void> {
+  await browser.waitUntil(() => Promise.resolve(isMaximized()), {
+    timeout: ACTION_TIMEOUT,
+    timeoutMsg: 'the window is not maximized',
+  })
+}
+
+/** Leave every save unanswered until the returned function is called. */
+function holdWriteLock(): () => void {
+  const vault = new DatabaseSync(join(appVaultDir(), 'notes.db'))
+  vault.exec('BEGIN IMMEDIATE')
+  return () => vault.close()
+}
+
+/**
+ * On a new page `marker`, end the app by `end` with a save of its block
+ * unanswered and a second one waiting for it, then start it again and wait for
+ * the second one's text. The window is maximized, and comes back so.
+ */
+async function expectQueuedSaveKept(marker: string, end: () => void): Promise<void> {
+  const page = `${marker}-page`
+  // What a double click on a title bar calls.
+  if (!isMaximized()) await invoke('plugin:window|internal_toggle_maximize')
+  await waitForMaximized()
+  await openNewPage(page)
+  await typeMarkerVerified(marker)
+  await reopenPageHolding(page, marker)
+  const release = holdWriteLock()
+  try {
+    await addToBlock(marker, 'a')
+    await addToBlock(`${marker}a`, 'b')
+    end()
+    await waitForWindow('hidden')
+    // Longer than *Quit* used to give the saves, whatever was unanswered.
+    await sleep(1500)
+  } finally {
+    release()
+  }
+  await waitForNoApp()
+
+  await browser.reloadSession()
+  await waitForAppReady()
+  await reopenPageByTitle(page)
+  await blockStaticByMarker(marker).waitForDisplayed({ timeout: NAV_TIMEOUT })
+  expect(await blockStaticByMarker(marker).getText()).toBe(`${marker}ab`)
+  await waitForMaximized()
 }
 
 describe('Agaric real-backend keep running with the window closed (#7622) @settings @journal @editor @boot', () => {
@@ -283,6 +362,10 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     })
   })
 
+  it('Quit keeps a save that waits behind an unanswered one', async () => {
+    await expectQueuedSaveKept(QUEUED_AT_QUIT, () => pressInTray('Quit'))
+  })
+
   it('with the switch off, the icon is gone and closing ends the process', async () => {
     await setSwitch(false)
     await browser.waitUntil(() => Promise.resolve(trayIcon() === undefined), {
@@ -298,5 +381,49 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await waitForAppReady()
     expect(await invoke('get_keep_running')).toBe(false)
     expect(trayIcon()).toBeUndefined()
+  })
+
+  it('closing keeps a save that waits behind an unanswered one', async () => {
+    await expectQueuedSaveKept(QUEUED_AT_CLOSE, () => pressChord('alt+F4'))
+  })
+
+  it('closing keeps a page title being typed', async () => {
+    const page = runScopedMarker('wdio-title')
+    await openNewPage(page)
+    await $('[aria-label="Page title"]').click()
+    await browser.keys(['End', 'Z'])
+
+    pressChord('alt+F4')
+    await waitForNoApp()
+
+    await browser.reloadSession()
+    await waitForAppReady()
+    await reopenPageByTitle(`${page}Z`)
+  })
+
+  it('closing ends the process though a save is never answered', async () => {
+    const page = runScopedMarker('wdio-unanswered-page')
+    const line = runScopedMarker('wdio-unanswered')
+    await openNewPage(page)
+    await typeMarkerVerified(line)
+    await reopenPageHolding(page, line)
+    const release = holdWriteLock()
+    try {
+      await addToBlock(line, 'a')
+      const win = xdotool('getactivewindow')
+      pressChord('alt+F4')
+      // The process stays while its database upkeep waits for the lock, so the
+      // window is watched. The frontend gives up on the save and its draft, and
+      // ends the app, only after about 30 s.
+      await browser.waitUntil(
+        () => Promise.resolve(spawnSync('xdotool', ['getwindowname', win]).status !== 0),
+        { timeout: 20_000, timeoutMsg: 'the window waits for the save without end' },
+      )
+    } finally {
+      release()
+    }
+    await waitForNoApp()
+    await browser.reloadSession()
+    await waitForAppReady()
   })
 })

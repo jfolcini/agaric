@@ -37,6 +37,7 @@ import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useGraphZoom } from '@/hooks/useGraphZoom'
+import { usePageIcons } from '@/hooks/usePageIcons'
 import {
   createApplyPositions,
   DEFAULT_HEIGHT,
@@ -128,9 +129,10 @@ export function useGraphSimulation({
     reveal,
   } = useGraphZoom(svgRef)
   const nodeActions = useMemo<NodeActions>(() => ({ ...actions, reveal }), [actions, reveal])
+  const icons = usePageIcons()
   const marks = useMemo<NodeMarks>(
-    () => ({ currentPageId, selectedId: selectedPageId }),
-    [currentPageId, selectedPageId],
+    () => ({ currentPageId, selectedId: selectedPageId, ...(icons && { icons }) }),
+    [currentPageId, selectedPageId, icons],
   )
   const renderElements = useCallback(
     (svg: SVGSVGElement) => renderGraphElements(svg, nodes, edges, nodeActions, marks),

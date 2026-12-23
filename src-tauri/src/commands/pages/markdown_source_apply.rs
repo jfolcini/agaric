@@ -210,7 +210,7 @@ pub async fn create_page_from_source_inner(
 /// engine's rollback and handed back for the caller to commit, with the
 /// report and the deletes whose FTS rows the caller removes after the commit
 /// ([`remove_deleted_fts`]).
-async fn apply_page_source_in_tx(
+pub(super) async fn apply_page_source_in_tx(
     mut tx: CommandTx,
     device_id: &str,
     materializer: &Materializer,
@@ -281,6 +281,7 @@ async fn apply_page_source_in_tx(
     Box::pin(make_next_occurrences(&mut tx, &mut save, &buffer)).await?;
     let loro = materializer.loro_state();
     deletes.extend(end_series_in_tx(&mut tx, loro, device_id, &save.cancelled).await?);
+    crate::commands::ensure_batch_within_cap("ops", tx.pending_len())?;
     save.report.names_created = names_created;
     warnings.append(&mut save.report.warnings);
     save.report.warnings = warnings;

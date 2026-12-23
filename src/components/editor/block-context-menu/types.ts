@@ -17,6 +17,7 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
  * out with a reason.
  */
 export const BLOCK_MENU_ACTION_IDS = [
+  'select',
   'openInNewTab',
   'openInSidePane',
   'openLink',
@@ -28,7 +29,9 @@ export const BLOCK_MENU_ACTION_IDS = [
   'copySelectionContent',
   'cycleTodo',
   'setTodo',
+  'dueDate',
   'cyclePriority',
+  'insertEmoji',
   'turnInto',
   'moveArrange',
   'indent',
@@ -77,7 +80,7 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, `onMoveToPage`, and `onBatchCyclePriority`.
+   * `onBatchMove`, `onMoveToPage`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined

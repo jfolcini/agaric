@@ -90,6 +90,8 @@ export interface BreadcrumbHomeConfig {
   onClick: () => void
   /** Accessible name for the icon-only home button (i18n). */
   ariaLabel: string
+  /** Shown in place of the house. */
+  icon?: React.ReactNode
   /** Forwarded to `data-breadcrumb-crumb` on the home button. */
   testId?: string | undefined
   /** Additional `data-*` attributes forwarded onto the home button. */
@@ -161,6 +163,7 @@ BreadcrumbSeparator.displayName = 'BreadcrumbSeparator'
 export interface BreadcrumbHomeProps {
   onClick: () => void
   ariaLabel: string
+  icon?: React.ReactNode
   testId?: string | undefined
   className?: string | undefined
   dataAttributes?: Record<string, string> | undefined
@@ -169,6 +172,7 @@ export interface BreadcrumbHomeProps {
 export function BreadcrumbHome({
   onClick,
   ariaLabel,
+  icon,
   testId,
   className,
   dataAttributes,
@@ -183,7 +187,7 @@ export function BreadcrumbHome({
         onClick={onClick}
         aria-label={ariaLabel}
       >
-        <Home className="h-3.5 w-3.5" aria-hidden="true" />
+        {icon ?? <Home className="h-3.5 w-3.5" aria-hidden="true" />}
       </button>
     </div>
   )
@@ -476,6 +480,7 @@ export function Breadcrumb({
             ariaLabel={home.ariaLabel}
             testId={home.testId}
             dataAttributes={home.dataAttributes}
+            icon={home.icon}
           />
         ) : null}
         {shouldCollapse && headItem ? (

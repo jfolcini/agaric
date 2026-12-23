@@ -2045,12 +2045,11 @@ fn diff_engine_copies(
 /// Each block's 1-based place among the siblings BOTH sides hold under the
 /// same parent, as `(engine place, SQL place)`, keyed `(space, block)`.
 ///
-/// Places, not rank values: a purge takes the node out of the engine tree
-/// and leaves its SQL siblings' ranks with a gap, which is the same order
-/// under other numbers — every reader orders by `(position, id)`. Siblings on
-/// one side only, or under another parent, are reported by the membership
-/// and `parent_id` arms and left out here so they do not shift every later
-/// sibling's place.
+/// Places, not rank values: a gap in the SQL ranks, as a purge once left, is
+/// the same order under other numbers — every reader orders by
+/// `(position, id)`. Siblings on one side only, or under another parent, are
+/// reported by the membership and `parent_id` arms and left out here so they
+/// do not shift every later sibling's place.
 fn sibling_places(
     view: &EngineView,
     by_id: &BTreeMap<&str, &BaseBlock>,

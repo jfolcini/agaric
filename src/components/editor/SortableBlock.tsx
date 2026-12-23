@@ -58,6 +58,8 @@ import {
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { UnsavedMark } from '@/components/editor/UnsavedMark'
+import { textPointAtClick } from '@/editor/click-caret'
+import { takesEmoji } from '@/editor/insert-emoji'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { useBlockRefCount } from '@/hooks/useBlockRefCounts'
@@ -75,6 +77,7 @@ import { notify } from '@/lib/notify'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
+import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
@@ -127,6 +130,7 @@ function SwipeAffordances({
               : 'bg-destructive/10 text-destructive',
           )}
           style={{ width: thresholdCrossed ? '100%' : 80 }}
+          data-swipe-delete=""
           data-testid="swipe-delete-action"
           data-threshold-crossed={thresholdCrossed ? 'true' : 'false'}
         >
@@ -612,6 +616,7 @@ function SortableBlockInner({
     onToggleCollapse,
     onSetTodo,
     onOpenDatePicker,
+    onInsertEmoji,
     onTogglePriority,
     onShowProperties,
     onSelect,
@@ -771,12 +776,16 @@ function SortableBlockInner({
   // composed row handlers below): swipe arming happens in moves AFTER the
   // menu opens, so resetting the recognizer once at menu-open is not enough.
   const openContextMenuClaimingGesture = useCallback(
-    (x: number, y: number, linkUrl?: string, pageLinkId?: string) => {
+    (x: number, y: number, linkUrl?: string, pageLinkId?: string, clicked?: EventTarget) => {
       touchGestureClaimedRef.current = true
       swipeReset()
-      openContextMenu(x, y, linkUrl, pageLinkId)
+      // Read now: once open, the menu can lie over the clicked text.
+      const text =
+        clicked instanceof Element ? clicked.closest('[data-testid="block-static"]') : null
+      const caret = text === null ? null : textPointAtClick(text, content, x, y)
+      openContextMenu(x, y, linkUrl, pageLinkId, caret ?? undefined)
     },
-    [openContextMenu, swipeReset],
+    [openContextMenu, swipeReset, content],
   )
 
   const {
@@ -791,6 +800,20 @@ function SortableBlockInner({
   const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
   const isBeingRead = useIsBlockBeingRead(blockId)
+
+  // On touch, while blocks are being picked, a tap anywhere on the row ticks it: its text,
+  // links, chips and checkboxes are for a row of their own again after that.
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isTouchDevice || !onSelect || !selectIsPicking(useBlockStore.getState())) return
+    // The block menu's clicks arrive here through the React tree.
+    const target = e.target as Element
+    if (!e.currentTarget.contains(target)) return
+    // A swipe opened it, and it still deletes the row.
+    if (target.closest('[data-swipe-delete]') !== null) return
+    e.preventDefault()
+    e.stopPropagation()
+    onSelect(blockId, 'toggle')
+  }
 
   useEffect(() => {
     isDraggingRef.current = isDragging
@@ -884,6 +907,7 @@ function SortableBlockInner({
         swipeReset()
       }}
       onContextMenu={handleContextMenu}
+      onClickCapture={handleClickCapture}
     >
       {/* Mobile swipe affordances (delete/indent/outdent backdrops). Gated on
           `isTouchDevice` here so the component renders nothing on fine
@@ -966,7 +990,13 @@ function SortableBlockInner({
           // Forward the whole action bag instead of re-drilling
           // each callback. `onZoomIn` flows through ungated: zoom is a
           // menu-only action available for every block, including leaves.
-          actions={menuActions}
+          actions={{
+            ...menuActions,
+            onInsertEmoji:
+              onInsertEmoji !== undefined && takesEmoji(content)
+                ? (id) => onInsertEmoji(id, contextMenu.caret)
+                : undefined,
+          }}
           // The menu reads the active multi-selection from the
           // store itself (it's the only consumer and only mounts while open),
           // so `selectedBlockIds` is not threaded through here. Bulk mode

@@ -472,6 +472,34 @@ export const MODULES = {
       'src/components/editor/__tests__/UnsavedMark.test.tsx',
     ],
   },
+  // A block's value, day or place as the user set it: a survivor is one written
+  // wrong, undone wrong, or a task listed under another day.
+  'block-value-write': {
+    setup: true,
+    src: 'src/hooks/block-value-write.ts',
+    tests: ['src/hooks/__tests__/block-value-write.test.ts'],
+  },
+  'move-to-page': {
+    setup: true,
+    src: 'src/components/block-tree/move-to-page.ts',
+    tests: ['src/components/block-tree/__tests__/move-to-page.test.ts'],
+  },
+  'task-buckets': {
+    src: 'src/components/agenda/task-buckets.ts',
+    tests: ['src/components/agenda/__tests__/task-buckets.test.ts'],
+  },
+  'use-block-dnd': {
+    src: 'src/components/block-tree/use-block-dnd.ts',
+    tests: ['src/components/block-tree/__tests__/use-block-dnd.test.ts'],
+  },
+  'undo-shortcuts': {
+    setup: true,
+    src: 'src/hooks/useUndoShortcuts.ts',
+    tests: [
+      'src/hooks/__tests__/useUndoShortcuts.test.ts',
+      'src/hooks/__tests__/page-undo-message.test.tsx',
+    ],
+  },
 }
 
 /**

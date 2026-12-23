@@ -100,8 +100,9 @@ describe('useTrashBreadcrumbs', () => {
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
     expect(mockedBatchResolve).toHaveBeenCalledWith(['P1'], { kind: 'active', space_id: 'SPACE_1' })
-    // Before resolve flushes: page map empty, getPageLabel returns null.
+    // Before resolve flushes: page map empty, so neither has a name yet.
     expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageTitle(blocks[0] as BlockRow)).toBe(null)
 
     await waitFor(() => {
       expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe('Project Alpha')
@@ -149,7 +150,9 @@ describe('useTrashBreadcrumbs', () => {
         t('trash.deletedPageNamed', { page: 'Trip ideas' }),
       )
     })
+    expect(result.current.getPageTitle(child)).toBe('Trip ideas')
     expect(result.current.getPageLabel(page)).toBe(null)
+    expect(result.current.getPageTitle(page)).toBe(null)
   })
 
   it('calls a live page without a title untitled, not deleted', async () => {

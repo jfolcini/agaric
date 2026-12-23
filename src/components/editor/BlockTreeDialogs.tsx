@@ -5,12 +5,16 @@
  * live in `useBlockDialogs`; this is a pure presentational child fed entirely
  * by props.
  *
- * Each dialog is lazy and mounted only while open, so its chunk loads on
+ * Each dialog is lazy and mounted on its first opening, so its chunk loads on
  * first use instead of riding every BlockTree onto the boot path.
  */
 import type { Dispatch, SetStateAction } from 'react'
 import type React from 'react'
-import { type ComponentProps, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
+
+import type { MoveToPageRequest } from '@/components/block-tree/MoveToPageDialog'
+import { LazyOverlay } from '@/components/common/LazyOverlay'
+import { useLast } from '@/hooks/useLast'
 
 const QueryBuilderModal = lazy(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({
@@ -63,7 +67,7 @@ interface BlockTreeDialogsProps {
   /** Reload the blocks once a meeting's link is written into one. */
   onMeetingCreated?: () => void
   /** What *Move to page…* asks with while it is open; a tree without it leaves this out. */
-  moveToPage?: ComponentProps<typeof MoveToPageDialog> | null
+  moveToPage?: MoveToPageRequest | null
   historyBlockId: string | null
   setHistoryBlockId: Dispatch<SetStateAction<string | null>>
   propertyDrawerBlockId: string | null
@@ -91,29 +95,28 @@ export function BlockTreeDialogs({
   setPropertyDrawerBlockId,
   propertyDrawerKey,
 }: BlockTreeDialogsProps): React.ReactElement {
+  const lastMeetingBlockId = useLast(meetingBlockId)
+  const lastMoveToPage = useLast(moveToPage)
+  const lastHistoryBlockId = useLast(historyBlockId)
   return (
     <>
       {/* Visual query builder for the /query slash command (#215) */}
-      {queryBuilderOpen && (
-        <Suspense fallback={null}>
-          <QueryBuilderModal
-            open={queryBuilderOpen}
-            onOpenChange={setQueryBuilderOpen}
-            onSave={(expression) => void handleQuerySave(expression)}
-          />
-        </Suspense>
-      )}
+      <LazyOverlay open={queryBuilderOpen} name="Query builder" nameKey="queryBuilder.title">
+        <QueryBuilderModal
+          open={queryBuilderOpen}
+          onOpenChange={setQueryBuilderOpen}
+          onSave={(expression) => void handleQuerySave(expression)}
+        />
+      </LazyOverlay>
 
       {/* Browse-grid emoji picker for the /emoji slash command (#286) */}
-      {emojiPickerOpen && (
-        <Suspense fallback={null}>
-          <EmojiPickerDialog
-            open={emojiPickerOpen}
-            onOpenChange={setEmojiPickerOpen}
-            onSelect={handleEmojiSelect}
-          />
-        </Suspense>
-      )}
+      <LazyOverlay open={emojiPickerOpen} name="Emoji picker" nameKey="emojiPicker.title">
+        <EmojiPickerDialog
+          open={emojiPickerOpen}
+          onOpenChange={setEmojiPickerOpen}
+          onSelect={handleEmojiSelect}
+        />
+      </LazyOverlay>
 
       {/* Microphone recorder for the /voice slash command (#5364) */}
       {voiceNoteBlockId && (
@@ -123,34 +126,37 @@ export function BlockTreeDialogs({
       )}
 
       {/* New meeting dialog for the /meeting slash command (#5364) */}
-      {meetingBlockId && (
-        <Suspense fallback={null}>
+      <LazyOverlay
+        open={meetingBlockId != null}
+        name="New meeting"
+        nameKey="errorBoundary.section.newMeeting"
+      >
+        {lastMeetingBlockId !== null && (
           <MeetingDialog
-            linkBlockId={meetingBlockId}
+            open={meetingBlockId != null}
+            linkBlockId={lastMeetingBlockId}
             onClose={() => setMeetingBlockId?.(null)}
             onCreated={() => onMeetingCreated?.()}
           />
-        </Suspense>
-      )}
+        )}
+      </LazyOverlay>
 
-      {moveToPage && (
-        <Suspense fallback={null}>
-          <MoveToPageDialog {...moveToPage} />
-        </Suspense>
-      )}
+      <LazyOverlay open={moveToPage != null} name="Move to page" nameKey="moveToPage.title">
+        {lastMoveToPage !== null && (
+          <MoveToPageDialog {...lastMoveToPage} open={moveToPage != null} />
+        )}
+      </LazyOverlay>
 
       {/* History side-sheet for per-block history */}
-      {historyBlockId && (
-        <Suspense fallback={null}>
-          <BlockHistorySheet
-            blockId={historyBlockId}
-            open
-            onOpenChange={(open) => {
-              if (!open) setHistoryBlockId(null)
-            }}
-          />
-        </Suspense>
-      )}
+      <LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
+        <BlockHistorySheet
+          blockId={lastHistoryBlockId}
+          open={historyBlockId !== null}
+          onOpenChange={(open) => {
+            if (!open) setHistoryBlockId(null)
+          }}
+        />
+      </LazyOverlay>
 
       {/* Property drawer for per-block properties */}
       {propertyDrawerBlockId && (

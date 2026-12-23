@@ -34,6 +34,7 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import type { BlockActions } from '@/components/block-tree/use-block-actions'
 import { BlockContextMenu, type BlockContextMenuProps } from '@/components/editor/BlockContextMenu'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -100,12 +101,15 @@ vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/attachment-utils')>()),
   openAttachmentLink: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
+
 const mockedOpenAttachmentLink = vi.mocked(openAttachmentLink)
 
 beforeEach(() => {
   vi.clearAllMocks()
   mockedWriteText.mockResolvedValue(undefined)
   mockedOpenUrl.mockResolvedValue(true)
+  vi.mocked(useIsTouch).mockReturnValue(false)
   // The menu now reads the global selection from the store when no
   // explicit `selectedBlockIds` prop is passed. Reset it so prop-less tests see
   // an empty (single-block) selection and don't leak between cases.
@@ -138,6 +142,8 @@ const ACTION_KEYS = [
   'onTurnInto',
   'onDuplicate',
   'onBatchDelete',
+  'onOpenDatePicker',
+  'onSelect',
 ] as const satisfies ReadonlyArray<keyof BlockActions>
 
 type ActionKey = (typeof ACTION_KEYS)[number]
@@ -2047,6 +2053,62 @@ describe('BlockContextMenu actions bag (#1020)', () => {
   })
 })
 
+describe('BlockContextMenu due date', () => {
+  it('opens the due date of the block, beside its task state', async () => {
+    const user = userEvent.setup()
+    const { props } = renderMenu({ onOpenDatePicker: vi.fn() })
+
+    const rows = screen.getAllByRole('menuitem').map((row) => row.textContent)
+    const at = rows.findIndex((row) => row?.startsWith(t('contextMenu.setTodo')))
+    expect(rows[at + 1]).toBe('Due date…')
+    await user.click(screen.getByRole('menuitem', { name: t('contextMenu.dueDate') }))
+
+    expect(props.onOpenDatePicker).toHaveBeenCalledExactlyOnceWith('BLOCK_01', 'due')
+    expect(props.onClose).toHaveBeenCalled()
+  })
+
+  // The bar sets one date on all of a selection; the menu's row would set its own block's only.
+  it('is not offered on a selection, nor where nothing opens a calendar', () => {
+    const { unmount } = renderMenu(
+      { onOpenDatePicker: vi.fn(), selectedBlockIds: ['BLOCK_01', 'BLOCK_02'] },
+      onPageHolding(['BLOCK_01', 'BLOCK_02']),
+    )
+    expect(screen.queryByText(t('contextMenu.dueDate'))).not.toBeInTheDocument()
+    unmount()
+    renderMenu()
+    expect(screen.queryByText(t('contextMenu.dueDate'))).not.toBeInTheDocument()
+  })
+})
+
+describe('BlockContextMenu Select', () => {
+  const row = () => screen.queryByRole('menuitem', { name: t('contextMenu.select') })
+
+  it('starts a selection with the block on touch', async () => {
+    vi.mocked(useIsTouch).mockReturnValue(true)
+    const user = userEvent.setup()
+    const { props } = renderMenu({ onSelect: vi.fn() })
+
+    await user.click(row() as HTMLElement)
+
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith('BLOCK_01', 'toggle')
+    expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it('is not offered with a mouse, on a selected block, or where blocks are not selected', () => {
+    let menu = renderMenu({ onSelect: vi.fn() })
+    expect(row()).toBeNull()
+    menu.unmount()
+
+    vi.mocked(useIsTouch).mockReturnValue(true)
+    menu = renderMenu({ onSelect: vi.fn(), selectedBlockIds: ['BLOCK_01'] })
+    expect(row()).toBeNull()
+    menu.unmount()
+
+    renderMenu()
+    expect(row()).toBeNull()
+  })
+})
+
 /* ── Fix 6: bulk ops apply to the whole multi-selection ──────────────── */
 
 describe('BlockContextMenu bulk mode (Fix 6)', () => {
@@ -2090,6 +2152,26 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     for (const id of SELECTION) {
       expect(props.onToggleTodo).toHaveBeenCalledWith(id)
     }
+  })
+
+  it('sets one task state on the whole selection, or clears it', async () => {
+    const user = userEvent.setup()
+    const onBatchSetTodo = vi.fn()
+    renderMenu(
+      { selectedBlockIds: ['BLOCK_01', 'BLOCK_02'], actions: { onBatchSetTodo } },
+      onPageHolding(['BLOCK_01', 'BLOCK_02']),
+    )
+
+    const rows: string[] = [
+      t('contextMenu.clearTodoSelected'),
+      ...['TODO', 'DOING', 'DONE', 'CANCELLED'].map((state) =>
+        t('contextMenu.setTodoSelected', { state }),
+      ),
+    ]
+    const shown = screen.getAllByRole('menuitem').map((row) => row.textContent)
+    expect(shown.filter((row) => row !== null && rows.includes(row))).toEqual(rows)
+    await user.click(screen.getByText(rows[4] as string))
+    expect(onBatchSetTodo).toHaveBeenCalledExactlyOnceWith('CANCELLED')
   })
 
   it('Priority cycle applies to every selected id in bulk mode', async () => {
@@ -2176,6 +2258,18 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     await user.click(screen.getByText(t('contextMenu.moveToPage')))
 
     expect(onMoveToPage).toHaveBeenCalledExactlyOnceWith(ids)
+  })
+
+  it('offers Insert emoji on one block and not on a selection', () => {
+    const onInsertEmoji = vi.fn()
+    const { unmount } = renderMenu({ actions: { onInsertEmoji } }, onPage())
+    fireEvent.click(screen.getByText(t('contextMenu.insertEmoji')))
+    expect(onInsertEmoji).toHaveBeenCalledExactlyOnceWith('BLOCK_01')
+    unmount()
+
+    renderMenu({ selectedBlockIds: SELECTION, actions: { onInsertEmoji } }, onPage())
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText(t('contextMenu.insertEmoji'))).toBeNull()
   })
 
   it('keeps a single block’s move on the per-block action when the bag has a batch one', async () => {

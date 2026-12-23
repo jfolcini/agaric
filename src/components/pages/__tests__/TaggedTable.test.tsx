@@ -110,6 +110,47 @@ describe('a tag with fields', () => {
     expect(toast.error).toHaveBeenCalledWith(t('tagProperties.loadFailed'))
   })
 
+  it('has the fields of its nearer parent although the one above has none', async () => {
+    await createTag('film', [])
+    const id = await createTag('film/short', [])
+    await dispatch('set_property', { blockId: id, key: 'source', value: { value_text: 'web' } })
+    await dispatch('set_property', {
+      blockId: id,
+      key: 'tag_properties',
+      value: { value_list: ['project'] },
+    })
+    const nested = await createTag('film/short/old', [])
+    show(nested, 'film/short/old')
+
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Project', ''])
+  })
+
+  it('shows the fields of the tag on screen, not those of the nested tag shown before', async () => {
+    await createTag('film', ['project'])
+    const novel = await createTag('book/novel', [])
+    const short = await createTag('film/short', [])
+    const { rerender } = show(novel, 'book/novel')
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Effort', 'Context', ''])
+
+    rerender(<TaggedItemsSection tagId={short} tagName="film/short" />)
+    await waitFor(() => expect(headings()).toEqual(['Title', 'Project', '']))
+  })
+
+  it('is on nothing, without an error, before there is a space', async () => {
+    const id = await createTag('book/novel', [])
+    useSpaceStore.setState({ currentSpaceId: null })
+    show(id, 'book/novel')
+
+    expect(await screen.findByText(t('taggedItems.nothing', { tag: '#book/novel' }))).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('action.loadMore') })).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+    // The backend refuses a query without a space, which the mock answers.
+    expect(mockedInvoke.mock.calls.map(([cmd]) => cmd)).not.toContain('run_advanced_query')
+  })
+
   it('does not take the fields of a tag that only starts alike', async () => {
     const id = await createTag('bookshop/old', [])
     show(id, 'bookshop/old')
@@ -195,6 +236,45 @@ describe('a tag with fields', () => {
     await user.click(within(alert).getByRole('button', { name: t('action.retry') }))
     await screen.findByTestId('tagged-table')
     expect(headings()).toEqual(['Title', 'Project', 'Effort', 'Context', ''])
+  })
+
+  it('has its pages and the blocks with a value in the table, and counts the other blocks below it', async () => {
+    await createBook('Dune')
+    const tagged = async (content: string): Promise<string> => {
+      const block = (await dispatch('create_block', {
+        blockType: 'content',
+        content,
+        parentId: SEED_IDS.PAGE_MEETINGS,
+        index: null,
+        scope: { kind: 'active', space_id: SPACE },
+        blockId: null,
+      })) as BlockRow
+      await dispatch('add_tag', { blockId: block.id, tagId: book })
+      return block.id
+    }
+    const read = await tagged('Read chapter one')
+    await dispatch('set_property', { blockId: read, key: 'effort', value: { value_text: '2h' } })
+    for (let n = 1; n <= 51; n++) await tagged(`Quote ${n}`)
+    show()
+
+    await screen.findByRole('button', { name: 'Edit Effort: 2h' })
+    expect(titles()).toEqual(['Dune', 'Read chapter one'])
+    const below = await screen.findByRole('region', {
+      name: t('taggedItems.alsoTagged', { n: 51 }),
+    })
+    expect(within(below).queryByText('Read chapter one')).not.toBeInTheDocument()
+    expect(within(below).getByText('Quote 1')).toBeInTheDocument()
+  })
+
+  it('shows a page tagged elsewhere when it is opened again', async () => {
+    await createBook('Dune')
+    const { unmount } = show()
+    await screen.findByRole('button', { name: 'Dune' })
+    unmount()
+
+    await createBook('Zed')
+    show()
+    expect(await screen.findByRole('button', { name: 'Zed' })).toBeInTheDocument()
   })
 
   it('opens a page from its title, and a block on the page it is on', async () => {

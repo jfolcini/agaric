@@ -195,9 +195,9 @@ export interface PageBlockState {
    */
   sendText: (blockId: string, content: string, baseText: string) => Promise<WithOps<BlockRow>>
   /**
-   * Resolves once no save of `blockId`'s text (`edit`, `sendText`, `splitOff`, or
-   * `mergeInto` into it) is unanswered, a resend after `pool_busy` included: an
-   * `edit`'s undo entry is pushed by then.
+   * Resolves once the block's create and every save of its text (`edit`,
+   * `sendText`, `splitOff`, or `mergeInto` into it) is answered, a resend after
+   * `pool_busy` included: an `edit`'s undo entry is pushed by then.
    */
   whenEditsSettle: (blockId: string) => Promise<void>
   /** Whether a save of `blockId`'s text is still unanswered. */

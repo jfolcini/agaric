@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { fieldsToMove, movedDates, rescheduleTask } from '@/hooks/useBlockReschedule'
+import { fieldsToMove, movedDates, rescheduleTask, writeDates } from '@/hooks/task-dates'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -85,10 +85,12 @@ describe('rescheduleTask', () => {
   it('writes only the dates it is given, and returns the ops of each', async () => {
     await expect(
       rescheduleTask(TASK, { due_date: '2026-04-15', scheduled_date: null }),
-    ).resolves.toEqual([
-      { device_id: 'dev', seq: 1 },
-      { device_id: 'dev', seq: 2 },
-    ])
+    ).resolves.toEqual({
+      refs: [
+        { device_id: 'dev', seq: 1 },
+        { device_id: 'dev', seq: 2 },
+      ],
+    })
     await rescheduleTask(TASK, { scheduled_date: '2026-04-16' })
     expect(mockedInvoke.mock.calls.map(([, args]) => args)).toEqual([
       { blockIds: ['BLOCK_1'], key: 'due_date', value: '2026-04-15' },
@@ -111,6 +113,14 @@ describe('rescheduleTask', () => {
       scheduled_date: '2026-04-11',
     })
     expect(other.getState().blocks).toBe(otherBlocks)
+  })
+
+  it('puts a date on tasks of two pages in each of them', async () => {
+    const { ownRow, other } = mountPageStores()
+    const ids = ['BLOCK_1', 'BLOCK_2']
+    await act(() => writeDates([{ ids, field: 'due_date', date: '2026-04-15' }]))
+    expect(ownRow()?.due_date).toBe('2026-04-15')
+    expect(other.getState().blocksById.get('BLOCK_2')?.due_date).toBe('2026-04-15')
   })
 
   it('throws a refused write, and leaves the page as it was', async () => {

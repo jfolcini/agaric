@@ -15,6 +15,7 @@ import type { StoreApi } from 'zustand'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { Toaster } from '@/components/ui/sonner'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
+import type { OpRef } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
@@ -211,6 +212,20 @@ describe('the message of a page undo or redo (#7599)', () => {
 
     await undo()
     await expectMessage('Undid property change')
+  })
+
+  it('says only the kind of change for a block of a page that is not open', async () => {
+    const id = idOf('First idea')
+    act(unmountPage)
+    const { op_refs } = dispatch('edit_block', { blockId: id, toText: 'Reworded' }) as {
+      op_refs: OpRef[]
+    }
+    // As a change made from the Agenda records it (`recordBlockWrite`).
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+
+    expect(await undo()).toBe(true)
+    await expectMessage('Undid edit')
+    expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
   })
 
   it('counts the changes of a step, and one block’s typing as one', async () => {

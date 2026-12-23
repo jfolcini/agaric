@@ -383,6 +383,28 @@ test('Back closes the slash menu and stays on the page @mobile @editor', async (
   await expect(editor).toBeFocused()
 })
 
+test('Back while a menu slides away leaves the view under it @mobile @journal', async ({
+  page,
+}) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await navigateMobile(page, 'Pages')
+  await navigateMobile(page, 'Journal')
+  // Long enough for the second press to land in it.
+  await page.addStyleTag({
+    content: '[role="dialog"][data-state="closed"] { animation-duration: 5s !important }',
+  })
+  await page.getByRole('button', { name: 'Page actions' }).click()
+  const menu = page.getByRole('menu', { name: 'Page actions' })
+  await expect(menu).toBeVisible()
+
+  await pressBack(page)
+  const closing = page.locator('[role="dialog"][data-state="closed"]').filter({ has: menu })
+  await expect(closing).toHaveCount(1)
+  await pressBack(page)
+  await expect(page.getByTestId('header-label')).toContainText('Pages')
+})
+
 test.describe('before the welcome is answered @mobile @boot', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -409,4 +431,38 @@ test.describe('before the welcome is answered @mobile @boot', () => {
     await third.waitForLoadState('networkidle')
     await expect(welcomeOn(third)).toHaveCount(0)
   })
+
+  for (const [action, name, answer] of [
+    ['capture', 'New note', 'Start writing'],
+    ['search', 'Search', 'Start writing'],
+    // This one changes the view, which moves the focus too.
+    ['search', 'Search', 'Bring in my notes'],
+  ] as const) {
+    test(`the icon's ${name} that starts the app opens once ${answer} closes the welcome (#7665)`, async ({
+      page,
+    }) => {
+      const opened = page.getByTestId(
+        action === 'capture' ? 'quick-capture-dialog' : 'search-sheet',
+      )
+      const field =
+        action === 'capture'
+          ? page.getByRole('textbox', { name: 'Quick capture content' })
+          : page.getByTestId('command-palette-input')
+      await bindShareBridge(page, { action })
+      await waitForBoot(page)
+      const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
+      await expect(welcome.getByRole('button', { name: 'Start writing' })).toBeFocused()
+      await expect(opened).toHaveCount(0)
+
+      // Leaving the app and coming back does not answer the welcome.
+      await comeBackWith(page, {})
+      await expect(opened).toHaveCount(0)
+
+      await welcome.getByRole('button', { name: answer }).click()
+      await expect(page.getByTestId('welcome-modal')).toHaveCount(0)
+      await expect(field).toBeFocused()
+      await page.keyboard.type('typed after the welcome')
+      await expect(field).toHaveValue('typed after the welcome')
+    })
+  }
 })

@@ -5,6 +5,7 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 The row of the view on screen is marked, and on an open page its bookmark, or *Pages* where it has none.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
+**Focus mode** hides it, with everything else around the notes ([Focus mode](#focus-mode)).
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
 Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today; on an open page a second tap on *Pages* opens the list.
@@ -34,7 +35,7 @@ Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is 
 - Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR between filters](../SEARCH.md#or-between-filters)).
 - Case-sensitive, whole-word and regex toggles beside the box; the `?` button opens the in-app help.
 - On a phone the toggles and **Add filter** are in a sheet behind the **Filters** button, which shows how many are on; the chips stay on one line under the box.
-- With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
+- With the box empty, a line under it shows how to filter, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
 - On a touch device one sheet has *This page* and *All pages* segments: a phone opens it from the bottom bar, a tablet with no keyboard from the header ([Mobile](../SEARCH.md#mobile)).
@@ -65,6 +66,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
+  A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
@@ -182,6 +184,7 @@ Pages marked as templates.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.
   In a journal day the dates are that day's, not today's, and day and month names are in English.
+  A journal day or a meeting is made without a value its property no longer takes, such as text under a property that holds a link now, and a message names it.
 - **Journal template**: the template page new daily pages in the space copy, nesting included.
   Set it from the page menu (*Set as journal template*) or Settings › General › *Journal template* — see [spaces.md](spaces.md).
 
@@ -283,8 +286,10 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   Until you are back at them the top bar has the page's icon and name (the last part of a path; the whole of it on hover), its bookmark and its ⋮, which then also has *Blocks* and *Page*; a click on the name goes back to the top.
   A canvas scrolls inside its own frame, so its title stays unless the window is too low for both.
 - **Icon**: one emoji before the title, set with the page menu's *Set icon…* and changed by a click on it or with *Change icon…*; *Remove icon* takes it away.
-  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages and the page headings of grouped results.
-  It is not part of the name, so sorting, search and links do not see it, and like a bookmark it syncs to your other devices.
+  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages, the Agenda and the page headings of grouped results.
+  A link to the page shows it as well, and so do the `[[` list, the way back to the page from a zoomed block, and the name a graph node shows on hover; a link to another space's page does not.
+  It is not part of the name: sorting and search do not see it, a copied link and *Find in page* leave it out, and the note's Markdown stays the same.
+  Like a bookmark, it syncs to your other devices.
 - **Breadcrumb** for namespaced titles (e.g. `Projects › Website › Backlog`).
 - **Aliases** below the title.
 - **Tag row**: inline tag editor for page-level tags.
@@ -316,6 +321,19 @@ A `((ref))` or a block result opens its page on that block once its tab is broug
 Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.
 On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.md)).
+
+## Focus mode
+
+*Focus mode* in the palette, or `F11`, leaves only a page's title, tags and notes, in the middle of the window.
+In the journal it works on Day, Week and Stream.
+The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details, a tag's lists) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
+An open side pane stays, find in page floats over the notes, and the place in the text and the caret stay where they were.
+
+`F11` again, also while you type, *Exit Focus mode* at the top right, or `Escape` once nothing nearer takes it ([keyboard.md](keyboard.md#global-navigation)) leave it, and so does `Ctrl+B`.
+Links, Back / Forward and switching tabs keep it on; another view, such as Settings, turns it off, and so does a restart.
+
+On a tablet the toolbar above the keyboard stays, and the system Back leaves Focus mode after it has closed what is open and zoomed out.
+A phone layout does not offer it, and narrowing the window to one turns it off.
 
 ## Side pane
 
@@ -352,7 +370,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 ## First run
 
 On first launch a welcome dialog says what the app is for. *Start writing* goes to today's page; under it, *Look around an example page*, *Bring in my notes* and *Connect my other device*. Settings › About › *Show the welcome again* opens it again.
-It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only.
+It comes back at each start until you have closed it; on Android a shortcut behind the app's icon puts it away for that start only, or, when it started the app, waits until you have closed it.
 The example page, *Start here*, has one line for each thing it teaches: a block, a task, a task due today, a nested line, `/`, a link to the page *Ideas*, the tag `#example`, undo and deleting. Asked for again, the same page opens; lines missing at its end are added back, the rest is left as it is.
 Closing it gives the caret back to the block that had it.
 On a phone, or a tablet with no keyboard, a sheet tells the two block gestures (swipe a line, hold a line) once, after you leave the first line you write and nothing else is open. *Show the welcome again* brings it back too, after the next line.

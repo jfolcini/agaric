@@ -17,8 +17,8 @@ import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
+import type { PlacedTask } from '@/hooks/task-dates'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
@@ -155,26 +155,28 @@ function WeekList({
           </RescheduleDropZone>
         )
       })}
-      {lateElsewhere.length > 0 && (
-        <FoldedTasks
-          heading={t('duePanel.tabOverdue')}
-          className="text-alert-error-foreground"
-          action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
-          tasks={lateElsewhere}
-          titles={titles}
-          onNavigateToPage={onNavigateToPage}
-        />
-      )}
-      {anyTasks && (
-        <RescheduleDropZone dateStr={NO_DATE}>
+      <div data-slot="below-notes" className="space-y-6 empty:hidden">
+        {lateElsewhere.length > 0 && (
           <FoldedTasks
-            heading={t('duePanel.tabNoDate')}
-            tasks={noDate.filter(elsewhere)}
+            heading={t('duePanel.tabOverdue')}
+            className="text-alert-error-foreground"
+            action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
+            tasks={lateElsewhere}
             titles={titles}
             onNavigateToPage={onNavigateToPage}
           />
-        </RescheduleDropZone>
-      )}
+        )}
+        {anyTasks && (
+          <RescheduleDropZone dateStr={NO_DATE}>
+            <FoldedTasks
+              heading={t('duePanel.tabNoDate')}
+              tasks={noDate.filter(elsewhere)}
+              titles={titles}
+              onNavigateToPage={onNavigateToPage}
+            />
+          </RescheduleDropZone>
+        )}
+      </div>
     </div>
   )
 }

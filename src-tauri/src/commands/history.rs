@@ -24,6 +24,7 @@ use agaric_store::pagination;
 use agaric_store::pagination::HistoryEntry;
 use agaric_store::pagination::PageResponse;
 use agaric_store::space::SpaceScope;
+use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
 use super::*;
 
@@ -1150,6 +1151,114 @@ async fn apply_reverse_delete_block(
     Ok(cohort)
 }
 
+/// What an undo reports: the op it reversed and the op it appended.
+fn undo_result(
+    reversed: &OpRef,
+    reversed_op_type: &str,
+    reverse: &OpPayload,
+    appended: &op_log::OpRecord,
+) -> UndoResult {
+    UndoResult {
+        reversed_op: reversed.clone(),
+        reversed_op_type: reversed_op_type.to_owned(),
+        block_id: reverse.block_id().map(str::to_owned),
+        new_op_ref: OpRef {
+            device_id: appended.device_id.clone(),
+            seq: appended.seq,
+        },
+        new_op_type: reverse.op_type_str().to_owned(),
+        is_redo: false,
+    }
+}
+
+/// Whether `op` made its block: a create, or the redo that brought an undone
+/// create back, however often the two alternated. An undo of either takes the
+/// block back out.
+async fn is_a_create_or_its_redo(tx: &mut CommandTx, op: &OpRef) -> Result<bool, AppError> {
+    let origin = sqlx::query_scalar!(
+        r#"WITH RECURSIVE chain(op_type, reverses_device_id, reverses_seq, depth) AS (
+               SELECT op_type, reverses_device_id, reverses_seq, 0
+                 FROM op_log WHERE device_id = ?1 AND seq = ?2
+               UNION ALL
+               SELECT o.op_type, o.reverses_device_id, o.reverses_seq, chain.depth + 1
+                 FROM op_log o JOIN chain
+                   ON o.device_id = chain.reverses_device_id AND o.seq = chain.reverses_seq
+                WHERE chain.depth < 100
+           )
+           SELECT op_type AS "op_type!: String" FROM chain ORDER BY depth DESC LIMIT 1"#,
+        op.device_id,
+        op.seq,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    Ok(origin.as_deref() == Some("create_block"))
+}
+
+/// Before an undo takes back the create of `block_id`: the blocks under it
+/// that this device did not put there move out to its place among its
+/// siblings, in their order, so the delete's cascade takes only what this
+/// device made (`merge_blocks_inner` moves a merged block's children out the
+/// same way). A block is this device's when its newest local create or move
+/// names the parent it has now, a reorder under that parent included; what
+/// lies under another device's block goes with it. A block with no parent has
+/// no place a block could take, so nothing moves.
+///
+/// The moves are appended as [`Actor::Housekeeping`]: the person did not make
+/// them, so the positional undo passes over them, and a later undo does not
+/// take them for this device's placement of the block.
+async fn move_out_what_other_devices_placed(
+    tx: &mut CommandTx,
+    state: &agaric_engine::loro::shared::LoroState,
+    device_id: &str,
+    block_id: &str,
+) -> Result<(), AppError> {
+    let Some(agaric_store::op::BlockPlacement {
+        parent_id: Some(parent),
+        index,
+    }) = super::blocks::move_ops::live_placement(tx, block_id).await?
+    else {
+        return Ok(());
+    };
+    let housekeeping = Actor::Housekeeping.origin_tag();
+    // The walk starts at the block itself, which is this device's, and goes
+    // down only through this device's blocks.
+    let placed_by_others = sqlx::query_scalar!(
+        r#"WITH RECURSIVE below(id, ours, depth, position) AS (
+               SELECT CAST(?1 AS TEXT), 1, 0, 0
+               UNION ALL
+               SELECT b.id, b.parent_id IS (
+                          SELECT COALESCE(json_extract(o.payload, '$.new_parent_id'),
+                                          json_extract(o.payload, '$.parent_id'))
+                            FROM op_log o
+                           WHERE o.block_id = b.id AND o.is_replicated = 0
+                             AND o.origin <> ?2
+                             AND o.op_type IN ('create_block', 'move_block')
+                           ORDER BY o.created_at DESC, o.seq DESC LIMIT 1),
+                      below.depth + 1, b.position
+                 FROM blocks b JOIN below ON b.parent_id = below.id
+                WHERE below.ours AND b.deleted_at IS NULL AND below.depth < 100
+           )
+           SELECT id AS "id!: String" FROM below WHERE NOT ours ORDER BY depth, position, id"#,
+        block_id,
+        housekeeping,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    let moves = async {
+        for (id, slot) in placed_by_others.into_iter().zip(index..) {
+            let parent = Some(parent.as_str().to_owned());
+            super::blocks::move_ops::move_block_in_tx(tx, state, device_id, id, parent, slot)
+                .await?;
+        }
+        Ok(())
+    };
+    let context = ActorContext {
+        actor: Actor::Housekeeping,
+        request_id: format!("undo:move-out:{}", crate::db::now_ms()),
+    };
+    ACTOR.scope(context, moves).await
+}
+
 /// `RestoreBlock` arm of [`apply_reverse_in_tx`]: cascade restore (same as
 /// `restore_block_inner`). Returns everything it brought back to life — the
 /// descendant cohort followed by the ancestor chain — or an empty list
@@ -2033,6 +2142,11 @@ async fn apply_reverses_in_order(
             }
             return Err(e);
         }
+        if let OpPayload::DeleteBlock(p) = reverse_payload
+            && is_a_create_or_its_redo(tx, op_ref).await?
+        {
+            move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
+        }
         let mut reverse_payload =
             with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload
@@ -2101,20 +2215,8 @@ async fn apply_reverses_in_order(
             );
         }
 
-        results_tagged.push((
-            *created_at,
-            UndoResult {
-                reversed_op: op_ref.clone(),
-                reversed_op_type: reversed_op_type.clone(),
-                block_id: reverse_payload.block_id().map(str::to_owned),
-                new_op_ref: OpRef {
-                    device_id: op_record.device_id.clone(),
-                    seq: op_record.seq,
-                },
-                new_op_type: reverse_payload.op_type_str().to_owned(),
-                is_redo: false,
-            },
-        ));
+        let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
+        results_tagged.push((*created_at, undone));
 
         tx.enqueue_background(op_record);
     }
@@ -2675,19 +2777,15 @@ async fn undo_group_size(
                  OR ( \
                      ol.op_type IN ('delete_attachment', 'rename_attachment') \
                      AND ( \
-                         EXISTS ( \
-                             SELECT 1 FROM attachments a \
+                         EXISTS (SELECT 1 FROM attachments a \
                              WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
-                             AND a.block_id IN (SELECT id FROM page_blocks) \
-                         ) \
+                             AND a.block_id IN (SELECT id FROM page_blocks)) \
                          OR ( \
                              ol.op_type = 'delete_attachment' \
-                             AND EXISTS ( \
-                                 SELECT 1 FROM op_log src_add \
+                             AND EXISTS (SELECT 1 FROM op_log src_add \
                                  WHERE src_add.op_type = 'add_attachment' \
                                  AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks) \
-                             ) \
+                                 AND src_add.block_id IN (SELECT id FROM page_blocks)) \
                          ) \
                      ) \
                  ) \
@@ -2702,9 +2800,13 @@ async fn undo_group_size(
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq \
-                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1 \
-                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq)) \
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND ( \
+                   WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0 \
+                       UNION ALL SELECT u.device_id, u.seq, t.times + 1 FROM taken_back t \
+                       JOIN op_log u ON u.rowid = (SELECT n.rowid FROM op_log n WHERE n.is_undo = 1 \
+                           AND n.reverses_device_id = t.device_id AND n.reverses_seq = t.seq \
+                           ORDER BY n.created_at DESC, n.seq DESC LIMIT 1)) \
+                   SELECT MAX(times) % 2 FROM taken_back) = 0) \
          ), \
          walk(rn, device_id, created_at, count_so_far) AS ( \
              SELECT rn, device_id, created_at, 1 \
@@ -2855,7 +2957,9 @@ pub async fn undo_page_group_inner(
 ///   take back, so the newest op still standing seeds the group.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
 ///   An undo reverted from the History view has no such stand-in (`is_undo` is
-///   set on its reverse), so the op it undid is back in.
+///   set on its reverse), so the op it undid is back in, and out again once
+///   that revert is reverted too: every second time an undo is taken back, it
+///   holds.
 ///
 /// A delete whose bytes the orphan GC reclaimed is refused by
 /// `require_reverse_attachment_bytes` and aborts the whole group.
@@ -2883,19 +2987,15 @@ async fn enumerate_undo_group_in_tx(
                  OR (
                      ol.op_type IN ('delete_attachment', 'rename_attachment')
                      AND (
-                         EXISTS (
-                             SELECT 1 FROM attachments a
+                         EXISTS (SELECT 1 FROM attachments a
                              WHERE a.id = json_extract(ol.payload, '$.attachment_id')
-                             AND a.block_id IN (SELECT id FROM page_blocks)
-                         )
+                             AND a.block_id IN (SELECT id FROM page_blocks))
                          OR (
                              ol.op_type = 'delete_attachment'
-                             AND EXISTS (
-                                 SELECT 1 FROM op_log src_add
+                             AND EXISTS (SELECT 1 FROM op_log src_add
                                  WHERE src_add.op_type = 'add_attachment'
                                  AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks)
-                             )
+                                 AND src_add.block_id IN (SELECT id FROM page_blocks))
                          )
                      )
                  )
@@ -2910,9 +3010,13 @@ async fn enumerate_undo_group_in_tx(
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq
-                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1
-                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
+                   WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0
+                       UNION ALL SELECT u.device_id, u.seq, t.times + 1 FROM taken_back t
+                       JOIN op_log u ON u.rowid = (SELECT n.rowid FROM op_log n WHERE n.is_undo = 1
+                           AND n.reverses_device_id = t.device_id AND n.reverses_seq = t.seq
+                           ORDER BY n.created_at DESC, n.seq DESC LIMIT 1))
+                   SELECT MAX(times) % 2 FROM taken_back) = 0)
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
              SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = 1

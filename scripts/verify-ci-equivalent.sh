@@ -244,7 +244,7 @@ RS_LIB_RE='^src-tauri/(src|[^/]+/src)/.*\.rs$|^src-tauri/(.*/)?Cargo\.(toml|lock
 # every category.
 CLASSIFY_SH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/classify-changes.sh"
 change_categories() {
-  local paths classes flag rs_lib=0 mcp=0
+  local paths classes flag root rs_lib=0 mcp=0
   local -a flags=()
   paths="$(cat)"
   if [ -z "$paths" ]; then
@@ -252,7 +252,8 @@ change_categories() {
     return
   fi
   # From the repo root: the classifier lists a changed spec only while it is on disk.
-  if classes="$(cd "$(dirname "$CLASSIFY_SH")/.." && bash "$CLASSIFY_SH" --stdin <<<"$paths" 2>/dev/null)"; then
+  root="$(dirname "$CLASSIFY_SH")/.."
+  if classes="$(cd "$root" && bash "$CLASSIFY_SH" --stdin <<<"$paths" 2>/dev/null)"; then
     for flag in docs frontend backend ci; do
       case "$(sed -n "s/^$flag=//p" <<<"$classes")" in
         true) flags+=(1) ;;
@@ -262,7 +263,8 @@ change_categories() {
     done
   fi
   if [ "${#flags[@]}" -ne 4 ]; then
-    echo "→ classify-changes.sh could not classify the range; failing closed (running every category)." >&2
+    echo "→ classify-changes.sh could not classify the range; failing closed (running every category). Its output:" >&2
+    (cd "$root" && bash "$CLASSIFY_SH" --stdin <<<"$paths" >&2) || true
     echo "1 1 1 1 1 1"
     return
   fi

@@ -395,7 +395,7 @@ export async function typeMarkerVerified(text: string): Promise<void> {
  * Same dropped-keystroke hazard, same retry-and-verify loop; the only
  * difference is that an input's content is read with `getValue()` rather than
  * `getText()`. Split out because the tag spec types a run-scoped name into the
- * TagList form and then asserts on `[data-testid="tag-item-<name>"]` — an
+ * Tags view's field and then asserts on `[data-testid="tag-item-<name>"]` — an
  * EXACT-match selector, which a single dropped character turns into a
  * guaranteed, and thoroughly misleading, timeout.
  */

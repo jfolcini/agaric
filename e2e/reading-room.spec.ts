@@ -250,7 +250,7 @@ for (const size of ['small', 'medium', 'large'] as const) {
         .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
     }
     const buttons = page.getByTestId('batch-toolbar').getByRole('button')
-    await expect(buttons).toHaveCount(8)
+    await expect(buttons).toHaveCount(7)
     const middles = await buttons.evaluateAll((els) =>
       els.map((el) => {
         const { top, bottom } = el.getBoundingClientRect()
@@ -292,7 +292,9 @@ test('tags on two lines of text keep apart @editor @pages', async ({ page }) => 
   const chips = page.locator(BLOCKS_TEXT).locator('.tag-ref-chip')
   await expect(chips).toHaveCount(30)
   const [first, last] = [await box(chips.first()), await box(chips.last())]
-  const lineHeight = 24
+  const lineHeight = await page
+    .locator(BLOCKS_TEXT)
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight))
   expect(last.y - first.y).toBeGreaterThanOrEqual(lineHeight)
   expect(lineHeight - first.height).toBeGreaterThan(0.5)
 })

@@ -100,6 +100,7 @@ vi.mock('lucide-react', () => ({
 import { toast } from 'sonner'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { DuePanel } from '@/components/agenda/DuePanel'
 import { NO_DATE } from '@/hooks/useDropDay'
@@ -1601,6 +1602,7 @@ describe('DuePanel', () => {
           .map((el) => el.querySelector('.due-panel-item-text')?.textContent)
           .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
       const user = userEvent.setup()
+      seedPageIcons('SPACE_1', { P_A: '🌱' })
       render(<DuePanel date={TODAY} />)
       expect(await oneLine()).toEqual([])
 
@@ -1610,6 +1612,8 @@ describe('DuePanel', () => {
       await waitFor(async () =>
         expect(await oneLine()).toEqual(['Due and planned today', 'Due today', 'Undated']),
       )
+      const heading = screen.getAllByRole('heading', { name: 'Alpha page' })[0]
+      expect(heading?.querySelector('[data-page-icon]')).toHaveTextContent('🌱')
       localStorage.removeItem('agaric:duePanel:groupBy')
     })
 

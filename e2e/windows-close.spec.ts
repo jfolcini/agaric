@@ -1,5 +1,5 @@
 /**
- * E2E — the windows App opens leave with the animation they have (#7606): each is
+ * E2E — windows, App's and a note's, leave with the animation they have (#7606): each is
  * still in the page, closing, once Escape is pressed, and gone when the animation
  * ends; meanwhile the focus is back and the same window can be opened again.
  *
@@ -9,7 +9,10 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { runSlashCommand } from './domain'
 import {
+  activeDialog,
+  activeMenu,
   emitMockEvent,
   expect,
   focusBlock,
@@ -17,9 +20,11 @@ import {
   openSearchSheet,
   replaceEditorText,
   runPaletteCommand,
+  saveBlock,
   test,
   waitForBoot,
 } from './helpers'
+import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
 const holdExits = (page: Page) =>
   page.addStyleTag({
@@ -36,6 +41,22 @@ const openNewPageNamed = (page: Page, title: string) =>
     (detail) => window.dispatchEvent(new CustomEvent('agaric:openNewPageDialog', { detail })),
     { title, newTab: false },
   )
+
+const editNote = async (page: Page) => {
+  await openPage(page, 'Getting Started')
+  await focusBlock(page, 0)
+  await replaceEditorText(page, 'Water the')
+}
+
+const fromSlash = (query: string, option: string) => async (page: Page) => {
+  await editNote(page)
+  await runSlashCommand(page, query, option)
+}
+
+const openBlockHistory = async (page: Page) => {
+  await editNote(page)
+  await page.keyboard.press('Control+Shift+Y')
+}
 
 const windows: ReadonlyArray<[string, RegExp, (page: Page) => Promise<unknown>]> = [
   ['the palette', /palette/i, (page) => page.keyboard.press('Control+k')],
@@ -64,6 +85,21 @@ const windows: ReadonlyArray<[string, RegExp, (page: Page) => Promise<unknown>]>
           new CustomEvent('agaric:report-bug', { detail: { message: 'It broke' } }),
         ),
       ),
+  ],
+  ['/meeting', /New meeting/, fromSlash('meeting', 'MEETING')],
+  ['the query builder', /Build query/, fromSlash('query', 'QUERY')],
+  ['the emoji picker', /Insert emoji/, fromSlash('emoji', 'EMOJI')],
+  ['Move to page', /Move to page/, fromSlash('move', 'MOVE')],
+  ['Block history', /Block history/, openBlockHistory],
+  [
+    'Block history in Page view',
+    /Block history/,
+    async (page) => {
+      await openPage(page, 'Getting Started')
+      await modeSwitch(page, 'Page').click()
+      await page.locator(`${PAGE_EDITOR} p`).first().click({ button: 'right' })
+      await activeMenu(page).getByRole('menuitem', { name: 'History' }).click()
+    },
   ],
 ]
 
@@ -106,14 +142,21 @@ test.describe('Closing a window @search @pages @journal @settings @attachments',
     ],
     ['reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
   ]
-  for (const [setting, turnOff] of motionOff) {
-    test(`with ${setting} a window is gone at once`, async ({ page }) => {
+  const quiet = windows.filter(([name]) =>
+    ['the palette', 'the emoji picker', 'Block history'].includes(name),
+  )
+  const motionOffCases = motionOff.flatMap(([setting, turnOff]) =>
+    quiet.map(([name, title, open]) => ({ setting, turnOff, name, title, open })),
+  )
+  for (const { setting, turnOff, name, title, open } of motionOffCases) {
+    test(`with ${setting} ${name} is gone at once`, async ({ page }) => {
       await turnOff(page)
       await waitForBoot(page)
-      await page.keyboard.press('Control+k')
-      await expect(page.getByTestId('command-palette-input')).toBeFocused()
-
+      await open(page)
       const dialog = page.getByRole('dialog')
+      await expect(page.getByRole('dialog', { name: title })).toHaveAttribute('data-state', 'open')
+      await expect(dialog.locator(':focus')).toHaveCount(1)
+
       await holdExits(page)
       await page.keyboard.press('Escape')
       await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0)
@@ -186,6 +229,79 @@ test.describe('Closing a window @search @pages @journal @settings @attachments',
     await expect(page.locator('.ProseMirror')).toBeFocused()
     await page.keyboard.type(' beds')
     await expect(page.locator('.ProseMirror')).toHaveText('Water the beds')
+  })
+})
+
+test.describe('Closing a window opened from a note @editor @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await editNote(page)
+  })
+
+  for (const [name, query, option] of [
+    ['the emoji picker', 'emoji', 'EMOJI'],
+    ['Move to page', 'move', 'MOVE'],
+  ] as const) {
+    test(`typing goes on in the block while ${name} is still leaving`, async ({ page }) => {
+      await runSlashCommand(page, query, option)
+      const dialog = activeDialog(page)
+      await expect(dialog.locator(':focus')).toHaveCount(1)
+
+      await holdExits(page)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[role="dialog"][data-state="closed"]')).toHaveCount(1)
+      const editor = page.locator('.ProseMirror')
+      await expect(editor).toBeFocused()
+      await page.keyboard.type('beds')
+      await expect(editor).toHaveText('Water the beds')
+    })
+
+    test(`a click on empty space while ${name} is leaving ends the edit`, async ({ page }) => {
+      await runSlashCommand(page, query, option)
+      await expect(activeDialog(page).locator(':focus')).toHaveCount(1)
+
+      await holdExits(page)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.ProseMirror')).toBeFocused()
+      const main = await page.locator('#main-content').boundingBox()
+      if (!main) throw new Error('no main content')
+      await page.mouse.click(main.x + main.width / 2, main.y + main.height - 10)
+      await expect(page.locator('.ProseMirror')).toHaveCount(0)
+    })
+  }
+
+  test('a double click in the emoji picker inserts one emoji', async ({ page }) => {
+    await runSlashCommand(page, 'emoji', 'EMOJI')
+    const picker = activeDialog(page)
+    await picker.getByRole('searchbox', { name: 'Search emoji', exact: true }).fill('rocket')
+    await holdExits(page)
+    await picker.getByRole('gridcell', { name: 'rocket', exact: true }).dblclick()
+    // The second click reaches the page, as it does under a window that is gone.
+    await expect(page.locator('[data-testid="block-static"]').first()).toHaveText(
+      'Water the \u{1F680}',
+    )
+  })
+
+  test('block history leaves with its rows, and opens on another block', async ({ page }) => {
+    await saveBlock(page, 'Escape')
+    await focusBlock(page, 0)
+    await page.keyboard.press('Control+Shift+Y')
+    const sheet = page.getByRole('dialog', { name: 'Block history' })
+    const edit = sheet
+      .locator('[data-testid^="block-history-item-"]')
+      .filter({ hasText: 'Water the' })
+    await expect(edit).toHaveCount(1)
+
+    await holdExits(page)
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveAttribute('data-state', 'closed')
+    await expect(edit).toHaveCount(1)
+
+    await focusBlock(page, 1)
+    await page.keyboard.press('Control+Shift+Y')
+    await expect(sheet).toHaveCount(1)
+    await expect(sheet).toHaveAttribute('data-state', 'open')
+    await expect(edit).toHaveCount(0)
   })
 })
 

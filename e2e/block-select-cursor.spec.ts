@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  chooseForSelection,
   expect,
   focusBlockById,
   openPage,
@@ -91,8 +92,8 @@ test.describe('Block-select cursor (#5734) @editor', () => {
     await page.keyboard.press('Control+Space')
     await expect(toolbar).toContainText('2 selected')
 
-    await toolbar.getByRole('button', { name: 'TODO', exact: true }).click()
-    await expect(toolbar).toHaveCount(0)
+    await chooseForSelection(page, 'State', 'TODO')
+    await expect(row(page, GS3).getByTestId('task-checkbox-todo')).toBeVisible()
 
     await reopenPage(page, PAGE)
     await expect(row(page, GS1).getByTestId('task-checkbox-todo')).toBeVisible()
@@ -118,7 +119,8 @@ test.describe('Block-select cursor (#5734) @editor', () => {
     await expect(selectBox(page, GS1)).toBeChecked()
 
     // With focus on a control outside the list the chords do nothing.
-    await page.getByRole('textbox', { name: 'Page title' }).click()
+    // Focused, not clicked: a click elsewhere ends the selection.
+    await page.getByRole('textbox', { name: 'Page title' }).focus()
     await page.keyboard.press('Control+Space')
     await page.keyboard.press('Control+ArrowDown')
     await expect(toolbar).toHaveCount(0)

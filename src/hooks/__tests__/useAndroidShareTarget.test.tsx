@@ -10,7 +10,7 @@
 
 import { act, renderHook } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { MAX_CAPTURE_TEXT_BYTES } from '@/hooks/useDeepLinkRouter'
@@ -18,7 +18,8 @@ import { formatDate } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
-import { OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
+import { markOnboardingDone, WELCOME_CLOSED_EVENT } from '@/lib/onboarding'
+import { CLOSE_ALL_OVERLAYS_EVENT, OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
 import { useBootStore } from '@/stores/boot'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -51,6 +52,7 @@ beforeEach(() => {
   pendingAction = null
   labels = []
   opened = []
+  markOnboardingDone()
   useBootStore.setState({ state: 'ready' })
   useNavigationStore.getState().setView('pages')
   useJournalStore.getState().navigateToDate(new Date(2020, 0, 15), 'weekly')
@@ -79,6 +81,7 @@ beforeEach(() => {
 afterEach(() => {
   window.removeEventListener(OPEN_QUICK_CAPTURE_EVENT, recordOpen)
   delete window.AgaricShareBridge
+  localStorage.clear()
   vi.restoreAllMocks()
 })
 
@@ -242,6 +245,49 @@ describe('useAndroidShareTarget', () => {
     })
   })
 
+  describe('before the welcome is answered', () => {
+    const closeWelcome = () => window.dispatchEvent(new CustomEvent(WELCOME_CLOSED_EVENT))
+    beforeEach(() => localStorage.clear())
+
+    it('a shortcut that started the app opens once, when the welcome has closed', () => {
+      pendingAction = 'search'
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen), {
+        reactStrictMode: true,
+      })
+      setVisibility('hidden')
+      setVisibility('visible')
+      expect(shown()).toEqual(untouched)
+
+      closeWelcome()
+      expect(shown()).toEqual({ ...untouched, search: 'all-pages' })
+
+      useSearchSheetStore.getState().close()
+      closeWelcome()
+      expect(shown()).toEqual(untouched)
+    })
+
+    it('opens nothing once unmounted', () => {
+      pendingAction = 'search'
+      const { unmount } = renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+      unmount()
+
+      closeWelcome()
+
+      expect(shown()).toEqual(untouched)
+    })
+
+    it('a shortcut into the running app opens at once, in place of the one that waits', () => {
+      pendingAction = 'search'
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+
+      pendingAction = 'capture'
+      setVisibility('visible')
+      closeWelcome()
+
+      expect(shown()).toEqual({ ...untouched, captured: [''] })
+    })
+  })
+
   it('waits for the start, which can still change the space and its view', () => {
     useBootStore.setState({ state: 'booting' })
     pendingAction = 'today'
@@ -257,13 +303,22 @@ describe('useAndroidShareTarget', () => {
     })
   })
 
-  it('closes the sheet another shortcut left open', () => {
+  it('closes what an earlier shortcut or the menu left open, and nothing without one', () => {
+    const closeAll = vi.fn()
+    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeAll)
+    onTestFinished(() => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeAll))
     renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
     useSearchSheetStore.getState().open$('all-pages')
+
+    setVisibility('visible')
+    expect(useSearchSheetStore.getState().open).toBe(true)
+    expect(setQuickCaptureOpen).not.toHaveBeenCalled()
+    expect(closeAll).not.toHaveBeenCalled()
 
     pendingAction = 'today'
     setVisibility('visible')
 
+    expect(closeAll).toHaveBeenCalledTimes(1)
     expect(useSearchSheetStore.getState().open).toBe(false)
     expect(setQuickCaptureOpen).toHaveBeenLastCalledWith(false)
 

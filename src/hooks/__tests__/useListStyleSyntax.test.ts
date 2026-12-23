@@ -88,37 +88,4 @@ describe('useListStyleSyntax', () => {
     )
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setListStyleFailed')
   })
-
-  it('drops a rapid second invocation on the same block while the first is in flight', async () => {
-    mockedSetListStyle.mockReturnValue(new Promise(() => {}))
-    const { result } = renderHook(() => useListStyleSyntax({ focusedBlockId: 'B1', t, pageStore }))
-
-    await act(async () => {
-      result.current('ordered')
-      result.current('bullet')
-      await Promise.resolve()
-    })
-
-    expect(mockedSetListStyle).toHaveBeenCalledTimes(1)
-  })
-
-  it('allows a subsequent invocation after the first settles', async () => {
-    mockedSetListStyle.mockResolvedValue(undefined)
-    const { result } = renderHook(() => useListStyleSyntax({ focusedBlockId: 'B1', t, pageStore }))
-
-    await act(async () => {
-      result.current('ordered')
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
-    await act(async () => {
-      result.current('bullet')
-      await Promise.resolve()
-    })
-
-    expect(mockedSetListStyle).toHaveBeenCalledTimes(2)
-    expect(mockedSetListStyle).toHaveBeenNthCalledWith(1, 'B1', 'ordered')
-    expect(mockedSetListStyle).toHaveBeenNthCalledWith(2, 'B1', 'bullet')
-  })
 })

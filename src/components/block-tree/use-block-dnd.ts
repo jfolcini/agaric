@@ -22,13 +22,21 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
 import { moveTasks } from '@/hooks/block-value-write'
+import type { PlacedTask } from '@/hooks/task-dates'
+import { RESCHEDULE_FIELDS } from '@/hooks/task-dates'
 import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
-import type { PlacedTask } from '@/hooks/useBlockReschedule'
-import { RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
 import { dropDayAt, dropDayOf, type Point, useDropDay } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
@@ -231,6 +239,17 @@ export function useBlockDnD({
   const fallbackRef = useRef<HTMLElement | null>(null)
   useAutoScrollOnDrag(scrollContainerRef ?? fallbackRef, !!activeId && !dayDrag)
   useAutoScrollUnderPointer(!!dayDrag)
+
+  // While a drag runs Escape is its own: dnd-kit cancels on it but leaves the key to the view.
+  const dragging = activeId !== null
+  useEffect(() => {
+    if (!dragging) return
+    const claim = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') e.preventDefault()
+    }
+    window.addEventListener('keydown', claim, true)
+    return () => window.removeEventListener('keydown', claim, true)
+  }, [dragging])
 
   const liftedTasks = useMemo((): PlacedTask[] => {
     if (!activeId || !dayDrag) return []

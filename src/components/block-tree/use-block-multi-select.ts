@@ -1,10 +1,12 @@
 import type { TFunction } from 'i18next'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
-import type { OpRef } from '@/lib/bindings'
-import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { setPriorityOnBlocks } from '@/components/block-tree/use-block-properties'
+import { moveTasks, tagBlocks } from '@/hooks/block-value-write'
+import { NO_DATE } from '@/hooks/useDropDay'
+import type { OpRef, TagCacheRow } from '@/lib/bindings'
+import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -52,7 +54,11 @@ export interface UseBlockMultiSelectReturn {
   batchInProgress: boolean
   setBatchDeleteConfirm: (v: boolean) => void
   handleBatchSetTodo: (state: string | null) => Promise<void>
-  handleBatchSetPriority: () => Promise<void>
+  /** Set one priority on every selected block, or none with `null`. */
+  handleBatchSetPriority: (priority: string | null) => Promise<void>
+  /** Give every selected block the date `day` (`YYYY-MM-DD`), or none with `null`. */
+  handleBatchSetDate: (day: string | null) => Promise<void>
+  handleBatchAddTag: (tag: TagCacheRow) => Promise<void>
   handleBatchDelete: () => Promise<void>
 }
 
@@ -158,64 +164,92 @@ export function useBlockMultiSelect({
   foldedSiblings,
 }: UseBlockMultiSelectParams): UseBlockMultiSelectReturn {
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false)
-  // `batchInProgress` (state) is surfaced to the UI (disables buttons in
-  // BlockContextMenu). `batchInProgressRef` is the reentrancy guard — using a
-  // ref here prevents cascade re-renders caused by rebuilding the useCallback
-  // Identity on every flag flip (#).
-  const [batchInProgress, setBatchInProgress] = useState(false)
-  const batchInProgressRef = useRef(false)
+
+  // A click elsewhere in the view ends the selection: not on a block, which edits or selects
+  // it, nor on the bar. Menus, dialogs and toasts are outside the view. In the bubble phase:
+  // dnd-kit stops the click a drag ends in at the document's capture phase.
+  const hasSelection = selectedBlockIds.length > 0
+  useEffect(() => {
+    if (!hasSelection) return
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Element
+      if (target.closest('#main-content') === null) return
+      if (target.closest('li[data-block-id], .batch-toolbar') === null) clearSelected()
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [hasSelection, clearSelected])
+
+  // How many batches have yet to answer: *Delete* and *Move to page…* are off until none has.
+  const [running, setRunning] = useState(0)
+  const lastBatch = useRef<Promise<void>>(Promise.resolve())
+  const deleting = useRef(false)
+
+  // The selection stays, so a second change can come before the first is written: it goes after it.
+  const inTurn = useCallback(async (batch: () => Promise<unknown>) => {
+    setRunning((n) => n + 1)
+    const run = lastBatch.current.then(batch)
+    lastBatch.current = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    try {
+      await run
+    } finally {
+      setRunning((n) => n - 1)
+    }
+  }, [])
 
   const handleBatchSetTodo = useCallback(
-    async (state: string | null) => {
-      if (batchInProgressRef.current) return
-      batchInProgressRef.current = true
-      setBatchInProgress(true)
-      try {
-        await setTodoStateOnBlocks(pageStore, rootParentId, selectedBlockIds, state, t)
-        clearSelected()
-      } finally {
-        batchInProgressRef.current = false
-        setBatchInProgress(false)
-      }
-    },
-    [selectedBlockIds, clearSelected, rootParentId, t, pageStore],
+    (state: string | null) =>
+      inTurn(() => setTodoStateOnBlocks(pageStore, rootParentId, selectedBlockIds, state, t)),
+    [inTurn, selectedBlockIds, rootParentId, t, pageStore],
   )
 
-  // Cycle priority across the whole selection, each block from its own.
-  const handleBatchSetPriority = useCallback(async () => {
-    if (batchInProgressRef.current) return
-    batchInProgressRef.current = true
-    setBatchInProgress(true)
-    try {
-      await cyclePriorityOnBlocks(pageStore, rootParentId, selectedBlockIds)
-      clearSelected()
-    } finally {
-      batchInProgressRef.current = false
-      setBatchInProgress(false)
-    }
-  }, [selectedBlockIds, clearSelected, rootParentId, pageStore])
+  const handleBatchSetPriority = useCallback(
+    (priority: string | null) =>
+      inTurn(() => setPriorityOnBlocks(pageStore, rootParentId, selectedBlockIds, () => priority)),
+    [inTurn, selectedBlockIds, rootParentId, pageStore],
+  )
+
+  /** The selected rows as the store has them now, in what one batch command and one undo take. */
+  const selectedRows = useCallback(() => {
+    const { blocksById } = pageStore.getState()
+    const rows = selectedBlockIds.flatMap((id) => blocksById.get(id) ?? [])
+    // Half the cap: clearing writes both dates of a block.
+    return inChunks(rows, MAX_BATCH_BLOCK_IDS / 2)
+  }, [selectedBlockIds, pageStore])
+
+  const handleBatchSetDate = useCallback(
+    (day: string | null) =>
+      inTurn(async () => {
+        for (const rows of selectedRows())
+          await moveTasks(
+            rows.map((task) => ({ task, fields: [] })),
+            day ?? NO_DATE,
+          )
+      }),
+    [inTurn, selectedRows],
+  )
+
+  const handleBatchAddTag = useCallback(
+    (tag: TagCacheRow) =>
+      inTurn(async () => {
+        for (const rows of selectedRows()) await tagBlocks(rows, tag)
+      }),
+    [inTurn, selectedRows],
+  )
 
   const handleBatchDelete = useCallback(async () => {
-    if (batchInProgressRef.current) return
-    batchInProgressRef.current = true
-    setBatchInProgress(true)
-    try {
-      // A folded heading takes the siblings its fold hides.
-      const ids = [
-        ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
-      ]
-      // Captured HERE, alongside `ids` and before the
-      // `removeMany` await below, not read fresh off the store after it. Same
-      // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
-      // prop above is for: a reload or navigation mid-flight can replace the
-      // store's rows before the delete answers, and the page-subset fan-out
-      // (below) classifies `ids` through this snapshot. A swapped-in store
-      // holds a different id space, so a stale lookup could only drop an id
-      // from that subset, never add a wrong one; `affected_page_ids` already
-      // reports every page the delete removed, and this snapshot only adds
-      // ids the backend SKIPPED (missing, or soft-deleted by a concurrent
-      // write), which were not live pages anyway.
-      const { blocks, blocksById } = pageStore.getState()
+    if (deleting.current) return
+    // A folded heading takes the siblings its fold hides.
+    const ids = [
+      ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
+    ]
+    // The rows as they are at the click: a reload while this waits its turn can replace them.
+    const { blocks, blocksById } = pageStore.getState()
+    deleting.current = true
+    await inTurn(async () => {
       // Only the roots go to the backend, which cascades each root's subtree:
       // a selected descendant would cost an id of the batch cap and an op the
       // toast's Undo would then fail to take back after its ancestor's.
@@ -288,18 +322,28 @@ export function useBlockMultiSelect({
       } else {
         notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }
-    } finally {
-      batchInProgressRef.current = false
-      setBatchInProgress(false)
-    }
-  }, [selectedBlockIds, clearSelected, rootParentId, t, pageStore, currentSpaceId, foldedSiblings])
+    }).finally(() => {
+      deleting.current = false
+    })
+  }, [
+    inTurn,
+    selectedBlockIds,
+    clearSelected,
+    rootParentId,
+    t,
+    pageStore,
+    currentSpaceId,
+    foldedSiblings,
+  ])
 
   return {
     batchDeleteConfirm,
-    batchInProgress,
+    batchInProgress: running > 0,
     setBatchDeleteConfirm,
     handleBatchSetTodo,
     handleBatchSetPriority,
+    handleBatchSetDate,
+    handleBatchAddTag,
     handleBatchDelete,
   }
 }

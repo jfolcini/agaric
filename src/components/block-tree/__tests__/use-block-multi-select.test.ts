@@ -142,7 +142,8 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
     })
   })
 
-  it('clears selection after success', async () => {
+  // Two changes need one selection (#7603).
+  it('keeps the selection', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
@@ -150,7 +151,7 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
       await result.current.handleBatchSetTodo('TODO')
     })
 
-    expect(params.clearSelected).toHaveBeenCalled()
+    expect(params.clearSelected).not.toHaveBeenCalled()
   })
 
   it('shows success toast on success', async () => {
@@ -260,16 +261,11 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
   })
 })
 
-describe('useBlockMultiSelect handleBatchSetPriority (#1734)', () => {
-  // Each block steps to the next priority from its own, as the single cycle
-  // does; one `set_property_batch` per target value, never `set_priority`.
-  beforeEach(() => {
+describe('useBlockMultiSelect handleBatchSetPriority', () => {
+  it('gives every block the one priority in one batch call, and keeps the selection', async () => {
     stubMultiSelectInvoke({
-      set_property_batch: (args) => ({ updated: batchIds(args).length, op_refs: [] }),
+      set_property_batch: (args) => ({ updated: batchIds(args).length, op_refs: [BATCH_REF] }),
     })
-  })
-
-  it('writes each target priority to its blocks in one batch call', async () => {
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'BLOCK_1' }),
@@ -277,42 +273,176 @@ describe('useBlockMultiSelect handleBatchSetPriority (#1734)', () => {
         makeBlock({ id: 'BLOCK_3' }),
       ],
     })
-    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1', 'BLOCK_2', 'BLOCK_3'] })
-    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
-
-    await act(async () => {
-      await result.current.handleBatchSetPriority()
-    })
-
-    const calls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch')
-    expect(calls.map(([, args]) => args)).toEqual([
-      { blockIds: ['BLOCK_1', 'BLOCK_3'], key: 'priority', value: '1' },
-      { blockIds: ['BLOCK_2'], key: 'priority', value: '2' },
-    ])
-    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_priority')).toHaveLength(0)
-    expect(pageStore.getState().blocks.map((b) => b.priority)).toEqual(['1', '2', '1'])
-  })
-
-  it('clears selection after success', async () => {
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
     await act(async () => {
-      await result.current.handleBatchSetPriority()
+      await result.current.handleBatchSetPriority('2')
     })
 
-    expect(params.clearSelected).toHaveBeenCalled()
+    const calls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch')
+    expect(calls.map(([, args]) => args)).toEqual([
+      { blockIds: ['BLOCK_1', 'BLOCK_2'], key: 'priority', value: '2' },
+    ])
+    expect(pageStore.getState().blocks.map((b) => b.priority)).toEqual(['2', '2', null])
+    expect(onNewAction.mock.calls).toEqual([['PAGE_1', [BATCH_REF]]])
+    expect(params.clearSelected).not.toHaveBeenCalled()
+    expect(result.current.batchInProgress).toBe(false)
+  })
+})
+
+describe('useBlockMultiSelect dates and tags', () => {
+  /** Rows of the page, which a batch reads from the store. */
+  const manyRows = (n: number) =>
+    Array.from({ length: n }, (_, i) => makeBlock({ id: `B${i}`, page_id: 'PAGE_1' }))
+
+  /** The ids of each batch write the hook sent, by command. */
+  const sent = (cmd: string) =>
+    mockedInvoke.mock.calls.filter(([c]) => c === cmd).map(([, args]) => args)
+
+  beforeEach(() => {
+    stubMultiSelectInvoke({
+      set_property_batch: (args) => ({ updated: batchIds(args).length, op_refs: [BATCH_REF] }),
+      add_tags_by_ids: (args) => ({ tagged: batchIds(args).length, op_refs: [BATCH_REF] }),
+      // What the reload of a written page asks for.
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+      batch_resolve: () => [],
+      list_spaces: () => [],
+      list_all_tags_in_space: () => [],
+      list_all_pages_in_space: () => [],
+    })
   })
 
-  it('resets batchInProgress after completion', async () => {
-    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+  it('writes a due date on the selected blocks, half a batch at a time', async () => {
+    const rows = manyRows(MAX_BATCH_BLOCK_IDS / 2 + 1)
+    pageStore.setState({ blocks: rows, blocksById: new Map(rows.map((b) => [b.id, b])) })
+    const params = makeDefaultParams({ selectedBlockIds: rows.map((b) => b.id) })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
     await act(async () => {
-      await result.current.handleBatchSetPriority()
+      await result.current.handleBatchSetDate('2026-05-06')
     })
 
-    expect(result.current.batchInProgress).toBe(false)
+    const ids = rows.map((b) => b.id)
+    expect(sent('set_property_batch')).toEqual([
+      { blockIds: ids.slice(0, -1), key: 'due_date', value: '2026-05-06' },
+      { blockIds: ids.slice(-1), key: 'due_date', value: '2026-05-06' },
+    ])
+    expect(params.clearSelected).not.toHaveBeenCalled()
+  })
+
+  it('clears both dates with null', async () => {
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'BLOCK_1', due_date: '2026-05-06', scheduled_date: '2026-05-05' })],
+    })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetDate(null)
+    })
+
+    expect(sent('set_property_batch')).toEqual(
+      expect.arrayContaining([
+        { blockIds: ['BLOCK_1'], key: 'due_date', value: null },
+        { blockIds: ['BLOCK_1'], key: 'scheduled_date', value: null },
+      ]),
+    )
+  })
+
+  it('tags the selected blocks still on the page and keeps the selection', async () => {
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1', 'GONE', 'BLOCK_2'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchAddTag({
+        tag_id: 'TAG_1',
+        name: 'work',
+        usage_count: 0,
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+    })
+
+    expect(sent('add_tags_by_ids')).toEqual([{ blockIds: ['BLOCK_1', 'BLOCK_2'], tagId: 'TAG_1' }])
+    expect(params.clearSelected).not.toHaveBeenCalled()
+  })
+})
+
+describe('useBlockMultiSelect after the selection changed', () => {
+  it('writes each change on the blocks selected now', async () => {
+    stubMultiSelectInvoke({
+      set_property_batch: (args) => ({ updated: batchIds(args).length, op_refs: [BATCH_REF] }),
+      add_tags_by_ids: (args) => ({ tagged: batchIds(args).length, op_refs: [BATCH_REF] }),
+    })
+    const params = makeDefaultParams()
+    const { result, rerender } = renderHook((p) => useBlockMultiSelect(p), {
+      initialProps: params,
+      wrapper,
+    })
+    rerender({ ...params, selectedBlockIds: ['BLOCK_3'] })
+
+    const tag = { tag_id: 'TAG_1', name: 'work', usage_count: 0, updated_at: '2026-01-01' }
+    await act(async () => {
+      await result.current.handleBatchSetTodo('TODO')
+      await result.current.handleBatchSetPriority('1')
+      await result.current.handleBatchSetDate('2026-05-06')
+      await result.current.handleBatchAddTag(tag)
+    })
+
+    const writes = mockedInvoke.mock.calls.filter(([, args]) => args && 'blockIds' in args)
+    expect(writes.map(([cmd, args]) => [cmd, batchIds(args as Record<string, unknown>)])).toEqual([
+      ['set_todo_state_batch', ['BLOCK_3']],
+      ['get_batch_properties', ['BLOCK_3']],
+      ['set_property_batch', ['BLOCK_3']],
+      ['set_property_batch', ['BLOCK_3']],
+      ['add_tags_by_ids', ['BLOCK_3']],
+    ])
+  })
+})
+
+describe('useBlockMultiSelect click elsewhere', () => {
+  /** A view with a row, the bar and room beside them, and a menu outside of it. */
+  function view(): Record<'row' | 'bar' | 'empty' | 'menu', HTMLElement> {
+    document.body.innerHTML = `<div id="main-content"><ul><li data-block-id="BLOCK_1"><i id="row"></i></li></ul>
+      <div class="batch-toolbar"><i id="bar"></i></div><i id="empty"></i></div><i id="menu"></i>`
+    const get = (id: string) => document.getElementById(id) as HTMLElement
+    return { row: get('row'), bar: get('bar'), empty: get('empty'), menu: get('menu') }
+  }
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('ends the selection, and one on a row, the bar or a menu does not', () => {
+    const at = view()
+    const params = makeDefaultParams()
+    renderHook(() => useBlockMultiSelect(params), { wrapper, container: at.menu })
+
+    at.row.click()
+    at.bar.click()
+    at.menu.click()
+    expect(params.clearSelected).not.toHaveBeenCalled()
+    at.empty.click()
+    expect(params.clearSelected).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing without a selection here, or after the tree is gone', () => {
+    const at = view()
+    const params = makeDefaultParams({ selectedBlockIds: [] })
+    const { rerender, unmount } = renderHook((p) => useBlockMultiSelect(p), {
+      initialProps: params,
+      wrapper,
+      container: at.menu,
+    })
+    at.empty.click()
+    expect(params.clearSelected).not.toHaveBeenCalled()
+    rerender({ ...params, selectedBlockIds: ['BLOCK_1'] })
+    at.empty.click()
+    expect(params.clearSelected).toHaveBeenCalledTimes(1)
+    unmount()
+    at.empty.click()
+    expect(params.clearSelected).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -1042,41 +1172,63 @@ describe('useBlockMultiSelect undo notifications', () => {
   })
 })
 
-describe('useBlockMultiSelect reentrancy guard (#)', () => {
-  it('rejects a concurrent handleBatchSetTodo call while another is in flight', async () => {
-    // Hold the batch IPC open so we can fire a second call during it.
+describe('useBlockMultiSelect one batch at a time', () => {
+  // The selection stays, so the next change can come before this one is written.
+  it('writes a second change after the first has answered, also one that failed', async () => {
     const first = deferred<CommandReturns['set_todo_state_batch']>()
-    stubMultiSelectInvoke({ set_todo_state_batch: () => first.promise })
+    stubMultiSelectInvoke({
+      set_todo_state_batch: (args) =>
+        args['state'] === 'TODO' ? first.promise : { updated: 1, op_refs: [] },
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+    })
+    const states = () =>
+      mockedInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'set_todo_state_batch')
+        .map(([, args]) => (args as { state: string }).state)
 
     const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
-    // Fire first call — it will block on the held promise.
-    const notStarted = Promise.resolve()
-    let firstDone: Promise<void> = notStarted
-    act(() => {
-      firstDone = result.current.handleBatchSetTodo('TODO')
-    })
-    expect(firstDone).not.toBe(notStarted)
-
-    // Second call should hit the reentrancy guard and return immediately
-    // without triggering another invoke.
+    let both: Promise<unknown> = Promise.resolve()
     await act(async () => {
-      await result.current.handleBatchSetTodo('DOING')
+      both = Promise.all([
+        result.current.handleBatchSetTodo('TODO'),
+        result.current.handleBatchSetTodo('DOING'),
+      ])
     })
+    expect(states()).toEqual(['TODO'])
+    expect(result.current.batchInProgress).toBe(true)
 
-    // Only the first invoke has been issued; the second call was rejected.
-    expect(mockedInvoke).toHaveBeenCalledTimes(1)
-    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', {
-      blockIds: ['BLOCK_1'],
-      state: 'TODO',
-    })
-
-    // Release the first call and await its completion.
     await act(async () => {
-      first.resolve({ updated: 1, op_refs: [] })
-      await firstDone
+      first.reject(new Error('locked'))
+      await both
     })
+    expect(states()).toEqual(['TODO', 'DOING'])
+    expect(result.current.batchInProgress).toBe(false)
+  })
+
+  // The block menu's bulk Delete is not off while a change is being written, as the bar's is.
+  it('deletes after the change before it has answered', async () => {
+    const first = deferred<CommandReturns['set_todo_state_batch']>()
+    stubMultiSelectInvoke({ set_todo_state_batch: () => first.promise })
+    const sentCommands = () => mockedInvoke.mock.calls.map(([cmd]) => cmd)
+
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+    let both: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      both = Promise.all([
+        result.current.handleBatchSetTodo('TODO'),
+        result.current.handleBatchDelete(),
+      ])
+    })
+    expect(sentCommands()).not.toContain('delete_blocks_by_ids')
+
+    await act(async () => {
+      first.resolve({ updated: 1, op_refs: [BATCH_REF] })
+      await both
+    })
+    expect(sentCommands()).toContain('delete_blocks_by_ids')
   })
 
   it('rejects a concurrent handleBatchDelete call while another is in flight', async () => {
@@ -1098,11 +1250,19 @@ describe('useBlockMultiSelect reentrancy guard (#)', () => {
     })
 
     expect(mockedInvoke).toHaveBeenCalledTimes(1)
+    expect(result.current.batchInProgress).toBe(true)
 
     await act(async () => {
       first.resolve({ deleted_count: 1, affected_page_ids: [], deleted_at: 1, op_refs: [] })
       await firstDone
     })
+    expect(result.current.batchInProgress).toBe(false)
+
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1' })] })
+    await act(async () => {
+      await result.current.handleBatchDelete()
+    })
+    expect(mockedInvoke).toHaveBeenCalledTimes(2)
   })
 
   it('allows a fresh call after the previous one finishes', async () => {
@@ -1136,43 +1296,6 @@ describe('useBlockMultiSelect callback stability (#)', () => {
     const firstRef = result.current.handleBatchDelete
     rerender()
     expect(result.current.handleBatchDelete).toBe(firstRef)
-  })
-
-  it('does not rebuild callbacks while the reentrancy guard flips during a batch op', async () => {
-    // Hold invoke open so the batch op stays mid-flight; we can then observe
-    // callback identity while batchInProgressRef is true. A state-based guard
-    // would flip a React state and force a rerender with a new callback.
-    const first = deferred<CommandReturns['set_todo_state_batch']>()
-    stubMultiSelectInvoke({ set_todo_state_batch: () => first.promise })
-
-    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
-    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
-
-    const beforeFn = result.current.handleBatchSetTodo
-
-    let firstDone: Promise<void> | null = null
-    act(() => {
-      firstDone = result.current.handleBatchSetTodo('TODO')
-    })
-
-    // While the batch is in flight, the UI state (batchInProgress) has flipped
-    // to true. The callback identity MAY have changed due to that state-driven
-    // rerender — but the reentrancy guard no longer forces the callback's
-    // closure to rebuild on every flip. The key assertion: the guard still
-    // works (next call is rejected).
-    await act(async () => {
-      await result.current.handleBatchSetTodo('DOING')
-    })
-    expect(mockedInvoke).toHaveBeenCalledTimes(1)
-
-    await act(async () => {
-      first.resolve({ updated: 1, op_refs: [] })
-      await firstDone
-    })
-
-    // After the batch op completes, the callback returns to the original
-    // identity because batchInProgress is removed from its deps array.
-    expect(result.current.handleBatchSetTodo).toBe(beforeFn)
   })
 })
 

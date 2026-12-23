@@ -22,6 +22,7 @@ import {
   packPositions,
   patchGraphSelections,
   reducedMotionDuration,
+  markNodes,
   renderGraphElements,
   revealTransform,
   setupZoomBehavior,
@@ -637,6 +638,27 @@ describe('renderGraphElements —  native SVG <title> tooltip', () => {
     expect(titleTexts).toHaveLength(2)
     expect(titleTexts).toContain('Short')
     expect(titleTexts).toContain(longLabel)
+  })
+
+  it('puts a page’s icon in its tooltip only, and follows a change', () => {
+    const svg = makeSvg()
+    const marks = { currentPageId: null, selectedId: null }
+    const { node } = renderGraphElements(
+      svg,
+      [makeNode('a', 'Garden'), makeNode('b', 'Plain')],
+      [],
+      NO_ACTIONS,
+      { ...marks, icons: new Map([['a', '🌱']]) },
+    )
+    const tooltips = () => [...svg.querySelectorAll('g.node > title')].map((el) => el.textContent)
+    expect(tooltips()).toEqual(['🌱 Garden', 'Plain'])
+    expect(svg.querySelector('g.node')).toHaveAttribute('aria-label', 'Garden')
+    expect([...svg.querySelectorAll('g.node > text')].map((el) => el.textContent)).not.toContain(
+      '🌱 Garden',
+    )
+
+    markNodes(node, { ...marks, icons: new Map([['b', '🌳']]) })
+    expect(tooltips()).toEqual(['Garden', '🌳 Plain'])
   })
 
   it('renders the truncated label in <text> while <title> keeps the full label', () => {

@@ -304,6 +304,8 @@ export function ConfirmDialog({
   return (
     <Root open={open} onOpenChange={handleOpenChange}>
       <Content
+        // For `useUndoShortcuts`: a phone's Sheet is no `alertdialog`.
+        data-question=""
         className={className}
         data-testid={contentTestId}
         data-editor-portal={keepsEditor ? '' : undefined}

@@ -20,6 +20,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **JournalPage** | The default view — dated journal, continuous history stream, and task agenda. **Only eager view**; everything else is React.lazy. | `JournalPage.tsx` |
 | **PageEditor** | Single-page editor (title + BlockTree). Opened via link / nav, not in the sidebar. | `PageEditor.tsx` |
 | **BlockTree** | The editor render tree. Owns DnD + keyboard + multi-select + history wiring. | `BlockTree.tsx` |
+| **Selection bar** | What can be done with the selected blocks: State, Priority, Date, Tag, Move to page, Delete. Above the list; on a touch phone it sticks to the foot in the PhoneNavBar's place, or under the last block of a short page. | `block-tree/BlockBatchActionMenu.tsx` |
 | **EditableBlock** | The block that currently hosts the **roving** TipTap editor. | `EditableBlock.tsx` |
 | **StaticBlock** | Every non-focused block — renders read-only markup via RichContentRenderer. | `StaticBlock.tsx` |
 | **RichContentRenderer** | Read-only renderer dispatching markdown nodes to per-type mark / block components. | `RichContentRenderer/` |
@@ -73,7 +74,7 @@ App
 | **Journal** | Eager-mounted; dated modes use the cursor to scope content, while Stream and Agenda hide the previous/next stepper and date display. | Sidebar |
 | **Search** | Debounced + cursor-paginated FTS; filter chips for page-path globs, tags and the other filter-DSL tokens. `Ctrl+Shift+F` also focuses it (`Ctrl+F` is in-page find, not this view). | Sidebar |
 | **Pages** | Virtualised list of all page blocks; multi-select, and a menu on each row. Its header carries the Templates and Query buttons. | Sidebar |
-| **Tags** | Tag CRUD + colour picker. | Sidebar |
+| **Tags** | One field finds a tag or creates it; sort by name or use; a row opens its tag, its ⋮ (`TagList/TagRowMenu`) has colour, rename and delete. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, and an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
 | **Trash** | Soft-deleted blocks, but empty ones; batch restore / delete for good; original-location breadcrumb; an *Open* button after a restore; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or delete for good, wherever it happens. | Sidebar |
@@ -141,7 +142,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 | **TrashPurgeDialog** + batch variants     | Trash view actions                                                     |
 | **LinkEditPopover**                       | FormattingToolbar External Link / SelectionBubbleMenu Link             |
 | **AddPropertyPopover**                    | "+ Add" inside property surfaces                                       |
-| **DateChipEditor**                        | A task row's date chips, except in Search and on a board card          |
+| **DateEditor**                            | A task row's date chips (not in Search or on a board card) and *Reschedule*, a date property, a query table's date; in a dialog (BlockDatePicker) for a block's dates |
 | **PageHeaderMenu**                        | Kebab in PageHeader                                                    |
 | **FormattingToolbar overflow**            | `MoreHorizontal` when toolbar narrows                                  |
 | **AddFilterMenu**                         | *Add filter* in Search, Pages, Query, Graph, the Agenda and References |

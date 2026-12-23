@@ -3,6 +3,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { cn } from '@/lib/utils'
@@ -58,24 +59,29 @@ export function PageTitleEditor({
   if (!needsRich || editing) {
     return (
       <h1 className={HEADING_CLASS}>
-        <div
-          ref={titleRef as React.RefObject<HTMLDivElement>}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- contentEditable div editing rich inline-token title; <input>/<textarea> cannot host the chip markup
-          role="textbox"
-          tabIndex={0}
-          aria-label={t('pageHeader.pageTitle')}
-          contentEditable
-          suppressContentEditableWarning
-          className={TITLE_CLASS}
-          onInput={onInput}
-          onBlur={() => {
-            setEditing(false)
-            onBlur()
-          }}
-          onKeyDown={onKeyDown}
-        >
-          {title}
-        </div>
+        <PageTitleMenu titleRef={titleRef}>
+          <div
+            ref={titleRef as React.RefObject<HTMLDivElement>}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- contentEditable div editing rich inline-token title; <input>/<textarea> cannot host the chip markup
+            role="textbox"
+            tabIndex={0}
+            aria-label={t('pageHeader.pageTitle')}
+            contentEditable
+            suppressContentEditableWarning
+            className={TITLE_CLASS}
+            onInput={onInput}
+            onBlur={(e) => {
+              // Its own menu and picker give the focus back: saved here, the title would lose a
+              // space typed before what they insert.
+              if (e.relatedTarget?.closest('[data-editor-portal]')) return
+              setEditing(false)
+              onBlur()
+            }}
+            onKeyDown={onKeyDown}
+          >
+            {title}
+          </div>
+        </PageTitleMenu>
       </h1>
     )
   }

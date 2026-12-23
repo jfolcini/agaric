@@ -16,6 +16,7 @@ import {
   openSettingsTab,
   pairOnePeer,
   pickFilterRow,
+  pickTagAction,
   seedLinksTo,
 } from '../helpers'
 import { dismiss, goToPage, journalMode, type Scene, SETTINGS_TABS } from './app'
@@ -45,6 +46,31 @@ async function answerSearch(page: Page, text: string, blockType: string): Promis
     has_more: false,
     total_count: null,
   })
+}
+
+/** Two selected blocks, their bar and what its buttons open. */
+async function selectionMenus({ page, layout, shot }: Scene): Promise<void> {
+  const row = (id: string) => page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+  const bar = page.getByTestId('batch-toolbar').getByRole('button')
+  await shot('blocks-selected', async () => {
+    await goToPage(page, layout, 'Getting Started')
+    if (layout === 'phone') {
+      await row(SEED_IDS.BLOCK_GS_1).click({ button: 'right' })
+      await activeMenu(page).getByRole('menuitem', { name: 'Select', exact: true }).click()
+      await row(SEED_IDS.BLOCK_GS_3).tap()
+    } else
+      for (const id of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3])
+        await row(id)
+          .getByTestId('block-static')
+          .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
+  })
+  for (const name of ['State', 'Priority', 'Date', 'Tag']) {
+    await shot(`blocks-selected-${name.toLowerCase()}`, () =>
+      bar.and(page.getByRole('button', { name, exact: true })).click(),
+    )
+    await page.keyboard.press('Escape')
+  }
+  await page.getByRole('button', { name: 'Clear selection' }).click()
 }
 
 /** What opens over the journal, the lists and the settings, by itself on a desktop. */
@@ -159,6 +185,8 @@ export async function listMenus(scene: Scene): Promise<void> {
   // On a phone the selection's bar stands where the navigation is.
   if (layout === 'phone') await page.getByRole('button', { name: 'Clear selection' }).click()
 
+  await selectionMenus(scene)
+
   const search = page.getByRole('combobox', { name: 'Search blocks' })
   await shot(
     'search-autocomplete',
@@ -197,8 +225,7 @@ export async function listMenus(scene: Scene): Promise<void> {
       'tag-rename',
       async () => {
         await navigateToView(page, 'Tags')
-        const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-        await row.getByRole('button', { name: 'Rename tag' }).click()
+        await pickTagAction(page, 'work', 'Rename tag')
       },
       dialog,
     )

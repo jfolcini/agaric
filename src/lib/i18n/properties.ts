@@ -762,9 +762,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Date fields of properties: placeholder listing input examples, and status lines
   // under the field. The date reader understands English only: keep the examples as they are.
-  'property.datePlaceholder': 'today, +3d, Apr 15, 2025-04-15',
   'property.dateParseError': 'Could not parse date',
-  'property.dateParsing': 'Parsing…',
   'property.datetimeDateLabel': '{{label}}, date',
   'property.datetimeTimeLabel': '{{label}}, time',
 

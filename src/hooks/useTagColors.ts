@@ -1,6 +1,5 @@
 /**
- * useTagColors — the tag colours the Tags view paints, and the one tag whose
- * colour picker is open.
+ * useTagColors — the tag colours the Tags view paints.
  *
  * A tag paints its synced `color` property, else its localStorage colour. A
  * colour is written to localStorage first, then to the property; a failed
@@ -18,12 +17,9 @@ import { useResolveStore } from '@/stores/resolve'
 export interface TagColors {
   /** Tag id → an accent token or a custom `#rrggbb`. */
   tagColors: Record<string, string>
-  /** The tag whose colour picker is open, or null. */
-  colorPickerOpen: string | null
-  setColorPickerOpen: (tagId: string | null) => void
-  /** Colours the tag, leaving the picker open. Never rejects. */
+  /** Colours the tag. Never rejects. */
   setColor: (tagId: string, color: string) => Promise<void>
-  /** Uncolours the tag, leaving the picker open. Never rejects. */
+  /** Uncolours the tag. Never rejects. */
   clearColor: (tagId: string) => Promise<void>
 }
 
@@ -34,7 +30,6 @@ export function useTagColors(): TagColors {
     () => ({ ...localColors, ...syncedColors }),
     [localColors, syncedColors],
   )
-  const [colorPickerOpen, setColorPickerOpen] = useState<string | null>(null)
 
   const setColor = useCallback(async (tagId: string, color: string) => {
     setTagColor(tagId, color)
@@ -75,5 +70,5 @@ export function useTagColors(): TagColors {
     }
   }, [])
 
-  return { tagColors, colorPickerOpen, setColorPickerOpen, setColor, clearColor }
+  return { tagColors, setColor, clearColor }
 }

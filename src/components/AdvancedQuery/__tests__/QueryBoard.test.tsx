@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePropertyRow } from '@/__tests__/fixtures'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { dragToTarget, moveOver, releasePointer } from '@/__tests__/helpers/pointer-drag'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
@@ -156,17 +157,29 @@ describe('QueryBoard', () => {
   it('shows a card’s priority and dates on a second line, and says them in its name', async () => {
     const T1 = row('T1', { todo_state: 'TODO', priority: '1', due_date: '2099-08-09' })
     serveColumns({ TODO: () => page([T1, row('T2', { todo_state: 'TODO', page_id: null })]) })
+    seedPageIcons('SPACE_A', { PAGE001: '🌱' })
     renderBoard()
 
     await waitFor(() => expect(cards('TODO')).toHaveLength(2))
     const [withMarks, without] = cards('TODO') as [HTMLElement, HTMLElement]
     expect(withMarks).toHaveAccessibleName(/^TODO card T1 P1 .*Aug.* Roadmap$/)
-    expect(withMarks).toHaveTextContent(/^card T1P1.*Aug 9.*Roadmap$/)
+    expect(withMarks).toHaveTextContent(/^card T1P1.*Aug 9.*🌱Roadmap$/)
     // The card is one button, so its marks are none.
     expect(within(withMarks).queryByRole('button')).not.toBeInTheDocument()
     expect(without).toHaveAccessibleName('TODO card T2')
     // One line: the text alone.
     expect(without.children).toHaveLength(1)
+  })
+
+  it('shows the icon of a card that is a page before its title', async () => {
+    serveColumns({
+      TODO: () => page([row('T1', { block_type: 'page', page_id: 'T1', todo_state: 'TODO' })]),
+    })
+    seedPageIcons('SPACE_A', { T1: '🌱' })
+    renderBoard()
+    await waitFor(() => expect(cards('TODO')).toHaveLength(1))
+    expect(cards('TODO')[0]).toHaveTextContent(/^🌱card T1/)
+    expect(cards('TODO')[0]).toHaveAccessibleName(/^TODO card T1/)
   })
 
   it('moves within a column with the arrow keys and opens the card with Enter', async () => {

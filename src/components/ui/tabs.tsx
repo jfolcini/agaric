@@ -40,9 +40,10 @@ const tabsTriggerVariants = cva(
   {
     variants: {
       variant: {
-        // `-mb-px` lays the bar over the list's hairline.
+        // `-mb-px` lays the bar over the list's hairline. Forced colours paint a
+        // transparent bar too, over the hairline, so there it gives way to a margin.
         underline:
-          '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground data-[state=active]:border-tab-indicator data-[state=active]:font-medium data-[state=active]:text-foreground',
+          '-mb-px justify-center border-b-2 border-transparent px-1 py-2 hover:text-foreground data-[state=active]:border-tab-indicator data-[state=active]:font-medium data-[state=active]:text-foreground forced-colors:data-[state=inactive]:mb-px forced-colors:data-[state=inactive]:border-b-0',
         vertical:
           'w-full justify-start rounded-md px-3 py-1.5 text-left data-[state=inactive]:hover:bg-sidebar-accent/50 data-[state=inactive]:hover:text-sidebar-accent-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:font-medium data-[state=active]:text-sidebar-accent-foreground',
       },

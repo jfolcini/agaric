@@ -227,6 +227,7 @@ let capturedBlockActions:
         calloutType?: string,
       ) => void | Promise<void>
       onDuplicate?: (blockId: string) => void
+      onDelete?: (blockId: string) => void | Promise<void>
     }
   | undefined
 
@@ -5480,7 +5481,7 @@ describe('DatePickerOverlay text input', () => {
     const input = screen.getByLabelText('Type a date')
     expect(input).toBeInTheDocument()
     expect(input).toHaveAttribute('type', 'text')
-    expect(input).toHaveAttribute('placeholder', 'today, +3d, Apr 15')
+    expect(input).toHaveAttribute('placeholder', 'today, fri, 3d, Apr 15')
 
     // Calendar should also be present
     expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
@@ -5553,7 +5554,7 @@ describe('DatePickerOverlay text input', () => {
     await user.type(input, 'notadate')
 
     // Should show the error message
-    expect(screen.getByText('Could not parse date')).toBeInTheDocument()
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
     expect(screen.queryByText(/Parsed:/)).not.toBeInTheDocument()
   })
 
@@ -7413,7 +7414,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     renderBlockTree()
     await screen.findByTestId('sortable-block-A')
 
-    // Click TODO button in the batch toolbar
+    await user.click(screen.getByRole('button', { name: 'State' }))
     await user.click(screen.getByRole('button', { name: 'TODO' }))
 
     await waitFor(() => {
@@ -7423,8 +7424,8 @@ describe('BlockTree batch toolbar (#657)', () => {
     // Legacy per-row IPC must NOT fire under batch.
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_todo_state')).toHaveLength(0)
 
-    // Selection should be cleared
-    expect(useBlockStore.getState().selectedBlockIds).toEqual([])
+    // It stays, for the next change.
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['A', 'B'])
   })
 
   it('clear selection button clears selectedBlockIds', async () => {
@@ -7445,7 +7446,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
   })
 
-  it('batch buttons disabled during operation', async () => {
+  it('Delete is disabled during a batch', async () => {
     const pendingBatch = deferred<CommandReturns['set_todo_state_batch']>()
     const tree = [
       makeBlock({ id: 'A', content: 'Alpha' }),
@@ -7464,17 +7465,12 @@ describe('BlockTree batch toolbar (#657)', () => {
     // The batch IPC replaces the per-row set_todo_state loop.
     stubBlockTree({ set_todo_state_batch: () => pendingBatch.promise })
 
-    // Start a batch TODO operation
-    const todoBtn = screen.getByRole('button', { name: 'TODO' })
-    await userEvent.click(todoBtn)
+    await userEvent.click(screen.getByRole('button', { name: 'State' }))
+    await userEvent.click(screen.getByRole('button', { name: 'TODO' }))
 
-    // Buttons should be disabled while operation is in progress
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'TODO' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /Delete/i })).toBeDisabled()
     })
-    expect(screen.getByRole('button', { name: 'DOING' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'DONE' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Delete/i })).toBeDisabled()
 
     // Resolve the pending invoke call (returns the affected count) to clean up.
     pendingBatch.resolve(withOps({ updated: 2 }))
@@ -8444,10 +8440,8 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
 
     fireEvent.keyDown(document, { key: 'a', ctrlKey: true })
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'TODO' })).toBeInTheDocument()
-    })
-    // No confirmation dialog on this arm — the IPC fires on the first click.
+    // No confirmation dialog on this arm: the IPC fires on the first click.
+    await user.click(await screen.findByRole('button', { name: 'State' }))
     await user.click(screen.getByRole('button', { name: 'TODO' }))
 
     await waitFor(() => {
@@ -8512,9 +8506,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
 
     fireEvent.keyDown(document, { key: 'a', ctrlKey: true })
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'TODO' })).toBeInTheDocument()
-    })
+    await user.click(await screen.findByRole('button', { name: 'State' }))
     // Set TODO sends every selected id; a delete sends only the roots, S without S1.
     await user.click(screen.getByRole('button', { name: 'TODO' }))
 
@@ -8619,5 +8611,42 @@ describe('BlockTree structural chords are confined to owned blocks (#4550)', () 
       capturedOnSlashCommand?.({ id: 'link', label: 'LINK — Insert page link' })
     })
     expect(mockInsertContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('a row deleted on its own', () => {
+  beforeEach(() => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'A' }),
+        makeBlock({ id: 'A_CHILD', parent_id: 'A', depth: 1 }),
+        makeBlock({ id: 'B' }),
+      ],
+      loading: false,
+    })
+    useBlockStore.setState({
+      focusedBlockId: null,
+      selectedBlockIds: ['A', 'A_CHILD', 'B', 'ON_ANOTHER_DAY'],
+    })
+  })
+
+  it('leaves the selection, its children with it', async () => {
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onDelete).toBeDefined())
+    await act(async () => capturedBlockActions?.onDelete?.('A'))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['B', 'ON_ANOTHER_DAY'])
+  })
+
+  it('stays selected when the delete is refused', async () => {
+    stubBlockTree({ delete_block: () => Promise.reject(new Error('locked')) })
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onDelete).toBeDefined())
+    await act(async () => capturedBlockActions?.onDelete?.('A'))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual([
+      'A',
+      'A_CHILD',
+      'B',
+      'ON_ANOTHER_DAY',
+    ])
   })
 })

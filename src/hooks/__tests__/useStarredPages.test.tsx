@@ -69,6 +69,15 @@ describe('useStarredPages', () => {
     await waitFor(() => expect(storedOrder(QN)).toBeUndefined())
   })
 
+  it('bookmarks nothing while no space is active', async () => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    const { result } = renderHook(() => useStarredPages())
+    act(() => result.current.toggle(QN))
+    await act(async () => {})
+    expect(storedOrder(QN)).toBeUndefined()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it('lists the space bookmarks by number, then title, then id, reading an imported numeric text', async () => {
     // Two devices can each make a "Meetings" page while apart.
     const MEET_TWIN = '00000000000000000000PAGE00'
@@ -142,6 +151,11 @@ describe('useStarredPages', () => {
 
     await waitFor(() => expect([...result.current.starredIds]).toEqual([PROJ, QN, MEET]))
     await waitFor(() => expect(storedOrder(PROJ)).toBe(0))
+
+    // Dropped where it was picked up, it stays, with nothing to write.
+    vi.mocked(invoke).mockClear()
+    act(() => result.current.move(QN, QN))
+    expect(invoke).not.toHaveBeenCalled()
 
     // Down: dropped on the last row, it goes after it.
     act(() => result.current.move(PROJ, MEET))
