@@ -1,4 +1,4 @@
-# Session 5080 — What travels with a page that moved to another space
+# Session 5082 — What travels with a page that moved to another space
 
 Second of two PRs for #7586: what travels with a page (items 3, 4, 5, 6). Session 5017 settled the copies. Item 9 is not built, and item 3 is built for text and blocks only; both are said below.
 
@@ -36,4 +36,4 @@ Mutants on the changed lines (`cargo mutants --in-diff`, each crate against its 
 
 Ran: the workspace's Rust tests on the rebased tree before the review round, the move, keep and sweep suites after it, `just clippy`, the doc-link check and `just gen-sqlx`. Not run: three devices, the snapshot catch-up path end to end, and the bridge and WebdriverIO lanes, which are CI's.
 
-Session 5017 announced this log as 5018. The numbering window had moved above that by the time it was written, so it took the next free number, twice: a log merged under the first one while this branch was in review.
+Session 5017 announced this log as 5018. The numbering window had moved above that by the time it was written, so it took the next free number, and then gave way three times to logs that merged or opened under the number it held.
