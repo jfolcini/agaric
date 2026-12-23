@@ -194,6 +194,14 @@ test('the page title takes the emoji at the cursor, and its menu still pastes @p
   await expect(title).toHaveText('Emojis by menu')
   await page.keyboard.press('Backspace')
 
+  // A selected word stays: the emoji goes behind it.
+  await title.dblclick({ position: { x: 10, y: 10 } })
+  await rightClickIn(title, 2)
+  await insertRow(page).click()
+  await pickRocket(page)
+  await expect(title).toHaveText('Emoji🚀 by menu')
+  await page.keyboard.press('Control+z')
+
   // With text selected, its menu cuts and copies too, as the webview's does.
   await title.dblclick({ position: { x: 10, y: 10 } })
   await rightClickIn(title, 2)

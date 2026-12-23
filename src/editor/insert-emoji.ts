@@ -3,7 +3,7 @@
  *
  * Shared by the `/emoji` slash command (BlockTree) and any future emoji
  * surface that targets the block editor. Routes through the active-editor
- * registry (`getActiveEditor`) and the editor's own `insertContent` command
+ * registry (`getActiveEditor`) and the editor's own `insertContentAt` command
  * so the insertion joins the undo history — the same path the command
  * palette uses for `[[Page]]` links (see `active-editor.ts`, #82).
  *
@@ -14,12 +14,20 @@
  */
 
 import { getActiveEditor } from '@/editor/active-editor'
+import { parse } from '@/editor/markdown-serializer'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { logger } from '@/lib/logger'
 
-/** Whether a block's menu offers an emoji: a query or an embed is its whole text, and one in it would break it. */
+/**
+ * Whether a block's menu offers an emoji. A query or an embed is its whole text, and one in it
+ * would break it; an equation or a divider has no text to put one in.
+ */
 export function takesEmoji(content: string): boolean {
-  return !content.startsWith('{{query ') && parseEmbedToken(content) === null
+  return (
+    !content.startsWith('{{query ') &&
+    parseEmbedToken(content) === null &&
+    !parse(content).content?.every(({ type }) => type === 'math_block' || type === 'horizontalRule')
+  )
 }
 
 export function insertEmojiIntoActiveEditor(char: string): boolean {
@@ -36,7 +44,8 @@ export function insertEmojiIntoActiveEditor(char: string): boolean {
     return false
   }
   try {
-    editor.chain().focus().insertContent(char).run()
+    // After what is selected, never over it: a Mac's right-click selects the word under it.
+    editor.chain().focus().insertContentAt(editor.state.selection.to, char).run()
     return true
   } catch (err) {
     logger.warn('insert-emoji', 'failed to insert emoji', { char }, err)

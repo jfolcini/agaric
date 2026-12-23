@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -83,6 +83,15 @@ describe('PageTitleMenu', () => {
     await waitFor(() =>
       expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, 'to Rome'),
     )
+  })
+
+  it('pastes nothing when the clipboard holds no text', async () => {
+    vi.mocked(readText).mockResolvedValue('')
+    fireEvent.contextMenu(renderTitle(0, 4))
+    choose(t('pageHeader.paste'))
+    await waitFor(() => expect(readText).toHaveBeenCalledOnce())
+    await act(async () => {})
+    expect(execCommand).not.toHaveBeenCalled()
   })
 
   it('says so and cuts nothing when the clipboard refuses', async () => {

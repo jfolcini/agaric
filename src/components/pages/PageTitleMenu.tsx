@@ -79,12 +79,12 @@ export function PageTitleMenu({
   const picked = useRef<Row | null>(null)
   const emoji = useRef<string | null>(null)
 
-  /** Give the title back the focus and the selection the menu took. */
-  const restore = (): void => {
+  /** Give the title back the focus and the selection the menu took, from `start` on. */
+  const restore = (start = selected.start): void => {
     const el = titleRef.current
     if (el === null) return
     el.focus()
-    getSelection()?.setBaseAndExtent(...pointAt(el, selected.start), ...pointAt(el, selected.end))
+    getSelection()?.setBaseAndExtent(...pointAt(el, start), ...pointAt(el, selected.end))
   }
   const run = async (row: Row): Promise<void> => {
     if (row === 'insertEmoji') {
@@ -93,8 +93,9 @@ export function PageTitleMenu({
     }
     try {
       if (row === 'paste') {
-        // A title is one line.
-        edit((await readText()).replace(/\s*\n\s*/g, ' '))
+        // A title is one line. With an image on the clipboard there is no text.
+        const text = (await readText()).replace(/\s*\n\s*/g, ' ')
+        if (text !== '') edit(text)
         return
       }
       await writeText(titleRef.current?.textContent.slice(selected.start, selected.end) ?? '')
@@ -152,7 +153,8 @@ export function PageTitleMenu({
         onOpenChange={() => {
           // The open dialog keeps the focus from the title.
           flushSync(() => setPicking(false))
-          restore()
+          // After what is selected, never over it: a Mac's right-click selects the word under it.
+          restore(emoji.current === null ? selected.start : selected.end)
           if (emoji.current !== null) edit(emoji.current)
           emoji.current = null
         }}

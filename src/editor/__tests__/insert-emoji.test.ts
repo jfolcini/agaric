@@ -1,12 +1,10 @@
-/**
- * `insertEmojiIntoActiveEditor` unit tests.
- *
- * Mirrors the CommandPalette active-editor insertion test: register a fluent
- * `chain().focus().insertContent().run()` stub via the active-editor registry
- * and assert the emoji is routed through it (undo-history-joining path).
- */
+/** `insertEmojiIntoActiveEditor` unit tests. */
 
-import type { Editor } from '@tiptap/react'
+import { Editor } from '@tiptap/core'
+import Document from '@tiptap/extension-document'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setActiveEditor } from '@/editor/active-editor'
@@ -16,34 +14,38 @@ afterEach(() => {
   setActiveEditor(null)
 })
 
-function makeChainSpy() {
-  const calls = { focus: vi.fn(), insertContent: vi.fn(), run: vi.fn() }
-  const chainObj: any = {
-    focus: (...a: unknown[]) => {
-      calls.focus(...a)
-      return chainObj
-    },
-    insertContent: (...a: unknown[]) => {
-      calls.insertContent(...a)
-      return chainObj
-    },
-    run: (...a: unknown[]) => {
-      calls.run(...a)
-      return true
-    },
-  }
-  return { calls, editor: { chain: () => chainObj } as unknown as Editor }
+/** An editor holding `content`, the active one. */
+function activate(content: string): Editor {
+  const editor = new Editor({
+    extensions: [Document, Paragraph, Text, HorizontalRule],
+    content,
+  })
+  setActiveEditor(editor)
+  return editor
 }
 
 describe('insertEmojiIntoActiveEditor', () => {
-  it('inserts the emoji through the active editor chain', () => {
-    const { calls, editor } = makeChainSpy()
-    setActiveEditor(editor)
-
+  it('inserts the emoji at the cursor, with the cursor behind it', () => {
+    const editor = activate('<p>Wonderful</p>')
+    editor.commands.setTextSelection(5)
     expect(insertEmojiIntoActiveEditor('\u{1F680}')).toBe(true)
-    expect(calls.focus).toHaveBeenCalled()
-    expect(calls.insertContent).toHaveBeenCalledWith('\u{1F680}')
-    expect(calls.run).toHaveBeenCalled()
+    expect(editor.getText()).toBe('Wond\u{1F680}erful')
+    expect(editor.state.selection.anchor).toBe(7)
+  })
+
+  it('inserts it after a selected word, and keeps the word', () => {
+    const editor = activate('<p>Wonderful morning</p>')
+    editor.commands.setTextSelection({ from: 1, to: 10 })
+    expect(insertEmojiIntoActiveEditor('\u{1F680}')).toBe(true)
+    expect(editor.getText()).toBe('Wonderful\u{1F680} morning')
+  })
+
+  it('keeps a selected divider', () => {
+    const editor = activate('<p>above</p><hr>')
+    editor.commands.setNodeSelection(7)
+    expect(insertEmojiIntoActiveEditor('\u{1F680}')).toBe(true)
+    expect(editor.getHTML()).toContain('<p>above</p><hr>')
+    expect(editor.getText()).toContain('\u{1F680}')
   })
 
   it('returns false (no-op) when there is no active editor', () => {
@@ -52,11 +54,9 @@ describe('insertEmojiIntoActiveEditor', () => {
   })
 
   it('returns false for an empty char without touching the editor', () => {
-    const { calls, editor } = makeChainSpy()
-    setActiveEditor(editor)
-
+    const editor = activate('<p>Wonderful</p>')
     expect(insertEmojiIntoActiveEditor('')).toBe(false)
-    expect(calls.insertContent).not.toHaveBeenCalled()
+    expect(editor.getText()).toBe('Wonderful')
   })
 
   it('returns false when the chain throws (logged, not propagated)', () => {
@@ -74,17 +74,14 @@ describe('insertEmojiIntoActiveEditor', () => {
     // The registry hands out a destroyed handle (e.g. a destroy raced the
     // focus-event publish). `getActiveEditor()` nulls it at the chokepoint
     // and the `isDestroyed` short-circuit belts it: we never touch the chain.
-    const { calls } = makeChainSpy()
+    const chain = vi.fn()
     const dead = {
       isDestroyed: true,
-      chain: () => {
-        calls.run() // would mark a (wrong) insert if ever reached
-        throw new Error('editor destroyed')
-      },
+      chain,
     } as unknown as Editor
     setActiveEditor(dead)
 
     expect(insertEmojiIntoActiveEditor('\u{1F525}')).toBe(false)
-    expect(calls.run).not.toHaveBeenCalled()
+    expect(chain).not.toHaveBeenCalled()
   })
 })
