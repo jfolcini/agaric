@@ -135,6 +135,33 @@ export const pages: Record<string, string> = {
   'pageHeader.renameFailed': 'Failed to rename page',
   'pageHeader.renameDuplicateTitle': 'A page with this title already exists in this space',
 
+  // Translators: The question after a page or tag is renamed while others stand under the old name
+  // ("Health/Meal plan" under "Health"; "it" is the renamed one), its two buttons, and what is said
+  // after it. `line` shows an old and a new name; `keeps` one that is left out; `more` closes a list
+  // that was cut short.
+  'nestedRename.pagesTitle_one': 'Rename the page under it too?',
+  'nestedRename.pagesTitle_other': 'Rename the {{count}} pages under it too?',
+  'nestedRename.tagsTitle_one': 'Rename the tag under it too?',
+  'nestedRename.tagsTitle_other': 'Rename the {{count}} tags under it too?',
+  'nestedRename.pagesConfirm_one': 'Rename {{count}} page',
+  'nestedRename.pagesConfirm_other': 'Rename {{count}} pages',
+  'nestedRename.tagsConfirm_one': 'Rename {{count}} tag',
+  'nestedRename.tagsConfirm_other': 'Rename {{count}} tags',
+  'nestedRename.pagesKeep': 'Only this page',
+  'nestedRename.tagsKeep': 'Only this tag',
+  'nestedRename.line': '{{from}} → {{to}}',
+  'nestedRename.more_one': 'and {{count}} more',
+  'nestedRename.more_other': 'and {{count}} more',
+  'nestedRename.keeps': '{{from}} keeps its name: {{to}} exists already',
+  'nestedRename.pagesDone_one': '{{count}} page renamed',
+  'nestedRename.pagesDone_other': '{{count}} pages renamed',
+  'nestedRename.tagsDone_one': '{{count}} tag renamed',
+  'nestedRename.tagsDone_other': '{{count}} tags renamed',
+  'nestedRename.pagesTaken': 'The pages under it keep their names: one of the new titles is taken',
+  'nestedRename.tagsTaken': 'The tags under it keep their names: one of the new names is taken',
+  'nestedRename.pagesFailed': 'The pages under it could not be renamed',
+  'nestedRename.tagsFailed': 'The tags under it could not be renamed',
+
   // Translators: PageHeader alias row under the title (aliases = other names the page can be linked
   // by): "Also known as:" labels the alias chips (keep the colon); the three "Failed" /
   // "already used" strings are error toasts; "Trash" is the app's Trash view. The input has a

@@ -1,0 +1,113 @@
+/** The pages under a renamed page, and the tags under a renamed tag, follow if the user says so. */
+
+import { unwrap, validationCode } from '@/lib/app-error'
+import { commands, type SpaceScope } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
+import { notifyTagRenamed } from '@/lib/name-change-bus'
+import { tagOfPageTitle } from '@/lib/name-tokens'
+import { askNestedRename, type NestedRenamePlan, planNestedRenames } from '@/lib/nested-rename'
+import { notify } from '@/lib/notify'
+import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { ValidationCode } from '@/lib/search-query/validation-codes'
+import { requireActiveScope } from '@/lib/space-scope'
+import { foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
+
+/** A rename that went through. */
+interface RenameDone {
+  blockType: string
+  from: string
+  to: string
+  /** The space the caller had before its awaits, as for `renamePage`. */
+  spaceId: string | null
+  /** The undo entry the rename is in, which the others join. */
+  undo?: { pageId: string; coalesceKey: string }
+}
+
+type Kind = 'pages' | 'tags'
+
+async function planFor(
+  kind: Kind,
+  from: string,
+  to: string,
+  scope: SpaceScope,
+): Promise<NestedRenamePlan> {
+  if (kind === 'tags') {
+    const tags = unwrap(await commands.listAllTagsInSpace(scope))
+    const names = tags.map((tag) => ({ id: tag.tag_id, name: tag.name }))
+    return planNestedRenames(names, from, to, foldAsciiUppercase)
+  }
+  const pages = unwrap(await commands.listAllPagesInSpace(scope, null))
+  // A tag's page is renamed with its tag, never by its own title out of `Tag/`.
+  const names = pages
+    .map((page) => ({ id: page.id, name: page.content ?? '' }))
+    .filter(({ name }) => tagOfPageTitle(name) === null)
+  return planNestedRenames(names, from, to)
+}
+
+async function write(
+  kind: Kind,
+  { renames }: NestedRenamePlan,
+  { from, to, spaceId, undo }: RenameDone,
+): Promise<void> {
+  // The backend checks each title in turn, so one that moves onto another's old title goes second.
+  const inOrder = renames.toSorted((a, b) =>
+    to.length > from.length ? b.from.length - a.from.length : a.from.length - b.from.length,
+  )
+  const recorded = holdUndo(undo?.pageId ?? null)
+  try {
+    const { skipped, op_refs } = unwrap(
+      await commands.editBlocksBatch(
+        inOrder.map((rename) => ({ blockId: rename.id, expected: rename.from, toText: rename.to })),
+      ),
+    )
+    if (undo) useUndoStore.getState().onNewAction(undo.pageId, op_refs, undo.coalesceKey)
+    const written = renames.filter(({ id }) => !skipped.includes(id))
+    for (const rename of written) {
+      renamePage(rename.id, rename.to, spaceId)
+      if (kind === 'tags' && spaceId !== null) {
+        notifyTagRenamed(rename.id, rename.to, spaceId)
+        void renameTagPagePartner('tag', rename.from, rename.to, spaceId)
+      }
+    }
+    notify.success(t(`nestedRename.${kind}Done`, { count: written.length + 1 }))
+  } catch (err) {
+    const code = validationCode(err)
+    if (code === ValidationCode.DuplicatePageTitle || code === ValidationCode.TagPageTitleTaken) {
+      logger.warn('nestedRename', 'A name under the renamed one is taken', { from, to }, err)
+      notify.error(t(`nestedRename.${kind}Taken`))
+    } else {
+      reportIpcErrorWithReason('nestedRename', `nestedRename.${kind}Failed`, err, t, { from, to })
+    }
+  } finally {
+    recorded()
+  }
+}
+
+/**
+ * After a rename: when other names stand under the old one, ask whether they
+ * follow, and rename them. Never rejects: the rename itself went through.
+ */
+export async function renameNested(done: RenameDone): Promise<void> {
+  const { blockType, spaceId } = done
+  if (spaceId === null) return
+  const isPage = blockType !== 'tag'
+  // A tag's page is renamed with its tag, so what stands under it are tags.
+  const from = isPage ? tagOfPageTitle(done.from) : done.from
+  const to = isPage ? tagOfPageTitle(done.to) : done.to
+  const kind = from !== null && to !== null ? 'tags' : 'pages'
+  const names = from !== null && to !== null ? { ...done, from, to } : done
+  try {
+    const plan = await planFor(kind, names.from, names.to, requireActiveScope(spaceId))
+    if (plan.renames.length === 0) {
+      if (plan.taken.length > 0) notify.info(t(`nestedRename.${kind}Taken`))
+      return
+    }
+    if (await askNestedRename(kind, plan)) await write(kind, plan, names)
+  } catch (err) {
+    logger.warn('nestedRename', 'Failed to list the names under a renamed one', { ...names }, err)
+  }
+}

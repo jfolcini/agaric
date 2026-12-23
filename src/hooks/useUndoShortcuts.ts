@@ -33,7 +33,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { forEachLivePageStoreGroup, getPageStore } from '@/stores/page-blocks'
-import { renamePage } from '@/stores/page-rename'
+import { refreshTitles, renamePage } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -190,6 +190,11 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   if (step === NOTHING_LEFT || !step) return false
   const target = buttonTarget(pageId, direction)
   await refreshAfterUndoRedo(pageId, spaceId)
+  // What is no block of this page can be a page or tag renamed with it.
+  const elsewhere = step.blockIds.filter(
+    (id) => id !== pageId && !before?.has(id) && !blocksOf(pageId)?.has(id),
+  )
+  if (elsewhere.length > 0) await refreshTitles(elsewhere, spaceId)
   const stands = () => buttonTarget(pageId, direction) === target
   if (target === undefined || !stands()) return true
 

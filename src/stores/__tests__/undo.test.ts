@@ -1277,16 +1277,19 @@ describe('useUndoStore', () => {
 
         mockedUndoOps.mockResolvedValueOnce(
           ok([
-            makeUndoResult({ deviceId: 'dev1', seq: 2 }),
-            makeUndoResult({ deviceId: 'dev1', seq: 1 }),
+            { ...makeUndoResult({ deviceId: 'dev1', seq: 2 }), block_id: 'page2' },
+            { ...makeUndoResult({ deviceId: 'dev1', seq: 1 }), block_id: 'page1' },
+            { ...makeUndoResult({ deviceId: 'dev1', seq: 1 }), block_id: 'page2' },
+            { ...makeUndoResult({ deviceId: 'dev1', seq: 1 }), block_id: null },
           ]),
         )
-        await useUndoStore.getState().undo('page1')
+        const step = await useUndoStore.getState().undo('page1')
 
         expect(mockedUndoOps).toHaveBeenCalledTimes(1)
         expect(mockedUndoOps).toHaveBeenCalledWith([ref(2), ref(1)])
         expect(mockedUndoOp).not.toHaveBeenCalled()
         expect(useUndoStore.getState().pages.get('page1')?.undoStack).toEqual([])
+        expect(step).toMatchObject({ blockIds: ['page2', 'page1'] })
       })
     })
 
