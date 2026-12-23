@@ -59,7 +59,7 @@ const toggleGroupVariants = cva('', {
       segmented:
         'inline-flex items-center rounded-md border border-input bg-background p-0.5 coarse:p-px',
       // By the room the group has, not the window's: a settings panel is narrower.
-      cards: 'grid grid-cols-2 gap-3 @lg:grid-cols-4',
+      cards: 'grid grid-cols-2 gap-3 @md:grid-cols-4',
     },
     size: {
       // 32 px on a fine pointer.
@@ -172,6 +172,8 @@ function ToggleGroupCard({
         'transition-colors hover:text-foreground focus-ring-visible',
         'aria-checked:font-medium aria-checked:text-foreground',
         'disabled:pointer-events-none disabled:opacity-50',
+        // Forced colours outline the chosen card on its own edge, which the name sits on.
+        'forced-colors:pb-1',
         className,
       )}
       {...props}

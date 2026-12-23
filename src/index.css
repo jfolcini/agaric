@@ -1219,11 +1219,11 @@
   .block-static {
     font-family: var(--font-note);
   }
-  /* Chips, embed frames and query results in that text are the app's, not the
+  /* Chips, attachments, embed frames and query results in that text are the app's, not the
    * note's; the note text inside them says so with `text-block-sm`. */
   .tag-ref-chip,
   .block-ref-chip,
-  .block-metadata-row,
+  .page-block-metadata,
   .embed-container,
   .query-result {
     font-family: var(--font-sans);

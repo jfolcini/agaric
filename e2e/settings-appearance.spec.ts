@@ -10,7 +10,9 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  attachFile,
   chooseSelectOption,
   expect,
   navigateToView,
@@ -124,6 +126,19 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect(themeCard(page, 'Light')).toBeChecked()
   })
 
+  test('the cards lay four to a row in the window the app opens with', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openAppearance(page)
+    for (const name of ['Theme', 'Note typeface']) {
+      const tops = await page
+        .getByRole('radiogroup', { name })
+        .getByRole('radio')
+        .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)))
+      expect(new Set(tops.slice(0, 4)).size, name).toBe(1)
+      expect(new Set(tops).size, name).toBe(Math.ceil(tops.length / 4))
+    }
+  })
+
   test('the arrow keys move between the theme cards, and each applies as it is reached', async ({
     page,
   }) => {
@@ -177,6 +192,10 @@ test.describe('Settings › Appearance @settings @search', () => {
     expect(await style(page.getByRole('textbox', { name: 'Page title' }), 'fontFamily')).toMatch(
       /^"Literata Variable"/,
     )
+    await navigateToView(page, 'Journal')
+    expect(await style(page.getByRole('heading', { level: 1 }), 'fontFamily')).toMatch(
+      /^"Literata Variable"/,
+    )
     // The app's own words keep the interface font.
     expect(await style(page.getByTestId('header-search-button'), 'fontFamily')).toMatch(
       /^"Inter Variable"/,
@@ -199,7 +218,9 @@ test.describe('Settings › Appearance @settings @search', () => {
     await seedSearchBlocks(page, [
       { content: 'Typeface probe `inline code` #[000000000000000000000TAG01]' },
       { content: '```js\nconst probe = 1\n```' },
+      { content: '```mermaid\ngraph TD; A-->B\n```' },
     ])
+    await attachFile(page, SEED_IDS.BLOCK_PROJ_1, 'notes.md', 'text/markdown', '# Notes')
     await openPage(page, 'Projects')
     const blocks = page.locator('[data-testid="sortable-block"]')
     const probe = blocks.filter({ hasText: 'Typeface probe' }).getByTestId('block-static')
@@ -217,6 +238,14 @@ test.describe('Settings › Appearance @settings @search', () => {
     )
     await expect(pageEditor.locator('pre code').first()).toHaveCSS('font-family', /^ui-monospace/)
     await expect(pageEditor.locator('.block-metadata-row').first()).toHaveCSS(
+      'font-family',
+      /^"Inter Variable"/,
+    )
+    await expect(pageEditor.getByTestId('markdown-attachment').first()).toHaveCSS(
+      'font-family',
+      /^"Inter Variable"/,
+    )
+    await expect(pageEditor.getByTestId('mermaid-toggle-source')).toHaveCSS(
       'font-family',
       /^"Inter Variable"/,
     )
