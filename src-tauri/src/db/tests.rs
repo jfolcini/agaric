@@ -956,7 +956,7 @@ use agaric_store::op_log::OpRecord;
 /// materializer's internal payload parse will fail and emit a
 /// `warn`, which is exactly what `Materializer::dispatch_commit`
 /// promises to do). No real op-log row is written.
-fn fake_op_record(device_id: &str, seq: i64, op_type: &str) -> OpRecord {
+pub(crate) fn fake_op_record(device_id: &str, seq: i64, op_type: &str) -> OpRecord {
     OpRecord {
         device_id: device_id.to_string(),
         seq,

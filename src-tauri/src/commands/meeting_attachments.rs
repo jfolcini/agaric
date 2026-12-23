@@ -325,7 +325,8 @@ async fn cleanup_written(written: &[Written]) {
 /// - [`AppError::Validation`] — a file is not a valid attachment, the audio is
 ///   not audio, the title is taken in the space, the template is not a
 ///   template page of the space or cannot be copied, the summary text holds no
-///   block, or `space_id` is not a live space
+///   block, `space_id` is not a live space, or the meeting is more ops than one
+///   undo reverts
 /// - [`AppError::NotFound`] — the target or link block is missing or deleted
 #[instrument(
     skip(pool, device_id, materializer, app_data_dir, req),
@@ -340,16 +341,13 @@ pub async fn add_meeting_inner(
 ) -> Result<MeetingResult, AppError> {
     let written = write_meeting_files(app_data_dir, &req).await?;
     let paths: Vec<PathBuf> = written.iter().map(|w| w.full_path.clone()).collect();
-    match Box::pin(add_meeting_in_new_tx(
-        pool,
-        device_id,
-        materializer,
-        app_data_dir,
-        req,
-        written,
-    ))
-    .await
-    {
+    let added = async {
+        let mut tx = CommandTx::begin_immediate(pool, "add_meeting").await?;
+        // Rollback-safe engine apply (rewind on tx abort).
+        tx.arm_engine_rollback(materializer.loro_state());
+        add_meeting_in_tx(tx, device_id, materializer, app_data_dir, req, written).await
+    };
+    match Box::pin(added).await {
         Ok(result) => Ok(result),
         Err(e) => {
             for path in &paths {
@@ -360,8 +358,10 @@ pub async fn add_meeting_inner(
     }
 }
 
-async fn add_meeting_in_new_tx(
-    pool: &SqlitePool,
+/// [`add_meeting_inner`] in `tx`, armed for the engine's rollback, which it
+/// commits.
+async fn add_meeting_in_tx(
+    mut tx: CommandTx,
     device_id: &str,
     materializer: &Materializer,
     app_data_dir: &Path,
@@ -369,9 +369,6 @@ async fn add_meeting_in_new_tx(
     written: Vec<Written>,
 ) -> Result<MeetingResult, AppError> {
     let space_id = req.space_id.to_ascii_uppercase();
-    let mut tx = CommandTx::begin_immediate(pool, "add_meeting").await?;
-    // Rollback-safe engine apply (rewind on tx abort).
-    tx.arm_engine_rollback(materializer.loro_state());
     crate::commands::spaces::require_live_space_in_tx(&mut tx, &space_id).await?;
     let (page_id, recording, link_block_id) = Box::pin(resolve_target_in_tx(
         &mut tx,
@@ -407,6 +404,7 @@ async fn add_meeting_in_new_tx(
         .await?;
         attachments.push(row);
     }
+    crate::commands::ensure_batch_within_cap("ops", tx.pending_len())?;
     tx.commit_and_dispatch(materializer).await?;
     Ok(MeetingResult {
         page_id,
@@ -856,6 +854,42 @@ mod tests {
             role_filename("aéxy", Role::Transcript),
             "aéxy.transcript.md"
         );
+    }
+
+    /// The recording block is written after the template's own check, so the
+    /// whole meeting has one too.
+    #[tokio::test]
+    async fn a_meeting_over_one_undo_of_ops_is_refused() {
+        use crate::commands::tests::common;
+        let (pool, dir) = common::test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = common::space_page(&pool, &mat).await;
+        let add = async |queued: usize| {
+            let mut tx = CommandTx::begin_immediate(&pool, "test").await?;
+            tx.arm_engine_rollback(mat.loro_state());
+            for _ in 0..queued {
+                tx.enqueue_without_dispatch(crate::db::tests::fake_op_record(
+                    common::DEV,
+                    1,
+                    "create_block",
+                ));
+            }
+            // One op: the page's recording block.
+            let req = AddMeetingRequest {
+                space_id: common::TEST_SPACE_ID.into(),
+                target: MeetingTarget::Page(page.clone()),
+                audio: None,
+                transcript: None,
+                summary: None,
+            };
+            add_meeting_in_tx(tx, common::DEV, &mat, dir.path(), req, vec![]).await
+        };
+        let cap = agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
+
+        let over = add(cap).await;
+        assert!(matches!(over, Err(AppError::Validation { .. })), "{over:?}");
+        add(cap - 1).await.unwrap();
+        mat.shutdown();
     }
 
     fn input(date: &str, link_block_id: Option<&str>) -> AddMeetingInput {
