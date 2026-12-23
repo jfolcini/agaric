@@ -1,4 +1,4 @@
-# Session 5053 — the two gestures come after the first line, and help can be found
+# Session 5055 — the two gestures come after the first line, and help can be found
 
 Closes #7605. The gestures card came on the second launch, over whatever was there, and explained the capture button, which is on screen. It is now a bottom sheet with the two gestures nothing shows, and comes in the session the first line is written in, once the caret has left that line. While a line is being written, a field has the focus, or a sheet or menu is open, it waits, so it takes neither the keyboard nor a tap away; the review found it opening over the search tapped from the line. *Show the welcome again* brings it back too.
 
