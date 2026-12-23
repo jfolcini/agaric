@@ -1,4 +1,4 @@
-# Session 5199 — a tag attached to a block shows on its row
+# Session 5208 — a tag attached to a block shows on its row
 
 The maintainer asked for it after PR 7 of the lists plan (#7603): the bar's *Tag* attaches a tag without touching the text, and nothing on the page showed it.
 
