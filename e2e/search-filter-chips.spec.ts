@@ -11,9 +11,9 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activePopover,
   expect,
   openSearchView,
+  pickFilterRow,
   searchResultIds,
   seedSearchBlocks,
   submitSearch,
@@ -28,10 +28,8 @@ const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 const TERM = 'quokka'
 
 async function addPagePathChip(page: Page, glob: string): Promise<void> {
-  await page.getByRole('button', { name: 'Add filter' }).click()
-  const popover = activePopover(page)
-  await popover.getByRole('button', { name: /^Page path \(include\)/ }).click()
-  await popover.getByRole('textbox', { name: 'Page path (include)' }).fill(glob)
+  const popover = await pickFilterRow(page, 'Page path (include)')
+  await popover.getByRole('textbox', { name: 'Page path' }).fill(glob)
   await popover.getByRole('button', { name: 'Add', exact: true }).click()
 }
 

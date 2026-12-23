@@ -98,7 +98,7 @@ const CSS_SOURCE = readFileSync(CSS_PATH, 'utf8')
  */
 function themeBlock(selector: string): string {
   // Anchor on a selector that begins a line so we don't match it inside a
-  // descendant rule like `.dark .hljs`.
+  // descendant rule like `.dark .bg-popover`.
   const re = new RegExp(`(^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`)
   const m = re.exec(CSS_SOURCE)
   if (!m) throw new Error(`theme selector not found in index.css: ${selector}`)
@@ -415,8 +415,13 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
     bg: 'sidebar-accent',
     min: AA_NORMAL,
   },
-  // Muted text on the surfaces it sits on, and the tokens `.hljs-*` paint a code
-  // block's comments, keywords, built-ins, names and sections with on `bg-muted`.
+  ...['keyword', 'string', 'number', 'title', 'type'].map((part) => ({
+    pair: `code, a ${part}`,
+    fg: `syntax-${part}`,
+    bg: 'muted',
+    min: AA_NORMAL,
+  })),
+  // Muted text on the surfaces it sits on.
   { pair: 'muted text / code comment', fg: 'muted-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'muted text on hover', fg: 'muted-foreground', bg: 'accent', min: AA_NORMAL },
   { pair: 'muted text on secondary', fg: 'muted-foreground', bg: 'secondary', min: AA_NORMAL },
@@ -459,10 +464,14 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
   { pair: 'callout tip label', fg: 'alert-tip-foreground', bg: 'alert-tip', min: AA_NORMAL },
   { pair: 'callout error label', fg: 'alert-error-foreground', bg: 'alert-error', min: AA_NORMAL },
   { pair: 'callout note label', fg: 'alert-note-foreground', bg: 'alert-note', min: AA_NORMAL },
-  { pair: 'code keyword', fg: 'alert-error-foreground', bg: 'muted', min: AA_NORMAL },
-  { pair: 'code built-in', fg: 'alert-warning-foreground', bg: 'muted', min: AA_NORMAL },
-  { pair: 'code name / quote', fg: 'alert-tip-foreground', bg: 'muted', min: AA_NORMAL },
-  { pair: 'code section', fg: 'alert-info-foreground', bg: 'muted', min: AA_NORMAL },
+  {
+    pair: 'a property change in History',
+    fg: 'alert-warning-foreground',
+    bg: 'muted',
+    min: AA_NORMAL,
+  },
+  { pair: 'something created in History', fg: 'alert-tip-foreground', bg: 'muted', min: AA_NORMAL },
+  { pair: 'an edit in History', fg: 'alert-info-foreground', bg: 'muted', min: AA_NORMAL },
   // The check glyph on a completed task's filled box.
   { pair: 'DONE check mark', fg: 'task-done-foreground', bg: 'task-done', min: NON_TEXT },
   // The sync dot on the phone header's drawer button.
@@ -1008,6 +1017,42 @@ describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
 
   it.each(DEFAULT_LOOK_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
     expect(resolveDeclaration(theme, highContrast, 'icon')).toBe('currentColor')
+  })
+})
+
+describe('an imported theme brings its own colours for code (#7602)', () => {
+  it.each([
+    '.theme-solarized-light',
+    '.theme-solarized-dark',
+    '.theme-dracula',
+    '.theme-one-dark-pro',
+  ])('%s', (selector) => {
+    const own = [...themeBlock(selector).matchAll(/--syntax-(\w+): oklch/g)].map((m) => m[1])
+    expect(own).toEqual(['keyword', 'string', 'number', 'title', 'type'])
+  })
+})
+
+describe('code gains contrast when the system asks for more (#7602)', () => {
+  it.each(
+    THEMES.flatMap((theme) =>
+      ['keyword', 'string', 'number', 'title', 'type'].map((part) => ({
+        label: `${theme.theme}, a ${part}`,
+        theme,
+        token: `syntax-${part}`,
+      })),
+    ),
+  )('$label', ({ theme, token }) => {
+    expect(tokenRatio(theme, true, token, 'muted')).toBeGreaterThanOrEqual(6)
+  })
+})
+
+describe('the space switcher has an outline in the sidebar (#7602)', () => {
+  it.each(THEME_CASES)('$label', ({ theme, highContrast }) => {
+    const ratio = contrastRatio(
+      resolveToken(theme, highContrast, 'input'),
+      resolveToken(theme, highContrast, 'sidebar'),
+    )
+    expect(ratio).toBeGreaterThanOrEqual(1.18)
   })
 })
 

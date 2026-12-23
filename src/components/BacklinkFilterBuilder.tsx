@@ -2,30 +2,128 @@
  * BacklinkFilterBuilder -- pill-based filter builder for backlink queries.
  *
  * Controlled component: parent owns `filters` and `sort` state.
- * Renders active filters as removable pills and provides an `t('backlink.addFilterLabel')` flow.
+ * Renders active filters as removable pills and the *Add filter* menu.
  *
  * Filter pills are rendered by `FilterPillRow`; sort controls by
  * `FilterSortControls`. Both were extracted for testability.
  */
 
-import { Filter } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import type { LucideIcon } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { SourcePageOption } from '@/components/backlink-filter/categories/SourcePageFilterForm'
+import type {
+  BacklinkFilterKind,
+  SourcePageOption,
+} from '@/components/backlink-filter/BacklinkFilterForm'
+import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
+import { FILTER_ICONS } from '@/components/filters/filter-icons'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { FilterPillRow, type FilterWithKey } from '@/components/filters/FilterPillRow'
 import { FilterSortControls } from '@/components/filters/FilterSortControls'
-import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import type { BacklinkFilter, BacklinkSort } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
 
-// Lazy: the add-filter row (its category forms and cmdk) only renders after
-// "Add filter" is clicked, so it loads then instead of with every references panel.
-const AddFilterRow = lazy(() =>
-  import('@/components/backlink-filter/AddFilterRow').then((m) => ({ default: m.AddFilterRow })),
+// Lazy: a form renders only after a press in the menu, so they load then
+// instead of with every references panel.
+const BacklinkFilterForm = lazy(() =>
+  import('@/components/backlink-filter/BacklinkFilterForm').then((m) => ({
+    default: m.BacklinkFilterForm,
+  })),
 )
+
+const ROWS: readonly {
+  kind: BacklinkFilterKind
+  icon: LucideIcon
+  label: string
+  example: string
+}[] = [
+  {
+    kind: 'tag',
+    icon: FILTER_ICONS.tag,
+    label: 'backlink.hasTagOption',
+    example: 'filters.example.tag',
+  },
+  {
+    kind: 'sourcePage',
+    icon: FILTER_ICONS.sourcePage,
+    label: 'backlink.sourcePageOption',
+    example: 'filters.example.page',
+  },
+  {
+    kind: 'property',
+    icon: FILTER_ICONS.property,
+    label: 'backlink.propertyOption',
+    example: 'filters.example.property',
+  },
+  {
+    kind: 'status',
+    icon: FILTER_ICONS.state,
+    label: 'backlink.statusOption',
+    example: 'filterState.todo',
+  },
+  {
+    kind: 'priority',
+    icon: FILTER_ICONS.priority,
+    label: 'backlink.priorityOption',
+    example: 'filters.example.priority',
+  },
+  {
+    kind: 'contains',
+    icon: FILTER_ICONS.contains,
+    label: 'backlink.containsOption',
+    example: 'filters.example.text',
+  },
+  {
+    kind: 'created',
+    icon: FILTER_ICONS.created,
+    label: 'backlink.createdDateOption',
+    example: 'filters.example.dateAfter',
+  },
+  {
+    kind: 'type',
+    icon: FILTER_ICONS.blockType,
+    label: 'backlink.typeOption',
+    example: 'pageBrowser.filter.blockType.page',
+  },
+  {
+    kind: 'tagPrefix',
+    icon: FILTER_ICONS.tagPrefix,
+    label: 'backlink.tagPrefixOption',
+    example: 'filters.example.tagPrefix',
+  },
+]
+
+/** The menu's rows; Source page only where the caller names the pages. */
+function backlinkFilterItems(
+  t: TFunction,
+  sourcePages: readonly SourcePageOption[] | undefined,
+  onAdd: (filter: BacklinkFilter) => void,
+): AddFilterItem[] {
+  return ROWS.filter(({ kind }) => kind !== 'sourcePage' || sourcePages !== undefined).map(
+    ({ kind, icon, label, example }) => ({
+      key: kind,
+      icon,
+      label: t(label),
+      example: t(example),
+      form: (close) => (
+        <Suspense fallback={<Spinner className="mx-auto text-muted-foreground" />}>
+          <BacklinkFilterForm
+            kind={kind}
+            sourcePages={sourcePages ?? []}
+            onAdd={(filter) => {
+              onAdd(filter)
+              close()
+            }}
+          />
+        </Suspense>
+      ),
+    }),
+  )
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -38,7 +136,6 @@ export interface BacklinkFilterBuilderProps {
   onSortChange: (sort: BacklinkSort | null) => void
   totalCount: number
   filteredCount: number
-  propertyKeys: string[]
   /** Passed to `FilterSortControls` as `loadProperties`. */
   loadSortProperties?: boolean
   tagResolver?: (id: string) => string
@@ -152,14 +249,12 @@ export function BacklinkFilterBuilder({
   onSortChange,
   totalCount,
   filteredCount,
-  propertyKeys,
   loadSortProperties = true,
   tagResolver,
   sourcePages,
   pageResolver,
 }: BacklinkFilterBuilderProps): React.ReactElement {
   const { t } = useTranslation()
-  const [showAddRow, setShowAddRow] = useState(false)
   const addFilterButtonRef = useRef<HTMLButtonElement>(null)
 
   const handleAddFilter = useCallback(
@@ -168,7 +263,6 @@ export function BacklinkFilterBuilder({
       const isDuplicate = filters.some((f) => getFilterKey(f) === key)
       if (isDuplicate) {
         notify.error(t('backlink.filterAlreadyApplied'))
-        setShowAddRow(false)
         return
       }
       // Stamp a per-add monotonic React key so the pill row's
@@ -180,8 +274,6 @@ export function BacklinkFilterBuilder({
       const page = sourcePageOf(filter)
       const flipped = page === undefined ? -1 : filters.findIndex((f) => sourcePageOf(f) === page)
       onFiltersChange(flipped === -1 ? [...filters, stamped] : filters.with(flipped, stamped))
-      setShowAddRow(false)
-      requestAnimationFrame(() => addFilterButtonRef.current?.focus())
     },
     [filters, onFiltersChange, t],
   )
@@ -225,17 +317,10 @@ export function BacklinkFilterBuilder({
           />
         }
         addFilter={
-          <Button
-            ref={addFilterButtonRef}
-            variant="outline"
-            size="xs"
-            className="add-filter-button"
-            onClick={() => setShowAddRow(true)}
-            aria-label={t('backlink.addFilterLabel')}
-          >
-            <Filter className="h-3 w-3" />
-            {t('backlink.addFilterLabel')}
-          </Button>
+          <AddFilterMenu
+            items={backlinkFilterItems(t, sourcePages, handleAddFilter)}
+            triggerRef={addFilterButtonRef}
+          />
         }
         onClearAll={handleClearAll}
         trailing={
@@ -246,21 +331,6 @@ export function BacklinkFilterBuilder({
           />
         }
       />
-
-      {/* Add filter row */}
-      {showAddRow && (
-        <Suspense fallback={null}>
-          <AddFilterRow
-            propertyKeys={propertyKeys}
-            sourcePages={sourcePages}
-            onApply={handleAddFilter}
-            onCancel={() => {
-              setShowAddRow(false)
-              requestAnimationFrame(() => addFilterButtonRef.current?.focus())
-            }}
-          />
-        </Suspense>
-      )}
 
       {/* Count display */}
       {hasFilters && (

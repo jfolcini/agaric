@@ -14,10 +14,9 @@
  * `src/test-setup.ts`), so `userEvent.selectOptions` drives the selects.
  *
  * Coverage:
- *  - renders with the kind-specific category label + bucket default
+ *  - starts on the named buckets
  *  - bucket shape + Add emits a `named` token (both `due` and `scheduled`)
  *  - op shape: Add disabled until a date is entered, then emits an `op` token
- *  - Back fires onBack
  *  - axe(container) clean in both shapes
  */
 
@@ -37,15 +36,11 @@ ensureRegistered()
 
 function setup(kind: SearchDateFilterFormProps['kind'] = 'due'): {
   onAddFilter: ReturnType<typeof vi.fn>
-  onBack: ReturnType<typeof vi.fn>
   container: HTMLElement
 } {
   const onAddFilter = vi.fn()
-  const onBack = vi.fn()
-  const { container } = render(
-    <SearchDateFilterForm kind={kind} onAddFilter={onAddFilter} onBack={onBack} />,
-  )
-  return { onAddFilter, onBack, container }
+  const { container } = render(<SearchDateFilterForm kind={kind} onAddFilter={onAddFilter} />)
+  return { onAddFilter, container }
 }
 
 const shapeSelect = (): HTMLElement =>
@@ -54,24 +49,15 @@ const bucketSelect = (): HTMLElement =>
   screen.getByLabelText(t('search.filterHelper.dateBucketLabel'))
 const opSelect = (): HTMLElement => screen.getByLabelText(t('search.filterHelper.dateOpLabel'))
 const dateInput = (): HTMLElement => screen.getByLabelText(t('search.filterHelper.dateValueLabel'))
-const addButton = (): HTMLElement =>
-  screen.getByRole('button', { name: t('search.filterHelper.add') })
-const backButton = (): HTMLElement =>
-  screen.getByRole('button', { name: t('search.filterHelper.back') })
+const addButton = (): HTMLElement => screen.getByRole('button', { name: t('filters.add') })
 
 describe('SearchDateFilterForm — render', () => {
-  it('renders the `due` category label and bucket shape by default', () => {
+  it('starts on the named buckets', () => {
     setup('due')
     expect(screen.getByTestId('date-filter-form')).toBeInTheDocument()
-    expect(screen.getByText(t('search.filterCategory.due'))).toBeInTheDocument()
     expect(shapeSelect()).toBeInTheDocument()
     expect(bucketSelect()).toBeInTheDocument()
     expect(addButton()).toBeEnabled()
-  })
-
-  it('renders the `scheduled` category label when kind is scheduled', () => {
-    setup('scheduled')
-    expect(screen.getByText(t('search.filterCategory.scheduled'))).toBeInTheDocument()
   })
 })
 
@@ -150,7 +136,6 @@ describe('SearchDateFilterForm — edited', () => {
   it('offers the four named windows, and emits the one chosen', async () => {
     const user = userEvent.setup()
     const { onAddFilter } = setup('edited')
-    expect(screen.getByText(t('search.filterCategory.lastEdited'))).toBeInTheDocument()
     expect([...bucketSelect().querySelectorAll('option')].map((o) => o.value)).toEqual([
       'today',
       'this-week',
@@ -199,16 +184,6 @@ describe('SearchDateFilterForm — edited', () => {
       'bucket',
       'op',
     ])
-  })
-})
-
-describe('SearchDateFilterForm — Back', () => {
-  it('calls onBack without emitting a token', async () => {
-    const user = userEvent.setup()
-    const { onBack, onAddFilter } = setup('due')
-    await user.click(backButton())
-    expect(onBack).toHaveBeenCalledTimes(1)
-    expect(onAddFilter).not.toHaveBeenCalled()
   })
 })
 

@@ -339,15 +339,22 @@ export function useRovingRowFocus<T extends HTMLElement>(
 /**
  * Keeps the keyboard in a list whose focused row leaves it, as a ticked task
  * leaves a list of open ones: the browser drops the focus on `<body>`, and the
- * row now in its place takes it. Rows are the list's `<li tabindex>`.
+ * row now in its place takes it. Rows are the list's `<li tabindex>`. A heading
+ * with a button goes too, an `<li>` without one or with the `<section>` it heads,
+ * and the row after it, else the last one, takes its focus.
  */
 export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
   const held = useRef<{ row: Element; index: number } | null>(null)
   useEffect(() => {
     const remember = (e: FocusEvent) => {
-      const row = (e.target as Element).closest('li[tabindex]')
-      const index = row ? listRows(listRef.current).indexOf(row as HTMLElement) : -1
-      held.current = row && index >= 0 ? { row, index } : null
+      const row = (e.target as Element).closest('li, section')
+      if (!row || !listRef.current?.contains(row)) {
+        held.current = null
+        return
+      }
+      const rows = listRows(listRef.current)
+      const index = rows.findIndex((r) => r === row || isBefore(row, r))
+      held.current = { row, index: index < 0 ? rows.length : index }
     }
     // A click on blank space leaves the row where it is; a removed one is gone by the microtask.
     const forget = () =>
@@ -368,6 +375,10 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
     const rows = listRows(listRef.current)
     rows[Math.min(held.current.index, rows.length - 1)]?.focus({ preventScroll: true })
   })
+}
+
+function isBefore(a: Element, b: Element): boolean {
+  return (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 }
 
 function listRows(list: HTMLElement | null): HTMLElement[] {

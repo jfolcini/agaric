@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 
 test('group by a property key and by a date bucket from the picker @search', async ({ page }) => {
   await navigateToView(page, 'Advanced query')
-  const groupBy = page.getByRole('combobox', { name: 'Group by' })
+  const groupBy = page.getByRole('combobox', { name: 'Group by', exact: true })
   await groupBy.click()
   // Scoped to the picker: an open Select hides the page from assistive tech, but the results'
   // live region stays exposed, so results that land after the picker opens add their options.
@@ -42,7 +42,7 @@ test('group by a property key and by a date bucket from the picker @search', asy
     'Date',
   ])
   await page.getByRole('option', { name: 'Property', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Property key to group by' }).fill('status')
+  await chooseSelectOption(page, 'Property key to group by', 'status')
 
   const section = page.getByTestId('advanced-query-group-section')
   await expect(section.first()).toBeVisible()
@@ -167,7 +167,7 @@ test(
     )
     await scopeTo(page, 'lstword', 3)
     await chooseSelectOption(page, 'Group by', 'Property')
-    await page.getByRole('textbox', { name: 'Property key to group by' }).fill('authors')
+    await chooseSelectOption(page, 'Property key to group by', 'authors')
     // Block two's repeated Ann counts once.
     const groups = ['Ann | 2 blocks', 'Bob | 1 block', 'Cy | 1 block']
     await expect.poll(() => groupHeaders(page)).toEqual(groups)

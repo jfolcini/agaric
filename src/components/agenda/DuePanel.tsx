@@ -18,6 +18,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
 import { PanelUnread } from '@/components/agenda/PanelUnread'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
@@ -375,9 +376,10 @@ export function DuePanel({
                   {group.kind === 'bucket' ? (
                     <SectionGroupHeader
                       asChild
-                      className={
-                        group.bucket === 'overdue' ? 'text-alert-error-foreground' : undefined
-                      }
+                      {...(group.bucket === 'overdue' && {
+                        className: 'text-alert-error-foreground',
+                        action: <MoveToToday tasks={buckets?.overdue ?? []} />,
+                      })}
                     >
                       <h2>{tabLabel(group.bucket)}</h2>
                     </SectionGroupHeader>

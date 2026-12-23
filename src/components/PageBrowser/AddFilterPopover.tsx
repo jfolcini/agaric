@@ -1,64 +1,35 @@
 /**
- * AddFilterPopover — the discovery affordance for the
- * Pages-view compound-filter chip-row.
- *
- * Modelled on `GraphFilterBar`'s Add-Filter popover: a trigger button
- * (`aria-haspopup="dialog"`) opens a categorised menu. Boolean Pages-only
- * primitives (`Orphan` / `Stub` / `HasNoInboundLinks`) add immediately on
- * click; value-bearing primitives (`Tag` / `PathGlob` / `HasProperty` /
- * `LastEdited` / `Priority`) open an inline editor inside the same popover.
+ * AddFilterPopover — the *Add filter* menu of Pages and of a Query group: the
+ * filters of `FilterPrimitive`, each with its form, in the shared
+ * `AddFilterMenu`.
  *
  * Only the Pages-surface allow-list is offered — the Search-only primitives
  * (`Regex` / `CaseSensitive` / `WholeWord` / `Snippet`) and the implicit
  * `Space` filter are never shown.
- *
- * Focus restore on close mirrors `BacklinkFilterBuilder` — the trigger ref
- * is re-focused when the popover dismisses so keyboard users land back on
- * the affordance they opened.
  */
 
-import { Filter } from 'lucide-react'
+import type { TFunction } from 'i18next'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
+import { FILTER_ICONS } from '@/components/filters/filter-icons'
+import { CreatedForm } from '@/components/filters/forms/CreatedForm'
+import { ChoiceRows, ValuesForm } from '@/components/filters/forms/FilterForm'
+import { PathForm } from '@/components/filters/forms/PathForm'
+import { PropertyForm } from '@/components/filters/forms/PropertyForm'
+import { TagSearchList } from '@/components/filters/forms/TagSearchList'
+import { DatePredicateForm, LinkTargetForm } from '@/components/PageBrowser/add-filter/editors'
 import {
-  BlockTypeEditor,
-  CreatedEditor,
-  DatePredicateEditor,
-  LinkTargetEditor,
-  PathEditor,
-  PropertyEditor,
-  StateEditor,
-  TagPickerEditor,
-} from '@/components/PageBrowser/add-filter/editors'
-import { FilterCategoryGroup, FilterMenuItem } from '@/components/PageBrowser/add-filter/menu'
-import {
-  type DateOpKind,
-  type EditorKey,
+  BLOCK_TYPE_VALUES,
   PROPERTY_OPS,
   type PropertyOpKind,
-  propertyOpsForValueType,
-  propertyValueKindForType,
-  type PropertyValueKind,
-  VALUE_BEARING_OPS,
+  TODO_STATE_VALUES,
 } from '@/components/PageBrowser/add-filter/vocab'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
-import type {
-  DatePredicate,
-  FilterExpr,
-  FilterPrimitive,
-  PropertyPredicate,
-  PropertyValue,
-} from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
-import { logger } from '@/lib/logger'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { EXCLUDE_JOURNAL_PAGES_FILTER } from '@/stores/pageBrowserFilters'
-import { useSpaceStore } from '@/stores/space'
 
 export interface AddFilterPopoverProps {
   /** Emits the chosen primitive. The parent appends it to its chip set. */
@@ -66,658 +37,299 @@ export interface AddFilterPopoverProps {
   /** Soft-cap warning copy shown when the chip count is already high. */
   warnManyFilters?: boolean
   /**
-   * When `true`, the Pages-only facet group (Orphan / Stub / No
-   * inbound links) is hidden, leaving only the SHARED vocabulary
-   * (tag / path / has-property / last-edited / priority). The advanced-query
-   * engine rejects the Pages-only leaves, so the Advanced Query surface passes
-   * this to restrict the offered keys to the supported set.
+   * When `true`, the Pages-only filters (No links in or out / Empty page / No
+   * inbound links / Exclude journal pages) are left out: the advanced-query
+   * engine rejects them.
    */
   hidePagesFacets?: boolean
   /**
-   * When `true`, the advanced-only facet group (State / Block type /
-   * Due date / Scheduled / Created) is offered in addition to the shared
-   * vocabulary. These compile to real SQL in the advanced-query engine + the
-   * PagesProjection but are deliberately gated OFF on the Pages browser, which
-   * passes neither this nor `hidePagesFacets`. The Advanced Query surface passes
-   * `showAdvancedFacets` (and keeps `hidePagesFacets`).
+   * When `true`, Query's own filters (State / Block type / the dates / the
+   * links) are offered beside the shared ones, and every comparison of a
+   * property's type, not only the Pages browser's four.
    */
   showAdvancedFacets?: boolean
   /**
-   * Renders the `HasParentMatching` editor (the nested mini-builder).
-   * Dependency-INJECTED rather than imported so this popover imports neither
-   * `HasParentMatchingEditor` nor `FilterGroup`; importing either would close an
-   * import cycle (both reach back here via `advancedQuery.ts` /
-   * `PageBrowserFilterRow.tsx`, and through `FilterGroup`'s own "Add filter"
-   * popover). `FilterGroup` passes a closure that renders the editor (wiring
-   * `FilterGroup` itself in as the editor's recursive sub-builder). The
-   * Pages-surface usages pass nothing, so the has-parent facet is not offered
-   * there. The popover only knows the editor's two callbacks; the editor compiles
-   * the matcher and hands it back via `onApply`.
+   * Renders the `HasParentMatching` form (the nested mini-builder), handed in
+   * rather than imported: `HasParentMatchingEditor` and `FilterGroup` both
+   * reach back here, which would close an import cycle.
    */
-  renderHasParentEditor?: (props: {
-    onApply: (matcher: FilterExpr) => void
-    onBack: () => void
-  }) => React.ReactNode
+  renderHasParentEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
+}
+
+/** The `State` value that stands for `is_null` in its form. */
+const NO_STATE = 'none'
+
+const isPagesOp = (op: PropertyOpKind): boolean => PROPERTY_OPS.some((o) => o.value === op)
+
+type AddFilter = (filter: FilterPrimitive) => void
+
+/** What adding a filter from a form does: hand it over, then close. */
+const adding =
+  (onAddFilter: AddFilter, close: () => void): AddFilter =>
+  (filter) => {
+    onAddFilter(filter)
+    close()
+  }
+
+/** The filters Pages and Query both have; `onBlocks` words and widens them for Query. */
+function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): AddFilterItem[] {
+  return [
+    {
+      key: 'tag',
+      icon: FILTER_ICONS.tag,
+      label: t('pageBrowser.filter.facetTag'),
+      example: t('filters.example.tag'),
+      description: t(
+        onBlocks ? 'pageBrowser.filter.facetTagBlocksDesc' : 'pageBrowser.filter.facetTagDesc',
+      ),
+      form: (close) => (
+        <TagSearchList
+          onSelect={(tag) => adding(onAddFilter, close)({ type: 'Tag', tag: tag.tag_id })}
+        />
+      ),
+    },
+    {
+      key: 'path',
+      icon: FILTER_ICONS.path,
+      label: t('pageBrowser.filter.facetPath'),
+      example: t('filters.example.path'),
+      description: t('pageBrowser.filter.facetPathDesc'),
+      form: (close) => (
+        <PathForm
+          excludeLabel={t('pageBrowser.filter.pathExcludeLabel')}
+          onAdd={(pattern, exclude) =>
+            adding(onAddFilter, close)({ type: 'PathGlob', pattern, exclude })
+          }
+        />
+      ),
+    },
+    {
+      key: 'property',
+      icon: FILTER_ICONS.property,
+      label: t('pageBrowser.filter.facetHasProperty'),
+      example: t('filters.example.property'),
+      description: t('pageBrowser.filter.facetHasPropertyDesc'),
+      form: (close) => (
+        <PropertyForm
+          {...(onBlocks ? {} : { offersOp: isPagesOp })}
+          onAdd={(key, predicate) =>
+            adding(onAddFilter, close)({ type: 'HasProperty', key, predicate })
+          }
+        />
+      ),
+    },
+    {
+      key: 'lastEdited',
+      icon: FILTER_ICONS.edited,
+      label: t('pageBrowser.filter.lastEditedGroup'),
+      example: t('filters.example.lastEdited'),
+      form: (close) => (
+        <ChoiceRows
+          choices={LAST_EDITED_BUCKETS.map(({ key }) => ({
+            value: key,
+            label: t(`pageBrowser.filter.lastEdited.${key}`),
+          }))}
+          onPick={(key) => {
+            const bucket = LAST_EDITED_BUCKETS.find((b) => b.key === key)
+            if (bucket) adding(onAddFilter, close)({ type: 'LastEdited', spec: bucket.spec })
+          }}
+        />
+      ),
+    },
+    {
+      key: 'priority',
+      icon: FILTER_ICONS.priority,
+      label: t('pageBrowser.filter.facetPriority'),
+      example: t('filters.example.priority'),
+      form: (close) => (
+        <ChoiceRows
+          choices={PRIORITY_LEVELS.map((level) => ({ value: level, label: level }))}
+          onPick={(level) =>
+            adding(
+              onAddFilter,
+              close,
+            )({ type: 'Priority', values: [level], is_null: false, exclude: false })
+          }
+        />
+      ),
+    },
+  ]
+}
+
+/** Query's own filters. */
+function blockItems(
+  t: TFunction,
+  onAddFilter: AddFilter,
+  renderHasParentEditor: AddFilterPopoverProps['renderHasParentEditor'],
+): AddFilterItem[] {
+  const items: AddFilterItem[] = [
+    {
+      key: 'state',
+      icon: FILTER_ICONS.state,
+      label: t('pageBrowser.filter.facetState'),
+      example: t('filterState.todo'),
+      form: (close) => (
+        <ValuesForm
+          legend={t('pageBrowser.filter.stateValuesLabel')}
+          choices={[
+            ...TODO_STATE_VALUES.map((state) => ({ value: state, label: state })),
+            { value: NO_STATE, label: t('pageBrowser.filter.stateIsNullLabel') },
+          ]}
+          excludeLabel={t('pageBrowser.filter.excludeLabel')}
+          onAdd={(values, exclude) =>
+            adding(
+              onAddFilter,
+              close,
+            )({
+              type: 'State',
+              values: values.filter((v) => v !== NO_STATE),
+              is_null: values.includes(NO_STATE),
+              exclude,
+            })
+          }
+        />
+      ),
+    },
+    {
+      key: 'blockType',
+      icon: FILTER_ICONS.blockType,
+      label: t('pageBrowser.filter.facetBlockType'),
+      example: t('pageBrowser.filter.blockType.page'),
+      form: (close) => (
+        <ValuesForm
+          legend={t('pageBrowser.filter.blockTypeValuesLabel')}
+          choices={BLOCK_TYPE_VALUES.map((type) => ({
+            value: type,
+            label: t(`pageBrowser.filter.blockType.${type}`),
+          }))}
+          excludeLabel={t('pageBrowser.filter.excludeLabel')}
+          onAdd={(values, exclude) =>
+            adding(onAddFilter, close)({ type: 'BlockType', values, exclude })
+          }
+        />
+      ),
+    },
+    {
+      key: 'due',
+      icon: FILTER_ICONS.due,
+      label: t('pageBrowser.filter.facetDueDate'),
+      example: t('filters.example.dateBefore'),
+      form: (close) => (
+        <DatePredicateForm
+          onAdd={(predicate) => adding(onAddFilter, close)({ type: 'DueDate', predicate })}
+        />
+      ),
+    },
+    {
+      key: 'scheduled',
+      icon: FILTER_ICONS.scheduled,
+      label: t('pageBrowser.filter.facetScheduled'),
+      example: t('filters.example.dateBefore'),
+      form: (close) => (
+        <DatePredicateForm
+          onAdd={(predicate) => adding(onAddFilter, close)({ type: 'Scheduled', predicate })}
+        />
+      ),
+    },
+    {
+      key: 'created',
+      icon: FILTER_ICONS.created,
+      label: t('pageBrowser.filter.facetCreated'),
+      example: t('filters.example.dateAfter'),
+      form: (close) => (
+        <CreatedForm
+          onAdd={(after, before) => adding(onAddFilter, close)({ type: 'Created', after, before })}
+        />
+      ),
+    },
+    {
+      key: 'linksTo',
+      icon: FILTER_ICONS.linksTo,
+      label: t('pageBrowser.filter.facetLinksTo'),
+      example: t('filters.example.page'),
+      description: t('pageBrowser.filter.facetLinksToDesc'),
+      form: (close) => (
+        <LinkTargetForm
+          onSelect={(target) => adding(onAddFilter, close)({ type: 'LinksTo', target })}
+        />
+      ),
+    },
+    {
+      key: 'linkedFrom',
+      icon: FILTER_ICONS.linkedFrom,
+      label: t('pageBrowser.filter.facetLinkedFrom'),
+      example: t('filters.example.page'),
+      description: t('pageBrowser.filter.facetLinkedFromDesc'),
+      form: (close) => (
+        <LinkTargetForm
+          onSelect={(source) => adding(onAddFilter, close)({ type: 'LinkedFrom', source })}
+        />
+      ),
+    },
+  ]
+  if (renderHasParentEditor) {
+    items.push({
+      key: 'hasParent',
+      icon: FILTER_ICONS.hasParent,
+      label: t('pageBrowser.filter.facetHasParentMatching'),
+      example: t('filterState.todo'),
+      description: t('pageBrowser.filter.facetHasParentMatchingDesc'),
+      form: (close) =>
+        renderHasParentEditor({
+          onApply: (matcher) => adding(onAddFilter, close)({ type: 'HasParentMatching', matcher }),
+        }),
+    })
+  }
+  return items
+}
+
+/** Pages' own filters. */
+function pageItems(t: TFunction, onAddFilter: AddFilter): AddFilterItem[] {
+  return [
+    {
+      key: 'orphan',
+      icon: FILTER_ICONS.noLinks,
+      label: t('pageBrowser.filter.facetOrphan'),
+      onSelect: () => onAddFilter({ type: 'Orphan' }),
+    },
+    {
+      key: 'stub',
+      icon: FILTER_ICONS.emptyPage,
+      label: t('pageBrowser.filter.facetStub'),
+      onSelect: () => onAddFilter({ type: 'Stub' }),
+    },
+    {
+      key: 'noInboundLinks',
+      icon: FILTER_ICONS.noInboundLinks,
+      label: t('pageBrowser.filter.facetHasNoInboundLinks'),
+      onSelect: () => onAddFilter({ type: 'HasNoInboundLinks' }),
+    },
+    {
+      key: 'excludeJournal',
+      icon: FILTER_ICONS.excludeJournal,
+      label: t('pageBrowser.filter.facetExcludeJournalPages'),
+      example: '2026-01-31',
+      onSelect: () => onAddFilter(EXCLUDE_JOURNAL_PAGES_FILTER),
+    },
+  ]
 }
 
 export function AddFilterPopover({
   onAddFilter,
   warnManyFilters,
   hidePagesFacets,
-  showAdvancedFacets,
+  showAdvancedFacets = false,
   renderHasParentEditor,
 }: AddFilterPopoverProps): React.ReactElement {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [editor, setEditor] = useState<EditorKey>(null)
-  const [pathValue, setPathValue] = useState('')
-  const [pathExclude, setPathExclude] = useState(false)
-  const [propKey, setPropKey] = useState('')
-  // The typed operand is stored WITH the `PropertyValueKind` it
-  // was typed under, so a key change that moves the key to another tier can
-  // discard it by derivation (see `propValue` below) instead of by an effect.
-  const [rawPropValue, setRawPropValue] = useState<{ text: string; kind: PropertyValueKind }>({
-    text: '',
-    kind: 'Text',
-  })
-  const [rawPropOp, setPropOp] = useState<PropertyOpKind>('Eq')
-  // Advanced facet editor state.
-  const [stateValues, setStateValues] = useState<ReadonlyArray<string>>([])
-  const [stateIsNull, setStateIsNull] = useState(false)
-  const [stateExclude, setStateExclude] = useState(false)
-  const [blockTypeValues, setBlockTypeValues] = useState<ReadonlyArray<string>>([])
-  const [blockTypeExclude, setBlockTypeExclude] = useState(false)
-  // Due / Scheduled share the same predicate-editor shape; `dateKind` says
-  // which primitive the open editor emits.
-  const [dateKind, setDateKind] = useState<'DueDate' | 'Scheduled'>('DueDate')
-  const [dateOp, setDateOp] = useState<DateOpKind>('OnOrBefore')
-  const [dateValue, setDateValue] = useState('')
-  const [dateValue2, setDateValue2] = useState('')
-  const [createdAfter, setCreatedAfter] = useState('')
-  const [createdBefore, setCreatedBefore] = useState('')
-  // Relational link picker state (shared by the links-to / linked-from
-  // editors; `linkKind` says which primitive the open editor emits).
-  const [linkKind, setLinkKind] = useState<'LinksTo' | 'LinkedFrom'>('LinksTo')
-  // `key -> value_type` from the schema registry
-  // (`listPropertyDefs`), fetched lazily (see the effect below) so the
-  // operator set + `PropertyValue` variant the property editor offers can be
-  // DERIVED from the property's declared type instead of hardcoded to Text.
-  const [propertyValueTypes, setPropertyValueTypes] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  )
-  const triggerRef = useRef<HTMLButtonElement>(null)
-
-  // Fetch the property-defs registry once the has-property
-  // editor opens. `listPropertyDefs` is paginated; this popover reads one page
-  // (mirrors `QueryBuilderModal`'s datalist fetch) — a key beyond it falls
-  // back to the undeclared (Text) behaviour rather than blocking on a full walk.
-  // The active space's definitions.
-  const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  useEffect(() => {
-    if (editor !== 'property' || spaceId === null) return
-    let cancelled = false
-    commands
-      .listPropertyDefs(spaceId, null, null)
-      .then(unwrap)
-      .then(({ items }) => {
-        if (!cancelled)
-          setPropertyValueTypes(new Map(items.map((def) => [def.key, def.value_type])))
-      })
-      .catch((err: unknown) => {
-        logger.warn('AddFilterPopover', 'failed to load property definitions', undefined, err)
-        if (!cancelled) setPropertyValueTypes(new Map())
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [editor, spaceId])
-
-  // The `PropertyValue` variant + operator set the has-property editor offers
-  // for the CURRENTLY TYPED key, from its declared type. The Pages browser
-  // (`!showAdvancedFacets`) offers only the classic four operators of that set,
-  // but its operand still carries the declared type: a Text operand against a
-  // number, date or ref property compares a NULL `value_text` and never matches.
-  //
-  // ONE memo, not two, since both are answers to the same registry lookup.
-  // Boolean keys are existence-only, see propertyOpsForValueType.
-  const { kind: propertyValueKind, ops: propertyOps } = useMemo((): {
-    kind: PropertyValueKind
-    ops: ReadonlyArray<{ value: PropertyOpKind; labelKey: string }>
-  } => {
-    const valueType = propertyValueTypes.get(propKey.trim())
-    const ops = propertyOpsForValueType(valueType)
-    return {
-      kind: propertyValueKindForType(valueType),
-      ops: showAdvancedFacets
-        ? ops
-        : ops.filter((op) => PROPERTY_OPS.some((classic) => classic.value === op.value)),
-    }
-  }, [showAdvancedFacets, propKey, propertyValueTypes])
-
-  // Reconcile `propOp` when the derived operator set no longer contains it —
-  // e.g. the user had `Lt` selected for a `number` key, then edited the key to
-  // one declared `ref`, which only offers Eq/Ne/Exists/NotExists. `Eq` is in
-  // every set, so it is always a valid landing spot.
-  //
-  // DERIVED during render rather than reconciled in an effect. The effect form
-  // (which `QueryControlsBar`'s Relevance-sort reconciliation still uses) needs
-  // a second render to settle, so for one commit the select is
-  // pointed at an option that no longer renders AND `buildPredicate` can read
-  // the stale operator. Deriving makes the invalid state unrepresentable
-  // instead of transient, and drops the `react(set-state-in-effect)` warning
-  // this file did not have before.
-  //
-  // The landing spot is the FIRST offered operator, not a
-  // hardcoded `Eq`: a `boolean`-declared key offers only `Exists`/`NotExists`,
-  // so `Eq` stopped being a member of every set the moment that tier existed.
-  const propOp = propertyOps.some((op) => op.value === rawPropOp)
-    ? rawPropOp
-    : (propertyOps[0]?.value ?? 'Eq')
-
-  // The OPERAND is reconciled the same way, and for the same
-  // reason: a value typed for one tier is meaningless in another. `3` typed
-  // against a `number` key stayed in the box when the key was retyped as a
-  // `date` one, where the control is `<input type="date">` — which renders a
-  // value it cannot parse as blank, so the user saw an empty date field, hit
-  // Apply (enabled, because the STATE was non-blank), and got
-  // `Date("3")` — a predicate the engine compiles to a comparison against a
-  // date nobody typed. Derived, not cleared in an effect, for the reason
-  // above: the invalid pairing is never representable, not merely transient.
-  const propValue = rawPropValue.kind === propertyValueKind ? rawPropValue.text : ''
-  const setPropValue = useCallback(
-    (text: string) => {
-      setRawPropValue({ text, kind: propertyValueKind })
-    },
-    [propertyValueKind],
-  )
-
-  const reset = useCallback(() => {
-    setEditor(null)
-    setPathValue('')
-    setPathExclude(false)
-    setPropKey('')
-    setRawPropValue({ text: '', kind: 'Text' })
-    setPropOp('Eq')
-    setStateValues([])
-    setStateIsNull(false)
-    setStateExclude(false)
-    setBlockTypeValues([])
-    setBlockTypeExclude(false)
-    setDateKind('DueDate')
-    setDateOp('OnOrBefore')
-    setDateValue('')
-    setDateValue2('')
-    setCreatedAfter('')
-    setCreatedBefore('')
-    setLinkKind('LinksTo')
-  }, [])
-
-  const close = useCallback(() => {
-    setOpen(false)
-    reset()
-    // Restore focus to the trigger so keyboard users don't lose their place.
-    triggerRef.current?.focus()
-  }, [reset])
-
-  // Each category builds a `FilterPrimitive` leaf and emits it directly to the
-  // backend query. A round-trip through the canonical `FilterPredicate`
-  // model would be the identity for every category the popover builds.
-  const emit = useCallback(
-    (filter: FilterPrimitive) => {
-      onAddFilter(filter)
-      close()
-    },
-    [onAddFilter, close],
-  )
-
-  // The property editor's key is always required. For a value-bearing
-  // op the value is required too; for Exists/NotExists there is no value.
-  // Centralise the emit so both the Apply button and Enter-to-apply share one
-  // guard, and so the predicate shape is built in one place.
-  //
-  // The emitted `PropertyValue` variant is `propertyValueKind`
-  // (derived above from the key's declared `value_type`), NOT hardcoded to
-  // Text.
-  const applyProperty = useCallback(() => {
-    const k = propKey.trim()
-    if (!k) return
-    let predicate: PropertyPredicate
-    if (VALUE_BEARING_OPS.has(propOp)) {
-      const v = propValue.trim()
-      if (!v) return
-      let value: PropertyValue
-      switch (propertyValueKind) {
-        case 'Num': {
-          const n = Number(v)
-          // Guards the same case the editor's `canApply` already blocks
-          // (e.g. a bare "-" or "."); belt-and-braces against emitting a
-          // non-finite `f64` if this is ever called from elsewhere.
-          if (!Number.isFinite(n)) return
-          value = { type: 'Num', value: n }
-          break
-        }
-        case 'Date': {
-          value = { type: 'Date', value: v }
-          break
-        }
-        case 'Ref': {
-          value = { type: 'Ref', value: v }
-          break
-        }
-        case 'Text': {
-          value = { type: 'Text', value: v }
-        }
-      }
-      predicate = {
-        type: propOp as 'Eq' | 'Ne' | 'Lt' | 'Gt' | 'Lte' | 'Gte' | 'Contains' | 'StartsWith',
-        value,
-      }
-    } else {
-      predicate = { type: propOp as 'Exists' | 'NotExists' }
-    }
-    emit({ type: 'HasProperty', key: k, predicate })
-  }, [propKey, propValue, propOp, propertyValueKind, emit])
-
-  // State: emit the multi-value membership leaf. At least one value
-  // OR the is-null toggle must be set (an empty, non-null State is a no-op the
-  // engine treats as match-nothing); gate Apply on that in the editor.
-  const applyState = useCallback(() => {
-    if (stateValues.length === 0 && !stateIsNull) return
-    emit({
-      type: 'State',
-      values: [...stateValues],
-      is_null: stateIsNull,
-      exclude: stateExclude,
-    })
-  }, [stateValues, stateIsNull, stateExclude, emit])
-
-  // BlockType: emit the multi-value membership leaf.
-  const applyBlockType = useCallback(() => {
-    if (blockTypeValues.length === 0) return
-    emit({ type: 'BlockType', values: [...blockTypeValues], exclude: blockTypeExclude })
-  }, [blockTypeValues, blockTypeExclude, emit])
-
-  // Due/Scheduled: build the DatePredicate and emit. IsNull needs no
-  // date; Between needs both; the rest need one. The editor gates Apply on the
-  // same condition.
-  const applyDate = useCallback(() => {
-    let predicate: DatePredicate
-    if (dateOp === 'IsNull') {
-      predicate = { type: 'IsNull' }
-    } else if (dateOp === 'Between') {
-      const from = dateValue.trim()
-      const to = dateValue2.trim()
-      if (!from || !to) return
-      predicate = { type: 'Between', from, to }
-    } else {
-      const date = dateValue.trim()
-      if (!date) return
-      predicate = { type: dateOp, date }
-    }
-    emit({ type: dateKind, predicate })
-  }, [dateKind, dateOp, dateValue, dateValue2, emit])
-
-  // Created: an after/before ULID-range. Either bound may be null,
-  // but emitting with both null is a no-op; require at least one.
-  const applyCreated = useCallback(() => {
-    const after = createdAfter.trim()
-    const before = createdBefore.trim()
-    if (!after && !before) return
-    emit({ type: 'Created', after: after || null, before: before || null })
-  }, [createdAfter, createdBefore, emit])
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) reset()
-      }}
-      sheetTitle={t('pageBrowser.filter.addFilter')}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="outline"
-          size="xs"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={t('pageBrowser.filter.addFilter')}
-        >
-          <Filter aria-hidden="true" />
-          {t('pageBrowser.filter.addFilter')}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        // Radix Popover.Content renders `role="dialog"`, which matches the
-        // trigger's `aria-haspopup="dialog"`.
-        //
-        // Interaction model: we KEEP `role="dialog"` (the lighter fix)
-        // rather than converting the category list to a roving-tabindex
-        // `role="menu"`. The items are plain buttons; Radix's dialog focus
-        // scope handles Tab/Shift+Tab traversal in DOM order, Esc dismisses,
-        // and each item carries a visible focus ring (`focus-ring-visible` on
-        // FilterMenuItem; the Button base ring on the bucket/priority/Apply
-        // controls). This keeps the markup honest — a non-menu container of
-        // buttons should not advertise menu semantics it doesn't implement.
-        align="start"
-        // The facet list can exceed the viewport on short windows (each menu
-        // item carries a two-line description). The base PopoverContent caps
-        // height at the collision-aware available height and scrolls its own
-        // overflow, so nothing here has to arrange that.
-        aria-label={t('pageBrowser.filter.addFilterDialogLabel')}
-      >
-        {warnManyFilters && (
-          <p className="px-1 pb-2 text-xs text-muted-foreground" role="note">
-            {t('pageBrowser.filter.manyFiltersWarning')}
-          </p>
-        )}
-
-        {editor === null && (
-          <div className="flex flex-col gap-2">
-            <FilterCategoryGroup label={t('pageBrowser.filter.sharedGroup')}>
-              <FilterMenuItem
-                onClick={() => setEditor('tag')}
-                description={t('pageBrowser.filter.facetTagDesc')}
-              >
-                {t('pageBrowser.filter.facetTag')}
-              </FilterMenuItem>
-              <FilterMenuItem
-                onClick={() => setEditor('path')}
-                description={t('pageBrowser.filter.facetPathDesc')}
-              >
-                {t('pageBrowser.filter.facetPath')}
-              </FilterMenuItem>
-              <FilterMenuItem
-                onClick={() => setEditor('property')}
-                description={t('pageBrowser.filter.facetHasPropertyDesc')}
-              >
-                {t('pageBrowser.filter.facetHasProperty')}
-              </FilterMenuItem>
-              <div className="flex flex-col gap-0.5 px-1">
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="self-center text-xs text-muted-foreground">
-                    {t('pageBrowser.filter.lastEditedGroup')}
-                  </span>
-                  {LAST_EDITED_BUCKETS.map((bucket) => (
-                    <Button
-                      key={bucket.key}
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() => emit({ type: 'LastEdited', spec: bucket.spec })}
-                    >
-                      {t(`pageBrowser.filter.lastEdited.${bucket.key}`)}
-                    </Button>
-                  ))}
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {t('pageBrowser.filter.facetLastEditedDesc')}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 px-1">
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="self-center text-xs text-muted-foreground">
-                    {t('pageBrowser.filter.facetPriority')}
-                  </span>
-                  {PRIORITY_LEVELS.map((p) => (
-                    <Button
-                      key={p}
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() =>
-                        emit({ type: 'Priority', values: [p], is_null: false, exclude: false })
-                      }
-                    >
-                      {p}
-                    </Button>
-                  ))}
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {t('pageBrowser.filter.facetPriorityDesc')}
-                </span>
-              </div>
-            </FilterCategoryGroup>
-
-            {showAdvancedFacets && (
-              <FilterCategoryGroup label={t('pageBrowser.filter.advancedGroup')}>
-                <FilterMenuItem
-                  onClick={() => setEditor('state')}
-                  description={t('pageBrowser.filter.facetStateDesc')}
-                >
-                  {t('pageBrowser.filter.facetState')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => setEditor('blockType')}
-                  description={t('pageBrowser.filter.facetBlockTypeDesc')}
-                >
-                  {t('pageBrowser.filter.facetBlockType')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => {
-                    setDateKind('DueDate')
-                    setEditor('due')
-                  }}
-                  description={t('pageBrowser.filter.facetDueDateDesc')}
-                >
-                  {t('pageBrowser.filter.facetDueDate')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => {
-                    setDateKind('Scheduled')
-                    setEditor('scheduled')
-                  }}
-                  description={t('pageBrowser.filter.facetScheduledDesc')}
-                >
-                  {t('pageBrowser.filter.facetScheduled')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => setEditor('created')}
-                  description={t('pageBrowser.filter.facetCreatedDesc')}
-                >
-                  {t('pageBrowser.filter.facetCreated')}
-                </FilterMenuItem>
-                {/* #1478 — relational predicates (engine landed in #1455). */}
-                <FilterMenuItem
-                  onClick={() => {
-                    setLinkKind('LinksTo')
-                    setEditor('linksTo')
-                  }}
-                  description={t('pageBrowser.filter.facetLinksToDesc')}
-                >
-                  {t('pageBrowser.filter.facetLinksTo')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => {
-                    setLinkKind('LinkedFrom')
-                    setEditor('linkedFrom')
-                  }}
-                  description={t('pageBrowser.filter.facetLinkedFromDesc')}
-                >
-                  {t('pageBrowser.filter.facetLinkedFrom')}
-                </FilterMenuItem>
-                {/* The has-parent facet needs an injected editor (the popover
-                    imports neither the editor nor `FilterGroup`); offer it only
-                    when the caller supplies one. */}
-                {renderHasParentEditor && (
-                  <FilterMenuItem
-                    onClick={() => setEditor('hasParent')}
-                    description={t('pageBrowser.filter.facetHasParentMatchingDesc')}
-                  >
-                    {t('pageBrowser.filter.facetHasParentMatching')}
-                  </FilterMenuItem>
-                )}
-              </FilterCategoryGroup>
-            )}
-
-            {!hidePagesFacets && (
-              <FilterCategoryGroup label={t('pageBrowser.filter.pagesGroup')}>
-                <FilterMenuItem
-                  onClick={() => emit({ type: 'Orphan' })}
-                  description={t('pageBrowser.filter.facetOrphanDesc')}
-                >
-                  {t('pageBrowser.filter.facetOrphan')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => emit({ type: 'Stub' })}
-                  description={t('pageBrowser.filter.facetStubDesc')}
-                >
-                  {t('pageBrowser.filter.facetStub')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => emit({ type: 'HasNoInboundLinks' })}
-                  description={t('pageBrowser.filter.facetHasNoInboundLinksDesc')}
-                >
-                  {t('pageBrowser.filter.facetHasNoInboundLinks')}
-                </FilterMenuItem>
-                <FilterMenuItem
-                  onClick={() => emit(EXCLUDE_JOURNAL_PAGES_FILTER)}
-                  description={t('pageBrowser.filter.facetExcludeJournalPagesDesc')}
-                >
-                  {t('pageBrowser.filter.facetExcludeJournalPages')}
-                </FilterMenuItem>
-              </FilterCategoryGroup>
-            )}
-          </div>
-        )}
-
-        {editor === 'tag' && (
-          <TagPickerEditor
-            label={t('pageBrowser.filter.facetTag')}
-            onSelect={(tagId) => emit({ type: 'Tag', tag: tagId })}
-            onBack={() => setEditor(null)}
-          />
-        )}
-
-        {editor === 'path' && (
-          <PathEditor
-            value={pathValue}
-            exclude={pathExclude}
-            onChange={setPathValue}
-            onExcludeChange={setPathExclude}
-            onBack={() => setEditor(null)}
-            onApply={() => {
-              const v = pathValue.trim()
-              if (v) emit({ type: 'PathGlob', pattern: v, exclude: pathExclude })
-            }}
-          />
-        )}
-
-        {editor === 'property' && (
-          <PropertyEditor
-            propKey={propKey}
-            propValue={propValue}
-            propOp={propOp}
-            ops={propertyOps}
-            valueKind={propertyValueKind}
-            onKeyChange={setPropKey}
-            onValueChange={setPropValue}
-            onOpChange={setPropOp}
-            onBack={() => setEditor(null)}
-            onApply={applyProperty}
-          />
-        )}
-
-        {editor === 'state' && (
-          <StateEditor
-            values={stateValues}
-            isNull={stateIsNull}
-            exclude={stateExclude}
-            onToggleValue={(v) =>
-              setStateValues((prev) =>
-                prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
-              )
-            }
-            onIsNullChange={setStateIsNull}
-            onExcludeChange={setStateExclude}
-            onBack={() => setEditor(null)}
-            onApply={applyState}
-          />
-        )}
-
-        {editor === 'blockType' && (
-          <BlockTypeEditor
-            values={blockTypeValues}
-            exclude={blockTypeExclude}
-            onToggleValue={(v) =>
-              setBlockTypeValues((prev) =>
-                prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
-              )
-            }
-            onExcludeChange={setBlockTypeExclude}
-            onBack={() => setEditor(null)}
-            onApply={applyBlockType}
-          />
-        )}
-
-        {(editor === 'due' || editor === 'scheduled') && (
-          <DatePredicateEditor
-            label={
-              dateKind === 'DueDate'
-                ? t('pageBrowser.filter.facetDueDate')
-                : t('pageBrowser.filter.facetScheduled')
-            }
-            op={dateOp}
-            date={dateValue}
-            date2={dateValue2}
-            onOpChange={setDateOp}
-            onDateChange={setDateValue}
-            onDate2Change={setDateValue2}
-            onBack={() => setEditor(null)}
-            onApply={applyDate}
-          />
-        )}
-
-        {editor === 'created' && (
-          <CreatedEditor
-            after={createdAfter}
-            before={createdBefore}
-            onAfterChange={setCreatedAfter}
-            onBeforeChange={setCreatedBefore}
-            onBack={() => setEditor(null)}
-            onApply={applyCreated}
-          />
-        )}
-
-        {(editor === 'linksTo' || editor === 'linkedFrom') && (
-          <LinkTargetEditor
-            label={
-              linkKind === 'LinksTo'
-                ? t('pageBrowser.filter.linkTargetLabel')
-                : t('pageBrowser.filter.linkSourceLabel')
-            }
-            onBack={() => setEditor(null)}
-            onSelect={(id) =>
-              emit(
-                linkKind === 'LinksTo'
-                  ? { type: 'LinksTo', target: id }
-                  : { type: 'LinkedFrom', source: id },
-              )
-            }
-          />
-        )}
-
-        {/* #4406 — the finding here is LOCAL, not inherited through the
-            render-prop boundary. `onApply` calls `emit`, `emit` calls `close`,
-            and `close` reads `triggerRef.current` to restore focus to the
-            trigger. So oxlint sees an object literal built during render whose
-            callbacks do reach a ref, and it cannot prove they are only invoked
-            later. Measured, not assumed: delete the `triggerRef.current
-            ?.focus()` in `close` and this finding disappears with the render
-            prop untouched; strip only the directive and it returns.
-            It is safe because both callbacks are event handlers — the ref read
-            runs when the user applies or dismisses, never during this render.
-            (`HasParentMatchingEditor`, which `FilterGroup.tsx` mounts through
-            this prop, carries its own same-shaped finding for its own reason —
-            that is a parallel, not the cause of this one.) */}
-        {editor === 'hasParent' &&
-          // oxlint-disable-next-line react/refs -- `onApply` reaches `triggerRef.current` through `emit` → `close`, so these callbacks genuinely touch a ref; they are event handlers, invoked on user action and never during this render — see the note above and #4406
-          renderHasParentEditor?.({
-            onBack: () => setEditor(null),
-            onApply: (matcher) => emit({ type: 'HasParentMatching', matcher }),
-          })}
-      </PopoverContent>
-    </Popover>
+    <AddFilterMenu
+      items={[
+        ...sharedItems(t, onAddFilter, showAdvancedFacets),
+        ...(showAdvancedFacets ? blockItems(t, onAddFilter, renderHasParentEditor) : []),
+        ...(hidePagesFacets ? [] : pageItems(t, onAddFilter)),
+      ]}
+      note={warnManyFilters ? t('pageBrowser.filter.manyFiltersWarning') : undefined}
+    />
   )
 }

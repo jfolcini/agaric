@@ -1545,9 +1545,8 @@ pub async fn apply_delete_block_via_loro(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    // Not `replay`: when SQL already holds a replayed delete, the
-    // cohort fan-out carries it to the engine, seed and cascade alike
-    // (`kernel::apply_delete_block_op`).
+    // Not `replay`: a replayed delete of a block its engine holds takes the
+    // engine's cascade instead (`kernel::apply_delete_block_op`).
     let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, false).await? else {
         super::sql_only_fallback::record(
             "delete_block",

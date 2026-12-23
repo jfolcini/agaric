@@ -8,6 +8,7 @@ import { axe } from 'vitest-axe'
 // (see src/__tests__/mocks/ui-select.tsx).
 
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { PropertyValuePicker } from '@/components/properties/PropertyValuePicker'
 import { _resetPropertyKeysCacheForTest } from '@/hooks/usePropertyKeysCache'
 import { useSpaceStore } from '@/stores/space'
@@ -15,7 +16,7 @@ import { useSpaceStore } from '@/stores/space'
 const mockedInvoke = vi.mocked(invoke)
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  mockedInvoke.mockImplementation(mockInvokeCommands(handlers))
+  mockedInvoke.mockImplementation(mockInvokeCommands({ ...propertyHandlers({}), ...handlers }))
 }
 
 beforeEach(() => {
@@ -76,7 +77,7 @@ describe('PropertyValuePicker', () => {
     expect(onChange).toHaveBeenCalled()
   })
 
-  it('reports a chosen key with the value, and nothing once no key is chosen', async () => {
+  it('reports a chosen key with the value', async () => {
     stubInvoke({ list_property_keys: () => ['project', 'effort'] })
     const user = userEvent.setup()
     const onChange = vi.fn()
@@ -84,10 +85,9 @@ describe('PropertyValuePicker', () => {
     await screen.findByRole('option', { name: 'effort' })
 
     await user.selectOptions(screen.getByLabelText('Property key'), 'effort')
-    await user.selectOptions(screen.getByLabelText('Property key'), '__none__')
     await user.type(screen.getByLabelText('Value (optional)'), '!')
 
-    expect(onChange.mock.calls).toEqual([[['effort:alpha']], [[]], [[]]])
+    expect(onChange.mock.calls).toEqual([[['effort:alpha']], [['effort:alpha!']]])
   })
 
   it('reports each edit once to a parent that renders it with a new handler', async () => {
@@ -149,10 +149,7 @@ describe('PropertyValuePicker', () => {
       })
     })
 
-    // The select should only contain the placeholder option, no property keys
-    const select = screen.getByLabelText('Property key')
-    const options = select.querySelectorAll('option')
-    expect(options).toHaveLength(1) // only the "__none__" placeholder
+    expect(screen.getByLabelText('Property key')).toBeDisabled()
   })
 
   it('listPropertyKeys rejection still renders labels and input', async () => {

@@ -13,6 +13,7 @@ import { toast } from '@/__tests__/mocks/sonner'
 import {
   cycleRowTaskPriority,
   moveTasks,
+  moveToToday,
   setRowTaskDates,
   setRowTaskState,
 } from '@/hooks/block-value-write'
@@ -21,6 +22,8 @@ import { NO_DATE } from '@/hooks/useDropDay'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
 import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -210,6 +213,32 @@ describe('setRowTaskDates', () => {
     await vi.waitFor(() => expect(read().due_date).toBeNull())
   })
 
+  it('Undo after a later change takes back its own write alone', async () => {
+    const row = task('TODO')
+    await setRowTaskDates(row, { due_date: LATER })
+    const { undo } = shown()
+    await cycleRowTaskPriority(read())
+    expect(read().priority).toBe('1')
+
+    undo()
+    await vi.waitFor(() => expect(read().due_date).toBeNull())
+    expect(read().priority).toBe('1')
+    // The undo's own op is above the page's stack, which starts over.
+    await vi.waitFor(() => expect(latestUndoEntry(PAGE)).toBeUndefined())
+  })
+
+  it('says an Undo that was refused failed', async () => {
+    await setRowTaskDates(task('TODO'), { due_date: LATER })
+    const { undo } = shown()
+    await cycleRowTaskPriority(read())
+    refuseInvoke(vi.mocked(invoke), ['undo_ops'])
+    undo()
+    await vi.waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('undo.undoFailedMessage')),
+    )
+    expect(read().due_date).toBe(LATER)
+  })
+
   it('says a refused write failed, and that it was not written', async () => {
     const before = task('TODO')
     refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
@@ -339,4 +368,130 @@ describe('cycleRowTaskPriority', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockTree.setPriorityFailed'))
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
+})
+
+describe('moveToToday', () => {
+  const TODAY = dayFromToday(0)
+  const PAST = dayFromToday(-3)
+  const COMING = dayFromToday(5)
+  const get = (blockId: string) => dispatch('get_block', { blockId }) as BlockRow
+  const datesOf = (id: string) => [get(id).due_date, get(id).scheduled_date]
+
+  /** A seeded block as an open task with these dates. */
+  function late(blockId: string, due: string | null, scheduled: string | null): BlockRow {
+    dispatch('set_todo_state', { blockId, state: 'TODO', skipOccurrence: false })
+    dispatch('set_due_date', { blockId, date: due })
+    dispatch('set_scheduled_date', { blockId, date: scheduled })
+    return get(blockId)
+  }
+  function repeating(blockId: string): BlockRow {
+    const row = late(blockId, PAST, null)
+    const value = { value_text: '+1w', value_num: null, value_date: null, value_ref: null }
+    dispatch('set_property', { blockId, key: 'repeat', value })
+    return row
+  }
+
+  it('moves only the dates that have passed, keeps repeating tasks, and one Undo takes all back', async () => {
+    const { BLOCK_GS_1, BLOCK_GS_2, BLOCK_QN_1, BLOCK_QN_2, BLOCK_PROJ_1 } = SEED_IDS
+    const before: [string, string | null, string | null][] = [
+      [BLOCK_GS_1, PAST, COMING],
+      [BLOCK_GS_2, null, PAST],
+      [BLOCK_QN_1, PAST, PAST],
+      [BLOCK_QN_2, PAST, null],
+    ]
+    const tasks = before.map(([id, due, scheduled]) => late(id, due, scheduled))
+
+    await moveToToday([...tasks, repeating(BLOCK_PROJ_1)])
+    expect(before.map(([id]) => datesOf(id))).toEqual([
+      [TODAY, COMING],
+      [null, TODAY],
+      [TODAY, TODAY],
+      [TODAY, null],
+    ])
+    expect(datesOf(BLOCK_PROJ_1)).toEqual([PAST, null])
+    const said = shown()
+    expect(said.message).toBe('4 tasks moved to today, 1 repeating task not moved')
+
+    said.undo()
+    await vi.waitFor(() =>
+      expect(before.map(([id]) => datesOf(id))).toEqual(before.map(([, ...dates]) => dates)),
+    )
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('undo.undoneMessage'), { duration: 1500 })
+  })
+
+  it('starts the undo of each task’s page over, whose older step is no longer the newest', async () => {
+    const row = late(BLOCK, PAST, null)
+    await setRowTaskDates(row, { due_date: dayFromToday(-1) })
+    expect(latestUndoEntry(PAGE)).toBeDefined()
+    vi.clearAllMocks()
+    const reread = vi.spyOn(queryClient, 'invalidateQueries')
+    await moveToToday([read()])
+    const { message, undo } = shown()
+    expect(message).toBe('1 task moved to today')
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+    expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
+
+    // Its Undo comes from outside the page as well.
+    await cycleRowTaskPriority(read())
+    expect(latestUndoEntry(PAGE)).toBeDefined()
+    reread.mockClear()
+    undo()
+    await vi.waitFor(() => expect(latestUndoEntry(PAGE)).toBeUndefined())
+    expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
+  })
+
+  it('takes more tasks than one batch may hold', async () => {
+    const row = late(BLOCK, PAST, null)
+    const missing = Array.from({ length: MAX_BATCH_BLOCK_IDS }, (_, i) => ({ ...row, id: `M${i}` }))
+    await moveToToday([...missing, row])
+    // The backend refuses a longer list; the mock takes it.
+    for (const command of ['get_batch_properties', 'set_property_batch']) {
+      const sizes = vi
+        .mocked(invoke)
+        .mock.calls.filter(([name]) => name === command)
+        .map(([, args]) => (args as { blockIds: string[] }).blockIds.length)
+      expect(sizes, command).toEqual([MAX_BATCH_BLOCK_IDS, 1])
+    }
+    expect(datesOf(BLOCK)).toEqual([TODAY, null])
+  })
+
+  it('with repeating tasks alone says so, and has nothing to undo', async () => {
+    await moveToToday([repeating(SEED_IDS.BLOCK_GS_1), repeating(SEED_IDS.BLOCK_QN_1)])
+    expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('2 repeating tasks not moved', {})
+  })
+
+  it('says it failed when the second write is refused, and offers Undo for the first', async () => {
+    const row = late(BLOCK, PAST, PAST)
+    const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property_batch')
+    const moved = moveToToday([row])
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    held[0]?.()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]?.(new Error('disk I/O error'))
+    expect(await moved).toBe(true)
+    expect(datesOf(BLOCK)).toEqual([TODAY, PAST])
+    expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    const [message, options] = vi.mocked(toast.error).mock.calls[0] as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe(t('taskRow.moveToTodayFailed'))
+    options.action.onClick()
+    await vi.waitFor(() => expect(datesOf(BLOCK)).toEqual([PAST, PAST]))
+  })
+
+  it.each(['get_batch_properties', 'set_property_batch'])(
+    'says it failed when %s is refused, and moves nothing',
+    async (command) => {
+      const row = late(BLOCK, PAST, null)
+      refuseInvoke(vi.mocked(invoke), [command])
+      await moveToToday([row])
+      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(
+        t('taskRow.moveToTodayFailed'),
+        {},
+      )
+      expect(vi.mocked(toast)).not.toHaveBeenCalled()
+      expect(datesOf(BLOCK)).toEqual([PAST, null])
+    },
+  )
 })

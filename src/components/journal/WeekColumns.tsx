@@ -8,8 +8,10 @@
 import { format } from 'date-fns'
 import { Plus } from 'lucide-react'
 import type React from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { IconButton } from '@/components/ui/icon-button'
@@ -18,6 +20,7 @@ import { SectionHeading } from '@/components/ui/section-heading'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
@@ -140,11 +143,13 @@ function DayColumn({
 function SideList({
   heading,
   className,
+  action,
   tasks,
   ...lists
 }: TaskListsProps & {
   heading: string
   className?: string
+  action?: React.ReactNode
   tasks: PlacedTask[]
 }): React.ReactElement {
   return (
@@ -153,6 +158,7 @@ function SideList({
         level={2}
         size="sub"
         count={tasks.length}
+        action={action}
         className={cn('mb-1 text-muted-foreground', className)}
       >
         {heading}
@@ -178,8 +184,10 @@ export function WeekColumns({
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   // `resolveTitle` reads a cache that changes under it.
   useResolveStore((s) => s.version)
+  const weekRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(weekRef)
   return (
-    <div data-week-columns="" className="flex flex-1 gap-6">
+    <div ref={weekRef} data-week-columns="" className="flex flex-1 gap-6">
       <div
         // A narrower indent than the notes' leaves a title more of its column.
         className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-hidden rounded-lg border border-border"
@@ -216,6 +224,7 @@ export function WeekColumns({
             <SideList
               heading={t('duePanel.tabOverdue')}
               className="text-alert-error-foreground"
+              action={<MoveToToday className="-me-3" tasks={overdue.map(({ task }) => task)} />}
               tasks={overdue}
               {...lists}
             />

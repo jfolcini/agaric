@@ -573,11 +573,11 @@ describe('PageBrowser', () => {
       return arg?.filter?.filters ?? []
     }
 
-    it('threads a Stub chip into the metadata IPC and clears it on remove', async () => {
+    it('threads an Empty page chip into the metadata IPC and clears it on remove', async () => {
       const user = userEvent.setup()
       // P2-D — vary the mock return on the `filters` arg so this exercises
       // one real narrowing case at the React level (not just IPC wiring):
-      // unfiltered returns both pages; with a Stub chip the server reply
+      // unfiltered returns both pages; with an Empty page chip the server reply
       // narrows to the stub page only. (The full filter→SQL semantics are
       // covered backend-side in the Rust suite.)
       stubPageRowInvoke(mockedInvoke, {
@@ -597,9 +597,9 @@ describe('PageBrowser', () => {
       await screen.findByText('Apple')
       expect(screen.getByText('Banana')).toBeInTheDocument()
 
-      // Open the Add-Filter popover and pick the Pages-only "Stub" facet.
+      // Open the Add-Filter popover and pick the Pages-only "Empty page" filter.
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
 
       // The IPC should now be called with a Stub primitive.
       await waitFor(() => {
@@ -613,11 +613,11 @@ describe('PageBrowser', () => {
       expect(screen.getByText('Apple')).toBeInTheDocument()
 
       // A chip renders for the active filter.
-      expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Filter: Empty page' })).toBeInTheDocument()
 
       // Remove the chip → the next IPC call carries no filters and the
       // narrowed-out page returns.
-      await user.click(screen.getByRole('button', { name: 'Remove filter Stub' }))
+      await user.click(screen.getByRole('button', { name: 'Remove filter Empty page' }))
       await waitFor(() => {
         expect(lastMetadataFilters()).toEqual([])
       })
@@ -635,7 +635,7 @@ describe('PageBrowser', () => {
           const filters =
             (args['filter'] as { filters?: Array<{ type?: string }> } | undefined)?.filters ?? []
           // Unfiltered shows one page so the chip-row (and Add-filter
-          // button) are reachable; the Stub chip narrows to zero rows.
+          // button) are reachable; the Empty page chip narrows to zero rows.
           const items = filters.length > 0 ? [] : [metaPage('P1', 'Apple')]
           return { items, next_cursor: null, has_more: false, total_count: items.length }
         },
@@ -644,9 +644,9 @@ describe('PageBrowser', () => {
       const { container } = render(<PageBrowser />)
       await screen.findByText('Apple')
 
-      // Add a Stub chip → server returns zero rows.
+      // Add an Empty page chip → server returns zero rows.
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
 
       // The no-match message renders.
       await screen.findByText(t('pageBrowser.noMatches'))
@@ -656,7 +656,7 @@ describe('PageBrowser', () => {
       expect(screen.queryByText(t('pageBrowser.createFirst'))).not.toBeInTheDocument()
 
       // The remove-filter control is present so the user can widen again.
-      expect(screen.getByRole('button', { name: 'Remove filter Stub' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Remove filter Empty page' })).toBeInTheDocument()
 
       // a11y audit of the chip-only zero-result view.
       await waitFor(async () => {
@@ -709,23 +709,23 @@ describe('PageBrowser', () => {
       // Nothing announced before any chip interaction.
       expect(liveRegion).toHaveTextContent('')
 
-      // Add a Stub chip → "Filter added: Stub. 1 result."
+      // Add an Empty page chip → "Filter added: Empty page. 1 result."
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
-      await user.click(await screen.findByText('Stub'))
+      await user.click(await screen.findByText('Empty page'))
       await waitFor(() => {
         expect(liveRegion).toHaveTextContent(
-          t('pageBrowser.filter.announceAdded', { label: 'Stub' }),
+          t('pageBrowser.filter.announceAdded', { label: 'Empty page' }),
         )
       })
       await waitFor(() => {
         expect(liveRegion).toHaveTextContent(t('pageBrowser.filter.announceResults', { count: 1 }))
       })
 
-      // Remove the chip → "Filter removed: Stub. 2 results."
-      await user.click(screen.getByRole('button', { name: 'Remove filter Stub' }))
+      // Remove the chip → "Filter removed: Empty page. 2 results."
+      await user.click(screen.getByRole('button', { name: 'Remove filter Empty page' }))
       await waitFor(() => {
         expect(liveRegion).toHaveTextContent(
-          t('pageBrowser.filter.announceRemoved', { label: 'Stub' }),
+          t('pageBrowser.filter.announceRemoved', { label: 'Empty page' }),
         )
       })
       await waitFor(() => {

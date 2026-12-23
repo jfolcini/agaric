@@ -77,6 +77,14 @@ const mockBatchResolve = vi.fn().mockResolvedValue([])
 // instead of the hand-written wrapper. Route the same spy through both
 // surfaces, wrapping the resolved value in the `{status:'ok', data}`
 // envelope that `unwrap` expects.
+const mockedMoveToToday = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+)
+vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
+  moveToToday: mockedMoveToToday,
+}))
+
 // `DependencyIndicator` moved its blocking-task title lookup
 // onto `commands.batchResolve`, so route that spy through the generated
 // surface too (leaving it on the wrapper alone would have let the real
@@ -526,6 +534,25 @@ describe('AgendaResults', () => {
     expect(screen.getAllByTestId('agenda-group-header').map((h) => h.textContent)).toEqual([
       expect.stringContaining('Overdue'),
       expect.stringContaining('Today'),
+    ])
+  })
+
+  it('has Move to today beside Overdue alone, for the tasks under it', async () => {
+    const blocks = [
+      makeBlock({ id: 'NOW', due_date: format(new Date(), 'yyyy-MM-dd'), todo_state: 'TODO' }),
+      makeBlock({ id: 'LATE', due_date: '2020-01-02', todo_state: 'TODO' }),
+      makeBlock({ id: 'LATER', scheduled_date: '2020-01-03', todo_state: 'TODO' }),
+    ]
+    const { container } = render(<AgendaResults {...defaultProps({ blocks })} groupBy="date" />)
+    const button = screen.getByRole('button', { name: 'Move to today' })
+    expect(
+      within(button.closest('li') as HTMLElement).getByTestId('agenda-group-header'),
+    ).toHaveTextContent('Overdue')
+    expect(await axe(container)).toHaveNoViolations()
+
+    await userEvent.setup().click(button)
+    expect(mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual([
+      ['LATE', 'LATER'],
     ])
   })
 

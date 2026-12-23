@@ -14,13 +14,13 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
-import { expect, expect44, ipc, openPageMobile, settleBackend, test, waitForBoot } from './helpers'
+import { expect, expect44, ipc, openPageMobile, seedLinksTo, test, waitForBoot } from './helpers'
 
 const TITLE = 'Polish showcase'
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const DESKTOP = { viewport: { width: 1440, height: 900 } }
 
-/** A page with a property, a note callout, a quote, a table and code, linked from Quick Notes. */
+/** A page with a property, a note callout, a quote, a table and code, linked from six blocks. */
 async function seed(page: Page): Promise<void> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
@@ -49,8 +49,7 @@ async function seed(page: Page): Promise<void> {
   ]) {
     await block(pageId, content)
   }
-  await block(SEED_IDS.PAGE_QUICK_NOTES, `See [[${pageId}]]`)
-  await settleBackend(page)
+  await seedLinksTo(page, pageId, 6)
 }
 
 async function openShowcase(page: Page): Promise<void> {

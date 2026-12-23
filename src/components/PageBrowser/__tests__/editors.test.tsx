@@ -1,10 +1,10 @@
 /**
- * Robustness / a11y branches of the AddFilterPopover facet editors.
+ * Robustness / a11y branches of the page picker behind *Links to* / *Linked from*.
  *
- * `LinkTargetEditor` (the LinksTo / LinkedFrom page picker) loads the space's
+ * `LinkTargetForm` (the LinksTo / LinkedFrom page picker) loads the space's
  * pages asynchronously; its three load outcomes — reject, slow-pending, and
  * empty — were previously only reachable via the happy path in
- * AddFilterPopover.test.tsx. Rendering the editor directly lets us drive the
+ * AddFilterPopover.test.tsx. Rendering the form directly lets us drive the
  * `listAllPagesInSpace` promise deterministically (a deferred for the pending
  * spinner) and assert each recovery branch.
  */
@@ -16,7 +16,7 @@ import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
-import { LinkTargetEditor } from '@/components/PageBrowser/add-filter/editors'
+import { LinkTargetForm } from '@/components/PageBrowser/add-filter/editors'
 import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -25,15 +25,10 @@ const mockedInvoke = vi.mocked(invoke)
 
 function renderEditor() {
   const onSelect = vi.fn()
-  const onBack = vi.fn()
-  return {
-    ...render(<LinkTargetEditor label="Links to" onSelect={onSelect} onBack={onBack} />),
-    onSelect,
-    onBack,
-  }
+  return { ...render(<LinkTargetForm onSelect={onSelect} />), onSelect }
 }
 
-describe('LinkTargetEditor load branches (#2245)', () => {
+describe('LinkTargetForm load branches (#2245)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })

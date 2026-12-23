@@ -117,7 +117,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Advanced Query view, "Group by" dropdown and its options. "None" = no grouping;
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
-  // a text box for the property key (placeholder and screen-reader label).
+  // a drop-down of properties (screen-reader label).
   'advancedQuery.group.label': 'Group by',
   'advancedQuery.group.none': 'None',
   'advancedQuery.group.tag': 'Tag',
@@ -127,7 +127,6 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.priority': 'Priority',
   'advancedQuery.group.property': 'Property',
   'advancedQuery.group.propertyKeyLabel': 'Property key to group by',
-  'advancedQuery.group.propertyKeyPlaceholder': 'Property key',
 
   // Translators: Advanced Query view, "Group by" › "Date": groups results by a date. Two dropdowns
   // follow (screen-reader labels): which date (due, scheduled, created, last edited) and the
@@ -182,7 +181,7 @@ export const properties: Record<string, string> = {
 
   // Translators: What a summary is computed over: options of the target dropdown. "Rows" = the
   // result rows themselves; "Position" = the block's place in its outline. "Property" shows a
-  // text box for the property key (placeholder and screen-reader label).
+  // drop-down of properties (screen-reader label).
   'advancedQuery.aggregate.target.none': 'Rows',
   'advancedQuery.aggregate.target.priority': 'Priority',
   'advancedQuery.aggregate.target.position': 'Position',
@@ -190,7 +189,6 @@ export const properties: Record<string, string> = {
   // named property's numeric value, not just the two fixed columns above.
   'advancedQuery.aggregate.target.property': 'Property',
   'advancedQuery.aggregate.propertyKeyLabel': 'Property to summarize',
-  'advancedQuery.aggregate.propertyKeyPlaceholder': 'Property key',
 
   // Translators: Advanced Query summary chip suffix, after a chip like "Average: 2.5". Keep the
   // math notation "n="; {{n}} = how many numeric values were counted.
@@ -309,15 +307,8 @@ export const properties: Record<string, string> = {
   'queryBuilder.type.property': 'Property',
   'queryBuilder.type.backlinks': 'Backlinks',
 
-  // Translators: Build Query dialog form fields (label, placeholder, help) for each query type.
-  // The tag examples may be translated ("/" nests a tag); keep the property keys "priority" and
-  // "due_date" and the ID format name "ULID". {{key}} = the property key typed.
-  'queryBuilder.tagPrefix': 'Tag prefix',
-  'queryBuilder.tagPrefixPlaceholder': 'e.g. work, project/active',
+  // Translators: Build Query dialog form fields (label, placeholder) for each query type.
   'queryBuilder.propertyKey': 'Property key',
-  'queryBuilder.propertyKeyPlaceholder': 'e.g. priority, due_date',
-  'queryBuilder.propertyKeyUnknown':
-    '"{{key}}" is not yet defined on this device. The query will still run; matches appear once the property exists.',
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Value',
   'queryBuilder.propertyValuePlaceholder': 'e.g. 1, 2025-04-01',
