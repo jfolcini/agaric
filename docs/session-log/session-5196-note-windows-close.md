@@ -1,4 +1,4 @@
-# Session 5183 — Windows opened from a note close with their animation
+# Session 5196 — Windows opened from a note close with their animation
 
 Follow-up to #7606, asked for after its last part.
 
