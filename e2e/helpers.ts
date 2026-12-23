@@ -988,9 +988,8 @@ interface AxeRunOptions {
  * whole document when it is omitted. A `scope` that matches nothing throws: a run
  * over no element would report no violations.
  *
- * It first waits for the view pane to finish fading in: the pane stays at opacity 0
- * until the view's fade-in timer fires, axe skips every node under it, and
- * `toBeVisible` ignores opacity.
+ * It first waits for the view pane to finish fading in: axe reads the colours as the
+ * fade blends them, and `toBeVisible` ignores opacity.
  */
 export async function runAxe(
   page: Page,
