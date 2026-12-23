@@ -102,14 +102,14 @@ describe('renderGraphElements — edges recede (#5428)', () => {
     }
   })
 
-  it('starts faint and lets ref_count darken an edge a little, capped at 0.45', () => {
+  it('draws one reference at 0.6 and lets ref_count darken an edge a little, capped at 0.75', () => {
     const svg = makeSvg()
     renderGraphElements(svg, nodes, edges, NO_ACTIONS)
 
     const opacities = Array.from(svg.querySelectorAll('line')).map((line) =>
       Number(line.getAttribute('stroke-opacity')),
     )
-    const expected = [0.2, 0.25, 0.4, 0.45, 0.45]
+    const expected = [0.6, 0.65, 0.75, 0.75, 0.75]
     expect(opacities).toHaveLength(expected.length)
     expected.forEach((opacity, i) => expect(opacities[i]).toBeCloseTo(opacity))
   })
@@ -392,7 +392,7 @@ describe('renderGraphElements — neighbourhood highlight on hover and focus (#5
 
     group(svg, 'Hub').dispatchEvent(new Event('mouseenter'))
     expect(opacities(svg)).toEqual({ ...RESTING, Far: '0.15', 'a-far': '0.15' })
-    expect(strokeOpacities(svg)).toEqual(['0.8', '0.8', '0.8', ''])
+    expect(strokeOpacities(svg)).toEqual(['1', '1', '1', ''])
 
     group(svg, 'Hub').dispatchEvent(new Event('mouseleave'))
     expect(opacities(svg)).toEqual(RESTING)
@@ -412,7 +412,7 @@ describe('renderGraphElements — neighbourhood highlight on hover and focus (#5
       'hub-b': '0.15',
       'c-hub': '0.15',
     })
-    expect(strokeOpacities(svg)).toEqual(['', '', '', '0.8'])
+    expect(strokeOpacities(svg)).toEqual(['', '', '', '1'])
 
     group(svg, 'Far').dispatchEvent(new Event('blur'))
     expect(opacities(svg)).toEqual(RESTING)

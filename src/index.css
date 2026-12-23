@@ -34,8 +34,10 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
-  /* `max-w-reading`: the line length of block text (#5332); fixed, so a larger font size fits fewer characters. */
-  --container-reading: 46rem;
+  /* `max-w-reading`: the line length of block text, about 84 characters at every *Note text size* (#7595). */
+  --container-reading: calc(41 * var(--agaric-font-size, 1rem));
+  /* `max-w-settings`: Settings' panel, which stays put while its own page changes the text size. */
+  --container-settings: 46rem;
   /* `max-w-list`: list views (Pages, Search, Tags, …) keep a row's title and metadata in reach. */
   --container-list: 60rem;
   --color-background: var(--background);
@@ -244,7 +246,7 @@
   --icon: currentColor;
   /* Graph view, inherited by every theme (#5428, #5429). Nodes are a mid tone
    * apart from the text, 3.5:1 or more on each theme's --background; edges are
-   * that tone drawn at 0.2–0.45 opacity, so they recede; the current page is
+   * that tone drawn at 0.6–0.75 opacity, so they recede; the current page is
    * red like the capture button. */
   --graph-node: oklch(0.6 0.01 70);
   --graph-edge: var(--graph-node);
@@ -450,9 +452,6 @@
   /* 12.1:1 on --background. */
   --ring: var(--primary);
   --graph-journal: oklch(0.72 0.12 305);
-  /* A mid tone at 0.2 opacity all but vanishes on a dark ground, so edges sit
-   * halfway between the node tone and the text. */
-  --graph-edge: color-mix(in oklab, var(--graph-node), var(--foreground));
   /* One step below --background, as in the other dark themes, so the
    * sidebar reads as its own pane rather than a bordered strip of canvas. */
   --sidebar: oklch(0.16 0.005 70);
@@ -1261,7 +1260,7 @@
  * token's hairline, which `prefers-contrast` darkens. */
 .indent-guide {
   @apply pointer-events-none absolute bottom-0 w-px bg-border/70;
-  top: calc(-1 * var(--block-row-gap));
+  top: calc(-1 * (var(--block-row-gap) + var(--heading-room, 0px)));
 }
 
 /* A column the outline's text starts (`PageHeader`, `PageEditor`, `JournalPage`):
@@ -1291,11 +1290,11 @@
   --side-room: 25.5rem;
 }
 
-/* Settings' panel takes the reading column on the page editor's axis, and its tab
+/* Settings' panel is centred on the page editor's axis, and its tab
  * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
  * centring leaves; a pane too narrow for that pushes the column right. */
 @utility settings-column {
-  padding-left: max(0px, calc((100% - var(--container-reading)) / 2 - 13.5rem));
+  padding-left: max(0px, calc((100% - var(--container-settings)) / 2 - 13.5rem));
 }
 
 /* ── Responsive typography scale ───────────────────────────── */
@@ -1580,6 +1579,28 @@
   --block-first-line: calc(var(--heading-6-size) * var(--heading-6-leading));
 }
 
+/* The room a heading keeps above itself, so it stands nearer the text it
+   introduces (#7595): a margin, which the row's hover and selection fills leave
+   bare. Not above the first row. */
+.block-tree > li:not(:first-child) > .sortable-block {
+  &:has(:is(.block-static, .ProseMirror) > :is(h1, h2):first-child) {
+    --heading-room: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(:is(.block-static, .ProseMirror) > h3:first-child) {
+    --heading-room: var(--agaric-font-size, 1rem);
+  }
+  &:has(:is(.block-static, .ProseMirror) > :is(h4, h5, h6):first-child) {
+    --heading-room: calc(0.5 * var(--agaric-font-size, 1rem));
+  }
+  margin-top: var(--heading-room, 0px);
+}
+/* Keeps that room in the row's height, which its placeholder takes over off
+   screen. On the placeholder too: a row that changed `display` as it is drawn
+   would lose the scroll position the browser holds for it. */
+.block-tree > li {
+  display: flow-root;
+}
+
 /* Match static block padding and min-height so text doesn't jump on focus/blur.
    On touch a shorter editor made a tap that blurred it grow the block, and the
    rows below slid from under the finger before the release. */
@@ -1643,15 +1664,17 @@
 .page-mode-editor [data-list-item] + [data-list-item] {
   --page-block-gap: 0.25em;
 }
-/* A heading's own space above. */
-.page-mode-editor .page-block-content :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: 0.75em;
-}
-.page-mode-editor .page-block-content :is(h1, h2) {
-  margin-top: 1em;
-}
-.page-mode-editor > [data-page-block]:first-child :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: 0;
+/* A heading's room above, as block mode's with its row's padding. */
+.page-mode-editor [data-page-block] + [data-page-block] {
+  &:has(> .page-block-content > :is(h1, h2):first-child) {
+    --page-block-gap: calc(2 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > h3:first-child) {
+    --page-block-gap: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > :is(h4, h5, h6):first-child) {
+    --page-block-gap: var(--agaric-font-size, 1rem);
+  }
 }
 /* A task's checkbox (`page-tasks.ts`) starts the block's edge, centred on its
    first line: its box (`min-h-block-line`) counts block mode's `py-1`, which
