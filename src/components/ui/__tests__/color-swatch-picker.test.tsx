@@ -4,7 +4,7 @@
  * the custom colour (its disclosure, hex field and picker) or its absence, and axe audits.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -111,6 +111,31 @@ describe('ColorSwatchPicker', () => {
     await user.keyboard('{Enter}')
     expect(onValueChange).toHaveBeenCalledTimes(1)
     expect(onValueChange).toHaveBeenCalledWith('blue')
+  })
+
+  it('puts named choices before the swatches, in one group, and drops the clear button', async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+    const { container } = render(
+      <ColorSwatchPicker
+        aria-label="Accent"
+        namedChoices={[{ value: 'none', label: 'Theme default' }]}
+        swatches={[{ value: 'red', label: 'Red', color: 'red' }]}
+        value="none"
+        onValueChange={onValueChange}
+      />,
+    )
+    const radios = within(screen.getByRole('radiogroup', { name: 'Accent' })).getAllByRole('radio')
+    expect(radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent)).toEqual([
+      'Theme default',
+      'Red',
+    ])
+    expect(radios[0]).toBeChecked()
+    expect(screen.queryByRole('button')).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: 'Red' }))
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('red')
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('clears through the "no colour" swatch', async () => {

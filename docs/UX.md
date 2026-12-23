@@ -122,7 +122,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The sidebar is the Sheet where `usePhoneLayout` is true.
   Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header.
   Distinct from desktop's `SidebarRail` (resize handle).
-  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or Settings.
+  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or the Trash.
   Sheet auto-closes on nav-item tap.
 
 ## Accessibility
@@ -282,7 +282,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.
-- **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block, in a task row and as a day's count in the Week headers.
+- **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block and in a task row.
   It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
   Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
@@ -294,6 +294,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
 - **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
   In a pane of 1200 px and more (`usePaneAtLeast`), the journal's Day keeps `--side-room` (408 px) free at the right for its tasks (`tasks-beside:`), and its title, formatting toolbar and notes centre in what is left.
+  From 1328 px, its Week leaves the reading column for seven day columns and a 240 px task list (`WeekColumns`), as wide as the pane like Month's grid.
   Month and Graph run full width, as canvases.
   A view's title starts its column's edge.
 - **ListViewState** (`src/components/common/`) — wraps list + empty + loading + error states.
@@ -309,7 +310,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
-  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, the palette accent in the alternate themes (3:1 on the page, hover, sidebar and active-row fills).
+  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.

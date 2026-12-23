@@ -83,6 +83,15 @@ describe('TrashRowItem', () => {
     expect(screen.getByText('deleted content')).toBeInTheDocument()
   })
 
+  it.each([
+    ['page', 'Wed, Nov 4, 2026'],
+    ['content', '2026-11-04'],
+  ])('a %s row holding a date reads %s', (block_type, shown) => {
+    renderRow({ block: makeRow({ block_type, content: '2026-11-04' }) })
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: new RegExp(shown) })).toBeInTheDocument()
+  })
+
   it('parses the content exactly once on initial render', () => {
     renderRow()
     expect(renderRichContent).toHaveBeenCalledTimes(1)

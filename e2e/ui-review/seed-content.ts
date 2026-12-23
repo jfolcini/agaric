@@ -176,7 +176,7 @@ export async function seedMedia(page: Page): Promise<void> {
 
 /** Every task state and priority, each kind of property, deep nesting and folds. */
 export async function seedTasks(page: Page): Promise<void> {
-  const { at, block, blocks, pageOf, prop, task } = writer(page)
+  const { at, block, blocks, pageOf, prop, tag, task } = writer(page)
   await at('2026-11-21T09:00:00Z')
   const tasks = await pageOf('Task board')
   await block(tasks, '## States and dates')
@@ -245,6 +245,18 @@ export async function seedTasks(page: Page): Promise<void> {
   ] as const)
 
   await pageOf('A table of values', '{{query type:property key:estimate table:true}}')
+
+  const book = await tag('book')
+  await prop(book, 'tag_properties', { value_list: ['client', 'estimate', 'size', 'people'] })
+  const dune = await pageOf('Dune')
+  await prop(dune, 'client', { value_ref: PAGE_DAILY })
+  await prop(dune, 'estimate', 5)
+  await prop(dune, 'size', 'large')
+  const lent = await block(await pageOf('Shelf', `Bring back the #[${book}]`), 'Lent to Robin')
+  await prop(lent, 'people', { value_list: ['Robin'] })
+  for (const blockId of [dune, await pageOf('Piranesi'), lent]) {
+    await ipc(page, 'add_tag', { blockId, tagId: book })
+  }
   await seeded(page)
 }
 

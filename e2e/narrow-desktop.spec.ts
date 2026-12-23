@@ -53,13 +53,13 @@ test('Settings › Properties keeps the select options box usable @settings @edi
   expect(box?.width).toBeGreaterThanOrEqual(192)
 })
 
-test("Journal › Week's date chip shows its whole text beside an icon-only Search @journal", async ({
+test("Journal › Week's date chip shows its whole text beside an icon-only Go to… @journal", async ({
   page,
 }) => {
   await page.getByRole('tab', { name: 'Weekly view' }).click()
 
-  // The top bar's Search drops its word below 1280 px; the name stays.
-  await expect(page.getByTestId('header-search-button')).toHaveAccessibleName('Search')
+  // The top bar's Go to… drops its words below 1280 px; the name stays.
+  await expect(page.getByTestId('header-search-button')).toHaveAccessibleName('Go to…')
 
   const date = page.getByTestId('date-display')
   await expect(date).toBeVisible()

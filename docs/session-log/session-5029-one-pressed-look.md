@@ -7,6 +7,6 @@ PR 7 of the design-system sweep (#7602): `aria-pressed` on a `Button` or an `Ico
 - An image's width and its alignment are two `ToggleGroup`s, each a radio group with a name; they were seven buttons that each said *pressed* or not. Choosing the value an image already has writes nothing.
 - *Replace* in Search and in find-in-page is `aria-pressed` as well as `aria-expanded`, since it shows its row like the toggles beside it are on.
 - The priority button is as wide as its dot and "P1"; the square cut both, which the line round a button that is on made plain.
-- The bookmark keeps its filled icon and takes no box: it stands in every row of the page list.
+- The bookmark keeps its filled icon and takes no box: the icon says it is set.
 
 Shown red on the old code: three tests of `Button`, two of the image's toolbar, and in the browser *Bold* that is on beside a hovered *Italic*, which looked the same.

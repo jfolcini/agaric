@@ -46,6 +46,7 @@ import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
+import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
 import { dropPageAt } from '@/lib/page-drag'
@@ -80,8 +81,10 @@ function SortableBookmark({ pageId, title, onOpen, onRemove }: SortableBookmarkP
     transition,
     isDragging,
   } = useSortable({ id: pageId })
-  const fullTitle = title || t('recent.untitled')
-  const label = getPageDisplayName(fullTitle, 'leaf').label
+  const stored = title || t('recent.untitled')
+  const fullTitle = displayPageTitle(stored)
+  // The leaf first: a date format may hold slashes.
+  const label = displayPageTitle(getPageDisplayName(stored, 'leaf').label)
 
   return (
     <SidebarMenuItem

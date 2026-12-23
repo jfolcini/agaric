@@ -248,6 +248,10 @@ const FIELD_CONTENT: &str = "content";
 /// is the dense 1-based rank derived from [`LoroTree::children`].
 const FIELD_POSITION: &str = "position";
 const FIELD_DELETED_AT: &str = "deleted_at";
+/// When a space move put the block in this doc, in ms: see
+/// [`LoroEngine::stamp_moved_at`]. Optional, and a build that does not know
+/// the key reads the node without it.
+const FIELD_MOVED_AT: &str = "moved_at";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
