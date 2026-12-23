@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import {
   lazy,
   type ReactElement,
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -60,7 +61,7 @@ import { useMotionPreference } from '@/hooks/useMotionPreference'
 import { useNoteFont } from '@/hooks/useNoteFont'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePageRenameNotices } from '@/hooks/usePageRenameNotices'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useIsShortScreen, usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
@@ -73,6 +74,7 @@ import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { useTheme } from '@/hooks/useTheme'
 import { useTray } from '@/hooks/useTray'
+import { useTyping } from '@/hooks/useTyping'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -402,7 +404,36 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
 function headerContentClass(isJournalView: boolean): string {
   return cn(
     'flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
-    isJournalView && 'max-sm:gap-1',
+    // A touch phone's journal has no room between its targets, nor before the first.
+    isJournalView && 'max-sm:gap-1 coarse:max-sm:-ml-1 coarse:max-sm:gap-0',
+  )
+}
+
+/**
+ * The top bar. On a phone on its side it goes while a block is typed in, and the text has its
+ * height.
+ */
+function AppHeader({ children }: { children: ReactNode }): ReactElement {
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
+  const phone = isTouch && phoneLayout
+  const short = useIsShortScreen()
+  const typing = useTyping('.ProseMirror')
+  return (
+    <header
+      data-slot="app-header"
+      hidden={phone && short && typing}
+      className={cn(
+        'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
+        // Room for the 44 px touch targets, which end 4 px from the edge with their icons
+        // further in; a mouse window has none.
+        phone && 'min-h-(--phone-header-h) py-1.5 pr-1',
+        // A page's Back stands in the menu button's place.
+        'has-[[data-bar-back]]:[&>:not(:last-child)]:hidden',
+      )}
+    >
+      {children}
+    </header>
   )
 }
 
@@ -762,15 +793,7 @@ function App() {
         <NoPeersPairing open={showNoPeersDialog} onOpenChange={setShowNoPeersDialog} />
         <SidebarInset>
           <ViewHeaderOutletProvider>
-            <header
-              className={cn(
-                'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
-                // Room for the 44 px touch targets; a mouse window has none.
-                isTouch && phoneLayout && 'min-h-(--phone-header-h) py-1.5',
-                // A view that names itself in the bar brings its own Back.
-                'has-[[data-slot=header-bar]:not(:empty)]:[&>:not(:last-child)]:hidden',
-              )}
-            >
+            <AppHeader>
               {/* Leads the header row, before the view title, because that
                   is where a navigation-drawer trigger is looked for. Renders
                   nothing on desktop. */}
@@ -785,6 +808,7 @@ function App() {
                 {currentView === 'journal' ? (
                   <>
                     <JournalControls />
+                    <HeaderBarSlot className="flex-none gap-0" />
                     {/* The journal's row has no room left, so find takes a
                         line of its own under it. */}
                     <div className="order-last flex basis-full justify-end empty:hidden">
@@ -794,19 +818,22 @@ function App() {
                 ) : (
                   <>
                     <HeaderBarSlot />
-                    {/* A phone's bar names the view. From `md` up the view's
+                    {/* A phone's bar names the view. Elsewhere the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
                         heading, so this stays a plain span (S3, #7040).
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
+                      className={cn(
+                        'font-medium max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!',
+                        !phoneLayout && 'hidden',
+                      )}
                       data-testid="header-label"
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end peer-not-empty:flex-none">
+                    <div className="flex flex-1 justify-end peer-not-empty:hidden">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
@@ -819,7 +846,7 @@ function App() {
                     Ctrl+K palette the shortcut does. */}
                 {shouldShowMobileChrome ? <SearchSheetTrigger /> : <HeaderSearchButton />}
               </div>
-            </header>
+            </AppHeader>
             <StorageFailureBanner />
             {/*
              * TabBar is hoisted out of the page-editor view router
@@ -871,10 +898,11 @@ function App() {
                   header spans the pane as it does on desktop. A header holding
                   the view's search field (`data-sticky-search`) keeps it at the
                   top; sticky offsets count from inside that padding, hence the
-                  negative `top`. */}
+                  negative `top`. That one row is 44 px high with 36 px controls,
+                  so it needs little padding of its own. */}
               <ViewHeaderOutletSlot
                 insideScroller
-                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10"
+                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5"
               />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div

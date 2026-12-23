@@ -16,7 +16,6 @@ import { axe } from 'vitest-axe'
 import {
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -36,7 +35,6 @@ describe('Sheet displayName', () => {
   it.each([
     ['Sheet', Sheet],
     ['SheetTrigger', SheetTrigger],
-    ['SheetClose', SheetClose],
     ['SheetContent', SheetContent],
     ['SheetBody', SheetBody],
     ['SheetHeader', SheetHeader],

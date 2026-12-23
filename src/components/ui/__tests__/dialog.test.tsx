@@ -16,7 +16,6 @@ import { axe } from 'vitest-axe'
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -36,7 +35,6 @@ describe('Dialog displayName', () => {
     ['Dialog', Dialog],
     ['DialogTrigger', DialogTrigger],
     ['DialogPortal', DialogPortal],
-    ['DialogClose', DialogClose],
     ['DialogOverlay', DialogOverlay],
     ['DialogContent', DialogContent],
     ['DialogBody', DialogBody],

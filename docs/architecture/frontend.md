@@ -99,7 +99,7 @@ BootGate
 ```
 
 `ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
-`HeaderBarSlot`, in the top bar itself, takes a phone view's Back arrow and name (`HeaderBar`).
+`HeaderBarSlot` is the same for a phone's top bar: `HeaderBar` portals a Settings section's, a page's or a day's controls into it, so their state stays with the view.
 
 ## View transitions & scroll restoration
 

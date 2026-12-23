@@ -6,18 +6,21 @@
  * `FilterPill`, Radix `Popover`, and `Select` primitives — no custom
  * overlays or classes.
  *
+ * On a phone it is a `FiltersSheet` and the added filters' `line` under it.
+ *
  * Controlled component: parent owns the `filters` array and receives change
  * notifications via `onFiltersChange`. Duplicate filters of the same type are
  * replaced rather than stacked.
  */
 
 import type { TFunction } from 'i18next'
-import { Filter, X } from 'lucide-react'
+import { Filter } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FilterBar } from '@/components/filters/FilterBar'
+import { FiltersSheet } from '@/components/filters/FiltersSheet'
 import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -29,6 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ToggleRow } from '@/components/ui/toggle-row'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { canonicalToGraphFilters, graphFiltersToCanonical } from '@/lib/filters/model'
 import { parseFilterPredicates } from '@/lib/filters/validate'
 import {
@@ -552,6 +558,9 @@ export function GraphFilterBar({
 }: GraphFilterBarProps): React.ReactElement {
   const { t } = useTranslation()
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
+  const onPhone = isTouch && phoneLayout
 
   // Hydrate persisted filters once on mount, then write to
   // localStorage whenever the controlled `filters` prop changes. The write
@@ -599,9 +608,10 @@ export function GraphFilterBar({
     [filters, onFiltersChange],
   )
 
+  // By type: the bar holds one filter of each.
   const handleRemove = useCallback(
-    (index: number) => {
-      onFiltersChange(filters.filter((_, i) => i !== index))
+    (filter: GraphFilter) => {
+      onFiltersChange(filters.filter((f) => f.type !== filter.type))
     },
     [filters, onFiltersChange],
   )
@@ -621,106 +631,133 @@ export function GraphFilterBar({
   const showEdgesTruncated =
     edgesTruncated === true && typeof edgesShown === 'number' && typeof edgesTotal === 'number'
 
-  return (
+  const count = showingCount && (
+    <span
+      className="text-xs text-muted-foreground"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="graph-filter-count"
+    >
+      {t('graph.filter.showingCount', { filtered: filteredCount, total: totalCount })}
+    </span>
+  )
+  const edgesNotice = showEdgesTruncated && (
+    <span
+      className="text-xs text-muted-foreground italic"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="graph-edges-truncated"
+    >
+      {t('graph.filter.edgesTruncated', { shown: edgesShown, total: edgesTotal })}{' '}
+      {/* #3314 finding 3 — the same edge cap that truncates the edge
+          list also makes per-node backlink counts (and the "Has
+          backlinks" filter) unreliable; say so in the same notice
+          rather than letting the dimension silently misbehave. */}
+      {t('graph.filter.backlinksUnavailableTruncated')}
+    </span>
+  )
+  // On a phone the journal filter is a switch, so the chips are the filters the user added.
+  const shown = onPhone ? filters.filter((f) => f.type !== 'excludeJournal') : filters
+  const chips = shown.map((filter) => {
+    const label = filterLabel(filter, t)
+    return (
+      <FilterPill
+        key={`${filter.type}-${getGraphFilterKey(filter)}`}
+        label={label}
+        removeAriaLabel={t('graph.filter.removeFilter', { label })}
+        onRemove={() => handleRemove(filter)}
+      />
+    )
+  })
+  const addFilter = (
+    <Popover
+      open={popoverOpen}
+      onOpenChange={setPopoverOpen}
+      sheetTitle={t('graph.filter.addFilterPopoverLabel')}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="xs"
+          aria-label={t('graph.filter.addFilter')}
+          aria-expanded={popoverOpen}
+        >
+          <Filter className="h-3 w-3" aria-hidden="true" />
+          {t('graph.filter.addFilter')}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-72 max-w-[calc(100vw-2rem)]"
+        align="start"
+        aria-label={t('graph.filter.addFilterPopoverLabel')}
+      >
+        <AddFilterForm
+          allTags={allTags}
+          existingFilters={filters}
+          onApply={handleAdd}
+          onCancel={() => setPopoverOpen(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+  const bar = (
     <fieldset
       className="graph-filter-bar m-0 min-w-0 border-0 p-0"
       aria-label={t('graph.filter.addFilter')}
       data-testid="graph-filter-bar"
     >
       <legend className="sr-only">{t('graph.filter.addFilter')}</legend>
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {t('graph.filter.filtersApplied', { count: filters.length })}
-      </div>
-
       <FilterBar
-        hasChips={hasFilters}
-        chips={filters.map((filter, i) => {
-          const label = filterLabel(filter, t)
-          return (
-            <FilterPill
-              key={`${filter.type}-${getGraphFilterKey(filter)}`}
-              label={label}
-              removeAriaLabel={t('graph.filter.removeFilter', { label })}
-              onRemove={() => handleRemove(i)}
-            />
-          )
-        })}
-        addFilter={
-          <Popover
-            open={popoverOpen}
-            onOpenChange={setPopoverOpen}
-            sheetTitle={t('graph.filter.addFilterPopoverLabel')}
-          >
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                size="xs"
-                aria-label={t('graph.filter.addFilter')}
-                aria-expanded={popoverOpen}
-              >
-                <Filter className="h-3 w-3" aria-hidden="true" />
-                {t('graph.filter.addFilter')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              className="w-72 max-w-[calc(100vw-2rem)]"
-              align="start"
-              aria-label={t('graph.filter.addFilterPopoverLabel')}
-            >
-              <AddFilterForm
-                allTags={allTags}
-                existingFilters={filters}
-                onApply={handleAdd}
-                onCancel={() => setPopoverOpen(false)}
-              />
-            </PopoverContent>
-          </Popover>
-        }
-        clearAll={
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleClearAll}
-            aria-label={t('graph.filter.clearAll')}
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-            {t('graph.filter.clearAll')}
-          </Button>
-        }
+        hasChips={shown.length > 0}
+        chips={chips}
+        addFilter={addFilter}
+        onClearAll={handleClearAll}
         // Only with a notice to show: FilterBar renders the slot whenever it is given.
         trailing={
-          showingCount || showEdgesTruncated ? (
+          count || (edgesNotice && !onPhone) ? (
             <>
-              {showingCount && (
-                <span
-                  className="text-xs text-muted-foreground"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  data-testid="graph-filter-count"
-                >
-                  {t('graph.filter.showingCount', { filtered: filteredCount, total: totalCount })}
-                </span>
-              )}
-
-              {showEdgesTruncated && (
-                <span
-                  className="text-xs text-muted-foreground italic"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  data-testid="graph-edges-truncated"
-                >
-                  {t('graph.filter.edgesTruncated', { shown: edgesShown, total: edgesTotal })}{' '}
-                  {/* #3314 finding 3 — the same edge cap that truncates the edge
-                    list also makes per-node backlink counts (and the "Has
-                    backlinks" filter) unreliable; say so in the same notice
-                    rather than letting the dimension silently misbehave. */}
-                  {t('graph.filter.backlinksUnavailableTruncated')}
-                </span>
-              )}
+              {count}
+              {!onPhone && edgesNotice}
             </>
           ) : undefined
         }
       />
     </fieldset>
+  )
+
+  return (
+    <>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {t('graph.filter.filtersApplied', { count: filters.length })}
+      </div>
+      {onPhone ? (
+        <>
+          <FiltersSheet count={filters.length}>
+            <ToggleRow
+              id="graph-exclude-journal"
+              label={t('graph.filter.excludeJournal')}
+              checked={filters.some((f) => f.type === 'excludeJournal')}
+              onCheckedChange={(on) => {
+                const journal: GraphFilter = { type: 'excludeJournal', value: true }
+                if (on) handleAdd(journal)
+                else handleRemove(journal)
+              }}
+            />
+            {bar}
+          </FiltersSheet>
+          {/* Under the row, whose last control follows this component. */}
+          <FilterBar
+            line
+            className="order-1 basis-full"
+            hasChips={shown.length > 0}
+            chips={chips}
+            addFilter={null}
+          />
+          {edgesNotice && <div className="order-1 basis-full">{edgesNotice}</div>}
+        </>
+      ) : (
+        bar
+      )}
+    </>
   )
 }

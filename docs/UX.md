@@ -53,7 +53,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
   Light and Dark come in two looks, Spore print (the default) and Plain, so judge a colour in both.
-  Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
+  A priority is `<Badge tone="priority">`, a due date a `DateChip`, a task's state its checkbox.
   A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
@@ -107,6 +107,13 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   `useIsTouch` returns it, and CSS reads the same answer through `<html data-touch>` and the `coarse` variant (`coarse:` in a class, `@variant coarse` in `index.css`).
   Use it, not `@media (pointer: coarse)`.
   The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
+- **The phone's top bar** (`AppHeader` in `App.tsx`, #7609) names the view, or holds the journal's controls.
+  A view adds its own controls through `HeaderBar`, a portal into the bar's `HeaderBarSlot`: a journal day its bookmark and ⋮, an open page also its name while its title is off the screen.
+  A page reached from somewhere has Back in the menu button's place (`PhoneBackButton`); the two never stand side by side.
+  The journal's targets stand edge to edge, and what gives way goes in this order: under 412 px a week over two months shows numeric dates (9/28–10/4), under 400 px the bookmark moves into ⋮, under 380 px the mode loses its ▾, under 360 px the two arrows are 36 px wide, the one exception to the 44 px floor, the date is 12 px, and a week shows its days alone.
+  A week over two years is numeric on every phone.
+  *Today* never goes.
+  On a phone on its side the bar hides while a block is typed in.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
@@ -240,8 +247,7 @@ Before you create a new component, look in `src/components/ui/` (shadcn-style pr
 
 The cross-feature primitives most worth knowing (not exhaustive — see `src/components/ui/` for the full set):
 
-- **Badge** (`src/components/ui/`) — `tone="priority" | "status" | "default"`.
-  The single source for status / priority colouring.
+- **Badge** (`src/components/ui/`) — a word or a number about the thing beside it: `tone="secondary"` for a plain one, `"tag"`, `"property"` and `"metadata"` for what they say, `"priority"` for a level.
 - **IconButton** (`src/components/ui/`) — mandates `tooltip` + `ariaLabel`.
   Use instead of `<Button size="icon">` + bare Lucide icon.
 - **InfoPopover** (`src/components/ui/`) — text the user must be able to read (an explanation, why a control is off, what blocks a task, a footnote no block defines) behind a trigger that opens it on a click, tap, Enter or Space; a tooltip opens on hover and focus only, so a phone never shows it.
@@ -298,7 +304,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it; a phone shows a menu with items as a bottom sheet.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
-  The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
+  The desktop top bar shows no view name, so the title appears once; a phone's top bar names the view and the `<h1>` stays for assistive tech.
   A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
@@ -354,6 +360,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
   `FilterBar` with `FilterPill`s, and a dropdown sort.
+  A touch phone gives a view one row of controls: Pages, Search and Graph put their filters and their switches in a `FiltersSheet` (#7609), whose button counts the ones that are on.
+  The filters the user added also show as removable chips on one line under the row (`FilterBar`'s `line`), which scrolls sideways and is absent without one.
 - **Inline tokens.**
   A page link and a URL look alike: text in the link colour (`--color-link`, a block reference's hue) with its underline, at the weight of the text around it; only a URL's ↗ tells them apart, as it leaves the app.
   A block reference is a tinted chip in the same hue, as it shows another block's text; a tag is a muted pill, a label rather than a link; the link that lists a row in Incoming links wears a hairline outline (`ref-chip-anchor`).

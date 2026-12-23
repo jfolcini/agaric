@@ -119,7 +119,6 @@ export const references: Record<string, string> = {
   'graph.local.depthGroupLabel': 'Profundidade da vizinhança',
   'graph.filter.addFilter': 'Adicionar filtro',
   'graph.filter.addFilterPopoverLabel': 'Adicionar um filtro ao grafo',
-  'graph.filter.clearAll': 'Limpar tudo',
   'graph.filter.apply': 'Aplicar',
   'graph.filter.cancel': 'Cancelar',
   'graph.filter.selectDimension': 'Selecione uma dimensão',

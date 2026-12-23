@@ -638,6 +638,27 @@ export function activeSheet(page: Page): Locator {
   return page.locator('[data-slot="sheet-content"]').last()
 }
 
+/** Open a phone's Filters sheet, on Pages, Search or Graph, and return it. */
+export async function openFiltersSheet(page: Page): Promise<Locator> {
+  await page.getByTestId('filters-button').tap()
+  const sheet = page.getByRole('dialog', { name: 'Filters', exact: true })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
+
+/** Add a filter of the Pages menu that needs no value from the open Filters sheet. */
+export async function addPagesFilterInSheet(
+  page: Page,
+  sheet: Locator,
+  filter: string,
+): Promise<void> {
+  await sheet.getByRole('button', { name: 'Add filter', exact: true }).tap()
+  const menu = page.getByRole('dialog', { name: 'Add filter', exact: true })
+  await menu.getByRole('button', { name: new RegExp(`^${filter}`) }).tap()
+  await expect(menu).toBeHidden()
+  await expect(sheet.locator('[data-slot="filter-pill"]', { hasText: filter })).toBeVisible()
+}
+
 /**
  * Open a user property's sheet from its Settings › Properties row, and
  * return it: a dialog on a wide screen, a bottom sheet on a phone. It holds the
@@ -726,14 +747,27 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  // A Settings section has its Back in the menu button's place.
-  const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
-  await expect(trigger.or(back).filter({ visible: true })).toBeVisible()
-  if (await back.isVisible()) await back.click()
+  // Back stands in the menu button's place in a Settings section, where it leads to the list, and
+  // on an open page, where the way to the drawer is another view.
+  if (await phoneMenuOrBack(page)) {
+    const toSections = page.getByRole('button', { name: 'Back to all settings', exact: true })
+    if (await toSections.isVisible()) await toSections.click()
+    else await tapPhoneNavCell(page, 'Journal')
+  }
+  await expect(trigger).toBeVisible()
   await trigger.click()
   const sheet = page.locator('[data-mobile="true"]')
   await expect(sheet).toBeVisible()
   return sheet
+}
+
+/** Waits for the top bar's first button; whether it is a page's Back and not the menu button. */
+async function phoneMenuOrBack(page: Page): Promise<boolean> {
+  const back = page.locator('[data-bar-back]')
+  await expect(
+    page.getByTestId('mobile-sidebar-trigger').or(back).filter({ visible: true }),
+  ).toBeVisible()
+  return back.isVisible()
 }
 
 /** What a touch phone's bottom bar goes to; its drawer has the rest. */
@@ -778,8 +812,7 @@ async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
  * regression that leaves it open fails here rather than silently downstream.
  */
 export async function navigateMobile(page: Page, view: string) {
-  // Hidden where a view's own Back takes its place.
-  await expect(page.getByTestId('mobile-sidebar-trigger')).toBeAttached()
+  await phoneMenuOrBack(page)
   if (PHONE_NAV_CELLS.has(view) && (await page.getByTestId('phone-nav-bar').count()) > 0) {
     const cell = page.getByTestId('phone-nav-bar').locator('button', { hasText: view })
     const there = (await cell.getAttribute('aria-current')) !== null

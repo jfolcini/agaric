@@ -220,7 +220,7 @@ function RepeatIndicator({ repeatValue }: { repeatValue: string }): React.ReactE
   const label = formatRepeatLabel(repeatValue, t)
   return (
     <output
-      className="repeat-indicator flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-block-chip font-medium leading-none select-none bg-indicator-repeat text-indicator-repeat-foreground"
+      className="repeat-indicator flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-block-chip font-medium leading-none select-none bg-secondary text-secondary-foreground"
       aria-label={t('block.repeats', { value: label })}
     >
       <Repeat className="size-[calc(var(--agaric-font-size,1rem)*0.75)] flex-shrink-0" />

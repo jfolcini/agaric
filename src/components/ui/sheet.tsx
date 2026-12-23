@@ -55,11 +55,6 @@ function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.T
 }
 SheetTrigger.displayName = 'SheetTrigger'
 
-function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
-}
-SheetClose.displayName = 'SheetClose'
-
 function SheetPortal({ ...props }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
@@ -275,7 +270,6 @@ SheetBody.displayName = 'SheetBody'
 export {
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,

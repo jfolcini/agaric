@@ -19,7 +19,10 @@ The **Journal** view (default landing) and the **Agenda** mode inside it have th
 This file covers the other views and the page editor.
 
 Views read in a centred column, wider for lists than for pages, the journal and Settings; the journal's Month view and the Graph use the full width.
-On a phone the header bar names the view.
+On a phone the top bar names the view.
+There an open page has its bookmark and ⋮ in that bar, and its name once its title has scrolled away; a tap on the name goes back to the top.
+An arrow back stands in place of the menu button when you came to the page from somewhere, and leads there.
+On a phone on its side the bar hides while you type in a block.
 
 ## Search
 
@@ -29,6 +32,7 @@ Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is 
 - Full-text search over every block in the active space as you type (Enter searches at once), matching the text as the editor shows it; one- and two-letter terms work too ([Short terms](../SEARCH.md#short-terms)).
 - Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR between filters](../SEARCH.md#or-between-filters)).
 - Case-sensitive, whole-word and regex toggles beside the box; the `?` button opens the in-app help.
+- On a phone the toggles and **Add filter** are in a sheet behind the **Filters** button, which shows how many are on; the chips stay on one line under the box.
 - With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
@@ -53,6 +57,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
+  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many are on; *Exclude journal pages* is a switch there, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on touch by holding a row.
   A row in a `/` group has no checkbox and only opens.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
@@ -177,6 +182,7 @@ A force-directed graph of pages and the links between them.
 - **Filter bar** above the canvas: filter by tag, task status, priority, presence of a due date, presence of a scheduled date, presence of backlinks, exclude templates, and exclude journal pages (pages titled `YYYY-MM-DD`).
   Filters stack as removable pills; there is no date-range or content-match filter.
   A space with no saved graph filters starts with *Exclude journal pages*; removing it is remembered per space.
+  On a phone they are in a sheet behind a **Filters** button, as on Pages.
 - **Local graph**: *Focus on this page* narrows the graph to the open page's 1- or 2-hop neighbourhood.
   Selecting a node re-centres the neighbourhood on it, so you can walk the graph hop by hop; nodes that stay keep their place, and *Back to "…"* returns to the page you started from.
   *Show in graph* in the page menu (palette: *Show this page in graph*, `Ctrl+Shift+G`) opens it from the page; mode and depth are remembered per space, and a page the filters hide says so.
@@ -309,7 +315,7 @@ A touch phone and Settings do not show it; on a phone the search sheet's all-pag
 
 ## Back and Forward
 
-Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone.
+Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone, where an open page has Back alone.
 They step through the journal days, pages and views visited in the current space.
 Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
 A journal day's zoom is not a step; there the back gesture zooms out first.

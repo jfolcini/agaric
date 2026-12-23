@@ -23,7 +23,7 @@ On a device that had Agaric before looks came, the first start decides once: som
 
 In Spore print every journal day has a picture, the print a mushroom leaves on paper.
 The date draws it, so a day has the same one on every device, and each weekday has its colour.
-It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one behind the day's first row.
+It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one behind the day's first lines.
 It is faint wherever text crosses it, and it is not printed, read aloud or in the way of a click.
 
 An empty Trash, Agenda or Pages view shows a drawing over its words there: a basket, a mushroom under the moon, a young one with its roots.
@@ -98,6 +98,8 @@ A look is an attribute on `<html>`: `.dark[data-look='spore']` is Dark in Spore 
 ### What is a promise
 
 The tokens listed below are the compatibility promise: each is defined in every one of the six themes and in both looks, and none is renamed or removed without a new version of this list and a note in the release.
+Five follow another token until you set them: `--card-foreground`, `--popover-foreground` and `--sidebar-foreground` follow `--foreground`, `--secondary` follows `--muted`, and `--sidebar-accent-foreground` follows `--accent-foreground`.
+So a sheet that sets `--foreground` for a ground of its own sets `--card`, `--popover` and `--sidebar` too, or their text loses its contrast.
 Everything else can change in any release: selectors, class names, `data-*` attributes, the DOM structure, and any token not on the list.
 
 ### Token list, version 1

@@ -169,6 +169,7 @@ const REAL_BACKEND_SPECS = [
   'pdf-annotation-1452.spec.ts',
   'pdf-highlight-blocks-6629.spec.ts',
   'perf.spec.ts',
+  'phone-filters.spec.ts',
   'phone-views.spec.ts',
   'picker-happy-paths.spec.ts',
   'properties-system.spec.ts',

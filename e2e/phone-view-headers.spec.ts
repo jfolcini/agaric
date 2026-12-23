@@ -97,12 +97,13 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     await expect(outlet).toHaveCSS('border-bottom-width', '1px')
     await expect(outlet.locator('> *').first()).toHaveCSS('border-bottom-width', '0px')
 
-    // Search, sort, ⋮ and New page share one row.
+    // Search, Filters, sort, ⋮ and New page share one row.
     const header = page.locator('.page-browser-header')
     const search = header.getByRole('textbox', { name: 'Search pages...' })
     const searchBox = await rect(search)
     const centre = (box: { top: number; height: number }) => box.top + box.height / 2
     for (const control of [
+      header.getByTestId('filters-button'),
       header.getByRole('combobox', { name: 'Sort order' }),
       header.getByRole('button', { name: 'More Pages options', exact: true }),
       header.getByRole('button', { name: 'New page', exact: true }),
@@ -126,10 +127,6 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     const more = header.getByRole('button', { name: 'More Pages options', exact: true })
     await expect.poll(async () => Math.round((await rect(more)).top - bar)).toBeLessThan(16)
     expect((await rect(search)).top).toBeGreaterThanOrEqual(bar)
-    // The filter chips are content, not header: they scroll under the pinned row.
-    expect((await rect(page.getByTestId('page-browser-filter-row'))).bottom).toBeLessThanOrEqual(
-      (await rect(page.getByTestId('view-header-outlet'))).bottom,
-    )
   })
 
   // P5: the capture button is the one filled "create" on a phone, so

@@ -9,7 +9,7 @@ For search across the content of pages, see [Search](SEARCH.md).
 
 ## Overview
 
-You add a chip from the **Add filter** popover, and each chip narrows the list.
+You add a chip from the **Add filter** popover, on a phone in the **Filters** sheet, and each chip narrows the list.
 Every page shown satisfies every chip.
 
 The popover has two groups:

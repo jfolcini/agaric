@@ -19,7 +19,6 @@
  *                                       even though `PageRequest::new` would
  *                                       accept up to 200)
  *   - `queryByProperty`,
- *     `listUnfinishedTasks`,
  *     `listUndatedTasks`,
  *     `listTagsByPrefix`,
  *     `listBacklinks` & friends → 200  (`PageRequest::new`)
@@ -54,7 +53,7 @@ export const SEARCH_BLOCKS_MAX = 100
 
 /**
  * Backend cap for every IPC routed through `pagination::PageRequest::new`
- * (`query_by_property`, `list_unfinished_tasks`, `list_undated_tasks`,
+ * (`query_by_property`, `list_undated_tasks`,
  * `list_tags_by_prefix`, `list_backlinks` and its grouped/unlinked
  * variants, `list_page_history`, `get_block_history`,
  * `list_page_aliases_by_prefix`, `list_property_defs`,

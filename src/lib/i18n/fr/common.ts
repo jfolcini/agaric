@@ -758,4 +758,7 @@ export const common: Record<string, string> = {
   'dnd.cancelled': 'Déplacement de {{block}} annulé.',
   'dnd.screenReaderInstructions':
     'Pour saisir un bloc, appuyez sur la barre d’espace ou sur Entrée. Pendant le glissement, utilisez les flèches pour déplacer le bloc vers le haut, vers le bas ou modifier son niveau de retrait. Appuyez de nouveau sur la barre d’espace ou sur Entrée pour déposer le bloc à sa nouvelle position, ou appuyez sur Échap pour annuler.',
+  'filters.title': 'Filtres',
+  'filters.titleWithCount_one': 'Filtres, {{count}} actif',
+  'filters.titleWithCount_other': 'Filtres, {{count}} actifs',
 }

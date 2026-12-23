@@ -4,6 +4,7 @@ import {
   activeMenu,
   navigateToView,
   openAddFilter,
+  openFiltersSheet,
   openMobileSidebar,
   openPageInNewTab,
   openSearchSheet,
@@ -118,10 +119,16 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
   )
   await dismiss(page, layout)
   await dismiss(page, layout)
+  if (layout === 'phone') {
+    await shot('pages-filters-sheet', async () => {
+      await navigateToView(page, 'Pages')
+      await openFiltersSheet(page)
+    })
+  }
   await shot(
     'pages-filter',
     async () => {
-      await navigateToView(page, 'Pages')
+      if (layout === 'desktop') await navigateToView(page, 'Pages')
       await openAddFilter(page)
     },
     { crop: page.locator('[data-slot="popover-content"]').last() },

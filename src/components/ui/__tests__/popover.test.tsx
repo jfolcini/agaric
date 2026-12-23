@@ -63,6 +63,20 @@ describe('PopoverContent', () => {
     expect(ref.current?.getAttribute('data-slot')).toBe('popover-content')
   })
 
+  it('is never wider than the window, whatever width its caller gives it', async () => {
+    render(
+      <Popover defaultOpen>
+        <PopoverTrigger>Open</PopoverTrigger>
+        <PopoverContent className="w-auto">Popover body</PopoverContent>
+      </Popover>,
+    )
+
+    expect(await screen.findByText('Popover body')).toHaveClass(
+      'w-auto',
+      'max-w-[calc(100vw-2rem)]',
+    )
+  })
+
   it('renders with data-slot="popover-content"', async () => {
     render(
       <Popover defaultOpen>

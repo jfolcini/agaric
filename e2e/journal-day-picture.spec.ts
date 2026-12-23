@@ -111,8 +111,8 @@ const PLACES = {
     use: PIXEL_7,
     region: async (page: Page) => {
       const print = await boxOf(page, '[data-day-picture] canvas')
-      // Below the bookmark's row: 1rem of padding, 44 px, and the gap to the first note.
-      return { ...print, y: print.y + 68, height: print.height - 68 }
+      const notes = await boxOf(page, ':has(> [data-day-picture])')
+      return { ...print, y: notes.y, height: print.y + print.height - notes.y }
     },
   },
 }
