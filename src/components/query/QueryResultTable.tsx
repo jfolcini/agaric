@@ -3,6 +3,7 @@ import type React from 'react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import {
@@ -218,6 +219,7 @@ export function QueryResultTable({
                           >
                             {/* Inside, for a clipped button would clip its touch area too. */}
                             <span className="block truncate">
+                              <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
                               {displayMarkdown !== null ? (
                                 <QueryResultRowContent content={displayMarkdown} />
                               ) : (

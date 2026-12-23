@@ -79,6 +79,11 @@ test('an icon set from the page menu stands before the name everywhere, until it
   await pickEmoji(page, 'seedling')
   await expect(titleIcon(page)).toHaveText('🌱')
 
+  // Zoomed into a block, the way back to the page has its icon.
+  await page.getByTestId('block-static').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Zoom in' }).click()
+  await expect(icon(page.getByRole('button', { name: 'Exit zoom', exact: true }))).toHaveText('🌱')
+
   await reopen(page)
   await expect(titleIcon(page)).toHaveText('🌱')
   await expect(icon(bookmark(page))).toHaveText('🌱')

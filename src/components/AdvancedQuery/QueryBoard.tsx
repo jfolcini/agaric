@@ -205,6 +205,7 @@ function BoardCard({
         {...listeners}
       >
         <span id={textId} className="line-clamp-3 font-note">
+          <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
         {(pageTitle || hasTaskMarks(block)) && (

@@ -180,6 +180,20 @@ describe('QueryResultList', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
+  it('shows a page’s icon in the place of the page glyph', () => {
+    const results = ['P1', 'P2'].map((id) =>
+      makeBlock({ id, block_type: 'page', content: `Page ${id}`, parent_id: null, page_id: id }),
+    )
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    seedPageIcons('SPACE_1', { P1: '🌱' })
+    render(<QueryResultList results={results} pageTitles={new Map()} />)
+    const [withIcon, without] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    expect(withIcon).toHaveTextContent(/^🌱Page P1$/)
+    expect(withIcon).toHaveAccessibleName('Page P1')
+    expect(within(withIcon).queryByTestId('query-result-type')).not.toBeInTheDocument()
+    expect(within(without).getByTestId('query-result-type')).toHaveAttribute('data-type', 'page')
+  })
+
   it('shows a journal page in the journal date format, in the row and its name (#6544)', () => {
     localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
     const results = [makeBlock({ id: 'B1', content: 'Task', parent_id: 'DAY', page_id: 'DAY' })]

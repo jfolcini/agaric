@@ -171,6 +171,17 @@ describe('QueryBoard', () => {
     expect(without.children).toHaveLength(1)
   })
 
+  it('shows the icon of a card that is a page before its title', async () => {
+    serveColumns({
+      TODO: () => page([row('T1', { block_type: 'page', page_id: 'T1', todo_state: 'TODO' })]),
+    })
+    seedPageIcons('SPACE_A', { T1: '🌱' })
+    renderBoard()
+    await waitFor(() => expect(cards('TODO')).toHaveLength(1))
+    expect(cards('TODO')[0]).toHaveTextContent(/^🌱card T1/)
+    expect(cards('TODO')[0]).toHaveAccessibleName(/^TODO card T1/)
+  })
+
   it('moves within a column with the arrow keys and opens the card with Enter', async () => {
     serveColumns({
       TODO: () =>
