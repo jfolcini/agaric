@@ -365,6 +365,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
+  A skeleton shows only once the content is `--duration-normal` late (`appear-late`), so a fast view flashes none.
   Error states must include a way to retry or recover.
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**

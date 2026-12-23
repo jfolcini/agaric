@@ -88,7 +88,7 @@ test.describe('the Animations setting against the OS reduced-motion flag @settin
       await waitForBoot(page)
       await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
 
-      // Click and read on the next frame, inside the page, well before the 150 ms beat.
+      // Click and read on the next frame, inside the page.
       const opacity = await page.evaluate(
         () =>
           new Promise<string>((resolve) => {

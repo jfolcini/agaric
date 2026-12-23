@@ -3390,6 +3390,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   --tw-duration: var(--duration-moderate);
   transition-duration: var(--duration-moderate);
 }
+/* A placeholder shows once its content has taken a while, so a view that has it
+ * at hand flashes none. `animate-pulse` keeps the wait. */
+@utility appear-late {
+  --animate-pulse:
+    appear-late 1ms var(--duration-normal) backwards, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: appear-late 1ms var(--duration-normal) backwards;
+}
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+}
 @utility ease-smooth {
   transition-timing-function: var(--ease-out);
 }
@@ -3427,6 +3439,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 @keyframes task-fill {
   from {
     background-color: transparent;
+  }
+}
+
+/* ── A new view ────────────────────────────────────────────────
+ * Not from 0: it is on screen in its first frame. */
+.view-enter {
+  animation: view-appear var(--duration-fast) var(--ease-out);
+}
+
+@keyframes view-appear {
+  from {
+    opacity: 0.3;
   }
 }
 
