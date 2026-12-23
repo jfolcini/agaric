@@ -34,34 +34,57 @@ test('picked query table columns keep their order after navigating away and back
     .first()
     .locator('[data-testid="query-result"]')
   const headers = queryResult.getByRole('columnheader')
-  await expect(headers).toHaveText([
-    'Content',
-    'Status',
-    'Priority',
-    'Due date',
-    'Scheduled',
-    'context',
-    'project',
-    'Page',
-  ])
+  // Neither row is a task, so the task fields are left out.
+  await expect(headers).toHaveText(['Content', 'Context', 'Project', 'Page'])
 
   const picker = queryResult.getByRole('button', { name: 'Choose columns' })
-  for (const column of ['Status', 'Priority', 'Due date', 'Scheduled']) {
-    await picker.click()
-    await page.getByRole('checkbox', { name: column, exact: true }).click()
-    await page.keyboard.press('Escape')
-  }
   await picker.click()
-  await page.getByRole('button', { name: 'Move project up' }).click()
+  await page.getByRole('button', { name: 'Move Project up' }).click()
+  await page.getByRole('checkbox', { name: 'Due date', exact: true }).click()
   await page.keyboard.press('Escape')
-  await expect(headers).toHaveText(['Content', 'project', 'context', 'Page'])
+  await expect(headers).toHaveText(['Content', 'Project', 'Context', 'Due date', 'Page'])
 
   await reopenPage(page, 'Getting Started')
-  await expect(headers).toHaveText(['Content', 'project', 'context', 'Page'])
+  await expect(headers).toHaveText(['Content', 'Project', 'Context', 'Due date', 'Page'])
   // Each row's cells follow the header order: project, then context.
   await expect(queryResult.getByRole('row').filter({ hasText: 'alpha' })).toContainText(
     'alpha@office',
   )
+})
+
+test('a column whose only value is removed stays until the page is opened again @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const { ids } = await seedPage(page, 'Emptied task', [[0, 'Return the book']])
+  await ipc(page, 'set_due_date', { blockId: ids[0], date: '2099-01-15' })
+  await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+  await ipc(page, 'set_property', {
+    blockId: ids[0],
+    key: 'lent-by',
+    value: {
+      value_text: 'Ann',
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+  await seedPage(page, 'Emptied table', [[0, '{{query type:property key:lent-by table:true}}']])
+  await openPageByTitle(page, 'Emptied table')
+  const table = page.locator('[data-testid="query-result"] table')
+  const headers = table.getByRole('columnheader')
+  await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
+
+  await table.getByRole('button', { name: 'Edit Due date: 2099-01-15' }).click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('Enter')
+  await expect(table.getByRole('button', { name: 'Set Due date' })).toBeFocused()
+  await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
+
+  await reopenPage(page, 'Emptied table')
+  await expect(headers).toHaveText(['Content', 'Status', 'Lent By', 'Page'])
 })
 
 test('query table cells hold their words whole beside a long one, in block mode and page mode @search @editor', async ({
@@ -115,7 +138,7 @@ test('query table cells hold their words whole beside a long one, in block mode 
       expect.arrayContaining([
         'Due date',
         'Scheduled',
-        'shelf-side',
+        'Shelf Side',
         'DOING',
         '2099-01-15',
         '2099-01-14',

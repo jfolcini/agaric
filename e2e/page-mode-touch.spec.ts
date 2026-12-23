@@ -8,7 +8,8 @@
  * journal's day. The toolbar's *Block actions*, inline or under *More* on a
  * narrow phone with the cursor in a table, opens the block menu on
  * the block the cursor was tapped into, as no grip, right click or menu key can
- * there. A row's move and typed text are read back after leaving the page and
+ * there, and the first tap on the toast's *Undo* takes a move to another page back.
+ * A row's move and typed text are read back after leaving the page and
  * coming back. Typing at the foot of the screen keeps the cursor above the
  * pinned toolbar, and a tap in a link shows page mode's link bubble alone,
  * inside the screen. A top-level task's checkbox starts the column's edge, as
@@ -21,6 +22,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeMenu,
   expect,
   fingerTap,
   ipc,
@@ -170,6 +172,30 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
 
     await reopen(page, 'Touch reorder')
     await expect(pageText(page)).toHaveText(['first', 'third', 'second'])
+  })
+
+  test('the first tap on Undo takes a move to another page back, the text still in focus', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Porto', [])
+    await seedPage(page, 'Trip', ['one', 'two', 'three'])
+    await openInPageMode(page, 'Trip', 3)
+    await page.locator(EDITOR).getByText('two', { exact: true }).tap()
+    await page.getByRole('button', { name: 'Block actions' }).tap()
+    await activeMenu(page).getByRole('menuitem', { name: 'Move & arrange' }).tap()
+    await activeMenu(page).getByRole('menuitem', { name: 'Move to page…' }).tap()
+    await page.getByRole('dialog').getByRole('combobox').fill('Porto')
+    await page.getByRole('dialog').getByRole('option', { name: 'Porto', exact: true }).tap()
+    const blocks = page.locator(`${EDITOR} [data-page-block]`)
+    await expect(blocks).toHaveText(['one', 'three'])
+    await expect(page.locator(EDITOR)).toBeFocused()
+
+    await page
+      .locator('[data-sonner-toast]', { hasText: 'Moved to Porto' })
+      .getByRole('button', { name: 'Undo' })
+      .tap()
+
+    await expect(blocks).toHaveText(['one', 'two', 'three'])
   })
 
   test('text typed after a tap is saved', async ({ page }) => {

@@ -1,24 +1,30 @@
 import { useCallback, useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
-import type { BlockRow } from '@/lib/bindings'
-import { columnValue } from '@/lib/query-result-columns'
+import type { BlockRow, PropertyRow } from '@/lib/bindings'
+import { columnSortValue } from '@/lib/query-result-columns'
+import { useResolveStore } from '@/stores/resolve'
 
 export type SortDirection = 'asc' | 'desc'
 
 /** Compare two block values for sorting. */
-export function compareValues(a: string | null, b: string | null, dir: SortDirection): number {
+export function compareValues(
+  a: string | number | null,
+  b: string | number | null,
+  dir: SortDirection,
+): number {
   if (a == null && b == null) return 0
   if (a == null) return dir === 'asc' ? 1 : -1
   if (b == null) return dir === 'asc' ? -1 : 1
-  const cmp = a.localeCompare(b)
+  const cmp =
+    typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))
   return dir === 'asc' ? cmp : -cmp
 }
 
 interface UseQuerySortingOptions {
   results: BlockRow[]
-  /** Per-block custom-property values the columns sort by: a list's first
-   * item (`propertyRowSortValue`). Defaults to empty. */
-  customProps?: Map<string, Map<string, string>> | undefined
+  /** The blocks' property rows, which the property columns sort by. */
+  propertyRows?: Record<string, PropertyRow[]> | undefined
 }
 
 interface UseQuerySortingResult {
@@ -28,24 +34,35 @@ interface UseQuerySortingResult {
   handleColumnSort: (key: string) => void
 }
 
-const EMPTY_CUSTOM_PROPS = new Map<string, Map<string, string>>()
+const NO_VALUES: (string | number | null)[] = []
+const NO_PROPERTIES: Record<string, PropertyRow[]> = {}
 
 export function useQuerySorting(options: UseQuerySortingOptions): UseQuerySortingResult {
-  const { results, customProps = EMPTY_CUSTOM_PROPS } = options
+  const { results, propertyRows = NO_PROPERTIES } = options
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<SortDirection>('asc')
 
+  // Read through the resolve store: a page value sorts by its title, which can
+  // arrive or change after the row.
+  const sortValues = useResolveStore(
+    useShallow((s) =>
+      sortKey === null
+        ? NO_VALUES
+        : results.map((row) =>
+            columnSortValue(row, sortKey, propertyRows, (id) =>
+              s.has(id) ? s.resolveTitle(id) : id,
+            ),
+          ),
+    ),
+  )
+
   const sortedResults = useMemo(() => {
-    if (!sortKey) return results
-    // Perf: Schwartzian transform — precompute each row's sort key ONCE
-    // (`columnValue` was evaluated twice per comparison, O(n log n) times) and
-    // sort the decorated tuples. `toSorted` is already non-mutating, so the
-    // prior defensive `[...results]` spread before it is dropped.
+    if (sortKey === null) return results
     return results
-      .map((row) => ({ row, key: columnValue(row, sortKey, customProps) }))
-      .toSorted((a, b) => compareValues(a.key, b.key, sortDir))
+      .map((row, i) => ({ row, value: sortValues[i] ?? null }))
+      .toSorted((a, b) => compareValues(a.value, b.value, sortDir))
       .map((entry) => entry.row)
-  }, [results, sortKey, sortDir, customProps])
+  }, [results, sortKey, sortDir, sortValues])
 
   const handleColumnSort = useCallback((key: string) => {
     setSortKey((prev) => {
