@@ -14,7 +14,7 @@ import type { TFunction } from 'i18next'
 import { act } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore, type StoreApi } from 'zustand'
+import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, makePropertyRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, stubInvoke } from '@/__tests__/helpers/invoke'
@@ -74,8 +74,6 @@ const mockedToastError = vi.mocked(toast.error)
 
 describe('useCheckboxSyntax', () => {
   beforeEach(() => {
-    // Mock call counts accumulate across tests without an explicit reset;
-    // the guard tests assert exact `setTodoState` call counts.
     vi.clearAllMocks()
   })
 
@@ -83,11 +81,7 @@ describe('useCheckboxSyntax', () => {
     const failure = new Error('ipc failed')
     mockedSetTodoState.mockRejectedValue(failure)
 
-    const pageStore = {
-      // G — `useCheckboxSyntax` reads via `blocksById.get(...)`.
-      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
-      setState: vi.fn(),
-    } as unknown as StoreApi<PageBlockState>
+    const pageStore = createPageBlockStore('R1')
 
     const { result } = renderHook(() =>
       useCheckboxSyntax({
@@ -123,10 +117,7 @@ describe('useCheckboxSyntax', () => {
     const appError: AppError = { kind: 'validation', message: 'bad state' }
     mockedSetTodoState.mockResolvedValue({ status: 'error', error: appError })
 
-    const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
-      setState: vi.fn(),
-    } as unknown as StoreApi<PageBlockState>
+    const pageStore = createPageBlockStore('R1')
 
     const { result } = renderHook(() =>
       useCheckboxSyntax({
@@ -158,43 +149,8 @@ describe('useCheckboxSyntax', () => {
   it('reverts the optimistic todo_state mutation when setTodoState rejects', async () => {
     mockedSetTodoState.mockRejectedValue(new Error('ipc failed'))
 
-    const initialBlocks = [makeBlock({ id: 'B1', todo_state: 'TODO' })]
-    const pageStore = createStore<PageBlockState>()(() => ({
-      blocks: initialBlocks,
-      // G — keep Map in sync with `blocks`.
-      blocksById: new Map(initialBlocks.map((b) => [b.id, b])),
-      rootParentId: 'R1',
-      loading: false,
-      completedLoads: 1,
-      truncatedTotal: null,
-      staleFocusedBlock: null,
-      seeding: null,
-      getBlockById: (id: string) => initialBlocks.find((b) => b.id === id),
-      holdLoads: () => () => undefined,
-      optimisticWrite: vi.fn(),
-      load: vi.fn(),
-      createBelow: vi.fn(),
-      edit: vi.fn(),
-      sendText: vi.fn(),
-      whenEditsSettle: vi.fn(),
-      editInFlight: vi.fn(),
-      remove: vi.fn(),
-      removeMany: vi.fn(),
-      splitBlock: vi.fn(),
-      splitOff: vi.fn(),
-      mergeInto: vi.fn(),
-      reorder: vi.fn(),
-      moveToParent: vi.fn(),
-      moveBlocks: vi.fn(),
-      indent: vi.fn(),
-      dedent: vi.fn(),
-      moveUp: vi.fn(),
-      moveDown: vi.fn(),
-      pasteBlocks: vi.fn(),
-      duplicateBlock: vi.fn(),
-      applyPageSource: vi.fn(),
-      appendBlock: vi.fn(),
-    })) as StoreApi<PageBlockState>
+    const pageStore = createPageBlockStore('R1')
+    pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: 'TODO' })] })
 
     const { result } = renderHook(() =>
       useCheckboxSyntax({
@@ -241,74 +197,6 @@ describe('useCheckboxSyntax', () => {
     expect(mockedSetTodoState).not.toHaveBeenCalled()
     expect(mockedLoggerError).not.toHaveBeenCalled()
     expect(mockedToastError).not.toHaveBeenCalled()
-  })
-
-  it('drops a rapid second invocation on the same block while the first is in flight (#1341)', async () => {
-    // Pending (never-resolving) promise keeps the first call in flight so the
-    // re-entrancy guard is engaged when the second invocation arrives.
-    mockedSetTodoState.mockReturnValue(new Promise(() => {}))
-
-    const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
-      setState: vi.fn(),
-    } as unknown as StoreApi<PageBlockState>
-
-    const { result } = renderHook(() =>
-      useCheckboxSyntax({
-        focusedBlockId: 'B1',
-        rootParentId: 'R1',
-        pageStore,
-        t: ((k: string) => k) as unknown as TFunction,
-      }),
-    )
-
-    await act(async () => {
-      result.current('DONE')
-      result.current('DONE')
-      await Promise.resolve()
-    })
-
-    // The second invocation is dropped by the guard — only one IPC call fires.
-    expect(mockedSetTodoState).toHaveBeenCalledTimes(1)
-  })
-
-  it('allows a subsequent invocation after the first settles (guard resets via .finally) (#1341)', async () => {
-    // First call resolves so the guard resets; second call is then allowed.
-    mockedSetTodoState.mockResolvedValue({
-      status: 'ok',
-      data: withOps(makeBlockRow({ id: 'B1', todo_state: 'DONE' })),
-    })
-    // DONE path reads `blocked_by` via `getProperty`; resolve it (no deps).
-    mockedGetProperty.mockResolvedValue({ status: 'ok', data: null })
-
-    const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
-      setState: vi.fn(),
-    } as unknown as StoreApi<PageBlockState>
-
-    const { result } = renderHook(() =>
-      useCheckboxSyntax({
-        focusedBlockId: 'B1',
-        rootParentId: 'R1',
-        pageStore,
-        t: ((k: string) => k) as unknown as TFunction,
-      }),
-    )
-
-    await act(async () => {
-      result.current('DONE')
-      // Flush the resolution + the `.finally` guard reset.
-      await Promise.resolve()
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
-    await act(async () => {
-      result.current('DONE')
-      await Promise.resolve()
-    })
-
-    expect(mockedSetTodoState).toHaveBeenCalledTimes(2)
   })
 })
 

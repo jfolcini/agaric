@@ -23,8 +23,7 @@ import { useBlockProperties } from '@/components/block-tree/use-block-properties
 import type { UseBlockTreeEventListenersOptions } from '@/components/block-tree/use-block-tree-event-listeners'
 import { useBlockTreeEventListeners } from '@/components/block-tree/use-block-tree-event-listeners'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
-import { unwrap } from '@/lib/app-error'
-import { commands, type PasteInput, type PropertyRow } from '@/lib/bindings'
+import type { PasteInput, PropertyRow } from '@/lib/bindings'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -44,24 +43,16 @@ vi.mock('@/lib/list-style', async (importOriginal) => {
   return { ...actual, setListStyle: vi.fn().mockResolvedValue([]) }
 })
 
-const sendText = async (blockId: string, content: string) =>
-  unwrap(await commands.editBlock(blockId, content, null))
-
-/**
- * Minimal page-store stub that "owns" the given block ids: the bus
- * calls `getState().blocksById.has(id)` via `storeOwnsBlock`.
- */
+/** A page store that owns the given blocks: the bus routes on `storeOwnsBlock`. */
 function makePageStore(
   ownedBlocks: Array<{ id: string; content?: string }>,
 ): UseBlockTreeEventListenersOptions['pageStore'] {
-  const blocks = ownedBlocks.map((b) => ({ content: '', ...b }))
-  const blocksById = new Map(blocks.map((b) => [b.id, b]))
-  return {
-    setState: vi.fn(),
-    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn(), sendText }),
-    getInitialState: vi.fn(),
-    subscribe: vi.fn(),
-  } as unknown as UseBlockTreeEventListenersOptions['pageStore']
+  const pageStore = createPageBlockStore('PAGE_1')
+  pageStore.setState({
+    blocks: ownedBlocks.map((b) => makeBlock({ content: '', ...b })),
+    loading: false,
+  })
+  return pageStore
 }
 
 function makeOptions(
@@ -365,20 +356,10 @@ describe('useBlockTreeEventListeners', () => {
   // These toolbar buttons previously dispatched events with no consumer.
   describe('structural toolbar inserts (#253)', () => {
     function structuralOpts(content: string) {
-      const blocksById = new Map([['BLOCK_1', { id: 'BLOCK_1', content }]])
       const mount = vi.fn()
       const opts = makeOptions({
         rovingEditor: { editor: null, mount, unmount: vi.fn() } as unknown as RovingEditorHandle,
-        pageStore: {
-          setState: vi.fn(),
-          getState: () => ({
-            blocksById,
-            blocks: [{ id: 'BLOCK_1', content }],
-            sendText,
-          }),
-          getInitialState: vi.fn(),
-          subscribe: vi.fn(),
-        } as unknown as UseBlockTreeEventListenersOptions['pageStore'],
+        pageStore: makePageStore([{ id: 'BLOCK_1', content }]),
       })
       return { opts, mount }
     }
@@ -396,7 +377,7 @@ describe('useBlockTreeEventListeners', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
           blockId: 'BLOCK_1',
           toText,
-          baseText: null,
+          baseText: 'hello',
         }),
       )
       // The block is re-mounted with the new content (matches the slash path).
@@ -415,7 +396,7 @@ describe('useBlockTreeEventListeners', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
           blockId: 'BLOCK_1',
           toText: 'hello',
-          baseText: null,
+          baseText: 'hello',
         }),
       )
       await vi.waitFor(() =>
@@ -437,7 +418,7 @@ describe('useBlockTreeEventListeners', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
           blockId: 'BLOCK_1',
           toText,
-          baseText: null,
+          baseText: 'hello',
         }),
       )
     })
@@ -514,7 +495,7 @@ describe('useBlockTreeEventListeners', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
         blockId: 'BLOCK_1',
         toText: '> [!INFO] hello',
-        baseText: null,
+        baseText: 'hello',
       })
     })
 
@@ -640,6 +621,7 @@ describe('useBlockTreeEventListeners', () => {
 
     it('SET_PRIORITY_1 issues exactly ONE set_priority IPC and only updates the owning store', async () => {
       const { treeA, treeB } = renderTwoTrees()
+      const untouched = treeB.pageStore.getState().blocks
 
       dispatchBlockCommand('SET_PRIORITY_1')
 
@@ -648,9 +630,8 @@ describe('useBlockTreeEventListeners', () => {
         expect(calls).toHaveLength(1)
         expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', level: '1' })
       })
-      // The optimistic store write lands after the awaited IPC resolves.
-      await vi.waitFor(() => expect(treeA.pageStore.setState).toHaveBeenCalled())
-      expect(treeB.pageStore.setState).not.toHaveBeenCalled()
+      expect(treeA.pageStore.getState().blocksById.get('BLOCK_A')?.priority).toBe('1')
+      expect(treeB.pageStore.getState().blocks).toBe(untouched)
     })
 
     it('OPEN_DATE_PICKER opens exactly one picker, in the owning tree only', () => {
@@ -671,7 +652,7 @@ describe('useBlockTreeEventListeners', () => {
       await vi.waitFor(() => {
         const calls = mockedInvoke.mock.calls.filter((c: unknown[]) => c[0] === 'edit_block')
         expect(calls).toHaveLength(1)
-        expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', toText: '---', baseText: null })
+        expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', toText: '---', baseText: 'hello' })
       })
     })
 
@@ -682,6 +663,7 @@ describe('useBlockTreeEventListeners', () => {
         focusedBlockId: 'BLOCK_A',
         pageStore: makePageStore([{ id: 'BLOCK_B' }]),
       })
+      const untouched = opts.pageStore.getState().blocks
       renderHook(() => useBlockTreeEventListeners(opts))
 
       dispatchBlockCommand('CYCLE_PRIORITY')
@@ -700,7 +682,7 @@ describe('useBlockTreeEventListeners', () => {
       expect(opts.handleToggleTodo).not.toHaveBeenCalled()
       expect(opts.handleShowProperties).not.toHaveBeenCalled()
       expect(opts.setDatePickerOpen).not.toHaveBeenCalled()
-      expect(opts.pageStore.setState).not.toHaveBeenCalled()
+      expect(opts.pageStore.getState().blocks).toBe(untouched)
       expect(mockedInvoke).not.toHaveBeenCalledWith('set_priority', expect.anything())
       expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
     })

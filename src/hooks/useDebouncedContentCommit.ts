@@ -78,6 +78,7 @@ export function useDebouncedContentCommit(params: {
   blockId: string
   rovingEditorRef: RefObject<RovingEditorHandle>
   edit: (blockId: string, content: string, options?: { baseText?: string }) => Promise<boolean>
+  whenEditsSettle: (blockId: string) => Promise<void>
 }): {
   /**
    * (re)arm the trailing content-commit debounce. Called from the
@@ -87,7 +88,7 @@ export function useDebouncedContentCommit(params: {
    */
   schedule: () => void
 } {
-  const { isFocused, blockId, rovingEditorRef, edit } = params
+  const { isFocused, blockId, rovingEditorRef, edit, whenEditsSettle } = params
   // Read the latest `isFocused` inside the identity-stable `schedule` without
   // rebuilding it every render (which would churn EditableBlock's registration).
   const isFocusedRef = useRef(isFocused)
@@ -173,8 +174,11 @@ export function useDebouncedContentCommit(params: {
     return registerActiveDraftFlush(blockId, async () => {
       debounced.cancel()
       await commitNow()
+      // With nothing to save, the block's create may still be unanswered, and a
+      // slash command writes to the block next.
+      await whenEditsSettle(blockId)
     })
-  }, [isFocused, blockId, debounced, commitNow])
+  }, [isFocused, blockId, debounced, commitNow, whenEditsSettle])
 
   return { schedule }
 }

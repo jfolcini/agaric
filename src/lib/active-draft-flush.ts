@@ -33,6 +33,9 @@
  * `unmount-flush.ts`; the skips are `commitNow`'s). Accepted
  * trade: such drafts are rarer at export time than the
  * "typed text, hit the export shortcut without blurring" race this closes.
+ *
+ * Whatever it saves, the flush also waits for the block's create and its
+ * unanswered saves.
  */
 
 interface Registration {

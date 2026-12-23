@@ -53,6 +53,7 @@ describe('useDebouncedContentCommit base text (#6533)', () => {
         blockId: 'B1',
         rovingEditorRef: { current: handle },
         edit,
+        whenEditsSettle: async () => undefined,
       }),
     )
     return async () => {
