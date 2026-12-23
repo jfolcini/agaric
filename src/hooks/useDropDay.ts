@@ -5,7 +5,7 @@
  * different `DndContext`s, or in none.
  */
 
-import { useCallback, useEffect, useRef } from 'react'
+import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 /** The `data-drop-date` of a place where a task has no date. */
 export const NO_DATE = 'none'
@@ -19,13 +19,55 @@ export interface Point {
   y: number
 }
 
+/** The day at `point`. A virtual list's rows are drawn over its days (`DropDayBoxes`), not in them. */
 export function dropDayAt({ x, y }: Point): HTMLElement | null {
-  return dropDayOf(document.elementFromPoint(x, y))
+  const top = document.elementFromPoint(x, y)
+  const own = dropDayOf(top)
+  if (own) return own
+  const list = top?.closest('ul:has(> [data-drop-date])')
+  if (!list) return null
+  const isDay = (el: Element) => el.parentElement === list && el.matches('[data-drop-date]')
+  return (document.elementsFromPoint(x, y) as HTMLElement[]).find(isDay) ?? null
 }
 
 /** The day `target` stands on, if it is on one. */
 export function dropDayOf(target: EventTarget | null): HTMLElement | null {
   return (target as Element | null)?.closest<HTMLElement>('[data-drop-date]') ?? null
+}
+
+/** How long a task stays on what `useDropHold` marks before that acts, and between its turns. */
+const HOLD_MS = 600
+const HOLD_EVENT = 'drop-hold'
+
+/** Marks an element that does `act` while a dragged task stays on it, again and again. */
+export function useDropHold(act: () => void): RefCallback<HTMLElement> {
+  const latest = useRef(act)
+  useLayoutEffect(() => {
+    latest.current = act
+  })
+  return useCallback((el: HTMLElement | null) => {
+    if (!el) return
+    const onHold = () => latest.current()
+    el.dataset['dropHold'] = ''
+    // Not a click: dnd-kit swallows those during a drag.
+    el.addEventListener(HOLD_EVENT, onHold)
+    return () => el.removeEventListener(HOLD_EVENT, onHold)
+  }, [])
+}
+
+/** Keeps `useDropHold`'s element under the pointer acting; the returned function follows it. */
+function useHeld(): (point: Point | null) => void {
+  const held = useRef<{ el: Element; timer: number } | null>(null)
+  return useCallback((point) => {
+    const el =
+      point && (document.elementFromPoint(point.x, point.y)?.closest('[data-drop-hold]') ?? null)
+    if (el === (held.current?.el ?? null)) return
+    if (held.current) window.clearInterval(held.current.timer)
+    held.current = el && {
+      el,
+      timer: window.setInterval(() => el.dispatchEvent(new Event(HOLD_EVENT)), HOLD_MS),
+    }
+  }, [])
 }
 
 /**
@@ -36,6 +78,7 @@ export function dropDayOf(target: EventTarget | null): HTMLElement | null {
 export function useDropDay(lifted: boolean, from: string | null): () => string | null {
   const pointer = useRef<Point | null>(null)
   const outlined = useRef<HTMLElement | null>(null)
+  const hold = useHeld()
 
   const look = useCallback((): string | null => {
     const day = pointer.current && dropDayAt(pointer.current)
@@ -53,6 +96,7 @@ export function useDropDay(lifted: boolean, from: string | null): () => string |
     const onPointer = (e: PointerEvent) => {
       pointer.current = { x: e.clientX, y: e.clientY }
       look()
+      hold(pointer.current)
     }
     document.addEventListener('pointermove', onPointer, true)
     // The page scrolls under a pointer held still at its edge.
@@ -61,10 +105,11 @@ export function useDropDay(lifted: boolean, from: string | null): () => string |
       document.removeEventListener('pointermove', onPointer, true)
       document.removeEventListener('scroll', look, true)
       pointer.current = null
+      hold(null)
       outlined.current?.removeAttribute('data-drop-over')
       outlined.current = null
     }
-  }, [lifted, look])
+  }, [lifted, look, hold])
 
   return look
 }

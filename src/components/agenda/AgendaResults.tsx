@@ -16,8 +16,10 @@ import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
+import { placedInAgenda } from '@/components/agenda/task-buckets'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
@@ -32,8 +34,10 @@ import type { AgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import {
   type AgendaGroup,
@@ -236,6 +240,12 @@ export function AgendaResults({
     [groups, sortedBlocks, projectedEntries],
   )
 
+  const today = useToday()
+  const placed = useMemo(
+    () => new Map(blocks.map((block) => [block.id, placedInAgenda(block, today)])),
+    [blocks, today],
+  )
+
   // Stable list of block IDs for the BatchPropertiesProvider. The
   // provider derives a sorted membership key internally so a new array
   // reference with identical contents does NOT trigger a refetch.
@@ -410,6 +420,7 @@ export function AgendaResults({
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
         dueDateBlockId={block.id}
+        placed={placed.get(block.id)}
         {...(onDateChanged !== undefined && { onDateChanged })}
         dependencyBlockId={block.id}
         pageId={block.page_id}
@@ -447,6 +458,14 @@ export function AgendaResults({
       aria-label={t('agenda.agendaResults')}
       style={{ height: `${totalSize}px` }}
     >
+      {groupBy === 'date' && (
+        <DropDayBoxes
+          rows={virtualRows}
+          measurements={virtualizer.measurementsCache}
+          dayOf={(group) => (group.special === 'No date' ? NO_DATE : (group.date ?? null))}
+          offset={scrollMargin}
+        />
+      )}
       {virtualItems.map((virtualRow) => {
         const row = virtualRows[virtualRow.index]
         if (!row) return null

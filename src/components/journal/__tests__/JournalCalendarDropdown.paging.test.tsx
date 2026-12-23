@@ -14,7 +14,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -224,5 +224,24 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
 
     const results = await axe(screen.getByRole('dialog'))
     expect(results).toHaveNoViolations()
+  })
+})
+
+describe('a task dragged over the calendar (#7616)', () => {
+  it('can be dropped on every day, and turns the month by staying on an arrow', async () => {
+    renderOpen()
+    const day = (iso: string) => document.querySelector(`[data-drop-date="${iso}"]`)
+    const hold = (name: RegExp) =>
+      act(
+        async () =>
+          screen.getByRole('button', { name }).dispatchEvent(new Event('drop-hold')) as never,
+      )
+    await waitFor(() => expect(day('2026-07-15')).toHaveTextContent('15'))
+    expect(day(AUGUST_DAY)).toBeNull()
+    await hold(/next month/i)
+    expect(day(AUGUST_DAY)).toHaveTextContent('20')
+    await hold(/previous month/i)
+    await hold(/previous month/i)
+    expect(day('2026-06-15')).toHaveTextContent('15')
   })
 })

@@ -121,10 +121,14 @@ const SCROLL_AREA = '[data-slot="scroll-area-viewport"]'
 function scrollAreaUnder({ x, y }: Point): void {
   let area = document.elementFromPoint(x, y)?.closest<HTMLElement>(SCROLL_AREA)
   while (area) {
-    const { scrollTop } = area
+    const { scrollTop, scrollLeft } = area
     const rect = area.getBoundingClientRect()
     area.scrollTop += edgeSpeed(y, rect.top, rect.bottom)
-    if (area.scrollTop !== scrollTop) return
+    // Without a scrollbar for it, the sideways overflow is hidden, not scrolled.
+    if (area.style.overflowX === 'scroll') {
+      area.scrollLeft += edgeSpeed(x, rect.left, rect.right)
+    }
+    if (area.scrollTop !== scrollTop || area.scrollLeft !== scrollLeft) return
     area = area.parentElement?.closest<HTMLElement>(SCROLL_AREA)
   }
 }
