@@ -285,8 +285,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.cancelButton': 'Cancel',
 
   // Translators: Reset controls: a small button on a customized row and its screen-reader label
-  // ({{action}} = an action label like "Toggle bold"); the button under the list, which is also
-  // the confirm button of the dialog whose body and title follow.
+  // ({{action}} = an action label like "Toggle bold"); the button under the list; then the
+  // body, the title and the confirm button of the dialog it opens.
   'keyboard.settings.resetButton': 'Reset to default',
   'keyboard.settings.resetShortcutFor': 'Reset {{action}} to default',
   'keyboard.settings.resetAllButton': 'Reset all to defaults',
