@@ -1,0 +1,6 @@
+{
+  "name": "cheerio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Empty on purpose. webdriverio needs cheerio only in getHTML(), which no spec calls, and cheerio pins domutils 3, whose advisories are fixed only in domutils 4. To use getHTML(), delete this folder and the two cheerio lines in the root package.json."
+}
