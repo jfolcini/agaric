@@ -1,9 +1,10 @@
 /** The direction the view was last scrolled in, for a bar that slides away. */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useScrolledUp, useScrollPast } from '@/hooks/useScrolledUp'
 
 function Probe(): React.ReactElement {
@@ -68,6 +69,8 @@ describe('useScrolledUp', () => {
 
   it("takes a scroll down that a tap led to for the app's, and one up for a way back", () => {
     const scroller = screen.getByTestId('scroller')
+    // A row that keeps its click to itself, too.
+    scroller.addEventListener('click', (e) => e.stopPropagation())
     const tap = () => {
       fireEvent.touchStart(scroller)
       fireEvent.click(scroller)
@@ -87,6 +90,10 @@ describe('useScrolledUp', () => {
     fireEvent.touchStart(screen.getByTestId('popup-list'))
     scrollTo('popup-list', 144)
     expect(direction()).toBe('up')
+  })
+
+  it('stops listening once the bar is gone', () => {
+    expect(listenersLeftBy(document, () => render(<Probe />).unmount())).toEqual([])
   })
 })
 
@@ -123,6 +130,9 @@ describe('useScrollPast', () => {
     expect(direction()).toBe('top')
     wheelTo('main', 45)
     expect(direction()).toBe('down')
+    // Jitter under the slop has no direction.
+    wheelTo('main', 47)
+    expect(direction()).toBe('down')
     wheelTo('main', 400)
     wheelTo('main', 392)
     expect(direction()).toBe('up')
@@ -147,8 +157,10 @@ describe('useScrollPast', () => {
   })
 
   it.each([
-    ['PageDown', 'down'],
-    [' ', 'down'],
+    ...['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].map((key) => [
+      key,
+      'down',
+    ]),
     // Enter in Find in page goes to a match.
     ['Enter', 'up'],
   ])('after the key %j a scroll down reads as %s', (key, expected) => {
@@ -164,5 +176,21 @@ describe('useScrollPast', () => {
     fireEvent.pointerDown(document.body, { button })
     scrollTo('main', 300)
     expect(direction()).toBe(expected)
+  })
+
+  // The row draws nothing in Settings, and the hook goes on listening.
+  it('is past a row that is not drawn at the first scroll', () => {
+    cleanup()
+    function NoRow() {
+      return (
+        <>
+          <output>{useScrollPast({ current: null })}</output>
+          <div id="main-content" data-testid="main" />
+        </>
+      )
+    }
+    render(<NoRow />)
+    wheelTo('main', 45)
+    expect(direction()).toBe('down')
   })
 })

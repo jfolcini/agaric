@@ -19,15 +19,20 @@ import { parseEmbedToken } from '@/lib/embed-token'
 
 // The popup is SuggestionList's, tested there. Here a picker's last props
 // stand in for it: `command(item)` is what a tap, click or Enter on a row runs.
+interface PickerProps {
+  command: (item: PickerItem) => void
+  query: string
+  items: PickerItem[]
+}
 const rendered = vi.hoisted(() => ({
-  props: new Map<unknown, { command: (item: PickerItem) => void; query: string }>(),
+  props: new Map<unknown, PickerProps>(),
 }))
 vi.mock('@/editor/suggestion-renderer', () => ({
   createSuggestionRenderer: (_label: string, pluginKey: unknown) => ({
-    onStart: (props: { command: (item: PickerItem) => void; query: string }) => {
+    onStart: (props: PickerProps) => {
       rendered.props.set(pluginKey, props)
     },
-    onUpdate: (props: { command: (item: PickerItem) => void; query: string }) => {
+    onUpdate: (props: PickerProps) => {
       rendered.props.set(pluginKey, props)
     },
     onKeyDown: () => false,
@@ -62,7 +67,7 @@ async function pickerFor(query: string) {
   return vi.waitFor(() => {
     const props = rendered.props.get(blockLinkPickerPluginKey)
     expect(props?.query).toBe(query)
-    return props as { command: (item: PickerItem) => void }
+    return props as PickerProps
   })
 }
 
@@ -102,6 +107,48 @@ function pageMode(markdown = ''): Editor {
   editor.commands.focus('end')
   return editor
 }
+
+describe('`[[` in block mode', () => {
+  const DAY: PickerItem = {
+    id: '__create_day__',
+    label: 'Fri, Dec 25, 2026',
+    title: '2026-12-25',
+    isCreate: true,
+  }
+  it.each([
+    ['Proj|see', 'Proj'],
+    ['Proj#Plan', 'Proj'],
+    ['#Plan', '#Plan'],
+  ])('`[[%s` looks for pages by "%s"', async (query, name) => {
+    const handle = await blockMode()
+    type(handle.editor as Editor, `[[${query}`)
+    await vi.waitFor(async () =>
+      expect((await pickerFor(query)).items).toEqual(await searchPages(name)),
+    )
+  })
+
+  it.each([
+    ['a day under its date', 'christmas', DAY, '2026-12-25'],
+    [
+      'a name that starts with a `#`, which reads as an anchor alone, as its row says',
+      '#1 list',
+      { id: '__create__', label: '#1 list', isCreate: true },
+      '#1 list',
+    ],
+  ])('makes the page for %s', async (_, query, item, title) => {
+    const handle = await blockMode()
+    type(handle.editor as Editor, `[[${query}`)
+    ;(await pickerFor(query)).command(item)
+
+    await vi.waitFor(() =>
+      expect((handle.editor as Editor).getJSON().content?.[0]?.content?.[0]?.type).toBe(
+        'block_link',
+      ),
+    )
+    expect(onCreatePage.mock.calls).toEqual([[title]])
+    expect(handle.unmount()).toBe(`[[${CREATED}]]`)
+  })
+})
 
 describe('`![[` in block mode', () => {
   it('opens the page picker, and the pick saves the block as an embed of that page', async () => {

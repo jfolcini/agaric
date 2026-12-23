@@ -125,6 +125,14 @@ describe('PhoneNavBar', () => {
     expect(useJournalStore.getState().mode).toBe('daily')
   })
 
+  it('Journal from another view comes back to the week it was on', async () => {
+    useJournalStore.getState().setMode('weekly')
+    useNavigationStore.setState({ currentView: 'trash' })
+    render(<PhoneNavBar setQuickCaptureOpen={vi.fn()} />)
+    await userEvent.setup().click(cell('Journal'))
+    expect(useJournalStore.getState().mode).toBe('weekly')
+  })
+
   it('the lit Journal scrolls to the top and goes to today', async () => {
     const { scrolled } = renderOverScrolledView()
     await userEvent.setup().click(cell('Journal'))

@@ -127,12 +127,15 @@ describe('useRecoveryStatus — live event', () => {
     )
   })
 
-  it('ignores a malformed event payload without throwing', () => {
-    renderHook(() => useRecoveryStatus())
-    const cb = getListenerCallback(RECOVERY_DEGRADED_EVENT)
-    expect(() => cb({ payload: { not: 'a status' } })).not.toThrow()
-    expect(toast.warning).not.toHaveBeenCalled()
-  })
+  it.each([[{ not: 'a status' }], [{ degraded: 'yes' }], [null], ['degraded']])(
+    'ignores the malformed event payload %j without throwing',
+    (payload) => {
+      renderHook(() => useRecoveryStatus())
+      const cb = getListenerCallback(RECOVERY_DEGRADED_EVENT)
+      expect(() => cb({ payload })).not.toThrow()
+      expect(toast.warning).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('useRecoveryStatus — mount backfill', () => {

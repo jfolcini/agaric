@@ -11,7 +11,8 @@ import type { Editor } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlockRow, withOps } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import { openSlashPicker } from '@/editor/extensions/slash-command'
@@ -97,21 +98,22 @@ describe('useSlashCommandStructural — headings', () => {
     },
   )
 
-  it('h1 strips an existing leading ##/### before reapplying', async () => {
+  it.each([
+    ['### already-h3', '# already-h3'],
+    ['Issue # 12', '# Issue # 12'],
+  ])('h1 replaces only a heading marker the block starts with: %s', async (content, toText) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     ctx.pageStore.setState({
       blocks: ctx.pageStore
         .getState()
-        .blocks.map((b) =>
-          b.id === 'BLOCK_1' ? Object.assign({}, b, { content: '### already-h3' }) : b,
-        ),
+        .blocks.map((b) => (b.id === 'BLOCK_1' ? Object.assign({}, b, { content }) : b)),
     })
     await result.current.exact['h1']?.(ctx, { id: 'h1', label: 'Heading 1' })
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
-      toText: '# already-h3',
-      baseText: '### already-h3',
+      toText,
+      baseText: content,
     })
   })
 
@@ -255,6 +257,26 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith('slash.calloutFailed')
+  })
+
+  it('/turn keeps a task’s state, and toasts once, when its list style is not saved', async () => {
+    stubInvoke(mockedInvoke, {
+      edit_block: () => withOps(makeBlockRow({ id: 'BLOCK_1' })),
+      set_todo_state_batch: () => withOps({ updated: 1 }),
+    })
+    mockedSetListStyle.mockRejectedValueOnce(new Error('boom'))
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx()
+    pageStore.setState((state) => ({
+      blocks: state.blocks.map((b) => ({ ...b, todo_state: 'TODO' })),
+    }))
+
+    const turnInto = result.current.prefix.find(([p]) => p === 'turn-')?.[1]
+    await turnInto?.(ctx, { id: 'turn-bullet-list', label: 'Bullet list' })
+
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe('TODO')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('slash.turnIntoFailed')
   })
 })
 
@@ -498,7 +520,10 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## hello!')
   })
 
-  it('typing saved by leaving the block is kept when the command’s write is refused after', async () => {
+  it.each([
+    ['typing saved by leaving the block is kept', '## serialized!'],
+    ['the text before the command comes back in a block left as it was', 'serialized'],
+  ])('%s when the command’s write is refused after', async (_what, kept) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()
     // The editor holds text no commit has written yet: this file's serializer reads `serialized`.
@@ -522,13 +547,13 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     const running = result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
     await vi.waitFor(() => expect(written).toEqual(['serialized', '## serialized']))
     ctx.rovingEditor.activeBlockId = null
-    const left = pageStore.getState().edit('BLOCK_1', '## serialized!')
+    const left = kept.endsWith('!') ? pageStore.getState().edit('BLOCK_1', kept) : undefined
     refuse()
     await Promise.all([running, left])
     await pageStore.getState().whenEditsSettle('BLOCK_1')
 
-    expect(written).toEqual(['serialized', '## serialized', '## serialized!'])
-    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## serialized!')
+    expect(written).toEqual(['serialized', '## serialized', kept])
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe(kept)
   })
 
   it('divider replaces content with `---`', async () => {
@@ -809,6 +834,13 @@ describe('useSlashCommandStructural — editor inserts (link/tag/query/code/quot
     const { ctx, openEmojiPicker } = makeSyntheticCtx()
     await result.current.exact['emoji']?.(ctx, { id: 'emoji', label: 'Emoji' })
     expect(openEmojiPicker).toHaveBeenCalledOnce()
+  })
+
+  it('/move asks where the block should go', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx } = makeSyntheticCtx()
+    await result.current.exact['move']?.(ctx, { id: 'move', label: 'MOVE' })
+    expect(ctx.openMoveToPage).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
   })
 
   it('/help asks the app for the reference', async () => {

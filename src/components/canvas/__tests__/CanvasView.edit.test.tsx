@@ -458,7 +458,7 @@ describe('CanvasView card editor: leaving', () => {
     expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
   })
 
-  it('leaving the canvas with a card still open saves what was typed in it', async () => {
+  it('leaving the canvas with a card still open saves what was typed in it, as one undo step', async () => {
     const { pageId, alpha } = await openBoard()
     const editor = await editWithKey(alpha)
     act(() => void editor.commands.insertContent(' typed'))
@@ -467,6 +467,8 @@ describe('CanvasView card editor: leaving', () => {
     await landed()
 
     expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
+    // As a step of its own, which a draft saved for the card would not be.
+    expect(useUndoStore.getState().pages.get(pageId)?.undoStack).toHaveLength(1)
   })
 
   it('leaving the canvas saves the text of a card whose save was refused', async () => {
