@@ -240,6 +240,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A control that must show regardless (a set bookmark) leaves it off.
 - **Button** (`src/components/ui/`) — `loading` while its action runs: it disables the button, marks it `aria-busy` and spins in the icon's place, or over the label when there is no icon, so the button keeps its width.
   Leave the label as it is; never put a `Spinner` in a button by hand.
+  A button that is on takes `aria-pressed` and nothing else: the primitive draws it. One of several values is a `ToggleGroup`.
 - **Alert** (`src/components/ui/`) — a message that stays in the page: `tone="info" | "warning" | "error" | "note"` fixes its tint, its icon and its live role (`error` interrupts, the others wait their turn), then an optional `title`, the body and an `action` at the end (`<Button variant="alert" size="sm">`).
   `size="sm"` is one line above a list; `live={false}` is for a box inside another live region, or one that holds a list to work through.
   A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.

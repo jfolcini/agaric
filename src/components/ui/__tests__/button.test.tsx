@@ -300,6 +300,26 @@ describe('Button', () => {
     expect(screen.getByText('Save')).toHaveClass('opacity-0')
   })
 
+  // One look for a button that is on, whatever its variant, and the pointer does not hide it.
+  it.each(['outline', 'ghost', 'secondary'] as const)(
+    'a pressed %s button is outlined',
+    (variant) => {
+      render(
+        <Button variant={variant} aria-pressed>
+          Regex
+        </Button>,
+      )
+      const button = screen.getByRole('button', { name: 'Regex', pressed: true })
+      expect(button).toHaveClass(
+        'aria-pressed:bg-secondary',
+        'dark:aria-pressed:bg-secondary',
+        variant === 'outline'
+          ? 'dark:aria-pressed:border-foreground'
+          : 'aria-pressed:inset-ring-foreground',
+      )
+    },
+  )
+
   it('has no a11y violations while loading', async () => {
     const { container } = render(
       <>

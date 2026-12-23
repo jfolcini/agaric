@@ -584,7 +584,7 @@ test.describe('Inline controls — gutter (#1170) @editor @attachments', () => {
 // not a PNG, but `URL.createObjectURL` still yields a valid URL, so the
 // `image-resize-wrapper` mounts (the <img> simply won't decode). A width/alignment
 // preset updates StaticBlock state, which re-renders the toolbar with
-// `aria-pressed=true` on the chosen button — the assertion we use here (it does
+// `aria-checked=true` on the chosen segment — the assertion we use here (it does
 // not depend on the image decoding). The byte read is also
 // gated by an IntersectionObserver, and GS_1 is the first block (in view), so
 // the wrapper should mount. If this group proves flaky in a real run it can be
@@ -607,12 +607,12 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     return toolbar
   }
 
-  test('a width preset marks itself pressed (image_width change)', async ({ page }) => {
+  test('a width preset marks itself chosen (image_width change)', async ({ page }) => {
     const toolbar = await revealImageToolbar(page)
     // Default width is 100; pick the 50% preset and assert it becomes active.
     const preset = toolbar.getByTestId('image-resize-50')
     await preset.click()
-    await expect(preset).toHaveAttribute('aria-pressed', 'true')
+    await expect(preset).toBeChecked()
   })
 
   test('each size and alignment preset is stored on the block, and the last kept on return', async ({
@@ -622,11 +622,13 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
       ['Large (75%)', 'image_width', '75'],
       ['Full (100%)', 'image_width', '100'],
       ['Small (25%)', 'image_width', '25'],
+      // Centre is where an image starts, and choosing it again stores nothing.
+      ['Align left', 'image_alignment', 'left'],
       ['Align center', 'image_alignment', 'center'],
       ['Align right', 'image_alignment', 'right'],
     ] as const) {
       const toolbar = await revealImageToolbar(page)
-      await toolbar.getByRole('button', { name, exact: true }).click()
+      await toolbar.getByRole('radio', { name, exact: true }).click()
       await expect
         .poll(
           async () =>
@@ -646,13 +648,10 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
       'right',
     )
     const toolbar = await revealImageToolbar(page)
-    await expect(toolbar.getByRole('button', { name: 'Small (25%)', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(toolbar.getByRole('radio', { name: 'Small (25%)', exact: true })).toBeChecked()
   })
 
-  test('an alignment marks itself pressed (image_alignment change)', async ({ page }) => {
+  test('an alignment marks itself chosen (image_alignment change)', async ({ page }) => {
     const toolbar = await revealImageToolbar(page)
     // Default alignment is center; pick left and assert it becomes active.
     const leftAlign = toolbar.getByTestId('image-align-left')
@@ -662,13 +661,13 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     // `onPointerLeave`, which closes the hover-gated toolbar and detaches the
     // button before the assertion — a race that loses on slower CI runners. The
     // alignment itself is durable (the image row's `data-alignment` reflects it),
-    // so assert that first, then re-reveal the toolbar to confirm the button now
-    // marks itself pressed.
+    // so assert that first, then re-reveal the toolbar to confirm the segment now
+    // marks itself chosen.
     await expect(page.getByTestId('attachment-section').first()).toHaveAttribute(
       'data-alignment',
       'left',
     )
     await revealImageToolbar(page)
-    await expect(toolbar.getByTestId('image-align-left')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolbar.getByTestId('image-align-left')).toBeChecked()
   })
 })

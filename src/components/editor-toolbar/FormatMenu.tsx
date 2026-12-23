@@ -12,8 +12,8 @@
  *
  * Clicks use `onPointerDown + preventDefault` so focus returns to the editor
  * and the popover stays open, letting the user stack several marks
- * (bold + italic) in one visit. Active marks get `aria-pressed` + the shared
- * active class, mirroring the bubble menu.
+ * (bold + italic) in one visit. Active marks get `aria-pressed`,
+ * mirroring the bubble menu.
  *
  * External Link is deliberately NOT hosted here: it lives ONLY in the
  * selection bubble, as `FormattingToolbar`'s module comment says and
@@ -33,12 +33,8 @@ import { useTranslation } from 'react-i18next'
 
 import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColorPicker'
 import { toolbarPressHandlers, toolbarShortcut } from '@/components/FormattingToolbar/shared'
-import {
-  createMarkToggles,
-  toolbarActiveClass,
-} from '@/components/FormattingToolbar/toolbar-config'
+import { createMarkToggles } from '@/components/FormattingToolbar/toolbar-config'
 import { IconButton } from '@/components/ui/icon-button'
-import { cn } from '@/lib/utils'
 
 interface FormatMenuProps {
   editor: Editor
@@ -99,7 +95,6 @@ export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
               {...toolbarShortcut(btn.label)}
               aria-pressed={active}
               disabled={disabled}
-              className={cn(active && toolbarActiveClass)}
               {...toolbarPressHandlers(btn.action)}
             >
               <btn.icon />

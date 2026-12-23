@@ -20,7 +20,7 @@ import {
   test,
 } from './helpers'
 
-/** Where two buttons' looks differ: border, fill and ink, or `same`. */
+/** Where two buttons' looks differ: inset line, fill and ink, or `same`. */
 async function cueDiff(
   a: import('@playwright/test').Locator,
   b: import('@playwright/test').Locator,
@@ -28,7 +28,7 @@ async function cueDiff(
   const cue = (btn: import('@playwright/test').Locator) =>
     btn.evaluate((el) => {
       const style = getComputedStyle(el)
-      return `${style.borderTopWidth} ${style.borderTopColor} ${style.backgroundColor} ${style.color}`
+      return `${style.boxShadow} ${style.backgroundColor} ${style.color}`
     })
   const [left, right] = [await cue(a), await cue(b)]
   return left === right ? 'same' : `${left} | ${right}`
@@ -97,6 +97,31 @@ test.describe('Search toggles @search', () => {
     await expect(mode).toHaveAttribute('aria-pressed', 'true')
     await expect(replace).toHaveAttribute('aria-expanded', 'true')
     await expect.poll(() => cueDiff(replace, mode)).toBe('same')
+  })
+
+  test('a toggle that is on looks the same under the pointer, and unlike one that is off', async ({
+    page,
+  }) => {
+    const on = page.getByTestId('search-toggle-case-sensitive')
+    const off = page.getByTestId('search-toggle-whole-word')
+    const look = (toggle: typeof on) =>
+      toggle.evaluate((el) => {
+        const { boxShadow, backgroundColor } = getComputedStyle(el)
+        return `${boxShadow} ${backgroundColor}`
+      })
+    await on.click()
+    await expect(on).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(0, 0)
+    // The fill fades, so each look is read once nothing on the page moves.
+    const settled = () => page.waitForFunction(() => document.getAnimations().length === 0)
+    await settled()
+    const atRest = await look(on)
+    await on.hover()
+    await settled()
+    expect(await look(on)).toBe(atRest)
+    await off.hover()
+    await settled()
+    expect(await look(off)).not.toBe(atRest)
   })
 
   test('default search folds case and matches inside words', async ({ page }) => {

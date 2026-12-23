@@ -53,7 +53,7 @@ export function LocalGraphControl({
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="local-graph-control">
       <Button
-        variant={active ? 'secondary' : 'outline'}
+        variant="outline"
         size="xs"
         onClick={() => onToggle(!active)}
         disabled={!hasSeed}

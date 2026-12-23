@@ -26,16 +26,12 @@ import {
   toolbarMenuClose,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
-import {
-  toolbarActiveClass,
-  type ToolbarButtonConfig,
-} from '@/components/FormattingToolbar/toolbar-config'
+import { type ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
-import { cn } from '@/lib/utils'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 
 interface CyclePriorityButtonProps {
@@ -98,7 +94,6 @@ export function renderCyclePriority({
       tooltip={t('toolbar.cyclePriority')}
       ariaLabel={t('toolbar.cyclePriority')}
       aria-pressed={currentPriority != null}
-      className={cn(currentPriority != null && toolbarActiveClass)}
       {...toolbarPressHandlers(onCycle)}
     >
       <span className="inline-flex items-center gap-1 text-xs font-semibold leading-none text-muted-foreground">

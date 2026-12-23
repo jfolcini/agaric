@@ -147,6 +147,8 @@ export function PageQuickActions({
         className={cn(
           revealClass,
           TOUCH_TARGET,
+          // A filled bookmark says it is set; a box round it would mark every such row.
+          'aria-pressed:bg-transparent aria-pressed:inset-ring-0 dark:aria-pressed:bg-transparent',
           'text-muted-foreground hover:text-star data-[starred=true]:text-star data-[starred=true]:opacity-100',
         )}
       >
