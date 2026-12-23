@@ -23,7 +23,7 @@ import { usePointerDragSensor } from '@/components/layout/reorder-dnd'
 import { moveTasks } from '@/hooks/block-value-write'
 import { useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
-import { dropDayOf, useDropDay } from '@/hooks/useDropDay'
+import { dropDayAt, useDropDay } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { shownText } from '@/hooks/useUndoShortcuts'
@@ -67,7 +67,7 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
           const press = activatorEvent as PointerEvent
           setLifted({
             placed: active.data.current as PlacedTask,
-            from: dropDayOf(press.target)?.dataset['dropDate'] ?? null,
+            from: dropDayAt({ x: press.clientX, y: press.clientY })?.dataset['dropDate'] ?? null,
             left: press.clientX + 12,
             top: press.clientY + 8,
           })

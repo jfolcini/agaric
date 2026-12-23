@@ -285,7 +285,7 @@ export interface BlockListItemProps {
    * The task and the dates that put the row where it is: a drag, where a day
    * takes it (`useRescheduleDragSource`), or the row's calendar moves these.
    */
-  placed?: PlacedTask
+  placed?: PlacedTask | undefined
   /** When set, mounts a `DependencyIndicator` for this block id. */
   dependencyBlockId?: string
 

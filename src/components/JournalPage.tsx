@@ -24,6 +24,7 @@ import { DayHeader } from '@/components/journal/DayPageEditor'
 import { journalPanelId, journalTabId } from '@/components/journal/JournalControls'
 import { JournalModeTitle } from '@/components/journal/JournalHeader'
 import { MonthlyView } from '@/components/journal/MonthlyView'
+import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import { StreamView } from '@/components/journal/StreamView'
 import { WeeklyView } from '@/components/journal/WeeklyView'
 import { LinkPreviewTooltip } from '@/components/LinkPreviewTooltip'
@@ -255,35 +256,36 @@ export function JournalPage({
         {dailyLoading && (
           <LoadingSkeleton count={3} height="h-10" loading data-testid="loading-skeleton" />
         )}
-        {!dailyLoading && dailyEntry != null && (
-          <TasksBesideContext.Provider value={tasksBeside}>
-            <DailyView
-              entry={dailyEntry}
-              tasksBeside={tasksBeside}
+        <RescheduleDragSourceProvider>
+          {!dailyLoading && dailyEntry != null && (
+            <TasksBesideContext.Provider value={tasksBeside}>
+              <DailyView
+                entry={dailyEntry}
+                onNavigateToPage={onNavigateToPage}
+                onAddBlock={handleAddBlock}
+                onPageDeleted={forgetDeletedPage}
+                templatePreview={template.dailyPreview}
+              />
+            </TasksBesideContext.Provider>
+          )}
+          {!loading && mode === 'weekly' && (
+            <WeeklyView
+              columns={weekColumns}
+              makeDayEntry={makeDayEntry}
               onNavigateToPage={onNavigateToPage}
               onAddBlock={handleAddBlock}
               onPageDeleted={forgetDeletedPage}
-              templatePreview={template.dailyPreview}
             />
-          </TasksBesideContext.Provider>
-        )}
-        {!loading && mode === 'weekly' && (
-          <WeeklyView
-            columns={weekColumns}
-            makeDayEntry={makeDayEntry}
-            onNavigateToPage={onNavigateToPage}
-            onAddBlock={handleAddBlock}
-            onPageDeleted={forgetDeletedPage}
-          />
-        )}
-        {!loading && mode === 'monthly' && <MonthlyView makeDayEntry={makeDayEntry} />}
-        {/* #1415 — the continuous stream owns its OWN windowed date list +
+          )}
+          {!loading && mode === 'monthly' && <MonthlyView makeDayEntry={makeDayEntry} />}
+          {/* #1415 — the continuous stream owns its OWN windowed date list +
             page map (it grows past `currentDate`'s month range), so it does
             not consume JournalPage's `makeDayEntry`/`handleAddBlock`. */}
-        {!loading && mode === 'stream' && (
-          <StreamView onNavigateToPage={onNavigateToPage} onPageCreated={addPage} />
-        )}
-        {!loading && mode === 'agenda' && <AgendaView onNavigateToPage={onNavigateToPage} />}
+          {!loading && mode === 'stream' && (
+            <StreamView onNavigateToPage={onNavigateToPage} onPageCreated={addPage} />
+          )}
+          {!loading && mode === 'agenda' && <AgendaView onNavigateToPage={onNavigateToPage} />}
+        </RescheduleDragSourceProvider>
       </div>
 
       {/* Link preview tooltip — covers all external links in journal */}

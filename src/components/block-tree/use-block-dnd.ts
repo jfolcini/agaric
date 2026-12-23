@@ -26,7 +26,7 @@ import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState
 
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
 import { moveTasks } from '@/hooks/block-value-write'
-import { useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
+import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
 import { dropDayAt, dropDayOf, type Point, useDropDay } from '@/hooks/useDropDay'
@@ -150,13 +150,15 @@ export function slotAmongAll(
   return at === -1 ? slot : at + 1 + hidden.length
 }
 
-/** Whether a drag that began on `ownDay` has its pointer off it, where a drop reorders nothing. */
-function isOffDay(pointer: Point, ownDay: HTMLElement): boolean {
-  const day = dropDayAt(pointer)
-  if (day !== null) return day !== ownDay
-  // Beside the notes is still their day: an outdent carries the pointer out there.
-  const { top, bottom } = ownDay.getBoundingClientRect()
-  return pointer.y < top || pointer.y > bottom
+/** Whether a drag that began in a day's `notes` has its pointer off them, where a drop reorders nothing. */
+function isOffNotes(pointer: Point, notes: HTMLElement): boolean {
+  const over = dropDayAt(pointer)
+  if (over !== null) return over !== dropDayOf(notes)
+  // The calendar can hang over the notes.
+  if (document.elementFromPoint(pointer.x, pointer.y)?.closest('[role="dialog"]')) return true
+  // Left of the notes is still theirs: an outdent carries the pointer out there.
+  const { top, bottom, right } = notes.getBoundingClientRect()
+  return pointer.y < top || pointer.y > bottom || pointer.x > right
 }
 
 export interface UseBlockDnDReturn {
@@ -220,32 +222,38 @@ export function useBlockDnD({
   // on coarse/narrow viewports (where the CSS var differs from INDENT_WIDTH).
   const [indentWidth, setIndentWidth] = useState<number>(() => resolveIndentWidth())
 
+  // Set while the pointer drags in a view whose days take tasks: the notes of the day it began in.
+  const takesTasks = useRescheduleDragSourceEnabled()
+  const [dayDrag, setDayDrag] = useState<HTMLElement | null>(null)
+  const [dropSettles, setDropSettles] = useState(true)
+
   // Auto-scroll when dragging near viewport edges
   const fallbackRef = useRef<HTMLElement | null>(null)
-  useAutoScrollOnDrag(scrollContainerRef ?? fallbackRef, !!activeId)
+  useAutoScrollOnDrag(scrollContainerRef ?? fallbackRef, !!activeId && !dayDrag)
+  useAutoScrollUnderPointer(!!dayDrag)
 
-  // Set while the pointer drags in a view whose days take tasks: the day it began on.
-  const takesTasks = useRescheduleDragSourceEnabled()
-  const [ownDay, setOwnDay] = useState<HTMLElement | null>(null)
-  const [dropSettles, setDropSettles] = useState(true)
-  const from = ownDay?.dataset['dropDate'] ?? null
   const liftedTasks = useMemo((): PlacedTask[] => {
-    if (!activeId || from === null) return []
+    if (!activeId || !dayDrag) return []
     const ids = selectedBlockIds?.includes(activeId) ? selectedBlockIds : [activeId]
     const tasks = blocks.filter((b) => b.todo_state !== null && ids.includes(b.id))
     if (!tasks.some((task) => task.id === activeId)) return []
     return tasks.map((task) => ({
       task,
-      fields: RESCHEDULE_FIELDS.filter((field) => task[field] === from),
+      fields: RESCHEDULE_FIELDS.filter((field) => task[field] === dayDrag.dataset['day']),
     }))
-  }, [activeId, from, selectedBlockIds, blocks])
-  const readDropDay = useDropDay(liftedTasks.length > 0, from)
+  }, [activeId, dayDrag, selectedBlockIds, blocks])
+  // Where the day itself takes no drop, it is still where its own tasks came from.
+  const ownDay = liftedTasks.every(({ fields }) => fields.length > 0) && dayDrag?.dataset['day']
+  const readDropDay = useDropDay(
+    liftedTasks.length > 0,
+    dropDayOf(dayDrag)?.dataset['dropDate'] ?? (ownDay || null),
+  )
   const collisionDetection = useCallback<CollisionDetection>(
     (args) =>
-      ownDay && args.pointerCoordinates && isOffDay(args.pointerCoordinates, ownDay)
+      dayDrag && args.pointerCoordinates && isOffNotes(args.pointerCoordinates, dayDrag)
         ? []
         : closestCenter(args),
-    [ownDay],
+    [dayDrag],
   )
 
   const rovingEditorRef = useRef(rovingEditor)
@@ -415,7 +423,8 @@ export function useBlockDnD({
       setIndentWidth(resolveIndentWidth())
       const { activatorEvent } = event
       const byPointer = activatorEvent.type === 'pointerdown'
-      setOwnDay(takesTasks && byPointer ? dropDayOf(activatorEvent.target) : null)
+      const notes = (activatorEvent.target as Element | null)?.closest<HTMLElement>('[data-day]')
+      setDayDrag((takesTasks && byPointer && notes) || null)
       setDropSettles(true)
 
       // Capture the pre-drag focused block so a cancel/no-op can restore it.
@@ -456,7 +465,7 @@ export function useBlockDnD({
       setActiveId(null)
       setOverId(null)
       setOffsetLeft(0)
-      setOwnDay(null)
+      setDayDrag(null)
 
       if (day !== null) {
         setDropSettles(false)
@@ -596,7 +605,7 @@ export function useBlockDnD({
     setActiveId(null)
     setOverId(null)
     setOffsetLeft(0)
-    setOwnDay(null)
+    setDayDrag(null)
     // Esc-cancel returns the user to the block they were editing.
     if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
     preDragFocusedIdRef.current = null

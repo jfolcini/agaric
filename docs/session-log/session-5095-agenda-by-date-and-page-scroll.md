@@ -1,4 +1,4 @@
-# Session 5094 — The Agenda by date, and lists that scroll with the page
+# Session 5095 — The Agenda by date, and lists that scroll with the page
 
 #7603, its third part. The Agenda opens grouped by date and sorted by priority. The *Tasks* and *Completed* panels and the desktop's Agenda scroll with the page: a box inside it trapped the wheel and hid half the list. A finished task is struck through and muted in all three, and a row under its page's heading does not name the page again.
 
@@ -39,3 +39,5 @@
 **StrykerJS** on the changed lines. What survives in `useListScroller` and `useVirtualizedGroupedRows` is where a list stands and what scrolls it: jsdom lays nothing out, and the specs above hold it in a browser. The rest are log texts, the new preference's key and scope, its `parse` (a value only this app writes), and the default of a context whose one provider always sets it.
 
 The accepted mutant of `groupByDate`'s *Overdue* key is killed now, and its waiver deleted: its reason was a pass in date order, which the user's sort replaced.
+
+#7725 merged first, and git could not see one clash: its `DropDayBoxes` in the task panel had no place in the page to take off, and under the notes the page now scrolls that list, so a day's box lay far below its rows. The panel gives its `offset` now, which is no longer optional. Red with `offset={0}`: *under the notes a task is dropped on the rows of a day*, on the real commands.
