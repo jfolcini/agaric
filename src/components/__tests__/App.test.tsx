@@ -1477,8 +1477,8 @@ describe('App', () => {
       })
     })
 
-    // Same gate for the search overlays: their chunks load at idle, and
-    // the first open renders without suspending. An open that suspends commits
+    // Same gate for the search overlays: the palette's and the sheet's chunks load
+    // at idle, and the first open renders without suspending. An open that suspends commits
     // the fallback, and React holds the overlay back 300 ms after it. The first
     // open in this file is the one that can suspend, so this test opens them first.
     it('mounts each search overlay once its store is open, and the first open does not suspend', async () => {
@@ -1490,7 +1490,6 @@ describe('App', () => {
       await act(async () => {
         await Promise.all([
           import('@/components/common/CommandPalette'),
-          import('@/components/query/InPageFind'),
           import('@/components/mobile/SearchSheet'),
         ])
         await new Promise((resolve) => setTimeout(resolve, 0))
