@@ -5,11 +5,11 @@
  * changes at the block's two ends.
  */
 
-import { invoke } from '@tauri-apps/api/core'
+import { type InvokeArgs, invoke } from '@tauri-apps/api/core'
 import type { TFunction } from 'i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, holdInvoke } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, holdInvoke, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { applyContentEdit } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { parse } from '@/editor/markdown-serializer'
@@ -45,6 +45,20 @@ beforeEach(async () => {
   page = createPageBlockStore(PAGE)
   await page.getState().load()
 })
+
+/** Refuse `command` where `when` holds of its arguments. */
+function refuse(command: string, when: (args: InvokeArgs) => boolean = () => true): void {
+  const answer = mockedInvoke.getMockImplementation() as typeof invoke
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands(
+      {
+        [command]: (args: InvokeArgs) =>
+          when(args) ? Promise.reject(new Error('refused')) : answer(command, args),
+      },
+      { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
+    ),
+  )
+}
 
 describe('applyContentEdit', () => {
   /** The roving editor on `active`, which it took holding `TEXT`, showing `typed`. */
@@ -105,12 +119,7 @@ describe('applyContentEdit', () => {
 
   it('a refused command keeps the peer’s edit and the typing', async () => {
     write(PEER)
-    const answer = mockedInvoke.getMockImplementation() as typeof invoke
-    mockedInvoke.mockImplementation((command, args) =>
-      (args as { toText?: string }).toText?.startsWith('# ')
-        ? Promise.reject(new Error('refused'))
-        : answer(command, args),
-    )
+    refuse('edit_block', (args) => (args as { toText: string }).toText.startsWith('# '))
 
     expect(await run(editorOn(BLOCK, `${TEXT} today`), `# ${TEXT} today`)).toBe(false)
     await page.getState().whenEditsSettle(BLOCK)
@@ -163,10 +172,7 @@ describe('splitBlock', () => {
 
   it('keeps it when a part cannot be created and the block stays whole', async () => {
     write(PEER)
-    const answer = mockedInvoke.getMockImplementation() as typeof invoke
-    mockedInvoke.mockImplementation((command, args) =>
-      command === 'create_block' ? Promise.reject(new Error('refused')) : answer(command, args),
-    )
+    refuse('create_block')
 
     expect(await page.getState().splitBlock(BLOCK, `${TEXT}\n\nmore`, { baseText: TEXT })).toBe(
       false,
