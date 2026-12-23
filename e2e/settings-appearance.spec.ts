@@ -363,7 +363,11 @@ test.describe('Settings › Appearance @settings @search', () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme })
-      await page.evaluate(() => localStorage.clear())
+      // Not the whole storage: on a first run the welcome dialog hides the heading.
+      await page.evaluate(() => {
+        localStorage.removeItem('agaric:look')
+        localStorage.removeItem('theme-preference')
+      })
       // The page is painted before its script runs: hold the script to see it.
       let release = () => {}
       const held = new Promise<void>((resolve) => {
@@ -391,7 +395,7 @@ test.describe('Settings › Appearance @settings @search', () => {
 
   test('a stored Dark starts in Plain with the storage full of folded images', async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.clear()
+      localStorage.removeItem('agaric:look')
       localStorage.setItem('theme-preference', 'dark')
       // One folded image as an earlier version kept it, grown until nothing more fits.
       let size = 0
