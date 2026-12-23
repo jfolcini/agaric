@@ -258,7 +258,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/prepare-external-bins.mjs
+          # It compiles agaric-mcp, which ships in the Linux bundles.
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash scripts/in-jammy.sh node scripts/prepare-external-bins.mjs
+          else
+            node scripts/prepare-external-bins.mjs
+          fi
           npm run build
 
       # Ensure the draft release exists before tauri-action runs.
@@ -377,12 +382,10 @@ jobs:
       # linuxdeploy-plugin-appimage, and then replace the asset on the draft
       # release via `gh release upload --clobber`.
       #
-      # The "Seed the AppImage tools" step put a sha256-checked
-      # linuxdeploy-plugin-appimage in ~/.cache/tauri/, so the tool is already
-      # present when the fix script runs. FIX_APPIMAGE_STRICT=1 makes the
-      # script fail (rather than warn-and-continue) if the tool is missing, so
-      # a broken upstream cache blocks the release instead of silently shipping
-      # the un-repacked AppImage.
+      # FIX_APPIMAGE_STRICT=1 makes the script fail (rather than
+      # warn-and-continue) if the seeded tool is missing, so the release never
+      # ships the un-repacked AppImage.
+      #
       # tauri-action passes `--target` so the bundle output lives under
       # `src-tauri/target/<triple>/release/bundle/...`, not the unprefixed
       # `src-tauri/target/release/bundle/...` we'd see on a no-target build.
