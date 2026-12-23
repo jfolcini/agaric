@@ -22,7 +22,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   Each space has its own; see [Journal](journal-and-agenda.md) and [Templates](views.md#templates), which lists the variables a template can use.
 - **Delete a space**, after a confirmation, only when it has no live pages and is not the last space.
   Its saved views are deleted with it and cannot be restored.
-  Neither can the items in its Trash, which is only shown for a live space: the confirmation says how many there are.
+  Neither can the items in its Trash, which is only shown for a live space: the confirmation says how many there are of each.
   *Personal* and *Work* are deleted like any other space and stay deleted.
   One exception: after the deleted space has been purged (90 days), a device that has never synced still brings its own empty *Personal* and *Work*; delete it again.
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).

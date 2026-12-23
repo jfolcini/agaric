@@ -100,7 +100,7 @@ pub struct SyncScheduler {
     /// [`SessionSinkWrapper`] (built app-side from a `tauri::ipc::Channel`) so
     /// the daemon can wrap the base event sink with the streaming channel
     /// without `agaric-sync` depending on Tauri.
-    channels: std::sync::Mutex<HashMap<String, SessionSinkWrapper>>,
+    channels: std::sync::Mutex<HashMap<String, (tokio::time::Instant, SessionSinkWrapper)>>,
 
     /// Number of sync sessions currently *committed to run*
     /// (initiator sessions from the moment they commit to dialling;
@@ -675,15 +675,28 @@ impl SyncScheduler {
         self.channels
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(peer_id.to_string(), wrapper);
+            .insert(peer_id.to_string(), (tokio::time::Instant::now(), wrapper));
     }
 
     /// Take the registered sink wrapper for a peer, if any.
     pub fn take_channel(&self, peer_id: &str) -> Option<SessionSinkWrapper> {
-        self.channels
+        self.take_channel_waiting(peer_id, Duration::ZERO)
+    }
+
+    /// [`Self::take_channel`], but only one that has waited at least `wait`.
+    pub(crate) fn take_channel_waiting(
+        &self,
+        peer_id: &str,
+        wait: Duration,
+    ) -> Option<SessionSinkWrapper> {
+        let mut channels = self
+            .channels
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(peer_id)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if channels.get(peer_id)?.0.elapsed() < wait {
+            return None;
+        }
+        channels.remove(peer_id).map(|(_, wrapper)| wrapper)
     }
 
     // -- Session activity + targeted cancel ---------------------------
@@ -2348,6 +2361,20 @@ mod tests {
             sched.take_channel("PEER1").is_none(),
             "second take must be empty"
         );
+    }
+
+    /// The answer a round owes the presses before it must not take the channel of
+    /// a press made while that answer was waiting.
+    #[tokio::test(start_paused = true)]
+    async fn take_channel_waiting_leaves_a_younger_channel() {
+        let wait = Duration::from_secs(10);
+        let sched = SyncScheduler::new();
+        sched.register_channel("PEER1", dummy_channel());
+        tokio::time::advance(wait - Duration::from_millis(1)).await;
+        assert!(sched.take_channel_waiting("PEER1", wait).is_none());
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert!(sched.take_channel_waiting("PEER1", wait).is_some());
+        assert!(sched.take_channel_waiting("PEER1", wait).is_none());
     }
 
     #[test]

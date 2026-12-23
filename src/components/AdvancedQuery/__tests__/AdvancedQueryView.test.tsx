@@ -63,23 +63,17 @@ function seededTagId(name: string): string {
   return row.tag_id
 }
 
-/** The tag picker's `list_tags_by_prefix`, over the seeded tags. */
-function tagsByPrefix(args: unknown) {
-  const { prefix } = args as { prefix: string }
-  return TAG_ROWS.filter((r) => r.name.startsWith(prefix))
-}
-
 /**
  * Route IPC by command. `run_advanced_query` resolves the supplied response;
  * `batch_resolve` resolves a single title so the result rows render a page link.
  */
 function routeInvoke(response: AdvancedQueryResponse): void {
-  mockedInvoke.mockImplementation(async (cmd, args) => {
+  mockedInvoke.mockImplementation(async (cmd) => {
     if (cmd === 'run_advanced_query') return response
     if (cmd === 'batch_resolve') return [{ id: 'PAGE001', title: 'Parent page' }]
     // The Tag facet is an id-emitting picker; serve the space's tags
     // so a leaf can be added by NAME and compiles to the tag's ULID.
-    if (cmd === 'list_tags_by_prefix') return tagsByPrefix(args)
+    if (cmd === 'list_all_tags_in_space') return TAG_ROWS
     // The space's saved views: none.
     if (cmd === 'query_by_property') {
       return { items: [], next_cursor: null, has_more: false, total_count: null }
@@ -910,11 +904,11 @@ describe('AdvancedQueryView', () => {
       // Seed the resolver so the LinksTo chip renders the page TITLE, and serve
       // the link picker's page list, in addition to the base IPC routes.
       useResolveStore.getState().batchSet([{ id: 'PAGE_X', title: 'Roadmap', deleted: false }])
-      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'run_advanced_query') return makeResponse()
         if (cmd === 'batch_resolve') return [{ id: 'PAGE001', title: 'Parent page' }]
         if (cmd === 'list_all_pages_in_space') return [{ id: 'PAGE_X', content: 'Roadmap' }]
-        if (cmd === 'list_tags_by_prefix') return tagsByPrefix(args)
+        if (cmd === 'list_all_tags_in_space') return TAG_ROWS
         return null
       })
     })

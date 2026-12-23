@@ -25,9 +25,10 @@ pub enum SyncProgressUpdate {
     /// Op-sync state transitions (Tier 1). Mirrors the
     /// [`SyncEvent::Progress`] / [`SyncEvent::Complete`] /
     /// [`SyncEvent::Error`] envelope, with `state` carrying
-    /// `"complete"` / `"error"` for the terminal cases, and `"in_progress"`
-    /// as the only update of a queued dial the daemon skipped because the
-    /// peer's own session was already running.
+    /// `"complete"` / `"error"` / `"not_found"` for the terminal cases:
+    /// `"not_found"` is a peer that is away, dialled or with no address to
+    /// dial. `"in_progress"` is the only update of a queued dial the daemon
+    /// skipped because the peer's own session was already running.
     Sync {
         state: String,
         remote_device_id: String,

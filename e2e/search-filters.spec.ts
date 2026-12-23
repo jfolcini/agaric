@@ -40,12 +40,36 @@ test.describe('Filter helper popover @search', () => {
 
   test('adds a tag filter via the tag picker → chip', async ({ page }) => {
     const tagPicker = await pickFilterRow(page, 'Tag')
-    // Seed tags (work / personal / idea) come from `list_tags_by_prefix`.
+    // Seed tags (work / personal / idea) come from `list_all_tags_in_space`.
     // The tag items are `role="option"` (combobox/listbox a11y), not buttons.
     await tagPicker.getByRole('option', { name: 'work', exact: true }).click()
     // The popover closes and a `tag:#work` chip appears in the chip bar.
     await expect(page.getByTestId('filter-chip-bar')).toContainText('tag:#work')
     await expect(page.getByPlaceholder('Search blocks...')).toHaveValue(/tag:#work/)
+  })
+
+  test('the tag picker finds any part of a name, and says when there are more (#7492)', async ({
+    page,
+  }) => {
+    for (const name of ['project/quartz', 'quartz-top']) await createTag(page, name)
+    const tagPicker = await pickFilterRow(page, 'Tag')
+    const field = tagPicker.getByRole('combobox', { name: 'Search tags...' })
+    await field.fill('quartz')
+    await expect(tagPicker.getByRole('option')).toHaveText(['quartz-top', 'project/quartz'])
+    await expect(tagPicker.getByText('There are more tags.')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // One more than the picker lists.
+    for (let i = 0; i < 49; i++) await createTag(page, `quartz-${i}`)
+    await pickFilterRow(page, 'Tag')
+    await field.fill('quartz')
+    await expect(tagPicker.getByRole('option')).toHaveCount(50)
+    await expect(
+      tagPicker.getByText('There are more tags. Type more of the name to find them.'),
+    ).toBeVisible()
+    await field.fill('t/quartz')
+    await tagPicker.getByRole('option', { name: 'project/quartz', exact: true }).click()
+    await expect(page.getByTestId('filter-chip-bar')).toContainText('tag:#project/quartz')
   })
 
   test('adds a path:include filter via the text form → chip', async ({ page }) => {
