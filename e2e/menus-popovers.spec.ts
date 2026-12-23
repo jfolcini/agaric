@@ -196,6 +196,9 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     const dropdown = page.getByRole('dialog', { name: 'Date picker' })
     await expect(dropdown).toBeVisible()
 
+    // Radix hears outside presses from a timer it sets as the calendar takes the focus.
+    await expect(dropdown.locator(':focus')).toBeVisible()
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
     // The top-left corner, away from the calendar at the top-right.
     await page.mouse.click(8, 8)
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)

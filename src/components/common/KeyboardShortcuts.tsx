@@ -200,7 +200,7 @@ export function KeyboardShortcuts({
   )
 
   // The global `showShortcuts` keydown listener (default `?`) lives in
-  // `useAppDialogs`: App.tsx mounts this lazy sheet on its first opening, so
+  // `useAppDialogs`: App.tsx mounts this sheet on its first opening, so
   // a listener in here could not open it.
 
   // Close the sheet when the global "close all overlays" shortcut

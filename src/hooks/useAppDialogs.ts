@@ -129,12 +129,11 @@ export function useAppDialogs(): UseAppDialogsReturn {
   }, [])
 
   // ── Global `showShortcuts` listener (default `?`) ───────────────────
-  // The lazy `KeyboardShortcuts` sheet is not mounted until its first
-  // opening, so its chunk stays off the boot path, and can't open itself:
-  // the always-mounted dialog-state owner listens. Routed through
-  // `matchesShortcutBinding` so a Settings rebind is honoured;
-  // skipped while typing in an input / textarea / contenteditable, same
-  // as the sheet's original listener.
+  // The `KeyboardShortcuts` sheet is not mounted until its first opening,
+  // so it can't open itself: the always-mounted dialog-state owner listens.
+  // Routed through `matchesShortcutBinding` so a Settings rebind is honoured;
+  // skipped while typing in an input / textarea / contenteditable, same as
+  // the sheet's original listener.
   useEffect(() => {
     function handleShowShortcuts(e: KeyboardEvent) {
       if (!matchesShortcutBinding(e, 'showShortcuts')) return
