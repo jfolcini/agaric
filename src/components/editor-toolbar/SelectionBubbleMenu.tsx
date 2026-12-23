@@ -458,7 +458,7 @@ export function SelectionBubbleMenu({
         sheetTitle={t('toolbar.link')}
       >
         <PopoverAnchor virtualRef={virtualAnchorRef} />
-        <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)]" data-editor-portal>
+        <PopoverContent align="start" className="w-72" data-editor-portal>
           <LinkEditPopover
             editor={editor}
             isEditing={isEditingLink}

@@ -53,7 +53,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
   Light and Dark come in two looks, Spore print (the default) and Plain, so judge a colour in both.
-  Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
+  A priority is `<Badge tone="priority">`, a due date a `DateChip`, a task's state its checkbox.
   A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
@@ -247,8 +247,7 @@ Before you create a new component, look in `src/components/ui/` (shadcn-style pr
 
 The cross-feature primitives most worth knowing (not exhaustive — see `src/components/ui/` for the full set):
 
-- **Badge** (`src/components/ui/`) — `tone="priority" | "status" | "default"`.
-  The single source for status / priority colouring.
+- **Badge** (`src/components/ui/`) — a word or a number about the thing beside it: `tone="secondary"` for a plain one, `"tag"`, `"property"` and `"metadata"` for what they say, `"priority"` for a level.
 - **IconButton** (`src/components/ui/`) — mandates `tooltip` + `ariaLabel`.
   Use instead of `<Button size="icon">` + bare Lucide icon.
 - **InfoPopover** (`src/components/ui/`) — text the user must be able to read (an explanation, why a control is off, what blocks a task, a footnote no block defines) behind a trigger that opens it on a click, tap, Enter or Space; a tooltip opens on hover and focus only, so a phone never shows it.

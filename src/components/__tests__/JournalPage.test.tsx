@@ -830,7 +830,6 @@ describe('JournalPage', () => {
             }),
           ),
         list_blocks: () => emptyPage,
-        list_unfinished_tasks: () => emptyPage,
         load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
       })
 
@@ -1079,8 +1078,8 @@ describe('JournalPage', () => {
 
   it('shows empty state when page listing fails', async () => {
     // The backend is down for the whole journal load: the range listing, the
-    // auto-create probe's page creation, the template lookup that runs
-    // alongside it, and the overdue-task read all fail.
+    // auto-create probe's page creation and the template lookup that runs
+    // alongside it all fail.
     // The positional `mockRejectedValueOnce` this replaces only covered the
     // first invoke; the rest were answered by the previous test's leaked
     // catch-all implementation (`vi.clearAllMocks()` does not reset one).
@@ -1088,7 +1087,6 @@ describe('JournalPage', () => {
       list_journal_pages_in_range: () => Promise.reject(new Error('Failed to load')),
       create_page_in_space: () => Promise.reject(new Error('Failed to load')),
       query_by_property: () => Promise.reject(new Error('Failed to load')),
-      list_unfinished_tasks: () => Promise.reject(new Error('Failed to load')),
     })
 
     renderJournal()

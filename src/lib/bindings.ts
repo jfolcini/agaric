@@ -276,8 +276,6 @@ export const commands = {
 	 *  intersection ran.
 	 */
 	filteredBlocksQuery: (propertyFilters: PropertyFilter[], tagFilters: TagFilterExpr | null, blockType: string | null, scope: SpaceScope, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("filtered_blocks_query", { propertyFilters, tagFilters, blockType, scope, cursor, limit }, options)),
-	/**  Tauri command: list unfinished tasks before a given date. Delegates to [`list_unfinished_tasks_inner`]. */
-	listUnfinishedTasks: (beforeDate: string, todoStates: string[], cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_unfinished_tasks", { beforeDate, todoStates, cursor, limit, scope }, options)),
 	/**
 	 *  Tauri command: list the active space's tags matching a name prefix.
 	 *  Delegates to [`list_tags_by_prefix_inner`].

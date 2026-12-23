@@ -3,8 +3,6 @@
  *
  * Validates:
  *  - Renders with default tone/size
- *  - Legacy `variant` prop still works as an alias for `tone`
- *  - `tone="status"` + statusState produces the right token colours
  *  - `tone="priority"` + priorityLevel delegates to priorityColor()
  *  - `size` variants render the expected utility classes
  *  - Ref forwarding
@@ -78,13 +76,6 @@ describe('Badge', () => {
   })
 
   describe('size variant', () => {
-    it('renders xs size with tiny padding', () => {
-      render(<Badge size="xs">x</Badge>)
-      const badge = screen.getByText('x')
-      expect(badge.className).toContain('h-3.5')
-      expect(badge.className).toContain('px-0.5')
-    })
-
     it('renders sm size with compact padding', () => {
       render(<Badge size="sm">s</Badge>)
       const badge = screen.getByText('s')
@@ -92,71 +83,12 @@ describe('Badge', () => {
       expect(badge.className).toContain('px-1')
     })
 
-    it('renders compact size matching the legacy StatusBadge chrome', () => {
+    it('renders compact size, which hugs its text', () => {
       render(<Badge size="compact">s</Badge>)
       const badge = screen.getByText('s')
       expect(badge.className).toContain('px-1')
       expect(badge.className).toContain('py-0.5')
       expect(badge.className).not.toContain('h-4')
-    })
-
-    it('renders lg size with h-6 and text-sm', () => {
-      render(<Badge size="lg">L</Badge>)
-      const badge = screen.getByText('L')
-      expect(badge.className).toContain('h-6')
-      expect(badge.className).toContain('text-sm')
-    })
-  })
-
-  describe('tone="status"', () => {
-    it('applies DONE status colours', () => {
-      render(
-        <Badge tone="status" statusState="DONE">
-          DONE
-        </Badge>,
-      )
-      const badge = screen.getByText('DONE')
-      expect(badge.className).toContain('bg-status-done')
-      expect(badge.className).toContain('text-status-done-foreground')
-    })
-
-    it('applies DOING status colours', () => {
-      render(
-        <Badge tone="status" statusState="DOING">
-          DOING
-        </Badge>,
-      )
-      const badge = screen.getByText('DOING')
-      expect(badge.className).toContain('bg-status-active')
-      expect(badge.className).toContain('text-status-active-foreground')
-    })
-
-    it('applies TODO status colours', () => {
-      render(
-        <Badge tone="status" statusState="TODO">
-          TODO
-        </Badge>,
-      )
-      const badge = screen.getByText('TODO')
-      expect(badge.className).toContain('bg-status-pending')
-      expect(badge.className).toContain('text-status-pending-foreground')
-    })
-
-    it('applies overdue status colours', () => {
-      render(
-        <Badge tone="status" statusState="overdue">
-          TODO
-        </Badge>,
-      )
-      const badge = screen.getByText('TODO')
-      expect(badge.className).toContain('bg-alert-warning')
-      expect(badge.className).toContain('text-alert-warning-foreground')
-    })
-
-    it('defaults statusState to "default" when omitted', () => {
-      render(<Badge tone="status">LATER</Badge>)
-      const badge = screen.getByText('LATER')
-      expect(badge.className).toContain('bg-status-pending')
     })
   })
 

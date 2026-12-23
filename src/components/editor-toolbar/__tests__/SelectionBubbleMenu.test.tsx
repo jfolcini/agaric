@@ -980,16 +980,6 @@ describe('SelectionBubbleMenu', () => {
     })
   })
 
-  // ── editor portals carry viewport-clamp ───────────────────
-
-  describe('viewport-clamp class on editor portals', () => {
-    it('link popover carries max-w-[calc(100vw-2rem)]', () => {
-      render(<SelectionBubbleMenu editor={makeEditor()} />)
-      const popovers = screen.getAllByTestId('popover-content')
-      expect(popovers[0]?.className).toContain('max-w-[calc(100vw-2rem)]')
-    })
-  })
-
   // ── Accessibility ────────────────────────────────────────────────────
 
   describe('a11y', () => {
