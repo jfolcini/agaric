@@ -787,7 +787,7 @@ export function PageHeaderMenu({
       {trigger}
       <MenuPopoverContent
         align="end"
-        className="w-80"
+        className="w-96"
         {...menuProps}
         onCloseAutoFocus={onCloseAutoFocus}
       >
