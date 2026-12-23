@@ -661,6 +661,8 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'valeurs obsolètes',
   'integrity.problem.engineRows': 'lignes présentes d’un seul côté',
   'integrity.problem.engineValues': 'valeurs différentes de celles du moteur de synchronisation',
+  'integrity.problem.engineCopies':
+    'blocs que le moteur de synchronisation contient plusieurs fois',
   'integrity.sampleExpected': 'Attendu\u00A0: {{value}}',
   'integrity.sampleActual': 'Trouvé\u00A0: {{value}}',
   'integrity.sampleIdForm': 'Trouvé\u00A0: {{found}} (au lieu de {{expected}})',

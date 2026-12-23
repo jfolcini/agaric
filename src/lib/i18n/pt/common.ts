@@ -652,6 +652,7 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'valores desatualizados',
   'integrity.problem.engineRows': 'linhas que só um dos lados tem',
   'integrity.problem.engineValues': 'valores que diferem do mecanismo de sincronização',
+  'integrity.problem.engineCopies': 'blocos que o mecanismo de sincronização tem mais de uma vez',
   'integrity.sampleExpected': 'Esperado: {{value}}',
   'integrity.sampleActual': 'Encontrado: {{value}}',
   'integrity.sampleIdForm': 'Encontrado: {{found}} (esperado {{expected}})',
