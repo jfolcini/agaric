@@ -65,3 +65,5 @@ The unit suite's related files (nearly all of it), the appearance, settings, con
 ## Review
 
 An independent session re-ran the reds and the gates. Its findings: the lost outline and the cards that took a pick under more contrast without showing it, both fixed here with a red; two rows of the table above named the wrong assertion, corrected; the help text names the journal's picture, which is the next PR's, kept as the issue words it.
+
+CI's `mobile-overflow.spec.ts` then found the look card's print cut off by its tile at 768 and 820 px (red in the run of the first push). The print is now a quarter in the tile's corner, clear of the sample text at every width.

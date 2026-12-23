@@ -68,8 +68,8 @@ export function LookCards(): React.ReactElement {
             >
               {name === 'spore' && (
                 <svg
-                  viewBox="-46 -46 92 92"
-                  className="absolute top-3 -right-5 size-20 stroke-date-due-foreground opacity-60"
+                  viewBox="-46 0 46 46"
+                  className="absolute top-0 right-0 size-12 stroke-date-due-foreground opacity-60"
                   strokeWidth="0.9"
                 >
                   <path d={PRINT} />
