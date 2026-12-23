@@ -90,7 +90,7 @@ impl LoroEngine {
         let tree = self.tree();
         let own = self.doc.peer_id();
         let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        let mut last: HashMap<String, (ID, Option<String>)> = HashMap::new();
+        let mut purged = Vec::new();
         for node in tree.nodes() {
             if !matches!(tree.is_node_deleted(&node), Ok(true)) {
                 continue;
@@ -105,16 +105,13 @@ impl LoroEngine {
             while let Some(TreeParentId::Node(parent)) = tree.parent(deleted) {
                 deleted = parent;
             }
-            let Some(delete_op) = tree.get_last_move_id(&deleted) else {
+            let delete_op = tree.get_last_move_id(&deleted);
+            let deleted_at = delete_op.and_then(|op| self.doc.get_change(op));
+            let (true, Some(delete_op), Some(deleted_at)) =
+                (block_ids.contains(block_id.as_str()), delete_op, deleted_at)
+            else {
                 continue;
             };
-            if !block_ids.contains(block_id.as_str())
-                || last
-                    .get(&block_id)
-                    .is_some_and(|(held, _)| self.deleted_after(*held, delete_op))
-            {
-                continue;
-            }
             let seen = self
                 .doc
                 .frontiers_to_vv(&Frontiers::from_id(delete_op))
@@ -130,14 +127,18 @@ impl LoroEngine {
                         .contains(&content.id())
                 })
                 .and_then(|_| read_text(&meta, FIELD_CONTENT).ok());
-            last.insert(block_id, (delete_op, text));
+            purged.push((deleted_at.lamport, block_id, text));
         }
-        let mut edits: Vec<(String, String)> = last
+        // A block purged twice has two nodes here: the one purged last comes
+        // last, and it answers.
+        purged.sort_unstable();
+        let last: BTreeMap<String, Option<String>> = purged
             .into_iter()
-            .filter_map(|(block_id, (_, text))| Some((block_id, text?)))
+            .map(|(_, block_id, text)| (block_id, text))
             .collect();
-        edits.sort_unstable();
-        edits
+        last.into_iter()
+            .filter_map(|(block_id, text)| Some((block_id, text?)))
+            .collect()
     }
 
     /// Write onto the node a block has now the text this device wrote on the
@@ -243,20 +244,7 @@ impl LoroEngine {
             }
         }
         moved.sort_unstable();
-        moved.dedup_by(|a, b| a.0 == b.0);
         moved
-    }
-
-    /// `held` is the later of the two deletes: the other came before it, or
-    /// neither saw the other and it has the greater id.
-    fn deleted_after(&self, held: ID, other: ID) -> bool {
-        match self
-            .doc
-            .cmp_frontiers(&Frontiers::from_id(held), &Frontiers::from_id(other))
-        {
-            Ok(Some(order)) => order.is_gt(),
-            _ => held > other,
-        }
     }
 
     /// This device created `node`, an ancestor of it was deleted, and that
