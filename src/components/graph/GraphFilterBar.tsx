@@ -1,37 +1,28 @@
 /**
  * GraphFilterBar — multi-dimension filter UI for the graph view.
  *
- * Shows each active filter as a removable pill, plus a `t('graph.filter.addFilter')` button
- * that opens a popover for picking a dimension and value. Built on top of
- * `FilterPill`, Radix `Popover`, and `Select` primitives — no custom
- * overlays or classes.
+ * Shows each active filter as a removable pill, plus the *Add filter* menu
+ * (`AddFilterMenu`) with the graph's own filters.
  *
  * On a phone it is a `FiltersSheet` and the added filters' `line` under it.
  *
  * Controlled component: parent owns the `filters` array and receives change
- * notifications via `onFiltersChange`. Duplicate filters of the same type are
- * replaced rather than stacked.
+ * notifications via `onFiltersChange`. A filter of each type at a time: the
+ * menu leaves out the types in use.
  */
 
 import type { TFunction } from 'i18next'
-import { Filter } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
+import { FILTER_ICONS } from '@/components/filters/filter-icons'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { FiltersSheet } from '@/components/filters/FiltersSheet'
-import { Button } from '@/components/ui/button'
+import { ChoiceRows, FilterForm, ValuesForm } from '@/components/filters/forms/FilterForm'
+import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { FilterPill } from '@/components/ui/filter-pill'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -62,12 +53,6 @@ const STORAGE_KEY = 'agaric:graph-filters'
  */
 function graphFiltersStorageKey(spaceId: string | null): string {
   return spaceId == null ? STORAGE_KEY : `${STORAGE_KEY}:${spaceId}`
-}
-
-/** Tag shape accepted by the tag-dimension selector. Compatible with `TagCacheRow`. */
-export interface GraphFilterBarTag {
-  tag_id: string
-  name: string
 }
 
 /**
@@ -192,8 +177,6 @@ export interface GraphFilterBarProps {
   filters: GraphFilter[]
   /** Called with the next filter list whenever the user adds/removes/clears. */
   onFiltersChange: (filters: GraphFilter[]) => void
-  /** Tag catalogue used to populate the tag dimension. */
-  allTags: GraphFilterBarTag[]
   /** Optional total count of pages — used for the "showing N of M" label. */
   totalCount?: number | undefined
   /** Optional filtered count of pages — used for the "showing N of M" label. */
@@ -256,290 +239,135 @@ function filterLabel(filter: GraphFilter, t: TFunction): string {
 }
 
 // ---------------------------------------------------------------------------
-// Add-filter popover contents
+// Add filter
 // ---------------------------------------------------------------------------
 
-interface AddFilterFormProps {
-  allTags: GraphFilterBarTag[]
-  existingFilters: GraphFilter[]
-  onApply: (filter: GraphFilter) => void
-  onCancel: () => void
+/** Several tags, ticked in the search list. */
+function TagsForm({ onAdd }: { onAdd: (tagIds: string[]) => void }): React.ReactElement {
+  const [tagIds, setTagIds] = useState<string[]>([])
+  return (
+    <FilterForm canAdd={tagIds.length > 0} onAdd={() => onAdd(tagIds)}>
+      <TagSearchList
+        isSelected={(tag) => tagIds.includes(tag.tag_id)}
+        onSelect={({ tag_id }) =>
+          setTagIds((prev) =>
+            prev.includes(tag_id) ? prev.filter((id) => id !== tag_id) : [...prev, tag_id],
+          )
+        }
+      />
+    </FilterForm>
+  )
 }
 
-function AddFilterForm({
-  allTags,
-  existingFilters,
-  onApply,
-  onCancel,
-}: AddFilterFormProps): React.ReactElement {
-  const { t } = useTranslation()
-
-  const [dimension, setDimension] = useState<GraphFilterType | ''>('')
-
-  // Per-dimension state — kept separate so switching dimensions doesn't clobber
-  // half-typed values.
-  const [tagIds, setTagIds] = useState<string[]>([])
-  const [statusValues, setStatusValues] = useState<string[]>([])
-  const [priorityValues, setPriorityValues] = useState<string[]>([])
-  const [boolValue, setBoolValue] = useState<'true' | 'false'>('true')
-
-  // A filter is only applicable once its chosen dimension has a concrete
-  // value. Multi-value dimensions (tag/status/priority) need at least one
-  // selection — an empty array would build a match-everything no-op filter
-  // with a broken pill label ('Tag: 0' / 'Status: '). Boolean dimensions and
-  // `excludeTemplates` always carry a valid value, so they're applicable as
-  // soon as the dimension is picked.
-  const canApply = useMemo(() => {
-    switch (dimension) {
-      case '': {
-        return false
-      }
-      case 'tag': {
-        return tagIds.length > 0
-      }
-      case 'status': {
-        return statusValues.length > 0
-      }
-      case 'priority': {
-        return priorityValues.length > 0
-      }
-      case 'excludeJournal':
-      case 'excludeTemplates':
-      case 'hasBacklinks':
-      case 'hasDueDate':
-      case 'hasScheduledDate': {
-        return true
-      }
-    }
-  }, [dimension, tagIds, statusValues, priorityValues])
-
-  const handleSubmit = useCallback(
-    (e: React.SubmitEvent<HTMLFormElement>) => {
-      e.preventDefault()
-      if (!canApply) return
-      if (!dimension) return
-      let filter: GraphFilter
-      switch (dimension) {
-        case 'tag': {
-          filter = { type: 'tag', tagIds }
-          break
-        }
-        case 'status': {
-          filter = { type: 'status', values: statusValues }
-          break
-        }
-        case 'priority': {
-          filter = { type: 'priority', values: priorityValues }
-          break
-        }
-        case 'hasDueDate': {
-          filter = { type: 'hasDueDate', value: boolValue === 'true' }
-          break
-        }
-        case 'hasScheduledDate': {
-          filter = { type: 'hasScheduledDate', value: boolValue === 'true' }
-          break
-        }
-        case 'hasBacklinks': {
-          filter = { type: 'hasBacklinks', value: boolValue === 'true' }
-          break
-        }
-        case 'excludeTemplates': {
-          filter = { type: 'excludeTemplates', value: true }
-          break
-        }
-        case 'excludeJournal': {
-          filter = { type: 'excludeJournal', value: true }
-          break
-        }
-      }
-      onApply(filter)
+/** The graph's filters; one of each kind at a time, so those in use are left out. */
+function graphFilterItems(
+  t: TFunction,
+  used: ReadonlySet<GraphFilterType>,
+  onAdd: (filter: GraphFilter) => void,
+): AddFilterItem[] {
+  /** Yes or no, for the filters that ask whether a page has something. */
+  const yesNo =
+    (type: 'hasDueDate' | 'hasScheduledDate' | 'hasBacklinks') => (close: () => void) => (
+      <ChoiceRows
+        choices={[
+          { value: 'yes', label: t('graph.filter.yes') },
+          { value: 'no', label: t('graph.filter.no') },
+        ]}
+        onPick={(value) => {
+          onAdd({ type, value: value === 'yes' })
+          close()
+        }}
+      />
+    )
+  const items: (AddFilterItem & { key: GraphFilterType })[] = [
+    {
+      key: 'tag',
+      icon: FILTER_ICONS.tag,
+      label: t('graph.filter.tag'),
+      example: t('filters.example.tag'),
+      form: (close) => (
+        <TagsForm
+          onAdd={(tagIds) => {
+            onAdd({ type: 'tag', tagIds })
+            close()
+          }}
+        />
+      ),
     },
-    [canApply, dimension, tagIds, statusValues, priorityValues, boolValue, onApply],
-  )
-
-  const toggleMultiValue = useCallback(
-    (current: string[], value: string): string[] =>
-      current.includes(value) ? current.filter((v) => v !== value) : [...current, value],
-    [],
-  )
-
-  // Dimensions already in use should be hidden from the "add" selector so the
-  // user can't stack duplicates (replacement would be confusing).
-  const usedTypes = useMemo(() => new Set(existingFilters.map((f) => f.type)), [existingFilters])
-
-  return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- form-level onKeyDown intercepts Escape to cancel; belongs on the form container, not a child control
-    <form
-      className="flex flex-col gap-2"
-      aria-label={t('graph.filter.addFilter')}
-      onSubmit={handleSubmit}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onCancel()
-      }}
-    >
-      <Select
-        value={dimension || '__none__'}
-        onValueChange={(val) => setDimension(val === '__none__' ? '' : (val as GraphFilterType))}
-      >
-        <SelectTrigger size="sm" aria-label={t('graph.filter.selectDimension')}>
-          <SelectValue placeholder={t('graph.filter.selectDimension')} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__none__">{t('graph.filter.selectDimension')}</SelectItem>
-          {!usedTypes.has('tag') && <SelectItem value="tag">{t('graph.filter.tag')}</SelectItem>}
-          {!usedTypes.has('status') && (
-            <SelectItem value="status">{t('graph.filter.status')}</SelectItem>
-          )}
-          {!usedTypes.has('priority') && (
-            <SelectItem value="priority">{t('graph.filter.priority')}</SelectItem>
-          )}
-          {!usedTypes.has('hasDueDate') && (
-            <SelectItem value="hasDueDate">{t('graph.filter.hasDueDate')}</SelectItem>
-          )}
-          {!usedTypes.has('hasScheduledDate') && (
-            <SelectItem value="hasScheduledDate">{t('graph.filter.hasScheduledDate')}</SelectItem>
-          )}
-          {!usedTypes.has('hasBacklinks') && (
-            <SelectItem value="hasBacklinks">{t('graph.filter.hasBacklinks')}</SelectItem>
-          )}
-          {!usedTypes.has('excludeTemplates') && (
-            <SelectItem value="excludeTemplates">{t('graph.filter.excludeTemplates')}</SelectItem>
-          )}
-          {!usedTypes.has('excludeJournal') && (
-            <SelectItem value="excludeJournal">{t('graph.filter.excludeJournal')}</SelectItem>
-          )}
-        </SelectContent>
-      </Select>
-
-      {dimension === 'tag' && (
-        <fieldset className="flex flex-col gap-1 border-0 p-0 m-0">
-          <legend className="sr-only">{t('graph.filter.tagPlural')}</legend>
-          {allTags.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t('graph.filter.tagNoTags')}</p>
-          ) : (
-            // Replace bare `overflow-y-auto` with the shared ScrollArea
-            // primitive (AGENTS.md mandates ScrollArea for every scrollable
-            // container).
-            <ScrollArea className="max-h-40">
-              <div className="flex flex-col gap-1">
-                {allTags.map((tag) => (
-                  <label
-                    key={tag.tag_id}
-                    className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
-                  >
-                    {/*
-                     * The visible <span> is the single source of truth
-                     * for the checkbox's accessible name. We wire it up with
-                     * `aria-labelledby` (not `aria-label`) so the name stays in
-                     * one place — see the matching test in GraphFilterBar.test.
-                     */}
-                    <input
-                      type="checkbox"
-                      aria-labelledby={`graph-tag-${tag.tag_id}`}
-                      checked={tagIds.includes(tag.tag_id)}
-                      onChange={() => setTagIds((c) => toggleMultiValue(c, tag.tag_id))}
-                    />
-                    <span id={`graph-tag-${tag.tag_id}`}>{tag.name}</span>
-                  </label>
-                ))}
-              </div>
-            </ScrollArea>
-          )}
-        </fieldset>
-      )}
-
-      {dimension === 'status' && (
-        <fieldset className="flex flex-col gap-1 border-0 p-0 m-0">
-          <legend className="sr-only">{t('graph.filter.status')}</legend>
-          <div className="flex flex-col gap-1">
-            {GRAPH_STATUS_VALUES.map((v) => (
-              <label
-                key={v}
-                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
-              >
-                <input
-                  type="checkbox"
-                  checked={statusValues.includes(v)}
-                  onChange={() => setStatusValues((c) => toggleMultiValue(c, v))}
-                  aria-label={t(`graph.filter.statusValue.${v}`)}
-                />
-                <span>{t(`graph.filter.statusValue.${v}`)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {dimension === 'priority' && (
-        <fieldset className="flex flex-col gap-1 border-0 p-0 m-0">
-          <legend className="sr-only">{t('graph.filter.priority')}</legend>
-          <div className="flex flex-col gap-1">
-            {PRIORITY_LEVELS.map((v) => (
-              <label
-                key={v}
-                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
-              >
-                <input
-                  type="checkbox"
-                  checked={priorityValues.includes(v)}
-                  onChange={() => setPriorityValues((c) => toggleMultiValue(c, v))}
-                  aria-label={t(`graph.filter.priorityValue.${v}`)}
-                />
-                <span>{t(`graph.filter.priorityValue.${v}`)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {(dimension === 'hasDueDate' ||
-        dimension === 'hasScheduledDate' ||
-        dimension === 'hasBacklinks') && (
-        <Select value={boolValue} onValueChange={(val) => setBoolValue(val as 'true' | 'false')}>
-          <SelectTrigger
-            size="sm"
-            aria-label={t(`graph.filter.${dimension}` as `graph.filter.${GraphFilterType}`)}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="true">{t('graph.filter.yes')}</SelectItem>
-            <SelectItem value="false">{t('graph.filter.no')}</SelectItem>
-          </SelectContent>
-        </Select>
-      )}
-
-      {dimension === 'excludeTemplates' && (
-        <p className="text-xs text-muted-foreground">{t('graph.filter.excludeTemplates')}</p>
-      )}
-
-      {dimension === 'excludeJournal' && (
-        <p className="text-xs text-muted-foreground">{t('graph.filter.excludeJournal')}</p>
-      )}
-
-      <div className="flex items-center justify-end gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={onCancel}
-          aria-label={t('graph.filter.cancel')}
-        >
-          {t('graph.filter.cancel')}
-        </Button>
-        <Button
-          type="submit"
-          variant="default"
-          size="xs"
-          disabled={!canApply}
-          aria-label={t('graph.filter.apply')}
-        >
-          {t('graph.filter.apply')}
-        </Button>
-      </div>
-    </form>
-  )
+    {
+      key: 'status',
+      icon: FILTER_ICONS.state,
+      label: t('graph.filter.status'),
+      example: t('filterState.todo'),
+      form: (close) => (
+        <ValuesForm
+          legend={t('graph.filter.status')}
+          choices={GRAPH_STATUS_VALUES.map((value) => ({
+            value,
+            label: t(`graph.filter.statusValue.${value}`),
+          }))}
+          onAdd={(values) => {
+            onAdd({ type: 'status', values })
+            close()
+          }}
+        />
+      ),
+    },
+    {
+      key: 'priority',
+      icon: FILTER_ICONS.priority,
+      label: t('graph.filter.priority'),
+      example: t('filters.example.priority'),
+      form: (close) => (
+        <ValuesForm
+          legend={t('graph.filter.priority')}
+          choices={PRIORITY_LEVELS.map((value) => ({
+            value,
+            label: t(`graph.filter.priorityValue.${value}`),
+          }))}
+          onAdd={(values) => {
+            onAdd({ type: 'priority', values })
+            close()
+          }}
+        />
+      ),
+    },
+    {
+      key: 'hasDueDate',
+      icon: FILTER_ICONS.due,
+      label: t('graph.filter.hasDueDate'),
+      example: t('graph.filter.yes'),
+      form: yesNo('hasDueDate'),
+    },
+    {
+      key: 'hasScheduledDate',
+      icon: FILTER_ICONS.scheduled,
+      label: t('graph.filter.hasScheduledDate'),
+      example: t('graph.filter.yes'),
+      form: yesNo('hasScheduledDate'),
+    },
+    {
+      key: 'hasBacklinks',
+      icon: FILTER_ICONS.hasBacklinks,
+      label: t('graph.filter.hasBacklinks'),
+      example: t('graph.filter.yes'),
+      form: yesNo('hasBacklinks'),
+    },
+    {
+      key: 'excludeTemplates',
+      icon: FILTER_ICONS.excludeTemplates,
+      label: t('graph.filter.excludeTemplates'),
+      onSelect: () => onAdd({ type: 'excludeTemplates', value: true }),
+    },
+    {
+      key: 'excludeJournal',
+      icon: FILTER_ICONS.excludeJournal,
+      label: t('graph.filter.excludeJournal'),
+      example: '2026-01-31',
+      onSelect: () => onAdd({ type: 'excludeJournal', value: true }),
+    },
+  ]
+  return items.filter((item) => !used.has(item.key))
 }
 
 // ---------------------------------------------------------------------------
@@ -549,7 +377,6 @@ function AddFilterForm({
 export function GraphFilterBar({
   filters,
   onFiltersChange,
-  allTags,
   totalCount,
   filteredCount,
   edgesShown,
@@ -557,7 +384,6 @@ export function GraphFilterBar({
   edgesTruncated,
 }: GraphFilterBarProps): React.ReactElement {
   const { t } = useTranslation()
-  const [popoverOpen, setPopoverOpen] = useState(false)
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const onPhone = isTouch && phoneLayout
@@ -594,16 +420,7 @@ export function GraphFilterBar({
 
   const handleAdd = useCallback(
     (filter: GraphFilter) => {
-      // Replace existing filter of the same type (prevents duplicate pills).
-      const key = getGraphFilterKey(filter)
-      const withoutSameType = filters.filter((f) => f.type !== filter.type)
-      const isExact = filters.some((f) => getGraphFilterKey(f) === key)
-      if (isExact) {
-        setPopoverOpen(false)
-        return
-      }
-      onFiltersChange([...withoutSameType, filter])
-      setPopoverOpen(false)
+      onFiltersChange([...filters, filter])
     },
     [filters, onFiltersChange],
   )
@@ -669,48 +486,21 @@ export function GraphFilterBar({
       />
     )
   })
-  const addFilter = (
-    <Popover
-      open={popoverOpen}
-      onOpenChange={setPopoverOpen}
-      sheetTitle={t('graph.filter.addFilterPopoverLabel')}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="xs"
-          aria-label={t('graph.filter.addFilter')}
-          aria-expanded={popoverOpen}
-        >
-          <Filter className="h-3 w-3" aria-hidden="true" />
-          {t('graph.filter.addFilter')}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-72 max-w-[calc(100vw-2rem)]"
-        align="start"
-        aria-label={t('graph.filter.addFilterPopoverLabel')}
-      >
-        <AddFilterForm
-          allTags={allTags}
-          existingFilters={filters}
-          onApply={handleAdd}
-          onCancel={() => setPopoverOpen(false)}
-        />
-      </PopoverContent>
-    </Popover>
-  )
   const bar = (
     <fieldset
       className="graph-filter-bar m-0 min-w-0 border-0 p-0"
-      aria-label={t('graph.filter.addFilter')}
+      aria-label={t('graph.filter.legend')}
       data-testid="graph-filter-bar"
     >
-      <legend className="sr-only">{t('graph.filter.addFilter')}</legend>
+      <legend className="sr-only">{t('graph.filter.legend')}</legend>
       <FilterBar
         hasChips={shown.length > 0}
         chips={chips}
-        addFilter={addFilter}
+        addFilter={
+          <AddFilterMenu
+            items={graphFilterItems(t, new Set(filters.map((f) => f.type)), handleAdd)}
+          />
+        }
         onClearAll={handleClearAll}
         // Only with a notice to show: FilterBar renders the slot whenever it is given.
         trailing={

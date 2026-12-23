@@ -20,17 +20,20 @@ import { cn } from '@/lib/utils'
 interface SectionGroupHeaderProps extends React.ComponentProps<'div'> {
   /** Render the children inside the consumer's element (e.g. `<h3>`). */
   asChild?: boolean
+  /** A button at the end of the header's row. */
+  action?: React.ReactNode
 }
 
 const SectionGroupHeader = ({
   ref,
   className,
   asChild = false,
+  action,
   children,
   ...props
 }: SectionGroupHeaderProps) => {
   const Comp = asChild ? Slot.Root : 'div'
-  return (
+  const header = (
     <Comp
       ref={ref}
       data-slot="section-group-header"
@@ -42,6 +45,13 @@ const SectionGroupHeader = ({
     >
       {children}
     </Comp>
+  )
+  if (!action) return header
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      {header}
+      {action}
+    </div>
   )
 }
 SectionGroupHeader.displayName = 'SectionGroupHeader'

@@ -368,7 +368,7 @@ describe('toolbar actions at the cursor', () => {
     caretAfter(ed, 'Create')
 
     await user.click(await moreRow(t('toolbar.insertQuery')))
-    await user.type(await screen.findByLabelText(t('queryBuilder.tagPrefix')), 'work')
+    await user.click(await screen.findByRole('option', { name: 'work' }))
     await user.click(screen.getByRole('button', { name: t('queryBuilder.insertButton') }))
 
     expect(lineOf(ed, '{{query')).toEqual(['{{query type:tag expr:work}}', null])

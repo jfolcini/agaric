@@ -103,6 +103,8 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
+- *Move to today*, at the right of the *Overdue* heading in *Tasks*, the Agenda (grouped by date) and the Week view, gives the tasks listed there today's date in place of the one that has passed, due or scheduled.
+  Repeating tasks stay where they are. The toast says how many moved and how many did not, and its *Undo* takes all of them back.
 
 ## Completed panel (Day view)
 

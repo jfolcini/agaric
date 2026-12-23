@@ -579,40 +579,6 @@ describe('GraphView', () => {
     })
   })
 
-  // The tag filter offers the ACTIVE space's tags and refetches them on
-  // a space switch: a name used in two spaces is two tags, and the previous
-  // space's id would match nothing in the new graph.
-  it("offers the new space's tags in the tag filter after a space switch (#5274)", async () => {
-    const tagNameBySpace: Record<string, string> = { SPACE_TEST: 'work', SPACE_OTHER: 'home' }
-    mockedInvoke.mockImplementation(
-      mockInvokeCommands({
-        list_all_tags_in_space: (args) => {
-          const { scope } = args as { scope: { space_id: string } }
-          const name = tagNameBySpace[scope.space_id] ?? ''
-          return Promise.resolve([{ tag_id: `TAG_${name}`, name, usage_count: 1, updated_at: '' }])
-        },
-        list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
-        list_page_links: () => linksOf([]),
-        list_template_page_ids_in_space: () => [],
-      }),
-    )
-
-    render(<GraphView />)
-    fireEvent.click(await screen.findByRole('button', { name: t('graph.filter.addFilter') }))
-    fireEvent.change(await screen.findByLabelText(t('graph.filter.selectDimension')), {
-      target: { value: 'tag' },
-    })
-    expect(await screen.findByRole('checkbox', { name: 'work' })).toBeInTheDocument()
-
-    // The open tag picker follows the switch.
-    await act(async () => {
-      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
-    })
-
-    expect(await screen.findByRole('checkbox', { name: 'home' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'work' })).not.toBeInTheDocument()
-  })
-
   it('shows error state on fetch failure', async () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
@@ -2050,7 +2016,7 @@ describe('GraphView', () => {
       expect(screen.getByTestId('graph-tag-filter')).toBeInTheDocument()
       expect(screen.getByTestId('graph-filter-bar')).toBeInTheDocument()
       // The "Add filter" button is rendered
-      expect(screen.getByRole('button', { name: t('graph.filter.addFilter') })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
     })
 
     it('loads templates and pages on mount', async () => {

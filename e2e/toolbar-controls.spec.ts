@@ -425,7 +425,7 @@ test.describe('the rarer inserts @editor', () => {
     await page.keyboard.press('Delete')
 
     await pressInMore(page, 'Insert query')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query', exact: true }).click()
 
     await expect
@@ -454,7 +454,7 @@ test.describe('the rarer inserts @editor', () => {
     await page.keyboard.type('Just typed')
 
     await pressInMore(page, 'Insert query')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query', exact: true }).click()
 
     const blocks = page.getByTestId('sortable-block')

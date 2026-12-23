@@ -9,41 +9,29 @@
  */
 
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { FilterForm } from '@/components/filters/forms/FilterForm'
 import { FilterValueSelect } from '@/components/filters/forms/FilterValueSelect'
 import {
   STATE_FILTER_VALUES,
   useStateFilterOptions,
 } from '@/components/filters/forms/stateVocabulary'
 import { IncludeExcludeToggle } from '@/components/search/filter-forms/IncludeExcludeToggle'
-import { Button } from '@/components/ui/button'
 import type { FilterToken } from '@/lib/search-query'
 
 export interface SearchStateFilterFormProps {
   onAddFilter: (token: FilterToken) => void
-  onBack: () => void
 }
 
 export function SearchStateFilterForm({
   onAddFilter,
-  onBack,
 }: SearchStateFilterFormProps): React.ReactElement {
   const { t } = useTranslation()
   const stateOptions = useStateFilterOptions()
   const [value, setValue] = useState<string>(STATE_FILTER_VALUES[0])
   const [negate, setNegate] = useState(false)
-
-  // Move focus into the sub-form on open so keyboard users
-  // aren't stranded on document.body when the clicked menu item unmounts.
-  // (Radix's PopoverContent only auto-focuses on the initial open, not on
-  // in-place content swaps, and `autoFocus` is unreliable on the Select
-  // trigger — see FilterHelperPopover.)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    triggerRef.current?.focus()
-  }, [])
 
   function submit() {
     const token: FilterToken = negate
@@ -53,38 +41,20 @@ export function SearchStateFilterForm({
   }
 
   return (
-    <form
-      data-testid="state-filter-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit()
-      }}
-    >
-      <div className="text-sm font-medium">{t('search.filterCategory.state')}</div>
-      <div className="mt-2 flex flex-col gap-2">
-        <IncludeExcludeToggle
-          negate={negate}
-          onChange={setNegate}
-          label={t('search.filterHelper.matchMode')}
-          includeLabel={t('search.filterHelper.include')}
-          excludeLabel={t('search.filterHelper.exclude')}
-        />
-        <FilterValueSelect
-          options={stateOptions}
-          value={value}
-          onValueChange={setValue}
-          triggerRef={triggerRef}
-          ariaLabel={t('search.filterHelper.stateValueLabel')}
-        />
-      </div>
-      <div className="mt-2 flex gap-2 justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={onBack}>
-          {t('search.filterHelper.back')}
-        </Button>
-        <Button type="submit" size="sm">
-          {t('search.filterHelper.add')}
-        </Button>
-      </div>
-    </form>
+    <FilterForm canAdd onAdd={submit} data-testid="state-filter-form">
+      <IncludeExcludeToggle
+        negate={negate}
+        onChange={setNegate}
+        label={t('search.filterHelper.matchMode')}
+        includeLabel={t('search.filterHelper.include')}
+        excludeLabel={t('search.filterHelper.exclude')}
+      />
+      <FilterValueSelect
+        options={stateOptions}
+        value={value}
+        onValueChange={setValue}
+        ariaLabel={t('search.filterHelper.stateValueLabel')}
+      />
+    </FilterForm>
   )
 }

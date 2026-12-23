@@ -9,10 +9,9 @@
  * `src/test-setup.ts`), so `userEvent.selectOptions` drives the value.
  *
  * Coverage:
- *  - renders the form, value control and Back/Add buttons
+ *  - renders the form, value control and Add button
  *  - selecting a value + Add emits a `state` token
  *  - toggling exclude + Add emits a `notState` token
- *  - Back fires onBack
  *  - axe(container) clean
  */
 
@@ -27,21 +26,16 @@ import { t } from '@/lib/i18n'
 
 function setup(): {
   onAddFilter: ReturnType<typeof vi.fn>
-  onBack: ReturnType<typeof vi.fn>
   container: HTMLElement
 } {
   const onAddFilter = vi.fn()
-  const onBack = vi.fn()
-  const { container } = render(<SearchStateFilterForm onAddFilter={onAddFilter} onBack={onBack} />)
-  return { onAddFilter, onBack, container }
+  const { container } = render(<SearchStateFilterForm onAddFilter={onAddFilter} />)
+  return { onAddFilter, container }
 }
 
 const valueSelect = (): HTMLElement =>
   screen.getByLabelText(t('search.filterHelper.stateValueLabel'))
-const addButton = (): HTMLElement =>
-  screen.getByRole('button', { name: t('search.filterHelper.add') })
-const backButton = (): HTMLElement =>
-  screen.getByRole('button', { name: t('search.filterHelper.back') })
+const addButton = (): HTMLElement => screen.getByRole('button', { name: t('filters.add') })
 const excludeRadio = (): HTMLElement =>
   screen.getByRole('radio', { name: t('search.filterHelper.exclude') })
 
@@ -49,10 +43,8 @@ describe('SearchStateFilterForm — render', () => {
   it('renders the form scaffold and controls', () => {
     setup()
     expect(screen.getByTestId('state-filter-form')).toBeInTheDocument()
-    expect(screen.getByText(t('search.filterCategory.state'))).toBeInTheDocument()
     expect(valueSelect()).toBeInTheDocument()
     expect(addButton()).toBeInTheDocument()
-    expect(backButton()).toBeInTheDocument()
     expect(
       screen.getByRole('radiogroup', { name: t('search.filterHelper.matchMode') }),
     ).toBeInTheDocument()
@@ -97,14 +89,6 @@ describe('SearchStateFilterForm — interaction', () => {
     const { onAddFilter } = setup()
     await user.click(addButton())
     expect(onAddFilter).toHaveBeenCalledWith({ kind: 'state', value: 'TODO', span: [0, 0] })
-  })
-
-  it('calls onBack when Back is clicked', async () => {
-    const user = userEvent.setup()
-    const { onBack, onAddFilter } = setup()
-    await user.click(backButton())
-    expect(onBack).toHaveBeenCalledTimes(1)
-    expect(onAddFilter).not.toHaveBeenCalled()
   })
 })
 

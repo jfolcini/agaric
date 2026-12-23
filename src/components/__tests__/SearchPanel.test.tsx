@@ -2676,17 +2676,17 @@ describe('SearchPanel', () => {
         expect(resultIds()).toEqual(['B_NOTES', 'B_PROJECTS'])
       })
 
-      await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+      await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
       await user.click(
         await screen.findByRole('button', {
           name: (name) => name.startsWith(t('search.filterCategory.pathInclude')),
         }),
       )
       await user.type(
-        screen.getByRole('textbox', { name: t('search.filterCategory.pathInclude') }),
+        screen.getByRole('textbox', { name: t('pageBrowser.filter.facetPath') }),
         'Projects',
       )
-      await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+      await user.click(screen.getByRole('button', { name: t('filters.add') }))
 
       expect(input.value).toBe('path:Projects quokka')
       await waitFor(() => {

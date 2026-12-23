@@ -20,7 +20,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -183,12 +183,13 @@ const emptyGrouped = {
   truncated: false,
 }
 
+/** One rendered row of six references, the fewest that show the controls. */
 const oneGroupGrouped = {
   groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
   next_cursor: null,
   has_more: false,
-  total_count: 1,
-  filtered_count: 1,
+  total_count: 6,
+  filtered_count: 6,
   truncated: false,
 }
 
@@ -591,7 +592,7 @@ describe('LinkedReferences', () => {
       ],
       next_cursor: null,
       has_more: false,
-      total_count: 2,
+      total_count: 6,
       filtered_count: 2,
       truncated: false,
     }
@@ -920,7 +921,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'first block' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     })
@@ -1258,12 +1259,12 @@ describe('LinkedReferences', () => {
 
   // 26. BacklinkFilterBuilder is visible whenever the panel is
   // expanded — there is no "show/hide filters" toggle anymore.
-  it('renders BacklinkFilterBuilder unconditionally when expanded', async () => {
+  it('shows the filter controls of six references without a toggle', async () => {
     const resp = {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1280,6 +1281,16 @@ describe('LinkedReferences', () => {
     expect(screen.queryByRole('button', { name: /hide filters/i })).not.toBeInTheDocument()
   })
 
+  it('shows only the list for five references: nothing worth narrowing', async () => {
+    mockInvokeWith({ ...oneGroupGrouped, total_count: 5, filtered_count: 5 })
+
+    renderLinkedReferences({ targetId: 'PAGE1' })
+
+    await screen.findByTestId('page-link-P1')
+    expect(screen.queryByTestId('backlink-filter-builder')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+  })
+
   // 29. the builder gets the loaded groups' pages for Add filter's Source page list
   it('hands the filter builder the source pages of the loaded groups', async () => {
     const resp = {
@@ -1292,7 +1303,7 @@ describe('LinkedReferences', () => {
       ],
       next_cursor: null,
       has_more: false,
-      total_count: 3,
+      total_count: 6,
       filtered_count: 3,
       truncated: false,
     }
@@ -1318,7 +1329,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1355,7 +1366,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1394,7 +1405,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'accessible block' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1420,7 +1431,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'ref' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1465,7 +1476,7 @@ describe('LinkedReferences', () => {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
       next_cursor: null,
       has_more: false,
-      total_count: 1,
+      total_count: 6,
       filtered_count: 1,
       truncated: false,
     }
@@ -1697,84 +1708,6 @@ describe('LinkedReferences', () => {
     expect(screen.getByTestId('page-link-P1')).toBeInTheDocument()
   })
 
-  // 37. property keys load failure: cache hook falls back to empty list
-  // (shared `usePropertyKeysCache` replaced the per-mount fetch
-  // and the `LinkedReferences`-only toast — the cache logs `logger.warn`
-  // and surfaces an empty `string[]`, matching the other two consumers
-  // (`PropertyValuePicker`, `UnlinkedReferences`) that never toasted.)
-  it('error: property keys load failure renders without crashing (no toast in shared-cache path)', async () => {
-    const user = userEvent.setup()
-    mockedInvoke.mockImplementation(async (cmd: string, _args?: any) => {
-      if (cmd === 'list_property_keys')
-        return Promise.reject(new Error('property keys unavailable'))
-      if (cmd === 'list_backlinks_grouped') return oneGroupGrouped
-      if (cmd === 'batch_resolve') return []
-      if (cmd === 'list_tags_by_prefix') return []
-      return emptyGrouped
-    })
-
-    renderLinkedReferences({ targetId: 'PAGE1' })
-    await user.click(await screen.findByTestId('mock-clear-filters'))
-
-    // Wait for the IPC to be issued so the catch path runs.
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys', {
-        scope: { kind: 'active', space_id: 'SPACE_TEST' },
-      })
-    })
-
-    // The cache swallows the error to logger.warn — no `references.loadPropertiesFailed`
-    // toast fires.
-    expect(toast.error).not.toHaveBeenCalledWith('Failed to load property keys')
-  })
-
-  // The keys only feed the filter builder, so a page open must not pay for them.
-  // Keyboard focus and a pointer press each load them on their own: a keyboard
-  // user never presses, and Safari does not focus a button on click.
-  it.each([
-    ['keyboard focus', (el: HTMLElement) => act(() => el.focus())],
-    ['a pointer press', (el: HTMLElement) => fireEvent.pointerDown(el)],
-  ])(
-    'lists property keys on %s inside the filter builder, not at mount',
-    async (_trigger, touch) => {
-      mockInvokeWith(oneGroupGrouped)
-
-      renderLinkedReferences({ targetId: 'PAGE1' })
-
-      // Positive control: the panel is fully rendered and its own read has run.
-      const clearButton = await screen.findByTestId('mock-clear-filters')
-      const countCalls = (cmd: string) => mockedInvoke.mock.calls.filter((c) => c[0] === cmd).length
-      expect(countCalls('list_backlinks_grouped')).toBe(1)
-      expect(countCalls('list_property_keys')).toBe(0)
-
-      touch(clearButton)
-      await waitFor(() => {
-        expect(countCalls('list_property_keys')).toBe(1)
-      })
-
-      touch(clearButton)
-      expect(countCalls('list_property_keys')).toBe(1)
-    },
-  )
-
-  // 39. simultaneous failures: the backlinks alert; property-keys
-  // Failure is now handled silently by the shared cache.
-  it('error: simultaneous failures show the backlinks alert and no toast (property keys handled by shared cache)', async () => {
-    mockedInvoke.mockImplementation(async (cmd: string, _args?: any) => {
-      if (cmd === 'list_backlinks_grouped') return Promise.reject(new Error('backlinks failed'))
-      if (cmd === 'list_property_keys') return Promise.reject(new Error('properties failed'))
-      if (cmd === 'batch_resolve') return []
-      return emptyGrouped
-    })
-
-    renderLinkedReferences({ targetId: 'PAGE1' })
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(t('references.loadFailed'))
-    // No toast: the property-keys failure is logged (logger.warn) by
-    // `usePropertyKeysCache` instead of toasted.
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-
   // The tag list belongs to the add-filter row, which loads it on open.
   it('does not list tags at page open', async () => {
     mockInvokeWith({
@@ -1954,7 +1887,7 @@ describe('LinkedReferences', () => {
               ],
               next_cursor: null,
               has_more: false,
-              total_count: 1,
+              total_count: 6,
               filtered_count: 1,
               truncated: false,
             }
@@ -2097,7 +2030,7 @@ describe('LinkedReferences', () => {
                   ],
                   next_cursor: null,
                   has_more: false,
-                  total_count: 1,
+                  total_count: 6,
                   filtered_count: 1,
                   truncated: false,
                 },

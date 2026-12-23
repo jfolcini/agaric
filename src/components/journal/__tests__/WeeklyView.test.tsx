@@ -52,6 +52,15 @@ vi.mock('@/hooks/useOpenTasks', () => ({
   }),
 }))
 
+const mockedMoveToToday = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+)
+vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
+  moveToToday: mockedMoveToToday,
+}))
+const movedTasks = () => mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((row) => row.id))
+
 // ── Mock DaySection ─────────────────────────────────────────────────
 // Also surfaces `useRescheduleDragSourceEnabled()`, which in production is read
 // deeper in it, by the notes (`useBlockDnD`).
@@ -353,8 +362,11 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     const { container } = renderWeek()
     const overdue = screen.getByRole('region', { name: 'Overdue' })
     const noDate = screen.getByRole('region', { name: 'No date' })
-    expect(within(overdue).getByRole('button')).toHaveTextContent('Overdue 1')
-    expect(within(overdue).getByRole('button')).toHaveClass('text-alert-error-foreground')
+    const overdueHead = within(overdue).getByRole('button', { name: /^Overdue/ })
+    expect(overdueHead).toHaveTextContent('Overdue 1')
+    expect(overdueHead).toHaveClass('text-alert-error-foreground')
+    await user.click(within(overdue).getByRole('button', { name: 'Move to today' }))
+    expect(movedTasks()).toEqual([['OLD']])
     expect(within(noDate).getByRole('button')).toHaveAttribute('aria-expanded', 'false')
     expect(within(noDate).getByRole('button')).toHaveTextContent('No date 2')
     expect(screen.queryAllByTestId('day-task')).toHaveLength(0)
@@ -365,7 +377,7 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
       'true',
     )
     expect(rowsIn(noDate)).toHaveLength(2)
-    await user.click(within(overdue).getByRole('button'))
+    await user.click(overdueHead)
     expect(rowsIn(overdue)).toHaveLength(1)
     expect(overdue.querySelector('[data-date-kind="due"]')).toHaveTextContent('13d ago')
     // A source to drag from, not a day to drop on.
@@ -525,10 +537,14 @@ describe('WeeklyView — seven columns (#7591)', () => {
     const overdue = screen.getByRole('region', { name: 'Overdue' })
     const noDate = screen.getByRole('region', { name: 'No date' })
     expect(within(overdue).getByRole('heading')).toHaveTextContent('Overdue 2')
-    expect(within(overdue).getByRole('heading')).toHaveClass('text-alert-error-foreground')
+    expect(
+      within(overdue).getByRole('heading').closest('.text-alert-error-foreground'),
+    ).toBeInTheDocument()
     expect(textsIn(overdue)[1]).toContain('13d ago')
     expect(within(noDate).getByRole('heading')).toHaveTextContent('No date 2')
     expect(textsIn(noDate)).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Move to today' }))
+    expect(movedTasks()).toEqual([['OLDER', 'OLD']])
     expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
     // A source to drag from, not a day to drop on.
     expect(overdue.closest('[data-drop-date]')).toBeNull()
