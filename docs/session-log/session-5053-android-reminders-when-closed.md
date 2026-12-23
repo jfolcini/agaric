@@ -16,8 +16,9 @@ Facts from the plugin's source (2.8.1), which its documentation does not give:
 - It stores the payload's `sourceJson`, which the caller has to supply.
 - An alarm that has rung leaves the storage, so what is pending has not rung.
 - An alarm whose time passed while the phone was off rings 15 seconds after the start.
+- That alarm is stored again as the `sourceJson` inside what was stored, or as `null` without one, and `pending` fails on a `null` from then on. So the payload holds itself once. A second restart before the alarm rings still leaves a `null`; the hook then cancels everything unread, and that overdue reminder is lost.
 
 Red first:
 
-- `scripts/android-e2e-reminders.mjs`, dispatched on the commits without the feature: `0 reminders were set after leaving the app, not 1` (run 51231109079). Green with it: run 51237021607.
+- `scripts/android-e2e-reminders.mjs`, dispatched on the commits without the feature: `0 reminders were set after leaving the app, not 1` (run 51231109079). Green with it, after the other three scripts: run 51245878360.
 - Every mutant of `hand_over`, `take_back` and `useAndroidReminders` is caught by the Rust and vitest tests. The order of taking back and announcing, and the check that reminders are on, survived the first tests; both now have one.

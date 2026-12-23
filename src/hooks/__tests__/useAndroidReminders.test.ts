@@ -1,7 +1,7 @@
 /**
  * Tests for useAndroidReminders against a small stand-in for the notification
  * plugin's Android half: `batch` stores alarms, `cancel` drops them, `pending`
- * lists them. The assertions are on the alarms left set.
+ * lists them, `restart` restores them. The assertions are on the alarms left set.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -41,6 +41,18 @@ function setVisibility(state: 'visible' | 'hidden'): void {
   document.dispatchEvent(new Event('visibilitychange'))
 }
 
+/**
+ * The phone starts after the time of every alarm: the plugin stores each again
+ * as the `sourceJson` inside what it had stored, or as `null` without one, and
+ * passes over a `null`.
+ */
+function restart(): void {
+  alarms = alarms.map(({ id, sourceJson }) => {
+    const restored = JSON.parse(sourceJson) as Partial<Alarm> | null
+    return { id, sourceJson: restored?.sourceJson ?? 'null' }
+  })
+}
+
 const alarmIds = (): number[] => alarms.map((a) => a.id)
 
 beforeEach(() => {
@@ -53,11 +65,15 @@ beforeEach(() => {
   today = [reminder(1)]
   later = [reminder(2)]
   steps = []
-  h.invoke.mockImplementation(async (command: string, args: { notifications: unknown[] }) => {
+  h.invoke.mockImplementation(async (command: string, args: { notifications?: unknown[] }) => {
     steps.push(command.replace('plugin:notification|', ''))
-    if (command.endsWith('|get_pending')) return alarms.map(({ id }) => ({ id }))
+    if (command.endsWith('|get_pending')) {
+      if (alarms.some((a) => a.sourceJson === 'null')) throw new Error('NullPointerException')
+      return alarms.map(({ id }) => ({ id }))
+    }
     if (command.endsWith('|cancel')) {
-      alarms = alarms.filter((a) => !args.notifications.includes(a.id))
+      const ids = args.notifications
+      alarms = ids ? alarms.filter((a) => !ids.includes(a.id)) : []
       return
     }
     if (command.endsWith('|batch')) {
@@ -101,8 +117,10 @@ describe('useAndroidReminders', () => {
 
     const { sourceJson, ...alarm } = alarms[0] as Alarm
     // What Android stores to set the alarm again is the alarm itself.
-    expect(JSON.parse(sourceJson)).toEqual(JSON.parse(JSON.stringify(alarm)))
-    expect(JSON.parse(sourceJson)).toEqual({
+    const { sourceJson: again, ...stored } = JSON.parse(sourceJson) as Alarm
+    expect(stored).toEqual(JSON.parse(JSON.stringify(alarm)))
+    expect(JSON.parse(again)).toEqual(stored)
+    expect(stored).toEqual({
       id: 1,
       title: 'Task 1',
       body: 'Due today',
@@ -111,6 +129,33 @@ describe('useAndroidReminders', () => {
         at: { date: '2026-09-07T09:00:00.001Z', repeating: false, allowWhileIdle: true },
       },
     })
+  })
+
+  it('takes back a reminder whose time passed while the phone was off', async () => {
+    const { unmount } = renderHook(() => useAndroidReminders())
+    setVisibility('hidden')
+    await waitFor(() => expect(alarmIds()).toEqual([1, 2]))
+    unmount()
+    restart()
+
+    setVisibility('visible')
+    renderHook(() => useAndroidReminders())
+    await waitFor(() => expect(h.handOver).toHaveBeenLastCalledWith([1, 2], true))
+    await waitFor(() => expect(alarmIds()).toEqual([2]))
+  })
+
+  it('starts over when a second restart left an alarm Android cannot read', async () => {
+    const { unmount } = renderHook(() => useAndroidReminders())
+    setVisibility('hidden')
+    await waitFor(() => expect(alarmIds()).toEqual([1, 2]))
+    unmount()
+    restart()
+    restart()
+
+    setVisibility('visible')
+    renderHook(() => useAndroidReminders())
+    await waitFor(() => expect(h.handOver).toHaveBeenLastCalledWith([], true))
+    await waitFor(() => expect(alarmIds()).toEqual([2]))
   })
 
   it('only cancels when the backend has nothing to hand over, as with reminders off', async () => {

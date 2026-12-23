@@ -19,7 +19,7 @@
 
 // oxlint-disable-next-line eslint/no-restricted-imports -- `batch` is a plugin's command, and the bindings hold only ours
 import { invoke } from '@tauri-apps/api/core'
-import { cancel, pending, Schedule } from '@tauri-apps/plugin-notification'
+import { cancel, cancelAll, pending, Schedule } from '@tauri-apps/plugin-notification'
 import { useEffect, useRef } from 'react'
 
 import { useToday } from '@/hooks/useToday'
@@ -35,12 +35,30 @@ function toNotification({ id, title, body, at }: ScheduledReminder): Record<stri
   // Without `allowWhileIdle` the alarm waits for someone to wake the phone.
   const schedule = Schedule.at(new Date(at), false, true)
   const notification = { id, title, body, channelId: CHANNEL_ID, schedule }
-  return { ...notification, sourceJson: JSON.stringify(notification) }
+  // An alarm whose time passed while the phone was off is stored again at the
+  // start, as the `sourceJson` inside what was stored.
+  const stored = { ...notification, sourceJson: JSON.stringify(notification) }
+  return { ...notification, sourceJson: JSON.stringify(stored) }
+}
+
+/** Cancel the alarms that have not rung; answers with their numbers. */
+async function cancelWaiting(): Promise<number[]> {
+  let waiting: number[]
+  try {
+    waiting = (await pending()).map((notification) => notification.id)
+  } catch (err) {
+    // A second restart before such an alarm rang leaves an entry `pending`
+    // fails on, now and every time after. `cancelAll` removes it unread.
+    logger.warn('useAndroidReminders', 'the waiting reminders cannot be read', undefined, err)
+    await cancelAll()
+    return []
+  }
+  if (waiting.length > 0) await cancel(waiting)
+  return waiting
 }
 
 async function handOver(): Promise<void> {
-  const waiting = (await pending()).map((notification) => notification.id)
-  if (waiting.length > 0) await cancel(waiting)
+  const waiting = await cancelWaiting()
   const onScreen = document.visibilityState === 'visible'
   const reminders = unwrap(await commands.handOverReminders(waiting, onScreen))
   if (reminders.length === 0) return

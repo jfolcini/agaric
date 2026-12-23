@@ -51,7 +51,7 @@ const ENABLED_KEY: &str = "reminders.enabled";
 const TIME_KEY: &str = "reminders.time";
 /// Prefix of the fired-ledger keys: `reminders.fired.<BLOCK_ID>|<YYYY-MM-DD>`.
 const LEDGER_PREFIX: &str = "reminders.fired.";
-/// Ledger rows older than this are pruned on each fire.
+/// Ledger rows older than this are pruned on each fire and each hand-over.
 const LEDGER_RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
 /// `app_settings` key: the Android reminder channel's name, in the UI language.
 const CHANNEL_NAME_KEY: &str = "reminders.channel_name";
@@ -318,14 +318,14 @@ pub async fn fire_due_reminders(
         }
     }
     if fired > 0 {
-        prune_ledger(pool).await?;
+        prune_ledger(pool, crate::db::now_ms()).await?;
     }
     Ok(fired)
 }
 
 /// Drop ledger rows older than [`LEDGER_RETENTION_MS`].
-async fn prune_ledger(pool: &SqlitePool) -> Result<(), AppError> {
-    let cutoff = crate::db::now_ms().saturating_sub(LEDGER_RETENTION_MS);
+async fn prune_ledger(pool: &SqlitePool, now_ms: i64) -> Result<(), AppError> {
+    let cutoff = now_ms.saturating_sub(LEDGER_RETENTION_MS);
     let pattern = format!("{LEDGER_PREFIX}%");
     sqlx::query!(
         "DELETE FROM app_settings WHERE key LIKE ? AND updated_at < ?",
@@ -394,6 +394,7 @@ pub async fn hand_over(
     let now_ms = now.timestamp_millis();
     take_back(pool, now_ms, cancelled).await?;
     fire_due_reminders(pool, now.naive_local(), notify).await?;
+    prune_ledger(pool, now_ms).await?;
 
     let settings = get_settings(pool).await?;
     if !settings.enabled {
@@ -877,6 +878,25 @@ mod tests {
             .execute(pool)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn hand_over_prunes_the_ledger_when_the_tick_announces_nothing() {
+        let now = local(TODAY, "08:59");
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        sqlx::query(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES
+             ('reminders.fired.01OLD|2026-08-01', '1', ?)",
+        )
+        .bind(now.timestamp_millis() - LEDGER_RETENTION_MS - 1)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let sink = recording_sink(&Arc::default());
+
+        hand_over(&pool, now, &[], false, &*sink).await.unwrap();
+        assert_eq!(ledger_count(&pool).await, 0);
     }
 
     #[tokio::test]
