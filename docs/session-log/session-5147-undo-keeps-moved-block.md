@@ -24,6 +24,17 @@ Shown red with only the tests added: the probe of the third reading read X in th
 
 By `just falsify`, each red on the assertion predicted: the call taken out (the three tests that leave a block read the page without B's blocks); audit rows counted as local (the same three); any op counted as a placement (A's own edited block stayed on the page); the walk going down through another device's block (the block under it moved up beside it); a trashed block moved too (the undo failed, the block being deleted); the run ordered by id (B's two blocks swapped); the chain read from its near end (the redone create left nothing); a move's parent not read, and the oldest placement in place of the newest (the block A dragged in stayed); one slot for the whole run (B's two blocks swapped); any origin taken for a create (the undone restore left B's block on the page).
 
+**The independent review** (`review-branch`, a session of its own) reproduced the three reds and two of the falsifications, ran the gates green, and found:
+
+- The moves the undo appends were ordinary user ops, so the positional Ctrl+Z took the newest of them for the person's last action and failed on it (`NonReversible`), with A's older actions out of its reach. Fixed: the moves are appended as `Actor::Housekeeping`, which the positional undo's allow-list leaves out, as the repairs' ops are. Red first: `the_next_ctrl_z_passes_over_the_moves_the_undo_made_7586` failed on `NonReversible { op_type: "move_block" }`.
+- Found while fixing it: such a move then read as this device's placement, so the undo of the block above took B's block to the Trash after all. Fixed: housekeeping ops are left out of "whose block". Red first: `a_block_one_undo_moved_out_is_moved_out_by_the_next_7586` read no block on the page where B's was expected.
+- A reorder by this device under the same parent counts as placing the block. Kept, and said in the function's doc comment.
+- The dropped readings' reasons were not on the issue yet: posted with the PR.
+
+By `just falsify`: the moves run as the user (both new tests red as above); no origin left out (the second red).
+
+Seen on the way and not this change's: a block deleted, then its parent, both before one sync, has its own Trash time on the deleting device and the parent's on the other (a probe with two plain deletes, no undo). The second new test syncs between its two undos for that reason.
+
 `apply_reverses_in_order` stood at clippy's line limit, so the `UndoResult` it builds is lifted into `undo_result`, unchanged.
 
 Mutants on the changed lines of `history.rs` (`cargo mutants --no-config --in-place --in-diff`, the tests of `agaric` and `agaric-tests` that name undo, redo, revert or history): 14 tested, 6 caught, 8 unviable, none missed. The caught ones are the four in the two new functions and two whole-function replacements of `apply_reverses_in_order`; the unviable ones need an `UndoResult::default()` that does not exist, or break the `let` chain at the call.

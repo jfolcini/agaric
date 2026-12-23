@@ -383,3 +383,64 @@ async fn undo_of_a_page_s_create_takes_its_blocks_to_the_trash_7586() {
     a.mat.shutdown();
     b.mat.shutdown();
 }
+
+/// The Ctrl+Z after such an undo, with nothing left on the undo stack, goes by
+/// the page's op log: it takes back what A did before, not the move the undo
+/// made of B's block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_next_ctrl_z_passes_over_the_moves_the_undo_made_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
+    let first = a.block(&page, "first").await;
+    met(&a, &b, &SPACE).await;
+    let moved = b.block(&page, "B's block").await;
+    let new = a.block(&page, "A's new block").await;
+    sync(&a, &b).await;
+    b.move_under(&moved, &new).await;
+    sync(&a, &b).await;
+    a.undo(a.create_of(&new).await).await;
+
+    let undone =
+        crate::commands::undo_page_group_inner(&a.pool, a.id, &a.mat, page.to_string(), 0, 0)
+            .await
+            .unwrap();
+    a.mat.flush_background().await.unwrap();
+    sync(&a, &b).await;
+
+    let taken_back: Vec<_> = undone.iter().map(|u| u.block_id.clone()).collect();
+    assert_eq!(taken_back, [Some(first.to_string())]);
+    for dev in [&a, &b] {
+        assert_eq!(dev.children(&page).await, ids(&[&moved]), "{}", dev.id);
+        assert!(dev.trashed(&first).await, "{}", dev.id);
+        assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
+    }
+    assert_same_notes(&a, &b, &SPACE).await;
+}
+
+/// B's block, moved out by one undo to under A's outer block, is still not
+/// A's: the undo of the outer block's create moves it out again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
+    let outer = a.block(&page, "A's outer block").await;
+    met(&a, &b, &SPACE).await;
+    let moved = b.block(&page, "B's block").await;
+    let new = a.block(&outer, "A's new block").await;
+    sync(&a, &b).await;
+    b.move_under(&moved, &new).await;
+    sync(&a, &b).await;
+    a.undo(a.create_of(&new).await).await;
+    sync(&a, &b).await;
+    assert_eq!(a.children(&outer).await, ids(&[&moved]));
+
+    a.undo(a.create_of(&outer).await).await;
+    sync(&a, &b).await;
+
+    for dev in [&a, &b] {
+        assert_eq!(dev.children(&page).await, ids(&[&moved]), "{}", dev.id);
+        assert!(dev.trashed(&outer).await, "{}", dev.id);
+        assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
+    }
+    assert_same_notes(&a, &b, &SPACE).await;
+}

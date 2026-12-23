@@ -24,6 +24,7 @@ use agaric_store::pagination;
 use agaric_store::pagination::HistoryEntry;
 use agaric_store::pagination::PageResponse;
 use agaric_store::space::SpaceScope;
+use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
 use super::*;
 
@@ -1198,9 +1199,13 @@ async fn is_a_create_or_its_redo(tx: &mut CommandTx, op: &OpRef) -> Result<bool,
 /// siblings, in their order, so the delete's cascade takes only what this
 /// device made (`merge_blocks_inner` moves a merged block's children out the
 /// same way). A block is this device's when its newest local create or move
-/// names the parent it has now; what lies under another device's block goes
-/// with it. A block with no parent has no place a block could take, so
-/// nothing moves.
+/// names the parent it has now, a reorder under that parent included; what
+/// lies under another device's block goes with it. A block with no parent has
+/// no place a block could take, so nothing moves.
+///
+/// The moves are appended as [`Actor::Housekeeping`]: the person did not make
+/// them, so the positional undo passes over them, and a later undo does not
+/// take them for this device's placement of the block.
 async fn move_out_what_other_devices_placed(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
@@ -1214,6 +1219,7 @@ async fn move_out_what_other_devices_placed(
     else {
         return Ok(());
     };
+    let housekeeping = Actor::Housekeeping.origin_tag();
     // The walk starts at the block itself, which is this device's, and goes
     // down only through this device's blocks.
     let placed_by_others = sqlx::query_scalar!(
@@ -1225,6 +1231,7 @@ async fn move_out_what_other_devices_placed(
                                           json_extract(o.payload, '$.parent_id'))
                             FROM op_log o
                            WHERE o.block_id = b.id AND o.is_replicated = 0
+                             AND o.origin <> ?2
                              AND o.op_type IN ('create_block', 'move_block')
                            ORDER BY o.created_at DESC, o.seq DESC LIMIT 1),
                       below.depth + 1, b.position
@@ -1233,21 +1240,23 @@ async fn move_out_what_other_devices_placed(
            )
            SELECT id AS "id!: String" FROM below WHERE NOT ours ORDER BY depth, position, id"#,
         block_id,
+        housekeeping,
     )
     .fetch_all(&mut ***tx)
     .await?;
-    for (id, slot) in placed_by_others.into_iter().zip(index..) {
-        super::blocks::move_ops::move_block_in_tx(
-            tx,
-            state,
-            device_id,
-            id,
-            Some(parent.as_str().to_owned()),
-            slot,
-        )
-        .await?;
-    }
-    Ok(())
+    let moves = async {
+        for (id, slot) in placed_by_others.into_iter().zip(index..) {
+            let parent = Some(parent.as_str().to_owned());
+            super::blocks::move_ops::move_block_in_tx(tx, state, device_id, id, parent, slot)
+                .await?;
+        }
+        Ok(())
+    };
+    let context = ActorContext {
+        actor: Actor::Housekeeping,
+        request_id: format!("undo:move-out:{}", crate::db::now_ms()),
+    };
+    ACTOR.scope(context, moves).await
 }
 
 /// `RestoreBlock` arm of [`apply_reverse_in_tx`]: cascade restore (same as
