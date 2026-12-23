@@ -19,6 +19,8 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
   Selecting text in another app offers *Agaric* in the menu beside *Copy*, which does the same.
 - **Hold Agaric's icon on Android** for *New note* (Quick Capture), *Today* (the journal's Day view) and *Search* (the search sheet on *All pages*); drag one out to keep it on the home screen.
   They are there once Agaric has been opened, named in its language, and open over the page you left.
+- **Add the *Quick capture* tile on Android**: pull down the quick settings, press the pencil, and drag *Quick capture* in from the tiles below.
+  It opens Quick Capture, after the phone is unlocked if it was locked, and is named in the phone's language.
 
 ## How agents connect
 
