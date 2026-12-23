@@ -113,7 +113,7 @@ export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement
         <div
           onBlur={onBlur}
           onKeyDown={onKeyDown}
-          className="pointer-events-auto absolute -inset-x-(--pane-gutter) -top-(--pane-gutter) h-7 border-b border-border/40 bg-background px-(--pane-gutter)"
+          className="pointer-events-auto absolute -inset-x-(--pane-gutter) -top-(--pane-gutter) h-7 border-b border-border/40 bg-background pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))]"
         >
           {shown.bar}
         </div>

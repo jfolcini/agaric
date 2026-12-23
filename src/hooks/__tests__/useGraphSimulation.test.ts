@@ -11,7 +11,7 @@
 import { act, render } from '@testing-library/react'
 import { forceSimulation } from 'd3-force'
 import { select } from 'd3-selection'
-import { zoom, zoomIdentity } from 'd3-zoom'
+import { zoom, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -102,6 +102,7 @@ vi.mock('d3-selection', () => ({
 vi.mock('d3-zoom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('d3-zoom')>()),
   zoom: vi.fn(() => ({
+    extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     scaleBy: vi.fn(),
@@ -803,9 +804,9 @@ describe('useGraphSimulation', () => {
       })
     }
 
-    /** The transforms handed to d3-zoom, in order. */
-    function transformsApplied(): unknown[] {
-      const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as {
+    /** The transforms handed to the d3-zoom of the nth setup, in order. */
+    function transformsApplied(setup = 0): unknown[] {
+      const zoomInstance = vi.mocked(zoom).mock.results[setup]?.value as {
         transform: { mock: { calls: unknown[][] } }
       }
       return zoomInstance.transform.mock.calls.map((c) => c[1])
@@ -849,6 +850,81 @@ describe('useGraphSimulation', () => {
         { x: 10, y: 10 },
       ])
       expect(transformsApplied()).toHaveLength(1)
+    })
+
+    /** The worker posts a frame of a layout still moving, and it is drawn. */
+    function frame(points: typeof SETTLED): void {
+      const worker = MockWorker.instances.at(-1) as InstanceType<typeof MockWorker>
+      let draw: FrameRequestCallback | undefined
+      vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+        draw = cb
+        return 1
+      })
+      act(() => {
+        worker.dispatch('message', {
+          data: {
+            type: 'tick',
+            positions: new Float32Array(points.flatMap((p) => [p.x, p.y])),
+            count: points.length,
+          },
+        })
+        draw?.(0)
+      })
+    }
+
+    it.each([
+      { moved: false, fitsAtSettle: 1 },
+      { moved: true, fitsAtSettle: 0 },
+    ])(
+      'fits the first frame, and at settle $fitsAtSettle more when the user moved the view: $moved',
+      ({ moved, fitsAtSettle }) => {
+        const first = [
+          { x: 0, y: 0 },
+          { x: 400, y: 400 },
+        ]
+        render(
+          React.createElement(Harness, {
+            nodes: makeNodes(),
+            edges: makeEdges(),
+            onResult: () => {},
+          }),
+        )
+
+        frame(first)
+        frame(SETTLED)
+        expect(transformsApplied()).toEqual([fitTransform(first, 800, 600)])
+
+        vi.mocked(zoomTransform).mockReturnValueOnce(
+          moved ? zoomIdentity.scale(3) : (transformsApplied()[0] as ZoomTransform),
+        )
+        settleWorker()
+        expect(transformsApplied().slice(1)).toEqual(
+          Array.from({ length: fitsAtSettle }, () => fitTransform(SETTLED, 800, 600)),
+        )
+      },
+    )
+
+    it('fits the first frame of a second fresh layout too', () => {
+      render(
+        React.createElement(Harness, {
+          nodes: makeNodes(),
+          edges: makeEdges(),
+          onResult: () => {},
+        }),
+      )
+      frame(SETTLED)
+
+      // The worker dies, and the fallback lays the graph out from nothing.
+      const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
+      act(() => worker.dispatch('error', { type: 'error', error: new Error('boom') }))
+      const sim = vi.mocked(forceSimulation).mock.results[0]?.value as {
+        on: { mock: { calls: [string, () => void][] } }
+        nodes: { mockReturnValue: (nodes: unknown[]) => void }
+      }
+      sim.nodes.mockReturnValue(SETTLED)
+      expect(transformsApplied(1)).toEqual([])
+      sim.on.mock.calls.find(([event]) => event === 'tick')?.[1]()
+      expect(transformsApplied(1)).toEqual([fitTransform(SETTLED, 800, 600)])
     })
 
     it('does not fit over a viewport kept from the last visit (#5434)', () => {

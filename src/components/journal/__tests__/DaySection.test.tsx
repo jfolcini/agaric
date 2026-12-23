@@ -520,10 +520,16 @@ describe('DaySection', () => {
 
     render(<DaySection entry={entry} mode="daily" onAddBlock={noop} />)
 
-    const stack = screen.getByTestId('due-panel').parentElement?.parentElement as HTMLElement
-    expect(stack).toHaveClass('mt-6', 'flex', 'flex-col', 'gap-4', '[&>:empty]:hidden')
-    expect(stack).toContainElement(screen.getByTestId('linked-references'))
-    expect(stack).toContainElement(screen.getByTestId('done-panel'))
+    const panels = ['due-panel', 'done-panel', 'linked-references'].map((id) =>
+      screen.getByTestId(id),
+    )
+    // Under the notes the wrappers between the stack and a panel are `contents`.
+    const stack = panels[0]?.closest('.flex-col.gap-4') as HTMLElement
+    expect(stack).toHaveClass('mt-6', 'flex')
+    for (const panel of panels) {
+      expect(stack).toContainElement(panel)
+      expect(panel.parentElement).toHaveClass('not-has-[>section]:hidden')
+    }
   })
 
   // 14. Does NOT render DuePanel/DonePanel in weekly mode

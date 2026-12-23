@@ -51,6 +51,8 @@ export function getInlinePropertyLimit(isMobile: boolean): number {
 
 export interface BlockInlineControlsProps {
   blockId: string
+  /** See {@link TaskMarkerButton}. */
+  textId?: string | undefined
   todoState?: (string | null) | undefined
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }
@@ -59,6 +61,8 @@ export interface BlockMetadataRowProps {
   blockId: string
   priority?: (string | null) | undefined
   onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  /** A finished or cancelled task, whose due date is never urgent. */
+  closed?: boolean | undefined
   dueDate?: (string | null) | undefined
   scheduledDate?: (string | null) | undefined
   /**
@@ -471,7 +475,12 @@ function AttachmentBadge({
  * hiding it moved the text left under the user's eyes.
  */
 export const BlockInlineControls = React.memo(
-  ({ blockId, todoState, onSetTodo }: BlockInlineControlsProps): React.ReactElement | null => {
+  ({
+    blockId,
+    textId,
+    todoState,
+    onSetTodo,
+  }: BlockInlineControlsProps): React.ReactElement | null => {
     const isTouch = useIsTouch()
 
     // Only a task has a checkbox, so a plain line keeps no room for one: a
@@ -496,7 +505,12 @@ export const BlockInlineControls = React.memo(
         )}
       >
         {task !== null && (
-          <TaskMarkerButton blockId={blockId} todoState={task} onSetTodo={onSetTodo} />
+          <TaskMarkerButton
+            blockId={blockId}
+            textId={textId}
+            todoState={task}
+            onSetTodo={onSetTodo}
+          />
         )}
       </div>
     )
@@ -520,6 +534,7 @@ export const BlockMetadataRow = React.memo(
     blockId,
     priority,
     onTogglePriority,
+    closed,
     dueDate,
     scheduledDate,
     onOpenDatePicker,
@@ -601,6 +616,7 @@ export const BlockMetadataRow = React.memo(
           <DateChip
             kind="due"
             date={dueDate}
+            closed={closed}
             {...(readOnly ? {} : chipTrigger(() => onOpenDatePicker?.(blockId, 'due')))}
           />
         )}

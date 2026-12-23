@@ -37,6 +37,16 @@ function recentBookmarkToggle(page: Page, title: string): Locator {
     .getByRole('button', { name: `Bookmark ${title}`, exact: true })
 }
 
+/** Under a key not declared a ref, a ref is its id as text and blocks nothing. */
+function declareBlockedBy(page: Page): Promise<unknown> {
+  return ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'blocked_by',
+    valueType: 'ref',
+    options: null,
+  })
+}
+
 function recentRow(page: Page, pageId: string): Locator {
   return page.getByTestId(`palette-recent-${pageId}`)
 }
@@ -89,6 +99,7 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
 
   test('a tap on a blocked task’s indicator says what blocks it', async ({ page }) => {
     await waitForBoot(page)
+    await declareBlockedBy(page)
     await ipc(page, 'set_property', {
       blockId: FIX_LOGIN_BUG,
       key: 'blocked_by',
@@ -108,6 +119,7 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
     page,
   }) => {
     await waitForBoot(page)
+    await declareBlockedBy(page)
     const blockOn = (blocker: string) =>
       ipc(page, 'set_property', {
         blockId: FIX_LOGIN_BUG,

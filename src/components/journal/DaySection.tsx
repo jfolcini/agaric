@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DonePanel } from '@/components/agenda/DonePanel'
 import { DuePanel } from '@/components/agenda/DuePanel'
+import { COLUMN_FILL_CLASS } from '@/components/agenda/outline-row'
 import { LinkedReferences } from '@/components/backlinks/LinkedReferences'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
@@ -104,6 +105,9 @@ interface DaySectionProps {
    */
   templatePreview?: readonly JournalTemplatePreviewBlock[] | null | undefined
 }
+
+/** A panel of the day; one that lists nothing (yet) takes no gap. */
+const PANEL_CLASS = cn('not-has-[>section]:hidden', COLUMN_FILL_CLASS)
 
 /** Placeholder min-height while a lazy day waits to enter the viewport. */
 const LAZY_PLACEHOLDER_MIN_HEIGHT = 200
@@ -458,100 +462,108 @@ function DaySectionInner({
       {!hideHeading && dayHeader && (
         <Separator data-testid="day-header-separator" className={cn('mt-2', !emptyRow && 'mb-3')} />
       )}
-      {/* A daily day with no page yet still names itself, with nothing to act on. */}
-      {hideHeading && !entry.pageId && <DayHeader date={entry.date} />}
-      {/* Single delete-confirm dialog (Part A) — the heading's and the daily
+      <div
+        className={cn(
+          mode === 'daily' &&
+            'tasks-beside:mr-[calc(-1*var(--side-room))] tasks-beside:grid tasks-beside:grid-cols-[minmax(0,1fr)_calc(var(--side-room)-3rem)] tasks-beside:grid-rows-[auto_1fr] tasks-beside:gap-x-12',
+        )}
+      >
+        <div>
+          {/* A daily day with no page yet still names itself, with nothing to act on. */}
+          {hideHeading && !entry.pageId && <DayHeader date={entry.date} />}
+          {/* Single delete-confirm dialog (Part A) — the heading's and the daily
           menu's delete both route through `usePageDeleteAction.requestDelete`. */}
-      <ConfirmDialog {...deleteConfirmDialogProps} />
+          <ConfirmDialog {...deleteConfirmDialogProps} />
 
-      {entry.pageId &&
-        (shouldLazyMount && !hasEntered ? (
-          <div
-            ref={lazyRef}
-            data-testid="day-section-lazy-placeholder"
-            data-date={entry.dateStr}
-            // oxlint-disable-next-line react/refs -- `measuredHeightRef` holds the last measured height purely to size the lazy placeholder; mirroring it into state would re-render every day section on every measurement, which is exactly what the lazy mount exists to avoid; see #4406
-            style={{ minHeight: measuredHeightRef.current ?? LAZY_PLACEHOLDER_MIN_HEIGHT }}
-            aria-hidden="true"
-          />
-        ) : (
-          <div ref={contentRef}>
-            <PageBlockStoreProvider pageId={entry.pageId}>
-              {mode === 'daily' ? (
-                <DayPageEditor
-                  pageId={entry.pageId}
-                  date={entry.date}
-                  actions={dailyActions}
-                  onDeleteRequest={
-                    dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
-                  }
-                  onNavigateToPage={onNavigateToPage}
-                  onAddBlock={() => void onAddBlock(entry.dateStr)}
-                  onZoomChange={setZoomedBlockId}
-                />
-              ) : (
-                <BlockTree
-                  parentId={entry.pageId}
-                  onNavigateToPage={onNavigateToPage}
-                  autoCreateFirstBlock={firstBlockRequested}
-                />
-              )}
-            </PageBlockStoreProvider>
-          </div>
-        ))}
+          {entry.pageId &&
+            (shouldLazyMount && !hasEntered ? (
+              <div
+                ref={lazyRef}
+                data-testid="day-section-lazy-placeholder"
+                data-date={entry.dateStr}
+                // oxlint-disable-next-line react/refs -- `measuredHeightRef` holds the last measured height purely to size the lazy placeholder; mirroring it into state would re-render every day section on every measurement, which is exactly what the lazy mount exists to avoid; see #4406
+                style={{ minHeight: measuredHeightRef.current ?? LAZY_PLACEHOLDER_MIN_HEIGHT }}
+                aria-hidden="true"
+              />
+            ) : (
+              <div ref={contentRef}>
+                <PageBlockStoreProvider pageId={entry.pageId}>
+                  {mode === 'daily' ? (
+                    <DayPageEditor
+                      pageId={entry.pageId}
+                      date={entry.date}
+                      actions={dailyActions}
+                      onDeleteRequest={
+                        dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
+                      }
+                      onNavigateToPage={onNavigateToPage}
+                      onAddBlock={() => void onAddBlock(entry.dateStr)}
+                      onZoomChange={setZoomedBlockId}
+                    />
+                  ) : (
+                    <BlockTree
+                      parentId={entry.pageId}
+                      onNavigateToPage={onNavigateToPage}
+                      autoCreateFirstBlock={firstBlockRequested}
+                    />
+                  )}
+                </PageBlockStoreProvider>
+              </div>
+            ))}
 
-      {/* Daily mode's empty state sits right under the day's block tree, ahead of the agenda
+          {/* Daily mode's empty state sits right under the day's block tree, ahead of the agenda
           panels, so the CTA stays next to what it adds to. */}
-      {!entry.pageId && !compact && templatePreview != null && (
-        <button
-          type="button"
-          data-testid="journal-template-preview"
-          className="flex w-full cursor-text flex-col gap-1 rounded-md text-left text-muted-foreground focus-ring-visible"
-          onClick={handleAddFirstBlock}
-        >
-          {templatePreview.map((block) => (
-            <span
-              key={block.id}
-              className="block min-h-6 text-sm"
-              style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
+          {!entry.pageId && !compact && templatePreview != null && (
+            <button
+              type="button"
+              data-testid="journal-template-preview"
+              className="flex w-full cursor-text flex-col gap-1 rounded-md text-left text-muted-foreground focus-ring-visible"
+              onClick={handleAddFirstBlock}
             >
-              {renderRichContent(block.content, { inline: true })}
-            </span>
-          ))}
-          <span className="mt-2 block text-xs">{t('journal.templatePreviewHint')}</span>
-        </button>
-      )}
-      {!entry.pageId && !compact && templatePreview == null && (
-        <EmptyState
-          icon={CalendarIcon}
-          message={t('journal.noBlocks', { date: entry.displayDate })}
-          compact
-          action={
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-3 mx-auto flex items-center gap-1"
-                onClick={handleAddFirstBlock}
-              >
-                <Plus className="h-4 w-4" />
-                {t('journal.addFirstBlock')}
-              </Button>
-              <p className="text-xs text-muted-foreground mt-2">{t('journal.emptyHint')}</p>
-            </>
-          }
-        />
-      )}
+              {templatePreview.map((block) => (
+                <span
+                  key={block.id}
+                  className="block min-h-6 text-sm"
+                  style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
+                >
+                  {renderRichContent(block.content, { inline: true })}
+                </span>
+              ))}
+              <span className="mt-2 block text-xs">{t('journal.templatePreviewHint')}</span>
+            </button>
+          )}
+          {!entry.pageId && !compact && templatePreview == null && (
+            <EmptyState
+              icon={CalendarIcon}
+              message={t('journal.noBlocks', { date: entry.displayDate })}
+              compact
+              action={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-3 mx-auto flex items-center gap-1"
+                    onClick={handleAddFirstBlock}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {t('journal.addFirstBlock')}
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">{t('journal.emptyHint')}</p>
+                </>
+              }
+            />
+          )}
 
-      {/* "Add block" button — only shown when there IS content (otherwise the empty state has
+          {/* "Add block" button — only shown when there IS content (otherwise the empty state has
           the CTA); the daily view's day page has its own. */}
-      {entry.pageId && mode !== 'daily' && (
-        <div className="mt-1">
-          <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
+          {entry.pageId && mode !== 'daily' && (
+            <div className="mt-1">
+              <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
+            </div>
+          )}
         </div>
-      )}
 
-      {/* DuePanel + DonePanel are date-keyed agenda queries — they
+        {/* DuePanel + DonePanel are date-keyed agenda queries — they
           render in daily mode for any day regardless of whether a
           journal page exists for that day (follow-up: the
           journal page is no longer auto-created for past navigation,
@@ -563,41 +575,56 @@ function DaySectionInner({
           doesn't exist links nowhere. A date page always opens here, never
           in `PageEditor`, so this is the only place its outgoing links show.
 
-          A panel with nothing to show renders null, leaving an empty wrapper
-          that would still take a flex gap, so `:empty` wrappers are hidden. */}
-      {mode === 'daily' && (
-        <div className="mt-6 flex flex-col gap-4 [&>:empty]:hidden">
-          <div id="journal-due-panel">
-            <DuePanel
-              date={entry.dateStr}
-              onNavigateToPage={onNavigateToPage}
-              excludePageId={entry.pageId ?? undefined}
-            />
-          </div>
-          <div id="journal-done-panel">
-            <DonePanel
-              date={entry.dateStr}
-              onNavigateToPage={onNavigateToPage}
-              excludePageId={entry.pageId ?? undefined}
-            />
-          </div>
-          {entry.pageId && (
-            <div id="journal-references-panel">
-              <LinkedReferences
-                targetId={zoomedBlockId ?? entry.pageId}
-                onNavigateToPage={onNavigateToPage}
-              />
+          Under the notes the wrappers are `contents`, and one flex column spaces
+          the panels. A panel with nothing to show would still take a gap of it, so
+          it is hidden. Beside the notes the tasks take the day's second grid
+          column, stuck below the formatting toolbar and as tall as the pane, and
+          share that height: each its own, up to half when both are long. */}
+        {mode === 'daily' && (
+          <div className="mt-6 flex flex-col gap-4 tasks-beside:contents">
+            <div className="contents tasks-beside:col-start-2 tasks-beside:row-span-2 tasks-beside:row-start-1 tasks-beside:block">
+              <div
+                data-testid="day-tasks"
+                className="contents tasks-beside:sticky tasks-beside:top-[calc(2.25rem-var(--pane-gutter))] tasks-beside:grid tasks-beside:h-[calc(var(--pane-height)-2.25rem-var(--pane-gutter))] tasks-beside:grid-cols-[minmax(0,1fr)] tasks-beside:grid-rows-[repeat(2,minmax(0,max-content))] tasks-beside:content-start tasks-beside:gap-4 tasks-beside:border-l tasks-beside:border-border tasks-beside:pl-6"
+              >
+                <div id="journal-due-panel" className={PANEL_CLASS}>
+                  <DuePanel
+                    date={entry.dateStr}
+                    onNavigateToPage={onNavigateToPage}
+                    excludePageId={entry.pageId ?? undefined}
+                  />
+                </div>
+                <div id="journal-done-panel" className={PANEL_CLASS}>
+                  <DonePanel
+                    date={entry.dateStr}
+                    onNavigateToPage={onNavigateToPage}
+                    excludePageId={entry.pageId ?? undefined}
+                  />
+                </div>
+                {/* The column stays on a day with no tasks, so the notes keep their place. */}
+                <p className="hidden pt-1.5 text-sm text-muted-foreground tasks-beside:[:empty+:empty+&]:block">
+                  {t('duePanel.emptyTab')}
+                </p>
+              </div>
             </div>
-          )}
-          {entry.pageId && (
-            <OutgoingLinks
-              pageId={entry.pageId}
-              pageTitle={entry.dateStr}
-              onNavigateToPage={onNavigateToPage}
-            />
-          )}
-        </div>
-      )}
+            {entry.pageId && (
+              <div className="contents tasks-beside:col-start-1 tasks-beside:mt-6 tasks-beside:flex tasks-beside:flex-col tasks-beside:gap-4">
+                <div id="journal-references-panel" className={PANEL_CLASS}>
+                  <LinkedReferences
+                    targetId={zoomedBlockId ?? entry.pageId}
+                    onNavigateToPage={onNavigateToPage}
+                  />
+                </div>
+                <OutgoingLinks
+                  pageId={entry.pageId}
+                  pageTitle={entry.dateStr}
+                  onNavigateToPage={onNavigateToPage}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Block-reference peek — one delegated host per day. */}
       <BlockRefPeek container={sectionEl} />

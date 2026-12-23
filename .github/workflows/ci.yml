@@ -123,7 +123,7 @@ jobs:
       - name: Toolchain (apt, mold, Rust, Node, npm ci)
         uses: ./.github/actions/toolchain
         with:
-          # patchelf + libappindicator3-dev back the AppImage bundling step
+          # patchelf + libayatana-appindicator3-dev back the AppImage bundling step
           # (linuxdeploy rewrites RPATH on the bundled .so files), and the
           # GStreamer plugins are what the AppImage bundles for capture — matching
           # release.yml's apt list so both workflows produce identical bundles.

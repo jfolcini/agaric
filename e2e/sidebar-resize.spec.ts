@@ -111,3 +111,17 @@ test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces 
   await badge.click()
   await expect(badge).toHaveAttribute('data-space-id', SEED_IDS.SPACE_PERSONAL)
 })
+
+test('a sidebar collapsed with Ctrl+B is collapsed at the next launch @settings', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+  await page.locator('header').first().click()
+  await page.keyboard.press('Control+b')
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
+
+  const nextLaunch = await page.context().newPage()
+  await waitForBoot(nextLaunch)
+  await expect(sidebar(nextLaunch)).toHaveAttribute('data-state', 'collapsed')
+})

@@ -176,7 +176,7 @@ async fn series_has_open_task_on(
                WHERE deleted_at IS NULL AND todo_state IN ('TODO', 'DOING')
                  AND COALESCE(due_date, scheduled_date) = ?2
                  AND (id = ?1 OR id IN (SELECT block_id FROM block_properties
-                                        WHERE key = 'repeat-origin' AND value_ref = ?1))
+                                        WHERE key = 'repeat-origin' AND value_text = ?1))
            ) AS "found!: bool""#,
         origin_id,
         date,
@@ -219,7 +219,7 @@ pub async fn next_occurrences(
                JOIN blocks b ON b.id = p.block_id
                 AND (b.deleted_at IS NULL OR b.todo_state IN ('DONE', 'CANCELLED'))
                WHERE p.key = 'repeat-origin' AND p.block_id > task.block_id
-                 AND p.value_ref = COALESCE(origin.value_ref, task.block_id))
+                 AND p.value_text = COALESCE(origin.value_text, task.block_id))
            WHERE task.key = 'repeat' AND task.block_id IN (SELECT value FROM json_each(?))
            ORDER BY next.id"#,
         ids_json,
@@ -235,7 +235,7 @@ async fn series_origin(
     block_id: &str,
 ) -> Result<String, AppError> {
     let origin: Option<String> = sqlx::query_scalar!(
-        "SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
+        "SELECT value_text FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
         block_id
     )
     .fetch_optional(conn)

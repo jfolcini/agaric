@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE block_properties SET value_text = value_ref, value_ref = NULL WHERE value_ref IS NOT NULL AND NOT EXISTS ( SELECT 1 FROM blocks b LEFT JOIN blocks p ON p.id = b.page_id JOIN property_definitions d ON d.key = block_properties.key AND d.value_type = 'ref' AND d.space_id IN (COALESCE(b.space_id, p.space_id), b.id) WHERE b.id = block_properties.block_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "44a9cfdda3b932e2f1164fcde0cc1423d1039e44625c59f8510c2d8986637d39"
+}

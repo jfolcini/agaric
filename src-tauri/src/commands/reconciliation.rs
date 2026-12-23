@@ -227,10 +227,10 @@ pub async fn compute_reconciliation_report(
 }
 
 /// Rebuild every derived cache from the base tables, then report what still
-/// disagrees. What it rebuilds is every artefact the report lists
-/// outside `engine.*`: those are caches, and a rebuild loses nothing the base
-/// tables do not still hold. It never touches `blocks` against the engine,
-/// which no rebuild can repair. The user copies the report first, so the
+/// disagrees. What it rebuilds is the caches: a rebuild loses nothing the
+/// base tables do not still hold. It writes neither `attachment_blobs` nor
+/// `spaces`, and never touches `blocks` against the engine, which no rebuild
+/// can repair. The user copies the report first, so the
 /// evidence outlives the rebuild.
 ///
 /// The passes with no materializer task (the link graph, the Pages title
@@ -826,6 +826,257 @@ mod tests {
             ],
             "a missing row, an extra row, each edited field and a delete SQL never saw \
              name their attachment, and no other engine artefact diverges"
+        );
+        mat.shutdown();
+    }
+
+    /// The `engine.*` artefacts `report` names, each with its sorted keys.
+    fn engine_artefacts(report: ReconciliationReport) -> Vec<(String, Vec<String>)> {
+        let mut found: Vec<(String, Vec<String>)> = report
+            .artefacts
+            .into_iter()
+            .filter(|a| a.artefact.starts_with("engine."))
+            .map(|a| {
+                let mut keys = a.sample_keys;
+                keys.sort();
+                (a.artefact, keys)
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    async fn write_behind_the_engine(pool: &SqlitePool, writes: &[(&'static str, &[&str])]) {
+        for (sql, binds) in writes {
+            // dynamic-sql: test-only writes behind the engine's back.
+            let mut query = sqlx::query(*sql);
+            for bind in *binds {
+                query = query.bind(*bind);
+            }
+            query.execute(pool).await.expect("write behind the engine");
+        }
+    }
+
+    /// The task columns the engine holds as properties each report on their
+    /// own block when SQL alone changes them.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_task_columns_written_behind_the_engine_are_reported() {
+        let (pool, _dir, mat, ids) = vault_in_a_space().await;
+        let [space, _page, first, second, third, _fourth] = ids.as_slice() else {
+            panic!("the fixture returns six ids");
+        };
+        write_behind_the_engine(
+            &pool,
+            &[
+                (
+                    "UPDATE blocks SET todo_state = 'TODO' WHERE id = ?",
+                    &[first],
+                ),
+                (
+                    "UPDATE blocks SET due_date = '2026-01-05' WHERE id = ?",
+                    &[second],
+                ),
+                (
+                    "UPDATE blocks SET scheduled_date = '2026-01-06' WHERE id = ?",
+                    &[third],
+                ),
+            ],
+        )
+        .await;
+
+        let report =
+            compute_reconciliation_report_inner(&pool, mat.loro_state(), None, pinned_today())
+                .await
+                .expect("report");
+        let at = |id: &str| vec![format!("{space} / {id}")];
+        assert_eq!(
+            engine_artefacts(report),
+            vec![
+                ("engine.blocks.due_date".to_owned(), at(second)),
+                ("engine.blocks.scheduled_date".to_owned(), at(third)),
+                ("engine.blocks.todo_state".to_owned(), at(first)),
+            ],
+            "each column names its own block"
+        );
+        mat.shutdown();
+    }
+
+    /// `engine.blocks.deleted_at` as `(key, expected)`.
+    async fn liveness_drift(pool: &SqlitePool, mat: &Materializer) -> Vec<(String, String)> {
+        crate::reconciliation_oracle::reconcile_all(pool, mat.loro_state(), None, pinned_today())
+            .await
+            .expect("reconcile_all")
+            .into_iter()
+            .filter(|d| d.artefact == "engine.blocks.deleted_at")
+            .map(|d| (d.key, d.expected))
+            .collect()
+    }
+
+    /// A block the engine holds deleted and SQL shows live is reported. A
+    /// delete, a restore under its seed, and a register on the delete seed
+    /// alone, as an import leaves it before its cascade is mirrored, are not.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_block_deleted_in_the_engine_and_live_in_sql_is_reported() {
+        use crate::commands::blocks::crud::{delete_block_inner, restore_block_inner};
+        const DELETED: &str = "soft-deleted (the engine node carries a delete register)";
+        const LIVE: &str = "live (the engine node carries no delete register)";
+        let (pool, _dir, mat, ids) = vault_in_a_space().await;
+        let [space, page, first, second, third, _fourth] = ids.as_slice() else {
+            panic!("the fixture returns six ids");
+        };
+        let id = |id: &str| BlockId::from_trusted(id);
+        let grandchild = create_block_inner(
+            &pool,
+            DEV,
+            &mat,
+            "content".to_owned(),
+            "under the third".to_owned(),
+            Some(id(third)),
+            None,
+        )
+        .await
+        .expect("create grandchild")
+        .id
+        .to_string();
+
+        let deleted = delete_block_inner(&pool, DEV, &mat, id(page))
+            .await
+            .expect("delete the page");
+        mat.flush_background().await.expect("flush_background");
+        assert_eq!(
+            liveness_drift(&pool, &mat).await,
+            Vec::new(),
+            "a deleted cohort is deleted on both sides"
+        );
+        restore_block_inner(&pool, DEV, &mat, id(first), deleted.deleted_at)
+            .await
+            .expect("restore a block under the seed");
+        restore_block_inner(&pool, DEV, &mat, id(third), deleted.deleted_at)
+            .await
+            .expect("restore another, with its child");
+        mat.flush_background().await.expect("flush_background");
+        assert_eq!(
+            liveness_drift(&pool, &mat).await,
+            Vec::new(),
+            "the restored blocks and the page are live, the rest of the cohort deleted, on both sides"
+        );
+
+        // The delete seed's register alone, then its SQL cascade.
+        {
+            let space_id = agaric_store::space::SpaceId::from_trusted(space);
+            let mut guard = mat
+                .loro_state()
+                .registry
+                .for_space(&space_id, DEV)
+                .expect("the space's engine");
+            guard
+                .engine_mut()
+                .apply_delete_block(third, "77")
+                .expect("delete the seed in the engine");
+        }
+        let mut conn = pool.acquire().await.expect("acquire");
+        agaric_engine::loro::projection::reproject_block_deleted_at_from_engine(
+            &mut conn,
+            &id(third),
+            Some("77"),
+        )
+        .await
+        .expect("the import's cascade");
+        drop(conn);
+        let at = |id: &str| format!("{space} / {id}");
+        assert_eq!(
+            liveness_drift(&pool, &mat).await,
+            vec![(at(&grandchild), LIVE.to_owned())],
+            "the seed is deleted on both sides, and only its unmirrored child differs"
+        );
+
+        write_behind_the_engine(
+            &pool,
+            &[
+                ("UPDATE blocks SET deleted_at = NULL WHERE id = ?", &[third]),
+                (
+                    "UPDATE blocks SET deleted_at = NULL WHERE id = ?",
+                    &[second],
+                ),
+            ],
+        )
+        .await;
+        let mut want = vec![
+            (at(second), DELETED.to_owned()),
+            (at(third), DELETED.to_owned()),
+            (at(&grandchild), LIVE.to_owned()),
+        ];
+        want.sort();
+        assert_eq!(
+            liveness_drift(&pool, &mat).await,
+            want,
+            "a cohort member and a seed SQL shows live while the engine holds them deleted"
+        );
+        mat.shutdown();
+    }
+
+    /// The attachment fields the existing drift test leaves alone each report
+    /// on their own attachment.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_attachment_field_behind_the_engine_is_reported() {
+        let (pool, dir, mat, ids) = vault_in_a_space().await;
+        let [space, _page, first, second, ..] = ids.as_slice() else {
+            panic!("the fixture returns six ids");
+        };
+        let mut att = Vec::new();
+        for name in ["mime.txt", "created.txt", "block.txt", "hash.txt"] {
+            let row = crate::commands::attachments::add_attachment_with_bytes_inner(
+                &pool,
+                DEV,
+                &mat,
+                dir.path(),
+                BlockId::from_trusted(first),
+                name.to_owned(),
+                "text/plain".to_owned(),
+                name.as_bytes().to_vec(),
+            )
+            .await
+            .expect("add attachment");
+            att.push(row.id.to_string());
+        }
+        mat.flush_background().await.expect("flush_background");
+        write_behind_the_engine(
+            &pool,
+            &[
+                (
+                    "UPDATE attachments SET mime_type = 'image/png' WHERE id = ?",
+                    &[&att[0]],
+                ),
+                (
+                    "UPDATE attachments SET created_at = created_at + 1 WHERE id = ?",
+                    &[&att[1]],
+                ),
+                (
+                    "UPDATE attachments SET block_id = ? WHERE id = ?",
+                    &[second, &att[2]],
+                ),
+                (
+                    "UPDATE attachments SET content_hash = 'OTHERBYTES' WHERE id = ?",
+                    &[&att[3]],
+                ),
+            ],
+        )
+        .await;
+
+        let report =
+            compute_reconciliation_report_inner(&pool, mat.loro_state(), None, pinned_today())
+                .await
+                .expect("report");
+        let at = |id: &str| vec![format!("{space} / {id}")];
+        assert_eq!(
+            engine_artefacts(report),
+            vec![
+                ("engine.attachments.block_id".to_owned(), at(&att[2])),
+                ("engine.attachments.content_hash".to_owned(), at(&att[3])),
+                ("engine.attachments.created_at".to_owned(), at(&att[1])),
+                ("engine.attachments.mime_type".to_owned(), at(&att[0])),
+            ],
+            "each field names its own attachment"
         );
         mat.shutdown();
     }

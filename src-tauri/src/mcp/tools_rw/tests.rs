@@ -2139,7 +2139,7 @@ async fn set_property_malformed_value_ref_errors_rather_than_dangling() {
         .expect("a lowercase well-formed ref must still be accepted");
     settle(&mat).await;
     let saved: Option<String> = sqlx::query_scalar(
-        "SELECT value_ref FROM block_properties WHERE block_id = ? AND key = 'linked_page'",
+        "SELECT value_text FROM block_properties WHERE block_id = ? AND key = 'linked_page'",
     )
     .bind(&page_a)
     .fetch_one(&pool)

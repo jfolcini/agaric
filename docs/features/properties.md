@@ -125,13 +125,17 @@ Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as 
 ## The Property Drawer
 
 The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties...*, the `+N` pill on a block, or a click on a boolean or list chip.
+`/assignee`, `/location` and their *Custom…* open it with that field ready and the caret in it, any value it holds selected.
 It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
 - Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
+  Values the app keeps for itself, such as a bookmark's place or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type.
+- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the match when there is only one.
+  A name the app keeps for itself, such as `bookmark`, is not offered.
+  A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 
 ## Inline display
 
@@ -140,7 +144,7 @@ Set properties appear as chips on the block:
 - Up to a small handful of chips render inline; the rest collapse into a *+N* pill, which opens the Block properties drawer.
 - Click a chip's key to rename the key, and its value to open the inline editor for that property.
   Enter or a click elsewhere saves what you typed; Escape drops it.
-- Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
+- Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today, neutral once the task is finished or cancelled) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
 - A ref chip shows its target's current title (a rename shows at once); clicking the title opens the target.
   A boolean chip says *Yes* or *No*; clicking it opens the Block properties drawer, where the value is a checkbox.
 
@@ -161,7 +165,10 @@ Inline lines follow the same rules as imported files:
   A key that matches two definitions this way is kept as typed.
 - The value must fit the key's type: a select value must be one of its options, a number must parse, a date must be `YYYY-MM-DD`, a date and time takes a day and a time (read in the device's time zone unless it carries an offset), a boolean is exactly `true` or `false`, and `repeat` must be a valid rule.
   A ref key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
-  A key with no definition is written as text; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
+  A key with no definition is written as text, a date and a ref (as its block id) included; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
+  Declare the key in Settings › Properties or any *Add property* menu: a date to have its values read as dates, a ref to have them read as pages (shown by title, opened by a click, matched by a ref filter and exported as `[[Title]]`).
+  Until a key is declared a date, a day under it is not in the agenda, and a before or after filter, the References panel's date filter and sort, and a query's `date:` do not match it; a search or a Pages filter for the exact day (`prop:deadline=2026-03-04`) does.
+  The "Blocked by" indicator on a task, and the warning on completing one, read `blocked_by` as a ref, so they show only where `blocked_by` is declared a ref.
 - If the key already has a value on the block, the line replaces it.
 - The line is removed as you leave the block, and the rest of the text is saved at once.
   If its property is refused (a value that doesn't fit the type, a bad option or rule), the line comes back as literal text, and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
@@ -226,7 +233,7 @@ History lists the change as *Properties rewritten*, `key: old → new`.
 
 **Values that don't fit.**
 A key whose values don't all fit it shows a "N don't fit" badge beside its use count in Settings › Properties, counting the live blocks.
-A value doesn't fit when the key's type cannot hold it (text under a date, a day alone under a date and time, a number under a text key) or, for a select, when its text is not one of the options; a ref fits a text or a select.
+A value doesn't fit when the key's type cannot hold it (text under a date, a day alone under a date and time, a number under a text key) or, for a select, when its text is not one of the options; a ref under a text or a select key is its block id as text, held to a select's options like any other text.
 A key that holds several values takes a value only as a list whose every item fits, and a key of one value takes no list.
 The badge opens a list of each value with its page and block, why it doesn't fit, and whether the block is in the Trash.
 From there:
@@ -251,6 +258,7 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
 - **A new definition can't contradict values you already have.**
   Creating a definition is refused when values already stored under the key would not fit the type you picked (declaring `year` a number while some blocks hold `year:: circa 1920`); the message names the key, how many values are in the way, and their shape.
   Otherwise those values would not fit, every later text edit of `year` would be refused, and the definition could not be removed while they exist.
+  A date is the exception when every value under the key is a day (`2026-03-04`), and a ref when every value is the id of a block of the space: each becomes a date or a ref.
   A bibliography import instead leaves such a key undeclared and says so in its warnings.
 - **Moving a page to another space** drops each value the target space defines differently, after a preview; one undo restores them, and [spaces.md](spaces.md) gives the limits.
   A value stays when its key is built in, when both spaces define the key the same way, or when neither defines it.

@@ -35,6 +35,7 @@ function Harness({ entries }: { entries: HistoryEntry[] }) {
   return (
     <HistoryListView
       entries={entries}
+      deletedNames={new Map()}
       selectedIds={new Set()}
       focusedIndex={-1}
       expandedKeys={new Set()}

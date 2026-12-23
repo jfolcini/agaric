@@ -193,7 +193,10 @@ agaric-observability = { path = "agaric-observability", version = "0.1.0" }
 # backend command + subsystem span nests under the originating frontend
 # interaction (one trace across the IPC boundary). The feature only adds
 # debug/trace-level spans, captured solely by the OTel layer (off by default).
-tauri = { version = "2", features = ["image-png", "tracing"] }
+#
+# `linux-ksni`: the tray icon over D-Bus. Without it `tray-icon` panics where
+# libappindicator is not installed.
+tauri = { version = "2", features = ["image-png", "linux-ksni", "tracing", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
 # Cross-platform platform/version/arch/locale/hostname API.

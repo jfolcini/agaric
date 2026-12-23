@@ -16,7 +16,7 @@ import {
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
-import { useAgendaPreferences } from '@/hooks/useAgendaPreferences'
+import { DEFAULT_AGENDA_FILTERS, useAgendaPreferences } from '@/hooks/useAgendaPreferences'
 import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import {
@@ -43,21 +43,13 @@ interface AgendaViewProps {
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
 }
 
-// Default agenda filter — active task states (TODO + DOING) so the agenda
-// opens (and "Clear filters" returns) to actionable items only, with DONE
-// Hidden. A fresh array per build keeps the React state
-// reference stable while never sharing a mutable instance across renders.
-const makeDefaultAgendaFilters = (): AgendaFilter[] => [
-  { dimension: 'status', values: ['TODO', 'DOING'] },
-]
-
 // Whether the current filters differ from the default view. Drives the
 // "Clear filters" affordance and the empty-state copy ("No matches" +
 // Clear vs. "No tasks"): a user sitting on the untouched default with no
 // results should see "No tasks", not be offered a Clear that does nothing
 // new.
 const isNonDefaultAgendaFilters = (filters: AgendaFilter[]): boolean => {
-  const def = makeDefaultAgendaFilters()
+  const def = DEFAULT_AGENDA_FILTERS
   if (filters.length !== def.length) return true
   return filters.some((f, i) => {
     const d = def[i]
@@ -72,11 +64,15 @@ const isNonDefaultAgendaFilters = (filters: AgendaFilter[]): boolean => {
 
 export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  // ── Agenda filter state ────────────────────────────────────────────
-  // Default to active task states (TODO + DOING) so the agenda opens with
-  // actionable items only — DONE is hidden until the user clears the filter
-  // Or adds their own status filter.
-  const [agendaFilters, setAgendaFilters] = useState<AgendaFilter[]>(makeDefaultAgendaFilters)
+  // ── Agenda filter, sort and group state (persisted in localStorage) ──
+  const {
+    filters: agendaFilters,
+    setFilters: setAgendaFilters,
+    groupBy: agendaGroupBy,
+    sortBy: agendaSortBy,
+    setGroupBy: setAgendaGroupBy,
+    setSortBy: setAgendaSortBy,
+  } = useAgendaPreferences(currentSpaceId)
   const [filteredBlocks, setFilteredBlocks] = useState<BlockRow[]>([])
   const [agendaLoading, setAgendaLoading] = useState(false)
   // A swallowed initial-query failure (logged + empty results) would look
@@ -99,14 +95,6 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   // And after a task changes anywhere else, a synced peer included.
   const { invalidationKey } = useBlockPropertyEvents()
   const projected = useAgendaProjectedEntries(agendaFilters)
-
-  // ── Agenda sort/group state (persisted in localStorage) ─────────────
-  const {
-    groupBy: agendaGroupBy,
-    sortBy: agendaSortBy,
-    setGroupBy: setAgendaGroupBy,
-    setSortBy: setAgendaSortBy,
-  } = useAgendaPreferences()
 
   // ── Agenda filter execution ────────────────────────────────────────
   useEffect(() => {
@@ -267,7 +255,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           onLoadMore={() => void loadMoreAgenda()}
           onNavigateToPage={onNavigateToPage}
           hasActiveFilters={isNonDefaultAgendaFilters(agendaFilters)}
-          onClearFilters={() => setAgendaFilters(makeDefaultAgendaFilters())}
+          onClearFilters={() => setAgendaFilters(DEFAULT_AGENDA_FILTERS)}
           pageTitles={agendaPageTitles}
           groupBy={agendaGroupBy}
           sortBy={agendaSortBy}

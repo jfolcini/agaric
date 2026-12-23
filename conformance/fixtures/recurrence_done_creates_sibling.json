@@ -399,8 +399,8 @@
       {
         "block_id": "B9",
         "key": "repeat-origin",
-        "value": "B2",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S2",
+        "value_type": "Text"
       },
       {
         "block_id": "B10",
@@ -411,8 +411,8 @@
       {
         "block_id": "B10",
         "key": "repeat-origin",
-        "value": "B3",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S3",
+        "value_type": "Text"
       },
       {
         "block_id": "B11",
@@ -423,8 +423,8 @@
       {
         "block_id": "B11",
         "key": "repeat-origin",
-        "value": "B4",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S4",
+        "value_type": "Text"
       },
       {
         "block_id": "B12",
@@ -435,8 +435,8 @@
       {
         "block_id": "B12",
         "key": "repeat-origin",
-        "value": "B4",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S4",
+        "value_type": "Text"
       },
       {
         "block_id": "B13",
@@ -447,8 +447,8 @@
       {
         "block_id": "B13",
         "key": "repeat-origin",
-        "value": "B5",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S5",
+        "value_type": "Text"
       },
       {
         "block_id": "B14",
@@ -459,8 +459,8 @@
       {
         "block_id": "B14",
         "key": "repeat-origin",
-        "value": "B7",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S7",
+        "value_type": "Text"
       }
     ]
   },

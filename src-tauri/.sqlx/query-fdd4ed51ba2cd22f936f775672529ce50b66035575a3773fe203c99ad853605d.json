@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.value_type FROM blocks b LEFT JOIN blocks p ON p.id = b.page_id JOIN property_definitions d ON d.key = ?2 AND d.space_id IN (COALESCE(b.space_id, p.space_id), b.id) WHERE b.id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "value_type",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "value_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fdd4ed51ba2cd22f936f775672529ce50b66035575a3773fe203c99ad853605d"
+}

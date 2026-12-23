@@ -25,6 +25,7 @@ import {
   ArrowRight,
   Calendar,
   CalendarCheck,
+  CheckSquare,
   Clock,
   Download,
   FilePlus2,
@@ -101,7 +102,8 @@ export interface PaletteCommandSpec {
 // (`nav-items.ts`) EXCEPT `search`: `search-everywhere` below already routes
 // to the search view (with the added value of seeding the escalation query),
 // so a second plain `go-search` would just be a same-destination duplicate
-// with a different label. `go-status` opens the Settings › App health tab.
+// with a different label. `go-agenda` is the sidebar's Agenda row, a Journal
+// mode; `go-status` opens the Settings › App health tab.
 export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-journal',
@@ -109,6 +111,20 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     category: 'navigate',
     icon: Calendar,
     run: ({ onClose }) => {
+      // The Agenda has its own command, so this one opens a dated mode, as the sidebar row does.
+      const journal = useJournalStore.getState()
+      if (journal.mode === 'agenda') journal.setMode('daily')
+      useNavigationStore.getState().setView('journal')
+      onClose()
+    },
+  },
+  {
+    id: 'go-agenda',
+    labelKey: 'palette.cmdGoAgenda',
+    category: 'navigate',
+    icon: CheckSquare,
+    run: ({ onClose }) => {
+      useJournalStore.getState().setMode('agenda')
       useNavigationStore.getState().setView('journal')
       onClose()
     },

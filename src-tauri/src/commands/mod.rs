@@ -80,6 +80,7 @@ pub mod sync_cmds;
 pub mod tag_pages;
 pub mod tag_properties;
 pub mod tags;
+pub mod tray;
 
 // Tauri command handlers and testable _inner functions — explicitly re-exported.
 pub use agenda::{
