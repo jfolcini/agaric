@@ -360,9 +360,9 @@ describe('AddPropertyPopover', () => {
       const search = await screen.findByLabelText('Search definitions')
 
       await user.type(search, name)
-      expect(
-        screen.getByText(t('propertiesView.reservedKey', { key: name.trim() })),
-      ).toBeInTheDocument()
+      const reserved = t('propertiesView.reservedKey', { key: name.trim() })
+      expect(screen.getByRole('alert')).toHaveTextContent(reserved)
+      expect(search).toHaveAccessibleDescription(reserved)
       expect(screen.queryByText(/^Create "/)).not.toBeInTheDocument()
 
       await user.type(search, 's')

@@ -109,6 +109,22 @@ describe('formatCompactDate', () => {
     expect(formatCompactDate('2025-12-25')).toBe('Dec 25, 2025')
   })
 
+  it.each([
+    ['de', '15. Apr.', '25. Dez. 2025'],
+    ['fr', '15 avr.', '25 déc. 2025'],
+    ['es', '15 abr', '25 dic 2025'],
+  ])('puts the day and month in the order %s reads them', async (language, near, far) => {
+    await i18n.changeLanguage(language)
+    try {
+      expect([formatCompactDate('2026-04-15'), formatCompactDate('2025-12-25')]).toEqual([
+        near,
+        far,
+      ])
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('returns original string for invalid format', () => {
     expect(formatCompactDate('not-a-date')).toBe('not-a-date')
   })
@@ -142,29 +158,11 @@ describe('formatCompactDate', () => {
   })
 
   it('returns original string when there are more than 3 dash-separated parts', () => {
-    // 4 parts, but the first 3 parse to a valid month/day: only the
-    // `parts.length !== 3` guard (not the NaN/undefined guards below it)
-    // can reject this, since Number.parseInt-style coercion would happily
-    // ignore the extra segment.
     expect(formatCompactDate('2026-04-15-extra')).toBe('2026-04-15-extra')
   })
 
   it('returns original string when a component is non-numeric', () => {
-    // Exactly 3 parts, so the length guard passes through; only 1 of the
-    // 3 components is NaN, which also exercises the `||` (vs `&&`) between
-    // the isNaN checks.
     expect(formatCompactDate('2026-ab-15')).toBe('2026-ab-15')
-  })
-
-  it('falls back to the January label when the month is a non-integer', () => {
-    // A fractional month is numeric and within 1..12, so it clears both the NaN
-    // and the range guard, then fails the `Number.isInteger` check inside
-    // `monthShortLabel` — the only input shape that reaches that fallback.
-    expect(formatCompactDate('2026-1.5-05')).toBe('Jan 5')
-    // 1.5 alone is true for two reasons: `new Date(2000, 0.5, 1)`
-    // truncates to January anyway. 2.5 truncates to "Feb", so only the
-    // `Number.isInteger` fallback yields "Jan".
-    expect(formatCompactDate('2026-2.5-05')).toBe('Jan 5')
   })
 })
 
@@ -200,18 +198,6 @@ describe('formatCompactDate — locale tracking (#4555)', () => {
       'Nov',
       'Dec',
     ])
-  })
-
-  it("switches to the app locale's month labels when i18n.language changes", async () => {
-    await withTestLocale(() => {
-      // date-fns's `es` locale abbreviates June as "jun" (no capital, unlike
-      // English "Jun") — distinct enough from the English label that this
-      // fails if the call site stops reading `getDateLocale()`.
-      expect(formatCompactDate('2026-06-15')).toBe('jun 15')
-    })
-    // Reverting i18n.language back to 'en' must revert the label too —
-    // proves this isn't a one-way/cached read.
-    expect(formatCompactDate('2026-06-15')).toBe('Jun 15')
   })
 })
 

@@ -164,6 +164,9 @@ async function addAgent(
   spaces?: string[],
 ): Promise<ReturnType<typeof $>> {
   const add = $('[data-testid="settings-panel-agent"]').$('button=Add agent')
+  // Centred, so the "Agent access enabled" toast sliding in at the bottom does
+  // not cover it between the press and the release.
+  await add.scrollIntoView({ block: 'center' })
   await add.waitForClickable({ timeout: ACTION_TIMEOUT })
   await add.click()
   const dialog = $('[data-testid="create-agent-dialog"]')

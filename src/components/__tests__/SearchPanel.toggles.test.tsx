@@ -422,6 +422,9 @@ describe('SearchPanel invalid-regex announcement', () => {
     await waitFor(() => {
       expect(screen.getByTestId('search-inline-error')).toBeInTheDocument()
     })
+    expect(input).toHaveAccessibleDescription(
+      expect.stringContaining(screen.getByTestId('search-inline-error').textContent ?? ''),
+    )
 
     // The `role="status"` live region does NOT announce the generic error.
     const status = screen.getByTestId('search-results-status')

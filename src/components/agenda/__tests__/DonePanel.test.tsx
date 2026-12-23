@@ -326,7 +326,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    expect(await screen.findByText('→ My Page Title')).toBeInTheDocument()
+    const page = await screen.findByText('My Page Title', { selector: '.done-panel-breadcrumb' })
+    expect(page).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(1)
     expect(mockedBatchResolve).toHaveBeenCalledWith(['PAGE1'], {
       kind: 'active',
@@ -345,7 +346,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    expect(await screen.findByText('→ Cached Title')).toBeInTheDocument()
+    const page = await screen.findByText('Cached Title', { selector: '.done-panel-breadcrumb' })
+    expect(page).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(0)
   })
 

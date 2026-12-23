@@ -292,9 +292,9 @@ describe('BuiltinDateFields', () => {
     await user.type(input, 'not a date')
     await user.tab()
 
-    const error = input.parentElement?.querySelector('.text-destructive')
-    expect(error).toBeInTheDocument()
-    expect(error?.textContent).toBe('Could not parse date')
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not parse date')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription('Could not parse date')
   })
 
   it('calls onSaveDate with empty string when input is cleared', async () => {
