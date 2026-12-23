@@ -8,8 +8,8 @@ import {
   installIpcRecorder,
   ipc,
   navigateToView,
-  openAddFilter,
   pageTitle,
+  pickFilterRow,
   settleBackend,
   switchToSpace,
   test,
@@ -86,10 +86,9 @@ async function addFilter(
   dimension: string,
   pickValue: (popover: Locator) => Promise<void>,
 ): Promise<void> {
-  const popover = await openAddFilter(page)
-  await popover.getByRole('button', { name: dimension, exact: true }).click()
+  const popover = await pickFilterRow(page, dimension)
   await pickValue(popover)
-  await popover.getByRole('button', { name: 'Apply filter', exact: true }).click()
+  await popover.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(popover).toBeHidden()
 }
 
@@ -357,8 +356,7 @@ test.describe('The property filter’s key select (#6183) @journal @search @edit
       // Below the desktop layout the mode tabs fold into a menu; the view stays.
       await page.getByRole('tab', { name: 'Agenda view' }).click()
       await page.setViewportSize({ width, height: 800 })
-      const popover = await openAddFilter(page)
-      await popover.getByRole('button', { name: 'Property', exact: true }).click()
+      const popover = await pickFilterRow(page, 'Property')
       const trigger = popover.getByRole('combobox', { name: 'Property key', exact: true })
       await expect(trigger).toBeVisible()
 

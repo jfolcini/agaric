@@ -21,14 +21,7 @@ describe('SearchDateFilterForm — op-mode ISO validation (#2275)', () => {
   it('keeps Add disabled, shows an error, and emits nothing for an invalid date', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn()
-    render(
-      <SearchDateFilterForm
-        kind="due"
-        onAddFilter={onAddFilter}
-        onBack={() => {}}
-        initialShape="op"
-      />,
-    )
+    render(<SearchDateFilterForm kind="due" onAddFilter={onAddFilter} initialShape="op" />)
 
     const dateInput = screen.getByLabelText('Date')
     // Reproduce the item's premise: a `type=date` control that degrades to a
@@ -51,14 +44,7 @@ describe('SearchDateFilterForm — op-mode ISO validation (#2275)', () => {
   it('enables Add and emits an op token for a valid ISO date', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn()
-    render(
-      <SearchDateFilterForm
-        kind="scheduled"
-        onAddFilter={onAddFilter}
-        onBack={() => {}}
-        initialShape="op"
-      />,
-    )
+    render(<SearchDateFilterForm kind="scheduled" onAddFilter={onAddFilter} initialShape="op" />)
 
     const dateInput = screen.getByLabelText('Date')
     await user.clear(dateInput)

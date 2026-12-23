@@ -2,12 +2,14 @@
  * Tests for GraphFilterBar component.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { GraphFilterBar } from '@/components/graph/GraphFilterBar'
 import { canonicalToGraphFilters, type FilterPredicate } from '@/lib/filters/model'
 import type { GraphFilter } from '@/lib/graph-filters'
@@ -26,44 +28,9 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// Mock Popover to avoid Radix portal / positioning issues in jsdom.
-vi.mock('@/components/ui/popover', () => ({
-  Popover: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="popover-root">{children}</div>
-  ),
-  PopoverTrigger: ({
-    children,
-    asChild,
-    ...props
-  }: {
-    children: React.ReactNode
-    asChild?: boolean
-    [key: string]: unknown
-  }) => {
-    if (asChild) return <>{children}</>
-    return <button {...props}>{children}</button>
-  },
-  PopoverContent: ({
-    children,
-    ...props
-  }: {
-    children: React.ReactNode
-    [key: string]: unknown
-  }) => (
-    <div data-testid="popover-content" {...props}>
-      {children}
-    </div>
-  ),
-}))
-
 const device = vi.hoisted(() => ({ touch: false, phone: false }))
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
-
-const sampleTags = [
-  { tag_id: 'tag-1', name: 'Work' },
-  { tag_id: 'tag-2', name: 'Home' },
-]
 
 /** Stable empty default so the harness prop keeps referential equality across renders. */
 const EMPTY_FILTERS: GraphFilter[] = []
@@ -75,11 +42,9 @@ const EMPTY_FILTERS: GraphFilter[] = []
 function StatefulHarness({
   initialFilters = EMPTY_FILTERS,
   onChange,
-  allTags = sampleTags,
 }: {
   initialFilters?: GraphFilter[]
   onChange?: (filters: GraphFilter[]) => void
-  allTags?: typeof sampleTags
 }): React.ReactElement {
   const [filters, setFilters] = useState<GraphFilter[]>(initialFilters)
   return (
@@ -89,9 +54,14 @@ function StatefulHarness({
         setFilters(next)
         onChange?.(next)
       }}
-      allTags={allTags}
     />
   )
+}
+
+/** Opens *Add filter* and the form of `row`. */
+async function openForm(user: ReturnType<typeof userEvent.setup>, row: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Add filter' }))
+  await user.click(await screen.findByRole('button', { name: new RegExp(`^${row}`) }))
 }
 
 describe('GraphFilterBar', () => {
@@ -103,6 +73,7 @@ describe('GraphFilterBar', () => {
     // from an earlier test (or the StatefulHarness write effect) does not
     // leak into the next run.
     localStorage.removeItem('agaric:graph-filters')
+    useSpaceStore.setState({ currentSpaceId: null })
   })
 
   afterEach(() => {
@@ -110,31 +81,18 @@ describe('GraphFilterBar', () => {
   })
 
   it('renders the add-filter button and no pills when no filters are active', () => {
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
+    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} />)
 
-    expect(screen.getByRole('button', { name: t('graph.filter.addFilter') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
     expect(document.querySelector('[data-slot="filter-pill"]')).toBeNull()
     expect(screen.queryByRole('button', { name: t('filter.clearAll') })).not.toBeInTheDocument()
   })
 
-  // PopoverContent must carry an aria-label so screen readers
-  // announce the popover purpose, not a generic "dialog".
-  it('labels the add-filter popover with graph.filter.addFilterPopoverLabel', () => {
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    expect(screen.getByTestId('popover-content')).toHaveAttribute(
-      'aria-label',
-      t('graph.filter.addFilterPopoverLabel'),
-    )
-  })
-
   // An icon that labels a button sits inside it, not beside it.
   it('draws its funnel inside the Add filter button, with no standalone icon or label', () => {
-    const { container } = render(
-      <GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    const { container } = render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} />)
 
-    const addButton = screen.getByRole('button', { name: t('graph.filter.addFilter') })
+    const addButton = screen.getByRole('button', { name: 'Add filter' })
     expect(addButton.querySelectorAll('svg')).toHaveLength(1)
     for (const icon of container.querySelectorAll('svg')) {
       expect(icon.closest('button')).not.toBeNull()
@@ -142,14 +100,100 @@ describe('GraphFilterBar', () => {
     expect(screen.queryByText('Filters')).not.toBeInTheDocument()
   })
 
+  describe('the menu', () => {
+    async function openMenu(filters: GraphFilter[] = []) {
+      const user = userEvent.setup()
+      render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
+      await user.click(screen.getByRole('button', { name: 'Add filter' }))
+      return { user, menu: await screen.findByRole('dialog', { name: 'Add filter' }) }
+    }
+    const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
+
+    it('offers each filter once: those in use are left out', async () => {
+      const { menu } = await openMenu([
+        { type: 'status', values: ['TODO'] },
+        { type: 'excludeJournal', value: true },
+      ])
+      const rows = within(menu).getAllByRole('button')
+      expect(rows.map((r) => r.querySelector('span')?.textContent)).toEqual([
+        'Tag',
+        'Priority',
+        'Has due date',
+        'Has scheduled date',
+        'Has backlinks',
+        'Exclude templates',
+      ])
+    })
+
+    it.each([
+      ['Exclude templates', { type: 'excludeTemplates', value: true }],
+      ['Exclude journal pages', { type: 'excludeJournal', value: true }],
+    ])('%s is added at once', async (name, filter) => {
+      const { user } = await openMenu()
+      await user.click(row(name))
+      expect(onFiltersChange.mock.calls).toEqual([[[filter]]])
+    })
+
+    it.each([
+      ['Has backlinks', 'Yes', { type: 'hasBacklinks', value: true }],
+      ['Has due date', 'No', { type: 'hasDueDate', value: false }],
+      ['Has scheduled date', 'Yes', { type: 'hasScheduledDate', value: true }],
+    ])('%s: %s is added when pressed', async (name, answer, filter) => {
+      const { user } = await openMenu()
+      await user.click(row(name))
+      await user.click(screen.getByRole('button', { name: answer }))
+      expect(onFiltersChange.mock.calls).toEqual([[[filter]]])
+    })
+
+    // An empty set would match everything.
+    it.each([
+      ['Status', 'statusValue.TODO', { type: 'status', values: ['TODO'] }],
+      ['Priority', 'priorityValue.2', { type: 'priority', values: ['2'] }],
+    ])('%s is added with its ticked values, once there is one', async (name, value, filter) => {
+      const { user } = await openMenu([{ type: 'hasDueDate', value: true }])
+      await user.click(row(name))
+      const add = screen.getByRole('button', { name: 'Add' })
+      expect(add).toBeDisabled()
+      await user.click(screen.getByRole('checkbox', { name: t(`graph.filter.${value}`) }))
+      await user.click(add)
+      expect(onFiltersChange.mock.calls).toEqual([[[{ type: 'hasDueDate', value: true }, filter]]])
+    })
+
+    it('Tag is added with every tag picked from the search', async () => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          list_tags_by_prefix: () =>
+            ['Work', 'Home', 'Garden'].map((name) => ({
+              tag_id: `tag-${name}`,
+              name,
+              usage_count: 1,
+              updated_at: '',
+            })),
+        }),
+      )
+      const { user } = await openMenu()
+      await user.click(row('Tag'))
+      const add = screen.getByRole('button', { name: 'Add' })
+      expect(add).toBeDisabled()
+      // A second press on a picked tag leaves it out again.
+      for (const name of ['Work', 'Home', 'Garden', 'Garden']) {
+        await user.click(await screen.findByRole('option', { name }))
+      }
+      expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations()
+      await user.click(add)
+      expect(onFiltersChange.mock.calls).toEqual([
+        [[{ type: 'tag', tagIds: ['tag-Work', 'tag-Home'] }]],
+      ])
+    })
+  })
+
   it('renders a pill for each active filter', () => {
     const filters: GraphFilter[] = [
       { type: 'status', values: ['TODO'] },
       { type: 'hasDueDate', value: true },
     ]
-    render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
 
     // Status pill label contains "Status: TODO"
     expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
@@ -159,9 +203,7 @@ describe('GraphFilterBar', () => {
 
   it('renders the "Clear all" button when filters are active', () => {
     const filters: GraphFilter[] = [{ type: 'status', values: ['TODO'] }]
-    render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
 
     expect(screen.getByRole('button', { name: t('filter.clearAll') })).toBeInTheDocument()
   })
@@ -172,9 +214,7 @@ describe('GraphFilterBar', () => {
       { type: 'status', values: ['TODO'] },
       { type: 'priority', values: ['1'] },
     ]
-    render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
 
     await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
     expect(onFiltersChange).toHaveBeenCalledWith([])
@@ -186,9 +226,7 @@ describe('GraphFilterBar', () => {
       { type: 'status', values: ['TODO'] },
       { type: 'hasDueDate', value: true },
     ]
-    render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
 
     const removeButtons = screen.getAllByRole('button', {
       name: /Remove.*filter/i,
@@ -200,172 +238,18 @@ describe('GraphFilterBar', () => {
     expect(nextFilters).toHaveLength(1)
   })
 
-  it('adds a status filter via the add-filter form', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    // Select the status dimension from the dimension selector.
-    // The mocked Select renders as a native <select> labelled "Select a dimension".
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'status')
-
-    // Check TODO
-    const todoCheckbox = screen.getByRole('checkbox', {
-      name: t('graph.filter.statusValue.TODO'),
-    })
-    await user.click(todoCheckbox)
-
-    // Click Apply
-    const applyButton = screen.getByRole('button', { name: t('graph.filter.apply') })
-    await user.click(applyButton)
-
-    expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'status', values: ['TODO'] }])
-  })
-
-  it('adds a hasBacklinks filter with the selected boolean value', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'hasBacklinks')
-
-    // The boolean select (labelled with the dimension name) defaults to "true".
-    const applyButton = screen.getByRole('button', { name: t('graph.filter.apply') })
-    await user.click(applyButton)
-
-    expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'hasBacklinks', value: true }])
-  })
-
-  it('adds a tag filter with multiple selected tags', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'tag')
-
-    await user.click(screen.getByRole('checkbox', { name: 'Work' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Home' }))
-    await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
-
-    expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'tag', tagIds: ['tag-1', 'tag-2'] }])
-  })
-
-  it('adds an excludeTemplates filter', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'excludeTemplates')
-    await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
-
-    expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'excludeTemplates', value: true }])
-  })
-
-  it('adds an excludeJournal filter (#5370)', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'excludeJournal')
-    await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
-
-    expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'excludeJournal', value: true }])
-  })
-
-  it('labels the excludeJournal pill, hides its dimension, and removes it (#5370)', async () => {
+  it('labels the excludeJournal pill, and removes it (#5370)', async () => {
     const user = userEvent.setup()
     const filters: GraphFilter[] = [{ type: 'excludeJournal', value: true }]
     const { container } = render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
+      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />,
     )
 
     expect(screen.getByRole('group', { name: 'Exclude journal pages' })).toBeInTheDocument()
-    expect(container.querySelector('option[value="excludeJournal"]')).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
 
     await user.click(screen.getByRole('button', { name: 'Remove Exclude journal pages filter' }))
     expect(onFiltersChange).toHaveBeenCalledWith([])
-  })
-
-  // Apply must stay disabled until a multi-value dimension has at
-  // least one concrete value, so an empty set can't build a match-everything
-  // no-op filter with a broken pill label ('Tag: 0' / 'Status: ').
-  describe('Apply gating (#2260)', () => {
-    it('disables Apply when a status dimension is chosen but no value is selected', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'status')
-
-      expect(screen.getByRole('button', { name: t('graph.filter.apply') })).toBeDisabled()
-    })
-
-    it('enables Apply once a status value is picked, then applies it', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'status')
-
-      const applyButton = screen.getByRole('button', { name: t('graph.filter.apply') })
-      expect(applyButton).toBeDisabled()
-
-      await user.click(screen.getByRole('checkbox', { name: t('graph.filter.statusValue.TODO') }))
-      expect(applyButton).toBeEnabled()
-
-      await user.click(applyButton)
-      expect(onFiltersChange).toHaveBeenCalledWith([{ type: 'status', values: ['TODO'] }])
-    })
-
-    it('disables Apply when a tag dimension is chosen but no tag is selected', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'tag')
-
-      const applyButton = screen.getByRole('button', { name: t('graph.filter.apply') })
-      expect(applyButton).toBeDisabled()
-
-      await user.click(screen.getByRole('checkbox', { name: 'Work' }))
-      expect(applyButton).toBeEnabled()
-    })
-
-    it('enables Apply immediately for a boolean dimension', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'hasBacklinks')
-
-      expect(screen.getByRole('button', { name: t('graph.filter.apply') })).toBeEnabled()
-    })
-
-    it('enables Apply immediately for excludeTemplates', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'excludeTemplates')
-
-      expect(screen.getByRole('button', { name: t('graph.filter.apply') })).toBeEnabled()
-    })
-
-    it('keeps Apply disabled with no dimension chosen', () => {
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      expect(screen.getByRole('button', { name: t('graph.filter.apply') })).toBeDisabled()
-    })
-  })
-
-  it('shows the no-tags message when allTags is empty', async () => {
-    const user = userEvent.setup()
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={[]} />)
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.selectOptions(dimensionSelect, 'tag')
-    expect(screen.getByText(t('graph.filter.tagNoTags'))).toBeInTheDocument()
   })
 
   it('shows filter count when filteredCount differs from totalCount', () => {
@@ -374,7 +258,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={filters}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         totalCount={10}
         filteredCount={3}
       />,
@@ -391,7 +274,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={filters}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         totalCount={10}
         filteredCount={10}
       />,
@@ -407,7 +289,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={[]}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         totalCount={10}
         filteredCount={10}
       />,
@@ -422,7 +303,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={[]}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         edgesShown={500}
         edgesTotal={1200}
         edgesTruncated
@@ -442,7 +322,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={[]}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         edgesShown={500}
         edgesTotal={1200}
         edgesTruncated
@@ -459,7 +338,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={[]}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         edgesShown={1200}
         edgesTotal={1200}
         edgesTruncated={false}
@@ -470,14 +348,7 @@ describe('GraphFilterBar', () => {
   })
 
   it('hides the edge-truncation notice when the counts are not provided', () => {
-    render(
-      <GraphFilterBar
-        filters={[]}
-        onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
-        edgesTruncated
-      />,
-    )
+    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} edgesTruncated />)
 
     expect(screen.queryByTestId('graph-edges-truncated')).not.toBeInTheDocument()
   })
@@ -488,7 +359,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={filters}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         totalCount={10}
         filteredCount={3}
         edgesShown={500}
@@ -508,7 +378,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={[]}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         edgesShown={500}
         edgesTotal={1200}
         edgesTruncated
@@ -520,48 +389,20 @@ describe('GraphFilterBar', () => {
     })
   })
 
-  it('hides already-used dimensions from the add-filter selector', async () => {
-    const user = userEvent.setup()
-    const filters: GraphFilter[] = [{ type: 'status', values: ['TODO'] }]
-    render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
-
-    const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-    await user.click(dimensionSelect)
-    // The "status" option should not be present since it's already active.
-    expect(
-      (dimensionSelect as HTMLSelectElement).querySelector('option[value="status"]'),
-    ).toBeNull()
-    // But priority should still be available.
-    expect(
-      (dimensionSelect as HTMLSelectElement).querySelector('option[value="priority"]'),
-    ).not.toBeNull()
-  })
-
-  it('Apply button is disabled until a dimension is selected', () => {
-    render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-    const applyButton = screen.getByRole('button', { name: t('graph.filter.apply') })
-    expect(applyButton).toBeDisabled()
-  })
-
   it('renders an aria-live region announcing the active filter count', () => {
     const filters: GraphFilter[] = [
       { type: 'status', values: ['TODO'] },
       { type: 'priority', values: ['1'] },
     ]
     const { container } = render(
-      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
+      <GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />,
     )
     const liveRegion = container.querySelector('[aria-live="polite"]')
     expect(liveRegion).not.toBeNull()
   })
 
   it('has no a11y violations with no filters', async () => {
-    const { container } = render(
-      <GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-    )
+    const { container } = render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} />)
     await waitFor(async () => {
       const results = await axe(container)
       expect(results).toHaveNoViolations()
@@ -577,7 +418,6 @@ describe('GraphFilterBar', () => {
       <GraphFilterBar
         filters={filters}
         onFiltersChange={onFiltersChange}
-        allTags={sampleTags}
         totalCount={10}
         filteredCount={3}
       />,
@@ -585,44 +425,6 @@ describe('GraphFilterBar', () => {
     await waitFor(async () => {
       const results = await axe(container)
       expect(results).toHaveNoViolations()
-    })
-  })
-
-  // -------------------------------------------------------------------------
-  // A11y + filter persistence
-  // -------------------------------------------------------------------------
-
-  describe('tag list scroll container', () => {
-    it('uses the shared ScrollArea primitive (no bare overflow-y-auto)', async () => {
-      const user = userEvent.setup()
-      const { container } = render(
-        <GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
-      )
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'tag')
-
-      // ScrollArea exposes `data-slot="scroll-area"` on its Root.
-      const scrollArea = container.querySelector('[data-slot="scroll-area"]')
-      expect(scrollArea).not.toBeNull()
-      // The replaced bare scroller must no longer be present.
-      expect(container.querySelector('div.overflow-y-auto')).toBeNull()
-    })
-  })
-
-  describe('tag checkbox accessible name', () => {
-    it('checkbox has no redundant aria-label (label element provides the name)', async () => {
-      const user = userEvent.setup()
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
-
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'tag')
-
-      // The checkbox is still findable by its visible label text — that
-      // single source of truth is what we want.
-      const workCheckbox = screen.getByRole('checkbox', { name: 'Work' })
-      expect(workCheckbox).toBeInTheDocument()
-      expect(workCheckbox).not.toHaveAttribute('aria-label')
     })
   })
 
@@ -657,9 +459,9 @@ describe('GraphFilterBar', () => {
       try {
         useSpaceStore.setState({ currentSpaceId: 'SPACE_B' })
         const inB = render(<StatefulHarness />)
-        await user.selectOptions(screen.getByLabelText(t('graph.filter.selectDimension')), 'status')
+        await openForm(user, 'Status')
         await user.click(screen.getByRole('checkbox', { name: t('graph.filter.statusValue.DONE') }))
-        await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
+        await user.click(screen.getByRole('button', { name: 'Add' }))
         await waitFor(() => expect(localStorage.getItem(keyB)).not.toBeNull())
         expect(screen.queryByText(/Status.*TODO/)).not.toBeInTheDocument()
         expect(localStorage.getItem(keyA)).toBe(listA)
@@ -679,11 +481,10 @@ describe('GraphFilterBar', () => {
       const user = userEvent.setup()
       render(<StatefulHarness />)
 
-      // Add a status=TODO filter via the popover form.
-      const dimensionSelect = screen.getByLabelText(t('graph.filter.selectDimension'))
-      await user.selectOptions(dimensionSelect, 'status')
+      // Add a status=TODO filter through the menu.
+      await openForm(user, 'Status')
       await user.click(screen.getByRole('checkbox', { name: t('graph.filter.statusValue.TODO') }))
-      await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
+      await user.click(screen.getByRole('button', { name: 'Add' }))
 
       await waitFor(() => {
         const raw = localStorage.getItem(STORAGE_KEY)
@@ -972,11 +773,8 @@ describe('GraphFilterBar', () => {
       it('round-trips through storage when kept alongside another filter', async () => {
         const user = userEvent.setup()
         const first = render(<StatefulHarness initialFilters={DEFAULT_FILTERS} />)
-        await user.selectOptions(
-          screen.getByLabelText(t('graph.filter.selectDimension')),
-          'hasBacklinks',
-        )
-        await user.click(screen.getByRole('button', { name: t('graph.filter.apply') }))
+        await openForm(user, 'Has backlinks')
+        await user.click(screen.getByRole('button', { name: 'Yes' }))
         await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull())
         first.unmount()
 
@@ -1023,7 +821,7 @@ describe('GraphFilterBar', () => {
     ])('is the bar, not the sheet, on %s', (_, touch, phone) => {
       device.touch = touch
       device.phone = phone
-      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />)
+      render(<GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} />)
       expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
       expect(screen.queryByTestId('filters-button')).toBeNull()
     })
@@ -1068,7 +866,6 @@ describe('GraphFilterBar', () => {
         <GraphFilterBar
           filters={[]}
           onFiltersChange={onFiltersChange}
-          allTags={sampleTags}
           edgesShown={10}
           edgesTotal={20}
           edgesTruncated

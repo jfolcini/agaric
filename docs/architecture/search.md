@@ -254,7 +254,7 @@ Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` wit
 - `src/components/SearchPanel/useSearchResults.ts` — extracted results pipeline: AST→IPC projection, TanStack `useInfiniteQuery` (with event-driven live-refresh via `useBlockPropertyEvents`), breadcrumbs, grouping, roving nav, navigation.
 - `src/components/SearchPanel/useSearchHistoryControls.ts` — extracted per-space history surface: store wiring, recall cycling, handlers.
 - `src/components/SearchPanel/searchFilterParams.ts` — pure AST→`searchBlocks` filter-param projection.
-- `src/components/search/filter-forms/` — Add filter builder sub-forms (state / priority / due / scheduled / prop + include-exclude).
+- `src/components/search/filter-forms/` — the forms of *Add filter* only Search has (state / priority / dates / prop + include-exclude); the rest are in `src/components/filters/forms/`.
 - `src/components/search/SearchResultGroups.tsx` — group orchestration over `CollapsibleGroupList` + `groupResultsByPage`.
 - `src/components/search/VirtualizedResultListbox.tsx` — per-group virtualized `role="listbox"`.
 - `src/components/search/SearchResultBlockRow.tsx` + `SnippetHighlight.tsx` — snippet / offset → React-node renderer.
@@ -273,4 +273,4 @@ Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` wit
 - `src-tauri/migrations/0006_fts5_trigram.sql` — index definition + tokenizer config.
 - `src/lib/search-query/` — inline filter syntax parser, AST, serialiser, autocomplete.
 - `src/components/search/FilterChipRow.tsx` — AST → chip projection.
-- `src/components/search/FilterHelperPopover.tsx` — Add filter picker.
+- `src/components/search/FilterHelperPopover.tsx` — Search's rows of the *Add filter* menu (`src/components/filters/AddFilterMenu.tsx`).

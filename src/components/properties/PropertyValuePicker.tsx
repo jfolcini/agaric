@@ -2,17 +2,9 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
-import { useSpaceStore } from '@/stores/space'
 
 export function PropertyValuePicker({
   selected,
@@ -22,9 +14,6 @@ export function PropertyValuePicker({
   onChange: (values: string[]) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // Shared cache replaces per-mount `commands.listPropertyKeys()` IPC.
-  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const propertyKeys = usePropertyKeysCache(currentSpaceId)
   const [propertyKey, setPropertyKey] = useState(() => {
     if (selected.length > 0) {
       const first = selected[0] as string
@@ -46,7 +35,6 @@ export function PropertyValuePicker({
     setPropertyKey(key)
     setPropertyValue(value)
     if (key) onChange([value ? `${key}:${value}` : key])
-    else onChange([])
   }
 
   return (
@@ -54,22 +42,11 @@ export function PropertyValuePicker({
       <Label size="xs" muted={false} htmlFor="prop-filter-key">
         {t('agendaFilter.propertyKey')}
       </Label>
-      <Select
-        value={propertyKey || '__none__'}
-        onValueChange={(val) => change(val === '__none__' ? '' : val, propertyValue)}
-      >
-        <SelectTrigger id="prop-filter-key" size="sm">
-          <SelectValue placeholder={t('agendaFilter.selectProperty')} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__none__">{t('agendaFilter.selectProperty')}</SelectItem>
-          {propertyKeys.map((k) => (
-            <SelectItem key={k} value={k}>
-              {k}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <PropertyKeySelect
+        id="prop-filter-key"
+        value={propertyKey}
+        onChange={(key) => change(key, propertyValue)}
+      />
       <Label size="xs" muted={false} htmlFor="prop-filter-value">
         {t('agendaFilter.propertyValue')}
       </Label>

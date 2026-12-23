@@ -109,6 +109,7 @@ vi.mock('@/lib/logger', () => ({
 // ── Imports ──────────────────────────────────────────────────────────────
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import { slotAmongAll, useBlockDnD } from '@/components/block-tree/use-block-dnd'
 import { moveTasks } from '@/hooks/block-value-write'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -2082,7 +2083,6 @@ describe('a drag to another day (#7616)', () => {
     makeBlock({ id: 'LINE', todo_state: null }),
   ]
   const days = new Map<string, HTMLElement>()
-  let under: Element | null = null
 
   beforeEach(() => {
     takesTasks.current = true
@@ -2090,12 +2090,13 @@ describe('a drag to another day (#7616)', () => {
     for (const [i, date] of [WED, THU].entries()) {
       const el = document.createElement('div')
       el.dataset['dropDate'] = date
+      el.dataset['day'] = date
       // Wednesday is 0 to 100 px down the page, Thursday under it.
       el.getBoundingClientRect = () => new DOMRect(0, i * 100, 100, 100)
       document.body.append(el)
       days.set(date, el)
     }
-    document.elementFromPoint = () => under
+    putUnderPointer(null)
     return () => {
       takesTasks.current = false
       for (const el of days.values()) el.remove()
@@ -2119,13 +2120,13 @@ describe('a drag to another day (#7616)', () => {
         activatorEvent: { type, target: day(WED) },
       } as never),
     )
-    const collide = (y: number) =>
-      result.current.collisionDetection({ pointerCoordinates: { x: 10, y } } as never)
+    const collide = (y: number, x = 10) =>
+      result.current.collisionDetection({ pointerCoordinates: { x, y } } as never)
     return { result, params, collide }
   }
   type Lifted = ReturnType<typeof lift>
   function dropOver(el: Element | null, { result }: Lifted, id = 'A', over: string | null = null) {
-    under = el
+    putUnderPointer(el)
     act(() => {
       document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1 }))
       result.current.handleDragEnd(makeDragEndEvent(id, over) as never)
@@ -2156,6 +2157,17 @@ describe('a drag to another day (#7616)', () => {
     expect(lift('A', { selected: ['B', 'LINE'] }).result.current.liftedTasks).toHaveLength(1)
   })
 
+  it('leaves the day its date is, where the notes are in no day that takes it', () => {
+    day(WED).removeAttribute('data-drop-date')
+    const tab = document.createElement('div')
+    tab.dataset['dropDate'] = WED
+    dropOver(tab, lift('A'))
+    expect(moveTasks).not.toHaveBeenCalled()
+    dropOver(tab, lift('B'), 'B')
+    dropOver(tab, lift('A', { selected: ['A', 'B'] }))
+    expect(moveTasks).toHaveBeenCalledTimes(2)
+  })
+
   it('goes nowhere on its own day or off every day', () => {
     dropOver(day(WED), lift('A'))
     dropOver(document.body, lift('A'))
@@ -2177,20 +2189,29 @@ describe('a drag to another day (#7616)', () => {
     takesTasks.current = false
     const drag = lift('A')
     expect(drag.result.current.liftedTasks).toEqual([])
-    under = day(THU)
+    putUnderPointer(day(THU))
     expect(drag.collide(150)).toEqual([{ id: 'CLOSEST' }])
   })
 
-  it('lands among the notes only on their own day, and beside it', () => {
+  it('lands among the notes only on their own day, and left of it', () => {
     const { collide } = lift('LINE')
-    under = day(WED)
+    putUnderPointer(day(WED))
     expect(collide(50)).toEqual([{ id: 'CLOSEST' }])
-    under = document.body
+    putUnderPointer(document.body)
     expect(collide(0)).toEqual([{ id: 'CLOSEST' }])
     expect(collide(100)).toEqual([{ id: 'CLOSEST' }])
+    // The calendar, open over them.
+    const calendar = document.createElement('div')
+    calendar.setAttribute('role', 'dialog')
+    putUnderPointer(calendar)
+    expect(collide(50)).toEqual([])
+    putUnderPointer(document.body)
     expect(collide(-1)).toEqual([])
     expect(collide(101)).toEqual([])
-    under = day(THU)
+    expect(collide(50, -40)).toEqual([{ id: 'CLOSEST' }])
+    expect(collide(50, 100)).toEqual([{ id: 'CLOSEST' }])
+    expect(collide(50, 101)).toEqual([])
+    putUnderPointer(day(THU))
     expect(collide(50)).toEqual([])
   })
 

@@ -57,6 +57,23 @@ test.describe('Page ⋮ menu sections on a desktop @pages @markdown', () => {
     await expect(page.getByText('Markdown copied to clipboard', { exact: true })).toBeVisible()
     expect(await readClipboard(page)).toContain(`# ${PAGE}`)
   })
+
+  for (const language of ['en', 'de', 'es', 'fr', 'pt'])
+    test(`every row stays on one line in ${language}`, async ({ page }) => {
+      await waitForBoot(page)
+      await openPage(page, PAGE)
+      await page.evaluate((l) => localStorage.setItem('agaric-language', l), language)
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+
+      await page.locator('button:has(> .lucide-ellipsis-vertical)').last().click()
+      const rows = page.getByRole('menuitem')
+      await expect(rows.filter({ has: page.locator('.lucide-redo-2') })).toBeVisible()
+      const wrapped = await rows.evaluateAll((els) =>
+        els.filter((el) => el.getBoundingClientRect().height > 40).map((el) => el.textContent),
+      )
+      expect(wrapped).toEqual([])
+    })
 })
 
 test.describe('Page ⋮ menu sections on a phone @pages @mobile', () => {

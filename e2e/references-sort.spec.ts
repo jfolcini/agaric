@@ -11,7 +11,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, openPage, seedSearchBlocks, test, waitForBoot } from './helpers'
+import { expect, openPage, seedLinksTo, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 
@@ -22,6 +22,8 @@ async function seedNotes(page: Page): Promise<void> {
     { content: `Sort note B on [[${GETTING_STARTED}]]`, due: '2026-01-01' },
     { content: `Sort note C on [[${GETTING_STARTED}]]` },
   ])
+  // With the seed's one, enough for the sort to show.
+  await seedLinksTo(page, GETTING_STARTED, 2)
 }
 
 async function openReferences(page: Page) {

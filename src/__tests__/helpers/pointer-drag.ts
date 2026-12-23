@@ -30,3 +30,9 @@ export function dragToTarget(source: HTMLElement, target: Element): void {
 export function releasePointer(): void {
   fireEvent.pointerUp(document, { isPrimary: true, button: 0 })
 }
+
+/** Puts `el` under every point: the test DOM lays nothing out, so nothing is under a pointer. */
+export function putUnderPointer(el: Element | null): void {
+  document.elementFromPoint = () => el
+  document.elementsFromPoint = () => (el ? [el] : [])
+}

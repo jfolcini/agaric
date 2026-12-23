@@ -26,7 +26,7 @@ import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
+import { useReferenceControls } from '@/hooks/useReferenceControls'
 import type { BacklinkFilter, BacklinkSort, LinkKind } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { notify } from '@/lib/notify'
@@ -117,10 +117,9 @@ export function LinkedReferences({
   const [filters, setFilters] = useState<BacklinkFilter[]>([])
   const [sort, setSort] = useState<BacklinkSort | null>(null)
   const [kind, setKind] = useState<LinkKind | null>(null)
-  // The keys only feed the filter builder's add-filter row and sort menu, so they
-  // load on the first touch of the builder instead of at every page open.
+  // The sort's property definitions load on the first touch of the builder
+  // instead of at every page open.
   const [filterBuilderTouched, setFilterBuilderTouched] = useState(false)
-  const propertyKeys = usePropertyKeysCache(currentSpaceId, filterBuilderTouched)
 
   // Page-scoped filter/sort, reset by a render-phase adjust rather
   // than an effect. Comparing the PREVIOUS pageId forgets; storing the
@@ -338,6 +337,7 @@ export function LinkedReferences({
   // flashes mid-fetch, and `isError` keeps the panel so a failed read shows the
   // retry card instead of reading as "nothing links here".
   const hasActiveFilters = filters.length > 0 || kind !== null
+  const showControls = useReferenceControls(targetId, totalCount, hasActiveFilters || sort !== null)
   if (settledFor !== targetId) return null
   if (!loading && !isError && totalCount === 0 && groups.length === 0 && !hasActiveFilters) {
     return null
@@ -363,7 +363,7 @@ export function LinkedReferences({
           `empty` when a kind matches nothing, either of which would unmount the
           segment just checked — dropping keyboard focus to <body>, and leaving
           no way back to "All" from an empty result. */}
-      {expanded && (
+      {expanded && showControls && (
         <div className={REFERENCE_CONTROLS_CLASS}>
           <KindToggle kind={kind} onKindChange={setKind} />
         </div>
@@ -372,7 +372,7 @@ export function LinkedReferences({
       {/* Outside `ListViewState` for the kind toggle's reason: a sort or filter
           change re-keys the query, and the skeleton would unmount the control
           just used and drop focus. */}
-      {expanded && (
+      {expanded && showControls && (
         <div
           className={cn('linked-references-advanced-filters', REFERENCE_CONTROLS_CLASS)}
           onFocusCapture={() => setFilterBuilderTouched(true)}
@@ -386,7 +386,6 @@ export function LinkedReferences({
             onSortChange={setSort}
             totalCount={totalCount}
             filteredCount={filteredCount}
-            propertyKeys={propertyKeys}
             loadSortProperties={filterBuilderTouched}
             tagResolver={resolveTagName}
             sourcePages={sourcePages}

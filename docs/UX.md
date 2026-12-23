@@ -128,6 +128,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   Desktop = `PointerSensor`, distance threshold (start drag immediately on a few pixels of movement).
   Touch = `TouchSensor` on the whole block row, delay threshold (400 ms hold) — otherwise every scroll gesture would start a drag.
 - **A day that takes a dragged task** is a `data-drop-date` element with `DROP_DAY_CLASS` (`src/hooks/useDropDay.ts`), inside a `RescheduleDragSourceProvider`.
+  In a virtual list, `DropDayBoxes` draws the days behind the rows. `useDropHold` marks what a task opens or turns by staying on it, as the calendar button.
   The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
@@ -298,6 +299,10 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a page's tag or alias, a value of a list. Its × is a 24 px target.
   With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
 - **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
+- **AddFilterMenu** (`src/components/filters/`) — the one *Add filter*: the button and its menu, a popover or a phone's bottom sheet.
+  A view passes its rows (`AddFilterItem`: an icon from `FILTER_ICONS`, a label, an example of the value); a row adds its filter at once (`onSelect`) or turns into its form (`form`) with an arrow back.
+  A form is built from `filters/forms/`: `FilterForm` (fields and *Add*), `ChoiceRows` (one value, added when pressed), `ValuesForm` (several), `PropertyForm`, `PathForm`, `CreatedForm`, `TextForm`.
+- **PropertyKeySelect** (`src/components/filters/forms/`) — a property is picked from the space's list, never typed.
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.

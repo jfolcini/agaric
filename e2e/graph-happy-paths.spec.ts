@@ -3,12 +3,11 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   centerOf,
-  chooseSelectOption,
   expect,
   ipc,
   navigateToView,
-  openAddFilter,
   openPage,
+  pickFilterRow,
   test,
   waitForBoot,
 } from './helpers'
@@ -66,18 +65,18 @@ async function seedLinkingPage(page: Page, title: string, linkTo: string): Promi
   return id
 }
 
+/** Add filter › `filter`, and the answer or the value its form asks for. */
 async function addFilter(
   page: Page,
-  dimension: string,
+  filter: string,
   { value, checkbox }: { value?: string | undefined; checkbox?: string | undefined } = {},
 ): Promise<void> {
-  const popover = await openAddFilter(page)
-  await chooseSelectOption(page, 'Select a dimension', dimension)
-  if (value !== undefined) await chooseSelectOption(page, dimension, value)
+  const form = await pickFilterRow(page, filter)
+  if (value !== undefined) await form.getByRole('button', { name: value, exact: true }).click()
   if (checkbox !== undefined) {
-    await popover.getByRole('checkbox', { name: checkbox, exact: true }).check()
+    await form.getByRole('checkbox', { name: checkbox, exact: true }).check()
+    await form.getByRole('button', { name: 'Add', exact: true }).click()
   }
-  await popover.getByRole('button', { name: 'Apply' }).click()
 }
 
 /** The canvas transform once the first settle's fit has landed and holds still. */
@@ -127,7 +126,9 @@ test.describe('Graph view happy paths @graph', () => {
     await openGraph(page)
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
-    await addFilter(page, 'Tag', { checkbox: 'idea' })
+    const tags = await pickFilterRow(page, 'Tag')
+    await tags.getByRole('option', { name: 'idea', exact: true }).click()
+    await tags.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect.poll(() => nodeLabels(page)).toEqual(['Projects'])
     await page.getByRole('button', { name: 'Remove Tag: 1 filter' }).click()
@@ -140,7 +141,7 @@ test.describe('Graph view happy paths @graph', () => {
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
     // The seed links Getting Started <-> Quick Notes and nothing else.
-    await addFilter(page, 'Has backlinks')
+    await addFilter(page, 'Has backlinks', { value: 'Yes' })
 
     await expect.poll(() => nodeLabels(page)).toEqual(['Getting Started', 'Quick Notes'])
     await page.getByRole('button', { name: 'Remove Has backlinks: Yes filter' }).click()
@@ -159,13 +160,18 @@ test.describe('Graph view happy paths @graph', () => {
     await openGraph(page)
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
-    for (const { dimension, checkbox, pill, kept } of [
+    for (const { dimension, value, checkbox, pill, kept } of [
       { dimension: 'Status', checkbox: 'TODO', pill: 'Status: TODO', kept: 'Projects' },
       { dimension: 'Priority', checkbox: 'High (1)', pill: 'Priority: 1', kept: 'Meetings' },
-      { dimension: 'Has due date', pill: 'Has due date: Yes', kept: 'Quick Notes' },
-      { dimension: 'Has scheduled date', pill: 'Has scheduled date: Yes', kept: 'Getting Started' },
+      { dimension: 'Has due date', value: 'Yes', pill: 'Has due date: Yes', kept: 'Quick Notes' },
+      {
+        dimension: 'Has scheduled date',
+        value: 'Yes',
+        pill: 'Has scheduled date: Yes',
+        kept: 'Getting Started',
+      },
     ]) {
-      await addFilter(page, dimension, { checkbox })
+      await addFilter(page, dimension, { value, checkbox })
 
       await expect.poll(() => nodeLabels(page), { message: pill }).toEqual([kept])
       await page.getByRole('button', { name: `Remove ${pill} filter` }).click()
@@ -173,9 +179,7 @@ test.describe('Graph view happy paths @graph', () => {
     }
   })
 
-  test('a Yes/No filter keeps the pages each answer names: No, then Yes picked after No', async ({
-    page,
-  }) => {
+  test('a Yes/No filter keeps the pages each answer names', async ({ page }) => {
     await waitForBoot(page)
     await ipc(page, 'set_due_date', { blockId: PAGE_QUICK_NOTES, date: '2026-07-01' })
     await openGraph(page)
@@ -188,11 +192,7 @@ test.describe('Graph view happy paths @graph', () => {
     await page.getByRole('button', { name: 'Remove Has due date: No filter' }).click()
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
-    const popover = await openAddFilter(page)
-    await chooseSelectOption(page, 'Select a dimension', 'Has due date')
-    await chooseSelectOption(page, 'Has due date', 'No')
-    await chooseSelectOption(page, 'Has due date', 'Yes')
-    await popover.getByRole('button', { name: 'Apply' }).click()
+    await addFilter(page, 'Has due date', { value: 'Yes' })
     await expect.poll(() => nodeLabels(page)).toEqual(['Quick Notes'])
     await expect(page.getByRole('group', { name: 'Has due date: Yes' })).toBeVisible()
   })

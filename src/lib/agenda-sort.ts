@@ -94,6 +94,8 @@ export interface AgendaGroup {
   /** CSS class for the group header */
   className?: string | undefined
   blocks: BlockRow[]
+  /** The day it lists (`groupByDate` only); `null` for *Overdue* and *No date*. */
+  date?: string | null | undefined
   /**
    * Which fixed `SpecialLabel` bucket this group is (`groupByDate` only);
    * `null`/absent for a raw date bucket and for every group produced by
@@ -289,8 +291,9 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
 
   return entries
     .toSorted((a, b) => compareGroupSortKeys(a.sortKey, b.sortKey))
-    .map(({ label, blocks: groupBlocks, special }) => ({
+    .map(({ label, blocks: groupBlocks, special, sortKey: [, date] }) => ({
       label,
+      date,
       blocks: groupBlocks,
       special,
       className:

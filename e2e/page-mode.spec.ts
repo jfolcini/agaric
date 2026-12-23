@@ -1804,7 +1804,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await page.keyboard.type('{{')
     await expect(menu.locator('#suggestion-query')).toBeVisible()
     await page.keyboard.press('Enter')
-    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('dialog').getByRole('option', { name: 'work', exact: true }).click()
     await page.getByRole('button', { name: 'Insert query' }).click()
     // The builder closes after the block is written, and its close takes the focus: a caret
     // placed before then loses it.

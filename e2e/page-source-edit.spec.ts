@@ -971,7 +971,12 @@ test.describe('Edit as Markdown on a 390 px phone @editor @pages @markdown @mobi
     await cdp.send('Animation.enable')
     await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
     await editSource.click()
-    const editor = page.getByRole('textbox', { name: 'Markdown source', exact: true })
+    // The held sheet hides the view behind it from a role query.
+    const editor = page.getByRole('textbox', {
+      name: 'Markdown source',
+      exact: true,
+      includeHidden: true,
+    })
     await expect(editor).toContainText(WELCOME)
     await expect(editor).toBeFocused()
 

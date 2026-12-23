@@ -2,8 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { PropertyEditor } from '@/components/PageBrowser/add-filter/editors'
-import { propertyOpsForValueKind } from '@/components/PageBrowser/add-filter/vocab'
+import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -22,22 +21,9 @@ beforeEach(() => {
   cacheTitle('Old title')
 })
 
-describe('PropertyEditor ref value', () => {
+describe('PageRefInput', () => {
   it("follows the selected page's title when the resolve cache changes it", async () => {
-    const { container } = render(
-      <PropertyEditor
-        propKey="owner"
-        propValue={TARGET}
-        propOp="Eq"
-        ops={propertyOpsForValueKind('Ref')}
-        valueKind="Ref"
-        onKeyChange={vi.fn()}
-        onValueChange={vi.fn()}
-        onOpChange={vi.fn()}
-        onBack={vi.fn()}
-        onApply={vi.fn()}
-      />,
-    )
+    const { container } = render(<PageRefInput value={TARGET} onChange={vi.fn()} />)
     const selected = screen.getByTestId('page-ref-selected')
     expect(selected).toHaveTextContent('Old title')
 

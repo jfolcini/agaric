@@ -148,18 +148,13 @@ export const agenda: Record<string, string> = {
   'agendaFilter.tag': 'Tag',
   'agendaFilter.property': 'Property',
 
-  // Translators: Agenda filters, "Property" filter form: field labels, the value input's
-  // placeholder, and the drop-down placeholder for choosing which property to filter on.
+  // Translators: Agenda filters, "Property" filter form: field labels and the value
+  // input's placeholder.
   'agendaFilter.propertyKey': 'Property key',
   'agendaFilter.propertyValue': 'Value (optional)',
   'agendaFilter.propertyValuePlaceholder': 'Filter value...',
-  'agendaFilter.selectProperty': 'Select property...',
 
-  // Translators: Agenda filters: the "Add filter" button, the Apply button of the filter form (with
-  // its screen-reader label), and the Remove button in a chip's edit menu.
-  'agendaFilter.addFilter': 'Add filter',
-  'agendaFilter.apply': 'Apply',
-  'agendaFilter.applyFilter': 'Apply filter',
+  // Translators: Agenda filters: the Remove button in a chip's edit menu.
   'agendaFilter.removeFilter': 'Remove filter',
 
   // Translators: Agenda filters: hint next to the chips saying a task must match every filter
@@ -167,13 +162,6 @@ export const agenda: Record<string, string> = {
   'agendaFilter.combinedWithAnd': 'Filters combined with AND',
   'agendaFilter.filterAppliedOne': '1 filter applied',
   'agendaFilter.filtersApplied': '{{count}} filters applied',
-
-  // Translators: Agenda filters: screen-reader name of the "Add filter" menu, and the headings of
-  // its three sections (task fields, dates, and tags/properties).
-  'agendaFilter.filterDimensions': 'Filter dimensions',
-  'agendaFilter.group.taskMetadata': 'Task metadata',
-  'agendaFilter.group.dates': 'Dates',
-  'agendaFilter.group.organisation': 'Organisation',
 
   // Translators: Agenda filters: screen-reader names of the whole filter bar and of the list of
   // active filter chips.

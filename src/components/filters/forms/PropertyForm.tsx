@@ -1,0 +1,114 @@
+/**
+ * PropertyForm — a property, a comparison, and a value of the property's own
+ * type: a number box, a date box, the page picker, or a text box.
+ */
+
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { FilterForm } from '@/components/filters/forms/FilterForm'
+import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
+import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
+import {
+  type PropertyOpKind,
+  propertyOpsForValueType,
+  propertyValueKindForType,
+  type PropertyValueKind,
+  type ValueBearingOpKind,
+  VALUE_BEARING_OPS,
+} from '@/components/PageBrowser/add-filter/vocab'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
+import type { PropertyPredicate, PropertyValue } from '@/lib/bindings'
+
+/** The predicate the fields say, or `null` while they are not complete. */
+function buildPredicate(
+  op: PropertyOpKind,
+  kind: PropertyValueKind,
+  text: string,
+): PropertyPredicate | null {
+  if (!VALUE_BEARING_OPS.has(op)) return { type: op as 'Exists' | 'NotExists' }
+  if (text === '') return null
+  const value: PropertyValue =
+    kind === 'Num' ? { type: kind, value: Number(text) } : { type: kind, value: text }
+  return { type: op as ValueBearingOpKind, value }
+}
+
+const anyOp = (): boolean => true
+
+export function PropertyForm({
+  offersOp = anyOp,
+  onAdd,
+}: {
+  /** Leaves out the comparisons the surface cannot make. */
+  offersOp?: (op: PropertyOpKind, kind: PropertyValueKind) => boolean
+  onAdd: (key: string, predicate: PropertyPredicate) => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const defs = useSpacePropertyDefs()
+  const [key, setKey] = useState('')
+  const [pickedOp, setPickedOp] = useState<PropertyOpKind>('Eq')
+  const [typed, setTyped] = useState<{ text: string; kind: PropertyValueKind }>({
+    text: '',
+    kind: 'Text',
+  })
+
+  // The type decides the comparisons and the field. A value of another type
+  // compares a column this one leaves NULL, and never matches.
+  const valueType = defs?.get(key)?.value_type
+  const kind = propertyValueKindForType(valueType)
+  const ops = propertyOpsForValueType(valueType).filter((op) => offersOp(op.value, kind))
+  // Derived, not reset in an effect: what was picked for one property is never
+  // applied to another that does not have it.
+  const op = ops.some((o) => o.value === pickedOp) ? pickedOp : (ops[0]?.value ?? 'Exists')
+  const text = typed.kind === kind ? typed.text : ''
+  const setText = (next: string): void => setTyped({ text: next, kind })
+  const predicate = key === '' ? null : buildPredicate(op, kind, text.trim())
+
+  return (
+    <FilterForm
+      canAdd={predicate !== null}
+      onAdd={() => predicate && onAdd(key, predicate)}
+      data-testid="property-filter-form"
+    >
+      <PropertyKeySelect
+        value={key}
+        onChange={setKey}
+        aria-label={t('pageBrowser.filter.propertyKeyPlaceholder')}
+      />
+      <Select value={op} onValueChange={(next) => setPickedOp(next as PropertyOpKind)}>
+        <SelectTrigger size="sm" aria-label={t('pageBrowser.filter.propertyOpLabel')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ops.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {t(o.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {VALUE_BEARING_OPS.has(op) &&
+        (kind === 'Ref' ? (
+          <PageRefInput value={text} onChange={setText} />
+        ) : (
+          <Input
+            size="sm"
+            type={kind === 'Num' ? 'number' : kind === 'Date' ? 'date' : 'text'}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('pageBrowser.filter.propertyValuePlaceholder')}
+            aria-label={t('pageBrowser.filter.propertyValuePlaceholder')}
+          />
+        ))}
+    </FilterForm>
+  )
+}

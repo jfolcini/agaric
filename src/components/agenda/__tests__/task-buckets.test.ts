@@ -5,6 +5,8 @@ import {
   bucketTasks,
   groupByPage,
   isOverdue,
+  placedInAgenda,
+  placedInPanel,
   taskDate,
   tasksByDay,
   weekTasks,
@@ -264,6 +266,70 @@ describe('weekTasks', () => {
       overdue: ['OLDER due_date', 'OLD_P1 due_date', 'OLD_P3 due_date'],
       noDate: ['UNDATED_P1', 'UNDATED_P2'],
     })
+  })
+})
+
+describe('placedInPanel', () => {
+  const PAST = '2026-11-20'
+  const FRIDAY = '2026-11-27'
+  const NEXT_WEEK = '2026-12-04'
+  const DUE = 'due_date'
+  const PLAN = 'scheduled_date'
+  it.each([
+    // [where it stands, page, scheduled, due, the dates that put it there]
+    ['overdue, both gone by', TODAY, PAST, '2026-11-21', [DUE, PLAN]],
+    ['overdue, planned for a day to come', TODAY, FRIDAY, PAST, [DUE]],
+    ['overdue, planned for today', TODAY, TODAY, PAST, [DUE]],
+    ['overdue on a coming day’s page', FRIDAY, PAST, '2026-11-21', [DUE, PLAN]],
+    ['today, due', TODAY, null, TODAY, [DUE]],
+    ['today, due and planned', TODAY, TODAY, TODAY, [DUE, PLAN]],
+    ['today, by a plan gone by', TODAY, PAST, FRIDAY, [PLAN]],
+    ['today, due and by a plan gone by', TODAY, PAST, TODAY, [DUE, PLAN]],
+    ['this week, by the nearer date', TODAY, FRIDAY, NEXT_WEEK, [PLAN]],
+    ['later', TODAY, null, NEXT_WEEK, [DUE]],
+    ['no date', TODAY, null, null, []],
+    ['a coming day, with a plan gone by', FRIDAY, PAST, FRIDAY, [DUE]],
+  ])('%s', (_where, day, scheduled, due, fields) => {
+    const row = task('T', scheduled, due)
+    const placed = placedInPanel(row, day, { day, today: TODAY, weekEnd: WEEK_END })
+    expect(placed).toEqual({ task: row, fields })
+  })
+
+  it('a day gone by gives its own tasks', () => {
+    const row = task('T', FRIDAY, PAST)
+    expect(placedInPanel(row, PAST, null)).toEqual({ task: row, fields: [DUE] })
+  })
+
+  it('is nothing for a line that is no task, or a task another property lists', () => {
+    const line = makeBlock({ todo_state: null, due_date: PAST })
+    expect(placedInPanel(line, PAST, null)).toBeUndefined()
+    expect(placedInPanel(task('T', null, FRIDAY), PAST, null)).toBeUndefined()
+    expect(placedInPanel(task('T', null, null), PAST, null)).toBeUndefined()
+  })
+})
+
+describe('placedInAgenda', () => {
+  const DUE = 'due_date'
+  const PLAN = 'scheduled_date'
+  it.each([
+    ['its due day, though planned earlier', '2026-11-26', '2026-11-27', [DUE]],
+    ['its planned day without a due one', '2026-11-26', null, [PLAN]],
+    ['the day both are', '2026-11-26', '2026-11-26', [DUE, PLAN]],
+    ['Overdue, both gone by', '2026-11-20', '2026-11-21', [DUE, PLAN]],
+    ['Overdue, planned for a day to come', '2026-11-26', '2026-11-21', [DUE]],
+    ['No date', null, null, []],
+  ])('from %s', (_where, scheduled, due, fields) => {
+    const row = task('T', scheduled, due)
+    expect(placedInAgenda(row, TODAY)).toEqual({ task: row, fields })
+  })
+
+  it('leaves a finished task’s other date alone: it is on its day, not overdue', () => {
+    const row = { ...task('T', '2026-11-20', '2026-11-21'), todo_state: 'DONE' }
+    expect(placedInAgenda(row, TODAY)?.fields).toEqual([DUE])
+  })
+
+  it('is nothing for a line that is no task', () => {
+    expect(placedInAgenda(makeBlock({ todo_state: null }), TODAY)).toBeUndefined()
   })
 })
 

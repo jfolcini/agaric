@@ -38,13 +38,7 @@ export function PriorityBadge({
 }): React.ReactElement {
   const { t } = useTranslation()
   const badge = (
-    <span
-      className={cn(
-        metaChipVariants({ tone: 'coloured' }),
-        'font-semibold',
-        priorityColor(priority),
-      )}
-    >
+    <span className={cn(metaChipVariants(), 'font-semibold', priorityColor(priority))}>
       {priorityLabel(priority)}
     </span>
   )

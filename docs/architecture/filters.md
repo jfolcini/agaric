@@ -173,9 +173,9 @@ with `AppError::Validation`:
   `linked-from` / `has-parent-matching`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
   leaves (both compile to `unsupported()` on this surface).
 
-The gate is the trust boundary: on Pages, the Add-Filter popover
+The gate is the trust boundary: on Pages, the *Add filter* menu
 ([`src/components/PageBrowser/AddFilterPopover.tsx`](../../src/components/PageBrowser/AddFilterPopover.tsx))
-only offers allowed facets, but the backend allow-list — not the UI — is what
+only offers allowed filters, but the backend allow-list — not the UI — is what
 rejects an out-of-vocabulary primitive on the wire.
 
 **Invariant:** admitting a primitive on one surface and not another is a
