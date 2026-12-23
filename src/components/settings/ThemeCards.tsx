@@ -2,7 +2,8 @@
  * ThemeCards — the *Theme* choice, one card per theme, each a small page in that
  * theme's own colours.
  *
- * A card wears its theme's classes, so its colours are `src/index.css`'s. A token
+ * A card wears its theme's classes, and Light's and Dark's the look, so its colours
+ * are `src/index.css`'s. A token
  * a theme defines through another (`--ring`, `--icon`) reaches the card as
  * computed on `<html>`, so the preview uses only tokens every theme block sets
  * itself, and no `dark:` utility, which follows `<html>`.
@@ -14,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 
 import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
+import { useLook } from '@/hooks/useLook'
 import { type ResolvedTheme, THEME_CLASSES, type ThemePreference, useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 
@@ -69,10 +71,12 @@ function ThemePreview({
   theme: ResolvedTheme
   className?: string
 }): React.ReactElement {
+  const { look } = useLook()
   const classes = THEME_CLASSES[theme]
   return (
     <span
       data-slot="theme-preview"
+      data-look={theme === 'light' || theme === 'dark' ? look : undefined}
       className={cn(
         'flex h-20 w-full overflow-hidden rounded-md border border-border bg-background forced-color-adjust-none',
         // Solarized Light leaves some tokens to the light theme's.

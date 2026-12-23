@@ -154,11 +154,24 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Medium',
   'settings.fontSizeLarge': 'Large',
 
-  // Translators: Settings › Appearance: heading of the card where people pick how their own notes
-  // look; then "Note typeface" (the font of note text): label, description, and the cards, each
+  // Translators: Settings › Appearance: heading of the card where people pick how the app and their
+  // notes look; then "Look" (a set of colours and pictures): label, description, the line shown
+  // instead while a theme such as Dracula is on (it quotes the theme names Light, Dark and System),
+  // and the two looks, each with a few words under its name. A spore print is the pattern a
+  // mushroom's cap leaves on paper.
+  'settings.makeItYours': 'Make it yours',
+  'settings.lookLabel': 'Look',
+  'settings.lookHelp':
+    'Colours, type and a picture beside each journal day. Light or dark follows the theme.',
+  'settings.lookUnavailable': 'Looks work with Light, Dark and System.',
+  'settings.lookPlain': 'Plain',
+  'settings.lookPlainHelp': 'Ink on paper',
+  'settings.lookSpore': 'Spore print',
+  'settings.lookSporeHelp': 'Cream, a book face',
+
+  // Translators: "Note typeface" (the font of note text): label, description, and the cards, each
   // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
   // device's own font. The sample is shown in each font, in little room: two words.
-  'settings.makeItYours': 'Make it yours',
   'settings.noteFontLabel': 'Note typeface',
   'settings.noteFontHelp':
     'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
@@ -646,6 +659,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.look': 'mushroom cream paper picture style skin',
   'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',

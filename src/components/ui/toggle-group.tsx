@@ -30,7 +30,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Check } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import type * as React from 'react'
-import { Children, useRef } from 'react'
+import { Children, useId, useRef } from 'react'
 
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -154,19 +154,24 @@ ToggleGroupItem.displayName = 'ToggleGroupItem'
 
 /**
  * One choice of a `cards` group: `children` is its picture, hidden from assistive
- * tech, and `label` names it. The frame and the check mark key on `aria-checked`.
+ * tech, `label` names it, and `description` is a line under the name. The frame and the check mark key on `aria-checked`.
  */
 function ToggleGroupCard({
   className,
   label,
+  description,
   children,
   ...props
 }: Omit<React.ComponentProps<typeof ToggleGroupPrimitive.Item>, 'aria-label'> & {
   label: string
+  description?: string
 }) {
+  const id = useId()
   return (
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-card"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={description === undefined ? undefined : `${id}-description`}
       className={cn(
         'group/card flex min-w-0 flex-col items-center gap-1.5 rounded-lg text-sm text-muted-foreground',
         'transition-colors hover:text-foreground focus-ring-visible',
@@ -187,7 +192,17 @@ function ToggleGroupCard({
           <Check className="size-3.5" strokeWidth={3} />
         </span>
       </span>
-      <span className="max-w-full">{label}</span>
+      <span id={`${id}-label`} className="max-w-full">
+        {label}
+      </span>
+      {description === undefined ? null : (
+        <span
+          id={`${id}-description`}
+          className="-mt-1.5 max-w-full text-xs font-normal text-muted-foreground"
+        >
+          {description}
+        </span>
+      )}
     </ToggleGroupPrimitive.Item>
   )
 }

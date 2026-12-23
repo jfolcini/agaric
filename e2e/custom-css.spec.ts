@@ -82,7 +82,7 @@ test.describe('custom CSS @settings', () => {
     await openPage(page, 'Projects')
     await expect(note).toHaveCSS('font-family', '"Sheet Serif"')
 
-    // With no typeface picked, `--font-sans` sets the notes too.
+    // Inter is the interface font, so `--font-sans` sets the notes too.
     await openAppearance(page)
     await stylesheet(page).fill(':root { --font-sans: Sheet Sans; }')
     await page
@@ -92,6 +92,30 @@ test.describe('custom CSS @settings', () => {
     await openPage(page, 'Projects')
     await expect(note).toHaveCSS('font-family', '"Sheet Sans"')
   })
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the sheet wins over a look, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-look', 'spore')
+      await openAppearance(page)
+      await stylesheet(page).fill(
+        `:root { --background: ${CUSTOM}; --radius: 1rem; --font-note: Sheet Serif; }`,
+      )
+      await expect.poll(() => background(page)).toBe(CUSTOM)
+      expect(
+        await page.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue('--radius'),
+        ),
+      ).toBe('1rem')
+      await openPage(page, 'Projects')
+      await expect(page.getByTestId('block-static').first()).toHaveCSS(
+        'font-family',
+        '"Sheet Serif"',
+      )
+    })
+  }
 
   test('a stored stylesheet applies from boot, and not while switched off', async ({ page }) => {
     await page.addInitScript((value) => {

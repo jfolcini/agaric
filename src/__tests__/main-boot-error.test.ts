@@ -171,6 +171,55 @@ describe('main.tsx — the integrations list loads at boot', () => {
   })
 })
 
+describe('main.tsx — theme, look and note typeface before the first render (#7594)', () => {
+  const boot = (load: () => Promise<unknown>) => {
+    document.body.innerHTML = '<div id="root"></div>'
+    localStorage.setItem('theme-preference', 'dark')
+    localStorage.setItem('agaric:look', 'spore')
+    localStorage.setItem('agaric:note-font', 'hyperlegible')
+    Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
+    mockCommonDeps()
+    vi.doMock('@/lib/observability', () => ({
+      initFrontendObservability: vi.fn().mockResolvedValue(undefined),
+    }))
+    return bootAndSettle()
+  }
+
+  afterEach(() => {
+    localStorage.clear()
+    Reflect.deleteProperty(document, 'fonts')
+    const root = document.documentElement
+    root.removeAttribute('class')
+    root.removeAttribute('data-look')
+    root.removeAttribute('data-note-font')
+  })
+
+  it('has them on the page, and the typeface loaded, when React first renders', async () => {
+    let loaded = false
+    const atRender: unknown[] = []
+    renderMock.mockImplementationOnce(() => {
+      const { className, dataset } = document.documentElement
+      atRender.push(className, dataset['look'], dataset['noteFont'], loaded)
+    })
+    await boot(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      loaded = true
+    })
+    expect(atRender).toEqual(['dark', 'spore', 'hyperlegible', true])
+  })
+
+  it('mounts the app all the same when the typeface does not load', async () => {
+    await boot(() => Promise.reject(new Error('no such file')))
+    expect(renderMock).toHaveBeenCalledTimes(1)
+    expect(loggerMock.warn).toHaveBeenCalledWith(
+      'main',
+      expect.stringContaining('typeface'),
+      expect.anything(),
+      expect.any(Error),
+    )
+  })
+})
+
 describe('main.tsx — pre-mount failure renders a static fallback screen', () => {
   it('injects a fallback screen with a reload button when #root is missing', async () => {
     // No `#root` in the DOM — `main()` throws synchronously with

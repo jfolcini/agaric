@@ -1,5 +1,6 @@
 /**
  * NoteFontCards — the *Note typeface* choice, each card a sample in its own face.
+ * Until one is picked, the look's is the chosen one.
  */
 
 import type React from 'react'
@@ -8,11 +9,12 @@ import { useTranslation } from 'react-i18next'
 import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
 import { useNoteFont } from '@/hooks/useNoteFont'
+import { useTheme } from '@/hooks/useTheme'
+import { LOOKS } from '@/lib/looks'
 import { cn } from '@/lib/utils'
 
-// `default` shows as Inter, today's look; picking Inter goes back to it.
 const FONTS = [
-  { value: 'default', label: 'settings.noteFontInter', face: 'font-sans' },
+  { value: 'inter', label: 'settings.noteFontInter', face: 'font-sans' },
   { value: 'literata', label: 'settings.noteFontLiterata', face: 'font-literata' },
   { value: 'hyperlegible', label: 'settings.noteFontHyperlegible', face: 'font-hyperlegible' },
   { value: 'system', label: 'settings.noteFontSystem', face: 'font-system' },
@@ -21,6 +23,7 @@ const FONTS = [
 export function NoteFontCards(): React.ReactElement {
   const { t } = useTranslation()
   const { noteFont, setNoteFont } = useNoteFont()
+  const { look } = useTheme()
   return (
     <SettingRow
       stacked
@@ -32,7 +35,7 @@ export function NoteFontCards(): React.ReactElement {
         variant="cards"
         aria-labelledby="note-font-label"
         aria-describedby="note-font-description"
-        value={noteFont}
+        value={noteFont === 'default' ? LOOKS[look].noteFont : noteFont}
         onValueChange={(next) => {
           const picked = FONTS.find(({ value }) => value === next)
           if (picked !== undefined) setNoteFont(picked.value)

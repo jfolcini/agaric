@@ -1,15 +1,28 @@
 # Appearance
 
-How notes look: the theme, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
+How notes look: the theme, the look, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
+Both are drawn on the Plain look.
 *Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* offers Instant, Fast and Default.
+
+## Look
+
+*Make it yours* › *Look* dresses Light, Dark and System:
+
+- **Plain** (the default): ink on white paper, notes in Inter.
+- **Spore print**: cream paper by day and dark brown by night, notes in Literata, squarer corners, and no shadow under a resting card.
+
+Light and dark follow the theme.
+With Solarized, Dracula or One Dark Pro the two cards are off, and your pick comes back with Light, Dark or System.
+A typeface you pick yourself wins over the look's.
 
 ## Note typeface
 
 *Make it yours* › *Note typeface* sets the face of your notes: note text, headings in notes, and page and day titles, wherever note text shows.
-It offers Inter (the default), Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
+It offers Inter, Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
+Until you pick one, the look decides: Inter in Plain, Literata in Spore print.
 Buttons, menus, chips and code keep theirs.
 The faces ship inside the app, so nothing is downloaded.
 Literata covers Latin, Greek and Cyrillic, Hyperlegible Latin only; a letter a face lacks shows in Inter, then in your device's font.
@@ -39,7 +52,7 @@ The arrow keys move the way they point: in a right-to-left block `←` moves tow
 ## Printing
 
 *Print…* in the page menu's *Export* submenu prints the open page alone: no sidebar, header, toolbars or gutter controls, on as many sheets as it needs (not on Android).
-It prints on the light palette whatever the theme, and prints the whole page in either editing mode, except rows past a very long page's *Show more* boundary.
+It prints on the light palette in the Plain look, whatever the theme and look, and prints the whole page in either editing mode, except rows past a very long page's *Show more* boundary.
 A heading stays on the sheet with what follows it, and an external link prints its address after its text.
 Printing is checked on Linux only so far: on macOS and Windows the print dialog is untested, a dark theme may print dark, and block mode may print only the rows near the screen.
 
@@ -51,7 +64,7 @@ If a stylesheet hides the app, open `agaric://settings/safe-mode`: it turns the 
 That link does not work on Android yet ([agent-access.md](agent-access.md#agaric-deep-links)).
 A remote `@import` or web font does not load (the app's content security policy blocks both); a font installed on the device, or embedded as a `data:` URL, does.
 
-Override a token on `:root`, which beats every theme:
+Override a token on `:root`, which beats every theme and look:
 
 ```css
 :root {
@@ -91,7 +104,7 @@ Radius:
 
 Typography:
 
-- `--font-sans`: the interface and note font
+- `--font-sans`: the interface font, and the note font while the note typeface is Inter
 - `--font-mono`: code
 
 Spacing:

@@ -87,6 +87,14 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mittel',
   'settings.fontSizeLarge': 'Groß',
   'settings.makeItYours': 'Dein Stil',
+  'settings.lookLabel': 'Aussehen',
+  'settings.lookHelp':
+    'Farben, Schrift und ein Bild neben jedem Journaltag. Hell oder dunkel folgt dem Design.',
+  'settings.lookUnavailable': 'Das Aussehen gilt für Hell, Dunkel und Systemstandard.',
+  'settings.lookPlain': 'Schlicht',
+  'settings.lookPlainHelp': 'Tinte auf Papier',
+  'settings.lookSpore': 'Sporenabdruck',
+  'settings.lookSporeHelp': 'Creme, eine Buchschrift',
   'settings.noteFontLabel': 'Schriftart der Notizen',
   'settings.noteFontHelp':
     'Deine Notizen sowie Seiten- und Tagestitel. Schaltflächen, Menüs und Code behalten ihre.',
@@ -388,6 +396,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.look': 'Pilz Creme Papier Bild Stil Look',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
   'settings.search.motion': 'Bewegung Effekte Übergänge',
