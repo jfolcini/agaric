@@ -1,9 +1,8 @@
 /**
  * TagList — lists all tag blocks with create, rename & delete capability.
  *
- * Shows existing tags and provides an inline form to create new ones.
- * Includes rename dialog, confirmation dialog for deletion, clickable
- * tag names, color picker popover, and toast error feedback.
+ * One field finds a tag as you type and offers to create the name no tag has.
+ * A row opens its tag; colour, rename and delete are in its ⋯ (`TagRowMenu`).
  *
  * The list renders only the rows near the viewport, like the other
  * list views, so a vault with thousands of tags opens at the cost of a few
@@ -12,7 +11,7 @@
  */
 
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Paintbrush, Pencil, Plus, Tag, Trash2 } from 'lucide-react'
+import { Plus, Tag } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,19 +21,26 @@ import { ListViewState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { TagRowMenu } from '@/components/TagList/TagRowMenu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
-import { Input } from '@/components/ui/input'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { SearchInput } from '@/components/ui/search-input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useTagColors } from '@/hooks/useTagColors'
 import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import {
@@ -45,10 +51,11 @@ import {
 } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
+import { PREFERENCES, type TagSort, usePreference } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
-import { accentTokenSwatches, resolveTagBackground, tagColorStyle } from '@/lib/tag-colors'
+import { tagColorStyle } from '@/lib/tag-colors'
 import { renameNested } from '@/stores/nested-rename'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
@@ -65,12 +72,14 @@ const estimateTagRowHeight = (): number => 40
 interface TagRow {
   key: string
   depth: number
-  /** The last segment of the name, which the indent completes. */
+  /** The last segment of the name, which the indent completes; the whole name in a flat list. */
   label: string
   tag: TagCacheRow | undefined
 }
 
-/** The tags in the order the Pages view nests page namespaces, each under its parent name. */
+const byName = new Intl.Collator().compare
+
+/** The tags by name, nested as the Pages view nests page namespaces, each under its parent name. */
 function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
   const byId = new Map(tags.map((tag) => [tag.tag_id, tag]))
   const rows: TagRow[] = []
@@ -83,7 +92,9 @@ function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
   }
   walk(
     buildPageTree(
-      tags.map((tag) => ({ id: tag.tag_id, content: untitledOr(tag.name) })),
+      tags
+        .map((tag) => ({ id: tag.tag_id, content: untitledOr(tag.name) }))
+        .toSorted((a, b) => byName(a.content, b.content)),
       // A tag filter nests names folding ASCII case (`TAG_AND_NESTED_IDS_SQL`), and so does the tree.
       foldAsciiUppercase,
     ),
@@ -91,6 +102,23 @@ function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
   )
   return rows
 }
+
+/** The tags whose name holds `query`: the tree when there is none to find, else a flat list. */
+function shownRows(tags: readonly TagCacheRow[], query: string, sort: TagSort): TagRow[] {
+  const tree = tagRows(tags)
+  if (query === '' && sort === 'name') return tree
+  const found = tree.flatMap((row) =>
+    row.tag !== undefined && matchesSearchFolded(row.tag.name, query)
+      ? [{ ...row, depth: 0, label: untitledOr(row.tag.name) }]
+      : [],
+  )
+  if (sort === 'name') return found
+  const uses = (row: TagRow): number => row.tag?.usage_count ?? 0
+  return found.toSorted((a, b) => uses(b) - uses(a))
+}
+
+/** The backend's tag identity, `normalize_tag_name`: NFC, lowercase, NFC. */
+const tagKey = (name: string): string => name.normalize('NFC').toLowerCase().normalize('NFC')
 
 /** The virtualizer asks only for indices below its `count`, which is `rows.length`. */
 function rowAt(rows: readonly TagRow[], index: number): TagRow {
@@ -113,21 +141,29 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   // and `tags=[]`, which rendered "No tags yet" over the failure.
   const [loadError, setLoadError] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const [newTagName, setNewTagName] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string
     name: string
     usage: number
   } | null>(null)
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null)
-  const { tagColors, colorPickerOpen, setColorPickerOpen, setColor, clearColor } = useTagColors()
+  const { tagColors, setColor, clearColor } = useTagColors()
+  const [sort, setSort] = usePreference(PREFERENCES.tagSort)
   // The view stays mounted across a space switch, so the list must
   // follow the live space; a delete on another space's row purges that tag.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  // The text typed in one space finds nothing in the next, so it stays behind.
+  const [typed, setTyped] = useState({ spaceId: currentSpaceId, text: '' })
+  const fieldText = typed.spaceId === currentSpaceId ? typed.text : ''
   const loadSeqRef = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLInputElement>(null)
 
-  const rows = useMemo(() => tagRows(tags), [tags])
+  // `#` is how a tag is written, never part of its name.
+  const query = fieldText.trim().replace(/^#/, '')
+  const rows = useMemo(() => shownRows(tags, query, sort), [tags, query, sort])
+  const namedTag = tags.find((tag) => tagKey(tag.name) === tagKey(query))
+  const offersCreate = query !== '' && namedTag === undefined && !loading && !loadError
   // oxlint-disable-next-line react/incompatible-library -- The Compiler skips memoizing a component that calls this API, so nothing virtualizer-derived is cached inside this component. Its values reach only `ListItem`, a plain function component (not `memo`): `measureElement`, assigned once in the Virtualizer constructor, and a `style` rebuilt from `start` every render.
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -179,8 +215,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   )
 
   const handleCreateTag = useCallback(async () => {
-    const name = newTagName.trim()
-    if (!name) return
+    const name = query
     if (name.length > 100) {
       notify.error(t('tags.nameTooLong'))
       return
@@ -209,7 +244,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // The backend answers an existing name (a case variant too)
       // with that tag, which this list already shows.
       setTags((prev) => (prev.some((tag) => tag.tag_id === resp.id) ? prev : [newTag, ...prev]))
-      setNewTagName('')
+      // The name stays in the field, so the list shows the tag it made; the
+      // *Create* row that held the focus is gone.
+      fieldRef.current?.focus()
       // Update resolve cache so tag_ref nodes display the name, not ULID
       useResolveStore.getState().set(resp.id, name, false)
       // This view already publishes renames and deletes to the bus
@@ -230,7 +267,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       }
     }
     setIsCreating(false)
-  }, [newTagName, t])
+  }, [query, t])
 
   const handleDeleteTag = useCallback(
     async (tagId: string) => {
@@ -280,8 +317,6 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       if (!renameTarget) return
       const trimmed = newName.trim()
       if (!trimmed) return
-      // The backend's tag identity, `normalize_tag_name`: NFC, lowercase, NFC.
-      const tagKey = (name: string) => name.normalize('NFC').toLowerCase().normalize('NFC')
       const key = tagKey(trimmed)
       if (tags.some((tag) => tag.tag_id !== renameTarget.id && tagKey(tag.name) === key)) {
         notify.error(t('tags.duplicateName'))
@@ -336,26 +371,49 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
 
   return (
     <div className="space-y-4">
-      {/* Create tag form */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
+          const found = query === '' ? undefined : (namedTag ?? rows[0]?.tag)
+          if (found !== undefined) onTagClick?.(found.tag_id, untitledOr(found.name))
           // `handleCreateTag` toasts its own failure; never rejects.
-          void handleCreateTag()
+          else if (offersCreate && !isCreating) void handleCreateTag()
         }}
         className="flex items-center gap-2"
       >
-        <Input
-          value={newTagName}
-          onChange={(e) => setNewTagName(e.target.value)}
-          placeholder={t('tagList.newTagPlaceholder')}
-          aria-label={t('tagList.newTagLabel')}
-          className="min-w-0 flex-1"
+        <SearchInput
+          ref={fieldRef}
+          searchIcon
+          wrapperClassName="min-w-0 flex-1"
+          value={fieldText}
+          onChange={(e) => setTyped({ spaceId: currentSpaceId, text: e.target.value })}
+          placeholder={t('tagList.fieldLabel')}
+          aria-label={t('tagList.fieldLabel')}
         />
-        <Button type="submit" variant="outline" disabled={!newTagName.trim() || isCreating}>
-          <Plus className="h-4 w-4" /> {t('tag.addTag')}
-        </Button>
+        <Select value={sort} onValueChange={(value) => setSort(value as TagSort)}>
+          <SelectTrigger className="w-auto" aria-label={t('pageBrowser.sortLabel')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name">{t('pageBrowser.sortAlphabetical')}</SelectItem>
+            <SelectItem value="use">{t('tagList.sortMostUsed')}</SelectItem>
+          </SelectContent>
+        </Select>
       </form>
+
+      {offersCreate && (
+        <Button
+          variant="outline"
+          className="w-full justify-start"
+          disabled={isCreating}
+          data-testid="tag-create-row"
+          // `handleCreateTag` toasts its own failure; never rejects.
+          onClick={() => void handleCreateTag()}
+        >
+          <Plus />
+          <span className="truncate">{t('pageHeader.createTag', { name: `#${query}` })}</span>
+        </Button>
+      )}
 
       <ListViewState
         loading={loading}
@@ -365,135 +423,79 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         onRetry={() => void loadTags()}
         empty={<EmptyState icon={Tag} message={t('tagList.empty')} />}
       >
-        {() => (
-          <ScrollArea
-            className={listCardVariants()}
-            viewportRef={listRef}
-            // The cap lives on the viewport, the element that scrolls: a
-            // `max-height` on the Root leaves the viewport growing to its
-            // content, which renders every row (see PageBrowser).
-            viewportClassName="max-h-[calc(100dvh-200px)]"
-          >
-            <ul className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const { tag, depth, label } = rowAt(rows, virtualRow.index)
-                const rowProps = {
-                  ref: virtualizer.measureElement,
-                  'data-index': virtualRow.index,
-                  // The DOM holds only the window; these give assistive tech the whole list.
-                  'aria-setsize': rows.length,
-                  'aria-posinset': virtualRow.index + 1,
-                  'aria-level': depth + 1,
-                  className: 'absolute top-0 left-0 w-full',
-                  style: { transform: `translateY(${virtualRow.start}px)` },
-                }
-                const indent = depth > 0 && (
-                  <span aria-hidden className="shrink-0" style={{ width: `${depth * 16}px` }} />
-                )
-                if (tag === undefined) {
+        {() =>
+          rows.length > 0 && (
+            <ScrollArea
+              className={listCardVariants()}
+              viewportRef={listRef}
+              // The cap lives on the viewport, the element that scrolls: a
+              // `max-height` on the Root leaves the viewport growing to its
+              // content, which renders every row (see PageBrowser).
+              viewportClassName="max-h-[calc(100dvh-200px)]"
+            >
+              <ul className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+                {virtualizer.getVirtualItems().map((virtualRow) => {
+                  const { tag, depth, label } = rowAt(rows, virtualRow.index)
+                  const rowProps = {
+                    ref: virtualizer.measureElement,
+                    'data-index': virtualRow.index,
+                    // The DOM holds only the window; these give assistive tech the whole list.
+                    'aria-setsize': rows.length,
+                    'aria-posinset': virtualRow.index + 1,
+                    'aria-level': depth + 1,
+                    className: 'absolute top-0 left-0 w-full',
+                    style: { transform: `translateY(${virtualRow.start}px)` },
+                  }
+                  const indent = depth > 0 && (
+                    <span aria-hidden className="shrink-0" style={{ width: `${depth * 16}px` }} />
+                  )
+                  if (tag === undefined) {
+                    return (
+                      <ListItem key={virtualRow.key} {...rowProps}>
+                        {indent}
+                        <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate text-sm text-muted-foreground">{label}</span>
+                      </ListItem>
+                    )
+                  }
+                  const color = tagColors[tag.tag_id]
+                  const tagName = untitledOr(tag.name)
                   return (
                     <ListItem key={virtualRow.key} {...rowProps}>
                       {indent}
                       <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate text-sm text-muted-foreground">{label}</span>
+                      <button
+                        type="button"
+                        // Its `::after` is the row, all of which opens the tag but the ⋯ after it.
+                        className="min-w-0 cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible after:absolute after:inset-0"
+                        onClick={() => onTagClick?.(tag.tag_id, tagName)}
+                        data-testid={`tag-item-${tagName}`}
+                        // The name sits inside the badge's TruncatedText, past what the lint can see.
+                        aria-label={`${label} ${tag.usage_count}`}
+                      >
+                        <Badge tone="tag" className="max-w-full" style={tagColorStyle(color)}>
+                          <TruncatedText>{label}</TruncatedText>
+                          <span className="ml-1.5 shrink-0">{tag.usage_count}</span>
+                        </Badge>
+                      </button>
+                      <div className="flex-1" />
+                      <TagRowMenu
+                        tagName={tagName}
+                        color={color}
+                        onSetColor={(value) => void setColor(tag.tag_id, value)}
+                        onClearColor={() => void clearColor(tag.tag_id)}
+                        onRename={() => setRenameTarget({ id: tag.tag_id, name: tagName })}
+                        onDelete={() =>
+                          setDeleteTarget({ id: tag.tag_id, name: tagName, usage: tag.usage_count })
+                        }
+                      />
                     </ListItem>
                   )
-                }
-                const color = tagColors[tag.tag_id]
-                const tagName = untitledOr(tag.name)
-                return (
-                  <ListItem key={virtualRow.key} {...rowProps}>
-                    {indent}
-                    <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <button
-                      type="button"
-                      className="touch-hit-area cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible"
-                      onClick={() => onTagClick?.(tag.tag_id, tagName)}
-                      data-testid={`tag-item-${tagName}`}
-                      // The name sits inside the badge's TruncatedText, past what the lint can see.
-                      aria-label={`${label} ${tag.usage_count}`}
-                    >
-                      <Badge tone="tag" className="max-w-[150px]" style={tagColorStyle(color)}>
-                        <TruncatedText>{label}</TruncatedText>
-                        <span className="ml-1.5 shrink-0">{tag.usage_count}</span>
-                      </Badge>
-                    </button>
-                    <div className="flex-1" />
-                    <Popover
-                      open={colorPickerOpen === tag.tag_id}
-                      onOpenChange={(open) => setColorPickerOpen(open ? tag.tag_id : null)}
-                      sheetTitle={t('tagList.colorTagLabel')}
-                    >
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={t('tagList.colorTagLabel')}
-                          className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-foreground active:text-foreground active:scale-95"
-                        >
-                          {color ? (
-                            <span
-                              className="inline-block h-3.5 w-3.5 rounded-full border border-white/30"
-                              style={{ backgroundColor: resolveTagBackground(color) }}
-                            />
-                          ) : (
-                            <Paintbrush className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        className="w-auto"
-                        align="start"
-                        aria-label={t('tagList.colorTagLabel')}
-                      >
-                        <ColorSwatchPicker
-                          aria-label={t('tagList.colorPaletteLabel')}
-                          swatches={accentTokenSwatches(t)}
-                          value={color}
-                          onValueChange={(value) => {
-                            void setColor(tag.tag_id, value)
-                            setColorPickerOpen(null)
-                          }}
-                          // The custom-hex escape hatch; the picker stays
-                          // open while the colour is tuned.
-                          onCustomColor={(hex) => void setColor(tag.tag_id, hex)}
-                          onClear={() => {
-                            void clearColor(tag.tag_id)
-                            setColorPickerOpen(null)
-                          }}
-                          clearLabel={t('tagList.clearColor')}
-                          customLabel={t('tagList.customColorLabel')}
-                          hexLabel={t('tagList.hexColorLabel')}
-                          hexError={t('tagList.hexColorInvalid')}
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t('tagList.renameTagLabel')}
-                      className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-foreground active:text-foreground active:scale-95"
-                      onClick={() => setRenameTarget({ id: tag.tag_id, name: tagName })}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t('tagList.deleteTagLabel')}
-                      className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-destructive active:text-destructive active:scale-95"
-                      onClick={() =>
-                        setDeleteTarget({ id: tag.tag_id, name: tagName, usage: tag.usage_count })
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </ListItem>
-                )
-              })}
-            </ul>
-          </ScrollArea>
-        )}
+                })}
+              </ul>
+            </ScrollArea>
+          )
+        }
       </ListViewState>
 
       {/* Rename dialog */}

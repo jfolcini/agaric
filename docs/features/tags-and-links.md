@@ -19,7 +19,10 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Tag chip**: a tag is one chip wherever it shows (a block's text, the page header, the Tags list), tinted in the tag's colour where it has one.
   Click it to open the tag's page.
 - **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches; on the name of a tag the page has it adds nothing.
-- **Managing tags**: the Tags view creates a tag (*Add tag*), and each row recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+- **Managing tags**: the field of the Tags view finds a tag as you type, in any case and without its accents, and offers *Create "#name"* while no tag has exactly that name.
+  `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
+  The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
+  A row opens its tag; its ⋯ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
 - **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.
@@ -62,11 +65,12 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
   The Tags view indents a tag under its parent; a parent that is not itself a tag shows as a plain row.
+  While you search the list, or sort it by use, it is flat and shows whole names.
   The hierarchy comes from the names alone: renaming a tag moves it, and tagging a block `projects/website` does not attach `projects`.
   A tag's own page lists and counts only its exact tag.
 - **Tag colour** is stored on the tag, so it syncs to your other devices, survives a reinstall, and travels in a space export.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
-- **Rename**: *Rename tag* on its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
+- **Rename**: *Rename tag* in the ⋯ of its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
   Every chip shows the new name at once.
   The tag and its notes rename together, so one Undo puts both back.
   When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.

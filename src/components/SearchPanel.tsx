@@ -734,7 +734,7 @@ export function SearchPanel(): React.ReactElement {
         onStateChange={handleAutocompleteStateChange}
       />
 
-      <SearchReplaceBar mode={replaceMode} replace={replace} />
+      <SearchReplaceBar mode={replaceMode} replace={replace} hasQuery={query !== ''} />
 
       {/* chip row projected from the parsed AST. */}
       <FilterChipRow

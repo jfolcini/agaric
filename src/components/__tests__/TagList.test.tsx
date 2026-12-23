@@ -10,14 +10,13 @@
  *
  * Validates:
  *  - Initial render loads tags
- *  - Creating a tag via the form
+ *  - Finding a tag in the field, and creating the name none has
  *  - Deleting a tag (with confirmation dialog)
  *  - Renaming a tag (via rename dialog)
  *  - Empty state
  *  - Clickable tag names (onTagClick callback)
  *  - Error feedback via toast on failed operations
- *  - Disabled state styling for Add Tag button
- * Tag color picker
+ *  - The row's ⋯ and its color picker
  *  - a11y compliance
  */
 
@@ -40,6 +39,7 @@ import { TagList } from '@/components/TagList'
 import { i18n, t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { invalidateNameCaches, subscribeToNameChanges } from '@/lib/name-change-bus'
+import { PREFERENCES, removePreference } from '@/lib/preferences'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
@@ -89,25 +89,27 @@ function stubTags(tags: TagCacheRow[], handlers: Readonly<TypedInvokeHandlers> =
   stubInvoke({ list_all_tags_in_space: () => tags, ...handlers })
 }
 
-/** Find the trash (delete) button within a tag row via its aria-label. */
-function findTrashButton(tagRow: HTMLElement): HTMLButtonElement {
-  return within(tagRow).getByRole('button', { name: /delete tag/i })
+/** Opens the row's ⋯ and picks an entry of it. */
+async function pickRowAction(
+  user: ReturnType<typeof userEvent.setup>,
+  row: HTMLElement,
+  key: 'colorTagLabel' | 'renameTagLabel' | 'deleteTagLabel',
+): Promise<void> {
+  await user.click(within(row).getByRole('button', { name: /^Actions for / }))
+  await user.click(await screen.findByRole('menuitem', { name: t(`tagList.${key}`) }))
 }
 
-/** Find the rename button within a tag row via its aria-label. */
-function findRenameButton(tagRow: HTMLElement): HTMLButtonElement {
-  return within(tagRow).getByRole('button', { name: /rename tag/i })
-}
-
-/** Find the color button within a tag row via its aria-label. */
-function findColorButton(tagRow: HTMLElement): HTMLButtonElement {
-  return within(tagRow).getByRole('button', { name: /set tag color/i })
-}
+const field = (): HTMLElement => screen.getByRole('textbox', { name: t('tagList.fieldLabel') })
+const createRow = (): HTMLElement => screen.getByRole('button', { name: /^Create "#/ })
+/** The names in the list, in its order. */
+const listed = (): Array<string | undefined> =>
+  screen.queryAllByTestId(/^tag-item-/).map((el) => el.dataset['testid']?.slice('tag-item-'.length))
 
 beforeEach(() => {
   vi.clearAllMocks()
   virtualWindow.size = null
   localStorage.removeItem('tag-colors')
+  removePreference(PREFERENCES.tagSort)
   useResolveStore.setState({ tagColors: {} })
   // b1 — `list_all_tags_in_space` is required-active; seed an active space
   // so the tag-list load runs.
@@ -119,17 +121,6 @@ beforeEach(() => {
 })
 
 describe('TagList', () => {
-  it('renders create form on mount', async () => {
-    stubTags([])
-
-    render(<TagList />)
-
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('New tag name...')).toBeInTheDocument()
-    })
-    expect(screen.getByRole('button', { name: /Add tag/i })).toBeInTheDocument()
-  })
-
   it('loads and renders tags', async () => {
     stubTags([makeTag('T1', 'important', 3), makeTag('T2', 'work', 7)])
 
@@ -208,26 +199,27 @@ describe('TagList', () => {
     const { container } = render(<TagList />)
 
     await screen.findByTestId('tag-item-projects')
-    // `projects` gathers its nested tags where its first one was listed, in
-    // any case, and `area`, a name no tag holds, is a row of its own above
-    // `area/home`.
+    // By name. `projects` gathers its nested tags in any case, and `area`, a
+    // name no tag holds, is a row of its own above `area/home`.
     const rows = screen.getAllByRole('listitem')
     expect(rows.map((row) => `${row.getAttribute('aria-level')} ${row.textContent}`)).toEqual([
-      '1 projects3',
-      '2 web4',
-      '3 site1',
-      '2 API5',
       '1 area',
       '2 home2',
       '1 été6',
       '1 Été',
       '2 x7',
+      '1 projects3',
+      '2 API5',
+      '2 web4',
+      '3 site1',
     ])
     // The full name stays on the tag's button, its leaf on the badge; the parent name has no button.
     expect(screen.getByTestId('tag-item-projects/web/site')).toHaveTextContent('site')
-    expect(within(rows[4] as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(rows[0] as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
     expect(
-      within(rows[1] as HTMLElement).getByRole('button', { name: /rename tag/i }),
+      within(rows[1] as HTMLElement).getByRole('button', {
+        name: t('tagList.tagActions', { name: 'area/home' }),
+      }),
     ).toBeVisible()
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -270,11 +262,10 @@ describe('TagList', () => {
     })
 
     // Type tag name and submit
-    const input = screen.getByPlaceholderText('New tag name...')
+    const input = field()
     await user.type(input, 'my-new-tag')
 
-    const addBtn = screen.getByRole('button', { name: /Add tag/i })
-    await user.click(addBtn)
+    await user.click(createRow())
 
     // New tag should appear
     expect(await screen.findByText('my-new-tag')).toBeInTheDocument()
@@ -295,48 +286,204 @@ describe('TagList', () => {
     // No orphaning follow-up: `set_property` is never invoked for the new tag.
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
 
-    // Input should be cleared
-    expect(input).toHaveValue('')
+    // The name stays, so the list shows the tag it made; the *Create* row is gone.
+    expect(input).toHaveValue('my-new-tag')
+    expect(input).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
   })
 
-  // The backend answers an existing name in the space (a case variant
-  // too) with THAT tag, not a new one; the list already shows it.
+  // The backend answers a name it already has with THAT tag, which a list
+  // behind a sync shows under its old name.
   it('lists a tag once when the create resolves to an existing tag', async () => {
     const user = userEvent.setup()
     stubTags([makeTag('T1', 'project')], {
       create_block: () =>
-        withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'project', position: null })),
+        withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'renamed', position: null })),
     })
-
     render(<TagList />)
     expect(await screen.findByTestId('tag-item-project')).toBeInTheDocument()
 
-    await user.type(screen.getByPlaceholderText('New tag name...'), 'Project')
-    await user.click(screen.getByRole('button', { name: /Add tag/i }))
+    await user.type(field(), 'renamed')
+    await user.click(createRow())
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('create_block', expect.anything()),
+    )
+    await user.clear(field())
 
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('New tag name...')).toHaveValue('')
-    })
-    expect(screen.getAllByTestId('tag-item-project')).toHaveLength(1)
+    expect(listed()).toEqual(['project'])
   })
 
-  it('does not submit when input is empty', async () => {
-    const user = userEvent.setup()
-    stubTags([])
+  describe('the field', () => {
+    const TAGS = [
+      makeTag('T1', 'garden', 2),
+      makeTag('T2', 'work/Garage', 9),
+      makeTag('T3', 'café', 9),
+      makeTag('T4', 'work', 1),
+    ]
 
-    render(<TagList />)
+    it('finds the tags whose name holds the text, by their whole names, and offers to create it', async () => {
+      const user = userEvent.setup()
+      stubTags(TAGS)
+      const { container } = render(<TagList />)
+      await screen.findByTestId('tag-item-garden')
+      expect(listed()).toEqual(['café', 'garden', 'work', 'work/Garage'])
 
-    await waitFor(() => {
-      expect(screen.getByText(/No tags yet/)).toBeInTheDocument()
+      await user.type(field(), 'gar')
+      expect(listed()).toEqual(['garden', 'work/Garage'])
+      const rows = screen.getAllByRole('listitem')
+      expect(rows.map((row) => row.textContent)).toEqual(['garden2', 'work/Garage9'])
+      expect(rows.map((row) => row.getAttribute('aria-level'))).toEqual(['1', '1'])
+      expect(screen.getByRole('button', { name: 'work/Garage 9' })).toBeInTheDocument()
+      expect(createRow()).toHaveTextContent('Create "#gar"')
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.clear(field())
+      expect(listed()).toEqual(['café', 'garden', 'work', 'work/Garage'])
+      expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
     })
 
-    const addBtn = screen.getByRole('button', { name: /Add tag/i })
-    expect(addBtn).toBeDisabled()
+    it.each([' #Garden ', 'CAFÉ'])('offers no new tag for "%s", which a tag is', async (text) => {
+      const user = userEvent.setup()
+      stubTags(TAGS)
+      render(<TagList />)
+      await screen.findByTestId('tag-item-garden')
 
-    // Type whitespace only — should still be disabled
-    const input = screen.getByPlaceholderText('New tag name...')
-    await user.type(input, '   ')
-    expect(addBtn).toBeDisabled()
+      await user.type(field(), text)
+
+      expect(listed()).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
+    })
+
+    it('keeps the list box away when no tag has the text', async () => {
+      const user = userEvent.setup()
+      stubTags(TAGS)
+      render(<TagList />)
+      await screen.findByTestId('tag-item-garden')
+
+      await user.type(field(), 'gardn')
+
+      expect(createRow()).toHaveTextContent('Create "#gardn"')
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['garden', 'T1', 'garden'],
+      // Named exactly, before the first that holds the text.
+      ['work', 'T4', 'work'],
+      ['gara', 'T2', 'work/Garage'],
+    ])('Enter on "%s" opens a tag', async (text, id, name) => {
+      const user = userEvent.setup()
+      const onTagClick = vi.fn()
+      stubTags([...TAGS, makeTag('T5', 'homework')])
+      render(<TagList onTagClick={onTagClick} />)
+      await screen.findByTestId('tag-item-garden')
+
+      await user.type(field(), `${text}{Enter}`)
+
+      expect(onTagClick.mock.calls).toEqual([[id, name]])
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+    })
+
+    it('Enter creates the tag when none has the text, and does nothing on an empty field', async () => {
+      const user = userEvent.setup()
+      const onTagClick = vi.fn()
+      stubTags(TAGS, {
+        create_block: () =>
+          withOps(makeBlockRow({ id: 'T9', block_type: 'tag', content: 'gardn', position: null })),
+      })
+      render(<TagList onTagClick={onTagClick} />)
+      await screen.findByTestId('tag-item-garden')
+
+      await user.type(field(), '{Enter}')
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+
+      await user.type(field(), '#gardn{Enter}')
+      expect(await screen.findByTestId('tag-item-gardn')).toBeInTheDocument()
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'create_block',
+        expect.objectContaining({ content: 'gardn' }),
+      )
+      expect(onTagClick).not.toHaveBeenCalled()
+    })
+
+    it('offers nothing to create while the tags are not known', async () => {
+      const user = userEvent.setup()
+      stubInvoke({ list_all_tags_in_space: () => Promise.reject(new Error('Network error')) })
+      render(<TagList />)
+      await screen.findByRole('alert')
+
+      await user.type(field(), 'gardn{Enter}')
+
+      expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+    })
+
+    it('sorts by use, most first, and keeps the choice', async () => {
+      const user = userEvent.setup()
+      stubTags(TAGS)
+      const { unmount } = render(<TagList />)
+      await screen.findByTestId('tag-item-garden')
+
+      const sort = screen.getByRole('combobox', { name: t('pageBrowser.sortLabel') })
+      await user.selectOptions(sort, t('tagList.sortMostUsed'))
+      const byUse = ['café', 'work/Garage', 'garden', 'work']
+      expect(listed()).toEqual(byUse)
+      await user.type(field(), 'gar')
+      expect(listed()).toEqual(['work/Garage', 'garden'])
+
+      unmount()
+      render(<TagList />)
+      await screen.findByTestId('tag-item-garden')
+      expect(listed()).toEqual(byUse)
+
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: t('pageBrowser.sortLabel') }),
+        t('pageBrowser.sortAlphabetical'),
+      )
+      expect(listed()).toEqual(['café', 'garden', 'work', 'work/Garage'])
+    })
+
+    it('finds a tag under a name no tag has, and takes only a leading # off the text', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'projects/web')])
+      render(<TagList />)
+      await screen.findByTestId('tag-item-projects/web')
+
+      await user.type(field(), 'web')
+      expect(listed()).toEqual(['projects/web'])
+      expect(screen.getAllByRole('listitem')).toHaveLength(1)
+
+      await user.clear(field())
+      await user.type(field(), '#c#')
+      expect(createRow()).toHaveTextContent('Create "#c#"')
+    })
+  })
+
+  it('walks its ⋯ with the arrow keys, wrapping, and Escape gives the focus back', async () => {
+    const user = userEvent.setup()
+    stubTags([makeTag('T1', 'garden')])
+    render(<TagList />)
+    const trigger = await screen.findByRole('button', { name: 'Actions for garden' })
+    await user.click(trigger)
+    const [colour, rename, remove] = await screen.findAllByRole('menuitem')
+    await waitFor(() => expect(colour).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    expect(rename).toHaveFocus()
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(remove).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(colour).toHaveFocus()
+    expect(
+      await axe(screen.getByRole('dialog', { name: 'Actions for garden' })),
+    ).toHaveNoViolations()
+
+    // Any other key is the row's own: Enter opens the colours, in the menu's place.
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('radiogroup')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
   })
 
   // UX #1: Tag deletion confirmation dialog
@@ -351,9 +498,7 @@ describe('TagList', () => {
 
       // Click the trash icon (ghost variant button, not the tag name button)
       const tagRow = screen.getByText('to-delete').closest('li') as HTMLElement
-      const deleteBtn = findTrashButton(tagRow)
-      expect(deleteBtn).toBeInTheDocument()
-      await user.click(deleteBtn)
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       expect(await screen.findByText('Delete the tag “to-delete”?')).toBeInTheDocument()
       expect(screen.getByText("It comes off 2 blocks. You can't undo this.")).toBeInTheDocument()
@@ -371,15 +516,15 @@ describe('TagList', () => {
 
       // Open dialog
       const tagRow = screen.getByText('keep-me').closest('li') as HTMLElement
-      const deleteBtn = findTrashButton(tagRow)
-      await user.click(deleteBtn)
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       // Click Cancel
       const cancelBtn = await screen.findByRole('button', { name: /Cancel/i })
       await user.click(cancelBtn)
 
-      // Tag should still be there, dialog should be gone
+      // Tag should still be there, dialog should be gone, and the focus is on the row's ⋯
       expect(screen.getByText('keep-me')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Actions for keep-me' })).toHaveFocus()
       expect(screen.queryByText(/^Delete the tag “.+”\?$/)).not.toBeInTheDocument()
     })
 
@@ -404,8 +549,7 @@ describe('TagList', () => {
 
       // Open dialog
       const tagRow = screen.getByText('to-delete').closest('li') as HTMLElement
-      const deleteBtn = findTrashButton(tagRow)
-      await user.click(deleteBtn)
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       // Click Delete (the confirm action)
       const confirmBtn = await screen.findByRole('button', { name: 'Delete tag' })
@@ -429,7 +573,7 @@ describe('TagList', () => {
       expect(await screen.findByText('i18n-tag')).toBeInTheDocument()
 
       const tagRow = screen.getByText('i18n-tag').closest('li') as HTMLElement
-      await user.click(findTrashButton(tagRow))
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       // Strings come from the i18n catalog (t()), not inline literals.
       expect(
@@ -459,7 +603,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('a11y-delete')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findTrashButton(tagRow))
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
 
       // Ensure the dialog is mounted before running axe.
       await screen.findByText(t('tags.deleteTitle', { name: 'a11y-delete' }))
@@ -471,20 +615,6 @@ describe('TagList', () => {
 
   // UX #2: Tag rename dialog
   describe('rename dialog', () => {
-    it('renders rename button for each tag', async () => {
-      stubTags([makeTag('T1', 'alpha'), makeTag('T2', 'beta')])
-
-      render(<TagList />)
-
-      const alpha = await screen.findByText('alpha')
-      const beta = screen.getByText('beta')
-      const alphaRow = alpha.closest('li') as HTMLElement
-      const betaRow = beta.closest('li') as HTMLElement
-
-      expect(findRenameButton(alphaRow)).toBeInTheDocument()
-      expect(findRenameButton(betaRow)).toBeInTheDocument()
-    })
-
     it('clicking rename opens the rename dialog', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'my-tag')])
@@ -493,8 +623,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('my-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const renameBtn = findRenameButton(tagRow)
-      await user.click(renameBtn)
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       // The RenameDialog should open with an input pre-filled
       expect(await screen.findByDisplayValue('my-tag')).toBeInTheDocument()
@@ -514,7 +643,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('old-name')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findRenameButton(tagRow))
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       // Clear and type new name
       const input = await screen.findByDisplayValue('old-name')
@@ -543,7 +672,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('keep-name')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findRenameButton(tagRow))
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       const input = await screen.findByDisplayValue('keep-name')
       await user.clear(input)
@@ -563,7 +692,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('before')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findRenameButton(tagRow))
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       const input = await screen.findByDisplayValue('before')
       await user.clear(input)
@@ -589,7 +718,7 @@ describe('TagList', () => {
       })
       render(<TagList />)
       const row = (await screen.findByText('before')).closest('li') as HTMLElement
-      await user.click(findRenameButton(row))
+      await pickRowAction(user, row, 'renameTagLabel')
       const input = await screen.findByDisplayValue('before')
       await user.clear(input)
       await user.type(input, 'after')
@@ -613,7 +742,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('fail-rename')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findRenameButton(tagRow))
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       const input = await screen.findByDisplayValue('fail-rename')
       await user.clear(input)
@@ -640,7 +769,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const tag = await screen.findByText('refused-tag')
-      await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
       const input = await screen.findByDisplayValue('refused-tag')
       await user.clear(input)
       await user.type(input, 'renamed-tag')
@@ -659,7 +788,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('first-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      await user.click(findRenameButton(tagRow))
+      await pickRowAction(user, tagRow, 'renameTagLabel')
 
       const input = await screen.findByDisplayValue('first-tag')
       await user.clear(input)
@@ -684,7 +813,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const tag = await screen.findByText('first-tag')
-      await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
       const input = await screen.findByDisplayValue('first-tag')
       await user.clear(input)
       await user.type(input, 'second-TAG')
@@ -712,7 +841,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const tag = await screen.findByText('first-tag')
-      await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
       const input = await screen.findByDisplayValue('first-tag')
       await user.clear(input)
       await user.type(input, 'taken')
@@ -743,7 +872,7 @@ describe('TagList', () => {
     render(<TagList />)
 
     const tag = await screen.findByText('first-tag')
-    await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+    await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
     const input = await screen.findByDisplayValue('first-tag')
     await user.clear(input)
     await user.type(input, 'second')
@@ -771,8 +900,11 @@ describe('TagList', () => {
 
       render(<TagList />)
 
-      await user.type(await screen.findByPlaceholderText('New tag name...'), 'deep work')
-      await user.click(screen.getByRole('button', { name: /Add tag/i }))
+      await user.type(
+        await screen.findByRole('textbox', { name: t('tagList.fieldLabel') }),
+        'deep work',
+      )
+      await user.click(createRow())
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(t('tags.nameHasWhitespace'))
@@ -787,7 +919,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const tag = await screen.findByText('first-tag')
-      await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
       const input = await screen.findByDisplayValue('first-tag')
       await user.clear(input)
       await user.type(input, 'deep work')
@@ -877,10 +1009,9 @@ describe('TagList', () => {
         expect(screen.getByText(/No tags yet/)).toBeInTheDocument()
       })
 
-      const input = screen.getByPlaceholderText('New tag name...')
+      const input = field()
       await user.type(input, 'fail-tag')
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      await user.click(addBtn)
+      await user.click(createRow())
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(
@@ -905,10 +1036,9 @@ describe('TagList', () => {
         expect(screen.getByText(/No tags yet/)).toBeInTheDocument()
       })
 
-      const input = screen.getByPlaceholderText('New tag name...')
+      const input = field()
       await user.type(input, 'duplicate-tag')
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      await user.click(addBtn)
+      await user.click(createRow())
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith(t('tags.duplicateName'))
@@ -931,8 +1061,7 @@ describe('TagList', () => {
 
       // Open dialog and confirm
       const tagRow = screen.getByText('fail-delete').closest('li') as HTMLElement
-      const deleteBtn = findTrashButton(tagRow)
-      await user.click(deleteBtn)
+      await pickRowAction(user, tagRow, 'deleteTagLabel')
       const confirmBtn = await screen.findByRole('button', { name: 'Delete tag' })
       await user.click(confirmBtn)
 
@@ -960,7 +1089,7 @@ describe('TagList', () => {
       try {
         render(<TagList />)
         const tag = await screen.findByText('half-deleted')
-        await user.click(findTrashButton(tag.closest('li') as HTMLElement))
+        await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
         await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
         await waitFor(() => expect(screen.queryByText('half-deleted')).not.toBeInTheDocument())
@@ -973,56 +1102,6 @@ describe('TagList', () => {
       } finally {
         unsubscribe()
       }
-    })
-  })
-
-  // UX #10: Add Tag disabled state styling
-  describe('disabled state styling', () => {
-    it('Add Tag button is disabled when input is empty', async () => {
-      stubTags([])
-
-      render(<TagList />)
-
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText('New tag name...')).toBeInTheDocument()
-      })
-
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      expect(addBtn).toBeDisabled()
-    })
-
-    it('Add Tag button has opacity-50 styling when disabled', async () => {
-      stubTags([])
-
-      render(<TagList />)
-
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText('New tag name...')).toBeInTheDocument()
-      })
-
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      expect(addBtn).toBeDisabled()
-      // The button component's built-in disabled variant applies disabled:opacity-50
-      // Verify the attribute is set (CSS classes are applied via cva)
-      expect(addBtn).toHaveAttribute('disabled')
-    })
-
-    it('Add Tag button becomes enabled when input has text', async () => {
-      const user = userEvent.setup()
-      stubTags([])
-
-      render(<TagList />)
-
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText('New tag name...')).toBeInTheDocument()
-      })
-
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      expect(addBtn).toBeDisabled()
-
-      const input = screen.getByPlaceholderText('New tag name...')
-      await user.type(input, 'something')
-      expect(addBtn).not.toBeDisabled()
     })
   })
 
@@ -1071,11 +1150,12 @@ describe('TagList', () => {
 
       const first = await screen.findByTestId('tag-item-tag-000')
       act(() => first.focus())
-      // Each row holds four tab stops: the tag, its color, rename and delete.
-      for (let i = 0; i < 4; i++) await user.tab()
+      // Each row holds two tab stops: the tag and its ⋯.
+      await user.tab()
+      await user.tab()
       expect(screen.getByTestId('tag-item-tag-001')).toHaveFocus()
       await user.tab({ shift: true })
-      expect(findTrashButton(first.closest('li') as HTMLElement)).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Actions for tag-000' })).toHaveFocus()
     })
 
     it('has no a11y violations with a windowed list', async () => {
@@ -1114,11 +1194,10 @@ describe('TagList', () => {
       })
 
       const longName = 'x'.repeat(101)
-      const input = screen.getByPlaceholderText('New tag name...')
+      const input = field()
       await user.type(input, longName)
 
-      const addBtn = screen.getByRole('button', { name: /Add tag/i })
-      await user.click(addBtn)
+      await user.click(createRow())
 
       await waitFor(() => {
         expect(mockedToastError).toHaveBeenCalledWith('Tag name must be under 100 characters')
@@ -1131,20 +1210,6 @@ describe('TagList', () => {
 
   // Tag color picker
   describe('tag color picker', () => {
-    it('renders color button for each tag', async () => {
-      stubTags([makeTag('T1', 'alpha'), makeTag('T2', 'beta')])
-
-      render(<TagList />)
-
-      const alpha = await screen.findByText('alpha')
-      const beta = screen.getByText('beta')
-      const alphaRow = alpha.closest('li') as HTMLElement
-      const betaRow = beta.closest('li') as HTMLElement
-
-      expect(findColorButton(alphaRow)).toBeInTheDocument()
-      expect(findColorButton(betaRow)).toBeInTheDocument()
-    })
-
     it('clicking color button opens popover with palette', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'my-tag')])
@@ -1153,8 +1218,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('my-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       const palette = await screen.findByRole('radiogroup', { name: /color palette/i })
       expect(palette).toBeInTheDocument()
@@ -1177,8 +1241,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('color-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       // Click the "rose" swatch — #1099 persists the accent *token*, not a
       // raw sRGB hex, so the value re-themes across light/dark/high-contrast.
@@ -1253,8 +1316,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('red-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       const clearBtn = await screen.findByRole('button', { name: t('tagList.clearColor') })
       await user.click(clearBtn)
@@ -1279,8 +1341,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('no-color')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       // Wait for popover to appear
       await screen.findByRole('radiogroup', { name: /color palette/i })
@@ -1298,8 +1359,7 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('ring-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       const palette = await screen.findByRole('radiogroup', { name: /color palette/i })
       const swatch = within(palette).getByRole('radio', { name: t('tagList.color.emerald') })
@@ -1315,7 +1375,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const tag = await screen.findByText('named-tag')
-      await user.click(findColorButton(tag.closest('li') as HTMLElement))
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'colorTagLabel')
 
       const palette = await screen.findByRole('radiogroup', { name: /color palette/i })
       expect(
@@ -1336,11 +1396,11 @@ describe('TagList', () => {
       render(<TagList />)
 
       const row = (await screen.findByText('close-tag')).closest('li') as HTMLElement
-      await user.click(findColorButton(row))
+      await pickRowAction(user, row, 'colorTagLabel')
       await user.click(await screen.findByRole('button', { name: t('tagList.customColorLabel') }))
-      const field = screen.getByRole('textbox', { name: t('tagList.hexColorLabel') })
-      await user.clear(field)
-      await user.type(field, '#1e8a7a{Enter}')
+      const hex = screen.getByRole('textbox', { name: t('tagList.hexColorLabel') })
+      await user.clear(hex)
+      await user.type(hex, '#1e8a7a{Enter}')
 
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
@@ -1364,7 +1424,7 @@ describe('TagList', () => {
         expect(screen.queryByRole('radiogroup', { name: /color palette/i })).not.toBeInTheDocument()
       })
 
-      await user.click(findColorButton(row))
+      await pickRowAction(user, row, 'colorTagLabel')
       await user.click(await screen.findByRole('button', { name: t('tagList.clearColor') }))
       await waitFor(() => {
         expect(screen.queryByRole('radiogroup', { name: /color palette/i })).not.toBeInTheDocument()
@@ -1379,7 +1439,7 @@ describe('TagList', () => {
       render(<TagList />)
 
       const row = (await screen.findByText('custom-a11y-tag')).closest('li') as HTMLElement
-      await user.click(findColorButton(row))
+      await pickRowAction(user, row, 'colorTagLabel')
       await user.click(await screen.findByRole('button', { name: t('tagList.customColorLabel') }))
       await screen.findByRole('slider', { name: 'Hue' })
 
@@ -1398,23 +1458,13 @@ describe('TagList', () => {
 
       const tag = await screen.findByText('a11y-tag')
       const tagRow = tag.closest('li') as HTMLElement
-      const colorBtn = findColorButton(tagRow)
-      await user.click(colorBtn)
+      await pickRowAction(user, tagRow, 'colorTagLabel')
 
       await screen.findByRole('radiogroup', { name: /color palette/i })
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()
     })
-  })
-
-  // Placeholder resolves via t()
-  it('new tag input placeholder resolves via t()', async () => {
-    stubTags([])
-
-    render(<TagList />)
-
-    expect(await screen.findByPlaceholderText(t('tagList.newTagPlaceholder'))).toBeInTheDocument()
   })
 
   // The `#` picker caches the tag list once per space in a React ref
@@ -1435,7 +1485,7 @@ describe('TagList', () => {
         render(<TagList />)
 
         const tag = await screen.findByText('before-rename')
-        await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+        await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
 
         const input = await screen.findByDisplayValue('before-rename')
         await user.clear(input)
@@ -1485,12 +1535,11 @@ describe('TagList', () => {
       try {
         render(<TagList />)
 
-        expect(
-          await screen.findByPlaceholderText(t('tagList.newTagPlaceholder')),
-        ).toBeInTheDocument()
-
-        await user.type(screen.getByPlaceholderText(t('tagList.newTagPlaceholder')), 'brandnew')
-        await user.click(screen.getByRole('button', { name: /Add tag/i }))
+        await user.type(
+          await screen.findByRole('textbox', { name: t('tagList.fieldLabel') }),
+          'brandnew',
+        )
+        await user.click(createRow())
 
         await waitFor(() =>
           expect(changes).toEqual([
@@ -1520,7 +1569,7 @@ describe('TagList', () => {
         render(<TagList />)
 
         const tag = await screen.findByText('to-purge')
-        await user.click(findTrashButton(tag.closest('li') as HTMLElement))
+        await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
         await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
         await waitFor(() =>
@@ -1580,11 +1629,29 @@ describe('TagList', () => {
       expect(await screen.findByText('alpha')).toBeInTheDocument()
       expect(screen.queryByText('beta')).not.toBeInTheDocument()
 
-      await user.click(findTrashButton(screen.getByText('alpha').closest('li') as HTMLElement))
+      await pickRowAction(
+        user,
+        screen.getByText('alpha').closest('li') as HTMLElement,
+        'deleteTagLabel',
+      )
       await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
       await waitFor(() => expect(tagsBySpace.SPACE_A).toEqual([]))
       expect(tagsBySpace.SPACE_B).toEqual([makeTag('TAG_B', 'beta')])
+    })
+
+    it('leaves the text of one space behind, so the next lists its tags', async () => {
+      const user = userEvent.setup()
+      stubSpaces({ SPACE_A: [makeTag('TAG_A', 'alpha')], SPACE_B: [makeTag('TAG_B', 'beta')] })
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
+      render(<TagList />)
+      await screen.findByText('alpha')
+      await user.type(field(), 'alp')
+
+      await act(async () => useSpaceStore.setState({ currentSpaceId: 'SPACE_B' }))
+
+      expect(await screen.findByText('beta')).toBeInTheDocument()
+      expect(field()).toHaveValue('')
     })
 
     it('drops a load for the previous space that resolves after the switch', async () => {
@@ -1672,7 +1739,7 @@ describe('TagList', () => {
 
     render(<TagList />)
     const tag = await screen.findByText('old-name')
-    await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+    await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
     const input = await screen.findByDisplayValue('old-name')
     await user.clear(input)
     await user.type(input, 'new-name')

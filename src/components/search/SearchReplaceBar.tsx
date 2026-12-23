@@ -71,9 +71,12 @@ function statusText(t: TFunction, mode: SearchReplaceMode, replace: SearchReplac
 export function SearchReplaceBar({
   mode,
   replace,
+  hasQuery,
 }: {
   mode: SearchReplaceMode
   replace: SearchReplace
+  /** There is a text to replace, so the row opens with the cursor in it. */
+  hasQuery: boolean
 }): React.ReactElement | null {
   const { t } = useTranslation()
   // What the dialog asks about, kept as it was when it opened: the preview reloads under it.
@@ -112,6 +115,8 @@ export function SearchReplaceBar({
         placeholder={t('findInPage.replacePlaceholder')}
         aria-label={t('findInPage.replaceInputLabel')}
         data-testid="search-replace-input"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- Opening the row is asking to type in it, as in the in-page find bar.
+        autoFocus={hasQuery}
         className="sm:w-64"
       />
       <Button

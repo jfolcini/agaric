@@ -1,6 +1,7 @@
 /**
- * E2E — how the Search view lays out: the input keeps its width
- * as the query grows, so the controls beside it stay put, and a Recent page is
+ * E2E — how the Search view lays out: the input takes the width its row has
+ * left and keeps it as the query grows, so the controls beside it stay put, the
+ * syntax hint shows only while it is empty, and a Recent page is
  * a list row the shape of a result row, not a card. Layout only the browser
  * computes, and none of it reads what the backend stores, so the mock serves.
  */
@@ -37,13 +38,37 @@ async function recentAndResultHeights(page: Page): Promise<[number, number]> {
 }
 
 test.describe('Search view layout @search', () => {
-  test('the Search button stays put as the query grows', async ({ page }) => {
+  test('the field takes the width its row has left, the same while you type', async ({ page }) => {
     const input = await openSearchView(page)
-    const button = page.getByRole('search').getByRole('button', { name: 'Search', exact: true })
+    const form = page.getByRole('search')
+    const last = form.getByTestId('search-help-button')
+    const button = form.getByRole('button', { name: 'Search', exact: true })
+    const right = async (locator: Locator): Promise<number> => {
+      const box = await locator.boundingBox()
+      return (box?.x ?? Number.NaN) + (box?.width ?? Number.NaN)
+    }
+    expect(await right(last)).toBeCloseTo(await right(form), 0)
+
     const before = await button.boundingBox()
+    const field = await input.boundingBox()
     await input.fill('a query long enough to have grown the field')
-    await expect(page.getByTestId('search-input-clear')).toBeVisible()
+    await expect(page.getByTestId('search-typing-indicator')).toBeVisible()
     expect(await button.boundingBox()).toEqual(before)
+    expect(await input.boundingBox()).toEqual(field)
+  })
+
+  test('the syntax hint shows only while the field is empty, and holds its place', async ({
+    page,
+  }) => {
+    const input = await openSearchView(page)
+    // Off the screen it is a screen reader's: 1 px high.
+    const hint = page.locator('#search-filter-hint')
+    const header = page.locator('.search-panel-header').locator('..')
+    expect(await height(hint)).toBe(16)
+    const before = await height(header)
+    await input.fill('needle')
+    await expect.poll(() => height(hint)).toBe(1)
+    expect(await height(header)).toBe(before)
   })
 
   test('a drawn rule sets the search modes apart from Replace', async ({ page }) => {

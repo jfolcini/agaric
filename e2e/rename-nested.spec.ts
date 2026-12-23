@@ -10,6 +10,7 @@ import {
   openPage,
   openPageInNewTab,
   pageTitle,
+  pickTagAction,
   test,
   waitForBoot,
 } from './helpers'
@@ -242,11 +243,7 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     const novel = await addBlock(page, null, 'Book/novel', 'tag')
     await ipc(page, 'create_tag_page', { tagId: novel.id })
     await navigateToView(page, 'Tags')
-    await page
-      .getByRole('listitem')
-      .filter({ has: page.getByTestId('tag-item-book') })
-      .getByRole('button', { name: /^Rename tag/ })
-      .click()
+    await pickTagAction(page, 'book', 'Rename tag')
     const field = page.getByRole('dialog').getByRole('textbox')
     await field.fill('read')
     await field.press('Enter')

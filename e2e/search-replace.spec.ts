@@ -188,6 +188,24 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     expect(await stored(page, alpha)).toEqual(['first needle', 'second needle'])
   })
 
+  test('Ctrl+H puts the cursor in Replace with, once there is a text to replace', async ({
+    page,
+  }) => {
+    const search = await openSearchView(page)
+    await search.focus()
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toBeVisible()
+    await page.keyboard.type('needle')
+    await expect(search).toHaveValue('needle')
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toHaveCount(0)
+
+    await page.keyboard.press('Control+h')
+    await page.keyboard.type('zorbex')
+    await expect(page.getByRole('textbox', { name: 'Replace with' })).toHaveValue('zorbex')
+    await expect(search).toHaveValue('needle')
+  })
+
   // One list, one cursor: the Search results' list cursor.
   test('the cursor on a preview row is the list cursor, bar and ring', async ({ page }) => {
     await openSearchView(page)

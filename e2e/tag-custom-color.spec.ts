@@ -7,6 +7,7 @@ import {
   focusBlockById,
   navigateToView,
   openPage,
+  pickTagAction,
   test,
   waitForBoot,
 } from './helpers'
@@ -34,11 +35,9 @@ test('a custom tag colour typed as hex paints its badge and chips @pages @editor
 }) => {
   await waitForBoot(page)
   await navigateToView(page, 'Tags')
-  const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
   const badge = page.getByTestId('tag-item-work').locator('[data-slot="badge"]')
 
-  await row.hover()
-  await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+  await pickTagAction(page, 'work', 'Set tag color')
   const popover = activePopover(page)
   await popover.getByRole('button', { name: 'Custom color', exact: true }).click()
   const hex = popover.getByRole('textbox', { name: 'Hex color', exact: true })

@@ -5,11 +5,13 @@ import {
   activeDialog,
   activePopover,
   clearConsoleErrors,
+  createTagInView,
   expect,
   getConsoleErrors,
   ipc,
   navigateToView,
   openPage,
+  pickTagAction,
   test,
   waitForBoot,
 } from './helpers'
@@ -47,8 +49,7 @@ test.describe('A tag name holds no whitespace (#6278 I4) @pages', () => {
   })
 
   test('creating `deep work` says to use a dash and makes no tag', async ({ page }) => {
-    await page.getByPlaceholder('New tag name...').fill('deep work')
-    await page.getByRole('button', { name: 'Add tag' }).click()
+    await createTagInView(page, 'deep work')
 
     await expect(toast(page)).toBeVisible()
     // The Tags view logs a refused create as an error.
@@ -62,11 +63,7 @@ test.describe('A tag name holds no whitespace (#6278 I4) @pages', () => {
   })
 
   test('renaming to `deep work` says to use a dash and keeps the name', async ({ page }) => {
-    const row = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByTestId('tag-item-idea') })
-    await row.hover()
-    await row.getByRole('button', { name: 'Rename tag' }).click()
+    await pickTagAction(page, 'idea', 'Rename tag')
     const dialog = activeDialog(page)
     await dialog.getByLabel('New tag name').fill('deep work')
     await dialog.getByRole('button', { name: 'Save' }).click()

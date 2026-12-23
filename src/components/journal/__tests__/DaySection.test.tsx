@@ -167,7 +167,8 @@ import { RestingDayContext } from '@/components/editor/resting-day'
 import { DaySection } from '@/components/journal/DaySection'
 import { getTodayString } from '@/lib/date-utils'
 import type { DayEntry } from '@/lib/date-utils'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { keyFor, useResolveStore } from '@/stores/resolve'
@@ -597,6 +598,34 @@ describe('DaySection', () => {
     const property = screen.getByLabelText('4 Deadline items, click to view')
     expect(property).toHaveClass('bg-date-property', 'text-date-property-foreground')
     expect(property).toHaveTextContent('4 Deadline')
+  })
+
+  it('names what it counts in the app’s language, a user’s property by its key', async () => {
+    await loadLocale('de')
+    await i18n.changeLanguage('de')
+    try {
+      render(
+        <DaySection
+          entry={makeDayEntry({ dateStr: '2025-06-15' })}
+          mode="weekly"
+          agendaCountsBySource={{
+            '2025-06-15': {
+              'property:meeting_date': 2,
+              'property:deadline': 1,
+              'tag:01KKEC9AJHMOCK000000000001': 3,
+            },
+          }}
+          onAddBlock={noop}
+        />,
+      )
+      expect(
+        screen
+          .getAllByRole('button', { name: /zum Anzeigen klicken/ })
+          .map((badge) => badge.textContent),
+      ).toEqual(['2 Besprechungsdatum', '1 Deadline', '3 Datumstag'])
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('puts the tasks from other pages under the notes, with a caption between them only where it has both (#7591)', () => {

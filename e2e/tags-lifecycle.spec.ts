@@ -7,12 +7,14 @@ import {
   activeSuggestionPopup,
   blurEditors,
   chooseSelectOption,
+  createTagInView,
   expect,
   focusBlock,
   focusBlockById,
   ipc,
   navigateToView,
   openPage,
+  pickTagAction,
   saveBlock,
   switchToSpace,
   test,
@@ -60,13 +62,6 @@ function removeChip(page: Page, name: string) {
   return page.getByRole('button', { name: `Remove tag ${name}`, exact: true })
 }
 
-/** The Tags-view row holding `name`. */
-function tagRow(page: Page, name: string) {
-  return page
-    .locator('[data-slot="list-item"]')
-    .filter({ has: page.getByTestId(`tag-item-${name}`) })
-}
-
 /** A page titled `title` in `spaceId` holding one block `content`; returns the page id. */
 async function seedPage(
   page: Page,
@@ -98,8 +93,7 @@ async function expectListedCount(page: Page, name: string, count: string): Promi
 }
 
 async function createTagInList(page: Page, name: string): Promise<void> {
-  await page.getByPlaceholder('New tag name...').fill(name)
-  await page.getByRole('button', { name: 'Add tag' }).click()
+  await createTagInView(page, name)
   await expect(page.getByTestId(`tag-item-${name}`)).toBeVisible()
 }
 
@@ -122,9 +116,7 @@ test.describe('Tags view follows the active space (#5257) @pages @spaces', () =>
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
     await expect(page.getByTestId('tag-item-worktag')).toHaveCount(0)
 
-    const row = tagRow(page, 'idea')
-    await row.hover()
-    await row.getByRole('button', { name: 'Delete tag' }).click()
+    await pickTagAction(page, 'idea', 'Delete tag')
     await page.getByRole('button', { name: 'Delete tag', exact: true }).click()
     await expect(page.getByTestId('tag-item-idea')).toHaveCount(0)
 
@@ -212,9 +204,7 @@ test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces @edit
     await seedPage(page, PERSONAL, 'Usage page', `tagged line #[${tag?.tag_id}]`)
     await expectListedCount(page, 'usagetag', '1')
 
-    const row = tagRow(page, 'usagetag')
-    await row.hover()
-    await row.getByRole('button', { name: 'Rename tag' }).click()
+    await pickTagAction(page, 'usagetag', 'Rename tag')
     const dialog = activeDialog(page)
     await dialog.getByLabel('New tag name').fill('renamedtag')
     await dialog.getByRole('button', { name: 'Save' }).click()

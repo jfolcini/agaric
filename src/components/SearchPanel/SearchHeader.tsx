@@ -117,10 +117,8 @@ export function SearchHeader({
             className={regexMode ? 'font-mono' : undefined}
             loading={onPhone && searchLoading}
             // In a narrow window the input takes the first row and the toggles,
-            // submit and help share the second, instead of a row each. A set
-            // width elsewhere: sized by its text, the field grew once the
-            // clear button padded it, and pushed the controls beside it.
-            wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:w-72'}
+            // submit and help share the second, instead of a row each.
+            wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:min-w-72 sm:flex-1'}
             {...comboboxAttrs}
           />
           {regexMode ? (
@@ -146,26 +144,27 @@ export function SearchHeader({
               <HelpCircle aria-hidden="true" />
             </IconButton>
           ) : null}
-          {onPhone ? null : searchLoading ? (
-            <span
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              data-testid="search-fetching-indicator"
-            >
-              <Spinner /> {t('search.searching')}
-            </span>
-          ) : typing ? (
-            <span className="text-xs text-muted-foreground" data-testid="search-typing-indicator">
-              {t('search.typing')}
-            </span>
-          ) : null}
         </form>
         <p
           id="search-filter-hint"
-          className={onPhone ? 'sr-only' : 'mt-1 text-xs text-muted-foreground'}
+          className={onPhone || query !== '' ? 'sr-only' : 'mt-1 text-xs text-muted-foreground'}
         >
           {t('search.filterSyntaxIntro')}
           {keyboardHints && ` ${t('search.filterHelpKey')}`}
         </p>
+        {/* In the hint's place, at its height: in the row above, it would take its width from the
+            field and move the controls as you type. */}
+        {!onPhone && query !== '' && (
+          <div className="mt-1 h-4 text-xs text-muted-foreground">
+            {searchLoading ? (
+              <span className="flex items-center gap-1.5" data-testid="search-fetching-indicator">
+                <Spinner size="sm" /> {t('search.searching')}
+              </span>
+            ) : typing ? (
+              <span data-testid="search-typing-indicator">{t('search.typing')}</span>
+            ) : null}
+          </div>
+        )}
         {inlineError ? (
           <FieldError id="search-inline-error" data-testid="search-inline-error">
             {inlineError}

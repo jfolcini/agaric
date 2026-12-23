@@ -7,6 +7,7 @@ import {
   focusBlockById,
   navigateToView,
   openPage,
+  pickTagAction,
   switchToSpace,
   test,
   waitForBoot,
@@ -55,8 +56,7 @@ function workChip(scope: Locator): Locator {
 test('a tag colour picked in the Tags view paints its chips @editor @pages', async ({ page }) => {
   await waitForBoot(page)
   await navigateToView(page, 'Tags')
-  const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-  await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+  await pickTagAction(page, 'work', 'Set tag color')
   await activePopover(page).getByRole('radio', { name: 'Rose', exact: true }).click()
 
   await openPage(page, 'Getting Started')
@@ -83,8 +83,7 @@ test('a tag colour outlives its localStorage entry through the tag property @edi
 }) => {
   await waitForBoot(page)
   await navigateToView(page, 'Tags')
-  const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-  await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+  await pickTagAction(page, 'work', 'Set tag color')
   await activePopover(page).getByRole('radio', { name: 'Rose', exact: true }).click()
 
   await page.evaluate(() => localStorage.removeItem('tag-colors'))

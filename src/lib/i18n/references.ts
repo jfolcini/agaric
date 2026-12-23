@@ -332,7 +332,7 @@ export const references: Record<string, string> = {
 
   // Translators: Tags view: empty state of the tag list; "above" is the new-tag field at the top of
   // the view.
-  'tagList.empty': 'No tags yet. Create one above to organize your blocks.',
+  'tagList.empty': 'No tags yet. Type a name above to create one.',
 
   // Translators: A tag's own page (opened by clicking a tag): sections listing the pages and the
   // blocks that carry the tag. Section headings, a block list's aria-label ({{title}} = page
@@ -664,13 +664,13 @@ export const references: Record<string, string> = {
   'backlink.filtersLabel': 'Backlink filters',
   'backlink.appliedFiltersLabel': 'Applied filters',
 
-  // Translators: Tags view, a tag row: aria-labels of the delete and rename icon buttons, the
-  // rename dialog input, the new-tag input at the top, the color swatch button and its preset
-  // group.
+  // Translators: Tags view, a tag row: the delete and rename entries of its ⋯ menu, the rename
+  // dialog input, the name of that menu ({{name}} = the tag), its color entry and the color picker's
+  // preset group.
   'tagList.deleteTagLabel': 'Delete tag',
   'tagList.renameTagLabel': 'Rename tag',
   'tagList.renameInputLabel': 'New tag name',
-  'tagList.newTagLabel': 'New tag name',
+  'tagList.tagActions': 'Actions for {{name}}',
   'tagList.colorTagLabel': 'Set tag color',
   'tagList.colorPaletteLabel': 'Color palette',
 
@@ -701,9 +701,6 @@ export const references: Record<string, string> = {
   // Translators: Search view: submit button beside the input (verb).
   'search.searchButton': 'Search',
 
-  // Translators: Tags view: button beside the new tag name field.
-  'tag.addTag': 'Add tag',
-
   // Translators: Batch toolbar (Pages view, Trash, History) when rows are multi-selected: badge and
   // screen-reader label; {{count}} = selected rows.
   'batch.selectedCount': '{{count}} selected',
@@ -713,8 +710,10 @@ export const references: Record<string, string> = {
   'search.resultsListLabel': 'Search results',
   'linkedRefs.listLabel': 'Blocks linking to this page',
 
-  // Translators: Tags view: placeholder of the new tag name field.
-  'tagList.newTagPlaceholder': 'New tag name...',
+  // Translators: Tags view: the field at the top, which finds tags as you type and offers to create
+  // the name none has, and a choice of the sort order beside it: the tags on the most blocks first.
+  'tagList.fieldLabel': 'Find or create a tag',
+  'tagList.sortMostUsed': 'Most used',
 
   // Translators: Shown in place of a section that crashed: the Graph view filter bar.
   'graph.filterBar.errorBoundary': 'Filter bar failed to render.',
