@@ -3412,6 +3412,24 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── A task ticked by hand ─────────────────────────────────────
+ * The box fills while its check is drawn. The check's path runs right to left,
+ * so its dash comes in from past its end, as `icon-draw`'s others do. */
+.task-ticked .task-checkbox-done {
+  animation: task-fill var(--duration-fast) var(--ease-out);
+  path {
+    stroke-dasharray: 23 25;
+    stroke-dashoffset: -24;
+    animation: icon-draw var(--duration-normal) var(--ease-out) forwards;
+  }
+}
+
+@keyframes task-fill {
+  from {
+    background-color: transparent;
+  }
+}
+
 /* ── Block expand animation ────────────────────────────────── */
 .block-children-enter {
   animation: block-children-appear var(--duration-normal) var(--ease-out);
