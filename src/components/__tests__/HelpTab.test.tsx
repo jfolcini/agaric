@@ -2,6 +2,7 @@
  * Tests for HelpTab — Help / Updates panel.
  *
  * Validates:
+ *  - The first row opens the reference, by its name for this device
  *  - Report-a-bug button renders + fires onReportBugClick
  *  - Debug mode and the welcome tour follow it and persist
  *  - Updates card renders on desktop with the "Check for updates now" button
@@ -12,13 +13,15 @@
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { HelpTab } from '@/components/settings/HelpTab'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { t } from '@/lib/i18n'
 import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
+import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference, type UpdateStatusValue } from '@/lib/preferences'
 
 // Stub the updater hook surface — the manual button shouldn't actually
@@ -38,6 +41,8 @@ vi.mock('@/hooks/useUpdateCheck', () => ({
   useUpdateStatus: () => mockUseUpdateStatus(),
   useSelfUpdateDisabled: () => mockUseSelfUpdateDisabled(),
 }))
+
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
 const { mockOpenUrl } = vi.hoisted(() => ({ mockOpenUrl: vi.fn(async () => true) }))
 
@@ -61,6 +66,7 @@ beforeEach(() => {
   originalUA = navigator.userAgent
   setUserAgent(DESKTOP_UA)
   localStorage.clear()
+  vi.mocked(useIsTouch).mockReturnValue(false)
   mockCheckForUpdatesNow.mockClear()
   mockOpenUrl.mockClear()
   mockUseUpdateStatus.mockReset()
@@ -87,18 +93,38 @@ describe('HelpTab', () => {
 
   // Debug mode and the welcome tour moved here from General, under
   // Report a bug and above Updates.
-  it('orders Report a bug, Debug mode, the welcome tour, then Updates', () => {
+  it('orders the reference, Report a bug, Debug mode, the welcome tour, then Updates', () => {
     render(<HelpTab onReportBugClick={vi.fn()} />)
 
     const rowTitles = Array.from(document.querySelectorAll('[data-slot="setting-row"]')).map(
       (row) => row.querySelector('p, label')?.textContent,
     )
     expect(rowTitles).toEqual([
+      'Shortcuts and syntax',
       t('help.reportBugTitle'),
       t('settings.debugMode.label'),
       t('settings.showWelcomeTour.title'),
       t('help.updateTitle'),
     ])
+  })
+
+  it.each([
+    ['Shortcuts and syntax', 'Every keyboard shortcut, and what you can type in a line.', false],
+    ['Writing guide', 'What you can type in a line, and what it becomes.', true],
+  ])('opens the reference from %s', async (label, description, touch) => {
+    vi.mocked(useIsTouch).mockReturnValue(touch)
+    const opened = vi.fn()
+    window.addEventListener(SHOW_SHORTCUTS_EVENT, opened)
+    onTestFinished(() => window.removeEventListener(SHOW_SHORTCUTS_EVENT, opened))
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByText(description)).toBeInTheDocument()
+    const open = screen.getByRole('button', { name: `Open ${label}` })
+    expect(open).toHaveTextContent(/^Open$/)
+    await userEvent.setup().click(open)
+
+    expect(opened).toHaveBeenCalledTimes(1)
   })
 
   it('Debug mode persists the flag across a remount', async () => {

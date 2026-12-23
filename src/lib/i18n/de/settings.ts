@@ -411,6 +411,8 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'Spiegel Markdown Dateien',
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
   'settings.search.history': 'Verlauf Versionen rückgängig',
+  'settings.search.reference':
+    'Hilfe Tasten Tastatur Markdown Formatierung Anleitung Handbuch Spickzettel',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
   'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',

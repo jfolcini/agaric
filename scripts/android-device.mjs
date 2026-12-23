@@ -11,7 +11,7 @@ export const PKG = 'com.agaric.app'
 export const ACTIVITY = `${PKG}/${PKG}.MainActivity`
 /**
  * `t('welcome.getStarted')` and `t('gestures.coachmark.dismiss')`: a fresh install
- * opens on the modal welcome dialog and the next launch on the gesture coach-mark.
+ * opens on the modal welcome dialog, and the first line written brings the gestures.
  */
 const FIRST_RUN_DISMISS = new Set([
   english('welcome.getStarted'),

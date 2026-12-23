@@ -1,0 +1,11 @@
+# Session 5053 — the two gestures come after the first line, and help can be found
+
+Closes #7605. The gestures card came on the second launch, over whatever was there, and explained the capture button, which is on screen. It is now a bottom sheet with the two gestures nothing shows, and comes in the session the first line is written in, once the caret has left that line. While a line is being written it waits, so it never takes the keyboard away. *Show the welcome again* brings it back too.
+
+The reference had no way in but `?` and the palette. Settings › About now starts with it, and `/help` opens it from a line, which keeps its caret: the first form of `/help` ended the edit, and closing the reference left the focus nowhere. On a phone with no keyboard it is the *Writing guide*, the syntax alone.
+
+The grey text of an empty block is one short line, and shorter still on a touch screen. *New page* no longer has a heading over an empty list.
+
+Reds, each with the code broken on purpose: the saved line not announced (`page-blocks.crud.test.ts`), the touch wording of the grey text left out (`BlockTree.test.tsx`), `/help` missing from page mode's commands (`src/editor/page-mode`), the guide's focus left behind the sheet (`KeyboardShortcuts.test.tsx`); the caret after `/help` was seen lost before it was fixed (`e2e/settings-help.spec.ts`).
+
+On the dev server, Enter in the middle of a line loses the caret with a phone's user agent; the production build keeps it, so only the dev server's double-mounted effects show it.

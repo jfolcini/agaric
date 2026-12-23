@@ -220,6 +220,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.properties': 'Properties',
   'slashCommand.categories.templates': 'Templates',
   'slashCommand.categories.queries': 'Queries',
+  'slashCommand.categories.help': 'Help',
   'slashCommand.categories.repeat': 'Repeat',
 
   // Translators: slash menu group headings for the commands that make a task repeat. Cadence =
@@ -283,6 +284,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.meeting':
     'Create a meeting page with its recording, transcript and summary, linked from this block.',
   'slashCommand.description.emoji': 'Pick an emoji to insert.',
+  'slashCommand.description.help': 'Show the shortcuts and the syntax.',
 
   // Translators: Slash commands reference: descriptions of the priority and heading commands.
   // Heading levels go from 1 (largest) to 6.
@@ -351,14 +353,10 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnCallout': 'Turn the block into an info box.',
 
   // Translators: grey placeholder text in an empty block being edited, other than a page's first
-  // block (which shows block.emptyPlaceholder). "/", "[[", "@", "{{" and "Shift+Enter" are typed
-  // as written: keep them.
-  // Discoverability hint for the slash-command palette on empty blocks.
-  // Also surface the Shift+Enter soft-line-break shortcut, which has
-  // no other UI affordance — the empty-block placeholder is the one moment the
-  // user is looking at the block before typing, so it doubles as a teach-in.
-  'editor.emptyBlockPlaceholder':
-    'Type / for commands, [[ to link, @ to tag, {{ for a query · Shift+Enter for a line break',
+  // block (which shows block.emptyPlaceholder), and its wording on a touch screen. It has one
+  // line, which a phone cuts off: keep both short. "/", "[[" and "@" are typed as written.
+  'editor.emptyBlockPlaceholder': 'Type / for commands, [[ to link, @ to tag',
+  'editor.emptyBlockPlaceholderTouch': 'Type / for more',
 
   // Translators: touch screens, swiping a block to the left to delete it. releaseToDelete =
   // short label on the red strip behind the block once lifting the finger deletes it;
