@@ -307,8 +307,8 @@ function isBotAuthor(entry) {
  * An author predicate for THE REVIEWER, not for bots in general.
  *
  * #3728: "any bot" is too wide on the comment path. This repo's own
- * `mutation-pr.yml` posts a sticky `github-actions[bot]` comment on every PR
- * touching `src/**` — the same PRs this check runs on — and that comment was
+ * `mutation-pr.yml` posted a sticky `github-actions[bot]` comment on every PR
+ * touching `src/**` (`pr-overlap.yml` still posts one), and that comment was
  * being read as review findings. It does not flip the verdict today only by
  * coincidence: the comment's body is a table, a fenced block and prose, with
  * no top-level list item and no matching cardinal. One `- ` bullet added to

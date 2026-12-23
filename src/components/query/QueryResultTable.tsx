@@ -102,6 +102,14 @@ export function QueryResultTable({
   // this table without the optional `resolveBlockTitle` prop still names the
   // cell after what the cell shows.
   const resolveRefTitle = useRefTitleResolver()
+  const rows = results.map((block) => ({
+    block,
+    ...resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle),
+  }))
+  // A page in the results has no page above it to name.
+  const pageOf = ({ block, pageTitle }: (typeof rows)[number]) =>
+    pageTitle && block.parent_id && block.page_id ? { id: block.page_id, title: pageTitle } : null
+  const showPage = rows.some((row) => pageOf(row) !== null)
   return (
     <ScrollArea orientation="horizontal" className="w-full" viewportProps={SCROLL_ONLY_WHEN_WIDER}>
       <table className="w-full text-xs">
@@ -141,23 +149,21 @@ export function QueryResultTable({
                 </button>
               </th>
             ))}
-            <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
-              {t('query.column.page')}
-            </th>
+            {showPage && (
+              <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
+                {t('query.column.page')}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {results.map((block) => {
-            const { title, displayMarkdown, pageTitle } = resolveBlockDisplay(
-              block,
-              pageTitles,
-              resolveBlockTitle,
-              resolveRefTitle,
-            )
+          {rows.map((row) => {
+            const { block, title, displayMarkdown } = row
+            const page = pageOf(row)
             return (
               <tr key={block.id} className="hover:bg-muted/40 transition-colors">
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-1.5 coarse:py-3">
+                  <td key={col.key} className="relative px-3 py-1.5 coarse:py-3">
                     {col.key === 'content' ? (
                       <button
                         type="button"
@@ -191,13 +197,11 @@ export function QueryResultTable({
                     )}
                   </td>
                 ))}
-                <td className="px-3 py-1.5 coarse:py-3 text-muted-foreground truncate max-w-[120px]">
-                  {pageTitle && block.parent_id && block.page_id ? (
-                    <PageLink pageId={block.page_id} title={pageTitle} />
-                  ) : (
-                    ''
-                  )}
-                </td>
+                {showPage && (
+                  <td className="px-3 py-1.5 coarse:py-3 text-muted-foreground truncate max-w-[120px]">
+                    {page && <PageLink pageId={page.id} title={page.title} />}
+                  </td>
+                )}
               </tr>
             )
           })}

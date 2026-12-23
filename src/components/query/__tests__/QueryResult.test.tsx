@@ -7,7 +7,6 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { QueryResult } from '@/components/query/QueryResult'
-import { detectColumns } from '@/components/query/use-query-table-columns'
 import {
   _resetBlockPropertyEventsForTest,
   recordBlockPropertyChange,
@@ -556,102 +555,6 @@ describe('QueryResult', () => {
 /*  Table-mode tests                                                  */
 /* ------------------------------------------------------------------ */
 
-describe('detectColumns', () => {
-  const KNOWN = ['content', 'todo_state', 'priority', 'due_date', 'scheduled_date']
-  const noProps = new Map<string, Map<string, string>>()
-
-  // DetectColumns always returns Content + every known property column
-  // regardless of whether the data populates them. Missing values are
-  // rendered as `—` placeholders in QueryResultTable.
-  it('returns all known columns even when no properties are set', () => {
-    const blocks = [makeBlock({ id: 'B1', content: 'Hello' })]
-    const cols = detectColumns(blocks, noProps, i18n.t)
-    expect(cols.map((c) => c.key)).toEqual(KNOWN)
-  })
-
-  it('returns the known columns when reserved fields are populated', () => {
-    const blocks = [
-      makeBlock({
-        id: 'B1',
-        content: 'Task',
-        todo_state: 'TODO',
-        priority: '1',
-        due_date: '2025-01-01',
-      }),
-    ]
-    const cols = detectColumns(blocks, noProps, i18n.t)
-    expect(cols.map((c) => c.key)).toEqual(KNOWN)
-  })
-
-  it('returns all known columns for an empty result set', () => {
-    const cols = detectColumns([], noProps, i18n.t)
-    expect(cols.map((c) => c.key)).toEqual(KNOWN)
-  })
-
-  // Custom (non-reserved) properties are appended as data-driven columns,
-  // sorted alphabetically, after the fixed known columns.
-  it('appends a column per custom property, sorted, after the known columns', () => {
-    const blocks = [makeBlock({ id: 'B1' }), makeBlock({ id: 'B2' })]
-    const customProps = new Map<string, Map<string, string>>([
-      ['B1', new Map([['status', 'open']])],
-      ['B2', new Map([['area', 'frontend']])],
-    ])
-    const cols = detectColumns(blocks, customProps, i18n.t)
-    expect(cols.map((c) => c.key)).toEqual([...KNOWN, 'prop:area', 'prop:status'])
-    const areaCol = cols.find((c) => c.key === 'prop:area')
-    expect(areaCol).toMatchObject({ label: 'area', propKey: 'area' })
-  })
-
-  it('does not duplicate a custom column shared across blocks', () => {
-    const blocks = [makeBlock({ id: 'B1' }), makeBlock({ id: 'B2' })]
-    const customProps = new Map<string, Map<string, string>>([
-      ['B1', new Map([['area', 'frontend']])],
-      ['B2', new Map([['area', 'backend']])],
-    ])
-    const cols = detectColumns(blocks, customProps, i18n.t)
-    expect(cols.map((c) => c.key)).toEqual([...KNOWN, 'prop:area'])
-  })
-
-  // The 5 fixed column labels used to be literal English strings
-  // baked into `KNOWN_PROPERTY_KEYS`/`detectColumns`. The English catalog
-  // value is byte-equal to the old literal, so overriding the catalog and
-  // asserting the override appears is what proves this reads `t()` rather
-  // than a hardcoded literal — fails if a column reverts to a bare string.
-  it('resolves every fixed column label through the i18n catalog, not a hardcoded literal', () => {
-    const overrides: [string, string][] = [
-      ['query.column.content', '__CONTENT__'],
-      ['query.column.status', '__STATUS__'],
-      ['query.column.priority', '__PRIORITY__'],
-      ['query.column.dueDate', '__DUE__'],
-      ['query.column.scheduled', '__SCHEDULED__'],
-    ]
-    for (const [key, value] of overrides) {
-      i18n.addResource('en', 'translation', key, value)
-    }
-    try {
-      const cols = detectColumns([], noProps, i18n.t)
-      expect(cols.map((c) => c.label)).toEqual([
-        '__CONTENT__',
-        '__STATUS__',
-        '__PRIORITY__',
-        '__DUE__',
-        '__SCHEDULED__',
-      ])
-    } finally {
-      const originals: [string, string][] = [
-        ['query.column.content', 'Content'],
-        ['query.column.status', 'Status'],
-        ['query.column.priority', 'Priority'],
-        ['query.column.dueDate', 'Due Date'],
-        ['query.column.scheduled', 'Scheduled'],
-      ]
-      for (const [key, value] of originals) {
-        i18n.addResource('en', 'translation', key, value)
-      }
-    }
-  })
-})
-
 describe('QueryResult – table mode', () => {
   const TABLE_EXPRESSION = 'type:tag expr:project table:true'
 
@@ -762,7 +665,7 @@ describe('QueryResult – table mode', () => {
     expect(within(table).getByText('Content')).toBeInTheDocument()
     expect(within(table).getByText('Status')).toBeInTheDocument()
     expect(within(table).getByText('Priority')).toBeInTheDocument()
-    expect(within(table).getByText('Due Date')).toBeInTheDocument()
+    expect(within(table).getByText('Due date')).toBeInTheDocument()
     expect(within(table).getByText('Page')).toBeInTheDocument()
 
     // Check data rows
@@ -772,10 +675,9 @@ describe('QueryResult – table mode', () => {
     expect(within(table).getByText('DONE')).toBeInTheDocument()
   })
 
-  // `detectColumns` used to read a module-scope `t` import, whose
+  // The columns used to be named by a module-scope `t` import, whose
   // identity NEVER changes, so nothing in the `columns` `useMemo`'s
-  // dependency list ([results, customProps]) would ever invalidate on a
-  // language change alone — the column headers would freeze at whatever
+  // dependency list would ever invalidate on a language change alone — the column headers would freeze at whatever
   // language was active on first render.
   //
   // `QueryResult` ALSO has an unrelated effect (the `customProps`/
@@ -895,7 +797,7 @@ describe('QueryResult – table mode', () => {
           within(table)
             .getAllByRole('columnheader')
             .map((h) => h.textContent),
-        ).toEqual(['Content', 'Due Date', 'owner', 'Page'])
+        ).toEqual(['Content', 'Due date', 'Owner', 'Page'])
       })
       const [, rowA, rowB] = within(table).getAllByRole('row')
       expect(within(rowA as HTMLElement).getAllByRole('cell')[2]).toHaveTextContent('ana')
@@ -913,9 +815,7 @@ describe('QueryResult – table mode', () => {
       await user.click(screen.getByRole('button', { name: i18n.t('queryResult.columns.trigger') }))
       await user.click(await screen.findByRole('checkbox', { name: 'Priority' }))
 
-      expect(onSave).toHaveBeenCalledWith(
-        `${TABLE_EXPRESSION} columns:todo_state,due_date,scheduled_date,area,owner`,
-      )
+      expect(onSave).toHaveBeenCalledWith(`${TABLE_EXPRESSION} columns:due_date,area,owner`)
     })
 
     it('the column picker moves a column earlier', async () => {
@@ -929,7 +829,7 @@ describe('QueryResult – table mode', () => {
       await user.click(screen.getByRole('button', { name: i18n.t('queryResult.columns.trigger') }))
       await user.click(
         await screen.findByRole('button', {
-          name: i18n.t('queryResult.columns.moveUp', { column: 'owner' }),
+          name: i18n.t('queryResult.columns.moveUp', { column: 'Owner' }),
         }),
       )
 

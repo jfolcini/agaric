@@ -16,10 +16,12 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { caret, cursor, modeSwitch, PAGE_EDITOR, shownBlocks } from './page-mode'
 
 /**
  * The ways into *Move to page…*, and out of its window: a block's menu, the
- * selection bar, `/move`, a page made on the spot, and Escape. What a moved block
+ * selection bar, `/move`, a page made on the spot, and Escape, in Blocks view and in
+ * Page view, whose block menu acts on a selection. What a moved block
  * keeps, the views that follow it and its undo are `move-to-page-kept.spec.ts`'s,
  * on the real backend.
  */
@@ -203,4 +205,61 @@ test.describe('Move to page @editor @pages', () => {
       await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(4)
     })
   }
+})
+
+test.describe('Move to page in Page view @editor @pages', () => {
+  const shown = async (page: Page) => (await shownBlocks(page)).map(({ text }) => text)
+  const openMenu = async (page: Page) => {
+    await page.keyboard.press('Shift+F10')
+    await chooseMoveToPage(page)
+    return expectWindow(page)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await seed(page)
+    await modeSwitch(page, 'Page').click()
+    await expect.poll(() => shown(page)).toEqual(['one', 'two', 'three', 'four'])
+  })
+
+  test('the block menu moves the blocks a selection touches, one link in their place', async ({
+    page,
+  }) => {
+    await caret(page, 1, 1, { index: 2, offset: 2 })
+    const dialog = await openMenu(page)
+    await dialog.getByRole('checkbox', { name: 'Leave a link here' }).click()
+    await field(dialog).focus()
+    await pick(page, dialog, TARGET, TARGET)
+
+    await expect(page.getByText('2 blocks moved to Porto')).toBeVisible()
+    await expect.poll(() => shown(page)).toEqual(['one', TARGET, 'four'])
+    await page.getByRole('button', { name: 'Open page' }).click()
+    await expect(pageTitle(page)).toHaveText(TARGET)
+    await expect(texts(page)).toHaveText(['already there', 'two', 'three'])
+  })
+
+  test('/move takes the text typed just before it along, to a page made on the spot', async ({
+    page,
+  }) => {
+    await caret(page, 1, 'end')
+    await page.keyboard.type(', edited ')
+    await runSlashCommand(page, 'move', 'MOVE')
+    const dialog = await expectWindow(page)
+    await pick(page, dialog, 'Brand new', 'Create page “Brand new”')
+
+    await expect.poll(() => shown(page)).toEqual(['one', 'three', 'four'])
+    await openPage(page, 'Brand new')
+    await expect(texts(page)).toHaveText(['two, edited'])
+  })
+
+  test('Escape in the window moves nothing and gives the caret back', async ({ page }) => {
+    await caret(page, 1, 2)
+    await openMenu(page)
+    await page.keyboard.press('Escape')
+    await expect(activeDialog(page)).toBeHidden()
+
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    expect(await cursor(page)).toEqual({ index: 1, offset: 2 })
+    expect(await shown(page)).toEqual(['one', 'two', 'three', 'four'])
+  })
 })

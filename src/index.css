@@ -3069,16 +3069,25 @@ pre code.hljs {
 }
 
 /* A phone's toasts end left of the floating capture button (`AppToaster`):
-   sonner sizes a toast as the screen less twice its left offset, which would
-   run it under the button, so its right offset is honoured here. Only while
-   the button is on screen: hidden (`data-shown`) or absent, it leaves the
-   toast the full width. */
+   sonner sizes a toast as the toaster less twice its left offset, which would
+   run it under the button, so the toaster gives up what its right offset has
+   over the left one. Only while the button is on screen: hidden (`data-shown`)
+   or absent, it leaves the toast the full width. */
 @media (max-width: 600px) {
   body:has([data-testid='quick-capture-fab'][data-shown='true'])
-    [data-sonner-toaster][data-x-position='left']
-    [data-sonner-toast] {
-    width: calc(100% - var(--mobile-offset-left) - var(--mobile-offset-right));
+    [data-sonner-toaster][data-x-position='left'] {
+    width: calc(100% + var(--mobile-offset-left) - var(--mobile-offset-right));
   }
+}
+
+/* A tap on a toast's button takes the focus from the text, which hides the
+   pinned toolbar the toast stands on and shows the capture button beside it.
+   The toaster keeps its place until the click has landed, or the button would
+   move from under it. The doubled attribute outranks sonner's own transition. */
+[data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
+  transition:
+    bottom 0s 300ms,
+    width 0s 300ms;
 }
 
 /* An open modal sets `pointer-events: none` on the body: a toast over it would
