@@ -27,6 +27,7 @@ import { useId, useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -255,47 +256,45 @@ function CustomColor({
           if (hex !== value) onCommit(hex)
         }}
       />
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden
-          data-testid="custom-color-preview"
-          className="size-9 shrink-0 rounded-md border"
-          style={{ backgroundColor: draft }}
-        />
-        <Input
-          value={text}
-          aria-label={hexLabel}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? errorId : undefined}
-          spellCheck={false}
-          autoComplete="off"
-          className="font-mono"
-          onChange={(e) => {
-            const next = e.target.value
-            setText(next)
-            setEdited(true)
-            const hex = parseHex(next)
-            if (hex !== null) {
-              setDraft(hex)
-              setInvalid(false)
-            }
-          }}
-          onBlur={() => {
-            if (edited) commitText()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              commitText()
-            }
-          }}
-        />
+      <div>
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden
+            data-testid="custom-color-preview"
+            className="size-9 shrink-0 rounded-md border"
+            style={{ backgroundColor: draft }}
+          />
+          <Input
+            value={text}
+            aria-label={hexLabel}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? errorId : undefined}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            onChange={(e) => {
+              const next = e.target.value
+              setText(next)
+              setEdited(true)
+              const hex = parseHex(next)
+              if (hex !== null) {
+                setDraft(hex)
+                setInvalid(false)
+              }
+            }}
+            onBlur={() => {
+              if (edited) commitText()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitText()
+              }
+            }}
+          />
+        </div>
+        {invalid && <FieldError id={errorId}>{hexError}</FieldError>}
       </div>
-      {invalid && (
-        <p id={errorId} className="text-xs text-destructive">
-          {hexError}
-        </p>
-      )}
     </div>
   )
 }

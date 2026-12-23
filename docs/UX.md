@@ -247,6 +247,10 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.
 - **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons.
   A call site sets a width, never a height, padding or text size.
+- **FieldError** (`src/components/ui/`) — the red line under a field, or what a dialog's action failed on: 12 px (14 px on touch), 4 px below the field, announced when it appears.
+  Give it an `id`, point the field's `aria-describedby` at it and set `aria-invalid`, which paints the border; never paint one by hand.
+  In a `gap` or `space-y` stack, wrap the field and its error in one plain `<div>`.
+  An error that shows from the first letter of a value still being typed takes `role={undefined}`.
 - **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes.
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.

@@ -10,7 +10,7 @@
  *  - Trims leading/trailing whitespace.
  *  - Disallows empty names.
  *  - Caps length at MAX_RENAME_LENGTH (64) characters.
- * Errors are shown inline via aria-invalid + a text-destructive message.
+ * Errors are shown inline via aria-invalid + a `FieldError`.
  *
  * On a phone (`usePhoneLayout`) the dialog
  * renders as a bottom Sheet so the form input + footer buttons sit within
@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 
@@ -143,11 +144,7 @@ export function RenameDialog({
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opens on demand; focus the name input on open so the user can edit/replace the name immediately
         autoFocus
       />
-      {showError && errorMessage ? (
-        <p id={errorId} className="rename-error mt-1 text-xs text-destructive" role="alert">
-          {errorMessage}
-        </p>
-      ) : null}
+      {showError && errorMessage ? <FieldError id={errorId}>{errorMessage}</FieldError> : null}
     </form>
   )
 

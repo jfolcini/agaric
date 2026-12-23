@@ -13,10 +13,11 @@
  */
 
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -77,6 +78,9 @@ export function SearchDateFilterForm({
   const trimmedDate = date.trim()
   const raw = { bucket, days: `${days}d`, op: `${op}${trimmedDate}` }[shape]
   const token = buildToken()
+  const errorId = useId()
+  const daysInvalid = days !== '' && token === null
+  const dateInvalid = trimmedDate !== '' && token === null
 
   /**
    * The token the fields spell, or null where the parser would refuse it: a
@@ -138,7 +142,7 @@ export function SearchDateFilterForm({
           </Select>
         )}
         {shape === 'days' && (
-          <>
+          <div>
             <Input
               size="sm"
               type="number"
@@ -146,16 +150,16 @@ export function SearchDateFilterForm({
               value={days}
               onChange={(e) => setDays(e.target.value)}
               aria-label={t('search.filterHelper.daysValueLabel')}
+              aria-invalid={daysInvalid}
+              aria-describedby={daysInvalid ? errorId : undefined}
             />
-            {days !== '' && token === null ? (
-              <p role="alert" className="mt-1 text-xs text-destructive">
-                {t('search.filterHelper.daysInvalid')}
-              </p>
-            ) : null}
-          </>
+            {daysInvalid && (
+              <FieldError id={errorId}>{t('search.filterHelper.daysInvalid')}</FieldError>
+            )}
+          </div>
         )}
         {shape === 'op' && (
-          <>
+          <div>
             <div className="flex gap-2">
               <Select value={op} onValueChange={(v) => setOp(v as DateOp)}>
                 <SelectTrigger
@@ -180,18 +184,16 @@ export function SearchDateFilterForm({
                 onChange={(e) => setDate(e.target.value)}
                 className="flex-1"
                 aria-label={t('search.filterHelper.dateValueLabel')}
+                aria-invalid={dateInvalid}
+                aria-describedby={dateInvalid ? errorId : undefined}
               />
             </div>
-            {trimmedDate !== '' && token === null ? (
-              <p
-                role="alert"
-                data-testid="date-filter-error"
-                className="mt-1 text-xs text-destructive"
-              >
+            {dateInvalid && (
+              <FieldError id={errorId} data-testid="date-filter-error">
                 {t('search.filterHelper.dateInvalid')}
-              </p>
-            ) : null}
-          </>
+              </FieldError>
+            )}
+          </div>
         )}
       </div>
       <div className="mt-2 flex gap-2 justify-end">
