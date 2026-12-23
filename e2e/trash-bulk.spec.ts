@@ -1,4 +1,4 @@
-import { devices, type Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -24,13 +24,13 @@ import {
  * restore/purge; keyboard-collisions.spec.ts's 'Trash list-view keyboard
  * selection' describe covers row selection but never fires a batch action.
  * This file covers the remaining #2706 surface: multi-select batch
- * restore/purge, "Restore all" / "Empty trash", and the debounced trash
- * search filter. On a phone, Restore all and Empty trash sit in a ⋮ menu.
+ * restore/purge, "Restore all" / "Empty Trash", and the debounced trash
+ * search filter. On a phone, Restore all and Empty Trash sit in a ⋮ menu.
  *
  * Unlike the History-view gap, the mock backs ALL of these flows
  * with real state mutation — `restore_blocks_by_ids` /
  * `purge_blocks_by_ids` mutate the shared in-memory `blocks` map, and the
- * TrashView "Restore all" / "Empty trash" header actions actually call
+ * TrashView "Restore all" / "Empty Trash" header actions actually call
  * `restoreAllDeletedInSpace` / `purgeAllDeletedInSpace`
  * (`src/lib/ipc-helpers.ts`), which drain `listTrash` and hand the ids to
  * `restoreBlocksByIds` / `purgeBlocksByIds` — the SAME space-scoped IPCs
@@ -87,7 +87,7 @@ test.describe('Trash bulk restore/purge @pages', () => {
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(countBefore)
   })
 
-  test('batch purge shows the non-reversible warning; No leaves items intact, Yes permanently removes them', async ({
+  test('batch purge shows the non-reversible warning; Cancel leaves items intact, confirming permanently removes them', async ({
     page,
   }) => {
     await openPage(page, 'Getting Started')
@@ -111,12 +111,12 @@ test.describe('Trash bulk restore/purge @pages', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('Delete 2 items for good?')).toBeVisible()
 
-    // No dismisses without deleting.
+    // Cancel dismisses without deleting.
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(rows).toHaveCount(2)
 
-    // Yes permanently purges the selection.
+    // Confirming purges the selection.
     await page.getByTestId('trash-batch-purge-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
@@ -167,13 +167,13 @@ test.describe('Trash bulk restore/purge @pages', () => {
   })
 })
 
-test.describe('Trash — Restore all / Empty trash @pages', () => {
+test.describe('Trash — Restore all / Empty Trash @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await installIpcRecorder(page)
   })
 
-  test('Empty trash: No leaves items intact, Yes purges everything and zeroes the list', async ({
+  test('Empty Trash: Cancel leaves items intact, confirming purges everything and zeroes the list', async ({
     page,
   }) => {
     await openPage(page, 'Getting Started')
@@ -194,12 +194,12 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await expect(dialog.getByText('Empty the Trash?')).toBeVisible()
     await expect(dialog.getByText('3 items are deleted for good.')).toBeVisible()
 
-    // No leaves the trash intact.
+    // Cancel leaves the trash intact.
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(3)
 
-    // Yes empties it.
+    // Confirming empties it.
     await page.getByTestId('trash-empty-trash-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
@@ -219,7 +219,7 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(gsCountBefore - 3)
   })
 
-  test('Escape does not close the Empty trash dialog while it empties', async ({ page }) => {
+  test('Escape does not close the Empty Trash dialog while it empties', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await deleteBlockViaContextMenu(page, page.locator('[data-testid="sortable-block"]').first())
     await navigateToView(page, 'Trash')
@@ -254,7 +254,9 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(0)
   })
 
-  test('Restore all: No leaves items intact, Yes restores everything', async ({ page }) => {
+  test('Restore all: Cancel leaves items intact, confirming restores everything', async ({
+    page,
+  }) => {
     await openPage(page, 'Getting Started')
     const gsCountBefore = GETTING_STARTED_BLOCKS
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(gsCountBefore)
@@ -272,12 +274,12 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('Restore everything in the Trash?')).toBeVisible()
 
-    // No leaves the trash intact.
+    // Cancel leaves the trash intact.
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(2)
 
-    // Yes restores everything.
+    // Confirming restores everything.
     await page.getByTestId('trash-restore-all-btn').click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await clearInvokeCalls(page)
@@ -355,6 +357,14 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await page.getByTestId('trash-more-menu').getByRole('button', { name: item }).tap()
   }
 
+  /** The question has the focus, and no tooltip of the ⋮ button behind it shows. */
+  async function expectQuestionAlone(page: Page, question: Locator) {
+    // The menu's sheet is gone, and with it the moment it gives the focus back.
+    await expect(page.getByTestId('trash-more-menu')).toHaveCount(0)
+    await expect(question.locator(':focus')).toHaveCount(1)
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0)
+  }
+
   const emptyTrash = (page: Page) =>
     page.getByText('Nothing in trash. Deleted items will appear here.')
   const blocks = (page: Page) => page.locator('[data-testid="sortable-block"]')
@@ -363,6 +373,7 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await trashTwoAndPick(page, 'Restore all')
     const dialog = page.getByRole('dialog', { name: 'Restore everything in the Trash?' })
     await expect(dialog).toBeVisible()
+    await expectQuestionAlone(page, dialog)
     await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 
@@ -370,10 +381,11 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await expect(blocks(page)).toHaveCount(GETTING_STARTED_BLOCKS)
   })
 
-  test('Empty trash deletes every trashed block for good', async ({ page }) => {
+  test('Empty Trash deletes every trashed block for good', async ({ page }) => {
     await trashTwoAndPick(page, 'Empty Trash')
     const dialog = page.getByRole('dialog', { name: 'Empty the Trash?' })
     await expect(dialog).toBeVisible()
+    await expectQuestionAlone(page, dialog)
     await dialog.getByRole('button', { name: 'Empty Trash', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 

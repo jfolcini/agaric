@@ -202,13 +202,14 @@ export function ConfirmDialog({
     }
   }
 
-  const { title, description, cancelLabel, actionLabel } = useConfirmLabels({
-    titleKey,
-    descriptionKey,
-    confirmKey,
-    cancelKey,
-    values,
-  })
+  const labels = useConfirmLabels({ titleKey, descriptionKey, confirmKey, cancelKey, values })
+  // A sheet slides out with its question still on it, though the caller has let go of the thing
+  // it named.
+  const [asked, setAsked] = useState(labels)
+  if (open && (labels.title !== asked.title || labels.description !== asked.description)) {
+    setAsked(labels)
+  }
+  const { title, description, cancelLabel, actionLabel } = open ? labels : asked
 
   // ─── Resolve variant + handler ────────────────────────────────────────
   const effectiveVariant = variant ?? 'default'
@@ -319,7 +320,7 @@ export function ConfirmDialog({
         }}
       >
         <Header>
-          <Title>{title}</Title>
+          <Title className="leading-tight">{title}</Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}

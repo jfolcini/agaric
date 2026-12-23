@@ -2047,6 +2047,7 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
   it('shows the value a page-level undo restored', async () => {
     const user = userEvent.setup()
     properties.set(PAGE_ID, new Map([['context', makeProp('context', { value_text: 'draft' })]]))
+    useUndoStore.getState().beginVisit(PAGE_ID)
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
     await openAddPicker()
 

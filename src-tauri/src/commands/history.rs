@@ -2007,8 +2007,6 @@ async fn apply_reverses_in_order(
     skip_non_reversible: bool,
     app_data_dir: Option<&std::path::Path>,
 ) -> Result<(Vec<(i64, UndoResult)>, u64, ReverseCohortFanout), AppError> {
-    use agaric_engine::reverse;
-
     let mut non_reversible_skipped: u64 = 0;
     let mut results_tagged: Vec<(i64, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
@@ -2029,7 +2027,7 @@ async fn apply_reverses_in_order(
         // paths (`skip_non_reversible = false`) abort the whole batch with the
         // same classified error — the tx rolls back, nothing is applied.
         if let Err(e) = reverse_preflight(tx, reverse_payload).await {
-            if skip_non_reversible && reverse::is_skippable_non_reversible(&e) {
+            if skip_non_reversible && agaric_engine::reverse::is_skippable_non_reversible(&e) {
                 non_reversible_skipped += 1;
                 continue;
             }
@@ -2108,6 +2106,7 @@ async fn apply_reverses_in_order(
             UndoResult {
                 reversed_op: op_ref.clone(),
                 reversed_op_type: reversed_op_type.clone(),
+                block_id: reverse_payload.block_id().map(str::to_owned),
                 new_op_ref: OpRef {
                     device_id: op_record.device_id.clone(),
                     seq: op_record.seq,
@@ -2528,6 +2527,7 @@ pub async fn redo_page_op_inner(
     Ok(UndoResult {
         reversed_op: undo_ref,
         reversed_op_type: undo_op_type,
+        block_id: reverse_payload.block_id().map(str::to_owned),
         new_op_ref: OpRef {
             device_id: new_op_device_id,
             seq: new_op_seq,
@@ -2538,8 +2538,8 @@ pub async fn redo_page_op_inner(
 }
 
 /// Compute the size of the consecutive same-device,
-/// within-window undo group starting at the Nth-most-recent **undoable** op
-/// of a page.
+/// within-window undo group starting at the most recent **undoable** op
+/// of a page, among the ops of `since` (epoch ms) or later.
 ///
 /// Mirrors the frontend grouping semantics in one call, rather than
 /// `list_page_history` re-fetches with a growing window after every
@@ -2552,8 +2552,6 @@ pub async fn redo_page_op_inner(
 ///   so the filter must key on the `is_undo` flag, not the op_type. They
 ///   are not themselves undoable from the user's POV (redo reverses them
 ///   instead).
-/// * `depth = 0` seeds at the most-recent undoable op for the page.
-///   `depth = N` seeds at the (N+1)-th most-recent.
 /// * Walking forward in newest-first order, the group extends to the
 ///   next op whenever it is by the same `device_id` AND its `created_at`
 ///   is within `window_ms` of the previous op in the chain. The group
@@ -2573,7 +2571,7 @@ pub async fn redo_page_op_inner(
 ///
 /// # Errors
 ///
-/// * `AppError::Validation` — `depth < 0` or `window_ms < 0`.
+/// * `AppError::Validation` — `window_ms < 0`.
 /// * Database errors propagated from sqlx.
 ///
 /// The FE sizes and reverts a group in one `undo_page_group` call, so
@@ -2584,12 +2582,9 @@ pub async fn redo_page_op_inner(
 pub async fn find_undo_group_inner(
     pool: &SqlitePool,
     page_id: &str,
-    depth: i64,
+    since: i64,
     window_ms: i64,
 ) -> Result<i32, AppError> {
-    if depth < 0 {
-        return Err(AppError::validation("depth must be non-negative".into()));
-    }
     if window_ms < 0 {
         return Err(AppError::validation(
             "window_ms must be non-negative".into(),
@@ -2599,7 +2594,7 @@ pub async fn find_undo_group_inner(
     // Two-stage CTE:
     //   1. `page_blocks` — page subtree (matches `list_page_history`).
     //   2. `ordered_ops` — undoable ops for those blocks, numbered newest-first.
-    //   3. `walk` — recursive same-device + within-window walk seeded at row N+1.
+    //   3. `walk` — recursive same-device + within-window walk seeded at row 1.
     //
     // `op_log.created_at` is INTEGER epoch-milliseconds, so the within-window
     // gap is a direct integer subtraction (`w.created_at - o.created_at`);
@@ -2615,7 +2610,6 @@ pub async fn find_undo_group_inner(
     // op set than the one the group undo reverts (and a replicated row in
     // the walk would either break the same-device chain or seed a group that
     // `reject_replicated_targets` then aborts wholesale).
-    let seed_rn: i64 = depth + 1; // depth=0 → rn=1 (newest)
     // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
     //
     // `ordered_ops` carries the same two-branch attachment disjunct
@@ -2642,13 +2636,12 @@ pub async fn find_undo_group_inner(
     // 'housekeeping'`) must neither seed a group nor be counted into one.
     //
     // So is the page-birth exclusion (the root's `create_block` and
-    // first `set_property(space)`), and the exclusion of ops already reversed —
-    // same note.
-    let count: Option<i64> = undo_group_size(pool, page_id, seed_rn, window_ms).await?;
+    // first `set_property(space)`), the exclusion of ops already reversed, and
+    // the `since` bound — same note.
+    let count: Option<i64> = undo_group_size(pool, page_id, since, window_ms).await?;
 
-    // `MAX(count_so_far)` is NULL when the seed row doesn't exist (depth
-    // exceeds the page's undoable-op count). In that case there's no
-    // group — the FE caller will skip extending and just record 1.
+    // `MAX(count_so_far)` is NULL when the seed row doesn't exist (no undoable
+    // op since the bound): there's no group.
     //
     // The cast to i32 is bounded by the recursive walk's `count_so_far <
     // MAX_REVERT_OPS` predicate so it can never truncate. The explicit `.min(i32::MAX
@@ -2659,7 +2652,7 @@ pub async fn find_undo_group_inner(
     Ok(i32::try_from(raw).unwrap_or(i32::MAX))
 }
 
-/// The size of the undo group seeded at `seed_rn`, as a raw count.
+/// The size of the newest undo group of ops since `since`, as a raw count.
 ///
 /// Split out of `find_undo_group_inner` so that function stays under the
 /// line budget without an `#[expect(clippy::too_many_lines)]`: the
@@ -2669,7 +2662,7 @@ pub async fn find_undo_group_inner(
 async fn undo_group_size(
     pool: &SqlitePool,
     page_id: &str,
-    seed_rn: i64,
+    since: i64,
     window_ms: i64,
 ) -> Result<Option<i64>, AppError> {
     Ok(sqlx::query_scalar!(
@@ -2706,7 +2699,7 @@ async fn undo_group_size(
                      ) \
                  ) \
              ) \
-               AND ol.is_undo = 0 AND ol.is_replicated = 0 \
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
@@ -2723,7 +2716,7 @@ async fn undo_group_size(
          walk(rn, device_id, created_at, count_so_far) AS ( \
              SELECT rn, device_id, created_at, 1 \
              FROM ordered_ops \
-             WHERE rn = ?2 \
+             WHERE rn = 1 \
              UNION ALL \
              SELECT o.rn, o.device_id, o.created_at, w.count_so_far + 1 \
              FROM walk w \
@@ -2734,7 +2727,7 @@ async fn undo_group_size(
          ) \
          SELECT MAX(count_so_far) FROM walk",
         page_id,
-        seed_rn,
+        since,
         window_ms,
         i64::try_from(MAX_REVERT_OPS).unwrap_or(i64::MAX),
     )
@@ -2765,22 +2758,20 @@ async fn undo_group_size(
 /// lock). There is therefore no TOCTOU window: an op landing between deciding
 /// *which* ops form the group and applying the reverses cannot slip through.
 ///
-/// `depth` is 0-based (0 = seed at the most-recent undoable op, matching
-/// `find_undo_group_inner`); `window_ms` is the same grouping window the FE
-/// passes to `find_undo_group`. An empty group (seed op doesn't exist / page
-/// has no undoable ops) returns `Ok(vec![])` after releasing the write lock.
-#[instrument(skip_all, fields(page_id, depth, window_ms), err(level = "info"))]
+/// `since` (epoch ms) is the lower bound on the ops it may take: an older op is
+/// neither taken nor joined to a group, and one stamped exactly `since` is. The
+/// frontend passes the start of the visit to the page. `window_ms` is the
+/// grouping window. With no undoable op since then it returns `Ok(vec![])`
+/// after releasing the write lock.
+#[instrument(skip_all, fields(page_id, since, window_ms), err(level = "info"))]
 pub async fn undo_page_group_inner(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
     page_id: String,
-    depth: i64,
+    since: i64,
     window_ms: i64,
 ) -> Result<Vec<UndoResult>, AppError> {
-    if depth < 0 {
-        return Err(AppError::validation("depth must be non-negative".into()));
-    }
     if window_ms < 0 {
         return Err(AppError::validation(
             "window_ms must be non-negative".into(),
@@ -2794,13 +2785,10 @@ pub async fn undo_page_group_inner(
     // Rollback-safe engine apply (rewind reverse-move on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    // `depth + 1` seeds at the newest undoable op for `depth = 0`.
-    let seed_rn: i64 = depth + 1;
-    let ops = enumerate_undo_group_in_tx(&mut tx, &page_id, seed_rn, window_ms).await?;
+    let ops = enumerate_undo_group_in_tx(&mut tx, &page_id, since, window_ms).await?;
 
     if ops.is_empty() {
-        // No group — the seed op doesn't exist (depth exceeds the page's
-        // undoable-op count) or the page has no undoable ops. Release the
+        // No group: the page has no undoable op since `since`. Release the
         // write lock without churning the materializer. (Dropping/rolling
         // `tx` back leaves the DB untouched.)
         tx.rollback().await?;
@@ -2835,9 +2823,9 @@ pub async fn undo_page_group_inner(
     Ok(results)
 }
 
-/// Resolve the page subtree ONCE and enumerate the op refs of the coalesced
-/// undo group seeded at row `seed_rn` of the page's newest-first undoable-op
-/// stream, for [`undo_page_group_inner`].
+/// Resolve the page subtree ONCE and enumerate the op refs of the newest
+/// coalesced undo group in the page's undoable-op stream since `since`, for
+/// [`undo_page_group_inner`].
 ///
 /// The `page_blocks` + `ordered_ops` CTEs are identical to
 /// `find_undo_group_inner`, and the two MUST share one row-numbering universe:
@@ -2847,6 +2835,8 @@ pub async fn undo_page_group_inner(
 ///
 /// Each predicate of `ordered_ops`, and why:
 ///
+/// - **`created_at >= since`**: what was done before the user opened the page
+///   is not theirs to take back with one key too many.
 /// - **`is_replicated = 0`**: a foreign audit row was never
 ///   applied locally, so reversing it would change state it never produced,
 ///   and `revert_ops_in_tx` would refuse it and abort the whole group.
@@ -2869,7 +2859,7 @@ pub async fn undo_page_group_inner(
 ///   trashes the open page or leaves it in no space. "First" counts
 ///   replicated rows, as `reverse::property_ops::find_prior_property` does.
 /// - **No reversed op**: an op already undone or reverted has nothing left to
-///   take back, so a caller asks for the newest op still standing with depth 0.
+///   take back, so the newest op still standing seeds the group.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
 ///   An undo reverted from the History view has no such stand-in (`is_undo` is
 ///   set on its reverse), so the op it undid is back in.
@@ -2879,7 +2869,7 @@ pub async fn undo_page_group_inner(
 async fn enumerate_undo_group_in_tx(
     tx: &mut CommandTx,
     page_id: &str,
-    seed_rn: i64,
+    since: i64,
     window_ms: i64,
 ) -> Result<Vec<OpRef>, AppError> {
     Ok(sqlx::query_as!(
@@ -2917,7 +2907,7 @@ async fn enumerate_undo_group_in_tx(
                      )
                  )
              )
-               AND ol.is_undo = 0 AND ol.is_replicated = 0
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -2932,7 +2922,7 @@ async fn enumerate_undo_group_in_tx(
                        AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
-             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2
+             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = 1
              UNION ALL
              SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
              FROM walk w
@@ -2944,7 +2934,7 @@ async fn enumerate_undo_group_in_tx(
          SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
          FROM walk ORDER BY count_so_far"#,
         page_id,
-        seed_rn,
+        since,
         window_ms,
         i64::try_from(MAX_REVERT_OPS).unwrap_or(i64::MAX),
     )
@@ -3283,7 +3273,7 @@ pub async fn redo_page_op(
 pub async fn undo_page_group(
     ctx: State<'_, WriteCtx>,
     page_id: String,
-    depth: i64,
+    since: i64,
     window_ms: i64,
 ) -> Result<Vec<UndoResult>, AppError> {
     undo_page_group_inner(
@@ -3291,7 +3281,7 @@ pub async fn undo_page_group(
         ctx.device_id(),
         ctx.materializer(),
         page_id,
-        depth,
+        since,
         window_ms,
     )
     .await
@@ -3845,7 +3835,7 @@ mod tests {
             .await
             .unwrap();
 
-        // depth=0 seeds at the newest op; a 1s window covers all three. The
+        // The group seeds at the newest op; a 1s window covers all three. The
         // group must span all three consecutive same-device ops — which is
         // only possible if the delete_attachment is enumerated in
         // ordered_ops (otherwise the chain breaks and the count is < 3).
@@ -3919,7 +3909,7 @@ mod tests {
     /// Setup: page + child, two consecutive same-device forward `edit_block`
     /// ops, then ONE reverse `edit_block` op (plain op_type, `is_undo = 1`)
     /// stacked on top — all three within the group window. With the fix the
-    /// reverse op is excluded, so the depth-0 group seeds at the forward
+    /// reverse op is excluded, so the group seeds at the forward
     /// `edit2` and spans only the two forward edits ⇒ 2. Were the reverse op
     /// (wrongly) counted, it would become the seed and the group would inflate
     /// to 3.
@@ -3961,7 +3951,7 @@ mod tests {
                 .unwrap();
         }
 
-        // Sanity: before any reverse op, the depth-0 group spans both forward
+        // Sanity: before any reverse op, the group spans both forward
         // edits (same device, within the 10ms window).
         let before = find_undo_group_inner(&pool, page_id.as_str(), 0, 10)
             .await
@@ -3991,7 +3981,7 @@ mod tests {
         )
         .await;
 
-        // CORE #1517 ASSERTION: the depth-0 group still seeds at the forward
+        // CORE #1517 ASSERTION: the group still seeds at the forward
         // `edit2` and counts only the two forward edits — the reverse op is
         // excluded. A regression that counts the reverse op would seed at it
         // and inflate the group to 3.
@@ -4230,7 +4220,7 @@ mod tests {
     ///
     /// Ops: `create_block` @TS, `add_attachment` @TS+1, `edit_block`
     /// @TS+1000, `delete_attachment` @TS+1001, all one device. With a 10 ms
-    /// window the group seeded at depth 0 is exactly the newest pair —
+    /// window the newest group is exactly the newest pair —
     /// `[delete_attachment, edit_block]`, size 2. Before the fix the
     /// `delete_attachment` was absent from `ordered_ops` entirely, so the
     /// seed landed on the `edit_block`, which has no within-window
@@ -4342,8 +4332,9 @@ mod tests {
     /// restore the silent wrong undo #4247 is about.
     ///
     /// Ops: `create_block` @TS, `delete_attachment` @TS+1000,
-    /// `add_attachment` @TS+2000 — so the delete sits at depth 1 and the
-    /// only add for its `attachment_id` is strictly after it. No live
+    /// `add_attachment` @TS+2000, produced by an undo and so no target itself:
+    /// the delete is the newest target, and the only add for its
+    /// `attachment_id` is strictly after it. No live
     /// `attachments` row, so the first `EXISTS` cannot be what admits it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn undo_page_group_refuses_delete_attachment_whose_only_add_is_later_4247() {
@@ -4399,9 +4390,20 @@ mod tests {
             fs_path: "attachments/p_f.png".into(),
             content_hash: None,
         });
-        append_local_op_at(&pool, DEV, add, FIXED_TS + 2000)
-            .await
-            .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        agaric_store::op_log::append_local_undo_op_in_tx(
+            &mut tx,
+            DEV,
+            add,
+            FIXED_TS + 2000,
+            &OpRef {
+                device_id: DEV.into(),
+                seq: 99,
+            },
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
 
         // Guard the premise: no live row, so the live-`attachments` probe
         // cannot be what admits the delete.
@@ -4412,11 +4414,9 @@ mod tests {
             .unwrap();
         assert_eq!(live_rows, 0, "premise: the attachments row must be absent");
 
-        // depth 1 — newest-first the ops are [add_attachment,
-        // delete_attachment, create_block], 1 s apart, so window 0 groups the
-        // delete alone.
+        // The targets are 1 s apart, so window 0 groups the delete alone.
         let mat = Materializer::new(pool.clone());
-        let err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 1, 0)
+        let err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 0, 0)
             .await
             .expect_err("a delete whose only add is LATER must refuse, not resolve");
         assert!(
@@ -4430,8 +4430,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            reverse_ops, 0,
-            "a refused undo must not append a reverse op"
+            reverse_ops, 1,
+            "the seeded add alone: a refused undo must not append a reverse op"
         );
         let content: String = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
             .bind(child_id.as_str())
@@ -4508,12 +4508,12 @@ mod tests {
         // Window 0: the edit stands alone (the create is 1 s below it).
         let res = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 0, 0)
             .await
-            .expect("undo at depth 0 resolves — to the edit, not the delete");
+            .expect("the undo resolves — to the edit, not the delete");
         assert_eq!(res.len(), 1, "the edit alone forms the group");
         assert_eq!(
             res[0].reversed_op_type, "edit_block",
             "#4247 residual: with its paired add gone the delete_attachment is \
-             invisible to the page-membership predicate again, so depth 0 lands \
+             invisible to the page-membership predicate again, so the undo lands \
              on the edit underneath"
         );
 
@@ -4562,7 +4562,7 @@ mod tests {
     /// Newest-first, the page's undoable ops are therefore
     /// `[delete_attachment, edit_block, add_attachment, create_block]` —
     /// and, while the second probe still admitted renames, the orphaned
-    /// `rename_attachment` wedged itself in at depth 1.
+    /// `rename_attachment` wedged itself in second.
     async fn seed_add_rename_delete_attachment(pool: &SqlitePool) -> (BlockId, BlockId, BlockId) {
         use agaric_store::op::{
             DeleteAttachmentPayload, EditBlockPayload, RenameAttachmentPayload,
@@ -4907,186 +4907,12 @@ mod tests {
         );
     }
 
-    /// The SECOND consumer of the `list_page_history` index space.
-    ///
-    /// `undoDeleteOfImpl` (`src/stores/undo.ts`) found the `delete_block`
-    /// entry in `list_page_history`'s result and fed that ARRAY INDEX
-    /// straight into the positional undo's depth. The two only agree if
-    /// both queries admit the same op-log rows.
-    ///
-    /// #4278 gave the positional-undo queries a paired-`add_attachment`
-    /// probe and deliberately left `list_page_history` without one, so the
-    /// skew became one-sided: every `delete_attachment` newer than the
-    /// target that the undo path admits and the history list does not shifts
-    /// the mapping down by one. With TWO such deletes both probes in the
-    /// FE's `[index, index + 1]` window miss, each mis-undo is rolled back
-    /// via `redoPageOp`, and the swipe-delete undo reports failure.
-    ///
-    /// This test IS that consumer: resolve the index the way the FE does,
-    /// then assert `undo_page_group_inner` at that depth reverses the very
-    /// op the index named. RED before the fix (depth 0 lands on the newer
-    /// `delete_attachment`).
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn list_page_history_index_matches_undo_depth_with_attachment_deletes_4277() {
-        use agaric_store::op::{AddAttachmentPayload, DeleteAttachmentPayload, DeleteBlockPayload};
-
-        let (pool, _dir) = test_pool().await;
-        let page_id = BlockId::test_id("PAGE1");
-        let child_id = BlockId::test_id("CHILD1");
-        let swiped_id = BlockId::test_id("CHILD2");
-        let att_a = BlockId::test_id("ATTA");
-        let att_b = BlockId::test_id("ATTB");
-
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, position) VALUES (?, 'page', 'P', 0)",
-        )
-        .bind(page_id.as_str())
-        .execute(&pool)
-        .await
-        .unwrap();
-        for (id, pos) in [(&child_id, 0), (&swiped_id, 1)] {
-            sqlx::query(
-                "INSERT INTO blocks (id, parent_id, block_type, content, position) \
-                 VALUES (?, ?, 'content', 'v1', ?)",
-            )
-            .bind(id.as_str())
-            .bind(page_id.as_str())
-            .bind(pos)
-            .execute(&pool)
-            .await
-            .unwrap();
-        }
-
-        for (id, ts) in [(&child_id, FIXED_TS), (&swiped_id, FIXED_TS + 1000)] {
-            let create = OpPayload::CreateBlock(CreateBlockPayload {
-                block_id: id.clone(),
-                block_type: "content".into(),
-                parent_id: Some(page_id.clone()),
-                position: None,
-                index: Some(0),
-                content: "v1".into(),
-            });
-            append_local_op_at(&pool, DEV, create, ts).await.unwrap();
-        }
-
-        // Two attachments added to the surviving child, then removed AFTER
-        // the swipe-delete — the exact ordering the maintainer described.
-        for (att, ts) in [(&att_a, FIXED_TS + 2000), (&att_b, FIXED_TS + 3000)] {
-            let add = OpPayload::AddAttachment(AddAttachmentPayload {
-                attachment_id: att.clone(),
-                block_id: child_id.clone(),
-                mime_type: "image/png".into(),
-                filename: "f.png".into(),
-                size_bytes: 1,
-                fs_path: format!("attachments/{att}.png"),
-                content_hash: None,
-            });
-            append_local_op_at(&pool, DEV, add, ts).await.unwrap();
-        }
-
-        // The op the user asks to undo.
-        let del_block = OpPayload::DeleteBlock(DeleteBlockPayload {
-            block_id: swiped_id.clone(),
-        });
-        let deleted = append_local_op_at(&pool, DEV, del_block, FIXED_TS + 4000)
-            .await
-            .unwrap();
-        sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
-            .bind(FIXED_TS)
-            .bind(swiped_id.as_str())
-            .execute(&pool)
-            .await
-            .unwrap();
-
-        // Two `delete_attachment` ops NEWER than the swipe-delete. Their
-        // `attachments` rows are hard-deleted in the same transaction that
-        // appends the op, so only the paired `add_attachment` op-log row can
-        // resolve their owning block.
-        for (att, ts) in [(&att_a, FIXED_TS + 5000), (&att_b, FIXED_TS + 6000)] {
-            let del = OpPayload::DeleteAttachment(DeleteAttachmentPayload {
-                attachment_id: att.clone(),
-                fs_path: format!("attachments/{att}.png"),
-                filename: "f.png".into(),
-            });
-            append_local_op_at(&pool, DEV, del, ts).await.unwrap();
-        }
-
-        // ── The FE's half of the mapping ──────────────────────────────
-        let history = list_page_history_inner(
-            &pool,
-            page_id.to_string(),
-            None,
-            &SpaceScope::Active(agaric_store::space::SpaceId::from_trusted(
-                crate::commands::tests::common::TEST_SPACE_ID,
-            )),
-            None,
-            Some(50),
-        )
-        .await
-        .unwrap();
-        let index = history
-            .items
-            .iter()
-            .position(|e| e.op_type == "delete_block" && e.payload.contains(swiped_id.as_str()))
-            .expect("the delete_block must be findable in the page history");
-        let target = &history.items[index];
-        assert_eq!(
-            (target.device_id.as_str(), target.seq),
-            (deleted.device_id.as_str(), deleted.seq),
-            "the index must name the swipe-delete's own op-log row"
-        );
-
-        // ── The backend's half ────────────────────────────────────────
-        let mat = Materializer::new(pool.clone());
-        let undo_depth =
-            i64::try_from(index).expect("a history index must fit in the undo depth type");
-        // Window 0: every op sits 1 s from its neighbours, so the group is
-        // the seed alone.
-        let res = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), undo_depth, 0)
-            .await
-            .expect("undo at the index list_page_history reported must resolve");
-        assert_eq!(res.len(), 1, "the seed alone forms the group");
-        let res = &res[0];
-
-        let listed: Vec<&str> = history.items.iter().map(|e| e.op_type.as_str()).collect();
-        assert_eq!(
-            (res.reversed_op.device_id.as_str(), res.reversed_op.seq),
-            (deleted.device_id.as_str(), deleted.seq),
-            "#4277: the positional undo must act on the op `list_page_history` \
-             indexed. Two newer delete_attachment ops the history list drops \
-             but the undo query admits shift the mapping by two — the FE's \
-             [index, index + 1] probe window then misses entirely and \
-             swipe-delete undo reports failure. History listed {listed:?}, \
-             index {index}, reversed {}",
-            res.reversed_op_type
-        );
-
-        // The appended reverse op must name the same target — the FE reads
-        // `new_op_ref` back into `redoPageOp` when a probe misses, so the
-        // two must describe one op, not two.
-        let reversing: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM op_log \
-             WHERE is_undo = 1 AND reverses_device_id = ? AND reverses_seq = ?",
-        )
-        .bind(deleted.device_id.as_str())
-        .bind(deleted.seq)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            reversing, 1,
-            "exactly one reverse op, pointing at the indexed delete_block"
-        );
-
-        mat.shutdown();
-    }
-
     // -----------------------------------------------------------------
     // The boot-time empty-block sweep must be INVISIBLE to the
     // positional undo paths.
     //
-    // The frontend undo stack is in-memory and empty at boot, so the first
-    // Ctrl+Z of a session falls through to `undo_page_group(depth = 0)`,
+    // The frontend undo stack is in-memory and empty at boot, so a Ctrl+Z on a
+    // page opened before the sweep has run falls through to `undo_page_group`,
     // which seeds at the newest local forward op on the page and walks the
     // same-device, within-window chain below it. The sweep appends real,
     // local, non-undo `delete_block` ops in one batch with consecutive
@@ -5263,7 +5089,7 @@ mod tests {
         }
     }
 
-    /// The live path: an empty frontend stack → `undo_page_group(depth 0)`.
+    /// The live path: an empty frontend stack → `undo_page_group`.
     /// It must skip the sweep's batch and revert the user's own last edit.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn undo_page_group_skips_the_boot_sweep_and_reverts_the_users_edit_4741() {
@@ -5309,7 +5135,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             group, 1,
-            "#4741: depth 0 must seed at the user's edit and count only it; got {group}"
+            "#4741: the group must seed at the user's edit and count only it; got {group}"
         );
     }
 
@@ -5906,17 +5732,6 @@ mod tests {
         let (pool, _dir) = test_pool().await;
         let (page_id, _child_id) = seed_move_then_delete(&pool, false).await;
         let mat = Materializer::new(pool.clone());
-
-        // Depth 1 with window 0 addresses the MOVE alone, and refuses exactly
-        // as the two-op group does. A refused group rolls back whole, so the
-        // seeded state stays for the probe below.
-        let d1_err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 1, 0)
-            .await
-            .expect_err("the move alone is refused for the same reason");
-        assert!(
-            matches!(&d1_err, AppError::NonReversible { op_type } if op_type == "move_block"),
-            "depth 1 (the move): got {d1_err:?}"
-        );
 
         let grp_err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 0, 10)
             .await

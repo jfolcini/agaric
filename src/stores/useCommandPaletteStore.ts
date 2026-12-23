@@ -64,6 +64,8 @@ interface CommandPaletteState {
    * `insertPageLinkInto` then reads the input's `selectionStart`.
    */
   previousSelectionRange: Range | null
+  /** Whether the page picked or created opens in a new tab, as the `openInNewTab` key asks. */
+  newTab: boolean
   /** Reopens the block that was being edited at open; `null` when none was. */
   reopenHeldCaret: ReopenHeldCaret | null
 
@@ -95,6 +97,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   pendingViewQuery: null,
   previousFocusedElement: null,
   previousSelectionRange: null,
+  newTab: false,
   reopenHeldCaret: null,
 
   open$: () => {
@@ -120,6 +123,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       queryByMode: emptyQueryByMode(),
       previousFocusedElement: focused,
       previousSelectionRange: snapshotRange,
+      newTab: false,
       reopenHeldCaret: holdCaret(),
     })
   },
@@ -132,6 +136,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       queryByMode: emptyQueryByMode(),
       previousFocusedElement: null,
       previousSelectionRange: null,
+      newTab: false,
       reopenHeldCaret: null,
     })
   },

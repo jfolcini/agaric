@@ -467,6 +467,19 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await page.touchscreen.tap(x, y)
     await expect(page.getByTestId('search-sheet')).toBeVisible()
   })
+
+  test('a confirm sheet slides away with its question still on it', async ({ page }) => {
+    await waitForBoot(page)
+    await ipc(page, 'delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+    await settleBackend(page)
+    await navigateToView(page, 'Trash')
+    await page.getByTestId('trash-purge-btn').tap()
+    const question = page.getByText(/^Delete “Welcome to Agaric!.+” for good\?$/)
+    await expect(question).toBeVisible()
+    await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).tap()
+    await expect(page.locator('[data-state="closed"]', { has: question })).toHaveCount(1)
+  })
 })
 
 // A phone on its side is wider than 768 px and still a phone: one rule

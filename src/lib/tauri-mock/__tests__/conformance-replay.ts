@@ -50,6 +50,7 @@ import {
   linkMetadata,
   makeBlock,
   mcpAgents,
+  type MockOpLogEntry,
   opLog,
   pageAliases,
   peerRefs,
@@ -373,15 +374,9 @@ function resolveAttachmentLabel(label: string): string {
   return id
 }
 
-/** Every op this fixture has appended, in `seq` order — what an `On` label
- *  resolves against. Local rows only, mirroring `read_op_refs_in_op_order`;
- *  the mock has no replicated rows, so the filter is the device id alone. */
-function opRefsInOpOrder(): Array<{ device_id: string; seq: number }> {
-  return opLog.map((entry) => ({ device_id: entry.device_id, seq: entry.seq }))
-}
-
 /**
- * Resolve an `On` fixture op arg into the op-log coordinate it names.
+ * The op-log entry an `On` fixture op arg names; its `(device_id, seq)` is the
+ * arg's `OpRef`.
  *
  * `On` is the **n-th op the fixture has appended so far**, 1-based —
  * the `OpRef` analogue of `Cn`, and for the same reason. An `OpRef` is
@@ -393,7 +388,7 @@ function opRefsInOpOrder(): Array<{ device_id: string; seq: number }> {
  *
  * Rust twin: `resolve_op_ref_label` in `conformance.rs`.
  */
-function resolveOpRefLabel(label: string): { device_id: string; seq: number } {
+function resolveOpLabel(label: string): MockOpLogEntry {
   const m = /^O(\d{1,6})$/.exec(label)
   if (!m) {
     throw new Error(
@@ -401,25 +396,32 @@ function resolveOpRefLabel(label: string): { device_id: string; seq: number } {
         `literally, because the two runners' device ids differ`,
     )
   }
-  const refs = opRefsInOpOrder()
   const n = Number(m[1])
-  const ref = n >= 1 ? refs[n - 1] : undefined
-  if (ref == null) {
+  const entry = n >= 1 ? opLog[n - 1] : undefined
+  if (entry == null) {
     throw new Error(
       `conformance op ref '${label}' names the ${n}th op this fixture appended, but only ` +
-        `${refs.length} have been appended at this point in the op list`,
+        `${opLog.length} have been appended at this point in the op list`,
     )
   }
-  return ref
+  return entry
+}
+
+function resolveOpRefLabel(label: string): { device_id: string; seq: number } {
+  const { device_id, seq } = resolveOpLabel(label)
+  return { device_id, seq }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** The one-object arg that names blocks: the tagged write's `write`. */
+/** The one-object args that name blocks: the tagged write's `write`, a split's or merge's `request`. */
 function expandObjectArgs(out: Record<string, unknown>, createdIds: readonly string[]): void {
   if (isPlainObject(out['write'])) out['write'] = expandTaggedWrite(out['write'], createdIds)
+  if (isPlainObject(out['request'])) {
+    out['request'] = expandSplitMergeRequest(out['request'], createdIds)
+  }
 }
 
 /** #6755 — `set_property_on_tagged_blocks`'s one `write` object names its tag. */
@@ -498,9 +500,6 @@ export function expandOpArgs(
     }
   }
   expandObjectArgs(out, createdIds)
-  if (isPlainObject(out['request'])) {
-    out['request'] = expandSplitMergeRequest(out['request'], createdIds)
-  }
   // A batch command takes the SAME labels as a list, so each entry
   // expands exactly as the scalar keys above do. Without it the mock is
   // handed raw labels, matches no block, and every batch op silently
@@ -546,6 +545,10 @@ export function expandOpArgs(
       typeof label === 'string' ? resolveOpRefLabel(label) : label,
     )
   }
+  // `undo_page_group`'s bound, an `On` label naming the op whose stamp it is.
+  if (typeof out['since'] === 'string') {
+    out['since'] = new Date(resolveOpLabel(out['since']).created_at).getTime()
+  }
   // The SPLIT form: two commands take the coordinate as two positional args.
   // The fixture spells one `On` label either way; the split happens here, so
   // the convention stays single across all five ref-addressed commands.
@@ -583,6 +586,12 @@ export function canonicalOrder(fixture: Fixture): string[] {
   return order
 }
 
+/** Twin of the Rust runner's `distinct_now_ms`: the next op's stamp is later than the last. */
+function waitForNextMs(): void {
+  const now = Date.now()
+  while (Date.now() === now);
+}
+
 /**
  * Replay `fixture.ops` against the loaded mock. A `via: "command"` op
  * is recorded — raw ids, relabelled by the caller — and its declared refusal
@@ -593,8 +602,11 @@ export function canonicalOrder(fixture: Fixture): string[] {
 function replayOps(fixture: Fixture): CommandRecord[] {
   const records: CommandRecord[] = []
   const names = new Set<string>()
+  // A bound taken from an op's stamp needs the stamps to differ.
+  const distinctStamps = fixture.ops.some((op) => typeof op.args['since'] === 'string')
   for (const op of fixture.ops) {
     if (op.command in COMMANDS_BACKEND_ONLY) continue
+    if (distinctStamps) waitForNextMs()
     const createdIds = createdBlockIdsInOpOrder()
     const args = expandOpArgs(op.args, createdIds)
     if (op.via == null) {

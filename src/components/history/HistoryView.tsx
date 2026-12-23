@@ -24,6 +24,7 @@ import { HistorySelectionToolbar } from '@/components/history/HistorySelectionTo
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { CompactionCard } from '@/components/templates/CompactionCard'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { IconButton } from '@/components/ui/icon-button'
@@ -338,21 +339,21 @@ export function HistoryView(): React.ReactElement {
           (so screen-readers and existing tests still see it) and append a
           category-specific detail line so users get actionable context. */}
       {error && (
-        <div
-          className="history-error flex items-start justify-between gap-3 rounded-lg border border-alert-error-border bg-alert-error p-3"
-          role="alert"
+        <Alert
+          tone="error"
+          className="history-error"
           data-error-category={errorCategory ?? 'unknown'}
+          title={error}
+          action={
+            <Button variant="alert" size="sm" onClick={() => reload()}>
+              {t('history.retryButton')}
+            </Button>
+          }
         >
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-alert-error-foreground">{error}</p>
-            <p className="text-xs text-muted-foreground" data-testid="history-error-detail">
-              {errorCategory === 'server' ? t('history.errorServer') : t('history.errorUnknown')}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => reload()}>
-            {t('history.retryButton')}
-          </Button>
-        </div>
+          <p data-testid="history-error-detail">
+            {errorCategory === 'server' ? t('history.errorServer') : t('history.errorUnknown')}
+          </p>
+        </Alert>
       )}
 
       {/* Empty state. */}

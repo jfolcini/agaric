@@ -30,10 +30,10 @@
 #      every platform, drafts the GitHub Release, waits for you to try the
 #      draft, and PUBLISHES it once you approve.
 #
-# THE TAG PUSH IN STEP 4 STARTS THE RELEASE. The jobs that read the signing
-# secrets (`build-and-release`, `android-build-and-release`) run in the
-# `release` GitHub environment, so each waits for you to approve it: open the
-# run page and use "Review deployments", or
+# THE TAG PUSH IN STEP 4 STARTS THE RELEASE. Once everything is built, the
+# `sign` job, the only one with the signing secrets, waits for you to approve
+# the `release` GitHub environment: open the run page and use "Review
+# deployments", or
 #   gh api -X POST repos/jfolcini/agaric/actions/runs/<run-id>/pending_deployments \
 #     -F 'environment_ids[]=<id>' -f state=approved -f comment=ok
 # (<id> comes from GET .../runs/<run-id>/pending_deployments). Rejecting there
@@ -268,7 +268,7 @@ scripts/bump-version.sh "$NEW_VERSION" --commit --tag --push
 echo
 echo "✓ Released $NEW_VERSION. The Release workflow is now building every platform:"
 echo "    https://github.com/jfolcini/agaric/actions/workflows/release.yml"
-echo "  The signing jobs wait for you to approve the 'release' environment"
+echo "  Once it has, signing waits for you to approve the 'release' environment"
 echo "  (run page -> Review deployments, or gh api; see the header above)."
 echo "  When every job is green, the draft waits for you to install it on a"
 echo "  device or two and approve 'release-publish' the same way, within 30 days"

@@ -1332,10 +1332,13 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         timeoutMsg: "the peer's page never opened under its title",
       })
       // A second tab on the same page makes the (otherwise hidden) tab bar render.
-      await browser.keys(['Control', 't'])
+      await $('button[aria-label="Page actions"]').click()
+      const inNewTab = $('[role="menu"]').$('button*=Open in new tab')
+      await inNewTab.waitForClickable({ timeout: ACTION_TIMEOUT })
+      await inNewTab.click()
       await browser.waitUntil(
         async () => (await $$(`${TAB_LIST} [role="tab"]`).getElements()).length === 2,
-        { timeout: ACTION_TIMEOUT, timeoutMsg: 'Ctrl+T did not open a second tab' },
+        { timeout: ACTION_TIMEOUT, timeoutMsg: 'Open in new tab opened no second tab' },
       )
       expect(await textOf(TAB_LIST)).toContain(OPEN_TITLE)
 

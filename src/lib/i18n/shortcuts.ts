@@ -315,7 +315,7 @@ export const shortcuts: Record<string, string> = {
   // not the Tab key. tabFocused and desktopOnly are conditions: when a tab has keyboard focus;
   // only on computers, not phones.
   'keyboard.category.tabs': 'Tabs',
-  'keyboard.openInNewTab': 'Open current page in new tab',
+  'keyboard.openInNewTab': 'Open a page in a new tab',
   'keyboard.closeActiveTab': 'Close active tab',
   'keyboard.nextTab': 'Switch to next tab',
   'keyboard.previousTab': 'Switch to previous tab',

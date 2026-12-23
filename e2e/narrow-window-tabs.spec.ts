@@ -6,7 +6,7 @@
 
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPageInNewTab, test, waitForBoot } from './helpers'
 
 async function chord(page: Page, key: string): Promise<void> {
   await page.keyboard.down('Control')
@@ -24,7 +24,7 @@ test.describe('A narrow mouse window @pages @journal', () => {
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
     const tabs = page.getByRole('tab')
 
-    await chord(page, 't')
+    await openPageInNewTab(page, 'Quick Notes')
     await expect(tabs).toHaveCount(2)
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
 

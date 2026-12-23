@@ -9,7 +9,17 @@
  * reads the stored title or tag name back from the backend.
  */
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlock, ipc, openPage, test, waitForBoot } from './helpers'
+import {
+  activeDialog,
+  activeMenu,
+  expect,
+  focusBlock,
+  ipc,
+  openPage,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const PARTY = '\u{1F389}' // 🎉
 const ROCKET = '\u{1F680}' // 🚀
@@ -42,6 +52,42 @@ test.describe('Emoji in titles & tags (#130) @editor @pages', () => {
           ).content,
       )
       .toBe(`Getting Started ${PARTY}`)
+  })
+
+  test('typing goes on in the title behind an emoji picked for it', async ({ page }) => {
+    const title = pageTitle(page)
+    const kebab = page.getByRole('button', { name: 'Page actions', exact: true })
+    const openPicker = async () => {
+      await kebab.click()
+      await activeMenu(page).getByRole('menuitem', { name: 'Insert emoji', exact: true }).click()
+      await expect(page.getByRole('searchbox', { name: 'Search emoji', exact: true })).toBeFocused()
+    }
+    await title.click()
+    await page.keyboard.press('End')
+
+    // Dismissed without a pick, the picker gives the focus back to the menu's button.
+    await openPicker()
+    await page.keyboard.press('Escape')
+    await expect(kebab).toBeFocused()
+
+    await openPicker()
+    await page.getByRole('searchbox', { name: 'Search emoji', exact: true }).fill('rocket')
+    await activeDialog(page).getByRole('gridcell', { name: 'rocket', exact: true }).click()
+    await expect(title).toBeFocused()
+    await page.keyboard.type(' trip')
+    await page.keyboard.press('Enter')
+
+    await expect(title).toHaveText(`Getting Started${ROCKET} trip`)
+    await expect
+      .poll(
+        async () =>
+          (
+            await ipc<{ content: string }>(page, 'get_block', {
+              blockId: SEED_IDS.PAGE_GETTING_STARTED,
+            })
+          ).content,
+      )
+      .toBe(`Getting Started${ROCKET} trip`)
   })
 
   test('a tag can be created with an emoji in its name', async ({ page }) => {

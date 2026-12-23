@@ -22,13 +22,13 @@
  * BugReportDialog} too.
  */
 
-import { cva } from 'class-variance-authority'
 import { Bug, Copy, RefreshCw, ShieldCheck } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { UseReconciliationReportResult } from '@/hooks/useReconciliationReport'
@@ -40,33 +40,15 @@ import type { IntegrityGroup } from '@/lib/integrity-report'
 import { divergenceKind, GROUP_KEYS, groupByKind, problemId, tableId } from '@/lib/integrity-report'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { cn } from '@/lib/utils'
 
 const MODULE = 'IntegrityCheckSection'
 
-/** The tint marks the group; the text inside keeps the normal foreground and
- *  muted tokens, which hold their contrast on the light tints. */
-const groupVariants = cva('space-y-2 rounded-lg border p-3 text-sm text-foreground', {
-  variants: {
-    kind: {
-      rebuildable: 'border-alert-warning-border bg-alert-warning',
-      records: 'border-alert-error-border bg-alert-error',
-      engine: 'border-alert-error-border bg-alert-error',
-      ids: 'border-alert-note-border bg-alert-note',
-    },
-  },
-})
-
-const groupHeadingVariants = cva('font-semibold', {
-  variants: {
-    kind: {
-      rebuildable: 'text-alert-warning-foreground',
-      records: 'text-alert-error-foreground',
-      engine: 'text-alert-error-foreground',
-      ids: 'text-alert-note-foreground',
-    },
-  },
-})
+const GROUP_TONE = {
+  rebuildable: 'warning',
+  records: 'error',
+  engine: 'error',
+  ids: 'note',
+} as const satisfies Record<IntegrityGroup['kind'], string>
 
 /** Sample keys a group shows before "and N more"; Copy keeps all of them. */
 const KEYS_SHOWN = 3
@@ -160,36 +142,35 @@ function GroupSection({
   const headingId = useId()
   const keys = GROUP_KEYS[group.kind]
   return (
-    <section
-      aria-labelledby={headingId}
-      className={cn(groupVariants({ kind: group.kind }))}
-      data-testid={`integrity-group-${group.kind}`}
-    >
-      <h3 id={headingId} className={groupHeadingVariants({ kind: group.kind })}>
-        {t(keys.title)}
-      </h3>
-      <p>{t(keys.detail)}</p>
-      <p className="font-medium">{t(keys.action)}</p>
-      <ul className="space-y-3 pt-1">
-        {group.artefacts.map((artefact) => (
-          <ArtefactItem
-            key={artefact.artefact}
-            artefact={artefact}
-            sample={samples.find((s) => s.artefact === artefact.artefact)}
-          />
-        ))}
-      </ul>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          onCopy({ ...report, artefacts: group.artefacts, total_divergences: group.rows })
-        }}
-        data-testid={`integrity-group-copy-${group.kind}`}
+    <section aria-labelledby={headingId} data-testid={`integrity-group-${group.kind}`}>
+      <Alert
+        tone={GROUP_TONE[group.kind]}
+        live={false}
+        title={<h3 id={headingId}>{t(keys.title)}</h3>}
       >
-        <Copy />
-        {t('integrity.copyGroupButton')}
-      </Button>
+        <p>{t(keys.detail)}</p>
+        <p className="font-medium">{t(keys.action)}</p>
+        <ul className="space-y-3 pt-1">
+          {group.artefacts.map((artefact) => (
+            <ArtefactItem
+              key={artefact.artefact}
+              artefact={artefact}
+              sample={samples.find((s) => s.artefact === artefact.artefact)}
+            />
+          ))}
+        </ul>
+        <Button
+          variant="alert"
+          size="sm"
+          onClick={() => {
+            onCopy({ ...report, artefacts: group.artefacts, total_divergences: group.rows })
+          }}
+          data-testid={`integrity-group-copy-${group.kind}`}
+        >
+          <Copy />
+          {t('integrity.copyGroupButton')}
+        </Button>
+      </Alert>
     </section>
   )
 }

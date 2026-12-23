@@ -132,13 +132,10 @@ jobs:
   build-and-release:
     needs: [verify-version, validate]
     if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' }}
-    # Windows 75: its measured 65-minute build (run 25966040732) plus 10 for signing and upload.
+    # Windows 75: its measured 65-minute build (run 25966040732) plus 10 for the upload.
     # Linux and macOS 90: Linux builds with no cache (#3573), and on the 0.24.0 tag
     # (run 43591828865) macOS aarch64 was cancelled at 60 minutes in its last upload step.
     timeout-minutes: ${{ matrix.platform == 'windows-2025-vs2026' && 75 || 90 }}
-    # Reads TAURI_SIGNING_PRIVATE_KEY(_PASSWORD), stored as environment secrets:
-    # the job waits for the maintainer to approve the `release` environment.
-    environment: release
     permissions:
       contents: write # tauri-action uploads release bundles
       id-token: write # actions/attest-build-provenance — Sigstore OIDC token
@@ -354,15 +351,8 @@ jobs:
           # same `target/<triple>/release/` output directory, even on
           # native-target builds where it is a no-op.
           CARGO_BUILD_TARGET: ${{ matrix.target }}
-          # TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) are intentionally NOT in
-          # this step's env (#815). They only matter for updater-artifact
-          # signing, which is currently not produced at all
-          # (`bundle.createUpdaterArtifacts` is unset — #808), so exposing
-          # the key to everything `cargo tauri build` executes bought
-          # nothing and risked the key leaking to dependency code. When
-          # #808 enables updater artifacts, sign them in a separate
-          # minimal step (`cargo tauri signer sign`) whose env holds ONLY
-          # the key — never re-add the key here.
+          # `bundle.createUpdaterArtifacts` stays unset, so the build needs no
+          # updater key: the `sign` job signs the finished bundles.
           # macOS bundles get an ad-hoc signature only (`bundle.macOS` in
           # tauri.conf.json; why: BUILD.md § Signing posture). The maintainer
           # has opted out of Apple Developer Program membership (paid,
@@ -532,18 +522,9 @@ jobs:
       # aborted before its first window. Every check we had answered "does it
       # compile and unpack", never "does it run". This one runs it.
       #
-      # Placed BEFORE the repack/sign/publish steps on purpose. Be precise
-      # about what that does and does not buy: `tauri-action` (releaseDraft:
-      # true) has ALREADY uploaded every bundle — the un-repacked AppImage,
-      # .deb, .rpm and the Windows/macOS artifacts — to the draft by the time
-      # this runs (see the comment at the repack step below, which says the
-      # same). So this gate does NOT keep a broken build out of the draft.
-      #
-      # What it does prevent is everything that makes a draft shippable: the
-      # repacked replacement AppImage, the minisign signatures, `latest.json`,
-      # and publication — `generate-latest-json` and `publish-release` both
-      # `needs: build-and-release`, so a failure here means no signed asset and
-      # no updater manifest exist at all, and nothing auto-updates onto it.
+      # It runs after the repack and before anything is signed: `sign` and
+      # `publish-release` need this job, so a build that does not start gets no
+      # updater signature and no `latest.json`, and stays a draft.
       #
       # Linux only for now. macOS and Windows runners do have a session, but
       # whether the WebView initialises headlessly there needs its own spike
@@ -1063,12 +1044,8 @@ jobs:
           # release exercised it.
           #
           # What that failure cost is why this matters more than a red check:
-          # `generate-latest-json`, `android-build-and-release` and
-          # `publish-release` all gate on `build-and-release` succeeding, and
-          # the 24 steps after this one in THIS job — the repacked-AppImage
-          # replacement, every minisign updater signature, the SBOMs and the
-          # SLSA attestations for Linux AND Windows AND macOS — are skipped
-          # too. One flaky launch left 0.9.9 unpublishable.
+          # `sign` and `publish-release` both gate on `build-and-release`
+          # succeeding. One flaky launch left 0.9.9 unpublishable.
           #
           # The hang itself is NOT fixed here and this does not pretend to.
           # Reproducing the CI failure locally did not work: in an ubuntu-24.04
@@ -1122,297 +1099,6 @@ jobs:
           echo "Uploading (clobber) ${appimages[0]} and its .zsync to release ${GITHUB_REF_NAME}"
           gh release upload "${GITHUB_REF_NAME}" "${appimages[0]}" "$zsync" --clobber
 
-      # #808 — produce the signed updater payload for each desktop platform.
-      # The in-app updater (tauri.conf.json plugins.updater) downloads the raw
-      # bundle and verifies a detached minisign `.sig` against the configured
-      # pubkey, then the fan-in `generate-latest-json` job stitches the four
-      # signatures into the `latest.json` manifest the endpoint serves.
-      #
-      # Signing is done HERE, in dedicated steps whose env holds ONLY the two
-      # TAURI_SIGNING_* secrets — never co-located with GITHUB_TOKEN or any JS
-      # build (#815). `bundle.createUpdaterArtifacts` is intentionally left
-      # false so the key never reaches `cargo tauri build`; we sign the
-      # already-built bundles out-of-band with `cargo tauri signer sign`. Each
-      # `.sig` is uploaded in a SEPARATE step whose env holds only
-      # GITHUB_TOKEN, so each secret lives in exactly one step.
-      #
-      # #2737 — these steps used to invoke `npm run tauri -- signer sign`,
-      # which runs node plus the whole `@tauri-apps/cli` require graph with
-      # TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) in the process environment. That
-      # is the exact exposure #815 removed from the build step ("exposing the
-      # key to everything `cargo tauri build` executes bought nothing and
-      # risked the key leaking to dependency code"), and the updater key is
-      # the highest-value secret in the repo — it is the auto-update root of
-      # trust. The Rust CLI is a single static binary with no plugin/require
-      # graph, so the key is no longer readable by transitive JS dependencies.
-      #
-      # Order matters: these run AFTER the AppImage repack-and-clobber above so
-      # Linux signs the FINAL repacked AppImage, and BEFORE the SBOM/attest
-      # block below so the macOS `.app.tar.gz` is signed before the SBOM /
-      # attestation steps reference the bundle.
-      - name: Install Tauri CLI for signing
-        # SECRETLESS BY CONSTRUCTION — this step has no `env:` block, so the
-        # signing key is absent from the process that compiles and installs
-        # the tool. Only the sign steps below carry the secrets, and all they
-        # run is the resulting static binary.
-        #
-        # The version is DERIVED from `@tauri-apps/cli` in package.json rather
-        # than hardcoded, so the Rust CLI and the npm CLI cannot drift apart.
-        # The two ship in lockstep upstream, and the `.sig` format plus CLI
-        # surface must match what the npm path produced. A hardcoded constant
-        # here would silently go stale the next time Dependabot bumps the npm
-        # package, and the failure would be a subtly different signature
-        # rather than a build error.
-        #
-        # Deliberately NOT restored from the `cache-bin` Rust cache the way
-        # the Android job's `cargo-tauri` is: this binary handles the updater
-        # root-of-trust key, so it is built from crates.io with `--locked` on
-        # every release rather than restored from a mutable cache. That costs
-        # a source compile per matrix cell and is the intended trade.
-        shell: bash
-        env:
-          # The build's cargo auditable wrapper is for the app, not this tool.
-          RUSTC_WORKSPACE_WRAPPER: ''
-        run: |
-          set -euo pipefail
-          want="$(node -p "require('./package.json').devDependencies['@tauri-apps/cli']")"
-          # Require an EXACT pin. A range ('^2.11.4') would make the signing
-          # tool non-deterministic across releases, which is not acceptable
-          # for the updater root of trust.
-          if [[ ! "$want" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::@tauri-apps/cli must be an exact stable version, got '$want'"
-            exit 1
-          fi
-          have="$(cargo tauri --version 2>/dev/null | awk 'NR == 1 { print $2 }' || true)"
-          if [ "$have" != "$want" ]; then
-            cargo install tauri-cli --version "$want" --locked --force
-          fi
-          # Fail loudly here rather than at the first sign step, where the
-          # secrets are in scope and the error would be harder to read.
-          cargo tauri --version
-
-      - name: Sign updater payload (Linux AppImage)
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
-          [ ${#appimages[@]} -eq 1 ] || { echo "::error::expected exactly 1 AppImage, found ${#appimages[@]}"; exit 1; }
-          cargo tauri signer sign "${appimages[0]}"
-          test -f "${appimages[0]}.sig"
-
-      - name: Upload Linux updater signature
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          sigs=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 AppImage .sig, found ${#sigs[@]}"; exit 1; }
-          gh release upload "${GITHUB_REF_NAME}" "${sigs[0]}" --clobber
-
-      # #2970 — the Linux runner's `targets: "all"` build also produces .deb and
-      # .rpm bundles that the release ships. The updater plugin (2.10.1) detects
-      # the running install format at runtime and looks up
-      # `linux-x86_64-{deb,rpm}` before the bare `linux-x86_64` key, so a
-      # deb/rpm-installed app must be offered its OWN signed payload (offering it
-      # the AppImage fails with InvalidUpdaterFormat). Sign both here, next to
-      # the AppImage signing, so all three Linux updater payloads carry a `.sig`.
-      - name: Sign updater payload (Linux .deb)
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/deb
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          debs=("$BUNDLE_DIR"/*.deb)
-          [ ${#debs[@]} -eq 1 ] || { echo "::error::expected exactly 1 .deb, found ${#debs[@]}"; exit 1; }
-          cargo tauri signer sign "${debs[0]}"
-          test -f "${debs[0]}.sig"
-
-      - name: Upload Linux .deb updater signature
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/deb
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          sigs=("$BUNDLE_DIR"/*.deb.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 .deb .sig, found ${#sigs[@]}"; exit 1; }
-          gh release upload "${GITHUB_REF_NAME}" "${sigs[0]}" --clobber
-
-      - name: Sign updater payload (Linux .rpm)
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/rpm
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          rpms=("$BUNDLE_DIR"/*.rpm)
-          [ ${#rpms[@]} -eq 1 ] || { echo "::error::expected exactly 1 .rpm, found ${#rpms[@]}"; exit 1; }
-          cargo tauri signer sign "${rpms[0]}"
-          test -f "${rpms[0]}.sig"
-
-      - name: Upload Linux .rpm updater signature
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/rpm
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          sigs=("$BUNDLE_DIR"/*.rpm.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 .rpm .sig, found ${#sigs[@]}"; exit 1; }
-          gh release upload "${GITHUB_REF_NAME}" "${sigs[0]}" --clobber
-
-      - name: Sign updater payload (Windows NSIS)
-        if: matrix.platform == 'windows-2025-vs2026'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/nsis
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          setups=("$BUNDLE_DIR"/*-setup.exe)
-          [ ${#setups[@]} -eq 1 ] || { echo "::error::expected exactly 1 NSIS setup, found ${#setups[@]}"; exit 1; }
-          cargo tauri signer sign "${setups[0]}"
-          test -f "${setups[0]}.sig"
-
-      - name: Upload Windows updater signature
-        if: matrix.platform == 'windows-2025-vs2026'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/nsis
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          sigs=("$BUNDLE_DIR"/*-setup.exe.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 NSIS .sig, found ${#sigs[@]}"; exit 1; }
-          gh release upload "${GITHUB_REF_NAME}" "${sigs[0]}" --clobber
-
-      # #2970 — the Windows runner's `targets: "all"` build also produces an .msi
-      # (WiX) bundle the release ships. The updater plugin looks up
-      # `windows-x86_64-msi` before the bare `windows-x86_64` key; without a
-      # signed .msi payload an MSI-installed app is silently offered the NSIS
-      # setup.exe and cross-grades to an unsupported NSIS+MSI mix. Sign the .msi
-      # so an MSI install updates in place via msiexec.
-      - name: Sign updater payload (Windows MSI)
-        if: matrix.platform == 'windows-2025-vs2026'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/msi
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          msi_files=("$BUNDLE_DIR"/*.msi)
-          [ ${#msi_files[@]} -eq 1 ] || { echo "::error::expected exactly 1 .msi, found ${#msi_files[@]}"; exit 1; }
-          cargo tauri signer sign "${msi_files[0]}"
-          test -f "${msi_files[0]}.sig"
-
-      - name: Upload Windows MSI updater signature
-        if: matrix.platform == 'windows-2025-vs2026'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/msi
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          sigs=("$BUNDLE_DIR"/*.msi.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 .msi .sig, found ${#sigs[@]}"; exit 1; }
-          gh release upload "${GITHUB_REF_NAME}" "${sigs[0]}" --clobber
-
-      # macOS: tauri-action ALREADY produces the updater archive and uploads it
-      # to the release as `Agaric_<version>_<arch>.app.tar.gz` (arch = `x64` |
-      # `aarch64`) even with `createUpdaterArtifacts=false` — it just never gets
-      # a `.sig`. The `_<version>_<arch>` tokens only exist on the RELEASE ASSET:
-      # tauri-action adds them when it renames the file during upload. (The
-      # `_<version>` token is a tauri-action v1.0.0 breaking change — #1194; in
-      # v0.6.x the asset was the version-less `Agaric_<arch>.app.tar.gz`.) The
-      # bundler's on-disk name is the arch-less, version-less
-      # `bundle/macos/Agaric.app.tar.gz` (confirmed by the 0.6.7 build log:
-      # "Packaging ... into .../Agaric.app.tar.gz"). The earlier
-      # `Agaric_*.app.tar.gz` glob therefore matched zero files on disk and
-      # failed every macOS release (it conflated the release-asset name with the
-      # on-disk one). Sign the bundler's canonical on-disk tarball in place —
-      # signing covers the bytes, not the filename, so the `.sig` is valid for
-      # the renamed release asset. Each macos-15 cell sees exactly one
-      # `Agaric.app.tar.gz`; the upload step below re-attaches the version+arch
-      # tokens so the two cells' signatures don't collide on the release and so
-      # the `.sig` name matches the versioned payload generate-latest-json maps.
-      - name: Sign updater payload (macOS app.tar.gz)
-        if: matrix.platform == 'macos-15'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/macos
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          tarballs=("$BUNDLE_DIR"/*.app.tar.gz)
-          [ ${#tarballs[@]} -eq 1 ] || { echo "::error::expected exactly 1 bundler app.tar.gz, found ${#tarballs[@]}"; exit 1; }
-          cargo tauri signer sign "${tarballs[0]}"
-          test -f "${tarballs[0]}.sig"
-
-      - name: Upload macOS updater signature
-        if: matrix.platform == 'macos-15'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/macos
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          # Only the `.sig` is uploaded here; tauri-action already uploaded the
-          # `.app.tar.gz` payload itself (renamed to
-          # `Agaric_<version>_<arch>.app.tar.gz`) during its bundle step. The
-          # bundler's on-disk signature is the arch-less, version-less
-          # `Agaric.app.tar.gz.sig`, so re-attach the same version+arch tokens
-          # tauri-action used before uploading: both macos-15 cells otherwise
-          # write the identical basename (clobbering each other on the release),
-          # and generate-latest-json pairs each `.sig` with its payload by the
-          # `Agaric_<version>_<arch>.app.tar.gz.sig` name — which must match the
-          # versioned payload asset or the derived updater URL 404s (tauri-action
-          # v1.0.0 #1194 added `_<version>` to the macOS asset name).
-          sigs=("$BUNDLE_DIR"/*.app.tar.gz.sig)
-          [ ${#sigs[@]} -eq 1 ] || { echo "::error::expected exactly 1 app.tar.gz .sig, found ${#sigs[@]}"; exit 1; }
-          case "$TARGET" in
-            x86_64-apple-darwin)  arch=x64 ;;
-            aarch64-apple-darwin) arch=aarch64 ;;
-            *) echo "::error::unexpected macOS target $TARGET"; exit 1 ;;
-          esac
-          # Strip an optional leading "v" so the sig name carries the same bare
-          # version tauri-action embeds (verify-version already proved the tag
-          # matches the in-manifest version tauri-action names the bundle from).
-          version="${GITHUB_REF_NAME#v}"
-          dest="$RUNNER_TEMP/Agaric_${version}_${arch}.app.tar.gz.sig"
-          cp "${sigs[0]}" "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
       # SLSA build provenance attestations for every released
       # desktop bundle. Each `subject-path` glob is narrowed to the file
       # extensions that actually ship on this platform — a single broad
@@ -1425,8 +1111,8 @@ jobs:
       # the attestation hash matches the file actually on the release.
       # Attestations get pushed to Sigstore + GitHub's attestations API
       # (not as release assets); `publish-release` verifies them.
-      # Detached `.sig` files (Tauri updater signatures) are intentionally
-      # NOT attested — they are verification metadata for the parent
+      # The `sign` job verifies them before it signs, and does not attest its
+      # detached `.sig` files: they are verification metadata for the parent
       # bundle, not standalone artifacts. The in-app updater payloads (#808)
       # are the raw `.AppImage` (Linux), the raw NSIS `-setup.exe` (Windows),
       # and the bundler-produced `.app.tar.gz` (macOS); all three ARE attested via
@@ -1453,7 +1139,7 @@ jobs:
       # Build-time secret scan against the produced bundles.
       # `gitleaks` catches secrets in source; this catches the orthogonal
       # case where a secret embedded in a CI env var (e.g.,
-      # TAURI_SIGNING_PRIVATE_KEY) silently leaks into the compiled binary.
+      # GITHUB_TOKEN) silently leaks into the compiled binary.
       # Linux-only for now (uses GNU `strings` + `grep -E`); cross-platform
       # promotion via TruffleHog is a follow-up.
       - name: Build-time secret scan (Linux)
@@ -1688,15 +1374,12 @@ jobs:
   # ---------------------------------------------------------------------------
   # Android — separate job because tauri-action@v0 has no Android support.
   # Mirrors the structure of ci.yml's `android-build` (same scaffold-reset
-  # + override-restore + patch-android-build + aarch64 release build), but
-  # signs the resulting APK and uploads it to the GitHub Release as a permanent
-  # asset (instead of as a 90-day workflow artifact). The desktop matrix
-  # above creates the draft release first via tauri-action; we attach the
-  # APK to that same release with `gh release upload`.
+  # + override-restore + patch-android-build + aarch64 release build) and hands
+  # the unsigned APK and App Bundle to the `sign` job as a workflow artifact.
   # ---------------------------------------------------------------------------
   android-build-and-release:
-    needs: [verify-version, validate, build-and-release, android-launch-smoke]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-launch-smoke.result == 'success' }}
+    needs: [verify-version, validate, android-launch-smoke]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.android-launch-smoke.result == 'success' }}
     runs-on: ubuntu-24.04
     # MEASURED, n=3 (#3579). Every earlier value here was an estimate standing
     # in for a measurement: the earlier 60 came from ci.yml's 27.8-min WARM
@@ -1739,11 +1422,8 @@ jobs:
     # estimate no measurement supported. Tightening further wants more sample
     # DAYS, not more arithmetic on these three runs.
     timeout-minutes: 50
-    # Reads ANDROID_KEYSTORE_* / ANDROID_KEY_*, stored as environment secrets.
-    # Starts after the desktop matrix, so it asks for its own approval.
-    environment: release
     permissions:
-      contents: write # gh release upload attaches the APK to the existing release
+      contents: read
       id-token: write # actions/attest-build-provenance — Sigstore OIDC token
       attestations: write # actions/attest-build-provenance — write to GH attestations API
     env:
@@ -1791,8 +1471,8 @@ jobs:
       # NO Rust cache here — deliberately (#3542). A `Swatinem/rust-cache`
       # step used to restore ci.yml's `rust-android` entry (and, via
       # `cache-bin`, a prebuilt `~/.cargo/bin/cargo-tauri`) to save the
-      # cold-compile time. It was removed because this job SHIPS: it signs
-      # an APK, attests it, and uploads it to the release.
+      # cold-compile time. It was removed because this job's output SHIPS: the
+      # `sign` job signs what it builds and uploads it to the release.
       #
       # Being precise about the reachable path, because the loose version of
       # this argument ("any cache anywhere could reach the APK") is wrong and
@@ -1947,14 +1627,11 @@ jobs:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
 
       # #4425 — first of two alignment assertions. This one judges the linker
-      # output straight from gradle, BEFORE the signing step decodes the
-      # keystore, so a regression in the `-Wl,-z,max-page-size=16384` flag
-      # src-tauri/build.rs emits fails the release without ever touching the
-      # signing secrets, and is attributed to the link rather than to zipalign.
-      # `--stage=pre-zipalign`: this file has not been through zipalign yet
-      # (that happens in "Sign Android APK" below), so a ZIP-offset finding
-      # here is AGP's own packaging, not something zipalign getting rerun
-      # would fix (#4425 review notes 2 and 3).
+      # output straight from gradle, so a regression in the
+      # `-Wl,-z,max-page-size=16384` flag src-tauri/build.rs emits is attributed
+      # to the link rather than to zipalign.
+      # `--stage=pre-zipalign`: zipalign runs only in the `sign` job, so a
+      # ZIP-offset finding here is AGP's own packaging (#4425).
       - name: Assert 16 KB page alignment before signing (#4425)
         shell: bash
         run: |
@@ -1976,6 +1653,94 @@ jobs:
                exit 1 ;;
           esac
 
+      - name: Collect the unsigned APK and App Bundle
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/unsigned"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk \
+            src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
+            "$RUNNER_TEMP/unsigned/"
+
+      - name: Generate SBOMs (SPDX-JSON + CycloneDX-JSON) and OpenVEX, Android
+        uses: ./.github/actions/syft-sbom
+        with:
+          source: file:${{ runner.temp }}/unsigned/app-universal-release-unsigned.apk
+          output-prefix: ${{ runner.temp }}/unsigned/agaric-android-aarch64
+          binaries: src-tauri/target/aarch64-linux-android/release/libagaric_lib.so
+
+      - name: Attest the unsigned Android files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/unsigned/*
+
+      - name: Hand the unsigned Android files to the sign job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+          if-no-files-found: error
+          # Longer than the 30 days the `sign` job can wait for its approval.
+          retention-days: 35
+
+  # ---------------------------------------------------------------------------
+  # The only job with the signing secrets. It signs the updater payloads and
+  # the Android files, then writes the `latest.json` the in-app updater reads.
+  # It runs no build, installs no npm or cargo package and restores no cache:
+  # its tools are prebuilt, and it signs a file only after the file's
+  # attestation shows that this workflow built it for this tag and commit.
+  # Keep it so.
+  # ---------------------------------------------------------------------------
+  sign:
+    needs: [verify-version, validate, build-and-release, android-build-and-release]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # Waits for the maintainer's approval; the signing secrets live there.
+    environment: release
+    permissions:
+      contents: write # gh release download + upload of the signed files, .sig and latest.json
+      id-token: write # actions/attest-build-provenance — Sigstore OIDC token
+      attestations: write # attests the signed Android files; reads the rest
+    timeout-minutes: 30
+    steps:
+      # For the pinned updater pubkey (src-tauri/tauri.conf.json), pins.txt and
+      # the scripts below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the updater signing tools (checked against pins.txt)
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/bin"
+          bash scripts/pins.sh fetch cargo-tauri linux-x86_64 "$RUNNER_TEMP/cargo-tauri.tgz"
+          tar -xzf "$RUNNER_TEMP/cargo-tauri.tgz" -C "$RUNNER_TEMP/bin" cargo-tauri
+          bash scripts/pins.sh fetch minisign linux-x86_64 "$RUNNER_TEMP/minisign.tgz"
+          tar -xzf "$RUNNER_TEMP/minisign.tgz" -C "$RUNNER_TEMP/bin" --strip-components=2 minisign-linux/x86_64/minisign
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the unsigned Android files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Fetch the updater payloads and verify where every file was built
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$REPO" --dir "$RUNNER_TEMP/desktop" \
+            --pattern '*.AppImage' --pattern '*.deb' --pattern '*.rpm' \
+            --pattern '*-setup.exe' --pattern '*.msi' --pattern '*.app.tar.gz'
+          for file in "$RUNNER_TEMP"/desktop/* "$RUNNER_TEMP"/unsigned/*; do
+            gh attestation verify "$file" --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG" \
+              --source-digest "$GITHUB_SHA" \
+              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG at $GITHUB_SHA (gh's error is above). Nothing was signed."; exit 1; }
+          done
+
       - name: Sign Android APK and App Bundle
         # Zipaligns and signs the APK with apksigner (APK signing scheme
         # v2/v3 + v4 idsig) and stages it as agaric-<tag>-android-aarch64.apk.
@@ -1988,10 +1753,7 @@ jobs:
         # keystore generation + secret setup steps.
         #
         # The destination paths are emitted as the `apk` and `aab` step outputs
-        # so the downstream attest + upload steps can reference the same files —
-        # the attestation work split this step into sign / attest / upload so the
-        # SLSA provenance attestation can land BEFORE the asset hits the
-        # release.
+        # for the attest and upload steps below.
         id: sign_apk
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -2002,16 +1764,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          src="src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk"
-          if [ ! -f "$src" ]; then
-            echo "ERROR: expected APK not found at $src" >&2
-            exit 1
-          fi
-          aab_src="src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab"
-          if [ ! -f "$aab_src" ]; then
-            echo "ERROR: expected App Bundle not found at $aab_src" >&2
-            exit 1
-          fi
+          src="$RUNNER_TEMP/unsigned/app-universal-release-unsigned.apk"
+          aab_src="$RUNNER_TEMP/unsigned/app-universal-release.aab"
 
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "Keystore secret present — signing release APK"
@@ -2034,7 +1788,7 @@ jobs:
             # straight out of the archive and its payload must START on a
             # 16 KB boundary as well as being internally 16 KB-aligned. Under
             # `-p` that held for 0.9.9 only by arithmetic luck. `-P` needs
-            # build-tools 35+; this job installs the pins.txt `android-build-tools`.
+            # build-tools 35+, which the runner image carries.
             "$BUILD_TOOLS/zipalign" -P 16 -f 4 "$src" "$aligned"
             "$BUILD_TOOLS/apksigner" sign \
               --ks "$keystore" \
@@ -2046,14 +1800,14 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify --verbose "$dest"
 
             aab_dest="$RUNNER_TEMP/agaric-${GITHUB_REF_NAME}-android-aarch64.aab"
-            jarsigner -keystore "$keystore" \
+            "$JAVA_HOME/bin/jarsigner" -keystore "$keystore" \
               -storepass:env ANDROID_KEYSTORE_PASSWORD \
               -keypass:env ANDROID_KEY_PASSWORD \
               -signedjar "$aab_dest" \
               "$aab_src" "$ANDROID_KEY_ALIAS"
             # `jarsigner -verify` exits 0 on an unsigned file too ("jar is
             # unsigned."), so the verdict is its `jar verified.` line.
-            verdict="$(jarsigner -verify "$aab_dest")"
+            verdict="$("$JAVA_HOME/bin/jarsigner" -verify "$aab_dest")"
             if ! grep -qx 'jar verified.' <<<"$verdict"; then
               echo "::error::jarsigner did not verify the signed App Bundle $aab_dest." >&2
               exit 1
@@ -2074,7 +1828,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # #4425 — second alignment assertion, on the EXACT bytes that get
-      # attested and uploaded. The pre-signing check above cannot cover
+      # attested and uploaded. The build job's check cannot cover
       # zipalign + apksigner, which run after it and are what decide where the
       # stored .so lands inside the archive; this one re-reads the staged file
       # so neither half of 16 KB compatibility can be lost between the link and
@@ -2098,21 +1852,23 @@ jobs:
                exit 1 ;;
           esac
 
-      # SBOM for the Android APK in both standard formats.
-      # Syft extracts dependency metadata from the APK
-      # archive (Syft understands JAR/APK structure). Same per-platform
-      # pattern as the desktop matrix above.
-      - name: Generate SBOMs (SPDX-JSON + CycloneDX-JSON) and OpenVEX, Android
-        uses: ./.github/actions/syft-sbom
-        with:
-          source: file:${{ steps.sign_apk.outputs.apk }}
-          output-prefix: ${{ runner.temp }}/agaric-android-aarch64
-          binaries: src-tauri/target/aarch64-linux-android/release/libagaric_lib.so
+      # The SPDX SBOM names the APK it was made from. Everything it lists is the
+      # same in the signed APK, so only that name and digest change.
+      - name: Point the Android SBOM at the signed APK
+        env:
+          APK: ${{ steps.sign_apk.outputs.apk }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unsigned"
+          unsigned=app-universal-release-unsigned.apk
+          before="$(sha256sum "$unsigned" | cut -d' ' -f1)"
+          after="$(sha256sum "$APK" | cut -d' ' -f1)"
+          sed -i "s/$before/$after/g; s/$unsigned/$(basename "$APK")/g" agaric-android-aarch64.spdx.json
+          grep -q "\"checksumValue\": \"$after\"" agaric-android-aarch64.spdx.json \
+            || { echo "::error::agaric-android-aarch64.spdx.json does not name the unsigned APK's sha256 ($before)."; exit 1; }
 
-      # SLSA build provenance attestation for the Android APK.
-      # Runs against the final signed APK emitted by the previous step,
-      # BEFORE the asset is uploaded to the release.
-      # Same attest now also covers the SBOM files.
+      # Signing changed the bytes, so the attestation of the unsigned files no
+      # longer covers them.
       - name: Attest Android APK and App Bundle
         id: attest_android
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -2120,9 +1876,9 @@ jobs:
           subject-path: |
             ${{ steps.sign_apk.outputs.apk }}
             ${{ steps.sign_apk.outputs.aab }}
-            ${{ runner.temp }}/agaric-android-aarch64.spdx.json
-            ${{ runner.temp }}/agaric-android-aarch64.cyclonedx.json
-            ${{ runner.temp }}/agaric-android-aarch64.openvex.json
+            ${{ runner.temp }}/unsigned/agaric-android-aarch64.spdx.json
+            ${{ runner.temp }}/unsigned/agaric-android-aarch64.cyclonedx.json
+            ${{ runner.temp }}/unsigned/agaric-android-aarch64.openvex.json
 
       # Mirror the desktop pattern (see same step in the build-and-release
       # job): attach the Sigstore bundle as a release asset so Scorecard's
@@ -2174,86 +1930,31 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload "${GITHUB_REF_NAME}" \
-            "${{ runner.temp }}/agaric-android-aarch64.spdx.json" \
-            "${{ runner.temp }}/agaric-android-aarch64.cyclonedx.json" \
-            "${{ runner.temp }}/agaric-android-aarch64.openvex.json" \
+            "${{ runner.temp }}/unsigned/agaric-android-aarch64.spdx.json" \
+            "${{ runner.temp }}/unsigned/agaric-android-aarch64.cyclonedx.json" \
+            "${{ runner.temp }}/unsigned/agaric-android-aarch64.openvex.json" \
             --clobber
 
-  # #808 — fan-in: stitch the four per-platform updater signatures (uploaded
-  # as `.sig` draft-release assets by the build-and-release matrix) into the
-  # `latest.json` manifest the configured updater endpoint serves, then upload
-  # it to the draft release. Without this, every installed app's update check
-  # 404s on `releases/latest/download/latest.json`. Runs after all four desktop
-  # cells finish; Android is excluded (it updates by installing a newer APK, not
-  # through Tauri's updater).
-  generate-latest-json:
-    needs: [verify-version, validate, build-and-release]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write # gh release download + upload of .sig assets / latest.json
-    # gh-API download + jq assembly + upload, plus (#2971) a build-time minisign
-    # verification that downloads every updater payload and checks its `.sig`
-    # against the pinned pubkey before publishing. 20-min budget covers the
-    # extra payload downloads + apt install.
-    timeout-minutes: 20
-    steps:
-      # Checkout is needed for src-tauri/tauri.conf.json (the pinned updater
-      # pubkey) and scripts/verify-updater-signatures.sh used by the verify step.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # #2971 — Cryptographically verify every signed updater artifact against
-      # the pubkey pinned in the app BEFORE stitching/publishing latest.json.
-      # The per-platform sign steps only assert the `.sig` FILE EXISTS; nothing
-      # proves the signing secret still matches plugins.updater.pubkey in
-      # tauri.conf.json. If that secret was ever rotated/mismatched, the release
-      # would ship an app whose in-app auto-update fails signature verification
-      # on every installed client. Running the SAME minisign check that
-      # tauri-plugin-updater's updater.rs::verify_signature runs at install time,
-      # here at build time, turns that silent post-release failure into a red
-      # release job.
-      - name: Install minisign (checked against pins.txt)
-        # The upstream release tarball instead of an unversioned apt package on
-        # the release path.
-        run: |
-          set -euo pipefail
-          bash scripts/pins.sh fetch minisign linux-x86_64 "$RUNNER_TEMP/minisign.tgz"
-          tar -xzf "$RUNNER_TEMP/minisign.tgz" -C "$RUNNER_TEMP" minisign-linux/x86_64/minisign
-          echo "$RUNNER_TEMP/minisign-linux/x86_64" >> "$GITHUB_PATH"
-
-      - name: Verify updater signatures against pinned pubkey
+      - name: Sign the updater payloads
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        shell: bash
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          # plugins.updater.pubkey is a base64-WRAPPED minisign public key (Tauri
-          # base64-encodes the whole minisign `.pub` file); each `<payload>.sig`
-          # is likewise base64-wrapped minisign signature. The verify script
-          # decodes both before invoking `minisign -V`. See the header of
-          # scripts/verify-updater-signatures.sh for the encoding details.
-          pubkey="$(jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json)"
-          if [ -z "$pubkey" ] || [ "$pubkey" = "null" ]; then
-            echo "::error::no plugins.updater.pubkey in src-tauri/tauri.conf.json"
-            exit 1
-          fi
-          tmp="$(mktemp -d)"
-          # Pull every updater `.sig` uploaded by the build matrix, then the
-          # payload each one signs (same asset name minus the `.sig` suffix), so
-          # the script can verify `<payload>` against `<payload>.sig` side by side.
-          gh release download "$TAG" --repo "$REPO" --dir "$tmp" --pattern '*.sig'
-          shopt -s nullglob
-          for sig in "$tmp"/*.sig; do
-            payload="$(basename "${sig%.sig}")"
-            gh release download "$TAG" --repo "$REPO" --dir "$tmp" --pattern "$payload"
+          for payload in "$RUNNER_TEMP"/desktop/*; do
+            cargo-tauri signer sign "$payload"
           done
-          bash scripts/verify-updater-signatures.sh "$pubkey" "$tmp"
 
-      - name: Build and upload latest.json
+      # The check tauri-plugin-updater runs before it installs (#2971): a
+      # signing key that no longer matches the pubkey shipped in the app fails
+      # here instead of on every installed client.
+      - name: Verify updater signatures against pinned pubkey
+        run: |
+          set -euo pipefail
+          pubkey="$(jq -er '.plugins.updater.pubkey' src-tauri/tauri.conf.json)"
+          bash scripts/verify-updater-signatures.sh "$pubkey" "$RUNNER_TEMP/desktop"
+
+      - name: Build latest.json and upload it with the updater signatures
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -2263,9 +1964,7 @@ jobs:
           set -euo pipefail
           version="${TAG#v}"
           base_url="https://github.com/${REPO}/releases/download/${TAG}"
-          tmp="$(mktemp -d)"
-          # Pull every updater signature uploaded by the build matrix.
-          gh release download "$TAG" --repo "$REPO" --dir "$tmp" --pattern '*.sig'
+          tmp="$RUNNER_TEMP/desktop"
 
           # Map each `.sig` (named `<payload-basename>.sig`) to its Tauri
           # platform key. The macOS tarballs carry an explicit arch token so
@@ -2343,7 +2042,7 @@ jobs:
                 "darwin-aarch64":$darm }}' \
             > "$tmp/latest.json"
 
-          gh release upload "$TAG" "$tmp/latest.json" --repo "$REPO" --clobber
+          gh release upload "$TAG" "$tmp"/*.sig "$tmp/latest.json" --repo "$REPO" --clobber
 
       # Smoke-assert the manifest landed and is internally consistent. NOTE the
       # public `releases/latest/download/latest.json` endpoint only resolves
@@ -2384,7 +2083,7 @@ jobs:
             || { echo "::error::latest.json platforms incomplete"; exit 1; }
           # Guard the exact regression #2148 introduced: every updater payload
           # URL must point at an asset that actually exists on the release. The
-          # `.sig` names generate-latest-json derives URLs from must stay in
+          # `.sig` names the manifest derives its URLs from must stay in
           # lockstep with tauri-action's payload naming (e.g. the v1.0.0 #1194
           # `_<version>` insertion on macOS .app.tar.gz) — otherwise the in-app
           # updater 404s at download time, which the non-empty url/signature
@@ -2408,8 +2107,8 @@ jobs:
   # publishes it.
   # ---------------------------------------------------------------------------
   finalize-release-notes:
-    needs: [verify-version, validate, build-and-release, android-build-and-release, generate-latest-json]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.generate-latest-json.result == 'success' }}
+    needs: [verify-version, validate, build-and-release, android-build-and-release, sign]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # gh release edit appends to the draft release notes
@@ -2504,7 +2203,7 @@ jobs:
       [
         build-and-release,
         android-build-and-release,
-        generate-latest-json,
+        sign,
         finalize-release-notes,
         e2e-tauri,
       ]
@@ -2514,7 +2213,7 @@ jobs:
     # even if finalize's own guard is later loosened. A skipped dependency
     # has result 'skipped' (not 'success'), so `== 'success'` catches it;
     # `!cancelled()` only lets the job evaluate its guard, it does not relax it.
-    if: ${{ !cancelled() && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.generate-latest-json.result == 'success' && needs.finalize-release-notes.result == 'success' && needs.e2e-tauri.result == 'success' }}
+    if: ${{ !cancelled() && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' && needs.finalize-release-notes.result == 'success' && needs.e2e-tauri.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: release-publish
     permissions:
@@ -2527,6 +2226,18 @@ jobs:
       REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      - name: Refuse a version older than the newest release
+        # The last step marks this release latest, which is what installed apps
+        # update to. An older run can still be waiting here, or be run again.
+        run: |
+          set -euo pipefail
+          newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
+            '[(.[] | select(.draft or .prerelease | not) | .tag_name), env.TAG | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
+          if [ "${TAG#v}" != "$newest" ]; then
+            echo "::error::$TAG is older than the newest release ($newest), and publishing it would offer installed apps the old version. It stays as it is."
+            exit 1
+          fi
+
       - name: Verify the build provenance of every attested asset on the draft
         # Here and not in an earlier job: the assets can wait on the draft for
         # days before the approval, and a moved tag lets a newer run replace

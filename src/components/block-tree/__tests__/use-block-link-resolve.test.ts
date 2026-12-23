@@ -117,6 +117,15 @@ describe('collectUncachedLinkIds', () => {
     const ids = collectUncachedLinkIds(blocks, TEST_SPACE_ID)
     expect(ids).toEqual(new Set([ULID_A, ULID_B]))
   })
+
+  it('extracts the ids a cached target names in its title', () => {
+    useResolveStore.getState().set(ULID_A, `See \uE000${ULID_B}\uE001`, false)
+    const blocks = [{ content: `((${ULID_A}))` }]
+    expect(collectUncachedLinkIds(blocks, TEST_SPACE_ID)).toEqual(new Set([ULID_B]))
+
+    useResolveStore.getState().set(ULID_B, 'Named', false)
+    expect(collectUncachedLinkIds(blocks, TEST_SPACE_ID)).toEqual(new Set())
+  })
 })
 
 // Block ids for the hook fixtures (the hook now keys its memo on
@@ -504,6 +513,26 @@ describe('useBlockLinkResolve — chips follow the tree’s own rows (#5245)', (
 // 26-char Crockford base32 ULIDs to satisfy the [[ULID]] regex / id slices.
 const ULID_C = '01TESTLINK0000000000ULIDC3'
 const ULID_D = '01TESTLINK0000000000ULIDD4'
+
+describe('fetchAndCacheLinks — a target that names another', () => {
+  const row = (id: string, title: string): ResolvedBlock => ({
+    id,
+    title,
+    block_type: 'content',
+    deleted: false,
+  })
+
+  it('asks for the one named too, and only once when they name each other', async () => {
+    mockedBatchResolve
+      .mockResolvedValueOnce([row(ULID_A, `See ((${ULID_B}))`)])
+      .mockResolvedValueOnce([row(ULID_B, `Back to ((${ULID_A}))`)])
+
+    await fetchAndCacheLinks(new Set([ULID_A]), TEST_SPACE_ID, () => false)
+
+    expect(mockedBatchResolve.mock.calls.map(([ids]) => ids)).toEqual([[ULID_A], [ULID_B]])
+    expect(useResolveStore.getState().resolveTitle(ULID_A)).toBe('See Back to …')
+  })
+})
 
 describe('fetchAndCacheLinks — single-batchSet writeback (#1072)', () => {
   it('resolving K links + M missing bumps version exactly ONCE', async () => {

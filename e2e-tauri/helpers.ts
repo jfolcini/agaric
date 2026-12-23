@@ -77,7 +77,7 @@
 //     the Due panel's Overdue tab `[data-testid="due-panel-tab-overdue"]`
 //     and its `aria-selected`, `.page-browser-item-title`, `[aria-label="Page title"]`, the
 //     `[role="tablist"][aria-label="Editor tabs"]` of TabBar.tsx and its
-//     `[role="tab"]` buttons (Ctrl+T opens one), `[aria-label="Search blocks"]`,
+//     `[role="tab"]` buttons (the page menu's "Open in new tab" opens one), `[aria-label="Search blocks"]`,
 //     `[data-testid="search-results-count"]` reading "No results",
 //     `[data-testid="search-result-row-<id>"]`, `#journal-tab-daily` /
 //     `#journal-tab-weekly`, and a week DaySection's "Delete page".

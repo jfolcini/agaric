@@ -1,5 +1,5 @@
 {
-  "description": "#5057 — `undo_page_group`, the grouped positional undo. Its `depth` is an ordinal and `windowMs` is the fixture's own literal, so the group is deterministic where an `OpRef`-addressed undo would not be. The group deliberately holds ops of two DIFFERENT types: the return is a LIST of `UndoResult`, one headed row per element, and two identical rows would pin the count while leaving the order free. Reversed newest-first, the rows read `set_property` then `create_block`, so a group that reversed the right ops in the wrong sequence fails here even though the settled snapshot would be identical.",
+  "description": "#5057 — `undo_page_group`, the grouped positional undo. Its `windowMs` is the fixture's own literal, and `since` 0 leaves no op out. The group deliberately holds ops of two DIFFERENT types: the return is a LIST of `UndoResult`, one headed row per element, and two identical rows would pin the count while leaving the order free. Reversed newest-first, the rows read `set_property` then `create_block`, so a group that reversed the right ops in the wrong sequence fails here even though the settled snapshot would be identical.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -70,15 +70,9 @@
       "error": null,
       "name": "undo_both_ops_as_one_group",
       "returns": [
-        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2",
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B3"
       ]
-    },
-    {
-      "code": null,
-      "error": "validation",
-      "name": "a_negative_depth_is_refused",
-      "returns": []
     },
     {
       "code": null,
@@ -130,8 +124,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",
@@ -141,24 +135,12 @@
     },
     {
       "args": {
-        "depth": -1,
         "pageId": "S1",
-        "windowMs": 60000
-      },
-      "command": "undo_page_group",
-      "comment": "`depth must be non-negative` — checked before the lookup, so this is Validation rather than the NotFound an overrun gives.",
-      "expect_error": "validation",
-      "name": "a_negative_depth_is_refused",
-      "via": "command"
-    },
-    {
-      "args": {
-        "depth": 0,
-        "pageId": "S1",
+        "since": 0,
         "windowMs": -1
       },
       "command": "undo_page_group",
-      "comment": "The second arg carries its own sign guard, so a negative window is refused rather than silently sizing an empty group.",
+      "comment": "A negative window is refused rather than silently sizing an empty group.",
       "expect_error": "validation",
       "name": "a_negative_window_is_refused",
       "via": "command"

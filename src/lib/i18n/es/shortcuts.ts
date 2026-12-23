@@ -201,7 +201,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.validationUnknownKey':
     'Nombre de tecla no reconocido. Usa un solo carácter, F1-F24 o un nombre de tecla como Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space o Arrow Up',
   'keyboard.category.tabs': 'Pestañas',
-  'keyboard.openInNewTab': 'Abrir la página actual en una pestaña nueva',
+  'keyboard.openInNewTab': 'Abrir una página en una pestaña nueva',
   'keyboard.closeActiveTab': 'Cerrar la pestaña activa',
   'keyboard.nextTab': 'Cambiar a la pestaña siguiente',
   'keyboard.previousTab': 'Cambiar a la pestaña anterior',

@@ -201,7 +201,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.validationUnknownKey':
     'Nom de touche non reconnu. Utilisez un seul caractère, F1-F24, ou un nom de touche comme Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space ou Arrow Up',
   'keyboard.category.tabs': 'Onglets',
-  'keyboard.openInNewTab': 'Ouvrir la page actuelle dans un nouvel onglet',
+  'keyboard.openInNewTab': 'Ouvrir une page dans un nouvel onglet',
   'keyboard.closeActiveTab': 'Fermer l’onglet actif',
   'keyboard.nextTab': 'Passer à l’onglet suivant',
   'keyboard.previousTab': 'Passer à l’onglet précédent',

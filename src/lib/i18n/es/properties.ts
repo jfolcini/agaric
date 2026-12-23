@@ -531,6 +531,7 @@ export const properties: Record<string, string> = {
     'Coincide con un par clave/valor de una propiedad personalizada',
 
   'property.suggestedFrom': 'De #{{tag}}',
+  'tagProperties.section': 'Campos y edición múltiple',
   'tagProperties.title': 'Propiedades para bloques etiquetados',
   'tagProperties.description':
     'A los bloques con esta etiqueta se les ofrecen estas propiedades como filas vacías.',

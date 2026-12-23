@@ -18,6 +18,7 @@ import { Copy } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
@@ -62,9 +63,9 @@ export function McpStatusSection({
       </div>
 
       {status?.foreign_path_bridge && (
-        <p className="rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-xs text-alert-warning-foreground break-all">
+        <Alert tone="warning">
           {t('agentAccess.foreignPathBridge', { path: status.foreign_path_bridge })}
-        </p>
+        </Alert>
       )}
 
       {enabled && (

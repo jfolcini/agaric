@@ -1,6 +1,6 @@
 /**
- * "Properties for tagged blocks" on a tag's page, against the mock
- * backend: the tag's keys as chips, added from the space's definitions and
+ * "Fields and bulk edit" on a tag's page, against the mock backend: closed
+ * until opened, and left as it was; the tag's keys as chips, added from the space's definitions and
  * removed, each a write of the list; "Set on tagged blocks" previews the
  * counts, writes on confirm, and its refusal shows the backend's reason.
  */
@@ -14,6 +14,7 @@ import { axe } from 'vitest-axe'
 
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { t } from '@/lib/i18n'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -36,6 +37,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
   seedBlocks()
+  writePreference(PREFERENCES.tagFieldsCollapsed, false)
   const spaceId = blocks.get(WORK)?.['space_id'] as string
   useSpaceStore.setState({
     currentSpaceId: spaceId,
@@ -50,6 +52,27 @@ beforeEach(async () => {
 })
 
 describe('TagPropertiesSection', () => {
+  it('is closed until it is opened, and stays as it was left', async () => {
+    localStorage.clear()
+    const user = userEvent.setup()
+    const { container, unmount } = render(<TagPropertiesSection tagId={WORK} />)
+    const section = t('tagProperties.section')
+    const header = () => screen.getByRole('button', { name: new RegExp(`${section}$`) })
+    expect(header()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(t('tagProperties.title'))).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(header())
+    expect(await screen.findByRole('button', { name: removeLabel('context') })).toBeInTheDocument()
+    unmount()
+
+    render(<TagPropertiesSection tagId={WORK} />)
+    expect(header()).toHaveAttribute('aria-expanded', 'true')
+    await user.click(header())
+    expect(header()).toHaveAttribute('aria-expanded', 'false')
+    expect(readPreference(PREFERENCES.tagFieldsCollapsed)).toBe(true)
+  })
+
   it('adds a key from the definitions and removes one, writing the list', async () => {
     const user = userEvent.setup()
     render(<TagPropertiesSection tagId={WORK} />)

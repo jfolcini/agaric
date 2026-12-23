@@ -99,8 +99,8 @@
       "error": null,
       "name": "undo_task_s2",
       "returns": [
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
       ]
     },
     {
@@ -108,21 +108,23 @@
       "error": null,
       "name": "redo_task_s2",
       "returns": [
-        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true"
+        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true#block_id=B2"
       ]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_doing_s3",
-      "returns": ["undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B3"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "redo_doing_s3",
       "returns": [
-        "redo_page_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=true"
+        "redo_page_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=true#block_id=B3"
       ]
     }
   ],

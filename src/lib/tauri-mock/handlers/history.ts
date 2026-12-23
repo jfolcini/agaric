@@ -49,18 +49,18 @@ import {
 import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 // Mirror `enumerate_undo_group_in_tx`: walk the in-memory `opLog` newest-first,
-// filtering out `is_undo` ops and ops already reversed, seed at index `depth`, and take
-// consecutive same-device + within-window ops.
+// filtering out `is_undo` ops, ops already reversed and ops older than `since`, and take
+// the newest with the consecutive same-device + within-window ops below it.
 //
 // The OPS, not a count: `groupSize` offset-addressed undos would drift, as the
 // backend's own doc-block says (history.rs). The list is a live `parent_id`
 // walk, so reverting a `move_block` that had pulled a block INTO the named page
-// sends it back out mid-group, and `depth + i` stops indexing the ops this walk
+// sends it back out mid-group, and an offset stops indexing the ops this walk
 // counted. The backend enumerates once inside its write transaction for that
 // reason.
 function enumerateUndoGroup(
   pageId: string,
-  depth: number,
+  since: number,
   windowMs: number,
   scope: Set<string>,
 ): MockOpLogEntry[] {
@@ -69,20 +69,23 @@ function enumerateUndoGroup(
   // outside the row universe, as on the backend.
   const undoableOps = sortOpLogNewestFirst(
     opLog.filter(
-      (o) => !o.is_undo && !wasReversed(o) && opInPageScope(o, scope) && !isPageBirthOp(o, pageId),
+      (o) =>
+        !o.is_undo &&
+        new Date(o.created_at).getTime() >= since &&
+        !wasReversed(o) &&
+        opInPageScope(o, scope) &&
+        !isPageBirthOp(o, pageId),
     ),
   )
 
-  // `undoableOps[depth]` is `undefined` for an out-of-range index, which is the
-  // only case left: the sole caller refuses a negative depth before calling.
-  const seed = undoableOps[depth]
+  const seed = undoableOps[0]
   if (!seed) return []
 
   const group = [seed]
   let prevTs = new Date(seed.created_at).getTime()
   const device = seed.device_id
 
-  for (let i = depth + 1; i < undoableOps.length && group.length < MAX_REVERT_OPS; i++) {
+  for (let i = 1; i < undoableOps.length && group.length < MAX_REVERT_OPS; i++) {
     const op = undoableOps[i] as (typeof undoableOps)[number]
     const ts = new Date(op.created_at).getTime()
     if (op.device_id !== device) break
@@ -430,20 +433,15 @@ export const historyHandlers = {
   // stay identical to the single-op one.
   undo_page_group: allOrNothing((args) => {
     const a = (args ?? {}) as Record<string, unknown>
-    const depth = (a['depth'] as number) ?? 0
+    const since = a['since'] as number
     const windowMs = (a['windowMs'] as number) ?? 0
-    // `undo_page_group_inner` refuses BOTH args' negative sign before
-    // it opens its transaction. The mock had neither guard, so a negative
-    // depth walked `depth + i` from a negative index and a negative window
-    // sized an empty group — both returning success where the backend
-    // refuses. Two separate checks because they name different args.
-    if (depth < 0) throw validationRejection('depth must be non-negative')
+    // As `undo_page_group_inner` refuses it, before it opens its transaction.
     if (windowMs < 0) throw validationRejection('window_ms must be non-negative')
     // Enumerated ONCE, then reverted by ref: `applyUndoForTarget` addresses the
     // entry itself, so the group survives its own reverts moving a block out of
     // the page's scope.
     const pageId = a['pageId'] as string
-    const group = enumerateUndoGroup(pageId, depth, windowMs, pageSubtreeIds(pageId))
+    const group = enumerateUndoGroup(pageId, since, windowMs, pageSubtreeIds(pageId))
     // A tag's rename and its page's are reverted together.
     return withTagPathPartners(group.map(effectiveUndoTarget)).map(applyUndoForTarget)
   }),
@@ -493,12 +491,11 @@ export const historyHandlers = {
     // BOTH identity fields name the UNDO row this call was handed, not the
     // original op it re-applies: `redo_page_op_inner` reads `reversed_op_type`
     // off `undo_row.op_type` and answers `undo_ref`, and `UndoResult`'s own doc
-    // says "the original op for undo, the undo-op for redo". Naming the
-    // original would make the toast say "Redid create" where the backend says
-    // "Redid delete".
+    // says "the original op for undo, the undo-op for redo".
     return {
       reversed_op: { device_id: undoOp.device_id, seq: undoOp.seq },
       reversed_op_type: undoOp.op_type,
+      block_id: payloadBlockId(redoPayload) ?? null,
       new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
       new_op_type: redoOpType,
       is_redo: true,

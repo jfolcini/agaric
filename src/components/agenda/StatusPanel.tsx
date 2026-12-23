@@ -20,12 +20,13 @@
  */
 
 import type { TFunction } from 'i18next'
-import { AlertCircle, AlertTriangle, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
 import type React from 'react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { MetricCard } from '@/components/ui/metric-card'
@@ -185,16 +186,14 @@ function BoundedStalenessNotice({ status }: { status: StatusInfo }): React.React
   if (bgDropped <= 0 || retryPending <= 0) return null
 
   return (
-    <div
-      className="status-panel-stale mt-4 flex flex-col gap-1 rounded-md border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground"
+    <Alert
+      tone="warning"
+      className="status-panel-stale mt-4"
       data-testid="status-panel-stale"
+      title={t('status.bgStaleMessage', { count: retryPending })}
     >
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>{t('status.bgStaleMessage', { count: retryPending })}</p>
-      </div>
-      <p className="ml-6 text-xs text-muted-foreground">{t('status.bgStaleHint')}</p>
-    </div>
+      {t('status.bgStaleHint')}
+    </Alert>
   )
 }
 
@@ -206,19 +205,14 @@ function ExportRefusedNotice({ className }: { className?: string }): React.React
   const names = refused.map((id) => spaces.find((space) => space.id === id)?.name ?? id)
 
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-1 rounded-md border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground',
-        className,
-      )}
+    <Alert
+      tone="warning"
+      className={className}
       data-testid="export-refused-notice"
+      title={t('status.exportRefusedMessage', { count: names.length, spaces: names.join(', ') })}
     >
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p>{t('status.exportRefusedMessage', { count: names.length, spaces: names.join(', ') })}</p>
-      </div>
-      <p className="ml-6 text-xs text-muted-foreground">{t('status.exportRefusedHint')}</p>
-    </div>
+      {t('status.exportRefusedHint')}
+    </Alert>
   )
 }
 
@@ -351,22 +345,19 @@ export function StatusPanel(): React.ReactElement {
                 }
               />
             </dl>
-
-            {hasErrors && (
-              <div className="status-panel-errors mt-4 flex flex-col gap-1 rounded-md border border-alert-error-border bg-alert-error p-3 text-sm text-alert-error-foreground">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <p>{errorSummaryText({ fgErrors, bgErrors }, t)}</p>
-                </div>
-                {bgErrors > 0 && (
-                  <p className="ml-6 text-xs text-muted-foreground">{t('status.cacheStaleHint')}</p>
-                )}
-              </div>
-            )}
-
-            <BoundedStalenessNotice status={status} />
           </div>
         )}
+
+        {hasErrors && (
+          <Alert
+            tone="error"
+            className="status-panel-errors mt-4"
+            title={errorSummaryText({ fgErrors, bgErrors }, t)}
+          >
+            {bgErrors > 0 && t('status.cacheStaleHint')}
+          </Alert>
+        )}
+        {status && <BoundedStalenessNotice status={status} />}
 
         <ExportRefusedNotice className="mt-4" />
       </CardContent>
