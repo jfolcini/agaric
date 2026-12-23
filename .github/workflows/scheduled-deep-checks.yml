@@ -3448,8 +3448,9 @@ jobs:
             exit 1
           }
           # The end of the Rust boot, then the front end's own line, which only a
-          # running web view can send (`src/stores/boot.ts`).
-          for line in 'boot: space bootstrap, sweep and repairs done' 'boot resolved'; do
+          # running web view can send; its other outcome is the retry screen
+          # (`src/stores/boot.ts`).
+          for line in 'boot: space bootstrap, sweep and repairs done' 'boot resolved.*ready'; do
             until grep -hs "$line" agaric-data/logs/agaric.log*; do
               kill -0 "$pid" 2>/dev/null || fail "the app ended before it logged '$line'"
               [ "$SECONDS" -lt 120 ] || fail "no '$line' in the log after 120 s"
