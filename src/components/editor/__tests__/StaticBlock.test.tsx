@@ -1540,6 +1540,36 @@ describe('StaticBlock', () => {
       // Still no per-block IPC — everything came through the provider.
       expect(mockedGetBatchProperties).not.toHaveBeenCalled()
     })
+
+    it.each(['left', 'right'])(
+      'goes back to the defaults when the refetch no longer carries the properties, alignment %s',
+      async (alignment) => {
+        mockBatchAttachments([makeImageAttachment()])
+        mockBatchProperties([
+          textProp('image_width', '25'),
+          textProp('image_alignment', alignment),
+          textProp('image_caption', 'Sunset'),
+        ])
+        const { container, rerender } = render(
+          <StaticBlock blockId="B1" content="Hello" onFocus={vi.fn()} />,
+        )
+        const wrapper = () =>
+          container.querySelector<HTMLElement>('[data-testid="image-resize-wrapper"]')
+        expect((await screen.findByRole('img')).getAttribute('alt')).toBe('Sunset')
+        expect(wrapper()?.style.maxWidth).toBe('25%')
+        const section = screen.getByTestId('attachment-section')
+        expect(section).toHaveAttribute('data-alignment', alignment)
+
+        mockBatchProperties([])
+        rerender(<StaticBlock blockId="B1" content="Hello" onFocus={vi.fn()} />)
+
+        await vi.waitFor(() => {
+          expect(wrapper()?.style.maxWidth).toBe('100%')
+        })
+        expect(screen.getByRole('img').getAttribute('alt')).toBe('photo.png')
+        expect(section).toHaveAttribute('data-alignment', 'center')
+      },
+    )
   })
 
   // -- Block ref rendering (((ULID))) -----------------------------------------

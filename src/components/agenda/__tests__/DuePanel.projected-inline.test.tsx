@@ -123,6 +123,14 @@ async function clampingSpan(): Promise<HTMLElement> {
 }
 
 describe('DuePanel — projected rows render inline (#4719)', () => {
+  it('the note typeface is on the task text, not on the badges beside it', async () => {
+    projectOne('water the plants')
+    render(<DuePanel date={DATE} />)
+
+    expect(await clampingSpan()).toHaveClass('text-block-sm')
+    expect(screen.getByTestId('projected-entry')).not.toHaveClass('text-block-sm')
+  })
+
   it('a bullet-led recurring task produces no <ul> inside the clamping span', async () => {
     projectOne('- pick up keys')
     render(<DuePanel date={DATE} />)

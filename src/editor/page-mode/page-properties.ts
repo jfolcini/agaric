@@ -88,6 +88,7 @@ export async function commitPageProperties(
       written = text
     },
     rootParentId: save.pageId,
+    spaceId: save.spaceId,
   })
   return { refs, markdown: written }
 }

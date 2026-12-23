@@ -160,6 +160,7 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
   const [layout, setLayout] = useState<Layout | null>(null)
   // The cell the menu was opened on: the caret leaving it closes the menu.
   const [menu, setMenu] = useState<{ axis: Axis; row: number; col: number } | null>(null)
+  if (menu !== null && (menu.row !== at?.row || menu.col !== at.col)) setMenu(null)
   const [drop, setDrop] = useState<Drop | null>(null)
   const press = useRef<{ axis: Axis; x: number; y: number; dragging: boolean } | null>(null)
 

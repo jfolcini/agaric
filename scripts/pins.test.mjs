@@ -190,6 +190,20 @@ void describe('upstream readers', () => {
     await assert.rejects(UPSTREAMS['tauri-bundler']('nope', http, { packageLock }), /nope/)
   })
 
+  void it('docker reads the digest a tag points to, and when it was pushed', async () => {
+    const http = fakeHttp({
+      'repositories/library/ubuntu/tags/22.04': {
+        digest: 'sha256:abc',
+        tag_last_pushed: '2026-12-16T13:04:12Z',
+      },
+    })
+    assert.deepEqual(await UPSTREAMS.docker('library/ubuntu@22.04', http), {
+      version: 'sha256:abc',
+      publishedAt: '2026-12-16T13:04:12Z',
+      exact: true,
+    })
+  })
+
   void it('android-sdk takes the newest stable release of the package line, skipping release candidates', async () => {
     const pkg = (path, channel = 0) =>
       `<remotePackage path="${path}"><channelRef ref="channel-${channel}"/></remotePackage>`
@@ -252,6 +266,8 @@ void describe('staleRows', () => {
     },
     'crates/same': { crate: { max_stable_version: '1.0.0' }, versions: [] },
     'nightly-date.txt': '2026-11-17\n',
+    'tags/moved': { digest: 'sha256:1b', tag_last_pushed: '2026-10-01T00:00:00Z' },
+    'tags/just-moved': { digest: 'sha256:1b', tag_last_pushed: '2026-11-15T00:00:00Z' },
     'cli-v2.0.0/crates/tauri-bundler': 'const LINUXDEPLOY_COMMIT_HASH: &str = "0abc";',
   })
   const ctx = {
@@ -265,6 +281,8 @@ void describe('staleRows', () => {
         { name: 'same', version: '1.0.0', upstream: 'crate:same' },
         { name: 'ld-moved', version: '9fff', upstream: 'tauri-bundler:linuxdeploy' },
         { name: 'ld-same', version: '0abc', upstream: 'tauri-bundler:linuxdeploy' },
+        { name: 'image-moved', version: 'sha256:2a', upstream: 'docker:library/x@moved' },
+        { name: 'image-fresh', version: 'sha256:2a', upstream: 'docker:library/x@just-moved' },
         { name: 'broken', version: '1', upstream: 'crate:missing' },
         { name: 'bogus', version: '1', upstream: 'nope:x' },
         { name: 'nightly-old', version: '2026-10-01', upstream: 'rust-nightly' },
@@ -281,6 +299,8 @@ void describe('staleRows', () => {
         ['same', 'current'],
         ['ld-moved', 'stale'],
         ['ld-same', 'current'],
+        ['image-moved', 'stale'],
+        ['image-fresh', 'cooling'],
         ['broken', 'error'],
         ['bogus', 'error'],
         ['nightly-old', 'stale'],
@@ -288,7 +308,7 @@ void describe('staleRows', () => {
       ],
     )
     const md = staleMarkdown(rows)
-    assert.match(md, /Pins behind upstream: 5/)
+    assert.match(md, /Pins behind upstream: 6/)
     assert.match(md, /^just pin-bump old 2\.0\.0$/m)
     assert.match(md, /^just pin-bump ld-moved 0abc$/m)
     assert.doesNotMatch(md, /pin-bump (fresh|same|ld-same|broken) /)
