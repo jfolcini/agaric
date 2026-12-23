@@ -743,6 +743,13 @@ export const commands = {
 	 *  language. A blank string surfaces as [`AppError::Validation`].
 	 */
 	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
+	/**  Whether closing the window keeps the app running. */
+	getKeepRunning: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_keep_running", undefined, options)),
+	/**
+	 *  Turn it on, with the menu's words, or off. Sent again while on, it only puts
+	 *  the new words on the menu.
+	 */
+	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -5666,6 +5673,14 @@ export type TodoStateBatch = {
 export type TodoStateSet = {
 	repeat_needs_date?: boolean,
 } & BlockRow;
+
+/**  The menu's words, in the UI language. */
+export type TrayText = {
+	open: string,
+	capture: string,
+	today: string,
+	quit: string,
+};
 
 /**  Result of an undo or redo operation. */
 export type UndoResult = {
