@@ -12,19 +12,21 @@ function setup(params: Partial<Params>) {
   Object.defineProperty(list, 'scrollHeight', { value: 1000 })
   Object.defineProperty(list, 'clientHeight', { value: 200 })
   const loadMore = vi.fn()
-  renderHook(() =>
-    usePageBrowserAutoLoad({
-      listRef: { current: list },
-      hasMore: true,
-      isError: false,
-      loading: false,
-      loadMore,
-      lastVisibleIndex: 0,
-      virtualItemCount: 50,
-      ...params,
-    }),
+  const { rerender } = renderHook(
+    (over: Partial<Params>) =>
+      usePageBrowserAutoLoad({
+        listRef: { current: list },
+        hasMore: true,
+        isError: false,
+        loading: false,
+        loadMore,
+        lastVisibleIndex: 0,
+        virtualItemCount: 50,
+        ...over,
+      }),
+    { initialProps: params },
   )
-  return { list, loadMore }
+  return { list, loadMore, rerender }
 }
 
 const HELD_BACK: [string, Partial<Params>][] = [
@@ -41,6 +43,15 @@ describe('usePageBrowserAutoLoad', () => {
     ['the rows are not measured yet', { lastVisibleIndex: undefined }, 0],
   ])('when %s, loads %o → %i', (_when, params, calls) => {
     expect(setup(params).loadMore).toHaveBeenCalledTimes(calls)
+  })
+
+  it('goes on loading while the pages it gets leave no rows to show', () => {
+    const none = { lastVisibleIndex: undefined, virtualItemCount: 0 }
+    const { loadMore, rerender } = setup(none)
+    rerender({ ...none, loading: true })
+    expect(loadMore).toHaveBeenCalledTimes(1)
+    rerender(none)
+    expect(loadMore).toHaveBeenCalledTimes(2)
   })
 
   it('loads when scrolled to within 300 px of the end', () => {

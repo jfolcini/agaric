@@ -810,6 +810,13 @@ describe('useSlashCommandStructural — editor inserts (link/tag/query/code/quot
     expect(openEmojiPicker).toHaveBeenCalledOnce()
   })
 
+  it('/move asks where the block should go', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx } = makeSyntheticCtx()
+    await result.current.exact['move']?.(ctx, { id: 'move', label: 'MOVE' })
+    expect(ctx.openMoveToPage).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
+  })
+
   it('/help asks the app for the reference', async () => {
     const opened = vi.fn()
     window.addEventListener(SHOW_SHORTCUTS_EVENT, opened, { once: true })

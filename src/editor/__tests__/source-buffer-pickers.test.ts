@@ -7,7 +7,7 @@
 
 import { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { linesContent, sourceBufferExtensions } from '@/editor/source-buffer'
 import { pageLinkText, SourceBufferPickers, tagText } from '@/editor/source-buffer-pickers'
@@ -22,10 +22,10 @@ afterEach(() => {
   editor = null
 })
 
-function build(rows: Array<[string, string | null]>): Editor {
+function build(rows: Array<[string, string | null]>, pickers = SourceBufferPickers): Editor {
   editor = new Editor({
     element: document.createElement('div'),
-    extensions: [...sourceBufferExtensions([]), SourceBufferPickers],
+    extensions: [...sourceBufferExtensions([]), pickers],
     content: linesContent({
       text: rows.map(([text]) => text).join('\n'),
       lineIds: rows.map(([, id]) => id),
@@ -130,6 +130,16 @@ describe('where the pickers open', () => {
     expect(typeAtEnd(ed, 0, ' ((stand')).toBe('((stand')
     expect(typeAtEnd(ed, 0, '))')).toBeNull()
     expect(typeAtEnd(ed, 0, ' #[[multi')).toBeNull()
+  })
+
+  it('[[ asks for the pages named before a label', async () => {
+    const searchPages = vi.fn(() => [])
+    const ed = build([['- a', A]], SourceBufferPickers.configure({ searchPages }))
+
+    typeAtEnd(ed, 0, ' [[Quick')
+    await vi.waitFor(() => expect(searchPages).toHaveBeenLastCalledWith('Quick'))
+    typeAtEnd(ed, 0, ' Notes|shown')
+    await vi.waitFor(() => expect(searchPages).toHaveBeenLastCalledWith('Quick Notes'))
   })
 
   it('[[ and (( stay closed with the caret inside a ULID token, which a pick could only split (#5686)', () => {

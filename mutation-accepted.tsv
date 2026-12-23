@@ -269,6 +269,10 @@ frontend	src/hooks/useTrashBreadcrumbs.ts	ConditionalExpression	5	1	if (block.pa
 frontend	src/hooks/useVirtualizedGroupedRows.ts	OptionalChaining	6	1	if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
 # useVirtualizedGroupedRows: each panel passes one ref for its life.
 frontend	src/hooks/useVirtualizedGroupedRows.ts	ArrayDeclaration	1	1	[listRef],
+# useSyncTrigger: the count is only compared for being the same as when a run began.
+frontend	src/hooks/useSyncTrigger.ts	UpdateOperator	1	1	syncGenerationRef.current++
+# useDuePanelData: the first read clears it as the panel mounts, and an unread panel shows the same for either.
+frontend	src/hooks/useDuePanelData.ts	BooleanLiteral	46	1	const [readFailed, setReadFailed] = useState(false)
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type

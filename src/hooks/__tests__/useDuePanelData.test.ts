@@ -424,6 +424,27 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks.map((b) => b.id)).not.toContain('A2')
   })
 
+  it('a day whose read fails after it was left says nothing of the day shown', async () => {
+    let failLeftDay!: (err: Error) => void
+    mockedListBlocks.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (failLeftDay = reject)),
+    )
+    const { result, rerender } = renderHook(({ date }) => useDuePanelData({ date }), {
+      initialProps: { date: '2025-06-15' },
+    })
+    mockedListBlocks.mockResolvedValueOnce({
+      items: [makeBlock({ id: 'B1' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    rerender({ date: '2025-06-16' })
+    await waitFor(() => expect(result.current.blocks.map((b) => b.id)).toEqual(['B1']))
+
+    await act(async () => failLeftDay(new Error('disk I/O error')))
+    expect(result.current.readFailed).toBe(false)
+  })
+
   it('filters out blocks with empty content', async () => {
     mockedListBlocks.mockResolvedValue({
       items: [
