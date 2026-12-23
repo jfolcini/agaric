@@ -103,7 +103,7 @@ export const editor: Record<string, string> = {
   // Translators: voice note dialog, opened by the /voice command: records from the microphone and
   // attaches the audio to the block. elapsed = aria-label of the running timer; record, stop and
   // retry = the main button in each state; recording, saving and saveFailed = the status line
-  // under the timer (saving is also the button while saving); saved = success toast.
+  // under the timer; saved = success toast.
   // The /voice recorder dialog.
   'voiceNote.title': 'Record a voice note',
   'voiceNote.description': 'Records from your microphone and attaches the audio to this block.',
@@ -123,8 +123,8 @@ export const editor: Record<string, string> = {
   'voiceNote.micError': 'Could not start the microphone',
 
   // Translators: "New meeting" dialog, opened by the /meeting command: creates a meeting page with
-  // its audio, transcript and summary files. Labels are form field labels; create and creating
-  // are the submit button; created, createFailed and undoFailed are toasts.
+  // its audio, transcript and summary files. Labels are form field labels; create is the
+  // submit button; created, createFailed and undoFailed are toasts.
   // The /meeting dialog.
   'meeting.title': 'New meeting',
   'meeting.description':

@@ -648,8 +648,7 @@ export const pages: Record<string, string> = {
   'pageEditor.empty.goToJournal': 'Go to Journal',
 
   // Translators: Pages view: button in the empty state; "Untitled" is the fallback title of a page
-  // with no title; "Load more" is the button at the bottom of the list and "Loading..." its busy
-  // text.
+  // with no title; "Load more" is the button at the bottom of the list.
   'pageBrowser.createFirst': 'Create your first page',
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
