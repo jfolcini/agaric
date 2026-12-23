@@ -10,7 +10,7 @@ Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
-A customised row also has *Reset to default*, and *Reset all to defaults* resets every row.
+A customised row also has *Reset to default*, and *Reset all to defaults* resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
 A shortcut that another action in the same context already uses is saved and flagged *Conflicts with: …* on its row.
 The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the sidebar outside it) is not a conflict.

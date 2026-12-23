@@ -94,7 +94,9 @@ describe('HistoryRevertDialog', () => {
         onSuccess={onSuccess}
       />,
     )
-    await user.click(screen.getByRole('button', { name: /Revert/i }))
+    const confirm = screen.getByRole('button', { name: /Revert/i })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
     await waitFor(() => {
       expect(mockRevert).toHaveBeenCalledTimes(1)
       expect(onSuccess).toHaveBeenCalled()
@@ -147,9 +149,6 @@ describe('HistoryRevertDialog', () => {
     })
   })
 
-  // `history.revertTitle`/`history.revertDescription` interpolated
-  // {{count}} with no _one/_other plural forms, so a 1-entry revert showed
-  // "Revert 1 operations?" / "...create 1 new operations that reverse...".
   describe('plural forms (#3882)', () => {
     it('uses singular wording when reverting exactly 1 entry', () => {
       render(
@@ -160,12 +159,8 @@ describe('HistoryRevertDialog', () => {
           onSuccess={vi.fn()}
         />,
       )
-      expect(screen.getByText('Revert 1 operation?')).toBeInTheDocument()
-      expect(
-        screen.getByText(
-          'This will create 1 new operation that reverses the selected changes. The original operations remain in history.',
-        ),
-      ).toBeInTheDocument()
+      expect(screen.getByText('Revert 1 change?')).toBeInTheDocument()
+      expect(screen.getByText('You can revert this too.')).toBeInTheDocument()
     })
 
     it('uses plural wording when reverting 2 entries', () => {
@@ -177,12 +172,8 @@ describe('HistoryRevertDialog', () => {
           onSuccess={vi.fn()}
         />,
       )
-      expect(screen.getByText('Revert 2 operations?')).toBeInTheDocument()
-      expect(
-        screen.getByText(
-          'This will create 2 new operations that reverse the selected changes. The original operations remain in history.',
-        ),
-      ).toBeInTheDocument()
+      expect(screen.getByText('Revert 2 changes?')).toBeInTheDocument()
+      expect(screen.getByText('You can revert this too.')).toBeInTheDocument()
     })
   })
 })

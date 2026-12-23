@@ -269,11 +269,8 @@ export const block: Record<string, string> = {
   'blockContext.doingLabel': 'DOING',
   'blockContext.doneLabel': 'DONE',
   'blockContext.delete': 'Excluir',
-  'blockContext.deleteConfirmTitle_one': 'Excluir {{count}} bloco?',
-  'blockContext.deleteConfirmTitle_other': 'Excluir {{count}} blocos?',
-  'blockContext.deleteConfirmDescription':
-    'Os blocos selecionados serão movidos para a lixeira, de onde podem ser restaurados.',
-  'blockContext.deleteConfirmAction': 'Sim, excluir',
+  'blockContext.deleteConfirmTitle_one': 'Mover {{count}} bloco para a Lixeira?',
+  'blockContext.deleteConfirmTitle_other': 'Mover {{count}} blocos para a Lixeira?',
   'task.noneState': 'nenhum',
   'block.repeatStatus': 'Repete {{value}}',
 }

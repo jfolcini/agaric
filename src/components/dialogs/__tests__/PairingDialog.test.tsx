@@ -602,10 +602,10 @@ describe('PairingDialog', () => {
     await user.click(unpairBtns[0] as HTMLElement)
 
     // Confirmation dialog appears
-    expect(screen.getByText('Unpair device?')).toBeInTheDocument()
+    expect(screen.getByText(/^Unpair “.+”\?$/)).toBeInTheDocument()
 
     // Confirm
-    const yesBtn = screen.getByRole('button', { name: /Yes, unpair/i })
+    const yesBtn = screen.getByRole('button', { name: 'Unpair' })
     await user.click(yesBtn)
 
     await waitFor(() => {
@@ -1266,9 +1266,9 @@ describe('PairingDialog', () => {
     await user.click(unpairBtns[0] as HTMLElement)
 
     // Confirmation dialog appears
-    expect(screen.getByText('Unpair device?')).toBeInTheDocument()
+    expect(screen.getByText(/^Unpair “.+”\?$/)).toBeInTheDocument()
 
-    const yesBtn = screen.getByRole('button', { name: /Yes, unpair/i })
+    const yesBtn = screen.getByRole('button', { name: 'Unpair' })
     await user.click(yesBtn)
 
     const errorEl = await screen.findByRole('alert')
@@ -1681,7 +1681,7 @@ describe('PairingDialog', () => {
         // 3. Unpair the device through the dialog's own list.
         expect(screen.getByText('peer-first-a...')).toBeInTheDocument()
         fireEvent.click(screen.getAllByRole('button', { name: /Unpair/i })[0] as HTMLElement)
-        fireEvent.click(screen.getByRole('button', { name: /Yes, unpair/i }))
+        fireEvent.click(screen.getByRole('button', { name: 'Unpair' }))
         await flushMicrotasks()
         expect(mockedInvoke).toHaveBeenCalledWith('delete_peer_ref', {
           peerId: 'peer-first-attempt-1',
@@ -2252,7 +2252,7 @@ describe('PairingDialog', () => {
       await user.keyboard('{Escape}')
 
       await waitFor(() => {
-        expect(screen.getByText('Cancel pairing?')).toBeInTheDocument()
+        expect(screen.getByText('Stop pairing?')).toBeInTheDocument()
       })
       // The guard intercepted: nothing closed, and — the point of the fix
       // — the live pairing window is still armed on the backend.
@@ -2265,7 +2265,7 @@ describe('PairingDialog', () => {
       // Keeping the pairing leaves the QR (and its window) intact.
       await user.click(screen.getByRole('button', { name: /Keep pairing/i }))
       await waitFor(() => {
-        expect(screen.queryByText('Cancel pairing?')).not.toBeInTheDocument()
+        expect(screen.queryByText('Stop pairing?')).not.toBeInTheDocument()
       })
       expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
       expect(countInvokes('cancel_pairing')).toBe(0)
@@ -2274,9 +2274,9 @@ describe('PairingDialog', () => {
       // an extra step, not a dead end.
       await user.keyboard('{Escape}')
       await waitFor(() => {
-        expect(screen.getByText('Cancel pairing?')).toBeInTheDocument()
+        expect(screen.getByText('Stop pairing?')).toBeInTheDocument()
       })
-      await user.click(screen.getByRole('button', { name: /^Cancel pairing$/i }))
+      await user.click(screen.getByRole('button', { name: 'Stop' }))
       await waitFor(() => {
         expect(countInvokes('cancel_pairing')).toBe(1)
       })
@@ -2728,8 +2728,10 @@ describe('PairingDialog', () => {
       // Cancel path, which since #3628 dispatches its clear and closes
       // without waiting for it.
       await user.keyboard('{Escape}')
-      await screen.findByText('Cancel pairing?')
-      await user.click(screen.getByRole('button', { name: /^Cancel pairing$/i }))
+      await screen.findByText('Stop pairing?')
+      const stop = screen.getByRole('button', { name: 'Stop' })
+      expect(stop).not.toHaveClass('bg-destructive')
+      await user.click(stop)
 
       await waitFor(() => {
         expect(countInvokes('cancel_pairing')).toBe(1)
@@ -3083,7 +3085,7 @@ describe('PairingDialog', () => {
     await user.keyboard('{Escape}')
 
     await waitFor(() => {
-      expect(screen.getByText('Cancel pairing?')).toBeInTheDocument()
+      expect(screen.getByText('Stop pairing?')).toBeInTheDocument()
     })
 
     // Parent onOpenChange must not have been called yet — the guard intercepted.
@@ -3091,7 +3093,7 @@ describe('PairingDialog', () => {
 
     // Confirm guard exposes both keep-pairing and cancel-pairing actions.
     expect(screen.getByRole('button', { name: /Keep pairing/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Cancel pairing$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
 
     // Opening the dialog started a host session, and
     // selectJoinerRole already cancelled it once when switching roles, so at
@@ -3108,7 +3110,7 @@ describe('PairingDialog', () => {
     ).length
     expect(cancelCallsBeforeGuardClick).toBeGreaterThanOrEqual(1)
 
-    await user.click(screen.getByRole('button', { name: /^Cancel pairing$/i }))
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
 
     // The dialog closes on the click, NOT on the backend answering. #3628 —
     // this device armed its marker the moment `confirm_pairing` was
@@ -3160,7 +3162,7 @@ describe('PairingDialog', () => {
     })
 
     // No close-guard dialog should appear.
-    expect(screen.queryByText('Cancel pairing?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Stop pairing?')).not.toBeInTheDocument()
   })
 
   // The close guard asks "could a joiner be attempting
@@ -3190,7 +3192,7 @@ describe('PairingDialog', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
-    expect(screen.queryByText('Cancel pairing?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Stop pairing?')).not.toBeInTheDocument()
 
     // The dispatch may still have armed a window on the backend even though
     // the reply was an error, so the close disarms it rather than assuming.
@@ -3319,7 +3321,7 @@ describe('PairingDialog', () => {
       await screen.findByText('peer-abc-123...')
 
       await user.click(screen.getAllByRole('button', { name: /Unpair/i })[0] as HTMLElement)
-      await user.click(screen.getByRole('button', { name: /Yes, unpair/i }))
+      await user.click(screen.getByRole('button', { name: 'Unpair' }))
 
       const errorEl = await screen.findByRole('alert')
       // matches t('pairing.unpairFailed', { message: 'peer not found' })

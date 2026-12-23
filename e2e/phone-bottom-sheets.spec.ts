@@ -442,11 +442,11 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await navigateToView(page, 'Trash')
     await page.getByRole('button', { name: 'More Trash options', exact: true }).tap()
     await page.getByTestId('trash-more-menu').getByRole('button', { name: 'Restore all' }).tap()
-    const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
+    const dialog = page.getByRole('dialog', { name: 'Restore everything in the Trash?' })
     await expect(dialog).toBeVisible()
     // Slowed down, the sheet's exit outlasts the toast's entrance.
     await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
-    await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     const toast = page.locator('[data-sonner-toast]', { hasText: '2 items restored' })
     await expect(toast).toBeVisible()
     await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
@@ -456,6 +456,19 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     const { x, y } = await centerOf(page.getByTestId('mobile-sidebar-trigger'), 'menu button')
     await page.touchscreen.tap(x, y)
     await expect(page.getByRole('button', { name: 'New page', exact: true })).toBeVisible()
+  })
+
+  test('a confirm sheet slides away with its question still on it', async ({ page }) => {
+    await waitForBoot(page)
+    await ipc(page, 'delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+    await settleBackend(page)
+    await navigateToView(page, 'Trash')
+    await page.getByTestId('trash-purge-btn').tap()
+    const question = page.getByText(/^Delete “Welcome to Agaric!.+” for good\?$/)
+    await expect(question).toBeVisible()
+    await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).tap()
+    await expect(page.locator('[data-state="closed"]', { has: question })).toHaveCount(1)
   })
 })
 

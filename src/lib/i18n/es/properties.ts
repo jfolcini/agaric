@@ -154,8 +154,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'Nuevo nombre para esta vista:',
   'advancedQuery.savedViews.delete': 'Eliminar',
   'advancedQuery.savedViews.deleteTitle': 'Eliminar "{{name}}"',
-  'advancedQuery.savedViews.deleteConfirm':
-    '¿Eliminar la vista guardada "{{name}}"? Puedes restaurarla desde la papelera.',
+  'advancedQuery.savedViews.deleteConfirm': '¿Mover la vista guardada «{{name}}» a la papelera?',
   'advancedQuery.savedViews.deleted': 'Vista "{{name}}" eliminada',
   'query.operator.eqDesc': 'igual a',
   'query.operator.neqDesc': 'distinto de',
@@ -223,8 +222,8 @@ export const properties: Record<string, string> = {
   'property.invalidNumber': 'Valor numérico no válido',
   'property.invalidBoolean': 'Valor booleano no válido — usa true o false',
   'property.invalidDatetime': 'Fecha y hora no válidas: usa AAAA-MM-DD HH:MM',
-  'property.deleteConfirm': '¿Eliminar esta propiedad?',
-  'property.deleteConfirmDesc': 'Esto quitará la propiedad del bloque.',
+  'property.deleteConfirm': '¿Eliminar la propiedad «{{name}}»?',
+  'property.deleteFromPageConfirm': '¿Eliminar la propiedad «{{name}}» de esta página?',
   'property.createDefFailed': 'No se ha podido crear la definición de la propiedad',
   'property.dueDate': 'Vence',
   'property.scheduledDate': 'Programada',
@@ -254,7 +253,6 @@ export const properties: Record<string, string> = {
   'propertiesView.createKey': 'Clave de propiedad',
   'propertiesView.createType': 'Tipo',
   'propertiesView.create': 'Crear',
-  'propertiesView.deleteConfirm': '¿Eliminar esta definición de propiedad?',
   'propertiesView.deleteDesc':
     'No se puede eliminar una propiedad que aún se usa en este espacio. Quítala primero de todos los bloques que la usan.',
   'propertiesView.deleted': 'Definición de propiedad eliminada',

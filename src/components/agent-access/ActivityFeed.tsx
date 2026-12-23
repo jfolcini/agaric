@@ -366,10 +366,8 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
           if (!open) setPendingSessionRevert(null)
         }}
         titleKey="agentAccess.revertSession.confirmTitle"
-        descriptionKey="agentAccess.revertSession.confirmDescription"
         confirmKey="agentAccess.revertSession.confirmAction"
         values={{ count: pendingSessionRevert?.ops.length ?? 0 }}
-        variant="destructive"
         onConfirm={() => void confirmRevertSession()}
       />
     </div>

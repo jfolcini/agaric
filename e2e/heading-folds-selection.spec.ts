@@ -101,7 +101,9 @@ test.describe('A selection with a folded heading @editor', () => {
     await expect(page.getByTestId('batch-toolbar')).toContainText('2 selected')
 
     await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect.poll(() => stored(page, pageId)).toEqual([p, twoA])
 
     await blurEditors(page)

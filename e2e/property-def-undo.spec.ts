@@ -35,7 +35,9 @@ test.describe('Undo a property definition change @settings @editor', () => {
     )
       .getByRole('button', { name: 'Delete property', exact: true })
       .click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Delete property', exact: true })
+      .click()
     await expect(reviewerRow).toHaveCount(0)
 
     await page

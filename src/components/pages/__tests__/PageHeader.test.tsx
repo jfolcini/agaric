@@ -2418,7 +2418,7 @@ describe('PageHeader error paths', () => {
     await user.click(await screen.findByText(/Delete page/i))
 
     // Confirm in the alert dialog
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete page$/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
     // Part A — the delete flow now routes through
@@ -3254,9 +3254,9 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     await choosePageAction(user, /^delete page$/i)
 
-    const headings = await screen.findAllByRole('heading', { name: /^Delete page$/i })
+    const headings = await screen.findAllByRole('heading', { name: 'Move “My Page” to the Trash?' })
     expect(headings).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /^Delete page$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move to Trash' })).not.toHaveClass('bg-destructive')
   })
 
   it('cancelling the confirm dialog returns focus to the page-actions kebab', async () => {
@@ -3296,7 +3296,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     await choosePageAction(user, /^delete page$/i)
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete page$/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
     // IPC reached the backend with the expected shape.
@@ -3339,7 +3339,7 @@ describe('PageHeader delete from the page-actions menu', () => {
       renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
       await choosePageAction(user, /^delete page$/i)
-      await user.click(await screen.findByRole('button', { name: /^Delete page$/i }))
+      await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
       await waitFor(() => {
         expect(useNavigationStore.getState().currentView).toBe(origin)
@@ -3353,7 +3353,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     await choosePageAction(user, /^delete page$/i)
-    const confirmBtn = await screen.findByRole('button', { name: /^Delete page$/i })
+    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
     await waitFor(() => {
@@ -3405,7 +3405,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     render(headerFor(PAGE, 'Projects'))
 
     await choosePageAction(user, /^delete page$/i)
-    await user.click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     // Soft-deleted (in the trash), not purged, and gone from every active read.
     await waitFor(() => {
@@ -3461,7 +3461,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
 
     rerender(headerFor(SEED_IDS.TAG_IDEA, 'idea'))
     await choosePageAction(user, /^delete page$/i)
-    await user.click(await screen.findByRole('button', { name: /^Delete page$/i }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => {
       expect(blocks.get(SEED_IDS.TAG_IDEA)?.['deleted_at']).toBeTruthy()
     })

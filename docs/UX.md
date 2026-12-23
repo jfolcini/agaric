@@ -313,7 +313,13 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Button hierarchy.**
   `outline` for the primary action.
   `ghost` for secondary / icon-only.
-  `destructive` reserved for irreversible deletes (purge from trash, etc.) — restricted because misuse trains the user to ignore the colour.
+  `destructive` (red) only for what nothing in the app brings back, such as deleting from the Trash; used for more, it teaches the user to ignore the colour.
+  A dialog that asks first follows four rules:
+  1. The title asks the question and names the thing: *Move “Trip ideas” to the Trash?*
+  2. The text says only what the title does not, normally whether it can be undone.
+     There is no text when there is nothing to add.
+  3. The buttons are *Cancel* and the title's verb (*Move to Trash*), never *Yes* or *No*.
+  4. Red only when nothing in the app brings it back.
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
@@ -330,12 +336,14 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Confirmation dialogs.**
   Always Radix `AlertDialog` (via `ConfirmDialog`).
   Never a custom `<div>` — focus trap + Escape handling must work.
-  Destructive variants focus Cancel by default.
+  A red dialog focuses Cancel first, any other its confirm button.
+  Its wording and colour follow the four rules under *Button hierarchy*.
 - **Mobile dialog swap.**
   `useDialogOrSheet` renders dialogs as bottom Sheets on phones (`usePhoneLayout`), same `open` / `onOpenChange` API.
   AlertDialog auto-closes on action; Sheet needs explicit `onOpenChange(false)`.
 - **Empty / loading / error.**
   One empty pattern, `EmptyState`: icon, title, optional description and action (`compact` inside a panel).
+  `picture` names the screen where a look has a drawing for it (`LOOKS`), which then takes the icon's place.
   It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.

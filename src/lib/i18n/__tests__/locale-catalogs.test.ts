@@ -117,7 +117,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'attachment.audioLabel',
     'bugReport.logsSize',
     'callout.error',
-    'dialog.no',
     'duePanel.duePanelLabel',
     'graph.filter.no',
     'integrity.table.agenda',
@@ -133,7 +132,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'settings.zoomLabel',
     'status.syncError',
     'toolbar.emoji',
-    'trash.noButton',
     'welcome.exampleIdeasTitle',
   ],
   fr: [

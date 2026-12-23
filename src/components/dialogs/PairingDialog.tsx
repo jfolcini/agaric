@@ -1211,7 +1211,8 @@ export function PairingDialog({
 
       {/* The shared UnpairConfirmDialog */}
       <UnpairConfirmDialog
-        open={!!unpairPeerId}
+        peerId={unpairPeerId}
+        peers={peers}
         onOpenChange={(o) => {
           if (!o) setUnpairPeerId(null)
         }}
@@ -1222,9 +1223,9 @@ export function PairingDialog({
         className="pairing-unpair-confirm"
       />
 
-      {/* Mid-pair close guard. Cancelling a pairing in flight is destructive
-          (the in-flight handshake is dropped). ConfirmDialog auto-closes via
-          onOpenChange(false) on confirm-handler success. */}
+      {/* Mid-pair close guard: cancelling drops the handshake in flight.
+          ConfirmDialog auto-closes via onOpenChange(false) on confirm-handler
+          success. */}
       <ConfirmDialog
         open={confirmCloseOpen}
         onOpenChange={setConfirmCloseOpen}
@@ -1232,7 +1233,6 @@ export function PairingDialog({
         descriptionKey="pairing.confirmCloseDescription"
         cancelKey="pairing.confirmCloseKeep"
         confirmKey="pairing.confirmCloseAction"
-        variant="destructive"
         onConfirm={handleCancel}
         className="pairing-close-confirm"
       />

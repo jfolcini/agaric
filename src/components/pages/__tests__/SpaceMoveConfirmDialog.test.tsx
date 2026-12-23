@@ -167,7 +167,9 @@ describe('SpaceMoveConfirmDialog', () => {
     expect(blocks.get(PAGE)?.['space_id']).toBe(SPACE_A)
     expect(keysOf(PAGE)).toEqual(['note', 'stage'])
 
-    await user.click(within(dialog).getByRole('button', { name: t('spaceMove.lossConfirm') }))
+    const confirm = within(dialog).getByRole('button', { name: t('spaceMove.lossConfirm') })
+    expect(confirm).not.toHaveClass('bg-destructive')
+    await user.click(confirm)
 
     await waitFor(() => {
       expect(onMoved).toHaveBeenCalledWith(1)

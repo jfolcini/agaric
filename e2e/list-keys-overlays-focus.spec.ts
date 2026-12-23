@@ -59,7 +59,7 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
     await waitForBoot(page)
   })
 
-  test('Escape in Trash’s Empty trash confirm keeps the selection, as No does', async ({
+  test('Escape in Trash’s Empty Trash confirm keeps the selection, as Cancel does', async ({
     page,
   }) => {
     await openTrash(page, 2)
@@ -67,16 +67,16 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
     await page.keyboard.press('Space')
     await expect(trashRow(page, 0)).toHaveAttribute('aria-selected', 'true')
 
-    const emptyTrash = page.getByRole('button', { name: 'Empty trash', exact: true })
+    const emptyTrash = page.getByRole('button', { name: 'Empty Trash', exact: true })
     const dialog = activeAlertDialog(page)
     await emptyTrash.click()
-    await expect(dialog.getByRole('button', { name: 'No' })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(selectedTrashRows(page)).toHaveCount(1)
 
     await emptyTrash.click()
-    await dialog.getByRole('button', { name: 'No' }).click()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(selectedTrashRows(page)).toHaveCount(1)
   })
@@ -87,7 +87,7 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
     await expect(historyRow(page, 0)).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
     const dialog = activeAlertDialog(page)
-    await expect(dialog.getByText('Revert 1 operation?')).toBeVisible()
+    await expect(dialog.getByText('Revert 1 change?')).toBeVisible()
 
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -118,7 +118,7 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
       .getByRole('button', { name: 'Delete page' })
       .click()
     const dialog = activeAlertDialog(page)
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeFocused()
 
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)

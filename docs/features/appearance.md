@@ -19,6 +19,13 @@ With Solarized, Dracula or One Dark Pro the two cards are off, and your pick com
 They are off as well while the system asks for more contrast or its own colours.
 A typeface you pick yourself wins over the look's.
 
+In Spore print every journal day has a picture, the print a mushroom leaves on paper.
+The date draws it, so a day has the same one on every device, and each weekday has its colour.
+It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one behind the day's first row.
+It is faint wherever text crosses it, and it is not printed, read aloud or in the way of a click.
+
+An empty Trash, Agenda or Pages view shows a drawing over its words there: a basket, a mushroom under the moon, a young one with its roots.
+
 ## Accent
 
 *Make it yours* › *Accent* recolours buttons, focus rings, icons, hovered and selected rows, links and block references.

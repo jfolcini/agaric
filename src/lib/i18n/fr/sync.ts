@@ -6,11 +6,9 @@
 
 export const sync: Record<string, string> = {
   'device.thisDevice': 'Cet appareil',
-  'device.unpairConfirmTitle': 'Dissocier l’appareil\u00A0?',
+  'device.unpairConfirmTitle': 'Dissocier «\u00A0{{deviceName}}\u00A0»\u00A0?',
   'device.unpairConfirmDescription':
-    'L’association sera supprimée. Vos notes et l’historique de synchronisation restent sur cet appareil. Vous pourrez l’associer à nouveau plus tard pour reprendre la synchronisation.',
-  'device.unpairConfirmAction': 'Oui, dissocier',
-  'device.pairedDevice': 'l’appareil associé',
+    'Il ne se synchronise plus. Vos notes restent sur les deux appareils.',
   'pairing.cancelFailed': 'Impossible d’annuler l’association',
   'pairing.mutationTimedOut': 'l’appareil ne répond plus',
   'pairing.startFailed': 'Impossible de lancer l’association\u00A0: {{message}}',
@@ -65,10 +63,9 @@ export const sync: Record<string, string> = {
   'pairing.cancelButton': 'Annuler',
   'pairing.pairButton': 'Associer',
   'pairing.pairedDevicesTitle': 'Appareils associés',
-  'pairing.confirmCloseTitle': 'Annuler l’association\u00A0?',
-  'pairing.confirmCloseDescription':
-    'L’association est en cours. Fermer cette boîte de dialogue annulera l’échange et l’autre appareil devra tout recommencer.',
-  'pairing.confirmCloseAction': 'Annuler l’association',
+  'pairing.confirmCloseTitle': 'Arrêter l’association\u00A0?',
+  'pairing.confirmCloseDescription': 'Il vous faudra un nouveau code pour réessayer.',
+  'pairing.confirmCloseAction': 'Arrêter',
   'pairing.confirmCloseKeep': 'Poursuivre l’association',
   'pairing.srCountdownMinutes_one': 'La session expire dans {{count}} minute',
   'pairing.srCountdownMinutes_other': 'La session expire dans {{count}} minutes',

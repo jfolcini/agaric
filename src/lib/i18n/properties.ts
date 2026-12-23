@@ -287,8 +287,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
   'advancedQuery.savedViews.delete': 'Delete',
   'advancedQuery.savedViews.deleteTitle': 'Delete "{{name}}"',
-  'advancedQuery.savedViews.deleteConfirm':
-    'Delete saved view "{{name}}"? You can restore it from the Trash.',
+  'advancedQuery.savedViews.deleteConfirm': 'Move the saved view “{{name}}” to the Trash?',
   'advancedQuery.savedViews.deleted': 'Deleted view "{{name}}"',
 
   // Translators: Build Query dialog, Operator dropdown: description shown beside each math symbol
@@ -380,8 +379,8 @@ export const properties: Record<string, string> = {
   'property.loadFailed': 'Failed to load properties',
 
   // Translators: Block property editing: error toasts, the screen-reader label of a property's
-  // remove button, the add button, and the delete confirmation dialog (title + body). In
-  // invalidBoolean, "true" and "false" are the literal values to type: keep them.
+  // remove button, the add button, and the titles of the delete confirmation dialog: deleteConfirm
+  // deletes the property itself, deleteFromPageConfirm only one page's value of it. In invalidBoolean, "true" and "false" are the literal values to type: keep them.
   'property.saveFailed': 'Failed to save property',
   'property.deleteFailed': 'Failed to delete property',
   'property.delete': 'Delete property',
@@ -389,8 +388,8 @@ export const properties: Record<string, string> = {
   'property.invalidNumber': 'Invalid number value',
   'property.invalidBoolean': 'Invalid boolean value — use true or false',
   'property.invalidDatetime': 'Invalid date and time — use YYYY-MM-DD HH:MM',
-  'property.deleteConfirm': 'Delete this property?',
-  'property.deleteConfirmDesc': 'This will remove the property from the block.',
+  'property.deleteConfirm': 'Delete the property “{{name}}”?',
+  'property.deleteFromPageConfirm': 'Delete the property “{{name}}” from this page?',
   'property.createDefFailed': 'Failed to create property definition',
 
   // Translators: Display names of built-in block properties (field labels). "Due" / "Scheduled" =
@@ -447,7 +446,6 @@ export const properties: Record<string, string> = {
 
   // Translators: Settings › Properties delete confirmation (title + body) and toasts. In
   // deleteRefusedInUse, {{reason}} = the app's full sentence saying the property is still in use.
-  'propertiesView.deleteConfirm': 'Delete this property definition?',
   'propertiesView.deleteDesc':
     "A property still in use in this space can't be deleted. Remove it from every block that uses it first.",
   'propertiesView.deleted': 'Property definition deleted',

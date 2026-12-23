@@ -7,6 +7,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   centerOf,
   expect,
@@ -257,3 +258,39 @@ for (const size of ['small', 'medium', 'large'] as const) {
     expect(new Set(middles).size).toBe(1)
   })
 }
+
+for (const font of ['default', 'literata', 'hyperlegible']) {
+  test(`in ${font} a row with inline code, a tag or a block reference is as tall as a plain one @editor @pages`, async ({
+    page,
+  }) => {
+    await page.addInitScript((f) => localStorage.setItem('agaric:note-font', f), font)
+    await waitForBoot(page)
+    await seedPage(page, TITLE, [
+      [0, 'plain text'],
+      [0, 'some `code` here'],
+      [0, `tagged #[${SEED_IDS.TAG_WORK}] here`],
+      [0, `see ((${SEED_IDS.BLOCK_GS_1})) here`],
+    ])
+    await openPageByTitle(page, TITLE)
+    const rows = page.locator(BLOCKS_TEXT)
+    await expect(rows).toHaveCount(4)
+    await expect(rows.nth(2).locator('.tag-ref-chip')).toHaveText('work')
+    await expect(rows.nth(3).locator('.block-ref-chip')).toContainText('Welcome')
+    const heights = await rows.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height),
+    )
+    expect(heights).toEqual([32, 32, 32, 32])
+  })
+}
+
+test('tags on two lines of text keep apart @editor @pages', async ({ page }) => {
+  await waitForBoot(page)
+  await seedPage(page, TITLE, [[0, `#[${SEED_IDS.TAG_WORK}] `.repeat(30).trim()]])
+  await openPageByTitle(page, TITLE)
+  const chips = page.locator(BLOCKS_TEXT).locator('.tag-ref-chip')
+  await expect(chips).toHaveCount(30)
+  const [first, last] = [await box(chips.first()), await box(chips.last())]
+  const lineHeight = 24
+  expect(last.y - first.y).toBeGreaterThanOrEqual(lineHeight)
+  expect(lineHeight - first.height).toBeGreaterThan(0.5)
+})

@@ -88,11 +88,9 @@ export const history: Record<string, string> = {
   'trash.restoreButton': 'Restaurar',
   'trash.purgeButton': 'Eliminar definitivamente',
   'trash.purgeTooltip': 'Eliminar definitivamente (no se puede deshacer)',
-  'trash.permanentlyDeleteTitle': '¿Eliminar definitivamente?',
-  'trash.permanentlyDeleteDescription':
-    'Esta acción no se puede deshacer. Este bloque se eliminará definitivamente.',
-  'trash.noButton': 'No',
-  'trash.yesDeleteButton': 'Sí, eliminar',
+  'trash.permanentlyDeleteTitle': '¿Eliminar «{{name}}» definitivamente?',
+  'trash.permanentlyDeleteDescription': 'No podrás recuperarlo.',
+  'trash.deleteForGood': 'Eliminar definitivamente',
   'trash.selectAllButton': 'Seleccionar todo',
   'trash.deselectAllButton': 'Deseleccionar todo',
   'trash.restoreAllButton': 'Restaurar todo',
@@ -105,17 +103,11 @@ export const history: Record<string, string> = {
   'trash.restoreAllHeaderButton': 'Restaurar todo',
   'trash.moreMenu': 'Más opciones de la papelera',
   'trash.emptyTrashTitle': '¿Vaciar la papelera?',
-  'trash.emptyTrashDescription_one':
-    '¿Eliminar definitivamente {{count}} elemento? No se puede deshacer.',
-  'trash.emptyTrashDescription_other':
-    '¿Eliminar definitivamente {{count}} elementos? No se puede deshacer.',
-  'trash.emptyTrashDescriptionPaginated_one':
-    '¿Eliminar definitivamente todos los elementos de la papelera ({{count}} cargado, hay más)? No se puede deshacer.',
-  'trash.emptyTrashDescriptionPaginated_other':
-    '¿Eliminar definitivamente todos los elementos de la papelera ({{count}} cargados, hay más)? No se puede deshacer.',
-  'trash.restoreAllTitle': '¿Restaurar todos los elementos?',
-  'trash.restoreAllDescription':
-    'Se restaurarán todos los elementos de la papelera a su ubicación original.',
+  'trash.emptyTrashDescription_one': 'Se elimina {{count}} elemento definitivamente.',
+  'trash.emptyTrashDescription_other': 'Se eliminan {{count}} elementos definitivamente.',
+  'trash.emptyTrashDescriptionPaginated': 'Todo lo que contiene se elimina definitivamente.',
+  'trash.restoreAllTitle': '¿Restaurar todo lo que hay en la papelera?',
+  'trash.restoreDescription': 'Cada elemento vuelve a su sitio.',
   'trash.allRestored_one': '{{count}} elemento restaurado',
   'trash.allRestored_other': '{{count}} elementos restaurados',
   'trash.allPurged_one': 'Papelera vaciada ({{count}} elemento eliminado definitivamente)',
@@ -142,16 +134,8 @@ export const history: Record<string, string> = {
   'trash.batchRestoreFailed': 'No se han podido restaurar los bloques seleccionados',
   'trash.batchPurgeFailed': 'No se han podido eliminar definitivamente los bloques seleccionados',
   'trash.batchPurgeStale': 'La lista de la papelera estaba desactualizada y se ha actualizado',
-  'trash.batchPurgeDescription_one':
-    'Esta acción no se puede deshacer. Se eliminará definitivamente {{count}} bloque.',
-  'trash.batchPurgeDescription_other':
-    'Esta acción no se puede deshacer. Se eliminarán definitivamente {{count}} bloques.',
   'trash.batchPurgeTitle_one': '¿Eliminar definitivamente {{count}} elemento?',
   'trash.batchPurgeTitle_other': '¿Eliminar definitivamente {{count}} elementos?',
-  'trash.batchRestoreConfirmDescription_one':
-    'Se restaurará {{count}} bloque (y los descendientes que se eliminaron con él) a su ubicación original.',
-  'trash.batchRestoreConfirmDescription_other':
-    'Se restaurarán {{count}} bloques (y los descendientes que se eliminaron con ellos) a sus ubicaciones originales.',
   'trash.batchRestoreConfirmTitle_one': '¿Restaurar {{count}} elemento?',
   'trash.batchRestoreConfirmTitle_other': '¿Restaurar {{count}} elementos?',
   'trash.editHistoryHint': '¿Cambiaste algo en vez de eliminarlo? Consulta todos los cambios.',
@@ -224,22 +208,18 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip':
     'Deshace todas las operaciones posteriores a este punto — usa la acción Revertir de cada entrada para entradas individuales.',
   'history.restoreToHereTouchLabel': 'Restablecer',
-  'history.restoreToTitle': '¿Restaurar al estado del {{timestamp}}?',
+  'history.restoreToTitle': '¿Volver al {{timestamp}}?',
   'history.restoreToDescription':
-    'Se revertirán todas las operaciones posteriores a este punto. Las operaciones irreversibles (eliminación definitiva) se omitirán. Esta acción también se puede deshacer, y las operaciones originales permanecen en el historial.',
+    'Se deshacen todos los cambios posteriores, salvo lo eliminado definitivamente. También puedes deshacer esto.',
   'history.restoreSuccess_one': '{{count}} operación revertida correctamente',
   'history.restoreSuccess_other': '{{count}} operaciones revertidas correctamente',
   'history.restoreSkipped_one': 'Se ha omitido {{count}} operación irreversible',
   'history.restoreSkipped_other': 'Se han omitido {{count}} operaciones irreversibles',
   'history.restoreFailed': 'No se ha podido restaurar — inténtalo de nuevo',
-  'history.cancelButton': 'Cancelar',
-  'history.restoreButton': 'Restaurar',
-  'history.revertTitle_one': '¿Revertir {{count}} operación?',
-  'history.revertTitle_other': '¿Revertir {{count}} operaciones?',
-  'history.revertDescription_one':
-    'Se creará {{count}} operación nueva que revierte los cambios seleccionados. Las operaciones originales permanecen en el historial.',
-  'history.revertDescription_other':
-    'Se crearán {{count}} operaciones nuevas que revierten los cambios seleccionados. Las operaciones originales permanecen en el historial.',
+  'history.restoreButton': 'Volver',
+  'history.revertTitle_one': '¿Revertir {{count}} cambio?',
+  'history.revertTitle_other': '¿Revertir {{count}} cambios?',
+  'history.revertDescription': 'También puedes revertir esto.',
   'history.revertButton': 'Revertir',
   'history.revertedSuccessfully': 'Revertido correctamente',
   'history.revertPanelFailed': 'No se ha podido revertir',
@@ -277,13 +257,12 @@ export const history: Record<string, string> = {
   'compaction.oldestOpNone': 'Operación más antigua: N/D',
   'compaction.eligibleOps': 'Aptas para la limpieza: {{count}}',
   'compaction.compactNow': 'Compactar ahora',
-  'compaction.confirmTitle': '¿Compactar el registro de operaciones?',
+  'compaction.confirmTitle': '¿Quitar el historial de más de {{days}} días?',
   'compaction.confirmDescription_one':
-    'Se eliminará definitivamente {{count}} operación con más de {{days}} días de antigüedad. Se perderán los datos originales de esta operación. No se puede deshacer.',
+    '{{count}} cambio ya no se podrá ver ni deshacer. Tus notas se quedan como están.',
   'compaction.confirmDescription_other':
-    'Se eliminarán definitivamente {{count}} operaciones con más de {{days}} días de antigüedad. Se perderán los datos originales de estas operaciones. No se puede deshacer.',
-  'compaction.compactButton': 'Compactar',
-  'compaction.cancel': 'Cancelar',
+    '{{count}} cambios ya no se podrán ver ni deshacer. Tus notas se quedan como están.',
+  'compaction.compactButton': 'Quitar',
   'compaction.success_one': 'Se ha compactado {{count}} operación',
   'compaction.success_other': 'Se han compactado {{count}} operaciones',
   'compaction.failed': 'No se ha podido compactar el registro de operaciones',

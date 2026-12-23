@@ -113,7 +113,11 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const [loadError, setLoadError] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [newTagName, setNewTagName] = useState('')
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string
+    name: string
+    usage: number
+  } | null>(null)
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null)
   const { tagColors, colorPickerOpen, setColorPickerOpen, setColor, clearColor } = useTagColors()
   // The view stays mounted across a space switch, so the list must
@@ -476,7 +480,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       size="icon-xs"
                       aria-label={t('tagList.deleteTagLabel')}
                       className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-destructive active:text-destructive active:scale-95"
-                      onClick={() => setDeleteTarget({ id: tag.tag_id, name: tagName })}
+                      onClick={() =>
+                        setDeleteTarget({ id: tag.tag_id, name: tagName, usage: tag.usage_count })
+                      }
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -509,10 +515,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
           if (!open) setDeleteTarget(null)
         }}
         titleKey="tags.deleteTitle"
-        descriptionKey="tags.deleteDescription"
-        cancelKey="tags.deleteCancel"
+        descriptionKey={deleteTarget?.usage ? 'tags.deleteDescription' : 'dialog.cannotUndo'}
         confirmKey="tags.deleteConfirm"
-        values={{ name: deleteTarget?.name ?? '' }}
+        values={{ name: deleteTarget?.name ?? '', count: deleteTarget?.usage ?? 0 }}
         variant="destructive"
         onConfirm={handleConfirmDelete}
       />

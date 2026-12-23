@@ -27,9 +27,8 @@ export function TrashBatchPurgeDialog({
       open={open}
       onOpenChange={onOpenChange}
       titleKey="trash.batchPurgeTitle"
-      descriptionKey="trash.batchPurgeDescription"
-      cancelKey="trash.noButton"
-      confirmKey="trash.yesDeleteButton"
+      descriptionKey="dialog.cannotUndo"
+      confirmKey="trash.deleteForGood"
       values={{ count: selectedCount }}
       variant="destructive"
       onConfirm={onConfirm}

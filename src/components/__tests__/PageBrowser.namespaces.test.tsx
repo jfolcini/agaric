@@ -3,7 +3,7 @@
 // namespaced pages tree view.
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -302,44 +302,8 @@ describe('PageBrowser', () => {
       await user.click(deleteBtn)
 
       // Confirmation dialog should appear
-      expect(await screen.findByText(/Delete page\?/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
-    })
-
-    // Delete is destructive — Cancel must be auto-focused so reflex
-    // Enter dismisses instead of permanently deleting the page. We assert
-    // focus state + no-mutation rather than dialog dismissal alone, because
-    // jsdom's autoFocus + Radix focus-trap timing can lag the Enter event.
-    it('reflex Enter on delete dialog does NOT call delete_block', async () => {
-      const user = userEvent.setup()
-      stubPageRowInvoke(mockedInvoke, {
-        list_pages_with_metadata: () =>
-          pageList([makePage({ id: 'P1', content: 'work/project-a' })]),
-      })
-
-      render(<PageBrowser />)
-      await screen.findByText('project-a')
-
-      const deleteBtn = screen.getByRole('button', { name: 'Delete work/project-a' })
-      await user.click(deleteBtn)
-      expect(await screen.findByText(/Delete page\?/i)).toBeInTheDocument()
-
-      // Wait for Cancel to receive focus (autoFocus is applied in a
-      // post-mount effect by Radix).
-      const cancelBtn = screen.getByRole('button', { name: /Cancel/i })
-      await waitFor(() => {
-        expect(cancelBtn).toHaveFocus()
-      })
-
-      // Reflex Enter on the focused Cancel button must NOT trigger the
-      // destructive action.
-      await user.keyboard('{Enter}')
-
-      // No mutation IPC should have fired. `delete_block` is the command the
-      // dialog's confirm actually sends; the `trash_page` / `delete_page` this
-      // used to name have never existed on the Rust surface, so the assertion
-      // could not fail.
-      expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'delete_block')).toHaveLength(0)
+      expect(await screen.findByText(/^Move “.+” to the Trash\?$/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument()
     })
 
     it('tree leaf items render with a file icon', async () => {

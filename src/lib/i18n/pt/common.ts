@@ -82,13 +82,12 @@ export const common: Record<string, string> = {
   'space.deleteLastTooltipDisabled':
     'Você precisa manter pelo menos um espaço — não é possível excluir o último espaço restante.',
   'space.deleteDisabledInfo': 'Por que este espaço não pode ser excluído',
-  'space.deleteConfirmTitle': "Excluir o espaço '{{name}}'?",
-  'space.deleteConfirmDescription':
-    'Este espaço já precisa estar vazio. Isso não pode ser desfeito.',
+  'space.deleteConfirmTitle': 'Excluir o espaço “{{name}}”?',
+  'space.deleteConfirmDescription': 'Ele está vazio. Isso não pode ser desfeito.',
   'space.deleteConfirmTrashDescription_one':
-    '{{count}} item na Lixeira deste espaço não poderá mais ser restaurado. Isso não pode ser desfeito.',
+    '{{count}} item na Lixeira dele é excluído junto. Isso não pode ser desfeito.',
   'space.deleteConfirmTrashDescription_other':
-    '{{count}} itens na Lixeira deste espaço não poderão mais ser restaurados. Isso não pode ser desfeito.',
+    '{{count}} itens na Lixeira dele são excluídos junto. Isso não pode ser desfeito.',
   'space.deleteFailed': 'Não foi possível excluir o espaço',
   'space.renameFailed': 'Não foi possível renomear o espaço',
   'space.accentFailed': 'Não foi possível atualizar a cor de destaque',
@@ -102,6 +101,7 @@ export const common: Record<string, string> = {
   'action.save': 'Salvar',
   'action.cancel': 'Cancelar',
   'action.delete': 'Excluir',
+  'action.moveToTrash': 'Mover para a Lixeira',
   'action.undo': 'Desfazer',
   'action.redo': 'Refazer',
   'action.retry': 'Tentar novamente',
@@ -211,7 +211,6 @@ export const common: Record<string, string> = {
   'sidebar.properties': 'Propriedades',
   'shortcuts.title': 'Referência rápida',
   'shortcuts.syntaxSection': 'Sintaxe',
-  'dialog.no': 'Não',
   'common.expand': 'Expandir {{section}}',
   'common.collapse': 'Recolher {{section}}',
   'common.empty': '(vazio)',
@@ -302,6 +301,7 @@ export const common: Record<string, string> = {
   'gestures.longPress.desc':
     'Mantenha uma linha pressionada e arraste para movê-la, ou solte para abrir o menu dela.',
   'dialog.cancel': 'Cancelar',
+  'dialog.cannotUndo': 'Isso não pode ser desfeito.',
   'dialog.confirm': 'Confirmar',
   'data.importTitle': 'Importar',
   'data.importDesc':
@@ -601,7 +601,7 @@ export const common: Record<string, string> = {
     '{{count}} blocos têm IDs em formato não padrão (as ações em massa da lixeira os ignoram).',
   'integrity.groupIdsTitle': 'Blocos com IDs em formato não padrão',
   'integrity.groupIdsDetail':
-    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
+    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar Lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
   'integrity.groupIdsAction':
     'Copie o relatório e registre um bug para que o reparo possa ser decidido.',
   'integrity.problem.idForm': 'IDs em formato não padrão',

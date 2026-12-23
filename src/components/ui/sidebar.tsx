@@ -220,7 +220,7 @@ const Sidebar = ({
       <div
         data-slot="sidebar-gap"
         className={cn(
-          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-moderate ease-linear',
+          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-moderate ease-out',
           isResizing && '!transition-none',
           'group-data-[collapsible=offcanvas]:w-0',
           'group-data-[side=right]:rotate-180',
@@ -232,7 +232,7 @@ const Sidebar = ({
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-moderate ease-linear md:flex',
+          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-moderate ease-out md:flex',
           isResizing && '!transition-none',
           side === 'left'
             ? 'left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]'
@@ -318,7 +318,7 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
         // overlay and the rail's resize state isn't read by the mobile
         // layout. Hide on pointer-coarse devices (docs/UX.md § Touch &
         // responsive).
-        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex coarse:hidden',
+        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-out group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex coarse:hidden',
         'in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize',
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
@@ -453,7 +453,7 @@ const SidebarGroupLabel = ({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        'flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-[margin,opacity] duration-moderate ease-linear focus-ring-visible [&>svg]:size-4 [&>svg]:shrink-0',
+        'flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-[margin,opacity] duration-moderate ease-out focus-ring-visible [&>svg]:size-4 [&>svg]:shrink-0',
         // Collapse height (`-mt-8`) AND width (`w-0 overflow-hidden`) in the
         // icon rail: the label text ("Workspace"/"System") otherwise keeps its
         // ~78px min-content width and — because the nav lives in a ScrollArea

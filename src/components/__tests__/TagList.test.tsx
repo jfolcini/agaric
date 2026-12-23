@@ -354,12 +354,10 @@ describe('TagList', () => {
       expect(deleteBtn).toBeInTheDocument()
       await user.click(deleteBtn)
 
-      // AlertDialog should appear with tag name in the description
-      expect(await screen.findByText(/Delete tag\?/i)).toBeInTheDocument()
-      // The tag name appears both in the list and in the dialog description
-      expect(screen.getAllByText(/to-delete/).length).toBeGreaterThanOrEqual(2)
+      expect(await screen.findByText('Delete the tag “to-delete”?')).toBeInTheDocument()
+      expect(screen.getByText("It comes off 2 blocks. You can't undo this.")).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Delete tag' })).toBeInTheDocument()
     })
 
     it('cancelling the dialog keeps the tag', async () => {
@@ -381,7 +379,7 @@ describe('TagList', () => {
 
       // Tag should still be there, dialog should be gone
       expect(screen.getByText('keep-me')).toBeInTheDocument()
-      expect(screen.queryByText(/Delete tag\?/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Delete the tag “.+”\?$/)).not.toBeInTheDocument()
     })
 
     it('confirming the dialog deletes the tag', async () => {
@@ -409,7 +407,7 @@ describe('TagList', () => {
       await user.click(deleteBtn)
 
       // Click Delete (the confirm action)
-      const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+      const confirmBtn = await screen.findByRole('button', { name: 'Delete tag' })
       await user.click(confirmBtn)
 
       // Tag should be removed from the list
@@ -433,13 +431,13 @@ describe('TagList', () => {
       await user.click(findTrashButton(tagRow))
 
       // Strings come from the i18n catalog (t()), not inline literals.
-      expect(await screen.findByText(t('tags.deleteTitle'))).toBeInTheDocument()
-      // The description interpolates the tag name via the {{name}} key.
       expect(
-        screen.getByText(t('tags.deleteDescription', { name: 'i18n-tag' })),
+        await screen.findByText(t('tags.deleteTitle', { name: 'i18n-tag' })),
       ).toBeInTheDocument()
+      // A tag on no block has only the warning.
+      expect(screen.getByText("You can't undo this.")).toBeInTheDocument()
 
-      const cancelBtn = screen.getByRole('button', { name: t('tags.deleteCancel') })
+      const cancelBtn = screen.getByRole('button', { name: t('dialog.cancel') })
       const confirmBtn = screen.getByRole('button', {
         name: new RegExp(`^${t('tags.deleteConfirm')}$`),
       })
@@ -463,7 +461,7 @@ describe('TagList', () => {
       await user.click(findTrashButton(tagRow))
 
       // Ensure the dialog is mounted before running axe.
-      await screen.findByText(t('tags.deleteTitle'))
+      await screen.findByText(t('tags.deleteTitle', { name: 'a11y-delete' }))
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()
@@ -907,7 +905,7 @@ describe('TagList', () => {
       const tagRow = screen.getByText('fail-delete').closest('li') as HTMLElement
       const deleteBtn = findTrashButton(tagRow)
       await user.click(deleteBtn)
-      const confirmBtn = await screen.findByRole('button', { name: /^Delete$/i })
+      const confirmBtn = await screen.findByRole('button', { name: 'Delete tag' })
       await user.click(confirmBtn)
 
       await waitFor(() => {
@@ -935,7 +933,7 @@ describe('TagList', () => {
         render(<TagList />)
         const tag = await screen.findByText('half-deleted')
         await user.click(findTrashButton(tag.closest('li') as HTMLElement))
-        await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+        await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
         await waitFor(() => expect(screen.queryByText('half-deleted')).not.toBeInTheDocument())
         expect(screen.getByText('kept')).toBeInTheDocument()
@@ -1495,7 +1493,7 @@ describe('TagList', () => {
 
         const tag = await screen.findByText('to-purge')
         await user.click(findTrashButton(tag.closest('li') as HTMLElement))
-        await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+        await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
         await waitFor(() =>
           expect(changes).toEqual([
@@ -1555,7 +1553,7 @@ describe('TagList', () => {
       expect(screen.queryByText('beta')).not.toBeInTheDocument()
 
       await user.click(findTrashButton(screen.getByText('alpha').closest('li') as HTMLElement))
-      await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
+      await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
 
       await waitFor(() => expect(tagsBySpace.SPACE_A).toEqual([]))
       expect(tagsBySpace.SPACE_B).toEqual([makeTag('TAG_B', 'beta')])

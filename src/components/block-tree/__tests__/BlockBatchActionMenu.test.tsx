@@ -207,12 +207,9 @@ describe('BlockBatchActionMenu', () => {
     expect(
       within(dialog).getByText(t('blockContext.deleteConfirmTitle', { count: 2 })),
     ).toBeInTheDocument()
-    expect(within(dialog).getByText(t('blockContext.deleteConfirmDescription'))).toBeInTheDocument()
   })
 
-  // `blockContext.deleteConfirmTitle` interpolated {{count}} with no
-  // _one/_other plural forms, so a 1-block selection showed "Delete 1
-  // block(s)?". Hardcoded literal (not re-derived via t()) so a regression
+  // Hardcoded literal (not re-derived via t()) so a regression
   // in the catalog's plural forms reddens this.
   it('uses singular wording in the confirm dialog title for a 1-block selection', () => {
     renderToolbar({
@@ -222,32 +219,35 @@ describe('BlockBatchActionMenu', () => {
     })
 
     const dialog = screen.getByRole('alertdialog')
-    expect(within(dialog).getByText('Delete 1 block?')).toBeInTheDocument()
+    expect(within(dialog).getByText('Move 1 block to the Trash?')).toBeInTheDocument()
   })
 
   it('uses plural wording in the confirm dialog title for a multi-block selection', () => {
     renderToolbar({ selectedBlockIds: ['A', 'B', 'C'], batchDeleteConfirm: true })
 
     const dialog = screen.getByRole('alertdialog')
-    expect(within(dialog).getByText('Delete 3 blocks?')).toBeInTheDocument()
+    expect(within(dialog).getByText('Move 3 blocks to the Trash?')).toBeInTheDocument()
   })
 
   it('confirm action in the dialog calls onBatchDelete', async () => {
     const user = userEvent.setup()
     const { props } = renderToolbar({ batchDeleteConfirm: true })
 
-    await user.click(screen.getByRole('button', { name: t('blockContext.deleteConfirmAction') }))
+    await user.click(screen.getByRole('button', { name: t('action.moveToTrash') }))
 
     expect(props.onBatchDelete).toHaveBeenCalledTimes(1)
   })
 
-  it('styles the confirm action as destructive and focuses Cancel first', () => {
-    renderToolbar({ batchDeleteConfirm: true })
-
-    expect(screen.getByRole('button', { name: t('blockContext.deleteConfirmAction') })).toHaveClass(
+  it('is not red, in the bar or in the dialog: the Trash brings the blocks back', () => {
+    const { unmount } = renderToolbar({ batchDeleteConfirm: false })
+    expect(screen.getByRole('button', { name: t('blockContext.delete') })).not.toHaveClass(
       'bg-destructive',
     )
-    expect(screen.getByRole('button', { name: t('dialog.cancel') })).toHaveFocus()
+    unmount()
+    renderToolbar({ batchDeleteConfirm: true })
+    expect(screen.getByRole('button', { name: t('action.moveToTrash') })).not.toHaveClass(
+      'bg-destructive',
+    )
   })
 
   it('cancel in the dialog requests the dialog to close (onSetBatchDeleteConfirm(false))', async () => {

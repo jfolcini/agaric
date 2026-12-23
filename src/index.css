@@ -1290,6 +1290,65 @@
   --side-room: 25.5rem;
 }
 
+/* The look's picture of a journal day (`DayPicture`), under everything in the pane:
+ * the pane gives up its own ground, which is the page's, or it would hide it. The
+ * print is full only where no text can stand; `--under-text` is as strong as it may
+ * be under the palest text of any weekday (`journal-day-picture.spec.ts`). */
+[data-slot='sidebar-inset']:has([data-day-picture]) {
+  background: none;
+}
+[data-day-picture] {
+  --under-text: rgb(0 0 0 / 0.2);
+  inset: 0 0 auto;
+  /* The hairline of what hangs in the heading's outlet. */
+  border: 0;
+}
+[data-day-picture] > canvas {
+  margin-left: auto;
+}
+/* Full past the reading column's right edge. */
+[data-day-picture='notes'] {
+  --column-end: calc(50% + var(--container-reading) / 2);
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(100% - 240px),
+    var(--under-text) calc(100% - 226px),
+    var(--under-text) var(--column-end),
+    #000 calc(var(--column-end) + 2rem)
+  );
+}
+/* The strip of the formatting toolbar hides the notes that scroll under it, and the
+ * print's faint part with them; past them it lets the print through, or it would cut
+ * it in two while a block is edited. */
+[data-slot='sidebar-inset']:has([data-day-picture='notes']) [data-view-toolbar] > div {
+  background: linear-gradient(
+    to right,
+    var(--background) calc(50% + var(--container-reading) / 2),
+    transparent 0
+  );
+}
+[data-slot='sidebar-inset']:has([data-day-picture='tasks']) [data-view-toolbar] > div {
+  background: linear-gradient(to left, transparent 264px, var(--background) 0);
+}
+/* Fades behind the head of the tasks column (`--tasks-head`, from the picture's top). */
+[data-day-picture='tasks'] {
+  mask-image:
+    linear-gradient(to right, transparent calc(100% - 264px), #000 calc(100% - 250px)),
+    linear-gradient(
+      #000 calc(var(--tasks-head) - 41px),
+      var(--under-text) calc(var(--tasks-head) + 5px),
+      var(--under-text) calc(var(--tasks-head) + 59px),
+      transparent calc(var(--tasks-head) + 103px)
+    );
+  mask-composite: intersect;
+}
+/* From the scroller's corner, past its padding; full behind the bookmark's row alone. */
+[data-day-picture='phone'] {
+  top: calc(-1 * var(--pane-gutter));
+  right: calc(-1 * var(--pane-gutter));
+  mask-image: linear-gradient(#000 3rem, var(--under-text) 4rem);
+}
+
 /* Settings' panel is centred on the page editor's axis, and its tab
  * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
  * centring leaves; a pane too narrow for that pushes the column right. */
@@ -2187,7 +2246,7 @@
 /* Inline code inside the editor — visible background so the user
    knows they're typing inside a code span, not plain text. */
 .ProseMirror code {
-  @apply bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono;
+  @apply bg-muted rounded-sm px-1 py-0.5 text-[0.85em] leading-none font-mono;
 }
 
 /* Table styles inside the editor (TipTap table extension). Without these,
@@ -2445,7 +2504,9 @@ mark[data-highlight-color='purple'] {
 .tag-ref-chip {
   @apply inline-flex items-center rounded-sm bg-muted font-medium text-muted-foreground;
   font-size: 0.85em;
-  padding: 0.15em 0.5em;
+  padding: 0.1em 0.5em;
+  /* More than the padding: a chip must not make its line taller, in Literata too. */
+  margin-block: -0.15em;
 }
 .tag-ref-chip:hover,
 .tag-ref-chip:active {
@@ -2456,7 +2517,9 @@ mark[data-highlight-color='purple'] {
 .block-ref-chip {
   @apply inline-flex items-center rounded-md bg-block-ref text-block-ref-foreground font-semibold;
   font-size: 0.85em;
-  padding: 0.15em 0.5em;
+  padding: 0.1em 0.5em;
+  /* More than the padding: a chip must not make its line taller, in Literata too. */
+  margin-block: -0.15em;
   /* #4228 — the resolve-store title is capped to one line / 60 chars at the
      seed (`normalizeBlockRefTitle`, `@/lib/block-title`), but without an
      explicit bound here a long single line still grows the chip past its
@@ -2558,6 +2621,8 @@ mark[data-highlight-color='purple'] {
   @variant coarse {
     font-size: 0.9em;
     padding: 0.25em 0.75em;
+    /* These are taller than a line: without the room, chips on two lines overlap. */
+    margin-block: 0;
   }
 }
 

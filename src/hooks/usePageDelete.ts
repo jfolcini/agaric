@@ -1,10 +1,9 @@
 /**
  * usePageDelete — thin PageBrowser adapter over the shared page-delete flow.
  *
- * It supplies the browser's established copy, removes a successfully deleted
- * row through the browser-owned setter, and asks the browser to reload after a
- * successful Undo restore. Dialog, IPC, resolve-cache, and toast lifecycle all
- * remain owned by `usePageDeleteAction`.
+ * It removes a successfully deleted row through the browser-owned setter, and
+ * asks the browser to reload after a successful Undo restore. Dialog, IPC,
+ * resolve-cache, and toast lifecycle all remain owned by `usePageDeleteAction`.
  */
 
 import { useCallback } from 'react'
@@ -36,13 +35,6 @@ export function usePageDelete(
     (target: DeleteTarget | null) => {
       if (!target) return
       requestDelete(target.id, target.name, {
-        confirmCopy: {
-          titleKey: 'pageBrowser.deletePage',
-          descriptionKey: 'pageHeader.deleteConfirm',
-          confirmKey: 'pageBrowser.delete',
-          cancelKey: 'pageBrowser.cancel',
-          values: { name: target.name },
-        },
         onDeleted: (pageId) => {
           setPages((prev) => prev.filter((page) => page.id !== pageId))
         },

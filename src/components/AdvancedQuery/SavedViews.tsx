@@ -161,10 +161,8 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
         }}
-        variant="destructive"
-        titleKey="advancedQuery.savedViews.delete"
-        descriptionKey="advancedQuery.savedViews.deleteConfirm"
-        confirmKey="advancedQuery.savedViews.delete"
+        titleKey="advancedQuery.savedViews.deleteConfirm"
+        confirmKey="action.moveToTrash"
         values={{ name: deleteTarget?.name ?? '' }}
         onConfirm={handleDelete}
       />

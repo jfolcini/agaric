@@ -4,7 +4,7 @@
 // `list_trash` returns each id as stored, while `purge_blocks_by_ids` and
 // `restore_blocks_by_ids` canonicalise the ids they receive (uppercase) and
 // match them byte for byte. A trashed row whose stored id is not canonical is
-// therefore listed but never matched: "Empty trash" and "Restore all" resolved
+// therefore listed but never matched: "Empty Trash" and "Restore all" resolved
 // with a count of 0, the dialog closed, and no toast followed, so the list
 // looked stuck. This spec stores two trashed pages under lowercase ids, then
 // asserts each action reports its failure and the rows are still listed after
@@ -105,16 +105,16 @@ describe('Agaric real-backend Trash: a bulk action that matches nothing says so 
     await trashUnderLowercaseIds()
   })
 
-  it('Empty trash reports its failure and the rows stay listed', async () => {
+  it('Empty Trash reports its failure and the rows stay listed', async () => {
     await openTrashListingAll()
-    await runHeaderAction('trash-empty-trash-btn', 'Yes, delete')
+    await runHeaderAction('trash-empty-trash-btn', 'Empty Trash')
     await waitForToast('Failed to empty trash')
     await openTrashListingAll()
   })
 
   it('Restore all reports its failure and the rows stay listed', async () => {
     await openTrashListingAll()
-    await runHeaderAction('trash-restore-all-btn', 'Restore')
+    await runHeaderAction('trash-restore-all-btn', 'Restore all')
     await waitForToast('Failed to restore all items')
     await openTrashListingAll()
   })

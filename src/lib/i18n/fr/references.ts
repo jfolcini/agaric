@@ -162,11 +162,12 @@ export const references: Record<string, string> = {
   'tags.renameTitle': 'Renommer l’étiquette',
   'tags.renameDescription': 'Saisissez un nouveau nom pour cette étiquette.',
   'tags.renamePlaceholder': 'Nom de l’étiquette',
-  'tags.deleteTitle': 'Supprimer l’étiquette\u00A0?',
-  'tags.deleteDescription':
-    'L’étiquette “{{name}}” sera supprimée. Cette action est irréversible. Les blocs qui utilisent cette étiquette perdront la référence.',
-  'tags.deleteConfirm': 'Supprimer',
-  'tags.deleteCancel': 'Annuler',
+  'tags.deleteTitle': 'Supprimer l’étiquette «\u00A0{{name}}\u00A0»\u00A0?',
+  'tags.deleteDescription_one':
+    'Elle est retirée de {{count}} bloc. Cette action est irréversible.',
+  'tags.deleteDescription_other':
+    'Elle est retirée de {{count}} blocs. Cette action est irréversible.',
+  'tags.deleteConfirm': 'Supprimer l’étiquette',
   'tagList.empty':
     'Aucune étiquette pour l’instant. Créez-en une ci-dessus pour organiser vos blocs.',
   'taggedItems.title': 'Titre',

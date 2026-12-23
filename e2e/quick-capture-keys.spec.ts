@@ -23,10 +23,12 @@ test('Ctrl+Enter in Quick capture saves the text to today’s journal @journal',
 
 /** The OS hotkey opens Quick capture while the person is already typing the note. */
 test('typing as Quick capture opens keeps every letter @journal', async ({ page }) => {
+  // The dialog's chunk loads once the app is idle, and until it has run nothing takes the keys.
+  const chunk = page.waitForEvent('requestfinished', (request) =>
+    /\/QuickCaptureDialog-[^/]*\.js$/.test(request.url()),
+  )
   await waitForBoot(page)
-  // The overlay chunks load once the app is idle.
-  await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
-  await page.waitForLoadState('networkidle')
+  await page.evaluate((url) => import(url), (await chunk).url())
 
   await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: '' })
   await page.keyboard.type('Milk and eggs', { delay: 40 })

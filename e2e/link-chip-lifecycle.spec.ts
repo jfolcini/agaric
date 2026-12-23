@@ -163,7 +163,7 @@ async function removeInEditor(
 async function restoreAllFromTrash(page: Page): Promise<void> {
   await navigateToView(page, 'Trash')
   await page.getByTestId('trash-restore-all-btn').click()
-  await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Restore all', exact: true }).click()
   await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
 }
 
@@ -279,7 +279,9 @@ test.describe('link chips follow their target @editor @pages @journal @spaces', 
     await showJournalPages(page)
     const row = page.locator('[data-page-item]').filter({ hasText: today })
     await row.getByRole('button', { name: 'Delete page' }).click()
-    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
     await expect(row).toHaveCount(0)
 
     // The journal now caches a page map without today's page.

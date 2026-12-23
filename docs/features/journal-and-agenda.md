@@ -24,6 +24,7 @@ Within six days of today, that line opens with how far off the day is: *Today*, 
 Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
 The Week view is titled by its range and the Month view by its month.
 On a phone the top bar names the date instead.
+In the Spore print look each day has a picture at its top right (see [appearance.md](appearance.md#look)).
 
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.
