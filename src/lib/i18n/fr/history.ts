@@ -109,8 +109,7 @@ export const history: Record<string, string> = {
   'trash.restoreDescription': 'Chaque élément revient à sa place.',
   'trash.allRestored_one': '{{count}} élément restauré',
   'trash.allRestored_other': '{{count}} éléments restaurés',
-  'trash.allPurged_one': 'Corbeille vidée ({{count}} élément supprimé définitivement)',
-  'trash.allPurged_other': 'Corbeille vidée ({{count}} éléments supprimés définitivement)',
+  'trash.allPurged': 'Corbeille vidée',
   'trash.emptyTrashFailed': 'Impossible de vider la corbeille',
   'trash.emptyTrashPartial_one':
     '{{count}} élément supprimé avant qu’une erreur n’interrompe le vidage de la corbeille',

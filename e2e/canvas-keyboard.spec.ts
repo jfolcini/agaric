@@ -137,6 +137,7 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
       cursor: null,
       limit: 100,
       scope: SCOPE,
+      includeEmpty: false,
     })
     expect(trashed.items.map((row) => row.content)).toEqual(['Beta card'])
   })

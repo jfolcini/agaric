@@ -202,6 +202,7 @@ test.describe('Markdown mirror, renamed and moved files (#5363) @markdown @pages
         cursor: null,
         limit: 100,
         scope: PERSONAL,
+        includeEmpty: false,
       })
       expect(trashed.items.map((row) => row.content)).not.toContain('Strayed file')
       await openPage(page, 'Strayed file')

@@ -435,7 +435,7 @@ export function TrashView(): React.ReactElement {
       clearSelection()
       setConfirmEmptyTrash(false)
       if (result.affected_count > 0) {
-        notify.success(t('trash.allPurged', { count: result.affected_count }))
+        notify.success(t('trash.allPurged'))
       } else if (blocks.length > 0) {
         logger.warn('TrashView', 'empty trash changed nothing', {
           listed: blocks.length,

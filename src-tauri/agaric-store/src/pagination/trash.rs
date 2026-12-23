@@ -17,7 +17,7 @@ use agaric_core::error::AppError;
 ///
 /// Ordered by `(deleted_at DESC, id ASC)` — most recently deleted first.
 ///
-/// A block with no text, children, files or properties is left out unless
+/// A block with no text, children, files, properties or tags is left out unless
 /// `include_empty`: restoring it gives nothing back, and only Empty Trash,
 /// which removes what is not listed too, asks for it. `count_trash_inner`
 /// repeats the condition.
@@ -73,7 +73,8 @@ pub async fn list_trash(
                 OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
                 OR EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
                 OR EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = b.id)
-                OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id))
+                OR EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
+                OR EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id))
          ORDER BY b.deleted_at DESC, b.id ASC
          LIMIT ?4"#,
         cursor_flag,   // ?1

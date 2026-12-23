@@ -1225,7 +1225,7 @@ export const references: Record<string, string> = {
   'search.help.regex.inlineFlags':
     'Inline flags <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> are supported.',
   'search.help.regex.bypassesFts':
-    'A pattern is <strong>slower</strong> because it reads every block. A filter beside it helps, and so does saying where the match stands: <mono>^foo</mono> (at the start), <mono>bar$</mono> (at the end), <mono>\\bword\\b</mono> (a word on its own).',
+    'A pattern is <strong>slower</strong> and looks only through the newest blocks that fit the filters beside it, so a filter helps. So does saying where the match stands: <mono>^foo</mono> (at the start), <mono>bar$</mono> (at the end), <mono>\\bword\\b</mono> (a word on its own).',
   // `lnk` (not `link`) is intentional: `<link>` is a void HTML element,
   // so the Trans HTML parser would self-close it and drop the inner text.
   'search.help.regex.seeAlso':

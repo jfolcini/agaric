@@ -635,7 +635,7 @@ export const references: Record<string, string> = {
   'search.help.regex.inlineFlags':
     'Les indicateurs en ligne <mono>(?i)</mono> / <mono>(?m)</mono> / <mono>(?s)</mono> / <mono>(?x)</mono> sont pris en charge.',
   'search.help.regex.bypassesFts':
-    'Un motif est <strong>plus lent</strong> car il lit chaque bloc. Ajouter un filtre aide, tout comme dire où se trouve la correspondance\u00A0: <mono>^foo</mono> (au début), <mono>bar$</mono> (à la fin), <mono>\\bword\\b</mono> (un mot seul).',
+    'Un motif est <strong>plus lent</strong> et ne parcourt que les blocs les plus récents qui passent les filtres\u00A0; ajouter un filtre aide donc, tout comme dire où se trouve la correspondance\u00A0: <mono>^foo</mono> (au début), <mono>bar$</mono> (à la fin), <mono>\\bword\\b</mono> (un mot seul).',
   'search.help.regex.seeAlso':
     'Tout le reste\u00A0: <lnk>syntaxe regex de Rust</lnk>. La recherche dans la page (<mono>Ctrl+F</mono>) lit les motifs comme JavaScript, donc certains ne fonctionnent qu’à l’un des deux endroits.',
   'search.help.regex.seeAlsoLinkLabel': 'Documentation de la syntaxe regex de Rust',

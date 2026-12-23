@@ -1371,7 +1371,8 @@ fn tool_desc_list_trash() -> ToolDescription {
         name: TOOL_LIST_TRASH.to_string(),
         description: "List the soft-deleted blocks of a space, newest deletion first, with \
                       cursor pagination. A block deleted with its parent is not listed: restoring \
-                      the parent restores it. Pass a row's id and deleted_at to restore_block."
+                      the parent restores it. Nor is one with no text, children, files, properties \
+                      or tags. Pass a row's id and deleted_at to restore_block."
             .to_string(),
         input_schema: json!({
             "type": "object",

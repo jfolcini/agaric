@@ -334,7 +334,8 @@ function hasSomethingToRestore(b: Record<string, unknown>): boolean {
     ['todo_state', 'priority', 'due_date', 'scheduled_date'].some((key) => b[key] != null) ||
     [...blocks.values()].some((child) => child['parent_id'] === id) ||
     [...attachments.values()].some((file) => file['block_id'] === id) ||
-    (properties.get(id)?.size ?? 0) > 0
+    (properties.get(id)?.size ?? 0) > 0 ||
+    (blockTags.get(id)?.size ?? 0) > 0
   )
 }
 

@@ -66,8 +66,6 @@ interface SyncStore {
   peers: PeerInfo[]
   /** The latest sync known: this session's, or one a paired device's row stored. */
   lastSyncedAt: string | null
-  opsReceived: number
-  opsSent: number
   peerProgress: Record<string, PeerSyncProgress>
   /**
    * Spaces whose changes are not sent to other devices, as the backend's last
@@ -81,8 +79,6 @@ interface SyncStore {
   setExportRefusedSpaces: (spaceIds: string[]) => void
   setPeers: (peers: PeerInfo[]) => void
   updateLastSynced: (timestamp: string) => void
-  setOpsReceived: (count: number) => void
-  setOpsSent: (count: number) => void
   recordPeerProgress: (peerId: string, update: SyncProgressUpdate) => void
   reset: () => void
 }
@@ -94,8 +90,6 @@ const INITIAL_STATE = {
   waitingFor: null as string | null,
   peers: [] as PeerInfo[],
   lastSyncedAt: null as string | null,
-  opsReceived: 0,
-  opsSent: 0,
   peerProgress: {} as Record<string, PeerSyncProgress>,
   exportRefusedSpaces: [] as string[],
 }
@@ -133,14 +127,6 @@ export const useSyncStore = create<SyncStore>((set) => ({
 
   updateLastSynced: (timestamp: string) => {
     set({ lastSyncedAt: timestamp })
-  },
-
-  setOpsReceived: (count: number) => {
-    set({ opsReceived: count })
-  },
-
-  setOpsSent: (count: number) => {
-    set({ opsSent: count })
   },
 
   recordPeerProgress: (peerId, update) => {
