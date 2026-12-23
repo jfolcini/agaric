@@ -646,6 +646,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',
   'settings.search.tooltipDelay': 'hover hints',

@@ -388,6 +388,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
   'settings.search.motion': 'Bewegung Effekte Übergänge',
   'settings.search.tooltipDelay': 'Hinweise Mauszeiger',

@@ -385,6 +385,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
   'settings.search.motion': 'movimiento efectos transiciones',
   'settings.search.tooltipDelay': 'ayuda al pasar el ratón',

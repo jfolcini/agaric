@@ -12,6 +12,7 @@ import { Check } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
 import { type ResolvedTheme, THEME_CLASSES, type ThemePreference, useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
@@ -30,10 +31,7 @@ export function ThemeCards(): React.ReactElement {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
   return (
-    <div className="@container space-y-3">
-      <p id="theme-label" className="text-sm font-medium">
-        {t('settings.themeLabel')}
-      </p>
+    <SettingRow stacked label={<span id="theme-label">{t('settings.themeLabel')}</span>}>
       <ToggleGroup
         type="single"
         variant="cards"
@@ -60,7 +58,7 @@ export function ThemeCards(): React.ReactElement {
           </ToggleGroupCard>
         ))}
       </ToggleGroup>
-    </div>
+    </SettingRow>
   )
 }
 

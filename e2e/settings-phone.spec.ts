@@ -104,22 +104,30 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await expect(page.getByTestId('mobile-sidebar-trigger')).toBeVisible()
   })
 
-  test('the search finds the text size by "font" and lands on its row', async ({ page }) => {
+  test('the search finds the text size and the typeface by "font", and lands on each row', async ({
+    page,
+  }) => {
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')
 
-    await page.getByRole('combobox', { name: 'Find a setting' }).fill('font')
-    await expect(sectionList(page)).toHaveCount(0)
-    const result = page.getByRole('option')
-    await expect(result).toHaveText('Note text sizeAppearance')
-    expect((await result.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await result.click()
+    for (const name of ['Note text size', 'Note typeface']) {
+      await page.getByRole('combobox', { name: 'Find a setting' }).fill('font')
+      await expect(sectionList(page)).toHaveCount(0)
+      await expect(page.getByRole('option')).toHaveText([
+        'Note text sizeAppearance',
+        'Note typefaceAppearance',
+      ])
+      const result = page.getByRole('option', { name })
+      expect((await result.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await result.click()
 
-    const row = page
-      .getByTestId('settings-panel-appearance')
-      .locator('[data-slot="setting-row"]', { hasText: 'Note text size' })
-    await expect(row).toBeFocused()
-    await expect(row).toBeInViewport({ ratio: 1 })
+      const row = page
+        .getByTestId('settings-panel-appearance')
+        .locator('[data-slot="setting-row"]', { hasText: name })
+      await expect(row).toBeFocused()
+      await expect(row).toBeInViewport({ ratio: 1 })
+      await backToSections(page).click()
+    }
   })
 
   test('a stored section opens straight away, with Back to the list', async ({ page }) => {

@@ -5,7 +5,7 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { settingDescriptionId } from '@/components/ui/setting-row'
+import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
 import { useNoteFont } from '@/hooks/useNoteFont'
 import { cn } from '@/lib/utils'
@@ -22,20 +22,16 @@ export function NoteFontCards(): React.ReactElement {
   const { t } = useTranslation()
   const { noteFont, setNoteFont } = useNoteFont()
   return (
-    <div className="@container space-y-3">
-      <div className="space-y-1">
-        <p id="note-font-label" className="text-sm font-medium">
-          {t('settings.noteFontLabel')}
-        </p>
-        <p id={settingDescriptionId('note-font')} className="text-xs text-muted-foreground">
-          {t('settings.noteFontHelp')}
-        </p>
-      </div>
+    <SettingRow
+      stacked
+      label={<span id="note-font-label">{t('settings.noteFontLabel')}</span>}
+      description={<span id="note-font-description">{t('settings.noteFontHelp')}</span>}
+    >
       <ToggleGroup
         type="single"
         variant="cards"
         aria-labelledby="note-font-label"
-        aria-describedby={settingDescriptionId('note-font')}
+        aria-describedby="note-font-description"
         value={noteFont}
         onValueChange={(next) => {
           const picked = FONTS.find(({ value }) => value === next)
@@ -56,6 +52,6 @@ export function NoteFontCards(): React.ReactElement {
           </ToggleGroupCard>
         ))}
       </ToggleGroup>
-    </div>
+    </SettingRow>
   )
 }

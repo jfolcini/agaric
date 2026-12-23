@@ -34,6 +34,8 @@ A font check in block mode alone missed every leak: the chips there sit outside 
 
 ## Met on the way
 
+Main gained *Find a setting* (#7604) meanwhile. Git merged the two cleanly and three tests went red: the search lands on `SettingRow`s only, and the cards were not. Both are one now, in its new `stacked` form, and *Note typeface* is in the list.
+
 `just ui-review` could not shoot the Pages filter in light desktop, on main either: the tour pressed Escape again before the *New page* dialog's list had closed, and the list took every press. `dismiss` waits for each layer now.
 
 ## Review
