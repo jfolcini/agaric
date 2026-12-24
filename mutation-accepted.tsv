@@ -757,3 +757,13 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (f
 frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
 # #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
 frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	5	1	if (box === null || row === undefined) return
+# useJournalBlockCreation: without a space, a template or the block the read fails, and the catch answers the same first block; the checks are for the type
+frontend	src/hooks/useJournalBlockCreation.ts	ConditionalExpression	28	1	if (first === undefined || spaceId == null) return first?.id
+frontend	src/hooks/useJournalBlockCreation.ts	OptionalChaining	15	1	const caret = template?.findIndex((block) => block.caret) ?? -1
+frontend	src/hooks/useJournalBlockCreation.ts	OptionalChaining	8	1	return buildFlatTree(blocks, pageId)[caret]?.id ?? first.id
+# useFocusMode: the page always has an active element, the body at least; the check is for the type
+frontend	src/hooks/useFocusMode.tsx	ConditionalExpression	5	1	if (focused !== null && focused !== document.body && focused.getClientRects().length > 0) return
+# useFocusMode: a rescue too many finds the focus in place and leaves it
+frontend	src/hooks/useFocusMode.tsx	ArrowFunction	8	1	return () => clearTimeout(timer)
+# useFocusOnClose: what can have the focus can lose it; the check is for the type
+frontend	src/hooks/useFocusOnClose.ts	ConditionalExpression	5	1	if (document.activeElement instanceof HTMLElement) document.activeElement.blur()

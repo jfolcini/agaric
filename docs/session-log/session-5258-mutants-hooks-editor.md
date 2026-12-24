@@ -9,7 +9,7 @@ What was dead and went:
 - `useVirtualizedGroupedRows` had `enabled: scroller !== null` from #7800; #7809's cleanup, which forgets the offset before the next scroller attaches, does the same job. Both PRs' specs in `journal-panels.spec.ts` pass without it.
 - `use-block-dnd`: guards for ids the list always holds, and the single-block path, which is the multi-block one with one root.
 - `useListMultiSelect`: the signature ref around an effect that already runs only when the signature changes.
-- `useAppDialogs`: the setter that emptied Quick Capture's prefill on close, as each opening sets its own.
+- `useAppDialogs`: the setter that emptied Quick Capture's prefill on close. The dialog stays mounted and takes a prefill once, as it changes, so an old one is not added again.
 - One-line guards for the type's sake in `block-value-write`, `useUndoShortcuts`, `agenda-filters`, `open-page-folder`, `SelectionToolbar`, `useDebouncedContentCommit`, `useLeftOutNotices`, `PageModeEditor` and `error-display`.
 
 No product bug and no flake came out of it.
