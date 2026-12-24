@@ -88,9 +88,10 @@ export const expandUrl = (url, version) => url.replaceAll('{version}', version)
 
 /**
  * Return pins.txt with `name` at `version` and every one of its assets'
- * sha256 recomputed by `sha256Of(url)`. Other lines are untouched.
+ * sha256 recomputed by `sha256Of(url)`, once `checkAge(pin)` accepts them.
+ * Other lines are untouched.
  */
-export async function bumpText(text, name, version, sha256Of) {
+export async function bumpText(text, name, version, sha256Of, checkAge) {
   const { versions, assets } = parsePins(text)
   const pin = versions.get(name)
   if (!pin) throw new Error(`pins.txt has no version line for ${name}`)
@@ -100,6 +101,7 @@ export async function bumpText(text, name, version, sha256Of) {
     const sha = await sha256Of(expandUrl(a.url, version))
     lines[a.line] = lines[a.line].replace(a.sha256, sha)
   }
+  await checkAge(pin)
   return lines.join('\n')
 }
 
@@ -397,8 +399,13 @@ async function main(argv) {
     }
     const before = readFileSync(pinsPath, 'utf8')
     const lastModified = []
-    const after = await bumpText(before, name, version, (url) => sha256OfUrl(url, lastModified))
-    await checkAge(parsePins(before).versions.get(name), lastModified)
+    const after = await bumpText(
+      before,
+      name,
+      version,
+      (url) => sha256OfUrl(url, lastModified),
+      (pin) => checkAge(pin, lastModified),
+    )
     writeFileSync(pinsPath, after)
     console.log(`pins.txt: ${name} -> ${version}; review the sha256 diff before committing`)
     return 0

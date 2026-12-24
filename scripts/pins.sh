@@ -130,7 +130,7 @@ pin_install() {
       # The features CI and the dev DB need; the default ones add three databases.
       [ "$name" != sqlx-cli ] || set -- --no-default-features --features rustls,sqlite
       cargo install --locked --force --path "$tmp/out/$name-$version" "$@"
-      return
+      bins=""
       ;;
     *.tar.* | *.tgz) tar -xf "$file" -C "$tmp/out" ;;
     *.gz) gunzip -c "$file" >"$tmp/out/$bin" ;;
@@ -141,6 +141,8 @@ pin_install() {
     [ -f "$found" ] || die "want one file named $bin in ${line##* }"
     install -m 0755 "$found" "$dest/$bin"
   done
+  found="$(PATH="$PATH:$dest" command -v "$bin")"
+  [ "$found" -ef "$dest/$bin" ] || die "$found comes before $dest on PATH and hides $name $version; delete it"
 }
 
 case "${1:-}" in
