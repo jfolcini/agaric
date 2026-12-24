@@ -231,13 +231,13 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # `mutation-accepted.tsv` is read only by the mutation lanes' scripts, never by a validate lane.
 # The root lint configs (`.nsprc`, `osv-scanner.toml`, `.oxlintrc.json`,
 # `.oxfmtrc.json`, `_typos.toml`) are read by `lint`'s hooks, which the shared
-# SKIP list keeps on whenever `ci` is set; `.mcp.json` and `components.json` by
-# editor tooling and `lint`'s node tests; `packaging/` by the release and
+# SKIP list keeps on whenever `ci` is set; `components.json` by
+# editor tooling; `packaging/` by the release and
 # publish workflows, and the AppImage's metainfo also by the Linux bundle
 # (`desktop_re`). `.sqruff`, `.markdownlint-cli2.jsonc`, `.nvmrc`, `.npmrc` and
 # `pins.txt` stay fail-closed: the first two have hooks `ci` alone skips, the
 # rest change a toolchain.
-ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/)'
+ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|components\.json)$|^packaging/)'
 # Read only by the vitest tests (`check-stryker-modules`, `run-mutation`,
 # `page-blocks.reorder`) and the mutation lanes, which key on them themselves.
 vitest_reads_re='^stryker\.(config|modules|vitest\.config)\.mjs$'

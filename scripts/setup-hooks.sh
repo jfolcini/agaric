@@ -3,11 +3,10 @@
 #
 # prek runs the hooks in prek.toml, but it does NOT ship their tools — each
 # hook shells out to a binary (local `language = "system"` hooks) or is built
-# by prek from a pinned upstream repo (the `gitleaks` / `actionlint` Go hooks
-# and the `conventional-pre-commit` Python hook). Without the underlying
-# toolchain on the box, the very first `git commit` aborts. This script
-# installs that toolchain so a fresh clone — or a fresh dev VM — is
-# commit/push-ready, mirroring CI's install set in
+# by prek from a pinned upstream repo (the `gitleaks` / `actionlint` Go hooks).
+# Without the underlying toolchain on the box, the very first `git commit`
+# aborts. This script installs that toolchain so a fresh clone — or a fresh dev
+# VM — is commit/push-ready, mirroring CI's install set in
 # `.github/workflows/_validate.yml` so the local gate matches CI.
 #
 # Target platforms: Ubuntu 24.04 / 26.04 (primary — apt), other Linux
@@ -36,7 +35,7 @@
 # Every tool installs at the exact version in pins.txt, the same one CI reads,
 # and replaces a differing one already on PATH (#3602, #3611). A tarball this
 # script downloads itself is checked against its pins.txt sha256 (AGENTS.md
-# § Supply-chain pinning); binstall, `uv tool` and `cargo install` take no hash,
+# § Supply-chain pinning); binstall and `cargo install` take no hash,
 # so for them the exact version is the pin.
 set -uo pipefail
 
@@ -160,56 +159,11 @@ ensure_cargo_binstall() {
   fi
 }
 
-# uv is the only way zizmor installs on a box whose proxy 403s binstall's
-# GitHub API lookup: binstall then builds from source, and zizmor's dependency
-# tree needs a newer rustc than rust-toolchain.toml pins, so both cargo paths
-# fail (#4808). That is arch-independent, hence a matrix covering every
-# platform this repo builds on rather than binstall's Linux-only one. uv also
-# runs .mcp.json's code-review-graph, which needs no cargo — hence
-# ~/.local/bin, exported onto PATH above.
-#
-# Tarball-and-digest, never upstream's install.sh: a downloaded file reaching
-# a shell is the download-then-run Scorecard flags (#215) whatever verifies it.
-#
-UV_VERSION="$(pin version uv)"
-ensure_uv() {
-  if have uv; then
-    ok "uv (already installed)"
-    return
-  fi
-  if ! pin asset uv "$PLATFORM" >/dev/null 2>&1; then
-    warn "no pinned uv build for ${OS}-$(uname -m) — zizmor may be MISSING; it now rests on binstall finding a prebuilt, since a source build hits the rust-toolchain.toml pin"
-    return
-  fi
-  note "installing uv (zizmor's wheel installer)…"
-  local dest="$HOME/.local/bin" tmp
-  tmp="$(mktemp -d)"
-  # Same guard, same reasoning as ensure_cargo_binstall above (#3622).
-  if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
-    warn "mktemp -d failed (no writable temp dir?) — skipping the uv download"
-    return
-  fi
-  mkdir -p "$dest"
-  # Verify the pinned digest, then extract the two binaries. No downloaded
-  # content is ever handed to a shell interpreter.
-  if pin fetch uv "$PLATFORM" "$tmp/uv.tgz" \
-    && tar -xzf "$tmp/uv.tgz" -C "$tmp" --strip-components=1 \
-    && install -m 0755 "$tmp/uv" "$dest/uv" \
-    && install -m 0755 "$tmp/uvx" "$dest/uvx" \
-    && have uv; then
-    ok "uv ${UV_VERSION} (prebuilt, ${PLATFORM})"
-  else
-    warn "uv download/verify failed — zizmor may be MISSING; it now rests on binstall finding a prebuilt, since a source build hits the rust-toolchain.toml pin"
-  fi
-  rm -rf "$tmp"
-}
-
 # pinned_version_for <crate> — the EXACT version a tool installs at, shared
 # with CI (the `taiki-e/install-action` `tool:` lists, and sqruff's
 # .github/actions/install-sqruff). prek is pinned because it IS the hook
 # runner (#3742): a newer CI prek enforced a YAML limit the local one did not.
-# The shellcheck and shfmt rows are not crates: `release_get_pinned` reads
-# them. A plain `case` so this stays bash-3.2/macOS compatible.
+# The prek, zizmor, shellcheck and shfmt rows are `release_get_pinned`'s.
 pinned_version_for() { pin version "$1" 2>/dev/null || echo ""; }
 
 # prebuilt_get <crate> <version> <binary> — fetch a prebuilt binary by its
@@ -254,16 +208,10 @@ prebuilt_get() {
 # REPLACE a differing one that is already on PATH.
 #
 # Skipping any binary that merely exists is wrong where local/CI agreement is
-# the property being bought (#3476): zizmor's audit SET changes between
+# the property being bought (#3476): a linter's rule SET changes between
 # releases, so an older local build gates pushes with fewer rules than CI.
-# <version-awk> lets a caller share the EXACT field-extraction its own
-# `--version` assertion uses (see zizmor's ZIZMOR_VERSION_AWK below) instead
-# of this function guessing its own — two independent awk programs parsing
-# the same `<tool> --version` line is how #3545 happened: they agreed until
-# the output grew a trailing token, then one stayed silent while the other
-# decided the version didn't match and reinstalled on every run. Defaults to
-# `$NF` (last field) for any future caller that has no shared extraction to
-# pass.
+# <version-awk> extracts the version from `<tool> --version`; it defaults to
+# the last field.
 cargo_get_pinned() {
   local crate="$1" version="$2" bin="${3:-$1}" field="${4-}" current=""
   # NOT `${4:-NR == 1 { print $NF }}`: bash ends `${param:-word}` at the first
@@ -294,28 +242,6 @@ cargo_get_pinned() {
     ok "$bin $version (prebuilt)"
     return
   fi
-  # zizmor also ships prebuilt wheels on PyPI. Try that before a source
-  # build: binstall fails in seconds when a proxy blocks its GitHub lookup,
-  # but `cargo install` compiles for minutes before an MSRV mismatch kills it.
-  # `uv tool install` rather than `pip install --user`: Scorecard's
-  # Pinned-Dependencies wants a pip install hash-pinned (`--require-hashes`),
-  # so it flagged the pip form even with an exact `==` (#273). uv is not a pip
-  # command, keeps the same exact pin, and installs into its own environment
-  # instead of the shared user site-packages; `--reinstall` makes a differing
-  # cached build lose to the pin. The bin directory is unchanged — `uv tool dir
-  # --bin` is ~/.local/bin, where pip --user wrote too — so the `--version`
-  # assertion below remains what proves what actually landed.
-  # prek takes the same route: cargo-quickinstall carries no build of it.
-  if { [ "$crate" = zizmor ] || [ "$crate" = prek ]; } && have uv \
-    && uv tool install --reinstall --quiet "${crate}==${version}" >/dev/null 2>&1; then
-    local uv_bin
-    uv_bin="$(uv tool dir --bin 2>/dev/null)/$bin"
-    if [ -x "$uv_bin" ] && mkdir -p "$HOME/.cargo/bin" \
-      && ln -sf "$uv_bin" "$HOME/.cargo/bin/$bin" && [ -x "$HOME/.cargo/bin/$bin" ]; then
-      ok "$bin $version (uv tool, linked into ~/.cargo/bin)"
-      return
-    fi
-  fi
   if cargo install --locked "${crate}@${version}" >/dev/null 2>&1; then
     ok "$bin $version (cargo install)"
     return
@@ -323,34 +249,18 @@ cargo_get_pinned() {
   warn "could not install ${crate}@${version} — run: cargo install --locked ${crate}@${version}"
 }
 
-# The pin lives in scripts/zizmor-hook.sh (single source of truth; the same
-# version is pinned in the CI `tool:` lists, and the wrapper hard-fails a CI
-# run whose binary disagrees).
-ZIZMOR_PINNED_VERSION="$(pin version zizmor)"
-
-# Same source, same reason: the `zizmor --version` field extraction below
-# must be the exact one zizmor-hook.sh's own assertion uses, or the two can
-# silently diverge (#3545) the moment that output ever grows a trailing
-# token.
+# The `zizmor --version` field extraction must be the exact one
+# zizmor-hook.sh's own assertion uses, or the two can silently diverge (#3545)
+# the moment that output ever grows a trailing token.
 ZIZMOR_VERSION_AWK="$(
   sed -n "s/^ZIZMOR_VERSION_AWK='\([^']*\)'.*/\1/p" \
     "$(dirname "$0")/zizmor-hook.sh" 2>/dev/null | head -n 1
 )"
-# Warn loudly and NAME the consequence — this does not abort. Rename the
-# constant, move the file or break the pattern and this comes back empty,
-# `cargo_get_pinned` then applies its `$NF` default (see the `[ -n "$field" ]`
-# line above), and the two parsers are silently back to the `$NF` vs. `$2`
-# split #3545 exists to prevent. Warning rather than exiting is deliberate and
-# matches this script's contract (see the header): it is best-effort, has no
-# `set -e`, runs from session/VM bootstrap, and must never sink the whole
-# provisioning flow over one tool — the same reason `cargo_get_pinned` warns
-# and installs unpinned when ZIZMOR_PINNED_VERSION comes back empty. A
-# degraded zizmor pin is a slow reinstall-every-run, not a broken box; a hard
-# exit here is taken BEFORE every installer below, so it would take every
-# other hook binary in HOOK_BINS down with it. The guard below is the runtime
-# notice (#3545, finding 1).
+# Rename the constant or break the pattern and this comes back empty, so zizmor
+# reads as not at its pin and downloads again on every run. Warn, never exit:
+# see the header.
 if [ -z "$ZIZMOR_VERSION_AWK" ]; then
-  warn "could not source ZIZMOR_VERSION_AWK from zizmor-hook.sh — falling back to cargo_get_pinned's \$NF default, which can disagree with the wrapper's \$2 and reinstall zizmor on every run (#3545)"
+  warn "could not source ZIZMOR_VERSION_AWK from zizmor-hook.sh — zizmor will be downloaded again on every run (#3545)"
 fi
 
 # `sqruff --version` prints `sqruff 0.44.0` — unlike zizmor, no separate
@@ -372,11 +282,11 @@ PREK_VERSION_AWK='NR == 1 { print $2 }'
 TAPLO_VERSION_AWK='NR == 1 { print $2 }'
 TYPOS_VERSION_AWK='NR == 1 { print $2 }'
 
-# The shellcheck and shfmt hooks run the upstream release binary at the
-# pinned version, verified against these digests: the ones the CI lint job's
-# taiki-e/install-action manifest checks for the same `tool:` pins. A package
-# manager's copy is whatever its distro carries, so a differing one on PATH is
-# replaced, as `cargo_get_pinned` does. It lands in ~/.cargo/bin, which
+# prek, zizmor, shellcheck and shfmt are the upstream release binaries at the
+# pinned version, verified against their pins.txt digests: the ones the CI lint
+# job's taiki-e/install-action manifest checks for the same `tool:` pins.
+# A package manager's copy is whatever its distro carries, so a differing one on
+# PATH is replaced, as `cargo_get_pinned` does. It lands in ~/.cargo/bin, which
 # rustup's env puts ahead of the system directories that hold an apt or brew
 # copy.
 #
@@ -385,14 +295,16 @@ TYPOS_VERSION_AWK='NR == 1 { print $2 }'
 SHELLCHECK_VERSION_AWK='$1 == "version:" { print $2 }'
 SHFMT_VERSION_AWK='NR == 1 { sub(/^v/, ""); print }'
 
-# release_get_pinned <tool> — install shellcheck or shfmt at its pinned
-# version. The download is verified before anything is extracted or
-# installed, and no downloaded content reaches a shell.
+# release_get_pinned <tool> — install one of those four at its pinned version.
+# The download is verified before anything is extracted or installed, and no
+# downloaded content reaches a shell.
 release_get_pinned() {
   local bin="$1" version field current="" platform="" url member=""
   local dest="${CARGO_HOME:-$HOME/.cargo}/bin" tmp
   version="$(pinned_version_for "$bin")"
   case "$bin" in
+    prek) field="$PREK_VERSION_AWK" ;;
+    zizmor) field="$ZIZMOR_VERSION_AWK" ;;
     shellcheck) field="$SHELLCHECK_VERSION_AWK" ;;
     shfmt) field="$SHFMT_VERSION_AWK" ;;
   esac
@@ -409,8 +321,12 @@ release_get_pinned() {
     warn "no pinned $bin build for $platform in pins.txt — install $bin $version by hand"
     return
   fi
-  [ "$bin" = shellcheck ] && member="shellcheck-v${version}/shellcheck"
   url="$(pin asset "$bin" "$platform" | awk '{ print $2 }')"
+  case "$bin" in
+    prek) member="$(basename "$url" .tar.gz)/prek" ;;
+    zizmor) member=zizmor ;;
+    shellcheck) member="shellcheck-v${version}/shellcheck" ;;
+  esac
   tmp="$(mktemp -d)"
   # Same guard, same reasoning as ensure_cargo_binstall above (#3622).
   if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
@@ -418,7 +334,7 @@ release_get_pinned() {
     return
   fi
   if pin fetch "$bin" "$platform" "$tmp/download" \
-    && { [ -z "$member" ] || { tar -xJf "$tmp/download" -C "$tmp" "$member" && mv "$tmp/$member" "$tmp/download"; }; } \
+    && { [ -z "$member" ] || { tar -xf "$tmp/download" -C "$tmp" "$member" && mv "$tmp/$member" "$tmp/download"; }; } \
     && mkdir -p "$dest" && install -m 0755 "$tmp/download" "$dest/$bin"; then
     current="$("$dest/$bin" --version 2>/dev/null | awk "$field")"
     if [ "$current" = "$version" ]; then
@@ -533,28 +449,24 @@ echo "Setting up the prek hook toolchain (OS: $OS)…"
 # Only these come before the wiring below: in a cloud session the setup runs
 # in the background, and every minute the hooks are unwired is a minute of
 # commits with no hook feedback. The pre-push-only tools follow the wiring.
-# uv first, and OUTSIDE the cargo gate: it needs no cargo, and .mcp.json's
-# code-review-graph wants it on a box that has no Rust at all.
-ensure_uv
 if ! have cargo; then
   warn "Rust/cargo not found — install via https://rustup.rs, then re-run."
-  warn "Skipping the cargo-based tools (prek, cargo-deny, sqlx-cli, …)."
+  warn "Skipping the cargo-based tools (cargo-deny, sqlx-cli, …)."
 else
   ensure_cargo_binstall
-  # prek/taplo-cli/typos-cli pinned (#3742), same shape as sqruff: CI pins
-  # these in its `tool:` lists, so an unpinned local install can silently
-  # run a different version than CI — as it did live, when a newer prek
-  # enforced a YAML limit the locally-installed 0.3.8 did not.
-  cargo_get_pinned prek "$(pinned_version_for prek)" prek "$PREK_VERSION_AWK"
+  # just first: every documented command goes through it, a tool below that has
+  # no prebuilt compiles for minutes, and a session works meanwhile.
+  cargo_get_pinned just "$(pin version just)"
   cargo_get_pinned cargo-deny "$(pinned_version_for cargo-deny)"
   cargo_get_pinned cargo-machete "$(pinned_version_for cargo-machete)"
   cargo_get_pinned sqruff "$(pinned_version_for sqruff)" sqruff "$SQRUFF_VERSION_AWK"
   cargo_get_pinned typos-cli "$(pinned_version_for typos-cli)" typos "$TYPOS_VERSION_AWK"
-  cargo_get_pinned zizmor "$ZIZMOR_PINNED_VERSION" zizmor "$ZIZMOR_VERSION_AWK"
   cargo_get_pinned taplo-cli "$(pinned_version_for taplo-cli)" taplo "$TAPLO_VERSION_AWK"
 fi
 
 # --- System hook tools -----------------------------------------------------
+release_get_pinned prek
+release_get_pinned zizmor
 release_get_pinned shellcheck
 release_get_pinned shfmt
 
@@ -565,22 +477,18 @@ release_get_pinned shfmt
 # Ubuntu it is `golang-go`.
 if have go; then ok "go (already installed)"; else pkg_install go golang-go go; fi
 
-# python3: prek runs the `conventional-pre-commit` (commit-msg) hook via its
-# Python backend. Present by default on Ubuntu and macOS; install if missing.
-if have python3; then ok "python3 (already installed)"; else pkg_install python3 python3 python3; fi
-
 # Frontend hook tools (oxlint, oxfmt, knip, markdownlint-cli2) ship as npm
 # devDependencies — `scripts/setup.sh` already ran `npm ci`, so they are on
 # PATH via node_modules/.bin and need nothing here.
 
 # --- Pre-provision, then conditionally wire the git hooks ------------------
-# Order matters. The `gitleaks` / `actionlint` / `conventional-pre-commit`
-# hooks are CLONED+built from github.com by prek. On a network-scoped box (e.g.
+# Order matters. The `gitleaks` / `actionlint` hooks
+# are CLONED+built from github.com by prek. On a network-scoped box (e.g.
 # a Claude web VM whose git access is limited to this repo), those clones 403 —
 # and if we wire prek's git hooks anyway, EVERY `git commit` then aborts trying
 # to clone them. So: provision first; only wire the hooks if provisioning
 # succeeds. When it can't, leave the hooks unwired (commits keep working; those
-# three checks still run in CI) and tell the user how to wire them later.
+# two checks still run in CI) and tell the user how to wire them later.
 if have prek; then
   note "pre-provisioning hook environments…"
   if prek install-hooks >/dev/null 2>&1; then
@@ -589,10 +497,10 @@ if have prek; then
       ok "git hooks wired (prek install)"
     else warn "prek install failed — run it manually: prek install"; fi
   else
-    warn "upstream hook repos (gitleaks/actionlint/conventional-pre-commit) are unreachable —"
+    warn "upstream hook repos (gitleaks/actionlint) are unreachable —"
     warn "git access looks scoped to this repo. Leaving git hooks UNWIRED so commits keep"
-    warn "working (those three checks still run in CI). Once github.com clones are allowed,"
-    warn "run: prek install   — or skip just those hooks: SKIP=gitleaks,actionlint,conventional-pre-commit git commit …"
+    warn "working (those two checks still run in CI). Once github.com clones are allowed,"
+    warn "run: prek install   — or skip just those hooks: SKIP=gitleaks,actionlint git commit …"
   fi
 else
   warn "prek not on PATH — install it, then run: prek install"
@@ -601,7 +509,6 @@ fi
 # --- Tools only the pre-push stage and the verifier need -------------------
 if have cargo; then
   install_nextest
-  cargo_get_pinned just "$(pin version just)"
   install_lychee
   install_sqlx_cli
 fi
@@ -615,7 +522,7 @@ fi
 # surfaced later as a hard-failed push), so instead of relying on the exit
 # code, print an impossible-to-miss `MISSING:` block naming every hook
 # binary still absent after every installer + fallback above ran.
-HOOK_BINS="prek cargo-deny cargo-machete sqruff typos zizmor taplo cargo-nextest just lychee shellcheck shfmt go python3"
+HOOK_BINS="prek cargo-deny cargo-machete sqruff typos zizmor taplo cargo-nextest just lychee shellcheck shfmt go"
 missing=""
 for bin in $HOOK_BINS; do
   have "$bin" || missing="$missing $bin"

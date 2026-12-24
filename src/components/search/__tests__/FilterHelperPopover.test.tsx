@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { typeDate } from '@/__tests__/helpers/date-field'
 import {
   FilterHelperPopover,
   type FilterHelperPopoverProps,
@@ -355,7 +356,7 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateShapeLabel')), 'op')
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateOpLabel')), '>=')
     const dateInput = screen.getByLabelText(t('search.filterHelper.dateValueLabel'))
-    await user.type(dateInput, '2026-01-01')
+    await typeDate(user, dateInput, '2026-01-01')
     await user.click(screen.getByRole('button', { name: t('filters.add') }))
     expect(onAddFilter).toHaveBeenCalledWith({
       kind: 'scheduled',

@@ -1,7 +1,15 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { chooseSelectOption, expect, ipc, navigateToView, test, waitForBoot } from './helpers'
+import {
+  chooseSelectOption,
+  expect,
+  ipc,
+  navigateToView,
+  test,
+  typeDate,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The Pages batch toolbar's Select all, Bookmark / Remove bookmark and Set
@@ -95,7 +103,9 @@ test('Set property writes a to-do state, a priority and a due date to every sele
 
   await setOnBoth('To-do state', () => chooseSelectOption(page, 'Choose a value…', 'Doing'))
   await setOnBoth('Priority', () => chooseSelectOption(page, 'Choose a value…', 'High'))
-  await setOnBoth('Due date', (bar) => bar.getByLabel('Choose a date').fill('2026-03-14'))
+  await setOnBoth('Due date', (bar) =>
+    typeDate(page, bar.getByLabel('Choose a date'), '2026-03-14'),
+  )
   await reopenPages(page)
   for (const id of ids) {
     expect(await nativeProps(page, id)).toEqual({

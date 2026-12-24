@@ -17,6 +17,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FilterForm } from '@/components/filters/forms/FilterForm'
+import { DateField } from '@/components/properties/DateField'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import {
@@ -29,7 +30,6 @@ import {
 import { DATE_BUCKET_VALUES } from '@/hooks/useAutocompleteSources'
 import { LAST_EDITED_BUCKETS, parseEditedValue } from '@/lib/last-edited'
 import type { DateOp, FilterToken, NamedDateRange } from '@/lib/search-query'
-import { isIsoDate } from '@/lib/search-query/is-iso-date'
 
 const DATE_OPS: readonly DateOp[] = ['<', '<=', '=', '>=', '>'] as const
 const EDITED_WORDS = LAST_EDITED_BUCKETS.map(({ word }) => word)
@@ -40,39 +40,25 @@ export interface SearchDateFilterFormProps {
   /** Which token kind to build. */
   kind: 'due' | 'scheduled' | 'edited'
   onAddFilter: (token: FilterToken) => void
-  /**
-   * Initial builder shape — defaults to the named-bucket picker. Overridable
-   * so a caller (and unit tests) can open directly into comparison mode; the
-   * shape `<Select>` is controlled, which jsdom cannot drive, so exercising the
-   * op-mode ISO validation otherwise has no entry point.
-   */
-  initialShape?: Shape
 }
 
 export function SearchDateFilterForm({
   kind,
   onAddFilter,
-  initialShape = 'bucket',
 }: SearchDateFilterFormProps): React.ReactElement {
   const { t } = useTranslation()
-  const [shape, setShape] = useState<Shape>(initialShape)
+  const [shape, setShape] = useState<Shape>('bucket')
   const [bucket, setBucket] = useState<string>('today')
   const [days, setDays] = useState('7')
   const [op, setOp] = useState<DateOp>('=')
   const [date, setDate] = useState('')
 
-  const trimmedDate = date.trim()
-  const raw = { bucket, days: `${days}d`, op: `${op}${trimmedDate}` }[shape]
+  const raw = { bucket, days: `${days}d`, op: `${op}${date}` }[shape]
   const token = buildToken()
   const errorId = useId()
   const daysInvalid = days !== '' && token === null
-  const dateInvalid = trimmedDate !== '' && token === null
 
-  /**
-   * The token the fields spell, or null where the parser would refuse it: a
-   * `type=date` input can degrade to a text field, so the date is checked with
-   * the parser's own calendar-aware rule.
-   */
+  /** The token the fields spell, or null while they are not complete. */
   function buildToken(): FilterToken | null {
     const span: [number, number] = [0, 0]
     if (kind === 'edited') {
@@ -82,8 +68,8 @@ export function SearchDateFilterForm({
     if (shape === 'bucket') {
       return { kind, value: { kind: 'named', name: bucket as NamedDateRange }, raw, span }
     }
-    if (!isIsoDate(trimmedDate)) return null
-    return { kind, value: { kind: 'op', op, date: trimmedDate }, raw, span }
+    if (date === '') return null
+    return { kind, value: { kind: 'op', op, date }, raw, span }
   }
 
   return (
@@ -137,40 +123,30 @@ export function SearchDateFilterForm({
         </div>
       )}
       {shape === 'op' && (
-        <div>
-          <div className="flex gap-2">
-            <Select value={op} onValueChange={(v) => setOp(v as DateOp)}>
-              <SelectTrigger
-                size="sm"
-                className="w-20"
-                aria-label={t('search.filterHelper.dateOpLabel')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DATE_OPS.map((o) => (
-                  <SelectItem key={o} value={o}>
-                    {o}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
+        <div className="flex gap-2">
+          <Select value={op} onValueChange={(v) => setOp(v as DateOp)}>
+            <SelectTrigger
               size="sm"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="flex-1"
-              aria-label={t('search.filterHelper.dateValueLabel')}
-              aria-invalid={dateInvalid}
-              aria-describedby={dateInvalid ? errorId : undefined}
-            />
-          </div>
-          {dateInvalid && (
-            <FieldError id={errorId} data-testid="date-filter-error">
-              {t('search.filterHelper.dateInvalid')}
-            </FieldError>
-          )}
+              className="w-20"
+              aria-label={t('search.filterHelper.dateOpLabel')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DATE_OPS.map((o) => (
+                <SelectItem key={o} value={o}>
+                  {o}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <DateField
+            inSheet
+            value={date}
+            onPick={setDate}
+            className="flex-1"
+            ariaLabel={t('search.filterHelper.dateValueLabel')}
+          />
         </div>
       )}
     </FilterForm>

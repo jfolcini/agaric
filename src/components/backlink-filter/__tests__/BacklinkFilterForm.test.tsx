@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { propertyHandlers } from '@/__tests__/helpers/properties'
 import {
@@ -95,7 +96,7 @@ describe('BacklinkFilterForm', () => {
 
   it('created: adds the days it was given', async () => {
     const { user, added } = setup('created')
-    await user.type(screen.getByLabelText('Created after'), '2026-01-31')
+    await typeDate(user, screen.getByLabelText('Created after'), '2026-01-31')
     await user.click(add())
     expect(added).toEqual([{ type: 'CreatedInRange', after: '2026-01-31', before: null }])
   })
@@ -118,7 +119,10 @@ describe('BacklinkFilterForm', () => {
     await screen.findByRole('option', { name: key })
     await user.selectOptions(screen.getByLabelText('Property key'), key)
     await user.selectOptions(screen.getByLabelText('Comparison'), op)
-    if (value) await user.type(screen.getByLabelText('Value'), value)
+    if (value) {
+      const field = screen.getByLabelText('Value')
+      await (key === 'starts' ? typeDate(user, field, value) : user.type(field, value))
+    }
     await user.click(add())
     expect(added).toEqual([filter])
   })

@@ -1,0 +1,16 @@
+{
+  "rust": {
+    "command": "rust-analyzer",
+    "workspaceFolder": "${CLAUDE_PROJECT_DIR}/src-tauri",
+    "extensionToLanguage": {
+      ".rs": "rust"
+    },
+    "initializationOptions": {
+      "checkOnSave": false,
+      "cachePriming": { "enable": false },
+      "procMacro": { "enable": false },
+      "cargo": { "buildScripts": { "enable": false } }
+    },
+    "diagnostics": false
+  }
+}

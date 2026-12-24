@@ -1,6 +1,0 @@
-# Session 4815 — A backend-authored fixture for move refusals; nextest's serial group deleted
-
-Items 4 and 5 of plan #7458.
-
-- **`move_refusals.json`.** Drives every `validate_move_in_tx` refusal through both `move_block` and `move_blocks_batch` (self-parent, purged or trashed block, purged or trashed parent, tag parent, cycle, depth cap), plus the batch's all-or-nothing refusal and a move landing exactly at the depth cap. `expected` was authored with `CONFORMANCE_UPDATE=1`. The format pins the error kind and code, not the message. Missing ids are a purged seed block, since `conformance-coverage` requires every block arg to name a seed label. Red on both stacks by loosening the depth cap by one (mock `validateMove`, Rust `move_ops.rs`): "declares expect_error validation but the command SUCCEEDED". Loosening the mock's cycle check hangs the replay instead of failing it (a synchronous walk in the mock never ends); not fixed here.
-- **`spy-counter-serial` (#2857) deleted.** Its 7 modules (60 tests) ran 10 times at 16 threads beside four CPU hogs on 4 cores (load 5–9): 600 of 600 passed, and a full `just check-be` run passed without the group. The doc comments that explained why the group was not what isolates the counters lost that clause.

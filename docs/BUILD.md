@@ -36,7 +36,7 @@ A few specifics for that environment:
 - **Linux system packages.** The remote-only opt-in installs the six native packages used by CI's Rust compile/test lane in [`_validate.yml`](../.github/workflows/_validate.yml) — `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libssl-dev`, `librsvg2-dev`, `libsoup-3.0-dev`, `pkg-config` — plus `patchelf`, which is bundle-time only but cheap and keeps `cargo tauri build` working in the same sandbox. It also installs `mold`, the project linker that `ensure_fast_linker` wires (see [Speed up Rust builds](#speed-up-rust-builds-linux)); like `patchelf`, a miss of only `mold` does not stop compiling or testing. It deliberately excludes `libayatana-appindicator3-dev` (bundling only). An already-provisioned VM performs no apt or network call.
 - **Faster startup (optional).** `SessionStart` hooks run on every session and aren't filesystem-cached. For the quickest starts you can *also* paste `bash scripts/setup.sh --install-system-deps` into your environment's **Setup script** field in the web UI: setup scripts run once and Anthropic snapshots the result, so the system and heavy cargo-tool installs land in the cache instead of re-running each session. The committed hook still guarantees bootstrap even if you skip this.
 - **Network.** `npm ci`, `nvm install` (`nodejs.org`), and `nvm.sh` (`raw.githubusercontent.com`) all use hosts on the default **Trusted** allowlist, so bootstrap works at every network-access level. Only `git clone` of third-party repos is blocked — the GitHub git proxy scopes the credential to this repo, independent of the network level.
-- **Git hooks.** `scripts/setup-hooks.sh` runs in the background (log: `/tmp/agaric-setup-hooks.log`) and wires the git hooks as soon as the pre-commit-stage tools are installed, before the pre-push-only ones (`cargo-nextest`, `just`, `lychee`, `sqlx-cli`). Until it logs `git hooks wired`, commits run no hooks and CI's `lint` job is the first check. If `cargo-nextest` or `just` is still missing when you need it, run `bash scripts/setup-hooks.sh` in the foreground: a fallback to `cargo test` races its threads on the migrated test template (`table _sqlx_migrations already exists`). If prek cannot clone the three hooks it builds from upstream repos (`gitleaks`, `actionlint`, `conventional-pre-commit`), the script leaves the hooks unwired and says so in the log.
+- **Git hooks.** `scripts/setup-hooks.sh` runs in the background (log: `/tmp/agaric-setup-hooks.log`) and wires the git hooks as soon as the pre-commit-stage tools are installed, before the pre-push-only ones (`cargo-nextest`, `just`, `lychee`, `sqlx-cli`). Until it logs `git hooks wired`, commits run no hooks and CI's `lint` job is the first check. If `cargo-nextest` or `just` is still missing when you need it, run `bash scripts/setup-hooks.sh` in the foreground: a fallback to `cargo test` races its threads on the migrated test template (`table _sqlx_migrations already exists`). If prek cannot clone the two hooks it builds from upstream repos (`gitleaks`, `actionlint`), the script leaves the hooks unwired and says so in the log.
 
 ### Cloud container: disk, memory, tools
 
@@ -52,10 +52,9 @@ A few specifics for that environment:
 
 Nearly every hook in `prek.toml` is `language = "system"` — it shells out to a binary that must already be on PATH, or your first `git commit` aborts. `scripts/setup-hooks.sh` (run by `npm run setup` / `just install-hooks`) installs that toolchain, mirroring CI's install set in `.github/workflows/_validate.yml` so the local gate matches CI:
 
-- **Cargo tools** (prebuilt through `cargo-binstall`; where its `api.github.com` lookup is blocked, as in a cloud session, the same prebuilt tarball fetched by its release URL; `cargo install --locked` only when both fail): `prek`, `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `zizmor`, `taplo-cli`, `just`, `lychee`, and `sqlx-cli` (with `--no-default-features --features rustls,sqlite`). `cargo-nextest` is never compiled: binstall without its compile fallback, else upstream's release tarball, checked against its `pins.txt` sha256.
-  - `zizmor` and `prek` also fall back to their PyPI wheels (`uv tool install "<tool>==<pinned>"`, symlinked into `~/.cargo/bin`): cargo-quickinstall carries no `prek` build, and a source build of `zizmor` needs a newer rustc than `rust-toolchain.toml` pins. The script installs a pinned `uv` from its verified release tarball for that.
-- **Pinned release binaries**, verified against the sha256 digests in `pins.txt`: `shellcheck` and `shfmt`, at the versions CI's `lint` job installs from the same file. A differing copy already on PATH, such as one from `apt` or `brew`, is replaced in `~/.cargo/bin`. `shfmt` reads its options from `.editorconfig`.
-- **Platform package manager** (`brew` on macOS, `apt`/`dnf`/`pacman` on Linux): `go` and `python3` — prek *builds* three hooks from pinned upstream repos rather than calling a host binary (`gitleaks` and `actionlint` via its Go backend, `conventional-pre-commit` via its Python backend).
+- **Cargo tools** (prebuilt through `cargo-binstall`; where its `api.github.com` lookup is blocked, as in a cloud session, the same prebuilt tarball fetched by its release URL; `cargo install --locked` only when both fail): `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `taplo-cli`, `just`, `lychee`, and `sqlx-cli` (with `--no-default-features --features rustls,sqlite`). `cargo-nextest` is never compiled: binstall without its compile fallback, else upstream's release tarball, checked against its `pins.txt` sha256.
+- **Pinned release binaries**, verified against the sha256 digests in `pins.txt`: `prek`, `zizmor`, `shellcheck` and `shfmt`, at the versions CI's `lint` job installs from the same file. A differing copy already on PATH, such as one from `apt` or `brew`, is replaced in `~/.cargo/bin`. `shfmt` reads its options from `.editorconfig`.
+- **Platform package manager** (`brew` on macOS, `apt`/`dnf`/`pacman` on Linux): `go` — prek *builds* two hooks from pinned upstream repos rather than calling a host binary (`gitleaks` and `actionlint`).
 - **npm devDependencies** (already installed by `npm ci`): `oxlint`, `oxfmt`, `knip`, `markdownlint-cli2`.
 
 The script is best-effort and idempotent: tools already on PATH are skipped (a pinned tool only at its pinned version), and anything it can't auto-install on your platform prints a manual hint instead of failing (a partial toolchain still builds and runs the app — you just can't commit until the gap is filled). It runs `prek install` to wire the git hooks once the pre-commit-stage tools are in, then installs the pre-push-only ones. Re-run it any time to fill gaps.
@@ -120,11 +119,14 @@ The [`prek`](https://github.com/j178/prek) hooks shell out to host-installed bin
 
 These local hooks are **optional**: if you cannot install them, open your PR anyway — CI runs the same gate via `.github/workflows/_validate.yml` (see [`CONTRIBUTING.md`](../CONTRIBUTING.md#bootstrap)).
 
-### Optional: code-review navigation graph
+### Code navigation in Claude Code
 
-`.mcp.json` wires an optional MCP server, **code-review-graph**, that exposes a symbol/dependency graph for fast, structural code navigation (used in place of ad-hoc `grep`/file-reads when available). It is launched on demand by [`uv`](https://docs.astral.sh/uv/)'s `uvx` runner, which fetches the package from PyPI on first run — so enabling it means having `uv` (which `scripts/setup-hooks.sh` installs) and nothing else. It is a navigation aid for MCP-capable clients, not a build or test prerequisite; if `uvx` is absent the server simply does not start.
+`.claude/marketplace` holds two language-server plugins, which give Claude Code go-to-definition and find-references in a terminal session (a cloud session starts neither):
 
-That first-run PyPI fetch does not fit Claude Code's default 30 s MCP connect budget when it races a fresh sandbox's `npm ci` and apt install, so `.claude/settings.json` sets `MCP_TIMEOUT=120000`. A missing `uvx` still fails fast — the raised budget only covers a slow cold start.
+- `tsc-lsp`, on by default: TypeScript's own server, from `node_modules`.
+- `rust-analyzer-lsp`, off by default: the `rust-analyzer` that `rust-toolchain.toml` pins. It holds about 4 GB from the first Rust file a session touches, beside whatever cargo is building. To turn it on for yourself, put `{"enabledPlugins": {"rust-analyzer-lsp@agaric": true}}` in `.claude/settings.local.json`.
+
+`rust-analyzer-lsp` runs no cargo check, build script or proc macro, so it never builds, writes to `target/` or waits on `scripts/heavy-lock.sh`. The price is that it reports no diagnostics (use `just clippy`), does not see code a macro generates, and misses references in the arguments of a macro like `sqlx::query!`: grep for those too. It covers the `src-tauri` workspace, not `src-tauri/fuzz`: grep that.
 
 ## Development
 
@@ -259,7 +261,7 @@ The `prek.toml` file is the single source of truth for hooks. CI invokes the sam
 
 ### Pre-commit vs pre-push split
 
-Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
+Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, the pre-push verifier runs it when the push touches its files, and `prek run --hook-stage manual --all-files` runs them all.
 
 **`cargo-clippy`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
 
@@ -267,7 +269,7 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 
 | Phase | What runs | Scope |
 | --- | --- | --- |
-| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
+| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP`, then the same with `--hook-stage manual` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
 | A2 | the same over the pre-push stage (clippy, rustdoc links, knip, lychee, npm-audit) | Push range; skipped inside `git push`'s own hook, where prek has already run them |
 | — | `check-migrations-immutable.sh --range` backstop | Push range |
 | B | externalBin placeholder | Only if Rust changed |

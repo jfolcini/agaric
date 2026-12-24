@@ -1,6 +1,6 @@
 /**
  * PropertyForm — a property, a comparison, and a value of the property's own
- * type: a number box, a date box, the page picker, or a text box.
+ * type: a number box, a date field, the page picker, or a text box.
  */
 
 import type React from 'react'
@@ -18,6 +18,7 @@ import {
   type ValueBearingOpKind,
   VALUE_BEARING_OPS,
 } from '@/components/PageBrowser/add-filter/vocab'
+import { DateField } from '@/components/properties/DateField'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -99,10 +100,17 @@ export function PropertyForm({
       {VALUE_BEARING_OPS.has(op) &&
         (kind === 'Ref' ? (
           <PageRefInput value={text} onChange={setText} />
+        ) : kind === 'Date' ? (
+          <DateField
+            inSheet
+            value={text}
+            onPick={setText}
+            ariaLabel={t('pageBrowser.filter.propertyValuePlaceholder')}
+          />
         ) : (
           <Input
             size="sm"
-            type={kind === 'Num' ? 'number' : kind === 'Date' ? 'date' : 'text'}
+            type={kind === 'Num' ? 'number' : 'text'}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('pageBrowser.filter.propertyValuePlaceholder')}

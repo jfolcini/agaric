@@ -50,14 +50,14 @@ just e2e-bridge e2e/<file>.spec.ts               # Playwright specs on the real 
 just e2e-related --range origin/main...HEAD      # the e2e specs a change can affect, per lane: run them before a push
 cargo tauri android build --target aarch64 --debug
 prek run --all-files                             # every pre-commit hook
-prek run --hook-stage manual --all-files         # the CI-only hooks (self-tests, baselines) the lint job also runs
+prek run --hook-stage manual --all-files         # the manual-stage hooks (self-tests, baselines): run at push and by the lint job
 scripts/push.sh                                  # push after a Rust change (runs the pre-push verify first)
 ```
 
 Four commands have a wrong-but-plausible form. Use the right one:
 
 - **`npm run typecheck`, never `npx tsc --noEmit`.** The root tsconfig is solution-style, so `--noEmit` checks an empty program and exits 0 (`tsconfig.json`, `//` field).
-- **`cargo nextest run --workspace`, never the bare form.** The bare form covers only the `agaric` package and skips every other member (`src-tauri/Cargo.toml`, comment under `[workspace]`); same for `cargo mutants --workspace`. `-p <crate>` skips the dependent crates and the boundary oracles in the app crate and `agaric-tests` (#3443).
+- **`cargo nextest run --workspace`, never the bare form.** The bare form covers only the `agaric` package and skips every other member (`src-tauri/Cargo.toml`, comment under `[workspace]`). `-p <crate>` skips the dependent crates and the boundary oracles in the app crate and `agaric-tests` (#3443).
 - **`just gen-sqlx`, never `cargo sqlx prepare`.** The bare form compiles only `agaric` and its deps and prunes every query it did not see from the cache (invariant 6).
 - **`scripts/push.sh` for anything touching `.rs`, not raw `git push`.** Raw push holds the connection open through the multi-minute pre-push verify and GitHub drops it. `SKIP_CI_VERIFY='<real reason>' git push` skips the verify when it would only repeat CI (docs, CI or tooling-only ranges, a re-push after a review nit, a merge of `origin/main` that only resolves conflicts, a range already run through the full suite); CI is the merge gate.
 
@@ -118,7 +118,7 @@ Everything that enters the build from outside the repo is pinned by digest, so a
 - **Every other tool and download:** `pins.txt`, the one place versions and sha256s live. Workflows read it through a `Read pins.txt` step (`steps.pins.outputs.<name>`), scripts and composite actions through `scripts/pins.sh` (`fetch` checks the sha256 before the file is used). Never write a version or a digest anywhere else; `pins.test.mjs` fails on one.
 - **Gradle dependencies (Android):** `src-tauri/gen/android/gradle/verification-metadata.xml`. When a Tauri or plugin bump fails verification, CI regenerates it and commits it to the PR for review; by hand, `just update-gradle-verification` ([docs/BUILD.md](docs/BUILD.md#android)).
 
-Where the installer takes no hash, `pins.txt` pins the exact version, never a range, tag, `latest` or bare major (`setup-java`, sdkmanager packages and the emulator build, a dated nightly, `cargo install`, `cargo binstall`, `uv tool`); `.nvmrc` and `rust-toolchain.toml` do the same for Node and Rust. Runner images, apt and brew packages are the accepted floating exceptions.
+Where the installer takes no hash, `pins.txt` pins the exact version, never a range, tag, `latest` or bare major (`setup-java`, sdkmanager packages and the emulator build, a dated nightly, `cargo install`, `cargo binstall`); `.nvmrc` and `rust-toolchain.toml` do the same for Node and Rust. Runner images, apt and brew packages are the accepted floating exceptions.
 
 Dependabot cannot see these pins. `just pin-bump <name> <version>` moves one and recomputes its sha256s from the new downloads (review that diff: the hashes are trusted on first use), and the weekly `stale-pins` lane of `scheduled-deep-checks.yml` (`just pins-stale`) goes red when one falls behind its upstream past the 7-day cooldown.
 
@@ -190,7 +190,7 @@ Components past ~500 lines: extract hooks first, then presentational sub-compone
 ## Pre-commit & CI
 
 - **Pre-commit:** `prek.toml` is the list. Formatters auto-fix and abort the commit once; re-stage and commit again. Tool config: `_typos.toml`, `.taplo.toml`, `.github/zizmor.yml`.
-- **Pre-push:** `scripts/verify-ci-equivalent.sh` runs a `dev.db` migration preflight, the pre-commit hooks over the files the push changes, then vitest, nextest, doc-tests, and the `sqlx prepare --check` lane scoped to the pushed range. The related Playwright specs run on the mock, and the related `REAL_BACKEND_SPECS` specs on a freshly built `bridge` bin (`scripts/e2e-related.sh` prints the size of its pick first; a lane picked whole is CI's, and `E2E_DEFER_TO_CI=1` leaves any pick to CI). Not run locally: WebdriverIO, the manual-stage hooks, the full suites, coverage and bundle-budget gates, bundle builds. A push that only merges origin/main skips the verify.
+- **Pre-push:** `scripts/verify-ci-equivalent.sh` runs a `dev.db` migration preflight, the pre-commit and manual-stage hooks over the files the push changes, then vitest, nextest, doc-tests, and the `sqlx prepare --check` lane scoped to the pushed range. The related Playwright specs run on the mock, and the related `REAL_BACKEND_SPECS` specs on a freshly built `bridge` bin (`scripts/e2e-related.sh` prints the size of its pick first; a lane picked whole is CI's, and `E2E_DEFER_TO_CI=1` leaves any pick to CI). Not run locally: WebdriverIO, the full suites, coverage and bundle-budget gates, bundle builds. A push that only merges origin/main skips the verify.
 - **CI:** `.github/workflows/_validate.yml` is the reusable workflow (`detect-changes` gates every lane behind `validate-all`; `playwright` is the mock lane, `bridge-specs` runs the `REAL_BACKEND_SPECS` specs on the real commands). `ci.yml` adds the Linux bundle and Android builds, and on `main` runs every lane whole, WebdriverIO included, and finishes every run that starts testing (the ordering is its comment above `validate`); `release.yml` the cross-OS matrix, attestation, and upload; `scheduled-deep-checks.yml` the weekly benches and mutation sweep. Required contexts on `main`: `dco`, `validate / validate-all`, `e2e-tauri-gate` (the real-binary smoke lane, `e2e-tauri-weekly.yml`: on `main`, on release tags, and on PRs touching capabilities, the Tauri stack, the sync, MCP, mirror or maintenance daemons, boot, media capture or the lane itself; a PR touching UI runs just the smoke specs tagged with its areas).
 - **CI capacity is the bottleneck.** GitHub Pro allows 40 jobs at once across all runs and every push to a PR fans out a full run, so spend runs deliberately: one push per review round, no re-run of a red job except once beside a root-cause fix ("flake" is not a cause), and a PR that is behind `main` merges `main` in only when it conflicts; when something merged since its run touches its files without a conflict, the author tests the combined tree locally instead ([the `agaric-pr` skill](.claude/skills/agaric-pr/SKILL.md) § Merge). Markdown files and `mutation-accepted.tsv` do not count while git merges them cleanly.
 - **Reviewer:** `claude-code-review.yml`'s approval is the one approving review the `main` ruleset requires. It reviews a non-draft PR when it is opened, marked ready or reopened, and again when the `re-review` label is added; a push drops the approval without re-reviewing, so add `re-review` after each push. It runs `main`'s copy of the workflow, for PRs into `main` only: a PR into another branch gets no review until it points to `main` and is labelled `re-review`. It skips a PR whose diff is only Markdown, which merges through the admin bypass. Its posture is the one in [How we work](#how-we-work): block only on a concrete correctness or security defect.
@@ -201,7 +201,7 @@ The hook list in `prek.toml` is capped (`scripts/check-hook-budget.mjs`). Adding
 
 1. The defect has occurred; cite where.
 2. Nothing else already catches it (`rustc`, `tsc`, `oxlint`, `clippy`, `sqruff`, `typos`, `knip`, a test, another guard).
-3. It runs in under 500 ms, or is CI-only (`stages = ["manual"]`).
+3. It runs in under 500 ms, or runs only at push and in CI (`stages = ["manual"]`).
 4. It fails loudly: file, line, fix.
 5. It fails closed: an input it cannot parse, or a scan that could not look (empty selector, missing root, unreadable file), is a violation, never "found nothing".
 
@@ -228,7 +228,7 @@ A test that cannot fail covers nothing. Before calling a test done, break the co
 
 ```bash
 node scripts/run-mutation.mjs <module>       # frontend
-cd src-tauri && cargo mutants --workspace --in-place   # Rust, in a throwaway worktree; src-tauri/tests/AGENTS.md § Mutants
+just mutants-diff                            # the Rust your branch changed; src-tauri/tests/AGENTS.md § Mutants
 ```
 
 Three test shapes that look like coverage and are not: the vacuous assertion (restates a precondition the test set up), the unreachable condition (a branch that cannot be taken; delete the code), and the half-covered pair (one arm of a symmetric property pinned, the other open, including a guard body tested without its call site). Ask of every test: *what production change would redden this?*
@@ -309,4 +309,4 @@ Workflows: one item as one PR, [the `ship-issue` skill](.claude/skills/ship-issu
 <!-- code navigation -->
 ## Code Navigation
 
-Prefer symbol-aware tools when the agent has them. `code-review-graph` is declared in [`.mcp.json`](.mcp.json) but optional (needs `uvx`) and not a prerequisite. If the tools are absent or fail on a target, use Grep/Glob/Read and move on; do not retry a missing tool. A symbol server's root is the main checkout, so edits from a git worktree must go through Read/Write/Edit with absolute paths.
+Prefer symbol-aware tools when the agent has them: the language servers declared in [`.claude/marketplace`](.claude/marketplace). If the tools are absent or fail on a target, use Grep/Glob/Read and move on; do not retry a missing tool. A symbol server's root is the main checkout, so edits from a git worktree must go through Read/Write/Edit with absolute paths.

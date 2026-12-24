@@ -28,13 +28,19 @@ import {
 /** BLOCK_GS_1, the first child of "Getting Started" in the mock seed. */
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
-async function today(page: Page): Promise<string> {
-  return page.evaluate(() => {
+/** Today by the browser's clock, or `ahead` days after it. */
+async function today(page: Page, ahead = 0): Promise<string> {
+  return page.evaluate((days) => {
     const d = new Date()
+    d.setDate(d.getDate() + days)
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  })
+  }, ahead)
 }
+
+/** Today as a date field shows it. */
+const shownToday = (day: string): string =>
+  new Date(`${day}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 async function openMeetingDialog(page: Page) {
   await waitForBoot(page)
@@ -84,7 +90,7 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
     const dialog = await openMeetingDialog(page)
 
     await dialog.getByLabel('Title').fill('Sync')
-    await expect(dialog.getByLabel('Date')).toHaveValue(day)
+    await expect(dialog.getByLabel('Date')).toHaveText(shownToday(day))
     await dialog.getByRole('combobox', { name: 'Template' }).click()
     await page.getByRole('option', { name: 'Meeting Notes Template', exact: true }).click()
     await dialog.getByLabel('Audio').setInputFiles({
@@ -114,7 +120,7 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
     const properties = await openPageProperties(page)
     await expect(properties.getByText('Meeting Date', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'meeting_date value' })).toHaveText(
-      new Date(`${day}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      shownToday(day),
     )
     await closePageProperties(page)
     await expect(page.getByRole('button', { name: 'Remove tag meeting' })).toBeVisible()
@@ -128,10 +134,13 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
 
 test.describe('The new meeting toast’s Undo takes the meeting back @attachments @pages @editor', () => {
   test('the meeting page and its link are gone, after leaving the page too', async ({ page }) => {
-    const day = await today(page)
+    const day = await today(page, 1)
     const title = `Standup ${day}`
     const dialog = await openMeetingDialog(page)
     await dialog.getByLabel('Title').fill('Standup')
+    await dialog.getByLabel('Date').click()
+    await page.getByRole('textbox', { name: 'Type a date' }).fill('tom')
+    await page.keyboard.press('Enter')
     await dialog.getByRole('button', { name: 'Create meeting' }).click()
     await expect(dialog).toBeHidden()
     const block = page.locator(`li[data-block-id="${BLOCK_GS_1}"]`)
@@ -163,7 +172,7 @@ test.describe('New meeting from the palette links the meeting from today’s jou
     await page.getByRole('option', { name: 'New meeting' }).click()
     const dialog = activeDialog(page)
     await expect(dialog.getByRole('heading', { name: 'New meeting' })).toBeVisible()
-    await expect(dialog.getByLabel('Date')).toHaveValue(day)
+    await expect(dialog.getByLabel('Date')).toHaveText(shownToday(day))
     await dialog.getByLabel('Title').fill('Retro')
     await dialog.getByRole('combobox', { name: 'Template' }).click()
     await page.getByRole('option', { name: 'Meeting Notes Template', exact: true }).click()
@@ -219,7 +228,7 @@ test.describe('/meeting on a journal day dates the meeting that day and lays out
       .locator('[data-testid="suggestion-item"]', { hasText: 'MEETING' })
       .click()
     const dialog = activeDialog(page)
-    await expect(dialog.getByLabel('Date')).toHaveValue(day)
+    await expect(dialog.getByLabel('Date')).toHaveText('Mar 14, 2031')
     await dialog.getByLabel('Title').fill('Standup')
     await dialog.getByLabel('Audio').setInputFiles({
       name: 'call.ogg',

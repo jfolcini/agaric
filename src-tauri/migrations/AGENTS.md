@@ -103,7 +103,7 @@ DROP TABLE _keep_block_spaces;
 
 `PRAGMA defer_foreign_keys = ON` defers violation checks to COMMIT (needed for the circular `spaces(id) ↔ blocks.space_id`) but never defers CASCADE or SET NULL actions.
 
-The CI-only `migrations-rebuild-cascade-self-test` compares the block above statement by statement with the `recipe` executed by `agents_md_table_rebuild_recipe_preserves_authoritative_state_606` in `src-tauri/src/db/tests.rs`: edit both copies together.
+The manual-stage `migrations-rebuild-cascade-self-test` compares the block above statement by statement with the `recipe` executed by `agents_md_table_rebuild_recipe_preserves_authoritative_state_606` in `src-tauri/src/db/tests.rs`: edit both copies together.
 
 ### Trigger bodies: idempotency goes in `WHEN`, not `INSERT OR IGNORE`
 
@@ -119,7 +119,7 @@ Add the new column or table, backfill (dual-write in the command handler, or a o
 
 ## Verifying a migration
 
-Every new migration needs a test that inserts representative data and reads it back, named `<table>_<NNNN>_<what>_<issue>`; `migration-test-coverage` enforces it (manual stage: run `node scripts/check-migration-test-coverage.mjs` before pushing). Run them all with:
+Every new migration needs a test that inserts representative data and reads it back, named `<table>_<NNNN>_<what>_<issue>`; `migration-test-coverage` enforces it at push. Run them all with:
 
 ```bash
 cd src-tauri && cargo nextest run --workspace -E 'test(/_(376|606|708)$|_0[0-9]{3}_/)'

@@ -105,7 +105,7 @@ name: Scheduled deep checks
 #                    green.
 #   stale-pins     — pins.txt and the file pins (`FILE_PINS` in
 #                    scripts/pins.mjs: .nvmrc, rust-toolchain.toml, package.json's
-#                    packageManager, .mcp.json) against their upstreams
+#                    packageManager) against their upstreams
 #                    (`node scripts/pins.mjs stale`).
 #                    Dependabot cannot see these pins, so this is how one that
 #                    fell behind, a tool's security release included, gets

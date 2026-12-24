@@ -1,0 +1,5 @@
+{
+  "name": "rust-analyzer-lsp",
+  "description": "rust-analyzer from the toolchain rust-toolchain.toml pins",
+  "version": "1.0.0"
+}

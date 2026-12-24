@@ -104,6 +104,12 @@ e2e-related *ARGS:
 falsify file old new *CMD:
     node scripts/falsify.mjs "$@"
 
+# Mutation-test the Rust your branch changed (origin/main...HEAD, committed), one package at a time in a throwaway worktree; `--range REVSPEC` first picks another diff, other args go to cargo-mutants (`--list` previews, `--shard 0/2` splits a long run).
+[group('test')]
+[positional-arguments]
+mutants-diff *ARGS:
+    bash scripts/mutants-diff.sh "$@"
+
 # Rebuild e2e/coverage-map.json, which `just e2e-related` picks Playwright specs by: runs the whole mock lane and the whole bridge lane with coverage on, about two hours, then records the `src/` files each spec executed.
 [group('test')]
 e2e-coverage-map: _require-npm
@@ -272,7 +278,7 @@ pin-sha256 +urls:
       echo "${sum%% *}  $url"
     done
 
-# Move a pin in pins.txt to <version> and recompute its sha256s from the new downloads (a file pin rewrites its own file: `node` .nvmrc, `rust` rust-toolchain.toml, `npm` package.json, `code-review-graph` .mcp.json). Review the diff.
+# Move a pin in pins.txt to <version> and recompute its sha256s from the new downloads (a file pin rewrites its own file: `node` .nvmrc, `rust` rust-toolchain.toml, `npm` package.json). Review the diff.
 [group('pins')]
 pin-bump name version:
     node scripts/pins.mjs bump {{ name }} {{ version }}

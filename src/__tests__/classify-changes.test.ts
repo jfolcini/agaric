@@ -841,7 +841,6 @@ describe('classify-changes.sh', () => {
     '.oxlintrc.json',
     '.oxfmtrc.json',
     '_typos.toml',
-    '.mcp.json',
     'components.json',
     'packaging/snap/snapcraft.yaml',
     'packaging/appimagehub/screenshots/journal.png',

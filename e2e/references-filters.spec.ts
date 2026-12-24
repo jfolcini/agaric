@@ -22,6 +22,7 @@ import {
   reopenPage,
   seedSearchBlocks,
   test,
+  typeDate,
   waitForBoot,
 } from './helpers'
 
@@ -307,8 +308,8 @@ test.describe(
 
       const addCreated = async (after: string | null, before: string | null) => {
         const form = await pickFilterRow(page, 'Created date', references)
-        if (after !== null) await form.getByLabel('Created after').fill(after)
-        if (before !== null) await form.getByLabel('Created before').fill(before)
+        if (after !== null) await typeDate(page, form.getByLabel('Created after'), after)
+        if (before !== null) await typeDate(page, form.getByLabel('Created before'), before)
         await form.getByRole('button', { name: 'Add', exact: true }).click()
       }
       const clearFilters = async () => {

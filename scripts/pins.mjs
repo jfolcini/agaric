@@ -6,7 +6,7 @@
 //   node scripts/pins.mjs bump <name> <version>   rewrite the version and
 //       recompute every asset's sha256 from the new download (fetched, never
 //       run). `node` bumps .nvmrc, `rust` rust-toolchain.toml, `npm`
-//       package.json's packageManager, `code-review-graph` .mcp.json.
+//       package.json's packageManager.
 //   node scripts/pins.mjs stale                   list pins behind upstream;
 //       exit 1 if any is, or if an upstream could not be read (fail closed).
 //       A release younger than COOLDOWN_DAYS is reported, not flagged, the
@@ -49,14 +49,6 @@ export const FILE_PINS = [
     read: (text) => JSON.parse(text).packageManager?.match(/^npm@(.+)$/)?.[1],
     write: (text, version) =>
       text.replace(/"packageManager": "npm@[^"]+"/, `"packageManager": "npm@${version}"`),
-  },
-  {
-    name: 'code-review-graph',
-    file: '.mcp.json',
-    upstream: 'pypi:code-review-graph',
-    read: (text) => text.match(/"code-review-graph@([^"]+)"/)?.[1],
-    write: (text, version) =>
-      text.replace(/"code-review-graph@[^"]+"/, `"code-review-graph@${version}"`),
   },
 ]
 
@@ -214,11 +206,6 @@ export const UPSTREAMS = {
     const r = await http.json(`https://registry.npmjs.org/${name}`)
     const version = r['dist-tags'].latest
     return { version, publishedAt: r.time[version] }
-  },
-  async pypi(name, http) {
-    const r = await http.json(`https://pypi.org/pypi/${name}/json`)
-    const version = r.info.version
-    return { version, publishedAt: r.releases[version]?.[0]?.upload_time_iso_8601 }
   },
   async temurin(major, http) {
     const r = await http.json(
