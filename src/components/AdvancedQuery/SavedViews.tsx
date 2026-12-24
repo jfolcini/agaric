@@ -51,15 +51,6 @@ function notifyUnreadable(err: unknown, t: TFunction): void {
   notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
 }
 
-/** The block for a view; one that cannot be read says so when pressed, as opening it does. */
-function readBlock(spec: unknown): { block: ViewQueryBlock | ViewUnfit } | { error: unknown } {
-  try {
-    return { block: viewQueryBlock(spec) }
-  } catch (error) {
-    return { error }
-  }
-}
-
 /** The *Copy as query block* row, off with its reason for a view that fits in no block. */
 function CopyAsBlockItem({
   view,
@@ -71,7 +62,13 @@ function CopyAsBlockItem({
   const { t, i18n } = useTranslation()
   const labelId = useId()
   const reasonId = useId()
-  const read = readBlock(view.spec)
+  // A view that cannot be read says so when pressed, as opening it does.
+  let read: { block: ViewQueryBlock | ViewUnfit } | { error: unknown }
+  try {
+    read = { block: viewQueryBlock(view.spec) }
+  } catch (error) {
+    read = { error }
+  }
   const unfit = 'block' in read && typeof read.block === 'string' ? read.block : null
 
   const handleCopy = async (): Promise<void> => {
