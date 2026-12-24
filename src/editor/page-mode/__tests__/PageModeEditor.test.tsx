@@ -2528,7 +2528,8 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
 
     expect(press(editor, 'D', { ctrlKey: true, shiftKey: true })).toBe(true)
-    await pickDate('2026-12-24')
+    // A past day: the mock seeds a page for today.
+    await pickDate('2001-02-03')
 
     const pages = () =>
       dispatch('list_all_pages_in_space', { scope: SCOPE, aliases: null }) as Array<{
@@ -2536,9 +2537,9 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
         content: string | null
       }>
     await waitFor(() => {
-      expect(pages().some((p) => p.content === '2026-12-24')).toBe(true)
+      expect(pages().some((p) => p.content === '2001-02-03')).toBe(true)
     })
-    const datePage = pages().find((p) => p.content === '2026-12-24')?.id
+    const datePage = pages().find((p) => p.content === '2001-02-03')?.id
     await waitFor(() => {
       expect(docTexts(editor)).toEqual([`meet on [[${datePage}]]`])
     })
@@ -2562,7 +2563,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
 
     expect(press(editor, 'D', { ctrlKey: true, shiftKey: true })).toBe(true)
-    await pickDate('2026-12-24')
+    await pickDate('2001-02-03')
 
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.insertDateLinkFailed'))
@@ -2573,7 +2574,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     const pages = dispatch('list_all_pages_in_space', { scope: SCOPE, aliases: null }) as Array<{
       content: string | null
     }>
-    expect(pages.filter((p) => p.content === '2026-12-24')).toEqual([])
+    expect(pages.filter((p) => p.content === '2001-02-03')).toEqual([])
     expect(docTexts(editor)).toEqual(['meet on '])
     expect(backendText(ids[0] as string)).toBe('meet on ')
   })

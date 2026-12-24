@@ -25,3 +25,5 @@ Edited assertions: `useOpenTasks.test.ts` names `loadTemplatePageIds` for `loadT
 | A window of 200 tasks that are all in templates came back empty with more to load, and the Agenda shows no *Load more* on an empty list | the unfiltered read goes on to the next window, as the filtered one does |
 | The caret went to the first blank line, which a template can have above its `{{cursor}}` | follows the marker |
 | `loadTemplatePageIds` had no test of its own, two comments ran wide | both done |
+
+**A test that failed from 24 December on.** Two tests of page mode picked `2026-12-24` as a day without a page, and the mock seeds a page for today. They pick a day in the past now. Seen red on the day itself, on the untouched test.
