@@ -42,9 +42,12 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
+import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
 import { usePageCreation } from '@/hooks/usePageCreation'
-import type { BlockRow } from '@/lib/bindings'
+import { unwrap } from '@/lib/app-error'
+import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
+import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
@@ -108,6 +111,21 @@ function toSearchResult(name: string, matches: PageMatches): SearchResult {
       .filter((item) => !item.isCreate && item.id !== existing?.id)
       .slice(0, SIMILAR_PAGES_SHOWN)
       .map(toPage),
+  }
+}
+
+/** The block that takes the caret in the new day `pageId`; none in a day with no lines. */
+async function journalDayCaret(
+  pageId: string,
+  dateStr: string,
+  spaceId: string | null,
+): Promise<string | undefined> {
+  try {
+    const first = unwrap(await commands.firstChildForBlocks([pageId]))[pageId]
+    return await templateCaretBlock(pageId, dateStr, first, spaceId)
+  } catch (err) {
+    logger.warn('NewPageDialog', 'first-child probe failed', { pageId }, err)
+    return undefined
   }
 }
 
@@ -250,6 +268,9 @@ export function NewPageDialog({
       } catch (err) {
         reportIpcError('NewPageDialog', 'slash.templateInsertFailed', err, t)
       }
+    } else if (page.isNew && isDateFormattedPage(page.title)) {
+      // A day is made with the journal template's lines in it, if the space has one.
+      firstBlockId = await journalDayCaret(page.id, page.title, spaceId)
     }
     openPage(page.id, page.title, cursorBlockId ?? firstBlockId)
   }

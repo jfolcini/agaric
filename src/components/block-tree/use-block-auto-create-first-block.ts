@@ -58,10 +58,19 @@ export function useBlockAutoCreateFirstBlock({
   // The page on screen. Its store outlives it, so the store's own page cannot
   // tell a late reply that the user has left.
   const shownPageRef = useRef<typeof pageStore | null>(null)
+  // Whether the last press since it came on screen was in its title (`PageTitleEditor`). Not where
+  // the focus is: a dialog that closes may give it back to the title of the page before.
+  const titlePressedRef = useRef(false)
   useLayoutEffect(() => {
     shownPageRef.current = pageStore
+    titlePressedRef.current = false
+    const onPointerDown = (e: PointerEvent): void => {
+      titlePressedRef.current = (e.target as Element).closest('h1') !== null
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
     return () => {
       shownPageRef.current = null
+      document.removeEventListener('pointerdown', onPointerDown, true)
     }
   }, [pageStore])
 
@@ -107,7 +116,9 @@ export function useBlockAutoCreateFirstBlock({
             },
           ],
         })
-        if (shownPageRef.current === pageStore) useBlockStore.getState().setFocused(result.id)
+        if (shownPageRef.current === pageStore && !titlePressedRef.current) {
+          useBlockStore.getState().setFocused(result.id)
+        }
         return result.id
       })
       .catch((err: unknown): null => {

@@ -568,6 +568,24 @@ describe('NewPageDialog, started from a template', () => {
     expect(onOpenPage.mock.calls).toEqual([[pageId, 'Lisbon', caret?.id]])
   })
 
+  it('opens a day made by typing its date at the {{cursor}} of the journal template', async () => {
+    const template = unwrap(await commands.createPageInSpace(null, 'Day', SPACE))
+    unwrap(await commands.setProperty(template, 'journal-template', { value_text: 'true' }))
+    await addBlock(template, '# Plan')
+    await addBlock(template, 'Slept {{cursor}}')
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+
+    await user.type(input, '2031-05-06{Enter}')
+    await settleSearch()
+
+    const pageId = await pageTitled('2031-05-06')
+    const { blocks } = unwrap(await commands.loadPageSubtree(pageId, inSpace))
+    const caret = blocks.find((block) => block.content?.startsWith('Slept'))
+    expect(caret).toBeDefined()
+    expect(onOpenPage.mock.calls).toEqual([[pageId, '2031-05-06', caret?.id]])
+  })
+
   it('names the page in its lines as it was created, not as it was typed', async () => {
     unwrap(await commands.createPageInSpace(null, 'Untitled', SPACE))
     await addTripTemplate()

@@ -2153,6 +2153,27 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     const back = await topBlock(page)
     expect(Math.abs((back?.top ?? 0) - (inPage?.top ?? 0))).toBeLessThanOrEqual(16)
   })
+
+  test('back from page mode deep in a long page, a heading’s text is where it was', async ({
+    page,
+  }) => {
+    const { ids } = await seedPage(page, 'Heading keeps the place', 200)
+    const heading = ids[120] as string
+    await ipc(page, 'edit_block', { blockId: heading, toText: '# Chapter' })
+    await openPageByTitle(page, 'Heading keeps the place')
+    await expect(page.locator(`.page-editor li[data-block-id="${ids[0]}"]`)).toBeVisible()
+    await page.keyboard.press('Control+Shift+M')
+    const inPage = page.locator(`${EDITOR} [data-page-block-id="${heading}"]`)
+    await inPage.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    const top = async (el: Locator) => (await el.boundingBox())?.y ?? Infinity
+    const before = await top(inPage.locator('.page-block-content'))
+
+    await page.keyboard.press('Control+Shift+M')
+
+    const text = page.locator(`[data-testid="block-static"][data-block-id="${heading}"] h1`)
+    // Less than the room a heading keeps above itself.
+    await expect.poll(async () => Math.abs((await top(text)) - before)).toBeLessThanOrEqual(8)
+  })
 })
 
 /** Open Edit as Markdown from the page kebab; resolves the buffer once it took the focus. */

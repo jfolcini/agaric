@@ -153,7 +153,6 @@ export function useBlockSlashCommands({
   datePickerCursorPos,
   setDatePickerMode,
   setDatePickerOpen,
-  blocks,
   load,
   t,
   openQueryBuilder,
@@ -163,7 +162,7 @@ export function useBlockSlashCommands({
   openMeetingDialog,
   openMoveToPage,
 }: UseBlockSlashCommandsParams): UseBlockSlashCommandsReturn {
-  const template = useSlashCommandTemplate({ focusedBlockId, rootParentId, blocks, load, t })
+  const template = useSlashCommandTemplate({ focusedBlockId, rootParentId, pageStore, load, t })
   const handlers = useSlashHandlers()
 
   const handleCheckboxSyntax = useCheckboxSyntax({

@@ -13,6 +13,7 @@ From the keyboard, `Enter` or `F2` edits the block under the selection cursor, w
 The block being edited sits in a box that holds its whole row: a task's checkbox, the text and the chips under it.
 Page mode draws no box per block.
 A page's first block shows *Start writing, or type / for commands* while it is empty.
+A click on the empty part of a page or a journal day below its blocks starts a new one, or goes to the last one when that is empty.
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
 It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Make this a task*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.

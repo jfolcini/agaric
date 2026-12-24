@@ -589,7 +589,8 @@ test.describe('page mode’s formatting toolbar in the view’s slot (#5691) @ed
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-page-mode-surface]')).toBeFocused()
     const pane = await page.locator('[data-slot="main-content"]').boundingBox()
-    await page.mouse.click((pane?.x ?? 0) + 40, (pane?.y ?? 0) + (pane?.height ?? 0) - 40)
+    // Beside the title: a click below the text goes on writing.
+    await page.mouse.click((pane?.x ?? 0) + 10, (pane?.y ?? 0) + 10)
     await expect(page.locator('[data-page-mode-surface]')).not.toBeFocused()
     await expect(toolbar(page)).toHaveCount(0)
   })

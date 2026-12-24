@@ -24,6 +24,8 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
+import { unsetOtherJournalTemplates } from '@/lib/template-utils'
+import { useSpaceStore } from '@/stores/space'
 
 export interface UsePageTemplateMetaReturn {
   isTemplate: boolean
@@ -31,7 +33,7 @@ export interface UsePageTemplateMetaReturn {
   isSpaceBlock: boolean
   /** Toggle `template=true`; flips the local flag + persists. */
   handleToggleTemplate: () => Promise<void>
-  /** Toggle `journal-template=true`; flips the local flag + persists. */
+  /** The same for `journal-template=true`, which setting takes from the space's other pages. */
   handleToggleJournalTemplate: () => Promise<void>
 }
 
@@ -89,6 +91,9 @@ export function usePageTemplateMeta(
               }),
             )
             setStoredFlag(pageId, key, true)
+            if (key === 'journal-template') {
+              await unsetOtherJournalTemplates(useSpaceStore.getState().currentSpaceId, pageId)
+            }
             notify.success(t(savedKey))
           }
         } catch (err) {

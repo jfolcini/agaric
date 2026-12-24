@@ -4,7 +4,7 @@
  * `e2e/page-mode-switch-seamless.spec.ts` has the real ones.
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { restoreScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
 
@@ -54,6 +54,19 @@ describe('restoreScrollPlace', () => {
     restoreScrollPlace({ blockId: 'A', top: 12 }, 'page')
     // It starts 150 below the top, and is to start 12 below it.
     expect(box.scrollTop).toBe(238)
+  })
+
+  it('scrolls past a heading’s room once its row, a placeholder till then, draws it', async () => {
+    const box = scroller('<li data-block-id="H" data-placeholder data-box="200 240"></li>')
+    box.scrollTop = 100
+    restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks')
+    expect(box.scrollTop).toBe(238)
+
+    const drawn = document.createElement('div')
+    drawn.className = 'sortable-block'
+    drawn.getBoundingClientRect = () => new DOMRect(0, 224, 300, 16)
+    document.querySelector('li')?.append(drawn)
+    await vi.waitFor(() => expect(box.scrollTop).toBe(262))
   })
 
   it('stays put when the mode does not draw the block', () => {

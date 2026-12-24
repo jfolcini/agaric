@@ -100,6 +100,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
+import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
@@ -202,6 +203,8 @@ export interface PageModeEditorHandle {
   flush: () => Promise<boolean>
   /** The caret, for the mode switch to keep it; none while the document lacks the focus. */
   cursor: () => BlockCaret | null
+  /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
+  writeAtEnd?: () => void
 }
 
 export interface PageModeEditorProps {
@@ -1339,6 +1342,20 @@ function PageModeDocument({
       cursor: () => {
         const current = editorRef.current
         return current === null || !current.view.hasFocus() ? null : caretOf(current)
+      },
+      writeAtEnd: () => {
+        const current = editorRef.current
+        if (current === null) return
+        const { doc, schema } = current.state
+        const blank = schema.nodeFromJSON({
+          type: PAGE_BLOCK,
+          attrs: { depth: 0 },
+          content: [{ type: 'paragraph' }],
+        })
+        if (doc.lastChild?.content.eq(blank.content) !== true) {
+          current.view.dispatch(current.state.tr.insert(doc.content.size, blank))
+        }
+        current.commands.focus('end')
       },
     }),
     [],
