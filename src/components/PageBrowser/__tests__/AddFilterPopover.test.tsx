@@ -738,7 +738,7 @@ describe('AddFilterPopover', () => {
       })
     })
 
-    // AC3 — a `date`-declared key gets a native date value control, and emits
+    // AC3 — a `date`-declared key gets the app's `DateField`, and emits
     // `PropertyValue::Date`.
     it('AC3 — date-declared key gets a date value input and emits Date', async () => {
       mockProperties({ deadline: 'date' })
