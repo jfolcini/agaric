@@ -728,3 +728,5 @@ frontend	src/lib/keyboard-config/filter.ts	MethodExpression	49	1	const withoutSp
 # PageModeEditor.tsx: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from.
 frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
 frontend	src/editor/page-mode/PageModeEditor.tsx	EqualityOperator	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
+# onboarding.ts: the event's name is read from this constant at both ends.
+frontend	src/lib/onboarding.ts	StringLiteral	37	1	export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'

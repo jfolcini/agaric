@@ -59,7 +59,7 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
 
 /** Whether the backend hid the cause and wrote it to its log under a code (`sanitize_internal_error`). */
 export function hasCorrelationId(err: unknown): err is TypedAppError {
-  return isAppError(err) && err.kind === 'internal' && /\(err: \w+\)$/.test(err.message)
+  return isAppError(err) && err.kind === 'internal' && /\(err: \w+\)/.test(err.message)
 }
 
 /**
