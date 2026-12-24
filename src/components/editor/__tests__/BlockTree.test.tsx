@@ -6626,6 +6626,23 @@ describe('BlockTree zoom-in', () => {
     })
   })
 
+  it('offers the way out of a block with nothing left in it that no line can be added to', async () => {
+    const user = userEvent.setup()
+    stubBlockTree({ create_block: () => Promise.reject(new Error('disk full')) })
+    const parent = makeBlock({ id: 'A', content: 'Parent A' })
+    pageStore.setState({
+      blocks: [parent, makeBlock({ id: 'B', parent_id: 'A', depth: 1, content: 'Child B' })],
+      loading: false,
+    })
+    renderBlockTree()
+    await user.click(await screen.findByTestId('zoom-in-A'))
+    act(() => pageStore.setState({ blocks: [parent] }))
+
+    expect(await screen.findByTestId('empty-state-message')).toHaveTextContent(
+      t('blockTree.emptyZoom'),
+    )
+  })
+
   it('expands and persists a collapsed zoom target before showing its descendants', async () => {
     const user = userEvent.setup()
     const tree = [

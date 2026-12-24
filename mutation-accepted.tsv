@@ -668,3 +668,12 @@ frontend	src/lib/agenda-filters.ts	StringLiteral	65	1	const blocks = merged.filt
 # task-buckets: with no due date `null < scheduled` is false, which answers the scheduled one all the same; two equal dates are one answer; the first key's other mutants are killed by the taskDate tests
 frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	5	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled
 frontend	src/components/agenda/task-buckets.ts	EqualityOperator	46	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled
+# BlockTree: the ref holds the roving editor from the first layout effect on, and a menu opens only on a block the store holds; the `?.` is for the type
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	1	1	rovingEditorRef.current?.mount(blockId, content, { cursorPlacement: at ?? 'end' })
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	12	1	const id = re?.activeBlockId ?? null
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	5	1	if (rovingEditorRef.current?.activeBlockId !== blockId) {
+# BlockTree: a mounted tree has its page's id; the check is for the type
+frontend	src/components/editor/BlockTree.tsx	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+# use-block-dnd: with no drag the roots are `[null]`, whose folded siblings are none, so the list is one long and answers empty; the `true` arm shares this key and is killed
+frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if (!activeId) return []

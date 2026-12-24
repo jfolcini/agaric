@@ -239,8 +239,9 @@ export function useBlockDnD({
     const claim = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') e.preventDefault()
     }
-    window.addEventListener('keydown', claim, true)
-    return () => window.removeEventListener('keydown', claim, true)
+    const drag = new AbortController()
+    window.addEventListener('keydown', claim, { capture: true, signal: drag.signal })
+    return () => drag.abort()
   }, [dragging])
 
   const liftedTasks = useMemo((): PlacedTask[] => {
