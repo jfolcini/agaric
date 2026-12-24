@@ -295,7 +295,7 @@ mod desktop {
 
     /// At the end of a Linux session WebKit's processes get the `SIGTERM` too, and
     /// the page that was asked is gone: end at once, or the logout waits for
-    /// [`QUIT_LIMIT`].
+    /// [`QUIT_LIMIT`]. A page that crashes before it listens ends the app too.
     #[cfg(target_os = "linux")]
     fn watch_page_process<R: Runtime>(webview: &Webview<R>) {
         use webkit2gtk::WebViewExt as _;
@@ -303,6 +303,7 @@ mod desktop {
         if let Err(e) = webview.with_webview(move |page| {
             page.inner().connect_web_process_terminated(move |_, _| {
                 if !app.state::<PageListens>().0.swap(false, Ordering::Relaxed) {
+                    tracing::warn!("the page's process ended while nobody listens; ending the app");
                     end(&app);
                 }
             });
