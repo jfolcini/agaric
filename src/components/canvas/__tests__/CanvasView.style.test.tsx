@@ -385,6 +385,30 @@ describe('CanvasView selection toolbar: menu', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'mushroom' })).toBeNull())
   })
 
+  it('Insert emoji… goes where the card was right-clicked', async () => {
+    const { alpha, beta } = await openBoard()
+    const text = screen.getByText('Beta').firstChild as Text
+    document.caretPositionFromPoint = () => ({
+      offsetNode: text,
+      offset: 2,
+      getClientRect: () => null,
+    })
+    try {
+      fireEvent.contextMenu(screen.getByText('Beta'))
+    } finally {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint')
+    }
+    expect(cardOf(alpha).hasAttribute('data-selected')).toBe(false)
+
+    fireEvent.click(menuRow(t('contextMenu.insertEmoji')))
+    await waitFor(() => expect(getActiveEditor()).not.toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'mushroom' }))
+
+    await waitFor(() =>
+      expect(cardOf(beta).querySelector('.ProseMirror')?.textContent).toBe('Be🍄ta'),
+    )
+  })
+
   it('Edit text opens the editor in the card', async () => {
     const { beta } = await openBoard()
     select(beta)
