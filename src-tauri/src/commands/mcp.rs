@@ -5,17 +5,17 @@
 //! `get_mcp_recent_activity`, which reads the shared activity ring:
 //!
 //! - `get_mcp_status` — returns `{ enabled, socket_path, bridge_command,
-//!   bridge_args, foreign_path_bridge, active_connections }` for the switch,
-//!   the copied agent configs, the stale-bridge notice and the connection
-//!   count. Reads the `mcp-enabled` marker file
+//!   bridge_args, foreign_path_bridge, listening, active_connections }` for the
+//!   switch, the copied agent configs, the stale-bridge and nothing-listens
+//!   notices and the connection count. Reads the `mcp-enabled` marker file
 //!   and the shared [`McpLifecycle`] counter. Never touches the socket
 //!   itself.
 //! - `mcp_set_enabled(enabled)` — creates or deletes the marker file, then
 //!   either spawns the MCP serve task (enable) or notifies the disconnect
 //!   signal and lets the serve loop drop its listener (disable). The
 //!   marker file is always the source of truth for the `enabled`
-//!   status — the runtime `McpLifecycle::is_running()` flag is only used
-//!   to decide whether a re-spawn is needed.
+//!   status — the runtime `McpLifecycle::is_running()` flag decides whether a
+//!   re-spawn is needed, and is reported beside it as `listening`.
 //! - `mcp_disconnect_all` — fires `McpLifecycle::disconnect_all()` so every
 //!   in-flight connection's `select!` branch wakes and the handler drops
 //!   the socket. Subsequent connects succeed — the kill switch is a
@@ -60,6 +60,9 @@ pub struct McpStatus {
     /// and leaves alone, so scripts may run it instead of the app's own
     /// (#6980). Always `None` outside an AppImage.
     pub foreign_path_bridge: Option<String>,
+    /// Whether a serve task runs ([`McpLifecycle::is_running`]). `false` while
+    /// `enabled` is `true` means the socket could not be opened.
+    pub listening: bool,
     pub active_connections: u32,
 }
 
@@ -117,6 +120,7 @@ pub fn get_mcp_status_inner(
         foreign_path_bridge: appimage
             .and_then(|a| a.foreign_path_bridge)
             .map(|path| path.to_string_lossy().into_owned()),
+        listening: lifecycle.is_running(),
         active_connections,
     }
 }
@@ -427,7 +431,7 @@ pub async fn mcp_set_enabled<R: tauri::Runtime>(
     // than a phantom serve loop. The pools, materializer and device_id come
     // from managed state so the respawn wires the real registries.
     if enabled && !lc.is_running() {
-        mcp::spawn_mcp_task(
+        let bind_settled = mcp::spawn_mcp_task(
             &app_data_dir,
             app.clone(),
             read_pool.inner().0.clone(),
@@ -439,6 +443,11 @@ pub async fn mcp_set_enabled<R: tauri::Runtime>(
             activity_ring.inner().0.clone(),
             Some((*lc).clone()),
         );
+        // The tab reads the status next, which must not call a bind that is
+        // about to fail a running server.
+        if let Some(bind_settled) = bind_settled {
+            let _ = bind_settled.await;
+        }
     }
 
     Ok(changed)
@@ -505,6 +514,18 @@ mod tests {
         let lc = make_lifecycle();
         let status = get_mcp_status_inner(dir.path(), &lc, Path::new("/usr/bin/agaric"), None);
         assert!(status.enabled, "must be enabled when marker present");
+    }
+
+    #[test]
+    fn status_reports_whether_a_serve_task_runs() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let lc = make_lifecycle();
+        for listening in [false, true] {
+            lc.task_running
+                .store(listening, std::sync::atomic::Ordering::Release);
+            let status = get_mcp_status_inner(dir.path(), &lc, Path::new("/usr/bin/agaric"), None);
+            assert_eq!(status.listening, listening);
+        }
     }
 
     #[test]

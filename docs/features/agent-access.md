@@ -42,7 +42,7 @@ Settings → Agent access makes that entry for you: add an agent, then use its r
 `<bridge>` is the `agaric-mcp` bridge that ships with the app.
 On Linux, an AppImage keeps a copy of the bridge in the app's data folder, so the config survives moving or updating the AppImage, and links `~/.local/bin/agaric-mcp` to it when that name is free.
 Cursor and Continue use the same command and arguments under their own MCP config keys.
-While the switch is on, the tab shows the socket's path and its connection count, with *Disconnect all* while any agent is connected.
+While the switch is on, the tab shows the socket's path and its connection count, with *Disconnect all* while any agent is connected; if Agaric could not open the socket, a line there says that agents can't connect.
 *Disconnect all* closes the connections at once, without asking: an agent can connect again right away.
 To shut one out, revoke it.
 

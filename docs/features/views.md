@@ -170,7 +170,7 @@ Opened from the Trash's *Edit history* button.
 
 ## Templates
 
-Pages marked as templates.
+Pages marked as templates, that is, whose `template` property is `true`.
 
 - **Browse**: each template is a page; the row shows a preview of its first child block, rendered as text without its Markdown.
   A search field narrows the list, and each row is badged *Journal template* or *Page template*.

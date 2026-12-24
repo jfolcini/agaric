@@ -413,6 +413,11 @@ export const settings: Record<string, string> = {
   'agentAccess.toggleOffSuccess': 'Agent access disabled',
   'agentAccess.toggleFailed': 'Failed to toggle agent access',
 
+  // Translators: Agent access: notice under the switch while it is on but the app could not open its
+  // socket, whose path is shown below the notice.
+  'agentAccess.notListening':
+    "Agents can't connect right now: Agaric couldn't open the socket below. Turn the switch off and on again, or restart Agaric.",
+
   // Translators: Agent access: notice when another copy of the agaric-mcp program, which the app
   // did not put there, may shadow the app's own; agaric-mcp is a program name, keep it. {{path}} is a
   // file path.

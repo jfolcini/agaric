@@ -1,5 +1,5 @@
 {
-  "description": "#6659 — the Tags list count leaves out what the tag's page leaves out: a template page and the blocks on it. S6 is on four holders: the ordinary block S2, the page S3, its block S4, and S5, which names it inline. The last op makes S3 a template, so the count must drop from 4 to 1 and equal the number of rows the tag page's two `run_advanced_query` panels list. A stack that still counts template blocks reds on the count, and so does one that does not recount when `template` is set.",
+  "description": "#6659 — the Tags list count leaves out what the tag's page leaves out: a template page and the blocks on it. S6 is on four holders: the ordinary block S2, the page S3, its block S4, and S5, which names it inline. The last op makes S3 a template, so its three holders must drop out and the count equal the number of rows the tag page's two `run_advanced_query` panels list. A stack that still counts template blocks reds on the count, and so does one that does not recount when `template` is set. S7 is an ordinary tagged page whose `template` is `Daily`, as an Obsidian import leaves it: only `true` makes a template (#7786), so it is counted and listed.",
   "expected": {
     "block_tags": [
       {
@@ -12,6 +12,10 @@
       },
       {
         "block_id": "B4",
+        "tag_id": "B6"
+      },
+      {
+        "block_id": "B7",
         "tag_id": "B6"
       }
     ],
@@ -93,11 +97,31 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Imported",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 5,
+      "count": 7,
       "ops": [
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "template",
+          "op_type": "set_property"
+        },
         {
           "op_type": "add_tag"
         },
@@ -123,6 +147,12 @@
         "key": "template",
         "value": "true",
         "value_type": "Text"
+      },
+      {
+        "block_id": "B7",
+        "key": "template",
+        "value": "Daily",
+        "value_type": "Text"
       }
     ]
   },
@@ -132,7 +162,7 @@
       "error": null,
       "has_more": null,
       "name": "tags_list_count_skips_the_template",
-      "rows": ["B6#name=meeting#usage_count=1"],
+      "rows": ["B6#name=meeting#usage_count=2"],
       "total_count": null
     },
     {
@@ -148,12 +178,29 @@
       "error": null,
       "has_more": false,
       "name": "tag_page_lists_page_holders",
-      "rows": [],
-      "total_count": 0
+      "rows": ["B7"],
+      "total_count": 1
     }
   ],
   "name": "tag_count_excludes_templates",
   "ops": [
+    {
+      "args": {
+        "blockId": "S7",
+        "tagId": "S6"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "key": "template",
+        "value": {
+          "value_text": "Daily"
+        }
+      },
+      "command": "set_property"
+    },
     {
       "args": {
         "blockId": "S2",
@@ -203,7 +250,7 @@
         }
       },
       "command": "list_tags_by_prefix",
-      "comment": "S2 alone: the template page S3 and its blocks S4 (attached) and S5 (inline) are left out.",
+      "comment": "S2 and S7: the template page S3 and its blocks S4 (attached) and S5 (inline) are left out.",
       "name": "tags_list_count_skips_the_template"
     },
     {
@@ -283,8 +330,7 @@
         }
       },
       "command": "run_advanced_query",
-      "comment": "The tag page's pages panel: none, the template page is left out.",
-      "expect_empty": true,
+      "comment": "The tag page's pages panel: S7; the template page S3 is left out.",
       "name": "tag_page_lists_page_holders"
     }
   ],
@@ -331,6 +377,13 @@
         "id": "S6",
         "parent_id": "S1",
         "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Imported",
+        "id": "S7",
+        "parent_id": null,
+        "position": 3
       }
     ],
     "properties": [],

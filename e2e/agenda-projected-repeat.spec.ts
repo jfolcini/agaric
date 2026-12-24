@@ -230,10 +230,16 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
     { tag: '@real-only' },
     async ({ page }) => {
       const [today, tomorrow] = localDays(0, 2) as [string, string]
-      await seedTasks(page, 'Kitchen garden', [
+      const { pageId } = await seedTasks(page, 'Kitchen garden', [
         { task: 'Order potatoes', due: tomorrow },
         { task: 'Sweep the path', due: today, repeat: 'daily' },
       ])
+      // As an Obsidian import leaves it: only `true` makes a template (#7786).
+      await ipc(page, 'set_property', {
+        blockId: pageId,
+        key: 'template',
+        value: { value_text: 'Daily' },
+      })
       await seedTasks(page, 'Day plan', [
         { task: 'Water the beds', due: tomorrow },
         { task: 'Feed the hens', due: today, repeat: 'daily' },

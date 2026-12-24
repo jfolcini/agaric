@@ -81,7 +81,8 @@ pub async fn list_suggested_properties_inner(
                               UNION SELECT tag_id FROM block_tag_refs WHERE source_id = ?1)
                  AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = ?1 AND b.deleted_at IS NULL
                      AND NOT EXISTS (SELECT 1 FROM block_properties tp
-                                     WHERE tp.block_id = b.page_id AND tp.key = 'template')
+                                     WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                                       AND tp.value_text = 'true')
                      AND b.id NOT IN (SELECT block_id FROM block_properties
                                       WHERE key = 'saved_view'))
            ),
@@ -159,7 +160,8 @@ async fn tagged_rows(
              AND b.deleted_at IS NULL
              AND b.space_id = (SELECT space_id FROM tag)
              AND NOT EXISTS (SELECT 1 FROM block_properties tp
-                             WHERE tp.block_id = b.page_id AND tp.key = 'template')
+                             WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                               AND tp.value_text = 'true')
              AND b.id NOT IN (SELECT block_id FROM block_properties WHERE key = 'saved_view')
            ORDER BY b.id"#,
         tag_id,

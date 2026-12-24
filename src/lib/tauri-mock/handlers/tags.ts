@@ -62,7 +62,8 @@ function tagCacheRows(): TagCacheRow[] {
   const usage = new Map<string, number>()
   for (const holder of blocks.values()) {
     if (holder['deleted_at']) continue
-    if (properties.get(holder['page_id'] as string)?.has('template')) continue
+    if (properties.get(holder['page_id'] as string)?.get('template')?.['value_text'] === 'true')
+      continue
     for (const tagId of refInclusiveTags(holder['id'] as string)) {
       const tag = blocks.get(tagId)
       if (tag && ownerSpaceOf(tag) !== ownerSpaceOf(holder)) continue

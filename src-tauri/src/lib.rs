@@ -2544,12 +2544,25 @@ fn spawn_local_device_name_refresh(pool: sqlx::SqlitePool) {
     });
 }
 
+/// The hooks the sync daemon gates its periodic round on. A computer syncs
+/// while the window is hidden or minimised, as *Keep running* promises; a phone
+/// stops in the background, where its connections die.
+fn sync_daemon_lifecycle(
+    app: agaric_sync::foreground::LifecycleHooks,
+) -> agaric_sync::foreground::LifecycleHooks {
+    if cfg!(desktop) {
+        app.never_backgrounded()
+    } else {
+        app
+    }
+}
+
 /// Boot-phase 13 — install the rustls CryptoProvider and spawn the
 /// [`SyncDaemon`](agaric_sync::sync_daemon::SyncDaemon).
 ///
 /// `start_if_peers_exist` keeps the daemon dormant until a device is
 /// Paired; lifecycle threading short-circuits the resync tick while
-/// backgrounded.
+/// a phone has the app in the background.
 fn wire_sync_daemon(w: SyncDaemonWiring) {
     use tauri::Manager;
 
@@ -2566,7 +2579,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     //
     // `_with_lifecycle` threads the foreground flag +
     // wake notify into the daemon loop so its periodic resync
-    // tick short-circuits while the app is backgrounded.
+    // tick short-circuits while a phone has the app in the background.
     tauri::async_runtime::spawn(async move {
         // Read once, here, so the setting takes effect at the next app
         // launch — the endpoint binds exactly once per daemon. A read failure
@@ -2590,7 +2603,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
                 endpoint_secret: w.endpoint_secret,
                 event_sink: w.sink,
                 cancel: w.cancel_flag,
-                lifecycle: w.lifecycle,
+                lifecycle: sync_daemon_lifecycle(w.lifecycle),
                 internet_relay,
             },
         )
@@ -5564,6 +5577,19 @@ mod page_ids_backstop_tests {
             "the daemon's first tick must re-derive the stale page_id"
         );
         mat.shutdown();
+    }
+}
+
+#[cfg(all(test, desktop))]
+mod sync_daemon_lifecycle_tests {
+    /// Closing the window with *Keep running* on, or minimising it, marks the
+    /// app backgrounded.
+    #[test]
+    fn sync_daemon_goes_on_while_a_computers_window_is_hidden() {
+        let app = agaric_sync::foreground::LifecycleHooks::new();
+        let daemon = super::sync_daemon_lifecycle(app.clone());
+        app.mark_backgrounded();
+        assert!(!daemon.is_backgrounded());
     }
 }
 

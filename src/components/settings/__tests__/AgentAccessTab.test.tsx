@@ -96,6 +96,7 @@ interface McpStatus {
   enabled: boolean
   socket_path: string
   foreign_path_bridge?: string | null
+  listening: boolean
   active_connections: number
 }
 
@@ -108,6 +109,7 @@ function makeStatus(overrides: Partial<McpStatus> = {}): McpStatus {
   return {
     enabled: false,
     socket_path: SOCKET,
+    listening: true,
     active_connections: 0,
     ...overrides,
   }
@@ -260,6 +262,54 @@ describe('AgentAccessTab — older agaric-mcp on the PATH', () => {
 
     await screen.findByRole('switch', { name: TOGGLE })
     expect(screen.queryByText(/Another agaric-mcp/)).not.toBeInTheDocument()
+  })
+})
+
+describe('AgentAccessTab — nothing listens while the switch is on', () => {
+  const NOTICE = /Agents can't connect right now/
+
+  it('says so once turning the switch on opened no socket, without axe violations', async () => {
+    const user = userEvent.setup()
+    let enabled = false
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_mcp_agents') return []
+      if (cmd === 'get_mcp_status') return makeStatus({ enabled, listening: false })
+      if (cmd === 'mcp_set_enabled') {
+        enabled = true
+        return null
+      }
+      return undefined
+    })
+    const { container } = render(<AgentAccessTab />)
+    const toggle = await screen.findByRole('switch', { name: TOGGLE })
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+
+    await user.click(toggle)
+
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument()
+    await waitFor(
+      async () => {
+        const results = await axe(container)
+        expect(results).toHaveNoViolations()
+      },
+      { timeout: 5000 },
+    )
+  })
+
+  it('does not say so while the switch is still being turned on', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_mcp_agents') return []
+      if (cmd === 'get_mcp_status') return makeStatus({ enabled: false, listening: false })
+      if (cmd === 'mcp_set_enabled') return new Promise(() => {})
+      return undefined
+    })
+    render(<AgentAccessTab />)
+
+    await user.click(await screen.findByRole('switch', { name: TOGGLE }))
+
+    expect(await screen.findByTestId('mcp-socket-path')).toBeInTheDocument()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
   })
 })
 

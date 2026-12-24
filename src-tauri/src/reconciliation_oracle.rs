@@ -3089,12 +3089,12 @@ pub async fn rebuild_agenda_cache_from_base(
 const AGENDA_TEMPLATE_KEYS: &[&str] = &["template", "journal-template"];
 
 /// The pages a fold excludes — `NOT EXISTS (SELECT 1 FROM block_properties tp
-/// WHERE tp.block_id = b.page_id AND tp.key IN (…keys))`: a KEY's presence
-/// excludes, whatever its value.
+/// WHERE tp.block_id = b.page_id AND tp.key IN (…keys)
+/// AND tp.value_text = 'true')`.
 fn fold_template_pages<'a>(properties: &'a [BaseProperty], keys: &[&str]) -> BTreeSet<&'a str> {
     properties
         .iter()
-        .filter(|p| keys.contains(&p.key.as_str()))
+        .filter(|p| keys.contains(&p.key.as_str()) && p.value_text.as_deref() == Some("true"))
         .map(|p| p.block_id.as_str())
         .collect()
 }

@@ -716,7 +716,7 @@ function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
         b['deleted_at'] == null &&
         tag !== undefined &&
         ownerSpaceOf(b) === ownerSpaceOf(tag) &&
-        !properties.get(b['page_id'] as string)?.has('template') &&
+        properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
         !properties.get(id)?.has('saved_view') &&
         [...refInclusiveTags(id)].some((t) => tagIds.has(t))
       )
@@ -778,7 +778,7 @@ function suggestedProperties(blockId: string): Record<string, string>[] {
   if (
     !block ||
     block['deleted_at'] != null ||
-    properties.get(block['page_id'] as string)?.has('template') ||
+    properties.get(block['page_id'] as string)?.get('template')?.['value_text'] === 'true' ||
     properties.get(blockId)?.has('saved_view')
   ) {
     return []

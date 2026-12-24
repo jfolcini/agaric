@@ -3129,6 +3129,11 @@ export type McpStatus = {
 	 *  (#6980). Always `None` outside an AppImage.
 	 */
 	foreign_path_bridge: string | null,
+	/**
+	 *  Whether a serve task runs ([`McpLifecycle::is_running`]). `false` while
+	 *  `enabled` is `true` means the socket could not be opened.
+	 */
+	listening: boolean,
 	active_connections: number,
 };
 

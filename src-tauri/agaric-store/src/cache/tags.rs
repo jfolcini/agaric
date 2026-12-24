@@ -113,7 +113,8 @@ macro_rules! desired_tags_sql {
             " IS tag.space_id
                        AND NOT EXISTS (
                            SELECT 1 FROM block_properties tp
-                           WHERE tp.block_id = blk.page_id AND tp.key = 'template')",
+                           WHERE tp.block_id = blk.page_id AND tp.key = 'template'
+                             AND tp.value_text = 'true')",
             $of_block_tags,
             "
                      UNION
@@ -126,7 +127,8 @@ macro_rules! desired_tags_sql {
             " IS tag.space_id
                        AND NOT EXISTS (
                            SELECT 1 FROM block_properties tp
-                           WHERE tp.block_id = blk.page_id AND tp.key = 'template')",
+                           WHERE tp.block_id = blk.page_id AND tp.key = 'template'
+                             AND tp.value_text = 'true')",
             $of_tag_refs,
             "
                  )
@@ -214,7 +216,8 @@ const DESIRED_TAG_USAGE_SQL: &str =
                  WHERE blk.deleted_at IS NULL AND +blk.space_id IS tag.space_id
                    AND NOT EXISTS (
                        SELECT 1 FROM block_properties tp
-                       WHERE tp.block_id = blk.page_id AND tp.key = 'template')
+                       WHERE tp.block_id = blk.page_id AND tp.key = 'template'
+                         AND tp.value_text = 'true')
                    AND bt.tag_id = ?1
                  UNION
                  SELECT btr.source_id AS block_id
@@ -224,7 +227,8 @@ const DESIRED_TAG_USAGE_SQL: &str =
                  WHERE blk.deleted_at IS NULL AND +blk.space_id IS tag.space_id
                    AND NOT EXISTS (
                        SELECT 1 FROM block_properties tp
-                       WHERE tp.block_id = blk.page_id AND tp.key = 'template')
+                       WHERE tp.block_id = blk.page_id AND tp.key = 'template'
+                         AND tp.value_text = 'true')
                    AND btr.tag_id = ?1
              )
          ) t
@@ -1601,6 +1605,20 @@ mod tests {
             vec![cached("TAG", "meeting", 1)],
             "the one-tag refresh counts as the rebuild does"
         );
+
+        // Another value makes no template (#7786).
+        sqlx::query("UPDATE block_properties SET value_text = 'Daily' WHERE block_id = 'TPL'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        refresh_tag_usage_count(&pool, "TAG").await.unwrap();
+        assert_eq!(snapshot(&pool).await, [cached("TAG", "meeting", 4)]);
+        sqlx::query("UPDATE tags_cache SET usage_count = 9")
+            .execute(&pool)
+            .await
+            .unwrap();
+        rebuild_tags_cache(&pool).await.unwrap();
+        assert_eq!(snapshot(&pool).await, [cached("TAG", "meeting", 4)]);
     }
 
     /// The rebuild [`rebuild_tags_cache_split`] replaced, as it was: it took

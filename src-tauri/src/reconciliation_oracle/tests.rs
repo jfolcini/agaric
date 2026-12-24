@@ -3945,11 +3945,10 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
 
     bl_insert_page(&pool, AG_PAGE, None).await;
     bl_insert_page(&pool, AG_TPAGE, None).await;
-    // The template markers. Their VALUE is never read — `NOT EXISTS … AND
-    // tp.key IN (…)` excludes on a key's presence alone.
-    ag_date_property(&pool, AG_TPAGE, "template", "2026-03-01").await;
+    // The template markers.
+    pa_text_property(&pool, AG_TPAGE, "template", "true").await;
     bl_insert_page(&pool, AG_JTPAGE, None).await;
-    ag_date_property(&pool, AG_JTPAGE, "journal-template", "2026-03-01").await;
+    pa_text_property(&pool, AG_JTPAGE, "journal-template", "true").await;
 
     // Arm 0 — a property with a non-NULL value_date.
     bl_insert_content(&pool, AG_PROP, AG_PAGE, None, "prop").await;
@@ -4220,9 +4219,9 @@ async fn pa_fixture() -> (sqlx::SqlitePool, TempDir) {
 
     bl_insert_page(&pool, PA_PAGE, None).await;
     bl_insert_page(&pool, PA_TPAGE, None).await;
-    pa_num_property(&pool, PA_TPAGE, "template", 1.0).await;
+    pa_text_property(&pool, PA_TPAGE, "template", "true").await;
     bl_insert_page(&pool, PA_JTPAGE, None).await;
-    pa_num_property(&pool, PA_JTPAGE, "journal-template", 1.0).await;
+    pa_text_property(&pool, PA_JTPAGE, "journal-template", "true").await;
 
     // The happy path: one source, a daily rule.
     bl_insert_content(&pool, PA_DAILY, PA_PAGE, None, "daily").await;
