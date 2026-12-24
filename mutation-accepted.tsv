@@ -706,3 +706,5 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	OptionalChaining	5	1	if (doc.la
 frontend	src/editor/page-mode/PageModeEditor.tsx	StringLiteral	53	1	pageStore.getState().blocksById.get(id)?.content ?? '',
 # page-slash-commands: the text is for block mode's editor, read only while a block is active, and here none is
 frontend	src/editor/page-mode/page-slash-commands.tsx	StringLiteral	78	1	rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
+# useDropDay: the event's name is written and read only through this constant, so any name does
+frontend	src/hooks/useDropDay.ts	StringLiteral	24	1	const DROP_END_EVENT = 'drop-end'
