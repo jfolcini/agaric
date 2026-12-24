@@ -779,6 +779,24 @@ mod tests {
     const FTS_PREFIX: &str = "\n           AND ";
     const TOGGLE_PREFIX: &str = "\n             AND ";
 
+    /// Neighbours go in as ranges: with every accented letter spelled out the
+    /// scan of an accented text takes more than twice as long.
+    #[test]
+    fn glob_spellings_holds_every_spelling_and_nothing_else() {
+        for (term, expected) in [
+            ("z1", Some("*[zZŹ-žẐ-ẕ]1*")),
+            ("Z*", Some("*[zZŹ-žẐ-ẕ][*]*")),
+            ("z^", Some("*[zZŹ-žẐ-ẕ]^*")),
+            ("ж", Some("*[жЖ]*")),
+            // `LIKE` finds these: they have one spelling, or `SS` is none.
+            ("q1", None),
+            ("会", None),
+            ("ß", None),
+        ] {
+            assert_eq!(glob_spellings(term).as_deref(), expected, "{term}");
+        }
+    }
+
     #[test]
     #[should_panic(expected = "metadata block alias must be `b`")]
     fn non_b_metadata_alias_hard_errors_in_release() {
