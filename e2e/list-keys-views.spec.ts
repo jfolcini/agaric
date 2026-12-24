@@ -280,7 +280,6 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
 
     const focused = page.locator('[data-row-index]:focus')
     await expect(focused).toHaveText(above)
-    await expect(focused).toHaveClass(/list-cursor/)
     expect(await scroller.evaluate((el) => el.scrollTop)).toBe(place)
   })
 

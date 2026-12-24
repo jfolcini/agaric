@@ -13,7 +13,7 @@
 
 **Bug fixed:** on a canvas card, *Insert emoji…* opened the picker but the keys still went into the card. The search box's `autoFocus` ran before Radix's focus trap listened, so the card's editor, which focuses a frame later, kept the focus. The box now gets it from the trap, as the first control, and the card gets it back when the picker closes. `insert-emoji.spec.ts` was red on both halves.
 
-`TagSearchList`, on the lines #7825 wrote: 29 of 29 killed, after an `aria-label` cmdk already gives, a second check for an empty list and an invisible tick went. `RescheduleDragSourceProvider`: new tests for the scrolling at the edge and a task without text; the empty drag instructions went, as they were in a `display: none` node no row points at. What is left of it and of `PageTitleMenu` is in `mutation-accepted.tsv`, each with its reason.
+`TagSearchList`, on the lines #7825 wrote: 29 of 29 killed, after an `aria-label` cmdk already gives, a second check for an empty list and an invisible tick went. `RescheduleDragSourceProvider`: new tests for the scrolling at the edge, a task without text, and the empty drag instructions. The last only look dead: without them dnd-kit puts its own English text in a hidden node, which the find bar counts. What is left of it and of `PageTitleMenu` is in `mutation-accepted.tsv`, each with its reason.
 
 Trap: a pointer move and a wait inside one `act` test nothing, since React applies the move when the `act` ends.
 

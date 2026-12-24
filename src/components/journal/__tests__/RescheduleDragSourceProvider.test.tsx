@@ -22,6 +22,7 @@ import { NO_DATE } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { t } from '@/lib/i18n'
+import { collectTextNodes } from '@/lib/in-page-find/matcher'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 
 vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
@@ -200,6 +201,14 @@ describe('a task dragged to a day', () => {
     await carry(screen.getByText('Saturday'))
     await letGo()
     expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
+  })
+
+  it('gives the find bar nothing to find that is not on the page', () => {
+    const { container } = renderDays()
+    const found = collectTextNodes(container)
+    expect(found.map((node) => node.data)).toContain('Saturday')
+    const hidden = found.filter((node) => node.parentElement?.style.display === 'none')
+    expect(hidden.map((node) => node.data)).toEqual([])
   })
 
   it('goes to No date', async () => {

@@ -82,7 +82,8 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
       <DndContext
         sensors={sensors}
         autoScroll={false}
-        accessibility={{ announcements }}
+        // dnd-kit's own text is in the page, hidden, where the find bar would count it.
+        accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
         onDragStart={({ active, activatorEvent }: DragStartEvent) => {
           const press = getEventCoordinates(activatorEvent)
           if (!press) return
