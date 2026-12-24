@@ -6,19 +6,22 @@
 # the snap declares no `dbus` slot, which the store would hold for review.
 name: agaric
 title: Agaric
-summary: Local-first outliner and personal knowledge base
+summary: Notes, a daily journal and tasks, kept on your own devices
 description: |
-  Agaric is a note-taking app for one person and their own devices. Notes are blocks in an outline, the default view is a daily journal, and everything lives in a local database that syncs directly between your devices over your own network. There is no account, no server and no cloud copy.
+  Agaric is a note-taking app for one person and their own devices. Write in today's page, turn a line into a task, link it to another page, and find it again later. Everything is kept in a database on your computer. There is no account, no server and no cloud copy.
 
-  * **Outline.** Every paragraph, heading or task is a block that nests, folds, drags and zooms. Edit one block at a time, or the whole page as one document.
-  * **Journal.** A page for each day, with day, week, month and stream views.
-  * **Links and tags.** `[[page]]` links and `#tags` survive renames, every page lists what links to it, and a graph shows how pages connect.
-  * **Tasks.** TODO, DOING and DONE, priorities, due and scheduled dates, and an agenda across every page.
-  * **Search.** Full-text search with filters.
-  * **Sync.** Pair a phone and a computer on your own network and they sync directly.
-  * **Yours to keep.** Markdown export and import, and an optional mirror folder that can keep an Obsidian vault in step.
+  It is for someone who thinks in outlines, keeps a daily journal, tracks tasks beside their notes, and wants a phone and a computer to hold the same notes without a subscription.
 
-  Themes: Light, Dark, Solarized, Dracula and One Dark Pro, or your own stylesheet. Also for Windows, macOS and Android.
+  * **Journal.** A page for each day, shown as a day, a week, a month or one continuous stream.
+  * **Outline.** Every paragraph, heading or task is a block that nests, folds and drags. Edit one block at a time, or the whole page as one document.
+  * **Tasks.** States, priorities, due dates and repeats, and an Agenda that gathers the tasks of every page.
+  * **Links and tags.** `[[page]]` links and `#tags` survive a rename, every page lists what links to it, and a graph shows how pages connect.
+  * **Search.** Find words in every note, and narrow the results by tag, task state or date.
+  * **Sync without a server.** Pair your devices once, and they sync directly over your own network while Agaric is open on both. An optional relay, off until you turn it on, connects devices on different networks; it cannot read your notes.
+  * **Yours to keep.** Import and export Markdown, or keep a folder of Markdown files in step with your notes. No telemetry and no ads.
+  * **Make it yours.** Light and dark, a choice of looks and themes, or your own stylesheet.
+
+  What it does not do: there is no cloud copy, no iPhone app and no sharing with other people. Agaric also runs on Android, Windows and macOS.
 
   To scan a pairing QR code or record voice notes, connect the camera and the microphone once: `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
 
