@@ -1373,6 +1373,7 @@ export async function startReadWriteAgent(
     name,
     mode: 'read_write',
     spaceIds: null,
+    readOnlySpaceIds: [],
   })
   await browser.waitUntil(() => existsSync(socketPath), {
     timeout: NAV_TIMEOUT,

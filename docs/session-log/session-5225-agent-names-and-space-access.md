@@ -17,6 +17,7 @@ Refs #7792: "Agents: page names, access" from its last comment.
 - `just falsify`, then `test(mcp::agents)`: with the read-only check out of `check_spaces`, the refusal test and the property test over modes, spaces and calls fail. With names written in a `search` that asks for offsets, the read-tools test fails.
 - `just falsify`, vitest `src/components/agent-access`: the read-only ids not sent, the downgrade to read-only gone, and the row's *(Read only)* gone each fail one test.
 - `undoing_a_move_into_a_space_the_agent_only_reads_is_refused_7792`, before its fix: the undo returned `Ok` and moved the page.
+- The first CI run was red in the real-binary lane: `e2e-tauri/` creates its agents through a raw `invoke`, which typecheck does not cover, without the new `readOnlySpaceIds`.
 - Bridge: `mcp-agents.spec.ts` fails when the dialog does not send the read-only ids.
 
 Edited assertions: `space_args_cover_every_tool_schema_5667` lets `undo`'s `target_space_id` be optional, since `undo` refuses when it is needed and missing; the tool-description snapshot (`list_spaces`, `include_match_offsets`), and `mcp_agents_lifecycle.json`, which gained a space, an agent that only reads one of its spaces and a refusal. `insert_agent` and `create_mcp_agent` calls take one more argument. The conformance replay resolves labels in `readOnlySpaceIds` on both sides.
