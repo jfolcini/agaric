@@ -1490,6 +1490,7 @@ async fn a_short_term_ignores_accents_as_a_longer_one_does() {
             "50% [a]^b",
             "Straße",
             "ΆΒ",
+            "é^ OS",
         ],
     )
     .await;
@@ -1534,7 +1535,15 @@ async fn a_short_term_ignores_accents_as_a_longer_one_does() {
         highlighted(&pool, "[a", plain).await,
         marked(&[(5, &["[a"])])
     );
-    assert_eq!(highlighted(&pool, "ß", plain).await, marked(&[(6, &["ß"])]));
+    assert_eq!(
+        highlighted(&pool, "e^", plain).await,
+        marked(&[(8, &["é^"])])
+    );
+    assert_eq!(
+        highlighted(&pool, "ß", plain).await,
+        marked(&[(6, &["ß"])]),
+        "not the S of its capital SS"
+    );
     assert_eq!(
         highlighted(&pool, "άβ", plain).await,
         marked(&[(7, &["ΆΒ"])]),

@@ -779,22 +779,11 @@ mod tests {
     const FTS_PREFIX: &str = "\n           AND ";
     const TOGGLE_PREFIX: &str = "\n             AND ";
 
-    /// Neighbours go in as ranges: with every accented letter spelled out the
-    /// scan of an accented text takes more than twice as long.
+    /// No search can tell: with every accented letter spelled out the matches
+    /// are the same, but the scan is slower.
     #[test]
-    fn glob_spellings_holds_every_spelling_and_nothing_else() {
-        for (term, expected) in [
-            ("z1", Some("*[zZŹ-žẐ-ẕ]1*")),
-            ("Z*", Some("*[zZŹ-žẐ-ẕ][*]*")),
-            ("z^", Some("*[zZŹ-žẐ-ẕ]^*")),
-            ("ж", Some("*[жЖ]*")),
-            // `LIKE` finds these: they have one spelling, or `SS` is none.
-            ("q1", None),
-            ("会", None),
-            ("ß", None),
-        ] {
-            assert_eq!(glob_spellings(term).as_deref(), expected, "{term}");
-        }
+    fn glob_spellings_writes_neighbouring_letters_as_ranges() {
+        assert_eq!(glob_spellings("z1").as_deref(), Some("*[zZŹ-žẐ-ẕ]1*"));
     }
 
     #[test]
