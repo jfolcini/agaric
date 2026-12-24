@@ -6,7 +6,7 @@ Method, as in #7752 and #7760: Stryker over the changed lines with the tests tha
 
 What was dead and went:
 
-- `useVirtualizedGroupedRows` had `enabled: scroller !== null` from #7800; #7809's cleanup, which forgets the offset before the next scroller attaches, does the same job. Both PRs' specs in `journal-panels.spec.ts` pass without it.
+- Bug fix: `useVirtualizedGroupedRows` had `enabled: scroller !== null` from #7800, which read the offset before the page got its place back and then scrolled there: the Agenda came back at its top. Without it the place holds; `agenda-virtualization.spec.ts` "comes back where it was scrolled to" is red with the line. A spec in `list-keys-views.spec.ts` counted on the page being at its top and now works at any offset.
 - `use-block-dnd`: guards for ids the list always holds, and the single-block path, which is the multi-block one with one root.
 - `useListMultiSelect`: the signature ref around an effect that already runs only when the signature changes.
 - `useAppDialogs`: the setter that emptied Quick Capture's prefill on close. The dialog stays mounted and takes a prefill once, as it changes, so an old one is not added again.
