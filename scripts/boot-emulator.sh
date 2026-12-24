@@ -11,9 +11,9 @@ adb="$ANDROID_HOME/platform-tools/adb"
 "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force \
   --name smoke --package "${image//\//;}" <<<no
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-  -no-snapshot -gpu swiftshader_indirect "$@" >"$log" 2>&1 &
+  -no-snapshot -gpu swiftshader_indirect >"$log" 2>&1 &
 
-if ! timeout "${BOOT_TIMEOUT:-300}" bash -c '
+if ! timeout 300 bash -c '
   until [ "$("$1" shell getprop sys.boot_completed 2>/dev/null)" = 1 ]; do
     kill -0 "$2" || exit 1
     sleep 2
