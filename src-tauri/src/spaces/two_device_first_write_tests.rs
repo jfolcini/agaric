@@ -9,7 +9,7 @@ use agaric_store::space::{SpaceId, SpaceScope};
 const BOTH: [&str; 2] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID];
 
 impl Device {
-    async fn work_tag(&self, name: &str) -> BlockId {
+    pub(super) async fn work_tag(&self, name: &str) -> BlockId {
         let tag = crate::commands::create_block_inner_with_space(
             &self.pool,
             self.id,
@@ -27,14 +27,14 @@ impl Device {
         tag.id
     }
 
-    async fn add_tag(&self, block: &BlockId, tag: &BlockId) {
+    pub(super) async fn add_tag(&self, block: &BlockId, tag: &BlockId) {
         crate::commands::add_tag_inner(&self.pool, self.id, &self.mat, block.clone(), tag.clone())
             .await
             .unwrap();
         self.mat.flush_background().await.unwrap();
     }
 
-    async fn set_text(&self, block: &BlockId, key: &str, value: &str) {
+    pub(super) async fn set_text(&self, block: &BlockId, key: &str, value: &str) {
         crate::commands::set_property_inner(
             &self.pool,
             self.id,
@@ -53,7 +53,7 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
-    async fn delete_property(&self, block: &BlockId, key: &str) {
+    pub(super) async fn delete_property(&self, block: &BlockId, key: &str) {
         crate::commands::delete_property_inner(
             &self.pool,
             self.id,
@@ -67,7 +67,7 @@ impl Device {
     }
 
     /// `block`'s text properties, by key.
-    async fn text_properties(&self, block: &BlockId) -> Vec<(String, String)> {
+    pub(super) async fn text_properties(&self, block: &BlockId) -> Vec<(String, String)> {
         let mut rows: Vec<(String, String)> =
             crate::commands::get_properties_inner(&self.pool, block.clone())
                 .await
@@ -79,7 +79,7 @@ impl Device {
         rows
     }
 
-    async fn tags(&self, block: &BlockId) -> Vec<String> {
+    pub(super) async fn tags(&self, block: &BlockId) -> Vec<String> {
         let mut tags = crate::commands::list_tags_for_block_inner(&self.pool, block.clone())
             .await
             .unwrap();
