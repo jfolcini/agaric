@@ -102,7 +102,7 @@ export async function bumpText(text, name, version, sha256Of) {
   return lines.join('\n')
 }
 
-/** Compare dotted/dashed versions numerically ("17.0.21+9", "2026-11-10"). */
+/** Compare dotted/dashed versions numerically ("0.10.0", "2026-11-10"). */
 export function compareVersions(a, b) {
   const pa = String(a)
     .split(/[^0-9]+/)
@@ -207,11 +207,18 @@ export const UPSTREAMS = {
     const version = r['dist-tags'].latest
     return { version, publishedAt: r.time[version] }
   },
-  async temurin(major, http) {
+  // Launchpad's record of what the Ubuntu archive publishes. `exact`, because
+  // `compareVersions` ranks 17.0.21+9 above 17.0.21.1+2.
+  async ubuntu(arg, http) {
+    const [series, name] = arg.split('/')
+    const api = 'https://api.launchpad.net/1.0/ubuntu'
     const r = await http.json(
-      `https://api.adoptium.net/v3/assets/feature_releases/${major}/ga?image_type=jdk&os=linux&architecture=x64&jvm_impl=hotspot&page_size=1&sort_order=DESC`,
+      `${api}/+archive/primary?ws.op=getPublishedBinaries&binary_name=${name}&exact_match=true&status=Published&pocket=Updates&distro_arch_series=${api}/${series}/amd64`,
     )
-    return { version: r[0].version_data.semver, publishedAt: r[0].binaries[0].updated_at }
+    if (r.entries.length !== 1)
+      throw new Error(`want one ${name} in ${series}-updates, got ${r.entries.length}`)
+    const [{ binary_package_version: version, date_published: publishedAt }] = r.entries
+    return { version, publishedAt, exact: true }
   },
   async 'android-emulator'(_arg, http) {
     const xml = await http.text('https://dl.google.com/android/repository/repository2-3.xml')
