@@ -133,15 +133,17 @@ async function handleListStyle(
     await turnInto(ctx, style === 'ordered' ? 'numbered-list' : 'bullet-list')
     return
   }
-  try {
-    await flushActiveDraft()
-    notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
-  } catch (err) {
-    logger.error('useSlashCommandStructural', `setListStyle(${style}) failed`, undefined, err)
-    notify.error(ctx.t(failKey))
-    return
-  }
-  await clearTaskStates(ctx.pageStore, [ctx.blockId])
+  await holdUndoWhile(ctx.rootParentId, async () => {
+    try {
+      await flushActiveDraft()
+      notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
+    } catch (err) {
+      logger.error('useSlashCommandStructural', `setListStyle(${style}) failed`, undefined, err)
+      notify.error(ctx.t(failKey))
+      return
+    }
+    await clearTaskStates(ctx.pageStore, [ctx.blockId])
+  })
 }
 
 /**
@@ -177,8 +179,10 @@ function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void>
   })
 }
 
-async function handleDivider(ctx: SlashCommandContext): Promise<void> {
-  await applyContentEdit(ctx, '---', 'slash.dividerFailed')
+function handleDivider(ctx: SlashCommandContext): Promise<void> {
+  return holdUndoWhile(ctx.rootParentId, async () => {
+    await applyContentEdit(ctx, '---', 'slash.dividerFailed')
+  })
 }
 
 /**

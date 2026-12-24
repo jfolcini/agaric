@@ -184,7 +184,7 @@ Two-tier:
 - **In-editor undo**: ProseMirror history. Scoped to one edit session. Survives only until the editor unmounts.
 - **Page-level undo**: `UndoStore` over the op log. Reversed via `src-tauri/agaric-engine/src/reverse/` (one reverse-op per source op type; see table below). Coalesces consecutive ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); redo keeps at most `MAX_REDO_STACK` undone groups, each whole (`src/stores/undo.ts`).
 
-A write that shows before its command answers has no undo entry yet. The page store's writes, and the writers outside it that call `holdUndo` (`src/stores/undo-holds.ts`), hold the page's undo until it is pushed: a Ctrl+Z pressed meanwhile waits for that entry instead of taking back the action before it.
+A write that shows before its command answers has no undo entry yet. The page store's writes, and the writers outside it that call `holdUndo` (`src/stores/undo-holds.ts`), hold the page's undo until it is pushed: a Ctrl+Z pressed meanwhile waits for that entry instead of taking back the action before it. The writes inside one `holdUndoWhile` join one undo entry, however late their answers.
 
 ### Addressing model
 

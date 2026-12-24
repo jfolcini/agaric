@@ -29,6 +29,7 @@ import {
   setMockLatency,
 } from '@/lib/tauri-mock/injection'
 import { addMockAgendaItems, addMockQuarantinedSlot, seedBlocks } from '@/lib/tauri-mock/seed'
+import { writesSettled } from '@/lib/unanswered-writes'
 
 // ---------------------------------------------------------------------------
 // Public re-exports
@@ -128,9 +129,13 @@ export function setupMock(): void {
   // etc. — receives `{ event, payload }`, matching what a real Tauri
   // backend event delivers. The bridge defines it too.
   w['__emitMockEvent'] = (event: string, payload?: unknown): Promise<void> => emit(event, payload)
-  // Resolves once every write so far has had its `blocks:changed` sent: the
-  // mock's change feed sends it on the next task. The bridge defines it too.
-  w['__settleBackend'] = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+  // Resolves once every write so far, one queued behind another too, has had its
+  // `blocks:changed` sent: the mock's change feed sends it on the next task. The
+  // bridge defines it too.
+  w['__settleBackend'] = async (): Promise<void> => {
+    await writesSettled()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
 
   // The rest are the mock's alone; the bridge has none of them.
   w['__injectMockError'] = injectMockError

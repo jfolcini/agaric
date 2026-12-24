@@ -20,6 +20,7 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
+import { writesSettled } from '@/lib/unanswered-writes'
 
 interface Reply {
   id: number
@@ -126,8 +127,10 @@ export function setupBridge(url: string): void {
   w['__emitMockEvent'] = async (event: string, payload?: unknown): Promise<void> => {
     await request('emit', { event, payload: payload ?? null })
   }
-  // The backend's change feed has sent every write's `blocks:changed`.
+  // The app has sent its writes, one queued behind another too, and the
+  // backend's change feed has sent every write's `blocks:changed`.
   w['__settleBackend'] = async (): Promise<void> => {
+    await writesSettled()
     await request('settle', {})
   }
 }

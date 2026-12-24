@@ -7,7 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -25,8 +25,10 @@ import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/c
 import { CanvasStore } from '@/components/canvas/engine/store'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
+import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import type { PropertyRow } from '@/lib/bindings'
+import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -73,13 +75,18 @@ beforeEach(async () => {
   __resetBlockCommandBus()
 })
 
-/** Make `command` answer only when the returned function is called. */
-function holdBack(command: string): () => void {
+/** Make `command`, or its calls that `picks` names, answer only when the returned function is called. */
+function holdBack(command: string, picks = (_: InvokeArgs) => true): () => void {
   const answer = mockedInvoke.getMockImplementation() as typeof invoke
   const gate = deferred<void>()
   mockedInvoke.mockImplementation(
     mockInvokeCommands(
-      { [command]: (args: InvokeArgs) => gate.promise.then(() => answer(command, args)) },
+      {
+        [command]: async (args: InvokeArgs) => {
+          if (picks(args)) await gate.promise
+          return answer(command, args)
+        },
+      },
       { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
     ),
   )
@@ -273,6 +280,14 @@ function busCommand(
   }
 }
 
+/** `answer` later than writes join one undo entry by their time, as on a slow device. */
+function answerAfterTheWindow(answer: () => void): void {
+  const late = Date.now() + UNDO_GROUP_WINDOW_MS + 1
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(late)
+  onTestFinished(() => clock.mockRestore())
+  answer()
+}
+
 const KIND_CHANGES: Array<[string, (page: PageStore) => void]> = [
   ['/h1', slashCommand('h1')],
   ['/callout', slashCommand('callout')],
@@ -298,11 +313,67 @@ it.each(KIND_CHANGES)(
     )
     expect(await storedRows()).not.toEqual(before)
     const undone = useUndoStore.getState().undo(PAGE)
-    answer()
+    answerAfterTheWindow(answer)
     await undone
 
     expect(await storedRows()).toEqual(before)
     const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
     expect(listStyleFromRows(properties)).toBe('bullet')
+  },
+)
+
+it('one undo takes back a command and the typing it saved, however late the answer', async () => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  const rovingEditor = editorOnFirst(page)
+  page.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === FIRST ? { ...b, content: 'typed' } : b)),
+  }))
+  const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore: page, rovingEditor, t: translate }
+  const answer = holdBack(
+    'edit_block',
+    (args) => (args as { toText: string }).toText === '## typed',
+  )
+  const { exact } = renderHook(() => useSlashCommandStructural()).result.current
+  const written = exact['h2']?.(ctx as unknown as SlashCommandContext, { id: 'h2', label: 'h2' })
+  // The typing is stored; the command's own write, sent after it, is not answered yet.
+  await vi.waitFor(() => expect(useUndoStore.getState().pages.get(PAGE)?.undoStack).toHaveLength(1))
+  answerAfterTheWindow(answer)
+  await written
+  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe('## typed')
+
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+})
+
+/** Types `- ` at the start of `FIRST`, as the editor hands it over. */
+function typedBullet(pageStore: PageStore): void {
+  const { result } = renderHook(() =>
+    useListStyleSyntax({ focusedBlockId: FIRST, t: translate, pageStore }),
+  )
+  result.current('bullet')
+}
+
+it.each([
+  ['/bullet-list', slashCommand('bullet-list')],
+  ['a typed list marker', typedBullet],
+])(
+  'one undo gives back the task that %s took off, however late the answer',
+  async (_, makeList) => {
+    dispatch('set_todo_state', { blockId: FIRST, state: 'TODO' })
+    const page = await loadedPage()
+    const answer = holdBack('set_todo_state_batch')
+    makeList(page)
+    await vi.waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', expect.anything()),
+    )
+    const undone = useUndoStore.getState().undo(PAGE)
+    answerAfterTheWindow(answer)
+    await undone
+
+    const { blocksById } = (await loadedPage()).getState()
+    expect(blocksById.get(FIRST)?.todo_state).toBe('TODO')
+    const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
+    expect(listStyleFromRows(properties)).toBe('none')
   },
 )

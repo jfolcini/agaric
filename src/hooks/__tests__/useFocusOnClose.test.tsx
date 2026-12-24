@@ -1,9 +1,13 @@
 /** useFocusOnClose: whether the focus is given back when an overlay closes, and when. */
 
 import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { Editor } from '@tiptap/react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
+import { giveFocusTo, useFocusOnClose } from '@/hooks/useFocusOnClose'
 
 const giveBack = vi.fn()
 
@@ -90,5 +94,34 @@ describe('useFocusOnClose', () => {
     act(() => view.getByRole('textbox', { name: 'Field' }).blur())
     vi.runAllTimers()
     expect(giveBack).not.toHaveBeenCalled()
+  })
+})
+
+describe('giveFocusTo', () => {
+  it("gives an editor the focus with its caret, before ProseMirror's own correction", () => {
+    const place = document.createElement('div')
+    document.body.append(place)
+    const editor = new Editor({
+      element: place,
+      extensions: [Document, Paragraph, Text],
+      content: '<p>Water the</p>',
+    })
+    onTestFinished(() => {
+      editor.destroy()
+      place.remove()
+    })
+    editor.commands.setTextSelection(editor.state.doc.content.size)
+    document.getSelection()?.removeAllRanges()
+
+    giveFocusTo(editor.view.dom)
+
+    expect(editor.view.dom).toHaveFocus()
+    expect(document.getSelection()?.focusOffset).toBe('Water the'.length)
+  })
+
+  it('gives any other element the focus', () => {
+    const { getByRole } = render(<button type="button">Open</button>)
+    act(() => giveFocusTo(getByRole('button')))
+    expect(getByRole('button')).toHaveFocus()
   })
 })

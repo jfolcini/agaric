@@ -1,3 +1,4 @@
+import type { TiptapEditorHTMLElement } from '@tiptap/react'
 import { useEffect, useEffectEvent } from 'react'
 
 /** Whether nothing has the focus, or only an overlay that is playing its exit. */
@@ -8,6 +9,16 @@ export function focusIsFree(): boolean {
     active === document.body ||
     active.closest('[role="dialog"][data-state="closed"]') !== null
   )
+}
+
+/**
+ * Give `element` the focus. The browser's own `focus()` puts an editor's caret at its start, where
+ * the next keys go until ProseMirror moves it back 20 ms later.
+ */
+export function giveFocusTo(element: HTMLElement): void {
+  const { editor } = element as TiptapEditorHTMLElement
+  if (editor && !editor.isDestroyed) editor.view.focus()
+  else element.focus()
 }
 
 /** So that the next key is the app's, not the closing overlay's. */

@@ -200,7 +200,9 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     })
 
     const onDivider: BlockCommandHandler = (blockId) => {
-      void applyContentEdit(buildCtx(blockId), '---', 'slash.dividerFailed')
+      void holdUndoWhile(rootParentId, async () => {
+        await applyContentEdit(buildCtx(blockId), '---', 'slash.dividerFailed')
+      })
     }
     const onCallout: BlockCommandHandler = (blockId, detail) => {
       // The toolbar callout type picker sends the chosen variant in
@@ -265,7 +267,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       const saved = pageStore.getState().blocksById.get(blockId)
       if (!style || !saved || contentShowsListMarker(saved.content ?? '')) return
       if ((saved.todo_state ?? null) !== null) return
-      void (async () => {
+      void holdUndoWhile(rootParentId, async () => {
         try {
           await flushActiveDraft()
           notifyUndo(rootParentId, await setListStyle(blockId, style))
@@ -273,7 +275,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
           logger.error('BlockTree', 'setListStyle (in-editor undo) failed', { blockId }, err)
           notify.error(t('blockTree.setListStyleFailed'))
         }
-      })()
+      })
     }
 
     // A paste the editor routed to the block path:
