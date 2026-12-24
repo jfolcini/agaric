@@ -21,7 +21,7 @@ Trimmed: the cargo-mutants instructions in `src-tauri/tests/AGENTS.md`, now in t
 - `node --test scripts/falsify.test.mjs` with the old `falsify.mjs`: the two new tests fail, on the exit code of the second run and of the run whose mutation was committed.
 - The verifier on a commit that closes a type-only import cycle, as in 4915: the old one went on to vitest, the new one stops at `import-cycles`.
 - `npx playwright test e2e/attachments.spec.ts --list` said only "No tests found" before.
-- `just mutants-diff` over #7813, narrowed to `names_template_property` in `agaric-store`: 4 mutants, 4 caught, in 8 minutes from a cold build. The app crate's run was still building when this was written; the PR body has its result.
+- `just mutants-diff` over #7813, narrowed to `names_template_property` in `agaric-store`: 4 mutants, 4 caught, in 8 minutes from a cold build. One mutant of `commands/agenda.rs` in the app crate, tested with `agaric-tests`: caught, in 12 minutes.
 
 ## Dropped
 
