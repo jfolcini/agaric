@@ -437,6 +437,28 @@ describe('QueryResultList', () => {
     expect(within(rowA).getByTestId('priority-badge')).toHaveAttribute('tabindex', '-1')
   })
 
+  it('goes on from the row whose date was clicked, not from the cursor', async () => {
+    stubInvoke(vi.mocked(invoke), {})
+    const user = userEvent.setup()
+    render(
+      <QueryResultList
+        results={['A', 'B', 'C', 'D'].map((id) =>
+          makeBlock({ id, content: `Task ${id}`, todo_state: 'TODO', due_date: '2099-08-09' }),
+        )}
+        pageTitles={new Map()}
+      />,
+    )
+    const rows = screen.getAllByRole('listitem')
+    const date = within(rows[2] as HTMLElement).getByRole('button', { name: /Aug/ })
+    await user.click(date)
+    await screen.findByTestId('due-date-popover')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(date).toHaveFocus())
+
+    await user.keyboard('{ArrowDown}')
+    expect(rows[3]).toHaveFocus()
+  })
+
   it('keeps the cursor when a task before it leaves the list', async () => {
     const [a, b, c] = ['A', 'B', 'C'].map((id) => makeBlock({ id, content: `Task ${id}` }))
     const user = userEvent.setup()

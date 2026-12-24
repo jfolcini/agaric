@@ -528,9 +528,9 @@ impl StructuralFilterBuilder {
 
     /// One AND-ed clause the block passes by matching at least one of `tags`;
     /// an empty list matches nothing. Each tag is a [`FilterPrimitive::Tag`]
-    /// leaf (the tag or one nested under it, attached), or with
-    /// `inline_and_inherited` the same tags attached, written inline as
-    /// `#tag`, or inherited from an ancestor.
+    /// leaf (the tag or one nested under it, attached or written inline as
+    /// `#tag`), or with `inline_and_inherited` the same tags inherited from an
+    /// ancestor too.
     pub(super) fn add_any_tag_via_projection(
         &mut self,
         prefix: &str,
@@ -726,7 +726,7 @@ impl StructuralFilterBuilder {
             self.add_last_edited_via_projection(METADATA_AND_PREFIX, spec);
         }
 
-        // `not-tag:` — the complement of the `Tag` leaves, attached only.
+        // `not-tag:` — the complement of the `Tag` leaves, never widened by `under:`.
         if !metadata.excluded_tag_ids.is_empty() {
             let leaves = metadata
                 .excluded_tag_ids
@@ -854,15 +854,17 @@ mod tests {
     // ── SearchProjection routing ──────────────────
 
     /// Tag filtering is routed through `SearchProjection` in `fts_fetch_rows`
-    /// (`add_tags_via_projection`): N per-tag `b.id IN (SELECT block_id FROM
-    /// block_tags WHERE tag_id IN (…))` sub-selects AND-joined under the same
+    /// (`add_tags_via_projection`): N per-tag `b.id IN (…)` sub-selects AND-joined under the same
     /// prefix, not a single `COUNT(DISTINCT bt.tag_id) = N` sub-select. This
     /// test pins the exact SQL, the AND-join with placeholder renumbering, and
     /// that the SQL never regresses to a `COUNT(DISTINCT)` form.
     /// The clause one tag adds, its id bound at `?n`.
     fn tag_leaf(n: usize) -> String {
         format!(
-            "(b.id IN (SELECT block_id FROM block_tags WHERE tag_id IN ({})))",
+            "(b.id IN (WITH wanted(id) AS MATERIALIZED ({}) \
+             SELECT block_id FROM block_tags WHERE tag_id IN wanted \
+             UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id \
+             WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{{{query *}}}}'))",
             crate::filters::primitive::TAG_AND_NESTED_IDS_SQL.replace('?', &format!("?{n}"))
         )
     }

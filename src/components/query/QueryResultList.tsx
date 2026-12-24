@@ -137,6 +137,7 @@ export function QueryResultList({
             )}
             data-testid="query-result-item"
             data-query-result
+            data-row-index={index}
             // Composed rather than left to the contents: content the inline
             // renderer drops entirely (a lone `---`) would leave the row
             // unnamed. Why the string is safe to use as a name: see

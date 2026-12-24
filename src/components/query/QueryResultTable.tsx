@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type React from 'react'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PageIcon } from '@/components/common/PageIcon'
@@ -13,6 +13,7 @@ import {
 import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
@@ -122,6 +123,8 @@ export function QueryResultTable({
   // cell after what the cell shows.
   const resolveRefTitle = useRefTitleResolver()
   const tableId = useId()
+  const tableRef = useRef<HTMLTableElement>(null)
+  useKeepListFocus(tableRef)
   const rows = results.map((block) => ({
     block,
     ...resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle),
@@ -135,7 +138,7 @@ export function QueryResultTable({
     : 'relative px-3 py-1.5 coarse:py-3'
   return (
     <ScrollArea orientation="horizontal" className="w-full" viewportProps={SCROLL_ONLY_WHEN_WIDER}>
-      <table className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+      <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
         <thead>
           <tr className="whitespace-nowrap border-b border-muted-foreground/20">
             {columns.map((col) => (
@@ -185,7 +188,7 @@ export function QueryResultTable({
             const { block, title, displayMarkdown } = row
             const page = pageOf(row)
             return (
-              <tr key={block.id} className="hover:bg-muted/40 transition-colors">
+              <tr key={block.id} data-query-result className="hover:bg-muted/40 transition-colors">
                 {columns.map((col) => (
                   <td key={col.key} className={cellClass}>
                     {col.key === 'content' ? (

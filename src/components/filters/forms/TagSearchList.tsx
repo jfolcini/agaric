@@ -6,9 +6,7 @@
  * the name, `FilterPrimitive` surfaces the id.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
-import { matchSorter, rankings } from 'match-sorter'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,45 +19,11 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
-import { unwrap } from '@/lib/app-error'
-import { commands, type TagCacheRow } from '@/lib/bindings'
+import { searchTags, useSpaceTags } from '@/hooks/useSpaceTags'
+import type { TagCacheRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { foldForSearch } from '@/lib/fold-for-search'
-import { logger } from '@/lib/logger'
-import { queryClient } from '@/lib/query-client'
-import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
-
-/** The tags of the active space; an open reads them again. */
-function useSpaceTags(): { tags: TagCacheRow[]; loading: boolean } {
-  const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  const { data = [], isLoading } = useQuery(
-    {
-      queryKey: ['tagSearch', spaceId],
-      staleTime: 0,
-      enabled: spaceId !== null,
-      queryFn: async (): Promise<TagCacheRow[]> => {
-        try {
-          return unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? '')))
-        } catch (err) {
-          logger.warn('TagSearchList', 'reading the tags failed', { spaceId }, err)
-          throw err
-        }
-      },
-    },
-    queryClient,
-  )
-  return { tags: data, loading: isLoading }
-}
-
-/** The tags whose name holds `typed`, those it starts first. */
-function searchTags(tags: TagCacheRow[], typed: string): TagCacheRow[] {
-  return matchSorter(tags, foldForSearch(typed.trim()), {
-    keys: [(tag) => foldForSearch(tag.name)],
-    threshold: rankings.CONTAINS,
-  })
-}
 
 export function TagSearchList({
   onSelect,
@@ -73,7 +37,7 @@ export function TagSearchList({
 }): React.ReactElement {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const { tags, loading } = useSpaceTags()
+  const { tags, loading } = useSpaceTags(useSpaceStore((s) => s.currentSpaceId))
   const matching = searchTags(tags, query)
 
   return (

@@ -109,25 +109,31 @@ async function ids(text: string): Promise<string[]> {
 }
 
 describe('a query block in the search syntax', () => {
-  it('runs the tag by name, attached only, beside a state', async () => {
-    expect(await ids('tag:#work state:TODO')).toEqual([B1])
+  it('runs the tag by name, attached or written inline, beside a state', async () => {
+    expect(await ids('tag:#work state:TODO')).toEqual([B1, B7])
   })
 
   it('runs a tag chip by its id, and ANDs repeated tags', async () => {
-    expect(await ids(`#[${TAG_WORK}]`)).toEqual([B1, B3])
+    expect(await ids(`#[${TAG_WORK}]`)).toEqual([B1, B3, B7])
     expect(await ids('#work #workshop')).toEqual([])
+  })
+
+  it('leaves out the query blocks that look for the tag', async () => {
+    childBlock(id('B9'), { content: `{{query #[${TAG_WORK}]}}` })
+    expect(await ids(`#[${TAG_WORK}]`)).toEqual([B1, B3, B7])
+    expect(await ids('under:#work')).toEqual([B1, B3, B7])
   })
 
   it('runs states, priorities and properties as the search box does', async () => {
     expect(await ids('not-state:none not-state:DONE')).toEqual([B1, B7])
     expect(await ids('priority:1')).toEqual([B1])
     expect(await ids('prop:context=@office')).toEqual([B3])
-    expect(await ids('#work not-prop:context=')).toEqual([B1])
+    expect(await ids('#work not-prop:context=')).toEqual([B1, B7])
   })
 
-  it('reads the same `tag:` as the older text differently: exact and attached', async () => {
+  it('reads the same `tag:` as the older text differently: the exact name', async () => {
     expect(await ids('tag:work')).toEqual([B1, B3, B5, B7])
-    expect(await ids('tag:#work')).toEqual([B1, B3])
+    expect(await ids('tag:#work')).toEqual([B1, B3, B7])
   })
 
   it('refuses a token it cannot run with a validation error naming it, sending no query', async () => {
@@ -306,7 +312,7 @@ describe('a block not in the search syntax sends the requests it sent before', (
 
   it('a v2: payload', async () => {
     const before = await requests(resolveInlineQueryBefore6628, V2)
-    expect(before.ids).toEqual([B1, B3])
+    expect(before.ids).toEqual([B1, B3, B7])
     expect(await requests(resolveInlineQuery, V2)).toEqual(before)
   })
 

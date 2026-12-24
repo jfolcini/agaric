@@ -5,16 +5,17 @@
  *  - Null anchor returns empty.
  *  - Static projections (state / priority / date) filter by prefix.
  *  - Path anchor projects path-history via the mocked module.
- *  - Tag anchor debounces, maps results, keeps stale items in-flight,
- *    and discards stale resolutions.
+ *  - Tag anchor reads the space's tags once and matches any part of a name.
  *  - PropKey IPC is cached at module scope across re-renders.
  *  - IPC rejections are logged via `logger.warn` and don't throw.
  */
 
 import { act, renderHook } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PropertyDefinition, TagCacheRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { getPathHistory } from '@/lib/path-history'
 import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
@@ -28,14 +29,14 @@ import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
 // `listPropertyValues` no longer exist as hand-written wrappers (dead,
 // #4410) — the hoisted mocks below back the `commands.*` surface only, and
 // are used directly (not via `vi.mocked(...)` on a wrapper import) for
-// the assertions further down. `listTagsByPrefix` and `getPropertyDef` retired
+// the assertions further down. `listAllTagsInSpace` and `getPropertyDef` retired
 // their hand-written wrappers too — their mocks resolve the
 // `{ status: 'ok', data }` envelope the real `unwrap` at the call site expects.
-const { mockListPropertyKeys, mockListPropertyValues, mockListTagsByPrefix, mockGetPropertyDef } =
+const { mockListPropertyKeys, mockListPropertyValues, mockListAllTags, mockGetPropertyDef } =
   vi.hoisted(() => ({
     mockListPropertyKeys: vi.fn(),
     mockListPropertyValues: vi.fn(),
-    mockListTagsByPrefix: vi.fn(),
+    mockListAllTags: vi.fn(),
     mockGetPropertyDef: vi.fn(),
   }))
 
@@ -47,8 +48,8 @@ vi.mock('@/lib/bindings', async () => {
       ...actual.commands,
       listPropertyKeys: mockListPropertyKeys,
       listPropertyValues: mockListPropertyValues,
-      listTagsByPrefix: (...args: unknown[]) =>
-        mockListTagsByPrefix(...args).then((data: unknown) => ({ status: 'ok', data })),
+      listAllTagsInSpace: (...args: unknown[]) =>
+        mockListAllTags(...args).then((data: unknown) => ({ status: 'ok', data })),
       getPropertyDef: (...args: unknown[]) =>
         mockGetPropertyDef(...args).then((data: unknown) => ({ status: 'ok', data })),
     },
@@ -98,7 +99,7 @@ beforeEach(() => {
   _resetPropertyKeysCacheForTest()
   _resetPropertyValuesCacheForTest()
   mockedGetPathHistory.mockReturnValue([])
-  mockListTagsByPrefix.mockResolvedValue([])
+  mockListAllTags.mockResolvedValue([])
   mockedListPropertyKeys.mockResolvedValue({ status: 'ok', data: [] } as never)
   mockedListPropertyValues.mockResolvedValue({ status: 'ok', data: [] } as never)
   mockedGetPropertyDef.mockResolvedValue(null)
@@ -200,99 +201,34 @@ describe('useAutocompleteSources', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  it('tag anchor: debounces IPC by 150ms and maps rows to items', async () => {
-    mockListTagsByPrefix.mockResolvedValueOnce([tag('project-x'), tag('project-y')])
-    const anchor: AutocompleteAnchor = { active: 'tag', query: 'pro', anchor: 0 }
-    const { result } = renderHook(() => useAutocompleteSources({ anchor, spaceId: 'S1' }))
-
-    // Before debounce flushes: IPC not yet called, loading true.
-    expect(mockListTagsByPrefix).not.toHaveBeenCalled()
-    expect(result.current.loading).toBe(true)
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
-    })
-
-    // `commands.listTagsByPrefix` is positional: (prefix, limit, scope).
-    expect(mockListTagsByPrefix).toHaveBeenCalledWith('pro', 20, {
-      kind: 'active',
-      space_id: 'S1',
-    })
-    expect(result.current.items).toEqual([{ value: 'project-x' }, { value: 'project-y' }])
-    expect(result.current.loading).toBe(false)
-  })
-
-  it('tag anchor: keeps the previous items that still match while a new request is in flight', async () => {
-    mockListTagsByPrefix.mockResolvedValueOnce([tag('alpha'), tag('apple')])
-    const anchor1: AutocompleteAnchor = { active: 'tag', query: 'a', anchor: 0 }
+  it('tag anchor: suggests every tag whose name holds the text, those it starts first', async () => {
+    mockListAllTags.mockResolvedValue([tag('area/work'), tag('homework'), tag('idea'), tag('work')])
     const { result, rerender } = renderHook(
       ({ a }: { a: AutocompleteAnchor }) => useAutocompleteSources({ anchor: a, spaceId: 'S1' }),
-      { initialProps: { a: anchor1 } },
+      { initialProps: { a: { active: 'tag', query: '', anchor: 0 } as AutocompleteAnchor } },
     )
-
+    expect(result.current).toEqual({ items: [], loading: true })
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
+      await vi.advanceTimersByTimeAsync(0)
     })
-    expect(result.current.items.map((i) => i.value)).toEqual(['alpha', 'apple'])
-
-    // Second query — schedule a slower resolution so we can inspect the
-    // in-flight state with the previous items still visible.
-    let resolveSecond: (rows: TagCacheRow[]) => void = () => {}
-    mockListTagsByPrefix.mockReturnValueOnce(
-      new Promise<TagCacheRow[]>((res) => {
-        resolveSecond = res
-      }),
-    )
-
-    rerender({ a: { active: 'tag', query: 'ap', anchor: 0 } })
-    // Not even before the debounce fires does an item the query rules out show.
-    expect(result.current.items.map((i) => i.value)).toEqual(['apple'])
-    // Flush the debounce so the IPC actually fires.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
-    })
-
-    expect(result.current.items.map((i) => i.value)).toEqual(['apple'])
-    expect(result.current.loading).toBe(true)
-
-    await act(async () => {
-      resolveSecond([tag('Apricot')])
-      await Promise.resolve()
-    })
-    expect(result.current.items).toEqual([{ value: 'Apricot' }])
     expect(result.current.loading).toBe(false)
+    expect(result.current.items).toHaveLength(4)
+
+    rerender({ a: { active: 'tag', query: 'Work', anchor: 0 } })
+    expect(result.current.items.map((i) => i.value)).toEqual(['work', 'area/work', 'homework'])
+    rerender({ a: { active: 'tag', query: 'mew', anchor: 0 } })
+    expect(result.current.items).toEqual([{ value: 'homework' }])
+    expect(mockListAllTags.mock.calls).toEqual([[{ kind: 'active', space_id: 'S1' }]])
   })
 
-  it('tag anchor: stale response does NOT clobber a newer batch', async () => {
-    let resolveSlow: (rows: TagCacheRow[]) => void = () => {}
-    mockListTagsByPrefix.mockReturnValueOnce(
-      new Promise<TagCacheRow[]>((res) => {
-        resolveSlow = res
+  it('tag anchor: reads the tags only while a tag is typed', () => {
+    renderHook(() =>
+      useAutocompleteSources({
+        anchor: { active: 'state', query: '', anchor: 0 },
+        spaceId: 'S1',
       }),
     )
-    const anchor1: AutocompleteAnchor = { active: 'tag', query: 'a', anchor: 0 }
-    const { result, rerender } = renderHook(
-      ({ a }: { a: AutocompleteAnchor }) => useAutocompleteSources({ anchor: a, spaceId: 'S1' }),
-      { initialProps: { a: anchor1 } },
-    )
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
-    })
-    // Slow request now in-flight; second query supersedes it.
-    mockListTagsByPrefix.mockResolvedValueOnce([tag('beta')])
-    rerender({ a: { active: 'tag', query: 'b', anchor: 0 } })
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
-    })
-    expect(result.current.items).toEqual([{ value: 'beta' }])
-
-    // Stale slow response arrives last — should be discarded.
-    await act(async () => {
-      resolveSlow([tag('stale')])
-      await Promise.resolve()
-    })
-    expect(result.current.items).toEqual([{ value: 'beta' }])
+    expect(mockListAllTags).not.toHaveBeenCalled()
   })
 
   it('propKey anchor: IPC called once across re-renders within the same session', async () => {
@@ -326,17 +262,46 @@ describe('useAutocompleteSources', () => {
 
   it('tag IPC rejection logs via logger.warn and does not throw', async () => {
     const warnSpy = vi.spyOn(logger, 'warn')
-    mockListTagsByPrefix.mockRejectedValueOnce(new Error('ipc-boom'))
+    mockListAllTags.mockRejectedValueOnce(new Error('ipc-boom'))
     const anchor: AutocompleteAnchor = { active: 'tag', query: 'x', anchor: 0 }
     const { result } = renderHook(() => useAutocompleteSources({ anchor, spaceId: 'S1' }))
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(150)
+      await vi.advanceTimersByTimeAsync(0)
     })
 
     expect(warnSpy).toHaveBeenCalled()
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[t('search.failed')]])
     expect(result.current.items).toEqual([])
     expect(result.current.loading).toBe(false)
+  })
+
+  it('tag anchor: says nothing when the read was cancelled, nor when it worked', async () => {
+    mockListAllTags.mockRejectedValueOnce({ kind: 'cancelled', message: 'cancelled' })
+    const anchor: AutocompleteAnchor = { active: 'tag', query: '', anchor: 0 }
+    const { rerender } = renderHook(
+      ({ spaceId }: { spaceId: string }) => useAutocompleteSources({ anchor, spaceId }),
+      { initialProps: { spaceId: 'S1' } },
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    rerender({ spaceId: 'S2' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(mockListAllTags).toHaveBeenCalledTimes(2)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('tag anchor: offers the first 20 of a long list', async () => {
+    mockListAllTags.mockResolvedValue(Array.from({ length: 21 }, (_, i) => tag(`t${i}`)))
+    const anchor: AutocompleteAnchor = { active: 'tag', query: 't', anchor: 0 }
+    const { result } = renderHook(() => useAutocompleteSources({ anchor, spaceId: 'S1' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(result.current.items).toHaveLength(20)
   })
 
   it('propValue anchor: surfaces fetched usage-ranked values for the key (#1425)', async () => {

@@ -7,38 +7,60 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode, Ref } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock('@/components/editor/BlockTree', () => ({
-  BlockTree: (props: { parentId: string; autoCreateFirstBlock?: boolean }) => (
+  BlockTree: (props: {
+    parentId: string
+    autoCreateFirstBlock?: boolean
+    zoomOnMount: string | null
+    onZoomChange: (blockId: string | null) => void
+  }) => (
     <div
       data-testid="block-tree"
       data-parent-id={props.parentId}
       data-auto-create={String(!!props.autoCreateFirstBlock)}
-    />
+      data-zoom-on-mount={props.zoomOnMount ?? ''}
+    >
+      <button type="button" onClick={() => props.onZoomChange('B0')}>
+        Zoom in
+      </button>
+      <button type="button" onClick={() => props.onZoomChange(null)}>
+        Zoom out
+      </button>
+    </div>
   ),
 }))
 
 // Page mode's slot: the editor itself is tested on its own.
 const pageModeFlush = vi.fn(() => Promise.resolve(true))
 const pageModeCursor = vi.fn((): { blockId: string; pos: number } | null => null)
+const pageModeWriteAtEnd = vi.fn()
+interface EditorHandle {
+  flush: () => Promise<boolean>
+  cursor: () => { blockId: string; pos: number } | null
+  writeAtEnd: () => void
+}
+/** Whether page mode has its editor yet: it loads after its slot shows. */
+let pageModeLoaded = true
 vi.mock('@/editor/page-mode/PageModeSlot', async () => {
   const { useImperativeHandle } = await import('react')
   return {
     PageModeSlot: (props: {
       pageId: string
-      editorRef: Ref<{
-        flush: () => Promise<boolean>
-        cursor: () => { blockId: string; pos: number } | null
-      }>
+      editorRef: Ref<EditorHandle | null>
       opening: { cursor: { blockId: string } | null } | null
+      onOpenReferences: (blockId: string) => void
     }) => {
-      useImperativeHandle(
+      useImperativeHandle<EditorHandle | null, EditorHandle | null>(
         props.editorRef,
-        () => ({ flush: pageModeFlush, cursor: pageModeCursor }),
+        () =>
+          pageModeLoaded
+            ? { flush: pageModeFlush, cursor: pageModeCursor, writeAtEnd: pageModeWriteAtEnd }
+            : null,
         [],
       )
       return (
@@ -46,7 +68,11 @@ vi.mock('@/editor/page-mode/PageModeSlot', async () => {
           data-testid="page-mode"
           data-page-id={props.pageId}
           data-cursor={props.opening?.cursor?.blockId ?? ''}
-        />
+        >
+          <button type="button" onClick={() => props.onOpenReferences('B1')}>
+            References of B1
+          </button>
+        </div>
       )
     },
   }
@@ -574,6 +600,73 @@ describe('DayPageEditor', () => {
     expect(await screen.findByTestId('block-tree')).toBeInTheDocument()
     expect(order).toEqual(['flush', 'load'])
     expect(useBlockStore.getState().focusedBlockId).toBe('B1')
+  })
+
+  describe('a click below the notes', () => {
+    /** The day in the app's scrolling view, where such a click lands. */
+    function renderInView(onAddBlock = vi.fn()) {
+      render(
+        <main id="main-content">
+          <PageBlockStoreProvider pageId={DAY}>
+            <DayPageEditor pageId={DAY} date={DATE} onAddBlock={onAddBlock} />
+          </PageBlockStoreProvider>
+        </main>,
+      )
+      return onAddBlock
+    }
+    const clickBelow = () => {
+      const view = screen.getByRole('main')
+      fireEvent.pointerDown(view)
+      fireEvent.click(view)
+    }
+
+    it('in block mode adds a block, but not while zoomed into one', async () => {
+      const onAddBlock = renderInView()
+      clickBelow()
+      expect(onAddBlock).toHaveBeenCalledTimes(1)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+      clickBelow()
+      expect(onAddBlock).toHaveBeenCalledTimes(1)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+      clickBelow()
+      expect(onAddBlock).toHaveBeenCalledTimes(2)
+    })
+
+    it('in page mode writes at the end of the document, and nothing while it loads', () => {
+      writePreference(PREFERENCES.editMode, 'page')
+      pageModeLoaded = false
+      onTestFinished(() => {
+        pageModeLoaded = true
+      })
+      const failed = vi.fn((event: ErrorEvent) => event.preventDefault())
+      window.addEventListener('error', failed)
+      onTestFinished(() => window.removeEventListener('error', failed))
+      const onAddBlock = renderInView()
+      clickBelow()
+      expect(failed).not.toHaveBeenCalled()
+      cleanup()
+
+      pageModeLoaded = true
+      renderInView(onAddBlock)
+      clickBelow()
+      expect(pageModeWriteAtEnd).toHaveBeenCalledTimes(1)
+      expect(onAddBlock).not.toHaveBeenCalled()
+    })
+  })
+
+  it('page mode’s reference count opens block mode zoomed on its block, once', async () => {
+    writePreference(PREFERENCES.editMode, 'page')
+    stubInvoke({ load_page_subtree: () => dayOf(2) })
+    renderDay()
+
+    await userEvent.click(screen.getByRole('button', { name: 'References of B1' }))
+
+    const tree = await screen.findByTestId('block-tree')
+    expect(tree).toHaveAttribute('data-zoom-on-mount', 'B1')
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(tree).toHaveAttribute('data-zoom-on-mount', '')
   })
 
   describe('a link into the day', () => {

@@ -132,7 +132,7 @@ export function ensureRegistered(): void {
   // `tag:#"my tag"` peels the quotes like path:/prop: do, so a
   // multi-word tag round-trips.
   registerTokenPrefix('tag:', (value, span) => parseTagToken(value, span, 'tag'))
-  // under: — the same value as tag:, matched attached, inline or inherited
+  // under: — the same value as tag:, matched on what inherits the tag too
   // ("Search everything under #tag").
   registerTokenPrefix('under:', (value, span) => parseTagToken(value, span, 'under'))
   // not-tag: — excludes the blocks tag: with the same value keeps.

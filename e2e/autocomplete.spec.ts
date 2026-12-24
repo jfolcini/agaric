@@ -84,15 +84,14 @@ test.describe('Autocomplete @editor @search', () => {
   // ── dynamic autocomplete sources ──────────────────────────
   //
   // The `state:` happy path above covers the static source. These cover the
-  // three *dynamic* sources the audit flagged as untested e2e: tag names via
-  // the `list_tags_by_prefix` IPC, the `path:` MRU history, and property keys
+  // three *dynamic* sources the audit flagged as untested e2e: the space's
+  // tags via the `list_all_tags_in_space` IPC, the `path:` MRU history, and property keys
   // via `list_property_keys`.
 
-  test('tag: anchor lists seed tag names from the list_tags_by_prefix IPC', async ({ page }) => {
+  test('tag: anchor lists the seed tag names', async ({ page }) => {
     const input = page.getByPlaceholder('Search blocks...')
     await input.click()
-    // Bare `tag:` (no leading hash) is a valid anchor; the value drives the
-    // server-side prefix filter.
+    // Bare `tag:` (no leading hash) is a valid anchor.
     await input.fill('tag:')
 
     const popover = page.getByTestId('autocomplete-popover')
@@ -113,7 +112,7 @@ test.describe('Autocomplete @editor @search', () => {
     await expect(input).toHaveValue('(tag:#work OR tag:#personal )')
   })
 
-  test('tag: anchor narrows to the typed prefix', async ({ page }) => {
+  test('tag: anchor narrows to the names holding what is typed', async ({ page }) => {
     const input = page.getByPlaceholder('Search blocks...')
     await input.click()
     await input.fill('tag:#wo')
@@ -122,6 +121,10 @@ test.describe('Autocomplete @editor @search', () => {
     await expect(popover).toBeVisible()
     await expect(page.getByTestId('autocomplete-item-work')).toBeVisible()
     await expect(page.getByTestId('autocomplete-item-personal')).toHaveCount(0)
+
+    await input.fill('tag:#sonal')
+    await page.getByTestId('autocomplete-item-personal').click()
+    await expect(input).toHaveValue('tag:#personal ')
   })
 
   test('prop: anchor lists property keys from list_property_keys', async ({ page }) => {

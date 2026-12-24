@@ -1067,7 +1067,7 @@ export const references: Record<string, string> = {
     'Blocks with the tag `name` or one nested under it (`name/sub`). Written twice, both tags.',
   'search.help.filter.cell.bareTag': 'The same as tag:#name.',
   'search.help.filter.cell.underTag':
-    'The same, and also blocks that have the tag in their text or get it from their page or a parent block.',
+    'The same, and also blocks that get the tag from their page or a parent block.',
   'search.help.filter.cell.notTag':
     'Blocks that tag:#name does not find. Written twice, blocks with neither tag.',
   'search.help.filter.cell.path':
