@@ -164,7 +164,8 @@ export const PROFILES = Object.freeze({
     what: "This issue tracks scheduled workflows that either did NOT RUN inside the window their cron implies, or whose newest completed scheduled run FAILED (#3374), plus `ci.yml`'s runs on `main` and the store workflows' runs after a release, judged on their result alone. Its `microsoft-store` row is not a workflow: it says whether the Store offers a Windows PC the current release. It is filed by `.github/workflows/workflow-watchdog.yml`, which observes them from outside via GitHub's runs API.",
     why: 'Every other notification path in this repo lives inside the workflow it reports on, so a workflow that never starts — invalid file, runner-pool outage, cancelled before its reporter is scheduled, schedules disabled for inactivity — reports nothing. And four scheduled workflows (`e2e-tauri-weekly`, `codeql`, `scorecard`, `branch-protection-assert`) had no failure notification at all. This issue is that notification.',
     headline: 'scheduled workflow',
-    recovery: 'Every scheduled workflow is running on time and green again',
+    recovery:
+      'Every scheduled workflow is running on time and green again, and the Store offers the current release',
     // #4456 — TRUE, and reachable by every one of this profile's weekly
     // lanes now, not just the ones that fail outright: `check-workflow-
     // liveness.mjs`'s `WATCHED` decorates every lane with `periodHours`, and

@@ -164,18 +164,13 @@ function launchAgain(): void {
     throw new Error(`the second launch did not hand over: ${status}`, { cause: error })
 }
 
-async function waitForNoApp(): Promise<void> {
-  await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
-    timeout: ACTION_TIMEOUT,
-    timeoutMsg: 'the app is still running',
-  })
-}
-
 /** Before `QUIT_LIMIT` in `tray.rs`, 10 s. */
-async function waitForNoAppBeforeLimit(): Promise<void> {
+const BEFORE_QUIT_LIMIT = 8000
+
+async function waitForNoApp(timeout = ACTION_TIMEOUT): Promise<void> {
   await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
-    timeout: 8000,
-    timeoutMsg: 'the app waits for a page that cannot answer',
+    timeout,
+    timeoutMsg: 'the app is still running',
   })
 }
 
@@ -409,7 +404,7 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     for (const each of [pid, ...webKit.trim().split('\n').map(Number)])
       process.kill(each, 'SIGTERM')
 
-    await waitForNoAppBeforeLimit()
+    await waitForNoApp(BEFORE_QUIT_LIMIT)
     await browser.reloadSession()
     await waitForAppReady()
   })
@@ -451,7 +446,7 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
 
       pressChord('alt+F4')
 
-      await waitForNoAppBeforeLimit()
+      await waitForNoApp(BEFORE_QUIT_LIMIT)
     } finally {
       server.closeAllConnections()
       server.close()

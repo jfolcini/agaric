@@ -297,6 +297,19 @@ describe('a tag chip on a block’s row', () => {
     expect(chipsOf(ONE)).toEqual(['work'])
   })
 
+  it('leaves the cursor alone when the page closes after a refused removal', async () => {
+    attach(ONE, WORK)
+    const { unmount } = renderPage()
+    refuseInvoke(vi.mocked(invoke), ['remove_tag'])
+    const name = t('pageHeader.removeTag', { name: 'work' })
+    ;(await screen.findByRole('button', { name })).focus()
+    await userEvent.keyboard('{Delete}')
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledOnce())
+    expect(screen.getByRole('button', { name })).toHaveFocus()
+    unmount()
+    expect(useBlockStore.getState().selectionFocusId).toBeNull()
+  })
+
   it('only opens its tag in an embedded row, and does not click the row', async () => {
     const navigateToPage = vi.fn()
     useTabsStore.setState({ navigateToPage })
