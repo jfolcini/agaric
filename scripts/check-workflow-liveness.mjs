@@ -58,9 +58,9 @@
 //
 // ─── What the Microsoft Store offers ─────────────────────────────────────────
 //
-// A green submission does not say a user can install the result: the Store
-// listed 1.0.12 and offered it to no Windows PC. So one more row,
-// `microsoft-store`, asks the Store's public catalogue (`classifyStoreOffer`).
+// A green submission does not say a user can install the result, so one more
+// row, `microsoft-store`, asks the Store's public catalogue
+// (`classifyStoreOffer`).
 //
 // ─── Why the conclusion comes from the newest COMPLETED run ──────────────────
 //
@@ -764,6 +764,13 @@ const STORE_CATALOG_URL =
  */
 const STORE_GRACE_DAYS = 5
 
+const STORE_FIX = 'see docs/BUILD.md § Microsoft Store'
+
+/** @param {unknown} err */
+function storeUnreadable(err) {
+  return `unreadable (what the Store offers is unknown: ${errorMessage(err).split('\n')[0]}; ${STORE_FIX})`
+}
+
 /** `1.0.12` or `1.0.12.0` as numbers. @param {string} version */
 function versionParts(version) {
   if (!/^\d+(\.\d+){2,3}$/.test(version)) throw new Error(`\`${version}\` is not a version`)
@@ -786,7 +793,6 @@ function compareVersions(a, b) {
  *   and GitHub's answers, as parsed; a shape this cannot read is `unreadable`
  */
 export function classifyStoreOffer({ catalog, releases, nowMs }) {
-  const fix = 'see docs/BUILD.md § Microsoft Store'
   try {
     // 0010 is the full product; 0011 is its trial.
     const { Sku, Availabilities } = catalog.Products[0].DisplaySkuAvailabilities.find(
@@ -801,7 +807,7 @@ export function classifyStoreOffer({ catalog, releases, nowMs }) {
         ),
     )
     if (!offered) {
-      return `not-offered (the Store lists Agaric but no Windows PC can install it: \`Windows.Desktop\` is not among the platforms it is offered to; ${fix}, *Packages*, for the Device family availability box)`
+      return `not-offered (the Store lists Agaric but no Windows PC can install it: \`Windows.Desktop\` is not among the platforms it is offered to; ${STORE_FIX}, *Packages*, for the Device family availability box)`
     }
 
     const inStore = Sku.Properties.Packages.map(
@@ -825,11 +831,11 @@ export function classifyStoreOffer({ catalog, releases, nowMs }) {
       )
     }
     if (compareVersions(inStore, due) < 0) {
-      return `outdated (the Store offers ${inStore}, and ${due} was released more than ${STORE_GRACE_DAYS} days ago; ${fix})`
+      return `outdated (the Store offers ${inStore}, and ${due} was released more than ${STORE_GRACE_DAYS} days ago; ${STORE_FIX})`
     }
     return 'success'
   } catch (err) {
-    return `unreadable (what the Store offers is unknown: ${errorMessage(err)}; ${fix})`
+    return storeUnreadable(err)
   }
 }
 
@@ -864,7 +870,7 @@ function checkStoreOffer(repo, nowMs) {
     ])
     return classifyStoreOffer({ catalog, releases, nowMs })
   } catch (err) {
-    return `unreadable (what the Store offers is unknown: ${errorMessage(err).split('\n')[0]})`
+    return storeUnreadable(err)
   }
 }
 

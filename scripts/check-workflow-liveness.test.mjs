@@ -122,8 +122,8 @@ void test('a skipped run on any other lane is still a failure', () => {
   assert.match(classifyWorkflow({ ...lane, runs }), /concluded `skipped`/)
 })
 
-// The Store listed 1.0.12 for a day while offering it to no Windows PC: the
-// catalogue's answer of 2026-12-24, cut down to the fields the check reads.
+// A real catalogue answer that offers the app to no Windows PC, cut down to
+// the fields the check reads.
 const OUR_STORE_ANSWER = {
   Products: [
     {
