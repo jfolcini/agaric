@@ -20,6 +20,10 @@
 #   2. CONCLUSION— did the newest COMPLETED scheduled run succeed?
 #                  ("the checking machinery ran and said no")
 #
+# It also asks the Microsoft Store's public catalogue whether a Windows PC can
+# get the current release (`classifyStoreOffer`): a green submission run does
+# not say so.
+#
 # Question 2 is why this workflow also closes the other half of #3374: before
 # it, `codeql`, `scorecard` and `branch-protection-assert` had no failure
 # notification path at all — a red run was visible only to whoever opened the

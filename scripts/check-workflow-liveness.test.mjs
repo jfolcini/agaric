@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   assertWatchedSetMatchesDisk,
   buildResults,
+  classifyStoreOffer,
   classifyWorkflow,
   newestCompletedRunId,
   WATCHED,
@@ -119,4 +120,100 @@ void test('a store success behind skipped runs is healthy, however old', () => {
 void test('a skipped run on any other lane is still a failure', () => {
   const runs = [run(2, 5, 'completed', 'skipped'), run(1, 60, 'completed', 'success')]
   assert.match(classifyWorkflow({ ...lane, runs }), /concluded `skipped`/)
+})
+
+// A real catalogue answer that offers the app to no Windows PC, cut down to
+// the fields the check reads.
+const OUR_STORE_ANSWER = {
+  Products: [
+    {
+      DisplaySkuAvailabilities: [
+        {
+          Sku: {
+            SkuId: '0010',
+            Properties: {
+              Packages: [{ PackageFullName: 'Agaric.Agaric_1.0.12.0_x64__qsha7tqmwcdy4' }],
+            },
+          },
+          Availabilities: [
+            {
+              Actions: ['Details', 'Fulfill', 'Purchase', 'Browse', 'Curate', 'Redeem'],
+              Conditions: {
+                ClientConditions: { AllowedPlatforms: [{ PlatformName: 'Windows.8828080' }] },
+              },
+            },
+            {
+              Actions: ['License', 'Details'],
+              Conditions: {
+                ClientConditions: { AllowedPlatforms: [{ PlatformName: 'Windows.Desktop' }] },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
+/** The same answer with the desktop in the availability a purchase uses. */
+function offeredAnswer() {
+  const answer = structuredClone(OUR_STORE_ANSWER)
+  const purchase = answer.Products[0]?.DisplaySkuAvailabilities[0]?.Availabilities[0]
+  purchase?.Conditions.ClientConditions.AllowedPlatforms.push({ PlatformName: 'Windows.Desktop' })
+  return answer
+}
+
+/** @param {string} tag @param {number} daysAgo */
+function release(tag, daysAgo) {
+  return {
+    tag_name: tag,
+    draft: false,
+    prerelease: false,
+    published_at: new Date(NOW - daysAgo * 24 * 3600_000).toISOString(),
+  }
+}
+
+void test('a Store product no Windows PC can install is reported', () => {
+  const result = classifyStoreOffer({
+    catalog: OUR_STORE_ANSWER,
+    releases: [release('1.0.12', 6)],
+    nowMs: NOW,
+  })
+  assert.match(result, /^not-offered \(.*`Windows\.Desktop`.*docs\/BUILD\.md § Microsoft Store/)
+})
+
+void test('a Store product offered to Windows PCs at the newest release is healthy', () => {
+  const releases = [release('1.0.12', 6), release('1.0.9', 20)]
+  assert.equal(classifyStoreOffer({ catalog: offeredAnswer(), releases, nowMs: NOW }), 'success')
+})
+
+void test('a release has five days to reach the Store, however many follow it', () => {
+  /** @param {ReturnType<typeof release>[]} releases */
+  const classify = (releases) =>
+    classifyStoreOffer({ catalog: offeredAnswer(), releases, nowMs: NOW })
+  assert.equal(classify([release('1.0.13', 4.9), release('1.0.12', 9)]), 'success')
+  assert.match(
+    classify([release('1.0.14', 1), release('1.0.13', 5.1), release('1.0.12', 9)]),
+    /^outdated \(.*1\.0\.12\.0.*1\.0\.13\.0.*docs\/BUILD\.md § Microsoft Store/,
+  )
+  assert.equal(
+    classify([{ ...release('1.0.13', 9), draft: true }, release('1.0.12', 9)]),
+    'success',
+  )
+})
+
+void test('an answer the check cannot read is reported, never healthy', () => {
+  const releases = [release('1.0.12', 6)]
+  const noPackage = offeredAnswer()
+  const properties = noPackage.Products[0]?.DisplaySkuAvailabilities[0]?.Sku.Properties
+  if (properties) properties.Packages = []
+  for (const catalog of [undefined, {}, { Products: [] }, noPackage]) {
+    assert.match(classifyStoreOffer({ catalog, releases, nowMs: NOW }), /^unreadable \(/)
+  }
+  const catalog = offeredAnswer()
+  assert.match(classifyStoreOffer({ catalog, releases: [], nowMs: NOW }), /^unreadable \(/)
+  assert.match(
+    classifyStoreOffer({ catalog, releases: [release('nightly', 6)], nowMs: NOW }),
+    /^unreadable \(/,
+  )
 })

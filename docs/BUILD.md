@@ -393,7 +393,7 @@ Publishing offers the build to every install at once, and an app that cannot sta
 - **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
 - **Google Play:** nothing once it is set up ([Google Play](#google-play)).
 
-Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag. When one fails after a release, the watchdog (`workflow-watchdog.yml`) files an issue within a day. Re-running the failed job or the next release clears it, and only the next release clears a run refused for an older tag; a run by hand clears neither.
+Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag. When one fails after a release, the watchdog (`workflow-watchdog.yml`) files an issue within a day. Re-running the failed job or the next release clears it, and only the next release clears a run refused for an older tag; a run by hand clears neither. It also asks the Microsoft Store's public catalogue each day whether a Windows PC can get the app, and at the newest release older than five days, the time certification can take.
 
 ### What `release.yml` does on tag push
 
@@ -470,7 +470,7 @@ So edit the listing between releases and submit it from Partner Center, once the
    - *Pricing and availability*: free.
    - *Properties*: the category, and the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`.
    - *Age ratings*: the IARC questionnaire.
-   - *Packages*: the `.msix`.
+   - *Packages*: the `.msix`, and under *Device family availability* tick **Windows 10/11 Desktop**: unticked, the Store lists the app but [no new user on a PC can get it](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages#device-family-availability). Later submissions copy the setting, so correcting it takes a new submission from Partner Center.
    - *Store listings*, English (United States): the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
    - *Submission options*: why the package declares the restricted capability `runFullTrust`: Agaric is a desktop app that runs as an ordinary Win32 process, with a local database and a LAN sync server.
 

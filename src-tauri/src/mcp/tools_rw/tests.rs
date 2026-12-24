@@ -6401,3 +6401,24 @@ async fn read_tools_name_what_a_block_links_and_the_text_writes_back_7792() {
         named.replace("called", "rang")
     );
 }
+
+/// A page's title is the name the tools take for the page, so it is given as
+/// it is stored, a token in it included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn read_tools_keep_a_token_in_a_page_title_7792() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let marta = mk_page(&pool, &mat, &space, "Marta").await;
+    let title = format!("About [[{marta}]]");
+    let page = mk_page(&pool, &mat, &space, &title).await;
+
+    let read = tools
+        .call_tool(
+            "get_block",
+            json!({ "block_id": page, "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(read["content"], title, "{read}");
+}
