@@ -571,6 +571,7 @@ describe('a choice kept on this device', () => {
     ['agaric:agenda:groupBy', choice(PREFERENCES.agendaGroupBy, 'date', 'none')],
     ['agaric:agenda:sortBy', choice(PREFERENCES.agendaSortBy, 'priority', 'page')],
     ['agaric:agenda:oldDefaultDropped', choice(PREFERENCES.agendaOldDefaultDropped, false, true)],
+    ['agaric:tags:sort', choice(PREFERENCES.tagSort, 'name', 'use')],
   ])('%s starts as it should, and is read back as it was left', (key, check) => check(key))
 })
 

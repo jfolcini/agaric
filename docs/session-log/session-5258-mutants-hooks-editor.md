@@ -12,7 +12,7 @@ What was dead and went:
 - `useAppDialogs`: the setter that emptied Quick Capture's prefill on close. The dialog stays mounted and takes a prefill once, as it changes, so an old one is not added again.
 - One-line guards for the type's sake in `block-value-write`, `useUndoShortcuts`, `agenda-filters`, `open-page-folder`, `SelectionToolbar`, `useDebouncedContentCommit`, `useLeftOutNotices`, `usePageBrowserFolders`, `BlockTreeDialogs`, `PageModeEditor` and `error-display`.
 
-One bug, behind a flaky test. `focus-mode.spec.ts`, "the bars that come back do not push the caret out of view", failed now and then on `main`, always 11.5 px short. A log of every write to `scrollTop` showed why: leaving Focus mode puts the block at the top back in its place and then shows the caret, but a block still drawn as a bare box has its place restored a second time once it is there, which hid the caret again. `restoreScrollPlace` now shows the caret after each. `useFocusMode.test.tsx` has it without the race: "expected to be called 2 times, but got 1 times" before the fix.
+No product bug came out of the mutants. The review met `focus-mode.spec.ts`, "the bars that come back do not push the caret out of view", failing now and then on `main` too; its cause and fix went to the flakes session.
 
 Traps for the next run:
 

@@ -764,3 +764,5 @@ frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	89	1	const [foldedPath
 frontend	src/hooks/usePageBrowserFolders.ts	ArrayDeclaration	63	1	const folderCounts = useMemo(() => countPagesByFolder(data ?? []), [data])
 # usePageBrowserFolders: a list with a folder in it is a space's, so the read has one; the fallback is for the type
 frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	58	1	const { data } = useQuery({ ...pageIndexQuery(spaceId ?? ''), enabled: hasFolders }, queryClient)
+# preferences: a scope other than the device's names its key by the id it is given; which of the two only words a log
+frontend	src/lib/preferences.ts	StringLiteral	8	4	scope: 'space',
