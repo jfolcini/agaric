@@ -192,3 +192,4 @@ just ui-review --report-only --notes notes.json  # rebuild the report, with a li
 - The `editing` scene shoots the editing frame (block mode's editing block, page mode's page, on a page and a journal day): check it after any change to a row's leading controls or its text box.
 - A shot whose `open` throws leaves `<name>.failed.txt` and goes on, so a selector the app outgrew costs one shot; the run lists it and exits 1.
 - The clock is fixed (`NOW`), so one build shoots the same pixels twice; a toast's timing can still differ between runs.
+- `just pictures` retakes the README's pictures with this harness, `just pictures appimagehub` and `just pictures stores` the store listings'. Each is an entry in `pictures.ts`; look at every one after a retake.
