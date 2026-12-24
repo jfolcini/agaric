@@ -2166,6 +2166,14 @@ export async function chooseSelectOption(
   await expect(trigger).toHaveText(option)
 }
 
+/** Open the date editor of `field`, a `DateField`, type `text` and press Enter. */
+export async function typeDate(page: Page, field: Locator, text: string): Promise<void> {
+  await field.click()
+  await page.getByRole('textbox', { name: 'Type a date' }).fill(text)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('date-editor')).toHaveCount(0)
+}
+
 /** Dispatch a native paste of `text` as `text/plain` onto `editor`. */
 export async function pasteText(editor: Locator, text: string): Promise<void> {
   await editor.evaluate((el, value) => {

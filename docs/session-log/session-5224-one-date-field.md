@@ -17,6 +17,6 @@ Reds:
 - `e2e/date-editor.spec.ts` on `main`'s source, all five new tests: no *Date* or *Created after* button in Search, the references and *New meeting* (nor in Search's sheet on a phone), and no *Type a date* field behind the Pages toolbar's date.
 - The phone test with `sheetTitle` always passed: 3 sheets instead of 2.
 
-Edited assertions, all on the old field's `type`, `value` or typing: `MeetingDialog`, `PageBrowserBatchToolbar`, `AddFilterPopover`, `BacklinkFilterForm`, `SearchDateFilterForm` and `FilterHelperPopover` tests, and `meeting-attachments.spec.ts`.
+Edited assertions, all on the old field's `type`, `value` or typing: `MeetingDialog`, `PageBrowserBatchToolbar`, `AddFilterPopover`, `BacklinkFilterForm`, `SearchDateFilterForm` and `FilterHelperPopover` tests, `meeting-attachments.spec.ts`, and four more bridge specs (`advanced-query-facets`, `references-filters`, `search-filters`, `pages-batch-actions`), which a mock run skips: grep the bridge list for the old control too.
 
 Seen in the pictures: on a phone the Pages toolbar's *Set property* ran off the right edge, *Cancel* with it; the row wraps now.

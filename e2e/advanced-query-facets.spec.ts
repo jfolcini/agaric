@@ -18,6 +18,7 @@ import {
   pickFilterRow,
   seedSearchBlocks,
   test,
+  typeDate,
   waitForBoot,
 } from './helpers'
 
@@ -119,7 +120,7 @@ test.describe('Advanced query block facets @search', () => {
   }) => {
     let pop = await pickFilterRow(page, 'Due date', root(page))
     await chooseSelectOption(page, 'Condition', 'on')
-    await pop.getByLabel('Date', { exact: true }).fill('2030-01-10')
+    await typeDate(page, pop.getByLabel('Date', { exact: true }), '2030-01-10')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'due = 2030-01-10')).toBeVisible()
     await expectRows(page, ['alpha'])
@@ -134,8 +135,8 @@ test.describe('Advanced query block facets @search', () => {
 
     pop = await pickFilterRow(page, 'Scheduled', root(page))
     await chooseSelectOption(page, 'Condition', 'between')
-    await pop.getByLabel('From date').fill('2030-01-15')
-    await pop.getByLabel('To date').fill('2030-02-15')
+    await typeDate(page, pop.getByLabel('From date'), '2030-01-15')
+    await typeDate(page, pop.getByLabel('To date'), '2030-02-15')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'scheduled 2030-01-15…2030-02-15')).toBeVisible()
     await expectRows(page, ['beta'])
@@ -146,7 +147,7 @@ test.describe('Advanced query block facets @search', () => {
     page,
   }) => {
     const pop = await pickFilterRow(page, 'Created', root(page))
-    await pop.getByLabel('Created before').fill('2021-01-01')
+    await typeDate(page, pop.getByLabel('Created before'), '2021-01-01')
     await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'created before 2021-01-01')).toBeVisible()
     await expectRows(page, ['epsilon'])
