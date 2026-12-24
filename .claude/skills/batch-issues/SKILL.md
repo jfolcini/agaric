@@ -34,7 +34,7 @@ You are a builder subsession, orchestrated by session <your id> on behalf of the
 - A Dependabot PR that moves half of a coupled stack (`AGENTS.md` § Coupled Dependency Updates; Dependabot cannot group the npm and Cargo halves) is completed on its branch or closed, not merged on green: only `build`, `android-build` and `e2e-tauri-gate` see the mismatch.
 - A red check inherited from `main` is yours to fix first (agaric-pr § Merge).
 
-Then pick items: a `plan` issue (group 3–6 sub-items), a non-`plan` issue (its own PR), or an alert (`gh api repos/jfolcini/agaric/code-scanning/alerts?state=open`, `…/dependabot/alerts?state=open`; fix a real bug, dismiss a false positive with the reason). A CodeQL rule that has only raised false positives is excluded in `.github/codeql/codeql-config.yml`; the exclusion closes nothing, so dismiss its open alerts by hand, and expect a moved file to re-raise dismissed alerts under new numbers. Claim each item yourself (agaric-pr § Premise check, § Claiming) before its builder starts.
+Then pick items: a `plan` issue (group 3–6 sub-items), a non-`plan` issue (its own PR), or an alert (`gh api repos/jfolcini/agaric/code-scanning/alerts?state=open`, `…/dependabot/alerts?state=open`; fix a real bug; for a false positive, give the maintainer the reason and dismiss it only on their yes). A CodeQL rule that has only raised false positives is excluded in `.github/codeql/codeql-config.yml`; the exclusion closes nothing, so ask to dismiss its open alerts too, and expect a moved file to re-raise dismissed alerts under new numbers. Claim each item yourself (agaric-pr § Premise check, § Claiming) before its builder starts.
 
 ## Model selection
 
