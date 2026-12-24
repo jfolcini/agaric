@@ -767,3 +767,9 @@ frontend	src/hooks/useFocusMode.tsx	ConditionalExpression	5	1	if (focused !== nu
 frontend	src/hooks/useFocusMode.tsx	ArrowFunction	8	1	return () => clearTimeout(timer)
 # useFocusOnClose: what can have the focus can lose it; the check is for the type
 frontend	src/hooks/useFocusOnClose.ts	ConditionalExpression	5	1	if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+# usePageBrowserFolders: with no space the list holds no page, so nothing is folded or read; the fallback is for the type
+frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	89	1	const [foldedPaths, setFoldedPaths] = usePreference(PREFERENCES.pagesFolded, spaceId ?? '')
+# usePageBrowserFolders: an entry that is no page has no title, and is in no folder
+frontend	src/hooks/usePageBrowserFolders.ts	ArrayDeclaration	63	1	const folderCounts = useMemo(() => countPagesByFolder(data ?? []), [data])
+# usePageBrowserFolders: a list with a folder in it is a space's, so the read has one; the fallback is for the type
+frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	58	1	const { data } = useQuery({ ...pageIndexQuery(spaceId ?? ''), enabled: hasFolders }, queryClient)
