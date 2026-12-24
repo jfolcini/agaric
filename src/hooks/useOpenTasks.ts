@@ -23,33 +23,38 @@ const OPEN_TASK_STATES = ['TODO', 'DOING']
  */
 async function listOpenTasks(spaceId: string, isStale: () => boolean): Promise<BlockRow[]> {
   const scope = requireActiveScope(spaceId)
+  const templatePageIds = loadTemplatePageIds(spaceId)
   const items: BlockRow[] = []
+  let templates: Set<string>
   let cursor: string | null = null
   do {
-    const resp: PageResponse<BlockRow> = unwrap(
-      await commands.queryByProperty(
-        {
-          key: 'todo_state',
-          valueText: null,
-          valueDate: null,
-          operator: null,
-          cursor,
-          limit: paginationLimit(200),
-          excludeParentId: null,
-          contentNonEmpty: true,
-          blockType: null,
-          valueTextIn: OPEN_TASK_STATES,
-          valueDateRange: null,
-          excludeTodoStates: null,
-        },
-        scope,
-      ),
-    )
+    let resp: PageResponse<BlockRow>
+    ;[templates, resp] = await Promise.all([
+      templatePageIds,
+      commands
+        .queryByProperty(
+          {
+            key: 'todo_state',
+            valueText: null,
+            valueDate: null,
+            operator: null,
+            cursor,
+            limit: paginationLimit(200),
+            excludeParentId: null,
+            contentNonEmpty: true,
+            blockType: null,
+            valueTextIn: OPEN_TASK_STATES,
+            valueDateRange: null,
+            excludeTodoStates: null,
+          },
+          scope,
+        )
+        .then(unwrap),
+    ])
     if (isStale()) return items
     items.push(...resp.items)
     cursor = resp.next_cursor
   } while (cursor != null)
-  const templates = await loadTemplatePageIds(spaceId)
   return items.filter((task) => !templates.has(task.page_id ?? ''))
 }
 

@@ -577,7 +577,8 @@ describe('MonthlyView', () => {
           })}
         />,
       )
-      await waitFor(() => expect(reads()).toHaveLength(2))
+      // The day's first block, the open tasks, and the journal template they leave out.
+      await waitFor(() => expect(reads()).toHaveLength(3))
       expect(reads().find(([command]) => command === 'first_child_for_blocks')?.[1]).toEqual({
         blockIds: ['ONLY'],
       })

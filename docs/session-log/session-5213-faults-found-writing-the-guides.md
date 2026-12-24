@@ -26,4 +26,4 @@ Edited assertions: `useOpenTasks.test.ts` names `loadTemplatePageIds` for `loadT
 | The caret went to the first blank line, which a template can have above its `{{cursor}}` | follows the marker |
 | `loadTemplatePageIds` had no test of its own, two comments ran wide | both done |
 
-**A test that failed from 24 December on.** Two tests of page mode picked `2026-12-24` as a day without a page, and the mock seeds a page for today. They pick a day in the past now. Seen red on the day itself, on the untouched test.
+**The Agenda's perf spec went red in CI**: opening it sends 5 calls where 3 were pinned. The two new ones are the template pages and the journal template, two small reads. The filtered Agenda waited for them before it asked for its tasks, and the day's open tasks asked for them last; both read them beside the first page now (a unit test holds the order), and the pin is 5.

@@ -101,6 +101,15 @@ describe('template pages', () => {
     vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set())
   })
 
+  it('are read beside the tasks, not before them', async () => {
+    vi.mocked(loadTemplatePageIds).mockReturnValueOnce(new Promise(() => {}))
+    stubAgenda({ filtered_blocks_query: () => page(rows) })
+    void executeAgendaFilters([{ dimension: 'status', values: ['TODO'] }], 'SPACE_1')
+    await vi.waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('filtered_blocks_query', expect.anything()),
+    )
+  })
+
   it('reads on past a page of rows that are all in a template', async () => {
     vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set(['TEMPLATE']))
     stubAgenda({

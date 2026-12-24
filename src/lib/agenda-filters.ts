@@ -583,24 +583,26 @@ async function fetchFilteredBlocksWindow(
   spaceId: string,
   initialCursor?: string,
 ): Promise<{ blocks: BlockRow[]; hasMore: boolean; cursor: string | null }> {
-  const templates = await loadTemplatePageIds(spaceId)
-  const predicates: BlockPostFilter[] = [
-    ...postFilters,
-    (block) => !templates.has(block.page_id ?? ''),
-  ]
+  // Read beside the first page, so the list does not wait for it.
+  const templatePageIds = loadTemplatePageIds(spaceId)
   let cursor = initialCursor
   for (;;) {
-    const resp = unwrap(
-      await commands.filteredBlocksQuery(
-        propertyFilters,
-        tagFilters ?? null,
-        null,
-        requireActiveScope(spaceId),
-        cursor ?? null,
-        AGENDA_QUERY_LIMIT,
-      ),
+    const [templates, resp] = await Promise.all([
+      templatePageIds,
+      commands
+        .filteredBlocksQuery(
+          propertyFilters,
+          tagFilters ?? null,
+          null,
+          requireActiveScope(spaceId),
+          cursor ?? null,
+          AGENDA_QUERY_LIMIT,
+        )
+        .then(unwrap),
+    ])
+    const blocks = applyPostFilters(resp.items, postFilters).filter(
+      (block) => !templates.has(block.page_id ?? ''),
     )
-    const blocks = applyPostFilters(resp.items, predicates)
     if (blocks.length > 0 || !resp.has_more || resp.next_cursor === null) {
       return { blocks, hasMore: resp.has_more, cursor: resp.next_cursor }
     }
