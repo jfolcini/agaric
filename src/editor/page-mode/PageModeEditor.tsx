@@ -1286,20 +1286,30 @@ function PageModeDocument({
 
     const { cursor = null, place = null } = openedOn() ?? {}
     // A block focused for block mode to edit, as a new journal day focuses its template's first.
-    const focused = useBlockStore.getState().focusedBlockId
-    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos)
-    else if (focused !== null && cursorInto(editor, focused))
+    const takeFocused = (): boolean => {
+      const focused = useBlockStore.getState().focusedBlockId
+      if (focused === null || !cursorInto(editor, focused)) return false
       useBlockStore.getState().setFocused(null)
+      return true
+    }
+    // The day can show before the journal knows that block, so one focused later is taken too, but
+    // only until the text first has the focus: leaving for block mode focuses a block there.
+    const unsubscribeFocused = useBlockStore.subscribe(() => void takeFocused())
+    editor.on('focus', unsubscribeFocused)
+    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos)
     // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-    else if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus('start')
+    else if (!takeFocused() && blocks.length <= 1 && !blocks[0]?.content)
+      editor.commands.focus('start')
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()
 
     return () => {
       unsubscribe()
+      unsubscribeFocused()
       unsubscribeAttachments()
       editor.off('transaction', onTransaction)
       editor.off('focus', onFocus)
+      editor.off('focus', unsubscribeFocused)
       editor.off('blur', onBlur)
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('pagehide', onPageHide)

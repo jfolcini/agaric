@@ -1394,6 +1394,27 @@ describe('PageModeEditor', () => {
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
+  it('takes a block focused once it is open, only until its text has had the focus', async () => {
+    const { pageId, ids } = seedPage(['first', 'second', 'third'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    const focusLater = (id: string) =>
+      act(async () => {
+        useBlockStore.getState().setFocused(id)
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      })
+
+    await focusLater(ids[1] as string)
+    expect(document.activeElement).toBe(editor.view.dom)
+    expect(editor.state.selection.$head.index(0)).toBe(1)
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+
+    // As a switch to blocks does, for block mode to open on.
+    await focusLater(ids[2] as string)
+    expect(editor.state.selection.$head.index(0)).toBe(1)
+    expect(useBlockStore.getState().focusedBlockId).toBe(ids[2])
+  })
+
   it('a new or empty page takes typing at once; a page with text leaves the focus alone', async () => {
     for (const [texts, focused] of [
       [[], true],
