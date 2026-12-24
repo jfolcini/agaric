@@ -21,6 +21,7 @@ import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { invalidateNameCaches, notifyPageRenamed } from '@/lib/name-change-bus'
+import { invalidatePageIcons } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
 import { validationRejection } from '@/lib/tauri-mock/handlers/shared'
 import { blocks, makeBlock, properties, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -173,6 +174,14 @@ describe('setPageIcon', () => {
     await waitFor(() => expect(icons.current).toEqual([undefined, '🚀']))
     expect(properties.get(QN)?.has('icon')).toBe(false)
     expect(storedIcon(PROJ)).toBe('🚀')
+  })
+
+  it('a sync reads the icons again, and nothing else the app holds', () => {
+    queryClient.setQueryData(['another'], 1)
+    queryClient.setQueryData(['pageIcons', 'SPACE_OTHER'], new Map())
+    act(() => invalidatePageIcons())
+    expect(queryClient.getQueryState(['pageIcons', 'SPACE_OTHER'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['another'])?.isInvalidated).toBe(false)
   })
 
   it('has nothing but the icons read again', async () => {

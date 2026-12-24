@@ -766,3 +766,7 @@ frontend	src/hooks/usePageBrowserFolders.ts	ArrayDeclaration	63	1	const folderCo
 frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	58	1	const { data } = useQuery({ ...pageIndexQuery(spaceId ?? ''), enabled: hasFolders }, queryClient)
 # preferences: a scope other than the device's names its key by the id it is given; which of the two only words a log
 frontend	src/lib/preferences.ts	StringLiteral	8	4	scope: 'space',
+# page-icons: the pattern finds no emoji in the word null; the check is for the type
+frontend	src/lib/page-icons.ts	ConditionalExpression	5	1	if (row.value_text !== null && isOneEmoji(row.value_text)) icons.set(id, row.value_text)
+# overlay-events: the event's name is this constant for what sends it and for Focus mode, which listens
+frontend	src/lib/overlay-events.ts	StringLiteral	40	1	export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
