@@ -3205,17 +3205,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read pins.txt
-        id: pins
-        run: bash scripts/pins.sh github-output
-
       - name: Install Node at the `engines.node` floor
         # The Node floor is checked weekly here, not per PR. The exact floor
-        # of `engines.node` (pins.sh reads its first x.y.z), not a floating 24,
-        # so the lane tests the lowest version we claim to support.
+        # of `engines.node`, not a floating 24, so the lane tests the lowest
+        # version we claim to support. `stale-pins` goes red when the pin and
+        # `engines.node` differ.
         uses: ./.github/actions/setup-node
         with:
-          node-version: ${{ steps.pins.outputs.node_floor }}
+          pin: node-floor
           cache: npm
 
       - name: Install npm dependencies (Node floor)

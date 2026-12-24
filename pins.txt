@@ -26,6 +26,8 @@
 #                    API level and revision in its file name (`37.0_r02`)
 #   playwright:<browser>   the browser version of the Playwright package-lock.json
 #                    resolves; any difference is stale
+#   engines:<tool>   the first x.y.z of package.json's engines.<tool>; any
+#                    difference is stale
 #   tauri-bundler:<tool>   the name tauri-bundler's prepare_tools fetches at the
 #                    Tauri CLI tag package-lock.json resolves; any difference
 #                    is stale
@@ -171,6 +173,9 @@ asset   node linux-aarch64   1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b3
 asset   node darwin-x86_64   9f749d88dc6e897408052afabe47634f9543b3f79a1e019324cbc8adba4c4862 https://nodejs.org/dist/v{version}/node-v{version}-darwin-x64.tar.xz
 asset   node darwin-arm64    b44dda7ea8b483f634fc68905757ce3f75f20a52467d748a12dfc364eb605960 https://nodejs.org/dist/v{version}/node-v{version}-darwin-arm64.tar.xz
 asset   node windows-x86_64  97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip
+# The oldest Node package.json's `engines` allows, for the weekly test on it.
+version node-floor 22.23.4 engines:node
+asset   node-floor linux-x86_64  1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce https://nodejs.org/dist/v{version}/node-v{version}-linux-x64.tar.xz
 asset   npm any  fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897 https://registry.npmjs.org/npm/-/npm-{version}.tgz
 
 # setup-java takes no hash: the exact version is the pin.

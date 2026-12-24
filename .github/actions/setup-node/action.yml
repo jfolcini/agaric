@@ -6,12 +6,10 @@ description: >-
   already checked out.
 
 inputs:
-  node-version:
-    description: >-
-      Passed to `actions/setup-node`. Empty, the default, takes the exact pin in
-      `.nvmrc`.
+  pin:
+    description: The pins.txt name of the Node to install, `node` (`.nvmrc`) or `node-floor`.
     required: false
-    default: ''
+    default: node
   cache:
     description: Passed to `actions/setup-node`; empty leaves the cache input unset.
     required: false
@@ -31,20 +29,23 @@ runs:
   steps:
     - name: Fetch the pinned Node (sha256-checked)
       # Into the tool cache, where the step below finds it and downloads nothing.
-      # An explicit `node-version` is not the pin, so that one it downloads itself.
-      if: inputs.node-version == ''
+      id: node
       shell: bash
+      env:
+        PIN: ${{ inputs.pin }}
       run: |
         set -euo pipefail
+        version="$(bash scripts/pins.sh version "$PIN")"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
         platform="$(bash scripts/pins.sh platform)"
         case "$platform" in *-x86_64) arch=x64 ;; *) arch=arm64 ;; esac
         cache="$RUNNER_TOOL_CACHE"
         if [ "$RUNNER_OS" = Windows ]; then cache="$(cygpath -u "$cache")"; fi
-        dir="$cache/node/$(bash scripts/pins.sh version node)/$arch"
+        dir="$cache/node/$version/$arch"
         # Already in the runner image.
         [ ! -e "$dir.complete" ] || exit 0
         tmp="$(mktemp -d)"
-        bash scripts/pins.sh fetch node "$platform" "$tmp/node"
+        bash scripts/pins.sh fetch "$PIN" "$platform" "$tmp/node"
         mkdir "$tmp/out"
         if [ "$RUNNER_OS" = Windows ]; then
           7z x -y -o"$(cygpath -w "$tmp/out")" "$(cygpath -w "$tmp/node")" >/dev/null
@@ -60,9 +61,7 @@ runs:
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: ${{ inputs.node-version }}
-        # Only without an explicit version: both set makes setup-node warn.
-        node-version-file: ${{ inputs.node-version == '' && '.nvmrc' || '' }}
+        node-version: ${{ steps.node.outputs.version }}
         cache: ${{ inputs.cache }}
         package-manager-cache: ${{ inputs.package-manager-cache }}
 

@@ -313,6 +313,18 @@ void describe('upstream readers', () => {
     await assert.rejects(UPSTREAMS.playwright('webkit', http, ctx), /no webkit in Playwright 1\.66/)
   })
 
+  void it('engines reads the first x.y.z of that tool, and no other key', () => {
+    const packageJson = { engines: { npm: '11.0.0', node: '^24.2.1 || >=26.1.0' } }
+    assert.deepEqual(UPSTREAMS.engines('node', undefined, { packageJson }), {
+      version: '24.2.1',
+      exact: true,
+    })
+    assert.throws(
+      () => UPSTREAMS.engines('yarn', undefined, { packageJson }),
+      /no x\.y\.z in package\.json's engines\.yarn/,
+    )
+  })
+
   void it('npm reads the latest dist-tag and its publish time', async () => {
     const http = fakeHttp({
       'registry.npmjs.org/npm': {
@@ -682,39 +694,19 @@ const inPinsDir = (files, fn) => {
 
 void describe('pins.sh github-output', () => {
   const RUST_TOOLCHAIN = '[toolchain]\n# channel = "0.0.0"\nchannel = "1.90.0"\n'
-  const PACKAGE =
-    '{\n  "engines": {\n    "npm": "11.0.0",\n    "node": "^24.2.1 || >=26.1.0"\n  }\n}\n'
   const NO_CHANNEL = /no version of rust beside|rust-toolchain\.toml: No such file/
-  const NO_FLOOR = /no x\.y\.z in engines\.node of .*package\.json/
 
-  void it("adds rust-toolchain.toml's channel and the engines.node floor to the pins", () => {
-    const lines = inPinsDir(
-      { 'rust-toolchain.toml': RUST_TOOLCHAIN, 'package.json': PACKAGE },
-      githubOutput,
-    )
-    assert.deepEqual(lines, ['tool_x=1.0.0', 'rust=1.90.0', 'node_floor=24.2.1'])
+  void it("adds rust-toolchain.toml's channel to the pins", () => {
+    const lines = inPinsDir({ 'rust-toolchain.toml': RUST_TOOLCHAIN }, githubOutput)
+    assert.deepEqual(lines, ['tool_x=1.0.0', 'rust=1.90.0'])
   })
 
-  void it('fails, writing nothing, when either file has no version', () => {
-    /** @type {[Record<string, string>, RegExp][]} */
-    const cases = [
-      [{ 'package.json': PACKAGE }, NO_CHANNEL],
-      [{ 'rust-toolchain.toml': '[toolchain]\n', 'package.json': PACKAGE }, NO_CHANNEL],
-      [{ 'rust-toolchain.toml': RUST_TOOLCHAIN }, NO_FLOOR],
-      [
-        {
-          'rust-toolchain.toml': RUST_TOOLCHAIN,
-          'package.json':
-            '{\n  "engines": {\n    "npm": "11.0.0"\n  },\n  "x": {\n    "node": "24.0.0"\n  }\n}\n',
-        },
-        NO_FLOOR,
-      ],
-    ]
-    for (const [files, message] of cases) {
+  void it('fails, writing nothing, when the file has no version', () => {
+    for (const files of [{}, { 'rust-toolchain.toml': '[toolchain]\n' }]) {
       inPinsDir(files, (pinsFile, out) => {
         assert.throws(
           () => githubOutput(pinsFile, out),
-          (/** @type {{ stderr: Buffer }} */ e) => message.test(e.stderr.toString()),
+          (/** @type {{ stderr: Buffer }} */ e) => NO_CHANNEL.test(e.stderr.toString()),
         )
         assert.equal(readFileSync(out, 'utf8'), '')
       })

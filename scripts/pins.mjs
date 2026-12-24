@@ -178,6 +178,12 @@ export const UPSTREAMS = {
     const r = await http.json(`https://hub.docker.com/v2/repositories/${repo}/tags/${tag}`)
     return { version: r.digest, publishedAt: r.tag_last_pushed, exact: true }
   },
+  engines(tool, _http, ctx) {
+    const pkg = ctx.packageJson ?? JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    const version = pkg.engines?.[tool]?.match(/\d+\.\d+\.\d+/)?.[0]
+    if (!version) throw new Error(`no x.y.z in package.json's engines.${tool}`)
+    return { version, exact: true }
+  },
   // The browser build the Playwright in package-lock.json drives. Exact: any
   // other one is a build that Playwright does not look for.
   async playwright(browser, http, ctx) {
