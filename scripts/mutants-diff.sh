@@ -74,8 +74,9 @@ for package in $packages; do
   echo "mutants-diff: $package: $mutants mutants in $range"
   [ "$mutants" -gt 0 ] || continue
   found=1
-  # `--in-place` turns off the timeout cargo-mutants derives from the baseline.
-  args+=(--test-tool nextest --profile mutants --timeout 300 --output "$out/$package")
+  # `--in-place` turns off the timeout cargo-mutants derives from the baseline;
+  # 300 s is too short for the app crate's whole suite (#3057).
+  args+=(--test-tool nextest --profile mutants --timeout 900 --output "$out/$package")
   mkdir "$out/$package"
   [ "$package" != agaric ] || args+=(--test-package agaric --test-package agaric-tests)
   "$root/scripts/heavy-lock.sh" cargo mutants "${args[@]}" "$@" || status=$?

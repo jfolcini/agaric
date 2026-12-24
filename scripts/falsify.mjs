@@ -43,7 +43,7 @@ function lock(path) {
     if (!(err instanceof Error && 'code' in err && err.code === 'EEXIST')) throw err
     const backup = join(dir, basename(path))
     throw new Error(
-      `another run holds ${path}: wait for it. If it was killed, put the file back with: cp ${backup} ${path} && rm -r ${dir}`,
+      `another run holds ${path}: wait for it. If it was killed, undo what it left (diff ${backup} ${path}), then: rm -r ${dir}`,
       { cause: err },
     )
   }
