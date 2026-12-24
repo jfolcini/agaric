@@ -82,7 +82,7 @@ export function writer(page: Page) {
  *
  * Write in time order: ids carry the time, and lists break ties by id.
  */
-export async function seedShowcase(page: Page): Promise<void> {
+export async function seedShowcase(page: Page): Promise<{ roadmap: string }> {
   const { at, tag, block, blocks, pageOf, prop, task, edit, trash } = writer(page)
   const { TAG_WORK, TAG_IDEA } = SEED_IDS
 
@@ -393,6 +393,7 @@ export async function seedShowcase(page: Page): Promise<void> {
   await edit(SEED_IDS.BLOCK_DAILY_2, 'Slow start, then two clear hours before lunch.')
 
   await seeded(page)
+  return { roadmap }
 }
 
 /** Ends a seed: back to now, and the app rereads what it holds, as after an agent's writes. */
