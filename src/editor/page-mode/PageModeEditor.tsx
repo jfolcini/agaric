@@ -887,6 +887,9 @@ function PageModeDocument({
       for (const [id, loaded] of pending) {
         // Never the caret's block: its marker or name may still be being typed.
         if (!closing && cursorBlock() === id) continue
+        // Nor one changed since this save took the document: what is saved lacks what was typed.
+        const node = blockById(editor.state.doc, id)
+        if (node !== null && save.saved.get(id)?.node !== node) continue
         typedIn.delete(id)
         refs.push(...(await commitPageTyped(id, loaded, save, api, pageStore)))
       }
