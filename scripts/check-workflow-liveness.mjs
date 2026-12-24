@@ -56,6 +56,12 @@
 // workflow_run` the same way. A manual run does not clear a failed one;
 // re-running that run's failed job, or the next release, does.
 //
+// ─── What the Microsoft Store offers ─────────────────────────────────────────
+//
+// A green submission does not say a user can install the result: the Store
+// listed 1.0.12 and offered it to no Windows PC. So one more row,
+// `microsoft-store`, asks the Store's public catalogue (`classifyStoreOffer`).
+//
 // ─── Why the conclusion comes from the newest COMPLETED run ──────────────────
 //
 // The watchdog can overlap a watched run, which takes minutes and can be
@@ -746,6 +752,123 @@ export function buildResults({
 }
 
 // ---------------------------------------------------------------------------
+// The Microsoft Store's offer
+// ---------------------------------------------------------------------------
+
+const STORE_CATALOG_URL =
+  'https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9PNX580F5GPB&market=US&languages=en-us'
+
+/**
+ * Certification takes up to three business days (Microsoft, "App certification
+ * process"), which over a weekend is five days.
+ */
+const STORE_GRACE_DAYS = 5
+
+/** `1.0.12` or `1.0.12.0` as numbers. @param {string} version */
+function versionParts(version) {
+  if (!/^\d+(\.\d+){2,3}$/.test(version)) throw new Error(`\`${version}\` is not a version`)
+  return version.split('.').map(Number)
+}
+
+/** @param {string} a @param {string} b */
+function compareVersions(a, b) {
+  const [left, right] = [versionParts(a), versionParts(b)]
+  const at = left.findIndex((n, i) => n !== (right[i] ?? 0))
+  return at === -1 ? 0 : (left[at] ?? 0) - (right[at] ?? 0)
+}
+
+/**
+ * Whether a Windows PC can get Agaric from the Store, at the newest release
+ * that is past `STORE_GRACE_DAYS`. Counting from that release, not from the
+ * newest one, keeps frequent releases from restarting the wait each time.
+ *
+ * @param {{ catalog: any, releases: any, nowMs: number }} args the catalogue's
+ *   and GitHub's answers, as parsed; a shape this cannot read is `unreadable`
+ */
+export function classifyStoreOffer({ catalog, releases, nowMs }) {
+  const fix = 'see docs/BUILD.md § Microsoft Store'
+  try {
+    // 0010 is the full product; 0011 is its trial.
+    const { Sku, Availabilities } = catalog.Products[0].DisplaySkuAvailabilities.find(
+      (/** @type {any} */ s) => s.Sku.SkuId === '0010',
+    )
+    const offered = Availabilities.some(
+      (/** @type {any} */ a) =>
+        a.Actions.includes('Purchase') &&
+        a.Actions.includes('Fulfill') &&
+        a.Conditions.ClientConditions.AllowedPlatforms.some(
+          (/** @type {any} */ p) => p.PlatformName === 'Windows.Desktop',
+        ),
+    )
+    if (!offered) {
+      return `not-offered (the Store lists Agaric but no Windows PC can install it: \`Windows.Desktop\` is not among the platforms it is offered to; ${fix}, *Packages*, for the Device family availability box)`
+    }
+
+    const inStore = Sku.Properties.Packages.map(
+      (/** @type {any} */ p) => p.PackageFullName.split('_')[1],
+    )
+      .toSorted(compareVersions)
+      .at(-1)
+    const due = releases
+      .filter(
+        (/** @type {any} */ r) =>
+          !r.draft &&
+          !r.prerelease &&
+          nowMs - Date.parse(r.published_at) > STORE_GRACE_DAYS * 24 * HOUR_MS,
+      )
+      .map((/** @type {any} */ r) => `${r.tag_name.replace(/^v/, '')}.0`)
+      .toSorted(compareVersions)
+      .at(-1)
+    if (inStore === undefined || due === undefined) {
+      throw new Error(
+        `no ${inStore === undefined ? 'package' : 'release old enough'} in the answer`,
+      )
+    }
+    if (compareVersions(inStore, due) < 0) {
+      return `outdated (the Store offers ${inStore}, and ${due} was released more than ${STORE_GRACE_DAYS} days ago; ${fix})`
+    }
+    return 'success'
+  } catch (err) {
+    return `unreadable (what the Store offers is unknown: ${errorMessage(err)}; ${fix})`
+  }
+}
+
+/**
+ * A failed request becomes this row's `unreadable`, not a throw, so a Store
+ * outage does not discard the workflows' verdicts.
+ *
+ * @param {string} repo
+ * @param {number} nowMs
+ */
+function checkStoreOffer(repo, nowMs) {
+  /** @param {string} command @param {string[]} args */
+  const readJson = (command, args) =>
+    JSON.parse(
+      execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }),
+    )
+  try {
+    const catalog = readJson('curl', [
+      '-fsS',
+      '--retry',
+      '3',
+      '--retry-all-errors',
+      '--max-time',
+      '30',
+      STORE_CATALOG_URL,
+    ])
+    const releases = readJson('gh', [
+      'api',
+      `repos/${repo}/releases?per_page=100`,
+      '--jq',
+      '[.[] | {tag_name, draft, prerelease, published_at}]',
+    ])
+    return classifyStoreOffer({ catalog, releases, nowMs })
+  } catch (err) {
+    return `unreadable (what the Store offers is unknown: ${errorMessage(err).split('\n')[0]})`
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Wiring guard: WATCHED must equal the set of scheduled workflows on disk
 // ---------------------------------------------------------------------------
 
@@ -1076,6 +1199,7 @@ export function main(argv = process.argv.slice(2)) {
   // classification can be driven against fixtures with no network and no auth.
   let runsByWorkflow
   let statesByWorkflow
+  let storeOffer
   if (args.runsJsonFile !== undefined) {
     // `--states-json-file` is REQUIRED alongside it (review of #4562, note
     // 5): omitting it used to silently default `statesByWorkflow` to `{}`,
@@ -1109,6 +1233,7 @@ export function main(argv = process.argv.slice(2)) {
       // driven from a file.
       statesByWorkflow[entry.workflow] = fetchWorkflowState(repo, entry.workflow)
     }
+    storeOffer = checkStoreOffer(repo, nowMs)
   }
 
   const results = buildResults({
@@ -1117,6 +1242,7 @@ export function main(argv = process.argv.slice(2)) {
     nowMs,
     excludeRunId: args.excludeRunId,
   })
+  if (storeOffer !== undefined) results['microsoft-store'] = { result: storeOffer }
 
   for (const [workflow, { result }] of Object.entries(results)) {
     console.log(`${result === 'success' ? 'OK  ' : 'RED '} ${workflow}: ${result}`)
