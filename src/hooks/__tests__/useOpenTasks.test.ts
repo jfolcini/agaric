@@ -9,14 +9,14 @@ import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { DEBOUNCE_MS, recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { loadTemplatePages } from '@/lib/template-utils'
+import { loadTemplatePageIds } from '@/lib/template-utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // The template pages are read by the same command; these tests queue the answers of the tasks.
 vi.mock('@/lib/template-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/template-utils')>()),
-  loadTemplatePages: vi.fn(async () => []),
+  loadTemplatePageIds: vi.fn(async () => new Set()),
 }))
 
 const page = (id: string, next: string | null = null) => ({
@@ -89,7 +89,7 @@ describe('useOpenTasks', () => {
   })
 
   it('leaves out the tasks of template pages', async () => {
-    vi.mocked(loadTemplatePages).mockResolvedValueOnce([makeBlockRow({ id: 'TEMPLATE' })])
+    vi.mocked(loadTemplatePageIds).mockResolvedValueOnce(new Set(['TEMPLATE']))
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
         query_by_property: () => ({
@@ -105,7 +105,7 @@ describe('useOpenTasks', () => {
     const { result } = renderHook(() => useOpenTasks(true))
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.tasks.map((task) => task.id)).toEqual(['T2'])
-    expect(loadTemplatePages).toHaveBeenCalledExactlyOnceWith('SPACE_1')
+    expect(loadTemplatePageIds).toHaveBeenCalledExactlyOnceWith('SPACE_1')
   })
 
   it('reads nothing while disabled, and lists nothing once disabled again', async () => {

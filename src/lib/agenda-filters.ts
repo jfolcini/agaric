@@ -23,6 +23,7 @@ import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { paginationLimit, type SafeLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { isClosedTaskState, TASK_STATES } from '@/lib/task-states'
+import { loadTemplatePageIds } from '@/lib/template-utils'
 
 /**
  * Per-page limit for agenda queries — pinned to `PageRequest::new`'s
@@ -130,14 +131,18 @@ function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
 /**
  * Fetch ONE window of the unfiltered agenda: one page per non-exhausted
  * source (due_date / scheduled_date / undated tasks), merged and
- * deduplicated by block id. `hasMore` is true while any source has more
- * pages; the composite cursor records where each source resumes.
+ * deduplicated by block id, less those of template pages. `hasMore` is true
+ * while any source has more pages; the composite cursor records where each
+ * source resumes. A window that held nothing but template pages is passed
+ * over, for the reason {@link fetchFilteredBlocksWindow} gives.
  */
 async function fetchUnfilteredAgendaPage(
   state: UnfilteredCursorState,
   spaceId: string,
+  templatePageIds = loadTemplatePageIds(spaceId),
 ): Promise<ExecuteFiltersResult> {
-  const [dueResp, schedResp, undatedResp] = await Promise.all([
+  const [templates, dueResp, schedResp, undatedResp] = await Promise.all([
+    templatePageIds,
     state.due !== undefined
       ? commands
           .queryByProperty(
@@ -187,18 +192,8 @@ async function fetchUnfilteredAgendaPage(
       : Promise.resolve<PageResponse<BlockRow> | null>(null),
   ])
 
-  const seen = new Set<string>()
-  const merged: BlockRow[] = []
-  for (const b of [
-    ...(dueResp?.items ?? []),
-    ...(schedResp?.items ?? []),
-    ...(undatedResp?.items ?? []),
-  ]) {
-    if (!seen.has(b.id)) {
-      seen.add(b.id)
-      merged.push(b)
-    }
-  }
+  const items = [dueResp, schedResp, undatedResp].flatMap((resp) => resp?.items ?? [])
+  const merged = [...new Map(items.map((b) => [b.id, b])).values()]
 
   const next: UnfilteredCursorState = {}
   if (dueResp?.has_more && dueResp.next_cursor !== null) next.due = dueResp.next_cursor
@@ -209,7 +204,11 @@ async function fetchUnfilteredAgendaPage(
     next.undated = undatedResp.next_cursor
   }
   const cursor = encodeUnfilteredCursor(next)
-  return { blocks: merged, hasMore: cursor !== null, cursor }
+  const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+  if (blocks.length === 0 && merged.length > 0 && cursor !== null) {
+    return fetchUnfilteredAgendaPage(next, spaceId, templatePageIds)
+  }
+  return { blocks, hasMore: cursor !== null, cursor }
 }
 
 /**
@@ -563,8 +562,8 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
 
 /**
  * Dispatch ONE logical page of `filtered_blocks_query`, applying the
- * residual post-filters and advancing past backend pages whose every
- * row the residual rejects.
+ * residual post-filters, leaving out the blocks of template pages, and
+ * advancing past backend pages of which no row is left.
  *
  * Without the walk, a page fully consumed by the residual would return
  * `blocks: []` with `hasMore: true` — on page 1 AgendaResults renders
@@ -575,9 +574,7 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
  *
  * Terminates: every iteration either returns or advances the backend
  * keyset cursor by a full page (`next_cursor` comes from a non-empty
- * raw page whenever `has_more` is true). When `postFilters` is empty
- * the loop body runs exactly once (an empty raw page implies
- * `has_more: false`).
+ * raw page whenever `has_more` is true).
  */
 async function fetchFilteredBlocksWindow(
   propertyFilters: PropertyFilter[],
@@ -586,19 +583,26 @@ async function fetchFilteredBlocksWindow(
   spaceId: string,
   initialCursor?: string,
 ): Promise<{ blocks: BlockRow[]; hasMore: boolean; cursor: string | null }> {
+  // Read beside the first page, so the list does not wait for it.
+  const templatePageIds = loadTemplatePageIds(spaceId)
   let cursor = initialCursor
   for (;;) {
-    const resp = unwrap(
-      await commands.filteredBlocksQuery(
-        propertyFilters,
-        tagFilters ?? null,
-        null,
-        requireActiveScope(spaceId),
-        cursor ?? null,
-        AGENDA_QUERY_LIMIT,
-      ),
+    const [templates, resp] = await Promise.all([
+      templatePageIds,
+      commands
+        .filteredBlocksQuery(
+          propertyFilters,
+          tagFilters ?? null,
+          null,
+          requireActiveScope(spaceId),
+          cursor ?? null,
+          AGENDA_QUERY_LIMIT,
+        )
+        .then(unwrap),
+    ])
+    const blocks = applyPostFilters(resp.items, postFilters).filter(
+      (block) => !templates.has(block.page_id ?? ''),
     )
-    const blocks = applyPostFilters(resp.items, postFilters)
     if (blocks.length > 0 || !resp.has_more || resp.next_cursor === null) {
       return { blocks, hasMore: resp.has_more, cursor: resp.next_cursor }
     }

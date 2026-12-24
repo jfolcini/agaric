@@ -4021,6 +4021,12 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
  * `src/lib/in-page-find/highlighter.ts`.
  */
 
+/* pdf.js draws a toolbar button's icon as inline text, and our buttons take the PDF text's
+   size and line height from around them, which drops the icon far below its button. */
+.pdfViewer .editToolbar .basic {
+  display: flex;
+}
+
 /* ── Print (#6558) ──────────────────────────────────────────────────
  * The page alone: no sidebar, header, page toolbar, gutter controls or
  * scrollbars, and the shell's fixed-height scroll boxes let the page run
