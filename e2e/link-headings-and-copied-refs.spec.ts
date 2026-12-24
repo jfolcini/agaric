@@ -151,6 +151,24 @@ test.describe('picking a heading after `[[Page#` @editor @pages', () => {
     await page.getByRole('button', { name: 'Save (1 change)' }).click()
     await expect.poll(() => content(page, host as string)).toBe(`see ((${beds}))`)
   })
+
+  for (const [text, stores] of [
+    ['', (id: string) => `{{embed ((${id}))}}`],
+    ['see', (id: string) => `see!((${id}))`],
+  ] as const) {
+    test(`\`![[Garden#\` in Edit as Markdown after "${text}" stores ${stores('id')}`, async ({
+      page,
+    }) => {
+      const [beds] = await makePage(page, 'Garden', ['# Beds'])
+      const [host] = await makePage(page, 'Host', [text])
+      await openSource(page, 'Host')
+      await page.keyboard.type('![[Garden#', { delay: 20 })
+      await expect(options(page)).toHaveText([/Beds/, /Garden/])
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Save (1 change)' }).click()
+      await expect.poll(() => content(page, host as string)).toBe(stores(beds as string))
+    })
+  }
 })
 
 async function openSource(page: Page, title: string): Promise<void> {
