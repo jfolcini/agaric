@@ -1,4 +1,4 @@
-# Session 5214 — a tag chip on a block's row shows its letters whole
+# Session 5215 — a tag chip on a block's row shows its letters whole
 
 The tail of a "g" or "p" was cut off in the tag chip on a block's row (#7797), at every text size, in block and page mode and in an embed. `CHIP` set `leading-none`, and the name is a cut line (`truncate`), so its box was lower than the font. The chip keeps its height from `h-(--block-chip-height)`; the name has the normal line of `text-block-chip` now, as the PDF source chip's text already had.
 
