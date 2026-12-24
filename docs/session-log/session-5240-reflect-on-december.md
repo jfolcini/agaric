@@ -18,7 +18,7 @@ Trimmed: the cargo-mutants instructions in `src-tauri/tests/AGENTS.md`, now in t
 
 ## Seen red
 
-- `node --test scripts/falsify.test.mjs` with the old `falsify.mjs`: the two new tests fail, on the exit code of the second run and of the run whose mutation was committed.
+- `node --test scripts/falsify.test.mjs` with the old `falsify.mjs`: the two new tests fail, on the exit code of the second run and of the run whose mutation was committed. The third, a mutation that undoes an uncommitted fix, fails on the first version of this branch's check.
 - The verifier on a commit that closes a type-only import cycle, as in 4915: the old one went on to vitest, the new one stops at `import-cycles`.
 - `npx playwright test e2e/attachments.spec.ts --list` said only "No tests found" before.
 - `just mutants-diff` over #7813, narrowed to `names_template_property` in `agaric-store`: 4 mutants, 4 caught, in 8 minutes from a cold build. One mutant of `commands/agenda.rs` in the app crate, tested with `agaric-tests`: caught, in 12 minutes.
@@ -33,3 +33,13 @@ Trimmed: the cargo-mutants instructions in `src-tauri/tests/AGENTS.md`, now in t
 - **Two PRs without a session log** (5130): one incident, repaired there.
 - **One build holding every mutant behind an environment variable** (5095b, 5131, 5158): worth a tool of its own, but it rewrites source, which is more than this PR should carry before a release.
 - **A stale `e2e/coverage-map.json`** (4871, 4897, 5207): the weekly lane reports it, and a PR's CI runs the specs the map lacks.
+
+## Review
+
+An independent session reviewed the branch: 3 findings, all fixed.
+
+- The new commit check in `falsify.mjs` took "the mutation is the committed text" for "a commit took the mutation", so the usual red-first run on an uncommitted fix exited 2. It now compares with `HEAD` before the run too.
+- `AGENTS.md`, `src-tauri/migrations/AGENTS.md` and `prek.toml` still called the manual-stage hooks CI-only, and `AGENTS.md` still named `cargo mutants --workspace`.
+- The Playwright notice also printed for `e2e-related.sh`, which runs the bridge itself.
+
+Found beside it: a killed `falsify` run advised copying the backup over the file, which loses later edits; and `mutants-diff` had a 300 s limit where the weekly lane needs 900 (#3057).
