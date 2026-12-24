@@ -130,10 +130,9 @@ export async function itemsWithTypedDay(
 /**
  * The popup's rows for `query`. Up to a `#` they are the pages. After it, they
  * are the headings of the page before it (the one of that name, else the first
- * found) or, with nothing before it, of the editor's own page, whose pages show
- * when it has none; the page itself
- * follows until a heading's text is typed, and stands alone when none holds it.
- * A page whose title holds the `#` comes first.
+ * found) or, with nothing before it, of the editor's own page, else pages. The
+ * page itself follows until a heading's text is typed, and stands alone when
+ * none holds it. A page whose title holds the `#` comes first.
  */
 export async function linkItems(
   { items, searchHeadings }: Pick<BlockLinkPickerOptions, 'items' | 'searchHeadings'>,

@@ -75,7 +75,7 @@ async function pageBlocks(pageId: string): Promise<BlockRow[]> {
 }
 
 /** The `[[Page#` picker's rows: the headings of page `pageId` that hold `text`. */
-export async function searchHeadings(pageId: string, text: string): Promise<PickerItem[]> {
+async function searchHeadings(pageId: string, text: string): Promise<PickerItem[]> {
   return headingItems(await pageBlocks(pageId), pageId, text)
 }
 
