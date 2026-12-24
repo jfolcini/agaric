@@ -53,6 +53,7 @@
  * dynamic import, so TipTap stays off the startup path.
  */
 
+import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Selection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
@@ -849,6 +850,7 @@ function PageModeDocument({
     // each as it was before (`commitPageTask`), and the caret's block.
     const typedIn = new Map<string, PMNode | null>()
     let caretIn = cursorBlock()
+    let undoable = undoDepth(editor.state)
 
     /** Bring the page as the store holds it into the document, unless it is over the cap. */
     const bringIn = async (
@@ -888,8 +890,8 @@ function PageModeDocument({
         // Never the caret's block: its marker or name may still be being typed.
         if (!closing && cursorBlock() === id) continue
         // Nor one changed since this save took the document: what is saved lacks what was typed.
-        const node = blockById(editor.state.doc, id)
-        if (node !== null && save.saved.get(id)?.node !== node) continue
+        // Nor one deleted: an undo can bring it back with what was typed.
+        if (save.saved.get(id)?.node !== blockById(editor.state.doc, id)) continue
         typedIn.delete(id)
         refs.push(...(await commitPageTyped(id, loaded, save, api, pageStore)))
       }
@@ -1228,6 +1230,9 @@ function PageModeDocument({
     }): void => {
       const was = caretIn
       caretIn = cursorBlock()
+      const depth = undoDepth(editor.state)
+      const undone = isHistoryTransaction(transaction) && depth < undoable
+      undoable = depth
       if (transaction.docChanged && onBlockPath.size > 0) {
         const mapping = new Mapping(
           [transaction, ...appendedTransactions].flatMap((tr) => tr.mapping.maps),
@@ -1237,7 +1242,17 @@ function PageModeDocument({
       if (transaction.docChanged && transaction.getMeta(REMOTE_PATCH) !== true) {
         const maps = [transaction, ...appendedTransactions].flatMap((tr) => tr.mapping.maps)
         for (const id of changedBlocks(editor.state.doc, maps)) {
-          if (!typedIn.has(id)) typedIn.set(id, blockById(transaction.before, id))
+          if (undone) {
+            // An undo types nothing, so a marker it brings back stays text. Back to what the
+            // block was before it was edited, nothing typed is left to commit.
+            const loaded = typedIn.get(id)
+            if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
+          } else if (!typedIn.has(id)) {
+            const loaded = blockById(transaction.before, id)
+            // Not a block cut and pasted back: page mode knew it before.
+            const known = save.saved.has(id) || save.deletedAt.has(id)
+            if (loaded !== null || !known) typedIn.set(id, loaded)
+          }
         }
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
