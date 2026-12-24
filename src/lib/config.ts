@@ -17,6 +17,9 @@ export const RELEASES_URL = 'https://github.com/jfolcini/agaric/releases/latest'
 export const CUSTOM_CSS_DOCS_URL =
   'https://github.com/jfolcini/agaric/blob/main/docs/features/appearance.md#custom-css'
 
+/** The index of the guides: how to keep a journal, link notes, plan tasks. */
+export const GUIDES_URL = 'https://github.com/jfolcini/agaric/blob/main/docs/guides/README.md'
+
 export const BUG_TRACKER = {
   kind: 'github',
   owner: 'jfolcini',

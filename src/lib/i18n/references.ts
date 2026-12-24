@@ -275,10 +275,10 @@ export const references: Record<string, string> = {
     'Backlink counts are unavailable while the graph is truncated.',
 
   // Translators: Graph filter types: rows of the "Add filter" menu, legends of their forms and
-  // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "Status: TODO,
+  // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "State: TODO,
   // DONE", "Has due date: Yes"); Yes/No are those values.
   'graph.filter.tag': 'Tag',
-  'graph.filter.status': 'Status',
+  'graph.filter.status': 'State',
   'graph.filter.priority': 'Priority',
   'graph.filter.hasDueDate': 'Has due date',
   'graph.filter.hasScheduledDate': 'Has scheduled date',
@@ -287,11 +287,11 @@ export const references: Record<string, string> = {
   'graph.filter.excludeJournal': 'Exclude journal pages',
   'graph.filter.yes': 'Yes',
   'graph.filter.no': 'No',
-  // Translators: aria-label of a chip's remove button; {{label}} = the chip text, e.g. "Status:
+  // Translators: aria-label of a chip's remove button; {{label}} = the chip text, e.g. "State:
   // TODO".
   'graph.filter.removeFilter': 'Remove {{label}} filter',
 
-  // Translators: Graph Status filter: checkbox labels for the task states. These are the task
+  // Translators: Graph State filter: checkbox labels for the task states. These are the task
   // keywords written in blocks; keep them identical to the editor's keywords (normally left in
   // English).
   'graph.filter.statusValue.TODO': 'TODO',
@@ -394,7 +394,7 @@ export const references: Record<string, string> = {
   // "Tag prefix" = tags starting with some text.
   'backlink.sourcePageOption': 'Source page',
   'backlink.typeOption': 'Block type',
-  'backlink.statusOption': 'Status',
+  'backlink.statusOption': 'State',
   'backlink.priorityOption': 'Priority',
   'backlink.containsOption': 'Contains',
   'backlink.propertyOption': 'Property',
@@ -408,7 +408,7 @@ export const references: Record<string, string> = {
   'backlink.doingStatus': 'DOING',
   'backlink.doneStatus': 'DONE',
 
-  // Translators: Task-state choices in the References panel Status filter and in Search › Add
+  // Translators: Task-state choices in the References panel State filter and in Search › Add
   // filter › State. TODO… are the task keywords written in blocks (normally left in English);
   // "None" = no task state (also "no priority" in the Priority filter).
   'filterState.todo': 'TODO',

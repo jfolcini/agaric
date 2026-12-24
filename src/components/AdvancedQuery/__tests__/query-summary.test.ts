@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   builderLeafLabel,
@@ -21,7 +21,12 @@ const CONTROLS: AdvancedQueryControls = {
   view: 'list',
 }
 
-const TITLES: Record<string, string> = { TAG_A: 'work', TAG_B: 'home', PAGE_X: 'Roadmap' }
+const TITLES: Record<string, string> = {
+  TAG_A: 'work',
+  TAG_B: 'home',
+  PAGE_X: 'Roadmap',
+  DAY: '2026-06-17',
+}
 const resolveTitle = (id: string): string => TITLES[id] ?? `[[${id}]]`
 const label = (primitive: FilterPrimitive): string => builderLeafLabel(primitive, t, resolveTitle)
 
@@ -38,9 +43,17 @@ function group(
 }
 
 describe('builderLeafLabel', () => {
+  afterEach(() => localStorage.clear())
+
   it('names a tag and a link by the title their id resolves to', () => {
     expect(label({ type: 'Tag', tag: 'TAG_A' })).toBe('tag: work')
     expect(label({ type: 'LinksTo', target: 'PAGE_X' })).toBe('links to Roadmap')
+  })
+
+  it('names a journal page by its date as the user reads dates', () => {
+    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+    expect(label({ type: 'LinksTo', target: 'DAY' })).toBe('links to 17/06/2026')
+    expect(label({ type: 'LinkedFrom', source: 'DAY' })).toBe('linked from 17/06/2026')
   })
 
   it('shows a tag id that resolves to nothing as itself', () => {

@@ -408,6 +408,17 @@ test.describe('Finding a setting @settings', () => {
     )
   })
 
+  test('"tutorial" finds the guides, which open in the browser', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Find a setting' }).fill('tutorial')
+    await page.getByRole('option', { name: 'Guides' }).click()
+    await installIpcRecorder(page)
+    await page.getByRole('button', { name: 'Open Guides' }).click()
+
+    await expect
+      .poll(() => getInvokeCalls(page, 'plugin:opener|open_url'))
+      .toMatchObject([{ url: expect.stringMatching(/\/docs\/guides\/README\.md$/) }])
+  })
+
   test('the last of many results is a scroll of the list away', async ({ page }) => {
     // Tall enough for the rail to be pinned, so the page's own scroll does not move it.
     await page.setViewportSize({ width: 1280, height: 800 })

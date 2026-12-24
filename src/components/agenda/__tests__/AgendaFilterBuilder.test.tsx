@@ -96,7 +96,7 @@ describe('AgendaFilterBuilder', () => {
 
     const list = screen.getByLabelText(t('agendaFilter.appliedFilters'))
     expect(list).toBeInTheDocument()
-    expect(within(list).getByText('Status: TODO')).toBeInTheDocument()
+    expect(within(list).getByText('State: TODO')).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -106,7 +106,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'status', values: ['TODO', 'DOING'] }]
     renderBuilder({ filters })
 
-    expect(screen.getByText('Status: TODO, DOING')).toBeInTheDocument()
+    expect(screen.getByText('State: TODO, DOING')).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -121,7 +121,7 @@ describe('AgendaFilterBuilder', () => {
     ]
     renderBuilder({ filters, onFiltersChange })
 
-    // Click the X on the Status chip
+    // Click the X on the State chip
     await user.click(
       screen.getByLabelText(
         t('agendaFilter.removeFilterLabel', { label: t('agendaFilter.status') }),
@@ -163,7 +163,7 @@ describe('AgendaFilterBuilder', () => {
     const menu = await screen.findByRole('dialog', { name: 'Add filter' })
     const rows = within(menu).getAllByRole('button')
     expect(rows.map((row) => row.querySelector('span')?.textContent)).toEqual([
-      'Status',
+      'State',
       'Priority',
       'Due date',
       'Scheduled date',
@@ -189,16 +189,16 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // 7. Selecting Status dimension shows TODO/DOING/DONE checkboxes
+  // 7. Selecting State dimension shows TODO/DOING/DONE checkboxes
   // -----------------------------------------------------------------------
-  it('selecting Status dimension shows TODO/DOING/DONE checkboxes', async () => {
+  it('selecting State dimension shows TODO/DOING/DONE checkboxes', async () => {
     const user = userEvent.setup()
     renderBuilder()
 
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.status')))
 
-    const group = screen.getByRole('group', { name: /Status options/i })
+    const group = screen.getByRole('group', { name: /State options/i })
     expect(within(group).getByRole('checkbox', { name: 'TODO' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'DOING' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'DONE' })).toBeInTheDocument()
@@ -315,7 +315,7 @@ describe('AgendaFilterBuilder', () => {
     // Open the add filter popover
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
 
-    // Pick the Status dimension
+    // Pick the State dimension
     await user.click(screen.getByText(t('agendaFilter.status')))
 
     // Check TODO and DOING
@@ -474,7 +474,7 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // 20. Status filter shows the fixed cycle (includes CANCELLED)
+  // 20. State filter shows the fixed cycle (includes CANCELLED)
   // -----------------------------------------------------------------------
   it('status filter shows the fixed cycle including CANCELLED', async () => {
     const user = userEvent.setup()
@@ -483,7 +483,7 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.status')))
 
-    const group = screen.getByRole('group', { name: /Status options/i })
+    const group = screen.getByRole('group', { name: /State options/i })
     expect(within(group).getByRole('checkbox', { name: 'TODO' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'DOING' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'CANCELLED' })).toBeInTheDocument()
@@ -571,7 +571,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'status', values: ['TODO'] }]
     renderBuilder({ filters })
 
-    expect(screen.getByText('Status: TODO')).toBeInTheDocument()
+    expect(screen.getByText('State: TODO')).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -581,7 +581,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'status', values: ['TODO'] }]
     renderBuilder({ filters })
 
-    const editButton = screen.getByText('Status: TODO').closest('button')
+    const editButton = screen.getByText('State: TODO').closest('button')
     expect(editButton).toHaveAttribute(
       'aria-label',
       expect.stringContaining(`${t('agendaFilter.status')}: TODO`),
@@ -686,7 +686,7 @@ describe('AgendaFilterBuilder', () => {
 
       expect(screen.getByRole('checkbox', { name: 'DOING' })).toBeChecked()
       expect(screen.getByRole('checkbox', { name: 'TODO' })).toBeChecked()
-      expect(screen.getByText('Status: TODO, DOING')).toBeInTheDocument()
+      expect(screen.getByText('State: TODO, DOING')).toBeInTheDocument()
     })
   })
 

@@ -1277,9 +1277,11 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Agenda',
     rows: '[data-testid="agenda-results-item"]',
-    // list_projected_agenda, filtered_blocks_query, get_batch_properties; page
-    // titles come from the resolve store's boot preload
-    ipcOnOpen: 3,
+    // list_projected_agenda, filtered_blocks_query, get_batch_properties; beside
+    // the second, list_template_page_ids_in_space and query_by_property for the
+    // journal template, whose tasks the list leaves out. Page titles come from
+    // the resolve store's boot preload
+    ipcOnOpen: 5,
     // Seeded through the mock's `__addMockAgendaItems`, which the bridge lacks.
     tag: '@mock-only',
     seed: (page) =>
@@ -1423,6 +1425,7 @@ const PAGE_OPEN_IPC = [
   'list_all_tags_in_space',
   'list_attachments_batch',
   'list_backlinks_grouped',
+  'list_block_tags_in_page',
   'list_inherited_tags_for_block',
   'list_outgoing_links',
   'list_pages_with_metadata',
@@ -1449,6 +1452,7 @@ const LINK_CLICK_IPC = [
   'get_properties',
   'list_attachments_batch',
   'list_backlinks_grouped',
+  'list_block_tags_in_page',
   'list_inherited_tags_for_block',
   'list_outgoing_links',
   'list_pages_with_metadata',

@@ -147,7 +147,7 @@ describe('GraphFilterBar', () => {
 
     // An empty set would match everything.
     it.each([
-      ['Status', 'statusValue.TODO', { type: 'status', values: ['TODO'] }],
+      ['State', 'statusValue.TODO', { type: 'status', values: ['TODO'] }],
       ['Priority', 'priorityValue.2', { type: 'priority', values: ['2'] }],
     ])('%s is added with its ticked values, once there is one', async (name, value, filter) => {
       const { user } = await openMenu([{ type: 'hasDueDate', value: true }])
@@ -195,8 +195,8 @@ describe('GraphFilterBar', () => {
     ]
     render(<GraphFilterBar filters={filters} onFiltersChange={onFiltersChange} />)
 
-    // Status pill label contains "Status: TODO"
-    expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
+    // State pill label contains "State: TODO"
+    expect(screen.getByText(/State.*TODO/)).toBeInTheDocument()
     // Has due date pill contains "Has due date: Yes"
     expect(screen.getByText(/Has due date.*Yes/)).toBeInTheDocument()
   })
@@ -445,7 +445,7 @@ describe('GraphFilterBar', () => {
       })
       // …and the rehydrated pill is rendered.
       await waitFor(() => {
-        expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
+        expect(screen.getByText(/State.*TODO/)).toBeInTheDocument()
       })
     })
 
@@ -459,17 +459,17 @@ describe('GraphFilterBar', () => {
       try {
         useSpaceStore.setState({ currentSpaceId: 'SPACE_B' })
         const inB = render(<StatefulHarness />)
-        await openForm(user, 'Status')
+        await openForm(user, 'State')
         await user.click(screen.getByRole('checkbox', { name: t('graph.filter.statusValue.DONE') }))
         await user.click(screen.getByRole('button', { name: 'Add' }))
         await waitFor(() => expect(localStorage.getItem(keyB)).not.toBeNull())
-        expect(screen.queryByText(/Status.*TODO/)).not.toBeInTheDocument()
+        expect(screen.queryByText(/State.*TODO/)).not.toBeInTheDocument()
         expect(localStorage.getItem(keyA)).toBe(listA)
         inB.unmount()
 
         useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
         render(<StatefulHarness />)
-        expect(await screen.findByText(/Status.*TODO/)).toBeInTheDocument()
+        expect(await screen.findByText(/State.*TODO/)).toBeInTheDocument()
       } finally {
         useSpaceStore.setState({ currentSpaceId: null })
         localStorage.removeItem(keyA)
@@ -482,7 +482,7 @@ describe('GraphFilterBar', () => {
       render(<StatefulHarness />)
 
       // Add a status=TODO filter through the menu.
-      await openForm(user, 'Status')
+      await openForm(user, 'State')
       await user.click(screen.getByRole('checkbox', { name: t('graph.filter.statusValue.TODO') }))
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
@@ -511,7 +511,7 @@ describe('GraphFilterBar', () => {
       // First mount — hydrates and renders the persisted pills.
       const first = render(<StatefulHarness />)
       await waitFor(() => {
-        expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
+        expect(screen.getByText(/State.*TODO/)).toBeInTheDocument()
       })
       first.unmount()
 
@@ -520,7 +520,7 @@ describe('GraphFilterBar', () => {
       // pills should reappear.
       render(<StatefulHarness />)
       await waitFor(() => {
-        expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
+        expect(screen.getByText(/State.*TODO/)).toBeInTheDocument()
         expect(screen.getByText(/Has due date.*Yes/)).toBeInTheDocument()
       })
     })
@@ -576,7 +576,7 @@ describe('GraphFilterBar', () => {
         expect(onChange).toHaveBeenCalledWith([{ type: 'status', values: ['TODO'] }])
       })
       await waitFor(() => {
-        expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
+        expect(screen.getByText(/State.*TODO/)).toBeInTheDocument()
       })
       // The unrecognised-kind entry is rejected outright rather than
       // silently passed through — the boundary logs the drop so a corrupted
@@ -604,9 +604,9 @@ describe('GraphFilterBar', () => {
       })
       // The malformed entry must not have reached the model as a status
       // filter — only the valid hasBacklinks pill renders. (The add-filter
-      // dropdown always has a plain "Status" option, so match on the pill's
-      // "Status: …" label shape, not the bare word.)
-      expect(screen.queryByText(/Status:/)).not.toBeInTheDocument()
+      // dropdown always has a plain "State" option, so match on the pill's
+      // "State: …" label shape, not the bare word.)
+      expect(screen.queryByText(/State:/)).not.toBeInTheDocument()
     })
 
     it('yields no filters (not a crash) when every persisted entry is invalid', async () => {
@@ -731,8 +731,8 @@ describe('GraphFilterBar', () => {
       })
       // The malformed entry must not have reached the model as a status
       // filter (pill label shape, not the bare word — the add-filter
-      // dropdown always has a "Status" option).
-      expect(screen.queryByText(/Status:/)).not.toBeInTheDocument()
+      // dropdown always has a "State" option).
+      expect(screen.queryByText(/State:/)).not.toBeInTheDocument()
     })
 
     // The parent (GraphView) starts from the exclude-journal default;
@@ -840,7 +840,7 @@ describe('GraphFilterBar', () => {
       )
       const chips = screen.getAllByRole('button', { name: /^Remove / })
       expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
-        'Remove Status: TODO filter',
+        'Remove State: TODO filter',
       ])
       expect(screen.queryByRole('button', { name: 'Add filter' })).toBeNull()
 
@@ -853,7 +853,7 @@ describe('GraphFilterBar', () => {
       expect(onChange).toHaveBeenLastCalledWith([{ type: 'status', values: ['TODO'] }])
       await user.click(
         within(screen.getByRole('dialog', { name: 'Filters' })).getByRole('button', {
-          name: 'Remove Status: TODO filter',
+          name: 'Remove State: TODO filter',
         }),
       )
       expect(onChange).toHaveBeenLastCalledWith([])

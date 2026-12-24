@@ -59,6 +59,14 @@ export interface ActivityEntry {
 export const MCP_ACTIVITY_EVENT = 'mcp:activity'
 export const ACTIVITY_RENDER_CAP = 100
 
+/**
+ * Keys (`device_id:seq`) of the ops undone from the feed since the app started.
+ * Outside the component, because leaving Settings unmounts it while the backend
+ * keeps the entries: a second Undo would put the text from before the agent's
+ * edit over whatever was typed since.
+ */
+export const opsRevertedFromFeed = new Set<string>()
+
 export interface UseMcpActivityFeedResult {
   entries: ActivityEntry[]
 }

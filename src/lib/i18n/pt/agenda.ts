@@ -62,7 +62,7 @@ export const agenda: Record<string, string> = {
   'dateChip.tomorrow': 'Amanhã',
   'dateChip.nextWeek': 'Próxima semana',
   'dateChip.clear': 'Limpar',
-  'agendaFilter.status': 'Status',
+  'agendaFilter.status': 'Estado',
   'agendaFilter.priority': 'Prioridade',
   'agendaFilter.dueDate': 'Data de vencimento',
   'agendaFilter.scheduledDate': 'Data agendada',

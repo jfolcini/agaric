@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next'
 
 import { pageFilterSummary } from '@/components/PageBrowser/PageBrowserFilterRow'
 import type { FilterPrimitive, GroupKey, SortKey } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import type { AdvancedQueryControls, BuilderGroupNode, BuilderNode } from '@/stores/advancedQuery'
 
 /**
@@ -26,7 +27,7 @@ export function builderLeafLabel(
       const title = resolveTitle(id)
       return title.startsWith('[[') ? id : title
     },
-    resolveTitle,
+    (id) => displayPageTitle(resolveTitle(id)),
   )
 }
 

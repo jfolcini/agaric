@@ -1,7 +1,7 @@
 /**
  * Tests for the shared `<FilterValueSelect>`, the value
  * control de-duplicated out of the search State/Priority and backlink
- * Status/Priority category forms.
+ * State/Priority category forms.
  *
  * The component is vocabulary-AGNOSTIC: each surface passes its OWN
  * `options` so no value set is unified. These tests prove the control

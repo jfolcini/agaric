@@ -11,11 +11,11 @@ export const properties: Record<string, string> = {
   // empty state under its header when nothing matches.
   'query.noResults': 'No results',
 
-  // Translators: Query block shown as a table: column headers. "Status" = task state (TODO,
+  // Translators: Query block shown as a table: column headers. "State" = task state (TODO,
   // DONE…); "Page" = the page each result block is on. Keep short.
   // Table-mode column headers (`useQueryTableColumns`).
   'query.column.content': 'Content',
-  'query.column.status': 'Status',
+  'query.column.status': 'State',
   'query.column.priority': 'Priority',
   'query.column.dueDate': 'Due date',
   'query.column.scheduled': 'Scheduled',
@@ -364,7 +364,7 @@ export const properties: Record<string, string> = {
   // when properties fail to load.
   'property.drawerTitle': 'Block properties',
   'property.drawerDescription':
-    'View, edit and add properties for this block (status, priority, dates, custom fields).',
+    'View, edit and add properties for this block (state, priority, dates, custom fields).',
   'property.loading': 'Loading...',
   'property.noProperties': 'No properties set',
   'property.loadFailed': 'Failed to load properties',
@@ -789,12 +789,12 @@ export const properties: Record<string, string> = {
   'filter.tagPrefix': 'tag prefix',
   'filter.default': 'filter',
 
-  // Translators: More filter-pill words, e.g. "status = TODO", "created after 2025-01-01",
+  // Translators: More filter-pill words, e.g. "state = TODO", "created after 2025-01-01",
   // "has tag work". Lowercase.
   // Dimension nouns + chip aria-labels routed through i18n so applied
   // filter pills no longer render mixed-language under a non-English locale.
   'filter.summary.type': 'type',
-  'filter.summary.status': 'status',
+  'filter.summary.status': 'state',
   'filter.summary.priority': 'priority',
   'filter.summary.hasTag': 'has tag',
   'filter.summary.created': 'created',

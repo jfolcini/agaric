@@ -474,7 +474,7 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.add': 'Add agent',
   'agentAccess.agents.empty': 'No agents yet',
   'agentAccess.agents.emptyDescription':
-    "Add one agent per client, then replace that client's agaric-ro and agaric-rw entries with the agent's config.",
+    'Add one agent per client, then copy its config into that client. If the client still has agaric-ro and agaric-rw entries, remove them.',
 
   // Translators: Agent row details: access badge (also the options of the Access toggle in the
   // Add agent dialog), which spaces it may use, and when it was last used ({{when}} = a
@@ -686,6 +686,7 @@ export const settings: Record<string, string> = {
   'settings.search.mirrorFolder': 'mirror markdown files read changes back ask copy attachments',
   'settings.search.snapshot': 'backup copy restore',
   'settings.search.reference': 'help keys keyboard markdown formatting guide manual cheat sheet',
+  'settings.search.howTo': 'help how to tutorial learn manual documentation examples',
   'settings.search.reportBug': 'feedback problem error crash',
   'settings.search.welcomeTour': 'help introduction tutorial tour',
   'settings.search.updates': 'version upgrade release',

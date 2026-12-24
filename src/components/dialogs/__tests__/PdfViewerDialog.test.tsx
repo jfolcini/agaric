@@ -110,7 +110,6 @@ let lastViewer: MockPDFViewer | null = null
 let lastEventBus: MockEventBus | null = null
 class MockPDFViewer {
   setDocument = vi.fn()
-  cleanup = vi.fn()
   currentPageNumber = 1
   annotationEditorMode: { mode: number } = { mode: 0 }
   eventBus: MockEventBus
@@ -258,6 +257,17 @@ describe('PdfViewerDialog', () => {
     // The prebuilt viewer container is present (not a bare <canvas>).
     expect(screen.getByTestId('pdf-viewer-container')).toBeInTheDocument()
     expect(lastViewer?.setDocument).toHaveBeenCalledWith(mockPdfDoc)
+  })
+
+  it('takes the document off the viewer when it closes, which ends its listeners', async () => {
+    const { rerender } = render(
+      <PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:t" filename="test.pdf" />,
+    )
+    await waitFor(() => expect(lastViewer?.setDocument).toHaveBeenCalledWith(mockPdfDoc))
+    rerender(
+      <PdfViewerDialog open={false} onOpenChange={vi.fn()} fileUrl="blob:t" filename="test.pdf" />,
+    )
+    expect(lastViewer?.setDocument).toHaveBeenLastCalledWith(null)
   })
 
   it('next button advances the viewer page', async () => {

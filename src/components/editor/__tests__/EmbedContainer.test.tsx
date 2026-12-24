@@ -30,6 +30,7 @@ import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
 import { StaticBlock } from '@/components/editor/StaticBlock'
+import { displayPageTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, effectiveKey } from '@/lib/preferences'
 import {
@@ -111,6 +112,7 @@ function served<T>(command: string, answer: () => T): T | Promise<never> {
 function installBackend(): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
+      list_block_tags_in_page: () => [],
       batch_resolve: (args) => {
         const ids = (args['ids'] as string[]) ?? []
         return served('batch_resolve', () =>
@@ -208,6 +210,19 @@ describe('the {{embed}} content sniff', () => {
     // title alone — there are no ancestors to show.
     expect(await screen.findByText('Ancestor one')).toBeInTheDocument()
     expect(screen.getByText('Embedded from Source page')).toBeInTheDocument()
+  })
+
+  it('names a journal page by its date as the rest of the app shows it', async () => {
+    seed([
+      { id: 'PAGE_J', content: '2026-12-23', parent_id: null, position: 0, block_type: 'page' },
+      { id: 'B1', content: 'Call', parent_id: 'PAGE_J', position: 0, page_id: 'PAGE_J' },
+    ])
+    renderHostBlock('{{embed ((B1))}}')
+
+    expect(
+      await screen.findByText(`Embedded from ${displayPageTitle('2026-12-23')}`),
+    ).toBeInTheDocument()
+    expect(displayPageTitle('2026-12-23')).not.toBe('2026-12-23')
   })
 
   it('leaves a half-typed token as plain text', async () => {

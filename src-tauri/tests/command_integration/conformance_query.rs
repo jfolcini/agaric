@@ -2291,6 +2291,21 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
+        "list_block_tags_in_page" => {
+            let rows =
+                list_block_tags_in_page_inner(pool, &arg_req::<PageId>(args, "pageId")).await?;
+            let v = serde_json::to_value(&rows).expect("serialize Vec<BlockTagRow>");
+            RawResult {
+                rows: v.as_array().map_or_default(|a| {
+                    a.iter()
+                        .map(|r| row_token(r, "block_id", &["tag_id"]))
+                        .collect()
+                }),
+                has_more: None,
+                total_count: None,
+                next_cursor: None,
+            }
+        }
         "list_tags_for_block" => {
             let rows = list_tags_for_block_inner(pool, arg_req::<BlockId>(args, "blockId")).await?;
             RawResult {
@@ -3266,7 +3281,9 @@ mod reader_delegation_tests {
     // (`commands/tag_properties.rs`), the preview after a `blocks` and a
     // `property_definitions` lookup. The write it previews is
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 73;
+    // #7603 wired `list_block_tags_in_page`: one `query_as!` SELECT over
+    // `blocks` and `block_tags` (`commands/tags.rs`). Writer set unchanged.
+    const SWEPT_ARM_COUNT: usize = 74;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

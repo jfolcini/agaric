@@ -2518,6 +2518,9 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     expect($from.parentOffset).toBe(3)
   })
 
+  // The seeded vault has a page for today, so a day still to come is one that will break these.
+  const PAST_DAY = '2026-03-14'
+
   it('Ctrl+Shift+D opens the picker, and the date chosen is linked at the caret, as its page', async () => {
     const { pageId, ids } = seedPage(['meet on '])
     const { container, handle } = renderPageMode(pageId)
@@ -2528,7 +2531,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
 
     expect(press(editor, 'D', { ctrlKey: true, shiftKey: true })).toBe(true)
-    await pickDate('2026-12-24')
+    await pickDate(PAST_DAY)
 
     const pages = () =>
       dispatch('list_all_pages_in_space', { scope: SCOPE, aliases: null }) as Array<{
@@ -2536,9 +2539,9 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
         content: string | null
       }>
     await waitFor(() => {
-      expect(pages().some((p) => p.content === '2026-12-24')).toBe(true)
+      expect(pages().some((p) => p.content === PAST_DAY)).toBe(true)
     })
-    const datePage = pages().find((p) => p.content === '2026-12-24')?.id
+    const datePage = pages().find((p) => p.content === PAST_DAY)?.id
     await waitFor(() => {
       expect(docTexts(editor)).toEqual([`meet on [[${datePage}]]`])
     })
@@ -2562,7 +2565,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
 
     expect(press(editor, 'D', { ctrlKey: true, shiftKey: true })).toBe(true)
-    await pickDate('2026-12-24')
+    await pickDate(PAST_DAY)
 
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.insertDateLinkFailed'))
@@ -2573,7 +2576,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     const pages = dispatch('list_all_pages_in_space', { scope: SCOPE, aliases: null }) as Array<{
       content: string | null
     }>
-    expect(pages.filter((p) => p.content === '2026-12-24')).toEqual([])
+    expect(pages.filter((p) => p.content === PAST_DAY)).toEqual([])
     expect(docTexts(editor)).toEqual(['meet on '])
     expect(backendText(ids[0] as string)).toBe('meet on ')
   })

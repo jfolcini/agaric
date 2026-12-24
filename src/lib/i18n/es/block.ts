@@ -305,6 +305,8 @@ export const block: Record<string, string> = {
   'blockContext.tagged_one': '{{count}} bloque tiene la etiqueta #{{tag}}',
   'blockContext.tagged_other': '{{count}} bloques tienen la etiqueta #{{tag}}',
   'blockContext.tagFailed': 'No se han podido etiquetar los bloques',
+  'blockContext.untagged': 'El bloque ya no tiene la etiqueta #{{tag}}',
+  'blockContext.untagFailed': 'No se ha podido quitar la etiqueta del bloque',
   'blockContext.delete': 'Eliminar',
   'blockContext.deleteConfirmTitle_one': '¿Mover {{count}} bloque a la papelera?',
   'blockContext.deleteConfirmTitle_other': '¿Mover {{count}} bloques a la papelera?',

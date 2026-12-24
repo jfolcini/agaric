@@ -684,6 +684,9 @@ export const common: Record<string, string> = {
   'help.guideDescription': 'O que você pode digitar em uma linha e no que se transforma.',
   'help.referenceButton': 'Abrir',
   'help.referenceButtonLabel': 'Abrir {{name}}',
+  'help.howToTitle': 'Guias',
+  'help.howToDescription':
+    'Como manter um diário, ligar suas notas ou planejar suas tarefas, passo a passo. Abrem no navegador, em inglês.',
   'help.reportBugTitle': 'Relatar um bug',
   'help.reportBugDescription':
     'Envie para nós o que aconteceu e, se quiser, os registros recentes deste dispositivo.',

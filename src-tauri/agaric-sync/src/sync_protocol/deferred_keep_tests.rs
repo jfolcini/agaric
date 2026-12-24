@@ -731,3 +731,29 @@ async fn a_block_tagged_before_its_purge_arrived_is_kept() {
     assert_eq!(tails(&swept.purged), ["KEEPG2", "KEEPP0"]);
     assert_eq!(titles(&swept), ["Groceries"]);
 }
+
+/// B rewrote the block before the purge reached it, and A purged the page
+/// without having seen the text: the import marks the block, so the sweep
+/// keeps it.
+#[tokio::test]
+async fn a_block_edited_before_its_purge_arrived_is_kept() {
+    let dev = b_writes_then_awaits_the_purge_of(&[PAGE], async |dev| {
+        sqlx::query("UPDATE blocks SET content = 'milk, two bottles' WHERE id = ?")
+            .bind(KID)
+            .execute(&dev.pool)
+            .await
+            .expect("edit the row");
+        dev.b
+            .for_space(&dev.space, "device-B")
+            .expect("for_space")
+            .engine_mut()
+            .apply_edit_content(KID, 0, 4, "milk, two bottles")
+            .expect("edit it in the doc");
+    })
+    .await;
+
+    let swept = dev.sweep().await;
+
+    assert_eq!(tails(&swept.purged), ["KEEPG2", "KEEPP0"]);
+    assert_eq!(titles(&swept), ["Groceries"]);
+}

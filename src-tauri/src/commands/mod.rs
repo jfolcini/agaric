@@ -258,10 +258,10 @@ pub use tag_properties::{
 };
 pub use tags::{
     add_tag, add_tag_inner, add_tags_by_ids, add_tags_by_ids_inner, list_all_tags_in_space,
-    list_all_tags_in_space_inner, list_inherited_tags_for_block,
-    list_inherited_tags_for_block_inner, list_tags_by_prefix, list_tags_by_prefix_inner,
-    list_tags_for_block, list_tags_for_block_inner, list_tags_inner, query_by_tags,
-    query_by_tags_inner, remove_tag, remove_tag_inner,
+    list_all_tags_in_space_inner, list_block_tags_in_page, list_block_tags_in_page_inner,
+    list_inherited_tags_for_block, list_inherited_tags_for_block_inner, list_tags_by_prefix,
+    list_tags_by_prefix_inner, list_tags_for_block, list_tags_for_block_inner, list_tags_inner,
+    query_by_tags, query_by_tags_inner, remove_tag, remove_tag_inner,
 };
 
 // pub(crate) helpers used by other crate modules (e.g. recurrence.rs)
@@ -704,6 +704,13 @@ pub struct PropertyBatch {
 pub struct TagBatch {
     /// How many blocks it newly tagged.
     pub tagged: i64,
+}
+
+/// One tag attached to one block: a row of [`list_block_tags_in_page`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct BlockTagRow {
+    pub block_id: String,
+    pub tag_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]

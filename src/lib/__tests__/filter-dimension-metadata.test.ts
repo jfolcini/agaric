@@ -141,7 +141,7 @@ describe('filter-dimension-metadata', () => {
   // -----------------------------------------------------------------------
   describe('dimensionLabel', () => {
     it('returns a translated label for status', () => {
-      expect(dimensionLabel('status')).toBe('Status')
+      expect(dimensionLabel('status')).toBe('State')
     })
 
     it('returns a translated label for priority', () => {

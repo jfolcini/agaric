@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button'
 import { CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { ActivityEntry } from '@/hooks/useMcpActivityFeed'
+import { type ActivityEntry, opsRevertedFromFeed } from '@/hooks/useMcpActivityFeed'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { isNonReversible, unwrap } from '@/lib/app-error'
@@ -48,6 +48,8 @@ import { cn } from '@/lib/utils'
 // branch instead of claiming the backend said "non-reversible". Every real
 // `AppError::NonReversible` (`src-tauri/agaric-core/src/error.rs`)
 // serialises both fields.
+
+const opKey = (ref: OpRef): string => `${ref.device_id}:${ref.seq}`
 
 export interface ActivityFeedProps {
   entries: ActivityEntry[]
@@ -75,11 +77,14 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
   const [revertingSessions, setRevertingSessions] = useState<Set<string>>(() => new Set())
   // Terminal-state tracking. Once an opRef has been successfully
   // reverted (single-entry Undo OR per-session bulk revert), its button
-  // disappears from the feed so the user can't click again and hit
-  // unexpected backend double-undo behaviour. Scoped to the component
-  // lifetime — ephemeral, matches the activity-feed's own 100-entry render
-  // ring.
-  const [revertedOpKeys, setRevertedOpKeys] = useState<Set<string>>(() => new Set())
+  // disappears from the feed so the user can't undo it twice.
+  const [revertedOpKeys, setRevertedOpKeys] = useState<Set<string>>(
+    () => new Set(opsRevertedFromFeed),
+  )
+  const markReverted = useCallback((refs: OpRef[]) => {
+    for (const ref of refs) opsRevertedFromFeed.add(opKey(ref))
+    setRevertedOpKeys(new Set(opsRevertedFromFeed))
+  }, [])
 
   // Revert a single agent-authored op from the activity feed.  Called
   // from the per-entry Undo button — only rendered on agent + ok +
@@ -89,7 +94,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
   // other error falls through to the generic failure notify.
   const handleUndo = useCallback(
     async (opRef: OpRef, additionalOpRefs: OpRef[]) => {
-      const key = `${opRef.device_id}:${opRef.seq}`
+      const key = opKey(opRef)
       setUndoingKeys((prev) => {
         const next = new Set(prev)
         next.add(key)
@@ -103,11 +108,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
         // Mark this opRef's button as terminal-success so it
         // disappears from the feed. On error the key is NOT added, so
         // the user can retry.
-        setRevertedOpKeys((prev) => {
-          const next = new Set(prev)
-          next.add(key)
-          return next
-        })
+        markReverted([opRef])
       } catch (err) {
         logger.error('AgentAccessSettingsTab', 'undo failed', { opRef }, err)
         notify.error(
@@ -124,7 +125,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
         })
       }
     },
-    [t],
+    [markReverted, t],
   )
 
   // Slice 4 — derived per-session data.
@@ -146,7 +147,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
         // OpRefs that have been successfully reverted drop out
         // of the per-session list so the header's visible count + the
         // ≥ 2 visibility gate both reflect the remaining undoable ops.
-        !revertedOpKeys.has(`${entry.opRef.device_id}:${entry.opRef.seq}`)
+        !revertedOpKeys.has(opKey(entry.opRef))
       ) {
         const list = map.get(entry.sessionId) ?? []
         list.push([entry.opRef, ...(entry.additionalOpRefs ?? [])])
@@ -200,13 +201,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
       // the session header + every per-entry Undo button in this
       // session drop out of the feed. On error none are added, so
       // the user can retry the whole batch.
-      setRevertedOpKeys((prev) => {
-        const next = new Set(prev)
-        for (const op of target.ops.flat()) {
-          next.add(`${op.device_id}:${op.seq}`)
-        }
-        return next
-      })
+      markReverted(target.ops.flat())
     } catch (err) {
       logger.error(
         'AgentAccessSettingsTab',
@@ -227,7 +222,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
         return next
       })
     }
-  }, [pendingSessionRevert, t])
+  }, [markReverted, pendingSessionRevert, t])
 
   return (
     <div className="space-y-2">
@@ -264,9 +259,8 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                   // the feed so the user can't double-click through
                   // an unexpected backend toggle (delete↔restore,
                   // etc).
-                  !revertedOpKeys.has(`${entry.opRef.device_id}:${entry.opRef.seq}`)
-                const undoKey =
-                  entry.opRef != null ? `${entry.opRef.device_id}:${entry.opRef.seq}` : null
+                  !revertedOpKeys.has(opKey(entry.opRef))
+                const undoKey = entry.opRef != null ? opKey(entry.opRef) : null
                 const isUndoing = undoKey !== null && undoingKeys.has(undoKey)
                 // Slice 4 — session-header controls. The
                 // header renders on the first-seen entry of each

@@ -99,6 +99,7 @@ import { useEmbedTarget } from '@/components/editor/embed/use-embed-target'
 import { Button } from '@/components/ui/button'
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
+import { displayPageTitle } from '@/lib/date-utils'
 import { EMBED_MOUNT_LIMIT, MAX_EMBED_DEPTH, parseEmbedToken } from '@/lib/embed-token'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -319,7 +320,7 @@ function EmbedResolver(props: EmbedContainerProps): React.ReactElement {
         baseAriaLevel={baseAriaLevel}
         onNavigate={onNavigate}
         sourcePageId={target.sourcePageId}
-        sourcePageTitle={target.sourcePageTitle}
+        sourcePageTitle={displayPageTitle(target.sourcePageTitle)}
         isPageTarget={target.isPageTarget}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}

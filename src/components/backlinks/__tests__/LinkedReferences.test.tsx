@@ -1441,7 +1441,7 @@ describe('LinkedReferences', () => {
 
     await screen.findByTestId('page-link-P1')
 
-    // A Status filter, then a Source page pill beside it.
+    // A State filter, then a Source page pill beside it.
     await user.click(screen.getByTestId('mock-add-filter'))
     await user.click(screen.getByTestId('mock-add-source-page'))
 

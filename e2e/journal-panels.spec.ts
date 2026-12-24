@@ -118,6 +118,68 @@ test.describe('Today’s tabs @journal', () => {
     await waitForBoot(page)
   })
 
+  test('a list that comes in late leaves the page where it was scrolled to', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 420 })
+    await navigateToView(page, 'Pages')
+    // Day's rows are answered once `__answer` is called.
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __answer: () => void
+        __TAURI_INTERNALS__: {
+          invoke: (cmd: string, args?: unknown, ...rest: unknown[]) => Promise<unknown>
+        }
+      }
+      const answered = new Promise<void>((resolve) => {
+        w.__answer = resolve
+      })
+      const internals = w.__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = async (cmd, args, ...rest) => {
+        const key = (args as { request?: { key?: string } } | undefined)?.request?.key
+        if (cmd === 'list_blocks' || key === 'todo_state') await answered
+        return invoke(cmd, args, ...rest)
+      }
+    })
+    await navigateToView(page, 'Journal')
+    await expect(page.locator('.done-panel').getByText('Update dependencies')).toBeAttached()
+    const pane = page.locator('#main-content')
+    await pane.hover()
+    await page.mouse.wheel(0, 100)
+    const scrolled = () => pane.evaluate((el) => el.scrollTop)
+    await expect.poll(scrolled).toBe(100)
+    const rows = page.getByTestId('due-panel-item')
+    await expect(rows).toHaveCount(0)
+
+    await page.evaluate(() => (window as unknown as { __answer: () => void }).__answer())
+    await expect(rows.filter({ hasText: 'Submit report' })).toBeAttached()
+    expect(await scrolled()).toBe(100)
+  })
+
+  test('tasks that move from beside the notes to under them leave the page where it was scrolled to', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1680, height: 300 })
+    const pane = page.locator('#main-content')
+    const rows = page.getByTestId('due-panel-item')
+    await expect(rows.filter({ hasText: 'Submit report' })).toBeAttached()
+    // Beside the notes the list has a scroller of its own.
+    const column = page
+      .getByTestId('day-tasks')
+      .locator('[data-slot="scroll-area-viewport"]')
+      .filter({ has: rows })
+    await expect(column).toHaveCount(1)
+    await pane.evaluate((el) => {
+      el.scrollTop = 100
+    })
+    const scrolled = () => pane.evaluate((el) => el.scrollTop)
+    expect(await scrolled()).toBe(100)
+
+    await page.setViewportSize({ width: 1000, height: 300 })
+    await expect(column).toHaveCount(0)
+    await expect(rows.filter({ hasText: 'Submit report' })).toBeAttached()
+    expect(await scrolled()).toBe(100)
+  })
+
   // Today's tabs put each open task under the one tab its dates name, each tab
   // counting what it lists. The rows come from the agenda and
   // the open tasks the backend reads.

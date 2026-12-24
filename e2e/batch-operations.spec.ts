@@ -145,7 +145,7 @@ test.describe('Batch block operations @editor', () => {
   // 4. Ctrl+A selects all blocks
   // =========================================================================
 
-  test('a row’s checkbox adds it to the selection; the bar’s DOING, CANCELLED and No status set every selected block of one selection, and Clear selection ends it', async ({
+  test('a row’s checkbox adds it to the selection; the bar’s DOING, CANCELLED and No state set every selected block of one selection, and Clear selection ends it', async ({
     page,
   }) => {
     const blocks = page.locator('[data-testid="sortable-block"]')
@@ -170,7 +170,7 @@ test.describe('Batch block operations @editor', () => {
     for (const [name, state] of [
       ['DOING', 'DOING'],
       ['CANCELLED', 'CANCELLED'],
-      ['No status', null],
+      ['No state', null],
     ] as const) {
       await chooseForSelection(page, 'State', name)
       await expect.poll(states).toEqual([state, state])
