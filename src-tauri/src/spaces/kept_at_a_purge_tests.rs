@@ -38,7 +38,7 @@ impl Device {
         tag.id
     }
 
-    async fn purge(&self, page: &BlockId) {
+    pub(super) async fn purge(&self, page: &BlockId) {
         crate::commands::delete_block_inner(&self.pool, self.id, &self.mat, page.clone())
             .await
             .unwrap();

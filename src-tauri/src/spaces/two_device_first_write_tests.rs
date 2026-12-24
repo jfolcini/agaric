@@ -27,13 +27,6 @@ impl Device {
         tag.id
     }
 
-    async fn add_tag(&self, block: &BlockId, tag: &BlockId) {
-        crate::commands::add_tag_inner(&self.pool, self.id, &self.mat, block.clone(), tag.clone())
-            .await
-            .unwrap();
-        self.mat.flush_background().await.unwrap();
-    }
-
     async fn set_text(&self, block: &BlockId, key: &str, value: &str) {
         crate::commands::set_property_inner(
             &self.pool,

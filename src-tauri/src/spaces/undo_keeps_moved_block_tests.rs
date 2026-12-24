@@ -49,7 +49,7 @@ impl Device {
     }
 
     /// Undo `op`, as Ctrl+Z does. Returns the undo's op, which a redo names.
-    async fn undo(&self, op: OpRef) -> OpRef {
+    pub(super) async fn undo(&self, op: OpRef) -> OpRef {
         let undone = crate::commands::undo_op_inner(&self.pool, self.id, &self.mat, op)
             .await
             .unwrap();
@@ -58,7 +58,7 @@ impl Device {
     }
 
     /// Redo the undo `undo`. Returns the redo's op, which the next undo names.
-    async fn redo(&self, undo: OpRef) -> OpRef {
+    pub(super) async fn redo(&self, undo: OpRef) -> OpRef {
         let redone = crate::commands::redo_page_op_inner(
             &self.pool,
             self.id,
@@ -112,7 +112,7 @@ impl Device {
         deleted.deleted_at
     }
 
-    async fn restore(&self, block: &BlockId, deleted_at: i64) {
+    pub(super) async fn restore(&self, block: &BlockId, deleted_at: i64) {
         crate::commands::restore_block_inner(
             &self.pool,
             self.id,

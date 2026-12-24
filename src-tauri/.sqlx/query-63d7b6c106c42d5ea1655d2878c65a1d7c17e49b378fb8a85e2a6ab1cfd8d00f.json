@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO sync_deferred_purges (block_id, edited, writes) SELECT id, ?2, ?3 FROM blocks WHERE id = ?1 ON CONFLICT (block_id) DO UPDATE SET edited = MAX(edited, excluded.edited), writes = (SELECT json_group_array(json(value)) FROM ( SELECT value FROM json_each(sync_deferred_purges.writes) UNION ALL SELECT value FROM json_each(excluded.writes)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "63d7b6c106c42d5ea1655d2878c65a1d7c17e49b378fb8a85e2a6ab1cfd8d00f"
+}

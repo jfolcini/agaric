@@ -9,6 +9,7 @@ use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::apply::awaiting_move::{record_restored, undo_on_a_waiting_block};
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
     apply_rename_attachment_via_loro,
@@ -1368,6 +1369,7 @@ async fn apply_reverse_restore_block(
     // Pages list reads its rows from there.
     agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
     crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
+    record_restored(tx, &state.registry, &restored).await?;
     Ok(restored)
 }
 
@@ -2187,6 +2189,7 @@ async fn apply_reverses_in_order(
         )
         .await?;
 
+        let waiting = undo_on_a_waiting_block(tx, &state.registry, &op_record).await?;
         // A distinct-move group's MoveBlock reverses bypass
         // `apply_reverse_in_tx` and call `reverse_move_block` directly so
         // OTHER group members targeting a DIFFERENT parent than this op are
@@ -2215,6 +2218,10 @@ async fn apply_reverses_in_order(
                 apply_reverse_in_tx(tx, state, device_id, reverse_payload, op_ts, app_data_dir)
                     .await?,
             );
+        }
+
+        if let Some(waiting) = waiting {
+            waiting.record(tx).await?;
         }
 
         let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
@@ -2606,6 +2613,8 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
+    let registry = &materializer.loro_state().registry;
+    let waiting = undo_on_a_waiting_block(&mut tx, registry, &op_record).await?;
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),
@@ -2615,6 +2624,9 @@ pub async fn redo_page_op_inner(
         materializer.app_data_dir().as_deref(),
     )
     .await?;
+    if let Some(waiting) = waiting {
+        waiting.record(&mut tx).await?;
+    }
 
     // Retain the identity fields the UndoResult needs after the tx
     // consumes its owned clone.
