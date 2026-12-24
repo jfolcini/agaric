@@ -54,6 +54,12 @@ async function pressBelow(page: Page, x = 200, how: 'click' | 'tap' = 'click'): 
   await (how === 'tap' ? page.touchscreen.tap(...at) : page.mouse.click(...at))
 }
 
+/** Once the last row has the caret: a new row shows before it, and keys typed in between go nowhere. */
+const caretInLastRow = (page: Page) =>
+  expect(
+    page.locator('[data-testid="sortable-block"]').last().locator('[contenteditable="true"]'),
+  ).toBeFocused()
+
 // Wide enough, the page has its notes and its tasks in two columns.
 for (const width of [1280, 1900]) {
   test(`a click on the empty part below a page starts a line, ${width} px wide @editor @pages`, async ({
@@ -69,6 +75,7 @@ for (const width of [1280, 1900]) {
     await pressBelow(page)
 
     await expect(rows).toHaveCount(before + 1)
+    await caretInLastRow(page)
     await page.keyboard.type('from below')
     await page.keyboard.press('Escape')
     await reopenPage(page, 'Quick Notes')
@@ -115,6 +122,7 @@ test('a click on the empty part below a page in page mode starts a line @editor 
   await pressBelow(page)
 
   await expect(blocks).toHaveCount(before + 1)
+  await expect(page.getByTestId('page-mode-editor')).toBeFocused()
   await page.keyboard.type('from below')
   await expect(blocks.last()).toHaveText('from below')
 })
@@ -132,10 +140,11 @@ test.describe('on a phone @editor @pages @mobile', () => {
 
     await pressBelow(page, 200, 'tap')
     await expect(rows).toHaveCount(before + 1)
-    await expect(editor).toBeVisible()
+    await caretInLastRow(page)
     await page.keyboard.type('one')
     await pressBelow(page, 200, 'tap')
     await expect(rows).toHaveCount(before + 2)
+    await caretInLastRow(page)
     await page.keyboard.type('two')
     await expect(editor).toHaveText('two')
     await expect(page.getByTestId('block-static').last()).toHaveText('one')
