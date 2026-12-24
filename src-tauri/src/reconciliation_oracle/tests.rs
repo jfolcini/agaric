@@ -3949,6 +3949,9 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
     pa_text_property(&pool, AG_TPAGE, "template", "true").await;
     bl_insert_page(&pool, AG_JTPAGE, None).await;
     pa_text_property(&pool, AG_JTPAGE, "journal-template", "true").await;
+    // Another value, or `true` under another key, makes no template.
+    pa_text_property(&pool, AG_PAGE, "template", "Daily").await;
+    pa_text_property(&pool, AG_PAGE, "archived", "true").await;
 
     // Arm 0 — a property with a non-NULL value_date.
     bl_insert_content(&pool, AG_PROP, AG_PAGE, None, "prop").await;

@@ -2405,6 +2405,22 @@ mod tests {
         assert!(sched.take_channel_waiting("PEER1", wait).is_none());
     }
 
+    /// A peer's sessions share one record of the files it was refused, until a
+    /// press on Sync forgets that peer's record and no other's.
+    #[test]
+    fn refused_offers_are_kept_per_peer_until_forgotten() {
+        let sched = SyncScheduler::new();
+        let pressed = sched.refused_offers("PEER1");
+        let other = sched.refused_offers("PEER2");
+        assert!(Arc::ptr_eq(&pressed, &sched.refused_offers("PEER1")));
+        assert!(!Arc::ptr_eq(&pressed, &other));
+
+        sched.forget_refused_offers("PEER1");
+
+        assert!(!Arc::ptr_eq(&pressed, &sched.refused_offers("PEER1")));
+        assert!(Arc::ptr_eq(&other, &sched.refused_offers("PEER2")));
+    }
+
     #[test]
     fn take_channel_for_unknown_peer_returns_none() {
         let sched = SyncScheduler::new();

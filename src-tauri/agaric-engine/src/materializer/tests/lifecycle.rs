@@ -405,3 +405,25 @@ async fn clone_shares_queues_both_can_enqueue() {
         "second clone should enqueue successfully"
     );
 }
+
+/// The app registers its hook once, at startup; what a later caller registers
+/// must not take the user's notice away from it.
+#[tokio::test]
+async fn values_left_out_of_a_template_reach_the_first_hook_registered() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool);
+    let left_out = [LeftOutValue {
+        key: "effort".into(),
+        value: "huge".into(),
+    }];
+    mat.note_left_out(&left_out);
+
+    let heard = StdArc::new(std::sync::Mutex::new(Vec::new()));
+    for hook in ["first", "second"] {
+        let heard = heard.clone();
+        mat.on_left_out(move |values| heard.lock().unwrap().push((hook, values.to_vec())));
+    }
+    mat.note_left_out(&left_out);
+
+    assert_eq!(*heard.lock().unwrap(), [("first", left_out.to_vec())]);
+}
