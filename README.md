@@ -27,7 +27,7 @@ It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
   <img src="docs/screenshots/desktop-day.png" alt="A day in the journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with priorities, and the tasks from other pages beside them" width="49%">
   <img src="docs/screenshots/desktop-page.png" alt="A page on desktop, Dark theme in the Spore print look: an icon and a tag, headings, nested blocks, tasks with dates, a tip and a table" width="49%">
   <img src="docs/screenshots/desktop-week.png" alt="The week on desktop, Light theme in the Spore print look: seven columns, each with the first words of the day and its tasks" width="49%">
-  <img src="docs/screenshots/desktop-month.png" alt="The month on desktop, Dark theme in the Spore print look: a calendar with the first words of each day and its tasks" width="49%">
+  <img src="docs/screenshots/desktop-looks.png" alt="Two more looks in one picture of the day: Fly agaric in light on the left, with a deep red sidebar, and Foxfire in dark on the right, with glowing mushrooms above the tasks" width="49%">
 </p>
 
 <p align="center">

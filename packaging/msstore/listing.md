@@ -81,3 +81,4 @@ No account, no ads, no telemetry
 | `month.png` | The month, with the first words of each day |
 | `search.png` | Search finds a word in every note, grouped by page |
 | `graph.png` | The graph shows how pages link to each other |
+| `looks.png` | Two of the looks in one picture: Fly agaric in light, Foxfire in dark |

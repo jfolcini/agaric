@@ -65,6 +65,27 @@ async function graph({ page }: Scene): Promise<void> {
   await expect(page.getByTestId('graph-svg')).toBeVisible()
 }
 
+/** The day in Fly agaric, light, and past a slanted cut, between the notes and the tasks, in Foxfire, dark. */
+async function looks(scene: Scene): Promise<void> {
+  const { page } = scene
+  await journal('Day')(scene)
+  await expect(page.getByRole('button', { name: 'Add block' }).first()).toBeVisible()
+  await page.mouse.move(0, 0)
+  await page.evaluate(() => document.fonts.ready)
+  const light = (await page.screenshot({ animations: 'disabled' })).toString('base64')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.evaluate((png) => {
+    localStorage.setItem('agaric:look', 'foxfire')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'agaric:look', newValue: 'foxfire' }))
+    const cover = document.createElement('img')
+    cover.src = `data:image/png;base64,${png}`
+    cover.style.cssText =
+      'position:fixed;inset:0;z-index:99999;width:100vw;max-width:none;clip-path:polygon(0 0,72% 0,66% 100%,0 100%)'
+    document.body.append(cover)
+  }, light)
+  await expect(page.locator('html[data-look="foxfire"].dark')).toBeAttached()
+}
+
 /** The day's picture on the look's own paper, beside the name and what `snapcraft.yaml` says it is. */
 async function banner(scene: Scene): Promise<void> {
   const { page } = scene
@@ -85,7 +106,7 @@ async function banner(scene: Scene): Promise<void> {
           <div style="font-size:88px;font-weight:700;line-height:1">Agaric</div>
           <div style="margin-top:24px;font-size:26px;line-height:1.35;text-wrap:balance">Notes, a daily journal and tasks, kept on your own devices</div>
         </div>
-        <img src="data:image/png;base64,${app}" style="position:absolute;left:744px;top:56px;width:860px;max-width:none;border-radius:10px;box-shadow:0 12px 48px rgb(60 40 20 / 28%)">`
+        <img src="data:image/png;base64,${app}" style="position:absolute;left:744px;top:46px;width:860px;max-width:none;border-radius:10px;box-shadow:0 12px 48px rgb(60 40 20 / 28%)">`
       document.body.append(cover)
     },
     { app: window, icon: logo },
@@ -96,8 +117,7 @@ export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Pict
   readme: [
     { name: 'desktop-day', set: 'readme-light', open: journal('Day') },
     { name: 'desktop-week', set: 'readme-wide-light', open: fullWeek },
-    // Before the page, which the bar of recent pages would show.
-    { name: 'desktop-month', set: 'readme-dark', open: journal('Month') },
+    { name: 'desktop-looks', set: 'readme-fly-agaric-light', open: looks },
     { name: 'desktop-page', set: 'readme-dark', open: garden },
     { name: 'phone-day', set: 'readme-phone-light', open: journal('Day') },
     { name: 'phone-agenda', set: 'readme-phone-dark', open: journal('Agenda') },
@@ -119,6 +139,7 @@ export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Pict
     { name: 'graph', set: 'store-dark', open: graph },
     { name: 'page', set: 'store-dark', open: garden },
     { name: 'search', set: 'store-dracula', open: search },
+    { name: 'looks', set: 'store-fly-agaric-light', open: looks },
     { name: 'banner', set: 'banner-light', open: banner },
     { name: 'demo', set: 'demo-light', open: demo },
   ],
@@ -201,7 +222,7 @@ async function seedGarden(page: Page, evening: boolean): Promise<void> {
     state: 'TODO',
     priority: '1',
     due: '2026-11-26',
-    tags: [gardenTag, home],
+    tags: [gardenTag],
   })
   await task(jobs, 'Turn the compost heap', { state: 'DONE' })
   await blocks(
@@ -308,7 +329,7 @@ async function seedGarden(page: Page, evening: boolean): Promise<void> {
     await block(today, '## Evening')
     await blocks(
       today,
-      `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up.`,
+      `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up. Something to try in May.`,
       '> All flourishing is mutual.',
       `Ask [[${maya}]] for squash seeds. #[${gardenTag}]`,
     )
