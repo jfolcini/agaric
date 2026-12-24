@@ -103,8 +103,8 @@ if have zizmor; then
     if [ -n "${CI:-}" ]; then
       echo "ERROR: zizmor version drift — CI has '${actual:-unknown}', the repo pins ${ZIZMOR_PINNED_VERSION}." >&2
       echo "A CI binary that is not the pinned one makes the local gate's guarantee meaningless:" >&2
-      echo "audits appear and disappear between versions (#3475). Update the \`tool: …,zizmor@<v>\`" >&2
-      echo "pins in .github/workflows/ and ZIZMOR_PINNED_VERSION in scripts/zizmor-hook.sh together." >&2
+      echo "audits appear and disappear between versions (#3475). CI installs the" >&2
+      echo "version pins.txt names: move the pin with \`just pin-bump zizmor <version>\`." >&2
       exit 1
     fi
     notify \

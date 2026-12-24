@@ -126,7 +126,7 @@ These local hooks are **optional**: if you cannot install them, open your PR any
 - `tsc-lsp`, on by default: TypeScript's own server, from `node_modules`.
 - `rust-analyzer-lsp`, off by default: the `rust-analyzer` that `rust-toolchain.toml` pins. It holds about 4 GB from the first Rust file a session touches, beside whatever cargo is building. To turn it on for yourself, put `{"enabledPlugins": {"rust-analyzer-lsp@agaric": true}}` in `.claude/settings.local.json`.
 
-`rust-analyzer-lsp` runs no cargo check, build script or proc macro, so it never builds, writes to `target/` or waits on `scripts/heavy-lock.sh`. The price is that it reports no diagnostics (use `just clippy`) and does not see code a macro generates. It covers the `src-tauri` workspace, not `src-tauri/fuzz`: grep that.
+`rust-analyzer-lsp` runs no cargo check, build script or proc macro, so it never builds, writes to `target/` or waits on `scripts/heavy-lock.sh`. The price is that it reports no diagnostics (use `just clippy`), does not see code a macro generates, and misses references inside an attribute or function-like proc macro, `sqlx::query!` arguments included: grep for those too. It covers the `src-tauri` workspace, not `src-tauri/fuzz`: grep that.
 
 ## Development
 

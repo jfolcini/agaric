@@ -75,11 +75,6 @@ export default {
     'worktrees',
     'public',
     'packaging',
-    // A local Python venv, with
-    // symlinked `lib64 -> lib`; Node's sandbox-copy chokes on it with
-    // `EISDIR` the same way it chokes on `src-tauri`'s size. Not needed to
-    // run vitest against a pure TS/JS lib either way.
-    '.venv',
   ],
 
   reporters: ['clear-text', 'progress', 'html', 'json'],
