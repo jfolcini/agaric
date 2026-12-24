@@ -45,6 +45,12 @@ describe('useLeftOutNotices', () => {
     )
   })
 
+  it('does not listen in a browser, which has no backend to hear', () => {
+    vi.unstubAllGlobals()
+    renderHook(() => useLeftOutNotices())
+    expect(mockListen).not.toHaveBeenCalled()
+  })
+
   it('counts several and names each on a line of its own', () => {
     renderHook(() => useLeftOutNotices())
     emitLeftOut([ANA, { key: 'room', value: 'Blue' }])

@@ -708,3 +708,11 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	StringLiteral	53	1	pageStore.ge
 frontend	src/editor/page-mode/page-slash-commands.tsx	StringLiteral	78	1	rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
 # useDropDay: the event's name is written and read only through this constant, so any name does
 frontend	src/hooks/useDropDay.ts	StringLiteral	24	1	const DROP_END_EVENT = 'drop-end'
+# useListMultiSelect: with no row pressed there is no key to look for, and none is found either; the check is for the type
+frontend	src/hooks/useListMultiSelect.ts	ConditionalExpression	30	1	setLastClickedKey((prev) => (prev !== null && liveKeys.has(prev) ? prev : null))
+# useLandOnSetting: a settings row always has its label, a `label` or a `p`
+frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	8	1	return row.querySelector('label, p')?.textContent
+# usePageBlockTags: the key is written only here, and no other query is keyed by an empty name
+frontend	src/hooks/usePageBlockTags.ts	StringLiteral	12	1	queryKey: ['pageBlockTags', pageId, structureKey],
+# useOpenTasks: a task on no page is on no template, whatever stands in for its page's id
+frontend	src/hooks/useOpenTasks.ts	StringLiteral	62	1	return items.filter((task) => !templates.has(task.page_id ?? ''))

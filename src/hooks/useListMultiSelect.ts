@@ -47,25 +47,21 @@ export function useListMultiSelect<T>({
   // purge from hard-deleting rows the user never saw selected.
   const idSignature = items.map(getItemId).join('\u0000')
   const keySignature = items.map(getRowKey).join('\u0000')
-  const signature = `${idSignature}\u0001${keySignature}`
-  const prevSignatureRef = useRef(signature)
   useEffect(() => {
-    if (signature !== prevSignatureRef.current) {
-      // The signatures ARE the live ids and row keys, joined on a separator none
-      // can contain: splitting them back keeps `items`/`getItemId` (fresh on every
-      // render) out of this effect's deps.
-      const live = new Set(idSignature === '' ? [] : idSignature.split('\u0000'))
-      const liveKeys = new Set(keySignature === '' ? [] : keySignature.split('\u0000'))
-      // A load-more append drops nothing, so returning `prev` unchanged keeps
-      // the reference — and spares every consumer a render per page loaded.
-      setSelected((prev) => {
-        const next = new Set([...prev].filter((id) => live.has(id)))
-        return next.size === prev.size ? prev : next
-      })
-      setLastClickedKey((prev) => (prev != null && liveKeys.has(prev) ? prev : null))
-    }
-    prevSignatureRef.current = signature
-  }, [signature, idSignature, keySignature])
+    // The signatures ARE the live ids and row keys, joined on a separator none
+    // can contain: splitting them back keeps `items`/`getItemId` (fresh on every
+    // render) out of this effect's deps.
+    const live = new Set(idSignature.split('\u0000'))
+    const liveKeys = new Set(keySignature.split('\u0000'))
+    // A load-more append drops nothing, so returning `prev` unchanged keeps
+    // the reference — and spares every consumer a render per page loaded.
+    // oxlint-disable-next-line react/set-state-in-effect -- drops what left the list; a render where nothing did keeps `prev`
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => live.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+    setLastClickedKey((prev) => (prev !== null && liveKeys.has(prev) ? prev : null))
+  }, [idSignature, keySignature])
 
   // Keep a ref to `selected` so handleRowClick can read current state without
   // adding `selected` to its dependency array (avoids re-creating on every change).
@@ -107,9 +103,11 @@ export function useListMultiSelect<T>({
 
   const rangeSelect = useCallback(
     (id: string, targetState: boolean, rowKey = id) => {
-      let fromIndex =
-        lastClickedKey != null ? items.findIndex((it) => getRowKey(it) === lastClickedKey) : 0
-      if (fromIndex < 0) fromIndex = 0
+      // With no row pressed yet, from the first.
+      const fromIndex = Math.max(
+        0,
+        items.findIndex((it) => getRowKey(it) === lastClickedKey),
+      )
       const toIndex = items.findIndex((it) => getRowKey(it) === rowKey)
       if (toIndex < 0) return
 
