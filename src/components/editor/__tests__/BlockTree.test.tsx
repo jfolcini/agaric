@@ -13,11 +13,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { releaseActiveEmbed, setActiveEmbed } from '@/components/editor/embed/active-embed'
+import type { TextPoint } from '@/editor/click-caret'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
@@ -228,6 +230,7 @@ let capturedBlockActions:
       ) => void | Promise<void>
       onDuplicate?: (blockId: string) => void
       onDelete?: (blockId: string) => void | Promise<void>
+      onInsertEmoji?: (blockId: string, at?: TextPoint) => void
     }
   | undefined
 
@@ -448,6 +451,7 @@ import type { BlockRow } from '@/lib/bindings'
 import { processCheckboxSyntax } from '@/lib/block-utils'
 import { guessMimeType } from '@/lib/file-utils'
 import { setListStyle } from '@/lib/list-style'
+import { dropDraft, markUnsaved } from '@/lib/unsaved-edits'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -3846,7 +3850,6 @@ describe('BlockTree handleDeleteBlock', () => {
   })
 
   it('deleting the only block in the tree is prevented (#75)', async () => {
-    const { toast } = await import('sonner')
     const tree = [makeBlock({ id: 'ONLY', content: 'The only block' })]
     pageStore.setState({ blocks: tree, loading: false })
     useBlockStore.setState({ focusedBlockId: 'ONLY' })
@@ -4055,7 +4058,6 @@ describe('BlockTree handleMergeWithPrev', () => {
   })
 
   it('gives the source block back, with one toast, when merge_blocks is refused', async () => {
-    const { toast } = await import('sonner')
     const tree = [makeBlock({ id: 'A', content: 'Alpha' }), makeBlock({ id: 'B', content: 'Beta' })]
     pageStore.setState({ blocks: tree, loading: false })
     useBlockStore.setState({ focusedBlockId: 'B' })
@@ -4410,6 +4412,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   it('Turn into gives the editor its text back when the write fails', async () => {
     await turnIntoAndFail()
 
+    expect(pageStore.getState().blocksById.get('b1')?.content).toBe('hello world')
     expect(mockMount).toHaveBeenLastCalledWith('b1', 'hello world')
     // The flush saved that text.
     expect(mockMarkCommitted).toHaveBeenLastCalledWith('hello world')
@@ -4497,6 +4500,36 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     })
     return { written, view }
   }
+
+  it.each([
+    ['bullet-list', null],
+    ['h1', 'TODO'],
+  ])('Turn into %s leaves a task with the state %s', async (blockType, state) => {
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'b1', content: 'hello', todo_state: 'TODO' })],
+      loading: false,
+    })
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onTurnInto).toBeDefined())
+    await act(async () => {
+      await capturedBlockActions?.onTurnInto?.('b1', blockType)
+    })
+    expect(pageStore.getState().blocksById.get('b1')?.todo_state).toBe(state)
+  })
+
+  it('Turn into says so and reads the page again when the list style is not written', async () => {
+    vi.mocked(setListStyle).mockRejectedValueOnce(new Error('backend rejected the write'))
+    pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
+    renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onTurnInto).toBeDefined())
+    const stored = makeBlock({ id: 'b1', content: 'as stored', parent_id: 'PAGE_1' })
+    stubBlockTree({ load_page_subtree: () => ({ blocks: [stored], truncated: false, total: 1 }) })
+    await act(async () => {
+      await capturedBlockActions?.onTurnInto?.('b1', 'bullet-list')
+    })
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('slash.turnIntoFailed'))
+    expect(pageStore.getState().blocksById.get('b1')?.content).toBe('as stored')
+  })
 
   it('Turn into keeps a property line the block was loaded with as text', async () => {
     const { written } = await textsWritten('hello\nmood:: calm', 'hello world\nmood:: calm')
@@ -5694,7 +5727,6 @@ describe('BlockTree Enter creates new sibling block', () => {
   // Enter focuses the new block before `create_block` answers; when it
   // refuses, the row goes, and the user is back in the block Enter left.
   it('a refused create removes the new row and gives the block Enter left back, text intact', async () => {
-    const { toast } = await import('sonner')
     const tree = [makeBlock({ id: 'A', content: 'First block' })]
     pageStore.setState({ blocks: tree, loading: false })
     useBlockStore.setState({ focusedBlockId: 'A' })
@@ -5736,7 +5768,6 @@ describe('BlockTree Enter creates new sibling block', () => {
   // waits for the create, and focus has already left the block, so the
   // focus-leave cleanup must not send a second `delete_block` for it.
   it('Backspace before the create answers deletes the new block once, without a toast', async () => {
-    const { toast } = await import('sonner')
     pageStore.setState({ blocks: [makeBlock({ id: 'A', content: 'First block' })], loading: false })
     useBlockStore.setState({ focusedBlockId: 'A' })
     const createAnswer = deferred<void>()
@@ -7726,7 +7757,6 @@ describe('auto-create first block on empty page', () => {
   })
 
   it('shows toast on create_block failure', async () => {
-    const { toast } = await import('sonner')
     const mockedToastError = vi.mocked(toast.error)
     stubBlockTree({ create_block: () => Promise.reject(new Error('DB error')) })
 
@@ -8638,7 +8668,8 @@ describe('a row deleted on its own', () => {
     expect(useBlockStore.getState().selectedBlockIds).toEqual(['B', 'ON_ANOTHER_DAY'])
   })
 
-  it('stays selected when the delete is refused', async () => {
+  it('stays selected, the cursor where it was, when the delete is refused', async () => {
+    useBlockStore.setState({ selectionFocusId: 'A' })
     stubBlockTree({ delete_block: () => Promise.reject(new Error('locked')) })
     renderBlockTree()
     await waitFor(() => expect(capturedBlockActions?.onDelete).toBeDefined())
@@ -8649,5 +8680,172 @@ describe('a row deleted on its own', () => {
       'B',
       'ON_ANOTHER_DAY',
     ])
+    expect(useBlockStore.getState().selectionFocusId).toBe('A')
+  })
+
+  it('leaves the selection on the page the tree shows now', async () => {
+    const view = renderBlockTree()
+    const nextPage = createPageBlockStore('PAGE_2')
+    nextPage.setState({ blocks: [makeBlock({ id: 'N' }), makeBlock({ id: 'O' })], loading: false })
+    view.rerender(
+      <PageBlockContext.Provider value={nextPage}>
+        <BlockTree />
+      </PageBlockContext.Provider>,
+    )
+    act(() => useBlockStore.setState({ selectedBlockIds: ['N', 'O'] }))
+    await act(async () => capturedBlockActions?.onDelete?.('N'))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['O'])
+  })
+})
+
+describe('an emoji put in a block from its menu', () => {
+  const POINT: TextPoint = { textOffset: 2, bias: 'after' }
+  const written: unknown[] = []
+
+  beforeEach(() => {
+    written.length = 0
+    stubBlockTree({
+      edit_block: (args) => {
+        written.push([args['blockId'], args['toText']])
+        return echoEditBlock(args)
+      },
+    })
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'b1', content: 'hello' }),
+        makeBlock({ id: 'b2', content: 'x' }),
+        makeBlock({ id: 'EMPTY', content: null }),
+      ],
+      loading: false,
+    })
+    useBlockStore.setState({ focusedBlockId: 'b2' })
+    mockActiveBlockId = 'b2'
+    mockOriginalMarkdown = 'x'
+    mockStoredMarkdown = 'x'
+    mockUnmountReturn = 'x typed'
+  })
+
+  async function insertInto(blockId: string, at?: TextPoint) {
+    const view = renderBlockTree()
+    await waitFor(() => expect(capturedBlockActions?.onInsertEmoji).toBeDefined())
+    mockMount.mockClear()
+    await act(async () => capturedBlockActions?.onInsertEmoji?.(blockId, at))
+    return view
+  }
+
+  it.each([
+    ['at the clicked place', 'b1', POINT, 'hello', POINT],
+    ['at the end without one', 'b1', undefined, 'hello', 'end'],
+    ['in a block with no text', 'EMPTY', undefined, '', 'end'],
+  ] as const)(
+    'opens the block %s, and the picker',
+    async (_name, id, at, text, cursorPlacement) => {
+      await insertInto(id, at)
+      expect(mockMount.mock.calls).toEqual([[id, text, { cursorPlacement }]])
+      expect(useBlockStore.getState().focusedBlockId).toBe(id)
+      expect(
+        await screen.findByRole('dialog', { name: t('emojiPicker.title') }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('saves what was typed in the block it leaves', async () => {
+    await insertInto('b1')
+    expect(written).toEqual([['b2', 'x typed']])
+  })
+
+  it('leaves the caret of the block being edited alone', async () => {
+    await insertInto('b2', POINT)
+    expect(mockUnmount).not.toHaveBeenCalled()
+    expect(mockMount).not.toHaveBeenCalled()
+    expect(await screen.findByRole('dialog', { name: t('emojiPicker.title') })).toBeInTheDocument()
+  })
+
+  it('reads the block of the page the tree shows now', async () => {
+    const view = await insertInto('b2')
+    const nextPage = createPageBlockStore('PAGE_2')
+    nextPage.setState({ blocks: [makeBlock({ id: 'n1', content: 'next' })], loading: false })
+    view.rerender(
+      <PageBlockContext.Provider value={nextPage}>
+        <BlockTree />
+      </PageBlockContext.Provider>,
+    )
+    mockMount.mockClear()
+    await act(async () => capturedBlockActions?.onInsertEmoji?.('n1'))
+    expect(mockMount.mock.calls).toEqual([['n1', 'next', { cursorPlacement: 'end' }]])
+  })
+})
+
+describe('a page left with a block open', () => {
+  const written: unknown[] = []
+
+  beforeEach(() => {
+    written.length = 0
+    stubBlockTree({
+      edit_block: (args) => {
+        written.push([args['blockId'], args['toText']])
+        return echoEditBlock(args)
+      },
+      save_draft: () => null,
+    })
+    pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
+    mockOriginalMarkdown = 'hello'
+    mockStoredMarkdown = 'hello'
+    mockUnmountReturn = 'hello world'
+  })
+
+  it.each([
+    ['saves what was typed', 'b1', 'b1', [['b1', 'hello world']]],
+    ['writes nothing over a block already left', 'b1', null, []],
+    ['leaves a block of another page to its own save', 'FOREIGN', 'FOREIGN', []],
+    ['has nothing to save without an editor on a block', null, null, []],
+  ])('%s', async (_name, activeBlockId, focusedBlockId, saved) => {
+    const { unmount } = renderBlockTree()
+    await act(async () => {
+      mockActiveBlockId = activeBlockId
+      useBlockStore.setState({ focusedBlockId })
+    })
+    mockUnmount.mockClear()
+    await act(async () => unmount())
+    expect(written).toEqual(saved)
+    expect(mockUnmount).toHaveBeenCalledTimes(saved.length)
+  })
+
+  it('sends again the text of a block that could not be saved', async () => {
+    const { unmount } = renderBlockTree()
+    await act(() => markUnsaved('b1', 'not saved yet', 'hello'))
+    onTestFinished(() => dropDraft('b1'))
+    await act(async () => unmount())
+    expect(written).toEqual([['b1', 'not saved yet']])
+  })
+})
+
+describe('the bar of several selected blocks', () => {
+  beforeEach(() => {
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })],
+      loading: false,
+    })
+    useBlockStore.setState({ selectedBlockIds: ['A', 'B'] })
+  })
+
+  it.each([
+    ['above the list on a desktop', 1200, Node.DOCUMENT_POSITION_FOLLOWING],
+    ['below it on a phone', 400, Node.DOCUMENT_POSITION_PRECEDING],
+  ])('stands %s', async (_name, width, position) => {
+    vi.stubGlobal('innerWidth', width)
+    renderBlockTree()
+    const row = await screen.findByTestId('sortable-block-A')
+    const bars = screen.getAllByTestId('batch-toolbar')
+    expect(bars).toHaveLength(1)
+    expect(bars[0]?.compareDocumentPosition(row)).toBe(position)
+  })
+
+  it('moves the selected blocks to a page', async () => {
+    renderBlockTree()
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: t('contextMenu.moveToPage') }))
+    expect(await screen.findByRole('dialog', { name: t('moveToPage.title') })).toBeInTheDocument()
   })
 })

@@ -3,12 +3,15 @@
  * to change. What each control does is shown in `BlockListItem.test.tsx`.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { invoke } from '@tauri-apps/api/core'
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
-import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 
 const DUE = '2099-08-09'
@@ -100,6 +103,77 @@ describe('TaskRowMarks', () => {
     expect(onKeyDown).toHaveBeenCalledOnce()
   })
 
+  describe('the editor of a date', () => {
+    const onRow = vi.fn()
+
+    /** The marks in a row that hears clicks and keys, the due date's editor open. */
+    async function openEditor(onDateChanged?: () => void) {
+      stubInvoke(vi.mocked(invoke), {
+        set_property_batch: () => ({ updated: 1, op_refs: [] }),
+        get_block: () => TASK,
+        list_spaces: () => [],
+      })
+      render(
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the row that hears its marks' events
+        <ul onClick={onRow} onKeyDown={onRow}>
+          <TaskRowMarks
+            task={TASK}
+            taskState="TODO"
+            priority={null}
+            dueDate={DUE}
+            scheduledDate={null}
+            onDateChanged={onDateChanged}
+          />
+        </ul>,
+      )
+      fireEvent.click(screen.getByRole('button'))
+      const field = await screen.findByRole('textbox')
+      onRow.mockClear()
+      return field
+    }
+
+    it('keeps its clicks and keys from the row under it', async () => {
+      const field = await openEditor()
+      fireEvent.click(field)
+      fireEvent.keyDown(field, { key: 'ArrowDown' })
+      expect(onRow).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['tells its list', vi.fn()],
+      ['needs no list to tell', undefined],
+    ])('closes on a pick, and %s', async (_name, onDateChanged) => {
+      await openEditor(onDateChanged)
+      fireEvent.click(screen.getByRole('button', { name: t('dateChip.tomorrow') }))
+      await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument())
+      if (onDateChanged) expect(onDateChanged).toHaveBeenCalledOnce()
+    })
+  })
+
+  it('says its full date on a focus from the keyboard, not on one handed back', async () => {
+    renderMarks(TASK, { priority: null, scheduled_date: null })
+    render(<button type="button">before</button>)
+    const date = screen.getByRole('button', { name: /2099/ })
+    fireEvent.focus(date)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.blur(date)
+    fireEvent.focus(date, { relatedTarget: screen.getByText('before') })
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      formatFullDate(new Date(`${DUE}T00:00`)),
+    )
+  })
+
+  it('names each mark for a row with a label of its own', () => {
+    const { result } = renderHook(() => useTaskMarkNames())
+    const named = (date: string, key: string) =>
+      expect.stringContaining(t(key, { date: formatFullDate(new Date(`${date}T00:00`)) }))
+    expect(result.current(TASK)).toEqual([
+      'P1',
+      named(DUE, 'block.dueDate'),
+      named(SCHEDULED, 'block.scheduledDate'),
+    ])
+  })
+
   describe('a date taken away', () => {
     const row = (dueDate: string | null) => (
       <ul>
@@ -130,6 +204,13 @@ describe('TaskRowMarks', () => {
       clear.focus()
       rerender(row(null))
       expect(screen.getByRole('listitem', { hidden: true })).toHaveFocus()
+    })
+
+    it('goes without a row to take the focus', () => {
+      const { container, rerender } = render(<div>{row(DUE).props.children.props.children}</div>)
+      within(container).getByRole('button').focus()
+      rerender(<div />)
+      expect(document.body).toHaveFocus()
     })
 
     it('takes no focus from elsewhere, not even for a moment', () => {
