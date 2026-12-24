@@ -226,6 +226,43 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
   })
 
   test(
+    'the tasks of a page leave the day lists while it is the journal template',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const [today, tomorrow] = localDays(0, 2) as [string, string]
+      await seedTasks(page, 'Kitchen garden', [
+        { task: 'Order potatoes', due: tomorrow },
+        { task: 'Sweep the path', due: today, repeat: 'daily' },
+      ])
+      await seedTasks(page, 'Day plan', [
+        { task: 'Water the beds', due: tomorrow },
+        { task: 'Feed the hens', due: today, repeat: 'daily' },
+      ])
+      const pageAction = async (name: string): Promise<void> => {
+        await openPage(page, 'Day plan')
+        await page.getByRole('button', { name: 'Page actions' }).click()
+        await activeMenu(page).getByRole('menuitem', { name }).click()
+        await settleBackend(page)
+      }
+      const panel = page.locator(`section[id="journal-${tomorrow}"]`)
+      const dated = panel.getByTestId('due-panel-item')
+      const repeated = panel.getByTestId('projected-entry')
+
+      await pageAction('Set as journal template')
+      await stepJournalOver(page, [tomorrow])
+      await expect(dated.filter({ hasText: 'Order potatoes' })).toBeVisible()
+      await expect(repeated.filter({ hasText: 'Sweep the path' })).toBeVisible()
+      await expect(panel.getByText('Water the beds')).toHaveCount(0)
+      await expect(panel.getByText('Feed the hens')).toHaveCount(0)
+
+      await pageAction('Remove journal template')
+      await stepJournalOver(page, [tomorrow])
+      await expect(dated.filter({ hasText: 'Water the beds' })).toBeVisible()
+      await expect(repeated.filter({ hasText: 'Feed the hens' })).toBeVisible()
+    },
+  )
+
+  test(
     'stops projecting a daily task after its repeat-until date and its repeat-count',
     { tag: '@real-only' },
     async ({ page }) => {

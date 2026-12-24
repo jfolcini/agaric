@@ -21,6 +21,7 @@ export function guessMimeType(filename: string): string {
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     // Media
+    webm: 'video/webm',
     mp4: 'video/mp4',
     mov: 'video/quicktime',
     mp3: 'audio/mpeg',
@@ -32,23 +33,36 @@ export function guessMimeType(filename: string): string {
   return mimeMap[ext] || 'application/octet-stream'
 }
 
+/** How much of a WebM file is read for its track list, which stands before the media. */
+const WEBM_HEAD_BYTES = 65_536
+
 /**
- * Extract file info from a dropped/pasted File object.
+ * `video/webm` as `audio/webm` when the file holds sound alone, as a voice note does: browsers go
+ * by the extension and call every `.webm` a video. A track names its codec `A_…` or `V_…`.
+ */
+async function webmMimeType(file: File): Promise<string> {
+  const head = await file.slice(0, WEBM_HEAD_BYTES).text()
+  return /A_(OPUS|VORBIS)/.test(head) && !/V_(VP|AV1)/.test(head) ? 'audio/webm' : 'video/webm'
+}
+
+/**
+ * Extract file info from a dropped, pasted or picked File object.
  *
  * `fsPath` is the Tauri-specific `File.path` property — only available
  * when the file is dragged from the OS file manager (not from browser sources).
  * Returns null when unavailable.
  */
-export function extractFileInfo(file: File): {
+export async function extractFileInfo(file: File): Promise<{
   filename: string
   mimeType: string
   sizeBytes: number
   fsPath: string | null
-} {
+}> {
   const filename = file.name || `pasted-${Date.now()}`
+  const labelled = file.type || guessMimeType(filename)
   return {
     filename,
-    mimeType: file.type || guessMimeType(filename),
+    mimeType: labelled === 'video/webm' ? await webmMimeType(file) : labelled,
     sizeBytes: file.size,
     fsPath: (file as File & { path?: string }).path ?? null,
   }

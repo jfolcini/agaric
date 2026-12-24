@@ -323,7 +323,7 @@ async fn fetch_cached_projected_agenda(
            AND b.deleted_at IS NULL
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )
            AND (?3 IS NULL OR (pac.projected_date > ?4
                OR (pac.projected_date = ?4 AND pac.block_id > ?5)
@@ -660,7 +660,7 @@ async fn fetch_repeating_blocks(
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )
            AND (?1 IS NULL OR b.space_id = ?1)
            AND (
@@ -1140,7 +1140,7 @@ async fn fetch_dated_agenda(
            AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )
            AND (?3 IS NULL OR b.space_id = ?3)
            AND (?4 IS NULL OR (d.date > ?5

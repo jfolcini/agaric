@@ -5853,6 +5853,65 @@ async fn agenda_range_returns_dated_and_projected_rows_once_5393() {
     assert_eq!(page.next_cursor, None);
 }
 
+/// The dated rows, the cached projection and the one computed on the fly leave
+/// out the tasks of a journal template that is not marked as a template.
+#[tokio::test]
+async fn agenda_leaves_out_the_journal_templates_tasks() {
+    let (pool, _dir) = test_pool().await;
+    let today = chrono::Local::now().date_naive();
+    let day = |n: i64| {
+        (today + chrono::Duration::days(n))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    for (page, task) in [("AR_JT_PAGE", "AR_JT_TASK"), ("AR_OWN_PAGE", "AR_OWN_TASK")] {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'p', ?1)",
+        )
+        .bind(page)
+        .execute(&pool)
+        .await
+        .unwrap();
+        insert_dated_block(&pool, task, Some("TODO"), Some(&day(0)), None).await;
+        insert_repeat_rule(&pool, task, "weekly").await;
+        sqlx::query("UPDATE blocks SET parent_id = ?1, page_id = ?1 WHERE id = ?2")
+            .bind(page)
+            .bind(task)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text) VALUES ('AR_JT_PAGE', 'journal-template', 'true')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assign_all_to_test_space(&pool).await;
+
+    let expected = vec![
+        row(&day(0), "AR_OWN_TASK", "due_date", false),
+        row(&day(7), "AR_OWN_TASK", "due_date", true),
+    ];
+    let range = || async {
+        let page = agenda_range_inner(&pool, day(0), day(8), None, None, &test_space_scope())
+            .await
+            .unwrap();
+        range_rows(&page)
+    };
+    assert_eq!(range().await, expected, "computed on the fly");
+    // Rows the older rule left behind stay hidden until the next rebuild.
+    sqlx::query(
+        "INSERT INTO projected_agenda_cache (block_id, projected_date, source) VALUES \
+         ('AR_OWN_TASK', ?1, 'due_date'), ('AR_JT_TASK', ?1, 'due_date')",
+    )
+    .bind(day(7))
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(range().await, expected, "from the cache");
+}
+
 /// A `.+` rule projects from today, so a base date of `today + 7` projects
 /// onto itself: the block's own date must come back once, as the dated row.
 #[tokio::test]

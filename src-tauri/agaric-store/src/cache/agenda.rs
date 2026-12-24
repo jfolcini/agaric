@@ -108,8 +108,9 @@ async fn apply_agenda_diff(
 ///
 /// Template-page filter: every source excludes blocks whose
 /// owning page (`b.page_id`, denormalised by migration 0027) carries a
-/// `template` property, so the agenda surface — and the Google Calendar
-/// push layer that consumes it — never sees template scaffolding.
+/// `template` or `journal-template` property, so the agenda surface — and the
+/// Google Calendar push layer that consumes it — never sees template
+/// scaffolding.
 /// Top-level tags have `page_id IS NULL` and pass the `NOT EXISTS`
 /// check vacuously.
 ///
@@ -139,7 +140,7 @@ macro_rules! desired_agenda_sql {
               AND bp.key NOT IN ('created_at', 'completed_at', 'repeat-until')
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
-                WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
               )",
             $of_property,
             "
@@ -160,7 +161,7 @@ macro_rules! desired_agenda_sql {
               AND t.deleted_at IS NULL
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
-                WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
               )",
             $of_tag,
             "
@@ -171,7 +172,7 @@ macro_rules! desired_agenda_sql {
               AND b.deleted_at IS NULL
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
-                WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
               )",
             $of_block,
             "
@@ -182,7 +183,7 @@ macro_rules! desired_agenda_sql {
               AND b.deleted_at IS NULL
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
-                WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
               )",
             $of_block,
             "
@@ -1171,6 +1172,45 @@ mod tests {
         .execute(pool)
         .await
         .unwrap();
+    }
+
+    /// Every source leaves out the blocks of a journal template that is not
+    /// also marked as a template.
+    #[tokio::test]
+    async fn no_source_dates_a_block_of_the_journal_template() {
+        let (pool, _dir) = test_pool().await;
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, page_id) VALUES \
+             ('PG', 'page', 'p', NULL, 'PG'), ('JT', 'page', 't', NULL, 'JT'), \
+             ('NOTE', 'content', 'c', 'PG', 'PG'), ('PROP', 'content', 'c', 'JT', 'JT'), \
+             ('TAGGED', 'content', 'c', 'JT', 'JT'), ('DUE', 'content', 'c', 'JT', 'JT'), \
+             ('SCHED', 'content', 'c', 'JT', 'JT'), ('DTAG', 'tag', 'date/2025-06-01', NULL, NULL)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text, value_date) VALUES \
+             ('JT', 'journal-template', 'true', NULL), ('PROP', 'deadline', NULL, '2025-06-02')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        add_tag(&pool, "TAGGED", "DTAG").await;
+        set_due_date(&pool, "DUE", "2025-06-03").await;
+        set_scheduled_date(&pool, "SCHED", "2025-06-04").await;
+        set_due_date(&pool, "NOTE", "2025-06-05").await;
+
+        rebuild_agenda_cache_impl(&pool, &pool).await.unwrap();
+
+        assert_eq!(
+            snapshot(&pool).await,
+            [(
+                "2025-06-05".to_owned(),
+                "NOTE".to_owned(),
+                "column:due_date".to_owned()
+            )]
+        );
     }
 
     /// The split rebuild leaves `agenda_cache` where the rebuild it

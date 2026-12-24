@@ -3869,6 +3869,8 @@ fn an_unreadable_engine_doc_fails_the_run_5628() {
 
 const AG_PAGE: &str = "01AGPAGE334500000000000000";
 const AG_TPAGE: &str = "01AGTPAGE33450000000000000";
+const AG_JTPAGE: &str = "01AGJTPAGE3345000000000000";
+const AG_JTCHILD: &str = "01AGJTCHILD334500000000000";
 const AG_PROP: &str = "01AGPROP334500000000000000";
 const AG_TWOPROP: &str = "01AGTWOPROP334500000000000";
 const AG_TAGGED: &str = "01AGTAGGED3345000000000000";
@@ -3943,9 +3945,11 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
 
     bl_insert_page(&pool, AG_PAGE, None).await;
     bl_insert_page(&pool, AG_TPAGE, None).await;
-    // The template marker. Its VALUE is never read — `NOT EXISTS … AND tp.key =
-    // 'template'` excludes on the key's presence alone.
+    // The template markers. Their VALUE is never read — `NOT EXISTS … AND
+    // tp.key IN (…)` excludes on a key's presence alone.
     ag_date_property(&pool, AG_TPAGE, "template", "2026-03-01").await;
+    bl_insert_page(&pool, AG_JTPAGE, None).await;
+    ag_date_property(&pool, AG_JTPAGE, "journal-template", "2026-03-01").await;
 
     // Arm 0 — a property with a non-NULL value_date.
     bl_insert_content(&pool, AG_PROP, AG_PAGE, None, "prop").await;
@@ -4004,6 +4008,8 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
     // A live block whose OWNING PAGE is a template → nothing.
     bl_insert_content(&pool, AG_TCHILD, AG_TPAGE, None, "tchild").await;
     ag_set_columns(&pool, AG_TCHILD, Some("2026-03-11"), None).await;
+    bl_insert_content(&pool, AG_JTCHILD, AG_JTPAGE, None, "jtchild").await;
+    ag_set_columns(&pool, AG_JTCHILD, Some("2026-03-11"), None).await;
 
     // Lifecycle timestamps → nothing, from arm 0.
     bl_insert_content(&pool, AG_LIFE, AG_PAGE, None, "life").await;
@@ -4160,6 +4166,8 @@ async fn agenda_cache_reconciles_and_reports_a_stale_row_3345() {
 
 const PA_PAGE: &str = "01PAPAGE334500000000000000";
 const PA_TPAGE: &str = "01PATPAGE33450000000000000";
+const PA_JTPAGE: &str = "01PAJTPAGE3345000000000000";
+const PA_JTCHILD: &str = "01PAJTCHILD334500000000000";
 const PA_DAILY: &str = "01PADAILY33450000000000000";
 const PA_DONE: &str = "01PADONE334500000000000000";
 const PA_CANCELLED: &str = "01PACANCELLED3345000000000";
@@ -4213,6 +4221,8 @@ async fn pa_fixture() -> (sqlx::SqlitePool, TempDir) {
     bl_insert_page(&pool, PA_PAGE, None).await;
     bl_insert_page(&pool, PA_TPAGE, None).await;
     pa_num_property(&pool, PA_TPAGE, "template", 1.0).await;
+    bl_insert_page(&pool, PA_JTPAGE, None).await;
+    pa_num_property(&pool, PA_JTPAGE, "journal-template", 1.0).await;
 
     // The happy path: one source, a daily rule.
     bl_insert_content(&pool, PA_DAILY, PA_PAGE, None, "daily").await;
@@ -4271,6 +4281,9 @@ async fn pa_fixture() -> (sqlx::SqlitePool, TempDir) {
     bl_insert_content(&pool, PA_TCHILD, PA_TPAGE, None, "tchild").await;
     ag_set_columns(&pool, PA_TCHILD, Some("2026-01-01"), None).await;
     pa_text_property(&pool, PA_TCHILD, "repeat", "+1d").await;
+    bl_insert_content(&pool, PA_JTCHILD, PA_JTPAGE, None, "jtchild").await;
+    ag_set_columns(&pool, PA_JTCHILD, Some("2026-01-01"), None).await;
+    pa_text_property(&pool, PA_JTCHILD, "repeat", "+1d").await;
 
     // No `repeat` row at all → nothing (the JOIN drops it).
     bl_insert_content(&pool, PA_NORULE, PA_PAGE, None, "norule").await;

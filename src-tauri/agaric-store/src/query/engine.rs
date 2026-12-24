@@ -14,8 +14,9 @@
 //! 4. **Assemble** — `FROM blocks b WHERE b.space_id = ? AND
 //!    b.deleted_at IS NULL AND <not under a template page> AND <not a saved
 //!    view> AND (<compiled>)`
-//!    (the template guard is dropped when the filter asks for the `template`
-//!    property, see `names_template_property`), with the anonymous `?`
+//!    (the template guard is dropped when the filter asks for the `template` or
+//!    `journal-template` property, see `names_template_property`), with the
+//!    anonymous `?`
 //!    placeholders renumbered to explicit `?N` so the space bind + filter
 //!    binds + keyset binds never collide (mirrors
 //!    `commands::pages::compile_pages_filters`). When the request carries a
@@ -735,12 +736,14 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     };
 
     // Template pages hold placeholders, not notes: leave them out as the
-    // agenda does, unless the filter asks for templates by name.
+    // agenda does, unless the filter asks for templates by name. A journal
+    // template that is not also marked as a template loses only its tasks.
     let template_guard = if names_template_property(&request.filter, true) {
         ""
     } else {
         " AND NOT EXISTS (SELECT 1 FROM block_properties tp \
-           WHERE tp.block_id = b.page_id AND tp.key = 'template')"
+           WHERE tp.block_id = b.page_id AND (tp.key = 'template' \
+             OR tp.key = 'journal-template' AND b.todo_state IS NOT NULL))"
     };
 
     Ok(QueryCtx {
@@ -757,8 +760,9 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     })
 }
 
-/// Whether `expr` selects blocks that carry the `template` property, the one
-/// way a query asks for template pages and the blocks under them. `positive`
+/// Whether `expr` selects blocks that carry the `template` or
+/// `journal-template` property, the one way a query asks for template pages and
+/// the blocks under them. `positive`
 /// flips under each `Not`: "not a template" asks to leave them out.
 fn names_template_property(expr: &FilterExpr, positive: bool) -> bool {
     match expr {
@@ -769,7 +773,7 @@ fn names_template_property(expr: &FilterExpr, positive: bool) -> bool {
                 predicate,
                 PropertyPredicate::NotExists | PropertyPredicate::Ne { .. }
             );
-            key == "template" && positive != absent
+            matches!(key.as_str(), "template" | "journal-template") && positive != absent
         }
         FilterExpr::Leaf {
             primitive: FilterPrimitive::HasParentMatching { matcher },

@@ -103,7 +103,7 @@ A dedicated builder for queries too complex for the search box.
   A new, empty query opens with them unfolded.
   On a phone each section's *Add* button sits under its rows, at the start of the column.
 - **Nested boolean tree**: arbitrary AND / OR / NOT groups over filter leaves, composed visually.
-  Template pages and their blocks are left out; the *Templates* view lists them.
+  Template pages and their blocks are left out, and so are the journal template's tasks; the *Templates* view lists template pages.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
 - **Controls bar**: full-text term, sort, group-by (tag, page, state, block type, priority, a property picked from the space's list, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.

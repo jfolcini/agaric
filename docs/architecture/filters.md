@@ -233,7 +233,7 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 - **Request:** `AdvancedQueryRequest { space_id, filter, sort, cursor, limit, fulltext, group_by, aggregates }`.
   `filter` is a `FilterExpr` defaulting to `And { children: [] }` (the TRUE
   expression → every block in the space but template pages and their blocks,
-  and saved views). `fulltext`, `group_by` and `aggregates` are optional.
+  the journal template's tasks, and saved views). `fulltext`, `group_by` and `aggregates` are optional.
 - **Response:** `AdvancedQueryResponse { rows, groups, next_cursor, has_more, total_count, aggregates }`,
   where each `QueryResultRow` is an `ActiveBlockRow` flattened with a `score`.
   A `group_by` request runs the grouped path (`run_grouped`): `groups` carries
@@ -249,9 +249,9 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    `WhereClause` (an `unsupported()` result is rejected defensively).
 4. **Assemble** — `FROM blocks b WHERE b.space_id = ? AND b.deleted_at IS NULL
    AND <not under a template page> AND <not a saved view> AND (<compiled>)`,
-   the template guard
-   dropped when the filter asks for blocks carrying the `template` property,
-   not when it negates it (as the agenda does,
+   the template guard, which also covers the tasks of the journal template,
+   dropped when the filter asks for blocks carrying the `template` or
+   `journal-template` property, not when it negates it (as the agenda does,
    a template's placeholder blocks are not notes), with the anonymous `?`
    placeholders renumbered to explicit `?N` so the space, filter, keyset (and
    MATCH) binds never collide (mirroring `compile_pages_filters`).

@@ -3513,6 +3513,40 @@ async fn query_naming_the_template_property_still_lists_templates_6548() {
     );
 }
 
+/// The journal template is not a template page: a query leaves out its tasks and
+/// nothing else of it, and one that names the property still sees them.
+#[tokio::test]
+async fn query_leaves_out_the_journal_templates_tasks_alone() {
+    use crate::filters::primitive::PropertyPredicate;
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    for sql in [
+        "UPDATE block_properties SET key = 'journal-template' WHERE key = 'template'",
+        "INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id, todo_state) \
+         SELECT 'JT_TASK', 'content', 'Water the beds', page_id, page_id, space_id, 'TODO' \
+         FROM blocks WHERE id = ?1",
+    ] {
+        sqlx::query(sql)
+            .bind(TPL_CHILD)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let listed = ids(&compile_and_run(&pool, req(default_filter())).await.unwrap());
+    assert!(listed.contains(TPL_PAGE) && listed.contains(TPL_CHILD));
+    assert!(!listed.contains("JT_TASK"));
+
+    let under_it = leaf(FilterPrimitive::HasParentMatching {
+        matcher: Box::new(leaf(FilterPrimitive::HasProperty {
+            key: "journal-template".to_string(),
+            predicate: PropertyPredicate::Exists,
+        })),
+    });
+    let resp = compile_and_run(&pool, req(under_it)).await.unwrap();
+    assert_eq!(ids(&resp), set(&[TPL_CHILD, "JT_TASK"]));
+}
+
 /// "not a template", negated, as `NotExists` or as `Ne`, asks to leave
 /// templates out, so it keeps the guard and the placeholder block stays out.
 #[tokio::test]
