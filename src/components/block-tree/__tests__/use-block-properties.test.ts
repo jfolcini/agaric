@@ -28,6 +28,7 @@ import {
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import {
   cyclePriorityOnBlocks,
+  setBlockPriority,
   useBlockProperties,
 } from '@/components/block-tree/use-block-properties'
 import { announce } from '@/lib/announcer'
@@ -1298,5 +1299,33 @@ describe('cyclePriorityOnBlocks', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(i18n.t('blockTree.setPriorityFailed'))
     expect(onNewAction.mock.calls).toEqual([['PAGE_1', [{ device_id: 'dev1', seq: 7 }]]])
+  })
+})
+
+describe('setBlockPriority', () => {
+  const priority = () => pageStore.getState().blocks[0]?.priority
+  beforeEach(() => pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', priority: '3' })] }))
+
+  it('sets the priority as one undo step of the page', async () => {
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+    await setBlockPriority(pageStore, 'PAGE_1', 'BLOCK_1', '1')
+    expect(priority()).toBe('1')
+    expect(onNewAction.mock.calls).toEqual([['PAGE_1']])
+  })
+
+  it('leaves no undo step where there is no page', async () => {
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+    await setBlockPriority(pageStore, null, 'BLOCK_1', '1')
+    expect(priority()).toBe('1')
+    expect(onNewAction).not.toHaveBeenCalled()
+  })
+
+  it('puts the old one back when the write is refused, and says so', async () => {
+    stubPropertiesInvoke({ set_priority: () => Promise.reject(new Error('refused')) })
+    await setBlockPriority(pageStore, 'PAGE_1', 'BLOCK_1', '1')
+    expect(priority()).toBe('3')
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(i18n.t('blockTree.setPriorityFailed'))
   })
 })

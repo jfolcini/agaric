@@ -1,0 +1,96 @@
+/**
+ * What `App` alone wires up: the search overlays' chunks, whose first load only a
+ * file of its own can see, and the notice of a template's left-out values.
+ */
+
+import { invoke } from '@tauri-apps/api/core'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { App } from '@/App'
+import { useBootStore } from '@/stores/boot'
+import { useSpaceStore } from '@/stores/space'
+
+const { loaded, listeners } = vi.hoisted(() => ({
+  loaded: [] as string[],
+  listeners: new Map<string, (event: { payload: unknown }) => void>(),
+}))
+
+vi.mock('@tauri-apps/api/event', () => ({
+  emit: async () => {},
+  listen: async (name: string, heard: (event: { payload: unknown }) => void) => {
+    listeners.set(name, heard)
+    return () => listeners.delete(name)
+  },
+}))
+vi.mock('@/lib/logger', () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
+vi.mock('@/components/common/CommandPalette', () => {
+  loaded.push('palette')
+  return { CommandPalette: () => null }
+})
+vi.mock('@/components/mobile/SearchSheet', () => {
+  loaded.push('sheet')
+  return { SearchSheet: () => null }
+})
+vi.mock('@/components/pages/ViewDispatcher', () => ({
+  ViewDispatcher: () => null,
+  useHeaderLabel: () => '',
+}))
+vi.mock('@/hooks/useSyncTrigger', () => ({
+  useSyncTrigger: () => ({ syncing: false, syncAll: vi.fn() }),
+}))
+
+const SPACE = { id: 'SPACE', name: 'Personal', accent_color: 'accent-emerald' }
+
+beforeEach(() => {
+  localStorage.setItem('agaric-onboarding-done', 'true')
+  useBootStore.setState({ state: 'ready', error: null })
+  useSpaceStore.setState({ currentSpaceId: SPACE.id, availableSpaces: [SPACE], isReady: true })
+  vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+    cmd === 'list_spaces'
+      ? [SPACE]
+      : cmd === 'list_all_tags_in_space'
+        ? []
+        : { items: [], next_cursor: null, has_more: false, total_count: null },
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it('loads the palette and the search sheet once the app is idle, not at boot', async () => {
+  const idle: Array<() => void> = []
+  vi.stubGlobal('requestIdleCallback', (run: () => void) => idle.push(run))
+  render(<App />)
+  await screen.findByRole('combobox', { name: /Switch space/ })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(loaded).toEqual([])
+
+  await act(async () => {
+    for (const run of idle) run()
+  })
+  await waitFor(() => expect(loaded.toSorted()).toEqual(['palette', 'sheet']))
+})
+
+it('says which value of a template a new day was made without', async () => {
+  vi.stubGlobal('__TAURI_INTERNALS__', {})
+  render(<App />)
+  await waitFor(() => expect(listeners.has('template:values-left-out')).toBe(true))
+  listeners.get('template:values-left-out')?.({ payload: [{ key: 'reviewer', value: 'Ana' }] })
+  expect(vi.mocked(toast.warning).mock.calls.map(([text]) => text)).toContainEqual(
+    expect.stringContaining('reviewer: Ana'),
+  )
+})
+
+it('has no a11y violations', async () => {
+  const { container } = render(<App />)
+  await screen.findByRole('combobox', { name: /Switch space/ })
+  expect(await axe(container)).toHaveNoViolations()
+})

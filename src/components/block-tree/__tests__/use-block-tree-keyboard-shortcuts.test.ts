@@ -1325,6 +1325,26 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       expect(opts.zoomToRoot).not.toHaveBeenCalled()
     })
 
+    it('leaves the Escape to an open popup', () => {
+      const opts = makeOptions({
+        focusedBlockId: null,
+        selectedBlockIds: [],
+        zoomedBlockId: 'BLOCK_1',
+      })
+      useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: [] })
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+      const popup = document.createElement('div')
+      popup.setAttribute('role', 'menu')
+      document.body.append(popup)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(opts.zoomToRoot).not.toHaveBeenCalled()
+
+      popup.remove()
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(opts.zoomToRoot).toHaveBeenCalledTimes(1)
+    })
+
     it('#5734 — Escape clears a remaining cursor before zooming out, whichever listener runs first', () => {
       const opts = makeOptions({
         focusedBlockId: null,

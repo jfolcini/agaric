@@ -475,7 +475,6 @@ function App() {
     quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
-    setQuickCapturePrefill,
     showNoPeersDialog,
     setShowNoPeersDialog,
     shortcutsOpen,
@@ -915,10 +914,7 @@ function App() {
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <QuickCaptureDialog
             open={quickCaptureOpen}
-            onOpenChange={(open) => {
-              setQuickCaptureOpen(open)
-              if (!open) setQuickCapturePrefill(null)
-            }}
+            onOpenChange={setQuickCaptureOpen}
             prefill={quickCapturePrefill}
           />
         </FeatureErrorBoundary>
