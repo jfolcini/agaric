@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
 /** As tall as the dates and properties beside it, at every text size. */
-const CHIP = 'h-(--block-chip-height) py-0 text-block-chip leading-none'
+const CHIP = 'h-(--block-chip-height) py-0 text-block-chip'
 
 /**
  * A tag attached to a block, in the block's metadata row: the tag chip of the
