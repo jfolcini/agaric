@@ -237,11 +237,9 @@ mod desktop {
                 tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
                 Ok(())
             })
-            .on_webview_ready(|webview| {
+            .on_webview_ready(|_webview| {
                 #[cfg(target_os = "linux")]
-                watch_page_process(&webview);
-                #[cfg(not(target_os = "linux"))]
-                let _ = webview;
+                watch_page_process(&_webview);
             })
             .on_page_load(|webview, payload| {
                 if payload.event() == PageLoadEvent::Started {
