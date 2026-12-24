@@ -220,6 +220,9 @@ export function PdfViewerDialog({
   const [activeTool, setActiveTool] = useState<EditorTool>(null)
   // True once at least one annotation has been added (drives Save enablement).
   const [hasAnnotations, setHasAnnotations] = useState(false)
+  // True while the comment being typed has text. pdf.js reports it only once the
+  // field is left, which pressing Save does.
+  const [typedComment, setTypedComment] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // Annotation persistence is only possible when we know the owning block.
@@ -289,6 +292,7 @@ export function PdfViewerDialog({
       setNumPages(0)
       setActiveTool(null)
       setHasAnnotations(false)
+      setTypedComment(false)
 
       try {
         const refs = await awaitContainer()
@@ -607,7 +611,7 @@ export function PdfViewerDialog({
               variant="default"
               size="sm"
               onClick={() => void handleSave()}
-              disabled={!hasAnnotations || saving}
+              disabled={!(hasAnnotations || typedComment) || saving}
               aria-label={t('pdfViewer.saveLabel')}
               data-testid="pdf-save"
             >
@@ -658,7 +662,15 @@ export function PdfViewerDialog({
             style={{ visibility: loading || error ? 'hidden' : 'visible' }}
             aria-label={t('pdfViewer.pageIndicator', { current: currentPage, total: numPages })}
           >
-            <div ref={viewerElRef} className="pdfViewer" />
+            <div
+              ref={viewerElRef}
+              className="pdfViewer"
+              onInput={(event) => {
+                const comment = (event.target as Element).closest('.freeTextEditor')
+                setTypedComment(!!comment?.textContent?.trim())
+              }}
+              onBlur={() => setTypedComment(false)}
+            />
           </div>
         </div>
 

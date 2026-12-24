@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+
+import type { Page, TestInfo } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -6,7 +8,9 @@ import {
   activeSuggestionList,
   expect,
   focusBlockById,
+  ipc,
   openPage,
+  pasteFile,
   reopenPage,
   test,
   typeSlashCommand,
@@ -44,6 +48,7 @@ test.use({
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 interface AttachmentRow {
+  id: string
   filename: string
   mime_type: string
   size_bytes: number
@@ -149,6 +154,83 @@ test('a WebM voice note shows its length before it is played @attachments', asyn
   const row = await recordVoiceNote(page)
   expect(row?.mime_type).toBe('audio/webm')
   expect(row?.filename).toMatch(/^voice-note-.*\.webm$/)
+})
+
+/** Type `/attach` on BLOCK_GS_2 and pick the file at `path`, whose type is the browser's to say. */
+async function attachToSecondBlock(page: Page, path: string) {
+  await focusBlockById(page, SEED_IDS.BLOCK_GS_2)
+  await typeSlashCommand(page, 'attach')
+  const chooserOpened = page.waitForEvent('filechooser')
+  await activeSuggestionList(page)
+    .locator('[data-testid="suggestion-item"]', { hasText: 'ATTACH' })
+    .click()
+  await (await chooserOpened).setFiles(path)
+}
+
+async function savedAs(testInfo: TestInfo, name: string, base64: string) {
+  const path = testInfo.outputPath(name)
+  await writeFile(path, Buffer.from(base64, 'base64'))
+  return path
+}
+
+test('a voice note saved to disk attaches again, picked or pasted @attachments', async ({
+  page,
+}, testInfo) => {
+  const note = await recordVoiceNote(page)
+  const base64 = await page.evaluate(async (attachmentId) => {
+    const { invoke } = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<ArrayBuffer> }
+      }
+    ).__TAURI_INTERNALS__
+    const bytes = new Uint8Array(await invoke('read_attachment', { attachmentId }))
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
+  }, note?.id)
+
+  const stored = async () =>
+    (await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: SEED_IDS.BLOCK_GS_2 })).map(
+      (row) => [row.filename, row.mime_type, row.size_bytes],
+    )
+  const picked = ['picked.webm', 'audio/webm', note?.size_bytes]
+  await attachToSecondBlock(page, await savedAs(testInfo, 'picked.webm', base64))
+  await expect.poll(stored).toEqual([picked])
+  // Chromium labels every `.webm` file video.
+  await pasteFile(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), {
+    name: 'pasted.webm',
+    type: 'video/webm',
+    base64,
+  })
+  await expect.poll(stored).toEqual([picked, ['pasted.webm', 'audio/webm', note?.size_bytes]])
+
+  await reopenPage(page, 'Getting Started')
+  await expect(page.getByLabel('Audio picked.webm')).toBeAttached()
+  await expect(page.getByLabel('Audio pasted.webm')).toBeAttached()
+})
+
+test('a WebM with a picture is refused as a video @attachments', async ({ page }, testInfo) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    const paint = setInterval(() => canvas.getContext('2d')?.fillRect(0, 0, 9, 9), 20)
+    const recorder = new MediaRecorder(canvas.captureStream(), { mimeType: 'video/webm' })
+    const recorded = new Promise<Blob>((resolve) => {
+      recorder.addEventListener('dataavailable', (event) => {
+        if (event.data.size > 0) resolve(event.data)
+      })
+    })
+    recorder.start(200)
+    const bytes = new Uint8Array(await (await recorded).arrayBuffer())
+    recorder.stop()
+    clearInterval(paint)
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
+  })
+
+  await attachToSecondBlock(page, await savedAs(testInfo, 'clip.webm', base64))
+  await expect(
+    page.locator('[data-sonner-toast]').getByText('video/webm cannot be attached'),
+  ).toBeVisible()
+  expect(await ipc(page, 'list_attachments', { blockId: SEED_IDS.BLOCK_GS_2 })).toEqual([])
 })
 
 test('cancelling a recording attaches nothing and releases the microphone @attachments', async ({

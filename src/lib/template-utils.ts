@@ -46,22 +46,8 @@ export async function loadTemplatePages(spaceId: string | null): Promise<BlockRo
   return resp.items
 }
 
-/**
- * Load the journal template page (property `journal-template` = 'true').
- * Returns the first matching page (or null) and an optional warning when
- * multiple journal templates are found so the caller can surface it to the user.
- *
- * `spaceId` — the active space; `null` (store not hydrated) returns no
- * template without dispatching.
- *
- * `blockType: 'page'` is pushed into SQL so non-page
- * rows are dropped at query time rather than via a JS-side filter.
- */
-export async function loadJournalTemplate(spaceId: string | null): Promise<{
-  template: BlockRow | null
-  duplicateWarning: string | null
-}> {
-  if (spaceId == null) return { template: null, duplicateWarning: null }
+/** The space's pages with the property `journal-template` = 'true'. */
+async function loadJournalTemplatePages(spaceId: string): Promise<BlockRow[]> {
   const resp = unwrap(
     await commands.queryByProperty(
       {
@@ -81,7 +67,23 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
       requireActiveScope(spaceId),
     ),
   )
-  const pages = resp.items
+  return resp.items
+}
+
+/**
+ * Load the journal template page, the first of the pages set as it (or null),
+ * and an optional warning when there are several, so the caller can surface it
+ * to the user.
+ *
+ * `spaceId` — the active space; `null` (store not hydrated) returns no
+ * template without dispatching.
+ */
+export async function loadJournalTemplate(spaceId: string | null): Promise<{
+  template: BlockRow | null
+  duplicateWarning: string | null
+}> {
+  if (spaceId == null) return { template: null, duplicateWarning: null }
+  const pages = await loadJournalTemplatePages(spaceId)
   const [template, ...extra] = pages
   if (template === undefined) return { template: null, duplicateWarning: null }
   const duplicateWarning =
@@ -92,14 +94,14 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
   return { template, duplicateWarning }
 }
 
-/** The ids of the space's page templates and of its journal template. */
+/** The ids of the space's page templates and of every page set as its journal template. */
 export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<string>> {
   if (spaceId == null) return new Set()
-  const [pageIds, { template }] = await Promise.all([
+  const [pageIds, journalTemplates] = await Promise.all([
     commands.listTemplatePageIdsInSpace(requireActiveScope(spaceId)).then(unwrap),
-    loadJournalTemplate(spaceId),
+    loadJournalTemplatePages(spaceId),
   ])
-  return new Set(template ? [...pageIds, template.id] : pageIds)
+  return new Set([...pageIds, ...journalTemplates.map((page) => page.id)])
 }
 
 /**

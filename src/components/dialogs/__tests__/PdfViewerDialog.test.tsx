@@ -21,7 +21,7 @@
  * - axe() accessibility audit
  */
 
-import { act, render as rtlRender, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -385,6 +385,45 @@ describe('PdfViewerDialog', () => {
         expect(screen.getByTestId('pdf-save')).toBeInTheDocument()
       })
       expect(screen.getByTestId('pdf-save')).toBeDisabled()
+    })
+
+    it('Save follows the text of the comment being typed', async () => {
+      const reader = (open: boolean) => (
+        <PdfViewerDialog
+          open={open}
+          onOpenChange={vi.fn()}
+          fileUrl="blob:t"
+          filename="test.pdf"
+          blockId="block-1"
+          attachmentId="att-1"
+        />
+      )
+      const { rerender } = render(reader(true))
+      const save = await screen.findByTestId('pdf-save')
+      const viewer = document.querySelector('.pdfViewer') as HTMLElement
+      // The field as pdf.js builds it, and a form field of the PDF, whose own text is its options.
+      viewer.innerHTML =
+        '<div class="freeTextEditor"><div class="internal"></div></div><select><option>Yes</option></select>'
+      const field = viewer.querySelector('.internal') as HTMLElement
+      const type = (text: string) => {
+        field.textContent = text
+        fireEvent.input(field)
+      }
+
+      fireEvent.input(viewer.querySelector('select') as HTMLElement)
+      expect(save).toBeDisabled()
+      type('Ask Ana')
+      expect(save).toBeEnabled()
+      type('  ')
+      expect(save).toBeDisabled()
+      type('Ask Ana')
+      fireEvent.blur(field)
+      expect(save).toBeDisabled()
+
+      type('Left unsaved')
+      rerender(reader(false))
+      rerender(reader(true))
+      expect(await screen.findByTestId('pdf-save')).toBeDisabled()
     })
 
     it('Save bakes annotations and creates a new attachment, deleting the old', async () => {

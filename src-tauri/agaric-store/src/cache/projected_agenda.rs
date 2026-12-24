@@ -174,8 +174,8 @@ async fn rebuild_projected_agenda_cache_impl(
 
     // Fetch all repeating blocks (same query as list_projected_agenda_inner).
     // Template-page filter (spec line 812): exclude repeating
-    // blocks whose owning page carries a `template` property so they
-    // never enter the projected agenda.  `b.page_id` is the denormalised
+    // blocks whose owning page is a template or the journal template so
+    // they never enter the projected agenda.  `b.page_id` is the denormalised
     // root-page column (migration 0027).
     let rows: Vec<CacheRepeatingRow> = sqlx::query_as!(
         CacheRepeatingRow,
@@ -196,7 +196,7 @@ async fn rebuild_projected_agenda_cache_impl(
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )"#,
     )
     .fetch_all(pool)
@@ -511,7 +511,7 @@ async fn rebuild_projected_agenda_cache_split_impl(
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )"#,
     )
     .fetch_all(&mut *read_tx)
@@ -612,7 +612,7 @@ pub async fn update_projected_agenda_block_with_today(
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
-               WHERE tp.block_id = b.page_id AND tp.key = 'template'
+               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
            )"#,
         block_id,
     )

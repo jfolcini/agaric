@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT b.id AS \"id: agaric_core::ulid::BlockId\",\n                b.due_date, b.scheduled_date,\n                bp.value_text AS repeat_rule,\n                bp_until.value_date AS repeat_until,\n                bp_count.value_num AS repeat_count,\n                bp_seq.value_num AS repeat_seq\n         FROM blocks b\n         JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'\n         LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'\n         LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'\n         LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'\n         WHERE b.id = ?1\n           AND b.deleted_at IS NULL\n           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))\n           AND bp.value_text IS NOT NULL\n           AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)\n           AND NOT EXISTS (\n               SELECT 1 FROM block_properties tp\n               WHERE tp.block_id = b.page_id AND tp.key = 'template'\n           )",
+  "query": "SELECT b.id AS \"id: agaric_core::ulid::BlockId\",\n                b.due_date, b.scheduled_date,\n                bp.value_text AS repeat_rule,\n                bp_until.value_date AS repeat_until,\n                bp_count.value_num AS repeat_count,\n                bp_seq.value_num AS repeat_seq\n         FROM blocks b\n         JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'\n         LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'\n         LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'\n         LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'\n         WHERE b.id = ?1\n           AND b.deleted_at IS NULL\n           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))\n           AND bp.value_text IS NOT NULL\n           AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)\n           AND NOT EXISTS (\n               SELECT 1 FROM block_properties tp\n               WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')\n           )",
   "describe": {
     "columns": [
       {
@@ -94,5 +94,5 @@
       true
     ]
   },
-  "hash": "4dc55ceed0d443af520e824e621423e7704304f29b99e625380894cf146524cc"
+  "hash": "7e81f7d64b2c6b1aed100553a24ba5b5ea134278af86716d5efbdab7183cba6e"
 }

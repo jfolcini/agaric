@@ -268,30 +268,38 @@ fn is_global_lifecycle_rebuild(task: &MaterializeTask) -> bool {
 }
 
 /// Property keys that drive `agenda_cache` irrespective of value type.
-/// `template` is the page-level agenda carve-out in `DESIRED_AGENDA_SQL`. The
-/// column-backed `due_date`/`scheduled_date` are read by Source 3/4 of it, so
-/// clearing them (`value_date = None`) must still rebuild and the payload's
-/// `value_date` cannot catch it. `due`/`scheduled` are the non-reserved
-/// date-property aliases. A date-VALUED property of any key also drives it;
-/// that is checked separately via the payload's `value_date`.
-const AGENDA_PROPERTY_KEYS: [&str; 5] =
-    ["template", "due", "scheduled", "due_date", "scheduled_date"];
+/// `template` and `journal-template` are the page-level agenda carve-out in
+/// `DESIRED_AGENDA_SQL`. The column-backed `due_date`/`scheduled_date` are
+/// read by Source 3/4 of it, so clearing them (`value_date = None`) must still
+/// rebuild and the payload's `value_date` cannot catch it. `due`/`scheduled`
+/// are the non-reserved date-property aliases. A date-VALUED property of any
+/// key also drives it; that is checked separately via the payload's
+/// `value_date`.
+const AGENDA_PROPERTY_KEYS: [&str; 6] = [
+    "template",
+    "journal-template",
+    "due",
+    "scheduled",
+    "due_date",
+    "scheduled_date",
+];
 
 /// Property keys that drive `projected_agenda_cache`: the recurrence keys
 /// (`cache/projected_agenda.rs` reads `repeat`, `repeat-until`, `repeat-count`,
 /// `repeat-seq`), the `due`/`scheduled` columns a repeating block projects
 /// from, `todo_state` (completed blocks drop out of the projection), and the
-/// `template` carve-out.
+/// `template` and `journal-template` carve-out.
 ///
 /// Each refreshes only the op's own block (`UpdateProjectedAgendaBlock`),
-/// except `template`, which re-scopes every block on the page and so keeps the
+/// except the carve-out, which re-scopes every block on the page and so keeps the
 /// full `RebuildProjectedAgendaCache`.
-const PROJECTED_AGENDA_PROPERTY_KEYS: [&str; 10] = [
+const PROJECTED_AGENDA_PROPERTY_KEYS: [&str; 11] = [
     "repeat",
     "repeat-until",
     "repeat-count",
     "repeat-seq",
     "template",
+    "journal-template",
     "due",
     "scheduled",
     "due_date",
@@ -1849,14 +1857,15 @@ fn push_property_op_invalidations(
     //
     // Narrowed further by key/value so an ordinary property edit (status,
     // colour, text, ref…) enqueues neither agenda rebuild. `agenda_cache`
-    // depends on date-VALUED properties + the `template`/`due`/`scheduled` keys;
-    // `projected_agenda_cache` on the recurrence keys + date columns +
-    // `template`. A `delete_property`'s date-ness is not read here: it keeps its
-    // agenda rebuild (a deleted key may have held a date) and narrows only its
-    // projected rebuild by key. A corrupt payload falls back to both rebuilds.
+    // depends on date-VALUED properties + the `template`/`journal-template`/`due`/
+    // `scheduled` keys; `projected_agenda_cache` on the recurrence keys + date
+    // columns + the two template keys. A `delete_property`'s date-ness is not
+    // read here: it keeps its agenda rebuild (a deleted key may have held a
+    // date) and narrows only its projected rebuild by key. A corrupt payload
+    // falls back to both rebuilds.
     //
-    // The projected refresh is the op's block alone, except for `template` (see
-    // `PROJECTED_AGENDA_PROPERTY_KEYS`).
+    // The projected refresh is the op's block alone, except for the template
+    // keys (see `PROJECTED_AGENDA_PROPERTY_KEYS`).
     let is_set = matches!(op_type, OpType::SetProperty);
     match serde_json::from_str::<PropertyOpHint>(&record.payload) {
         Ok(hint) => {
@@ -1874,7 +1883,7 @@ fn push_property_op_invalidations(
                 tasks.push(MaterializeTask::RebuildAgendaCache);
             }
             if projected_relevant {
-                tasks.push(if key == "template" {
+                tasks.push(if matches!(key, "template" | "journal-template") {
                     MaterializeTask::RebuildProjectedAgendaCache
                 } else {
                     MaterializeTask::UpdateProjectedAgendaBlock {
@@ -3086,6 +3095,21 @@ mod tests {
                     "RebuildTagsCache"
                 ],
                 "{op_type} template must rebuild the whole projected cache and the tag counts",
+            );
+        }
+    }
+
+    /// `journal-template` re-scopes the agenda as `template` does, and no tag
+    /// count: a page set as the journal template alone keeps counting its tags.
+    #[test]
+    fn invalidations_for_op_journal_template_key_rebuilds_both_agenda_caches() {
+        for op_type in ["set_property", "delete_property"] {
+            let payload = r#"{"block_id":"BLK1","key":"journal-template"}"#;
+            let r = make_record(op_type, payload, Some("BLK1"));
+            assert_eq!(
+                labels(&invalidations_for_op(&r, None, None).unwrap()),
+                vec!["RebuildAgendaCache", "RebuildProjectedAgendaCache"],
+                "{op_type}",
             );
         }
     }

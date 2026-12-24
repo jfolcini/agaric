@@ -1475,7 +1475,7 @@ fn fold_tags_cache_from_base(
     properties: &[BaseProperty],
 ) -> BTreeMap<String, DerivedTagRow> {
     let by_id: BTreeMap<&str, &BaseBlock> = blocks.iter().map(|b| (b.id.as_str(), b)).collect();
-    let template_pages = fold_template_pages(properties);
+    let template_pages = fold_template_pages(properties, &["template"]);
 
     // Distinct (tag, source) pairs from both arms, source-liveness and
     // same-space enforced — the `UNION`'s dedup and each arm's `JOIN blocks …
@@ -3084,13 +3084,17 @@ pub async fn rebuild_agenda_cache_from_base(
     Ok(fold_agenda_cache_from_base(blocks, &properties, &explicit))
 }
 
-/// The pages the agenda folds and the tag-count fold exclude — `NOT EXISTS
-/// (SELECT 1 FROM block_properties tp WHERE tp.block_id = b.page_id AND
-/// tp.key = 'template')`: the KEY's presence excludes, whatever its value.
-fn fold_template_pages(properties: &[BaseProperty]) -> BTreeSet<&str> {
+/// The keys whose pages the agenda folds exclude. The tag-count fold excludes
+/// `template` alone.
+const AGENDA_TEMPLATE_KEYS: &[&str] = &["template", "journal-template"];
+
+/// The pages a fold excludes — `NOT EXISTS (SELECT 1 FROM block_properties tp
+/// WHERE tp.block_id = b.page_id AND tp.key IN (…keys))`: a KEY's presence
+/// excludes, whatever its value.
+fn fold_template_pages<'a>(properties: &'a [BaseProperty], keys: &[&str]) -> BTreeSet<&'a str> {
     properties
         .iter()
-        .filter(|p| p.key == "template")
+        .filter(|p| keys.contains(&p.key.as_str()))
         .map(|p| p.block_id.as_str())
         .collect()
 }
@@ -3102,7 +3106,7 @@ fn fold_agenda_cache_from_base(
 ) -> BTreeMap<(String, String), BTreeSet<String>> {
     let by_id: BTreeMap<&str, &BaseBlock> = blocks.iter().map(|b| (b.id.as_str(), b)).collect();
 
-    let template_pages = fold_template_pages(properties);
+    let template_pages = fold_template_pages(properties, AGENDA_TEMPLATE_KEYS);
     let contributes = |b: &BaseBlock| {
         b.deleted_at.is_none()
             && !b
@@ -3328,7 +3332,7 @@ fn fold_projected_agenda_from_base(
     properties: &[BaseProperty],
     today: chrono::NaiveDate,
 ) -> BTreeSet<ProjectedRow> {
-    let template_pages = fold_template_pages(properties);
+    let template_pages = fold_template_pages(properties, AGENDA_TEMPLATE_KEYS);
 
     // `block_properties` is keyed `(block_id, key)`, so at most one row each —
     // indexed once, the way `fold_agenda_cache_from_base` builds `by_id`.

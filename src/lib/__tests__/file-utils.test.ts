@@ -65,39 +65,85 @@ describe('guessMimeType', () => {
 })
 
 describe('extractFileInfo', () => {
-  it('extracts info from file with Tauri path', () => {
+  it('extracts info from file with Tauri path', async () => {
     const file = new File(['content'], 'test.png', { type: 'image/png' })
     Object.defineProperty(file, 'path', { value: '/tmp/test.png' })
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     expect(info.filename).toBe('test.png')
     expect(info.mimeType).toBe('image/png')
     expect(info.sizeBytes).toBe(7)
     expect(info.fsPath).toBe('/tmp/test.png')
   })
 
-  it('returns null fsPath when path is not available', () => {
+  it('returns null fsPath when path is not available', async () => {
     const file = new File(['data'], 'doc.pdf', { type: 'application/pdf' })
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     expect(info.fsPath).toBeNull()
   })
 
-  it('generates fallback filename for unnamed files', () => {
+  it('generates fallback filename for unnamed files', async () => {
     const file = new File(['pixels'], '', { type: 'image/png' })
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     expect(info.filename).toMatch(/^pasted-\d+$/)
   })
 
-  it('uses guessMimeType when file.type is empty', () => {
+  it('uses guessMimeType when file.type is empty', async () => {
     const file = new File(['data'], 'photo.jpg', { type: '' })
     Object.defineProperty(file, 'path', { value: '/tmp/photo.jpg' })
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     expect(info.mimeType).toBe('image/jpeg')
   })
 
-  it('prefers file.type over guessMimeType', () => {
+  it('prefers file.type over guessMimeType', async () => {
     const file = new File(['data'], 'doc.txt', { type: 'text/html' })
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     expect(info.mimeType).toBe('text/html')
+  })
+
+  // Matroska names each track's codec in the header; the bytes around it do not matter here.
+  const webm = (...codecs: string[]) =>
+    new Uint8Array([
+      0x1a,
+      0x45,
+      0xdf,
+      0xa3,
+      ...codecs
+        .join('\u0086')
+        .split('')
+        .map((c) => c.charCodeAt(0)),
+    ])
+
+  it.each([
+    ['one Opus track', ['A_OPUS'], 'audio/webm'],
+    ['one Vorbis track', ['A_VORBIS'], 'audio/webm'],
+    ['VP9 and Opus', ['V_VP9', 'A_OPUS'], 'video/webm'],
+    ['Opus, then AV1', ['A_OPUS', 'V_AV1'], 'video/webm'],
+    ['VP8 alone', ['V_VP8'], 'video/webm'],
+    ['H.264 and Opus', ['V_MPEG4/ISO/AVC', 'A_OPUS'], 'video/webm'],
+    ['no track it knows', [], 'video/webm'],
+  ])('reads what a .webm holds: %s', async (_label, codecs, mimeType) => {
+    const labelled = new File([webm(...codecs)], 'note.webm', { type: 'video/webm' })
+    expect((await extractFileInfo(labelled)).mimeType).toBe(mimeType)
+    const unlabelled = new File([webm(...codecs)], 'note.webm', { type: '' })
+    expect((await extractFileInfo(unlabelled)).mimeType).toBe(mimeType)
+  })
+
+  it('calls a .webm it cannot read a video, so the caller refuses it with a message', async () => {
+    const file = new File([webm('A_OPUS')], 'note.webm', { type: 'video/webm' })
+    vi.spyOn(file, 'slice').mockReturnValue({
+      text: () => Promise.reject(new DOMException('moved', 'NotReadableError')),
+    } as unknown as Blob)
+    expect((await extractFileInfo(file)).mimeType).toBe('video/webm')
+  })
+
+  it('reads the start of a .webm only', async () => {
+    const audio = webm('A_OPUS')
+    const late = (gap: number) =>
+      new File([audio, new Uint8Array(gap), webm('V_AV1')], 'long.webm', { type: 'video/webm' })
+    // The codec's name ends on the last byte read, then one past it.
+    const fits = 65_536 - audio.length - webm('V_AV1').length
+    expect((await extractFileInfo(late(fits))).mimeType).toBe('video/webm')
+    expect((await extractFileInfo(late(fits + 1))).mimeType).toBe('audio/webm')
   })
 })
 

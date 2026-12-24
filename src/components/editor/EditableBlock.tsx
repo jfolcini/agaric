@@ -166,7 +166,7 @@ export async function processFileAttachments(
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'>,
 ): Promise<void> {
   for (const file of files) {
-    const info = extractFileInfo(file)
+    const info = await extractFileInfo(file)
     const allowed = isAttachmentAllowed(info.mimeType, info.sizeBytes)
     if (!allowed.ok) {
       notify.error(t(allowed.reason, allowed.i18nContext))

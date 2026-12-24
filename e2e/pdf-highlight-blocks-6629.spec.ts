@@ -291,6 +291,31 @@ test.describe('A PDF highlight or comment becomes a block that links back to its
     expectPageTwoHighlight(await highlightBlocksOf(page, await highlightPageTwoAndSave(page)))
   })
 
+  test('Save follows the comment being typed, and saves it', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Open file report.pdf' }).click()
+    const reader = activeDialog(page)
+    await expect(reader.getByTestId('pdf-page-indicator')).toContainText('1 / 2', {
+      timeout: 15000,
+    })
+    const save = reader.getByTestId('pdf-save')
+    await reader.getByTestId('pdf-tool-comment').click()
+    await pinPdfComment(page, 1, 'No')
+    await expect(save).toBeEnabled()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect(save).toBeDisabled()
+    await page.keyboard.type('Ask Ana')
+    await expect(save).toBeEnabled()
+    await save.click()
+    await expect(reader).toBeHidden()
+
+    const rows = await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: BLOCK_GS_1 })
+    expect(rows.map((r) => r.filename)).toEqual(['report (annotated).pdf'])
+    const blocks = await highlightBlocksOf(page, rows[0]?.id ?? '')
+    expect(blocks.map(({ content, page: n }) => [content, n])).toEqual([['Ask Ana', '1']])
+  })
+
   test('undo takes the block back and leaves the PDF', async ({ page }) => {
     await openPage(page, 'Getting Started')
     const first = await highlightPageTwoAndSave(page)

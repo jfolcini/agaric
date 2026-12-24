@@ -24,7 +24,7 @@ import type {
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { blobToBase64, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
+import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -261,9 +261,7 @@ function handleAttach(ctx: SlashCommandContext): void {
           ctx.attachFiles([file])
           return
         }
-        const filename = file.name
-        const sizeBytes = file.size
-        const mimeType = file.type || guessMimeType(filename)
+        const { filename, mimeType, sizeBytes } = await extractFileInfo(file)
         const allowed = isAttachmentAllowed(mimeType, sizeBytes)
         if (!allowed.ok) {
           notify.error(ctx.t(allowed.reason, allowed.i18nContext))

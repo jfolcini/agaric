@@ -2387,6 +2387,39 @@ async fn projected_agenda_cache_basic_rebuild() {
     );
 }
 
+/// Every writer of the cache leaves out the repeating tasks of a journal
+/// template that is not marked as a template.
+#[tokio::test]
+async fn projected_agenda_cache_leaves_out_the_journal_template() {
+    let (pool, _dir) = test_pool().await;
+    let due = chrono::Local::now().format("%Y-%m-%d").to_string();
+    insert_repeating_block(&pool, "OWN", &due, None, "weekly", None, None, None).await;
+    insert_repeating_block(&pool, "JTASK", &due, None, "weekly", None, None, None).await;
+    insert_block(&pool, "JT", "page", "Day").await;
+    for sql in [
+        "UPDATE blocks SET parent_id = 'JT', page_id = 'JT' WHERE id = 'JTASK'",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         VALUES ('JT', 'journal-template', 'true')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    let blocks = || async {
+        sqlx::query_scalar::<_, String>("SELECT DISTINCT block_id FROM projected_agenda_cache")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+    };
+
+    rebuild_projected_agenda_cache(&pool).await.unwrap();
+    assert_eq!(blocks().await, ["OWN"], "the rebuild");
+    rebuild_projected_agenda_cache_split(&pool, &pool)
+        .await
+        .unwrap();
+    assert_eq!(blocks().await, ["OWN"], "the split rebuild");
+    update_projected_agenda_block(&pool, "JTASK").await.unwrap();
+    assert_eq!(blocks().await, ["OWN"], "the one-block refresh");
+}
+
 #[tokio::test]
 async fn projected_agenda_cache_respects_repeat_until() {
     let (pool, _dir) = test_pool().await;

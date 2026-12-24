@@ -276,6 +276,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## File attachments
 
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
+  A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
   The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image, or one that is a link, has no button.
@@ -288,6 +289,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
+  *Save* is available as soon as there is a highlight or a comment has text.
   A link to it copied into another block still names the original.
 - **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.

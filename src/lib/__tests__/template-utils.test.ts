@@ -541,13 +541,14 @@ describe('loadJournalTemplate', () => {
 })
 
 describe('loadTemplatePageIds', () => {
-  it('names the page templates and the journal template', async () => {
+  it('names the page templates and every page set as the journal template', async () => {
     stubTemplates({
       list_template_page_ids_in_space: () => ['PAGE_TEMPLATE'],
-      query_by_property: () => propertyPage([makeBlockRow({ id: 'JOURNAL_TEMPLATE' })]),
+      query_by_property: () =>
+        propertyPage([makeBlockRow({ id: 'JOURNAL_1' }), makeBlockRow({ id: 'JOURNAL_2' })]),
     })
     expect(await loadTemplatePageIds('SPACE_1')).toEqual(
-      new Set(['PAGE_TEMPLATE', 'JOURNAL_TEMPLATE']),
+      new Set(['PAGE_TEMPLATE', 'JOURNAL_1', 'JOURNAL_2']),
     )
   })
 

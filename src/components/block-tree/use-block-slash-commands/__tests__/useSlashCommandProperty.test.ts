@@ -604,7 +604,7 @@ describe('useSlashCommandProperty — attach', () => {
     }
   }
 
-  it('ships file bytes via add_attachment_with_bytes (#5282)', async () => {
+  function stubAttach(): void {
     stubPropertySlashInvoke({
       // `created_at` is epoch-ms (attachments.created_at is INTEGER since
       // migration 0081), not the ISO string the old literal carried.
@@ -618,6 +618,10 @@ describe('useSlashCommandProperty — attach', () => {
         created_at: 1_735_689_600_000,
       }),
     })
+  }
+
+  it('ships file bytes via add_attachment_with_bytes (#5282)', async () => {
+    stubAttach()
 
     await attach(new File([new Uint8Array([1, 2, 3, 4])], 'photo.png', { type: 'image/png' }))
 
@@ -631,6 +635,19 @@ describe('useSlashCommandProperty — attach', () => {
       filename: 'photo.png',
       mimeType: 'image/png',
       bytes: 'AQIDBA==',
+    })
+  })
+
+  it('sends a WebM that holds sound alone as audio', async () => {
+    stubAttach()
+
+    await attach(new File(['A_OPUS'], 'note.webm', { type: 'video/webm' }))
+
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'add_attachment_with_bytes',
+        expect.objectContaining({ filename: 'note.webm', mimeType: 'audio/webm' }),
+      )
     })
   })
 
