@@ -43,7 +43,7 @@ use tokio::sync::Notify;
 /// sync directly on `Focused(false)` therefore conflates the two: a
 /// device that simply lost focus would start running backgrounded-only
 /// maintenance (a noticeable pause while the user is still looking at
-/// the window), and the periodic sync tick would starve.
+/// the window), and a phone's periodic sync tick would starve.
 ///
 /// [`derive_app_state`] is the pure discrimination function: it takes
 /// the relevant window-state flags and returns which regime the app is
@@ -56,8 +56,8 @@ pub enum AppState {
     /// and maintenance work should behave as foreground.
     Foreground,
     /// The app is genuinely backgrounded — minimized, hidden, or
-    /// OS-suspended. Maintenance may run its heavier jobs and periodic
-    /// sync short-circuits.
+    /// OS-suspended. Maintenance may run its heavier jobs and a phone's
+    /// periodic sync short-circuits.
     Background,
 }
 

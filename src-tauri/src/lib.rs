@@ -1299,9 +1299,8 @@ fn build_materializer(
     //
     // Wire up the app-lifecycle hooks so the metrics-
     // snapshot task stops emitting debug-level log lines while
-    // the app is backgrounded on mobile. The same hooks are
-    // later passed into the sync daemon below so its periodic
-    // resync tick short-circuits when backgrounded.
+    // the app is backgrounded. The sync daemon below gets them
+    // through `sync_daemon_lifecycle`.
     let lifecycle = LifecycleHooks::new();
     // `setup` runs outside any tokio runtime, so the materializer
     // binds its startup tasks to Tauri's stored handle.
@@ -2292,7 +2291,7 @@ fn register_managed_state<R: tauri::Runtime>(
     // side effect of a real minimize/hide. We must NOT treat plain
     // focus-loss as backgrounded, or maintenance jobs gated on
     // `!is_foreground` would fire while the user is still looking at the
-    // window and the periodic sync tick would starve. So on focus-loss
+    // window. So on focus-loss
     // we query the window (`is_visible()` / `is_minimized()`) and let
     // the pure `agaric_sync::foreground::derive_app_state` decide the regime. The
     // mobile-only `Suspended` / `Resumed` events are unambiguous OS
