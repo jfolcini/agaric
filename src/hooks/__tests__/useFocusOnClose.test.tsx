@@ -83,6 +83,28 @@ describe('useFocusOnClose', () => {
     expect(giveBack).not.toHaveBeenCalled()
   })
 
+  // As a browser may leave it once the focused element is taken out of the page.
+  it('gives it back when no element at all has it', () => {
+    const view = opened()
+    view.rerender(<Overlay open={false} there={false} />)
+    const none = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(null)
+    vi.runAllTimers()
+    none.mockRestore()
+    expect(giveBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('with nobody to give it to, takes it off the closing overlay', () => {
+    const Plain = ({ open }: { open: boolean }) => {
+      useFocusOnClose(open)
+      return <Dialog state={open ? 'open' : 'closed'} field="Field" />
+    }
+    const view = render(<Plain open />)
+    act(() => view.getByRole('textbox', { name: 'Field' }).focus())
+    view.rerender(<Plain open={false} />)
+    act(() => void vi.runAllTimers())
+    expect(document.body).toHaveFocus()
+  })
+
   it('does nothing once the overlay is open again', () => {
     const view = opened()
     view.rerender(<Overlay open={false} />)

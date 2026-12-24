@@ -3,13 +3,15 @@
  * Android's Back. What it hides, and Escape's order, need a browser: `e2e/focus-mode.spec.ts`.
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FocusModeExit } from '@/components/layout/FocusModeExit'
+import { setActiveEditor } from '@/editor/active-editor'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
 import {
   __resetBackHandlersForTests,
@@ -83,6 +85,7 @@ describe('FocusModeProvider', () => {
   it('turns on and off by its event, and by the button', async () => {
     const { container } = renderFocusMode()
     expect(exitButton()).toBeNull()
+    expect(toast).not.toHaveBeenCalled()
     toggle()
     expect(exitButton()).not.toBeNull()
     expect(await axe(container)).toHaveNoViolations()
@@ -155,19 +158,89 @@ describe('FocusModeProvider', () => {
     expect(toast).toHaveBeenCalledExactlyOnceWith(t('focusMode.enteredTouch'), { id: 'focus-mode' })
   })
 
-  it('moves the focus of a control it hid to the notes', async () => {
-    render(
-      <FocusModeProvider>
-        <button type="button">Sidebar row</button>
-        <div id="main-content" tabIndex={-1} />
-      </FocusModeProvider>,
-    )
-    const row = screen.getByRole('button', { name: 'Sidebar row' })
-    row.focus()
-    // As `display: none` leaves it.
-    row.getClientRects = () => [] as unknown as DOMRectList
-    toggle()
-    await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
+  describe('the focus', () => {
+    const RECT = [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList
+    const HIDDEN = [] as unknown as DOMRectList
+    const notes = () => document.getElementById('main-content')
+    const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    /** A control beside the notes, focused, drawn or, as `display: none` leaves it, not. */
+    function renderRow(rects: DOMRectList) {
+      const view = render(
+        <FocusModeProvider>
+          <button type="button">Sidebar row</button>
+          <div id="main-content" tabIndex={-1} />
+        </FocusModeProvider>,
+      )
+      const row = screen.getByRole('button', { name: 'Sidebar row' })
+      row.focus()
+      row.getClientRects = () => rects
+      return { ...view, row }
+    }
+
+    it('of a control it hid goes to the notes', async () => {
+      renderRow(HIDDEN)
+      toggle()
+      await settled()
+      expect(notes()).toHaveFocus()
+    })
+
+    it('of a control still shown stays', async () => {
+      const { row } = renderRow(RECT)
+      toggle()
+      await settled()
+      expect(row).toHaveFocus()
+    })
+
+    it('goes to the notes when nothing has it', async () => {
+      const { row } = renderRow(RECT)
+      row.blur()
+      vi.spyOn(document.body, 'getClientRects').mockReturnValue(RECT)
+      toggle()
+      await settled()
+      expect(notes()).toHaveFocus()
+    })
+  })
+
+  describe('the notes', () => {
+    /** The notes scrolled by `scrollTop`, a block at their top that the change of layout moves by 40. */
+    function renderNotes(scrollTop: number): HTMLElement {
+      render(
+        <FocusModeProvider>
+          <FocusModeExit />
+          <main id="main-content">
+            <div data-page-block-id="A" />
+          </main>
+        </FocusModeProvider>,
+      )
+      const box = document.getElementById('main-content') as HTMLElement
+      box.scrollTop = scrollTop
+      box.getBoundingClientRect = () => new DOMRect(0, 0, 300, 600)
+      const row = box.firstElementChild as HTMLElement
+      row.getBoundingClientRect = () => new DOMRect(0, exitButton() === null ? 10 : 50, 300, 20)
+      return box
+    }
+
+    it('keep the block at their top where it was', () => {
+      const box = renderNotes(100)
+      toggle()
+      expect(box.scrollTop).toBe(140)
+    })
+
+    it('stay at their top, where the title shows', () => {
+      const box = renderNotes(0)
+      toggle()
+      expect(box.scrollTop).toBe(0)
+    })
+
+    it.each([true, false])('scroll to the caret of an editor being typed in: %s', (isFocused) => {
+      const scrollIntoView = vi.fn()
+      setActiveEditor({ isFocused, commands: { scrollIntoView } } as unknown as Editor)
+      onTestFinished(() => setActiveEditor(null))
+      renderNotes(0)
+      toggle()
+      expect(scrollIntoView).toHaveBeenCalledTimes(isFocused ? 1 : 0)
+    })
   })
 
   describe('the Back of Android', () => {
