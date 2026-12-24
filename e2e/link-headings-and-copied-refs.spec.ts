@@ -153,16 +153,15 @@ test.describe('picking a heading after `[[Page#` @editor @pages', () => {
   })
 
   for (const [text, stores] of [
-    ['', (id: string) => `{{embed ((${id}))}}`],
-    ['see', (id: string) => `see!((${id}))`],
+    ['![[Garden#', (id: string) => `{{embed ((${id}))}}`],
+    ['see![[Garden#', (id: string) => `see!((${id}))`],
   ] as const) {
-    test(`\`![[Garden#\` in Edit as Markdown after "${text}" stores ${stores('id')}`, async ({
-      page,
-    }) => {
+    test(`\`${text}\` in Edit as Markdown stores \`${stores('id')}\``, async ({ page }) => {
       const [beds] = await makePage(page, 'Garden', ['# Beds'])
-      const [host] = await makePage(page, 'Host', [text])
+      const [host] = await makePage(page, 'Host', ['old'])
       await openSource(page, 'Host')
-      await page.keyboard.type('![[Garden#', { delay: 20 })
+      await page.keyboard.press('Shift+Home')
+      await page.keyboard.type(text, { delay: 20 })
       await expect(options(page)).toHaveText([/Beds/, /Garden/])
       await page.keyboard.press('Enter')
       await page.getByRole('button', { name: 'Save (1 change)' }).click()
