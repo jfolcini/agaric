@@ -31,3 +31,5 @@ Each with `just falsify <file> <old> <new> -- <the suite>`.
 Edited assertions: `fts-text` and `links-fts-strip` pinned that the mock tells accents apart, as the index did; *Link it* pinned that a page *cafe* leaves a decomposed *café* alone, which it now links whole; `whole_word_counts_every_letter_as_a_word_character` runs the literal pattern on a text without accents.
 
 Ran: the related nextest and vitest suites, the conformance fixtures, clippy, and `search-toggles`, `search-results`, `search-replace`, `search-shown-text-6277` and `unlinked-references` on the bridge. The full lanes are CI's.
+
+Timings at 100K blocks, `query_bench` against `main` in turns: `rebuild_fts_index` about 2.9 s on both, `search_fts` about 20 ms on both. `bench-slo` on the branch is within every budget, the two-letter probes included; its texts are ASCII. Two-letter terms on accented text were timed outside the repo only: 0.1 to 0.4 s for a term few blocks hold.
