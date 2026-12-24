@@ -71,6 +71,8 @@ export async function falsify(file, oldText, newText, command, { log = console.l
     throw err
   }
 
+  // An uncommitted fix undone by the mutation is HEAD's text already: no commit took it.
+  const undoesToHead = committed(path) === mutated
   const backup = join(dir, basename(path))
   copyFileSync(path, backup)
   log(`falsify: backup of ${path} at ${backup}`)
@@ -96,7 +98,7 @@ export async function falsify(file, oldText, newText, command, { log = console.l
       proc.once('error', fail)
       proc.once('close', (code) => done(code ?? 1))
     })
-    if (committed(path) === mutated) {
+    if (!undoesToHead && committed(path) === mutated) {
       throw new Error(
         `a commit made during the run holds the mutation of ${file}. The file is restored: commit it again.`,
       )

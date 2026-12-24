@@ -124,3 +124,20 @@ void test('a commit that took the mutation is an error, not a caught mutation', 
     assert.equal(readFileSync(file, 'utf8'), 'limit = 100\n')
   })
 })
+
+void test('undoing an uncommitted fix is a caught mutation, though HEAD holds that text', () => {
+  withFile('limit = 101\n', (file) => {
+    const dir = dirname(file)
+    const env = scrubbedGitEnv(dir)
+    const git = initScratchRepo(dir, env)
+    git('add', 'code.txt')
+    git('commit', '-qm', 'first')
+    writeFileSync(file, 'limit = 100\n')
+    const r = spawnSync('node', [SCRIPT, file, '100', '101', '--', 'false'], {
+      encoding: 'utf8',
+      env,
+    })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.equal(readFileSync(file, 'utf8'), 'limit = 100\n')
+  })
+})

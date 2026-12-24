@@ -2010,7 +2010,7 @@ files = '^scripts/check-bench-lane-coverage\.mjs$'
 stages = ["manual"]
 
 # verify-ci-equivalent.sh's fixture suite: probe-DB isolation, the dev.db
-# migration-gap preflight and the caller-SKIP union. Manual stage: runs in CI.
+# migration-gap preflight and the caller-SKIP union. Manual stage.
 # WHY: two concurrent pushes deleted each other's probe DB — #3257
 [[repos.hooks]]
 id = "verify-ci-equivalent-selftest"

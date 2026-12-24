@@ -269,11 +269,17 @@ const REAL_BACKEND_SPECS = [
 ]
 
 // A listed spec named in a mock run would answer "No tests found", or pass on its
-// `@mock-only` tests alone, with nothing said about the rest.
+// `@mock-only` tests alone, with nothing said about the rest. A caller that passes
+// `--pass-with-no-tests` (e2e-related.sh) knows, and runs the bridge itself.
 const unrun = REAL_BACKEND_SPECS.filter((spec) =>
   process.argv.some((arg) => arg.split(/[/:]/).includes(spec)),
 )
-if (!REAL_BACKEND && !process.env['CI'] && unrun.length > 0) {
+if (
+  !REAL_BACKEND &&
+  !process.env['CI'] &&
+  !process.argv.includes('--pass-with-no-tests') &&
+  unrun.length > 0
+) {
   const specs = unrun.map((spec) => `e2e/${spec}`).join(' ')
   console.warn(
     `The mock runs only the @mock-only tests of: ${specs}\nRun them on the real commands: just e2e-bridge ${specs}\n`,
