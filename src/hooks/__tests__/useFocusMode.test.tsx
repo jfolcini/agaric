@@ -21,7 +21,7 @@ import {
   registerBackHandler,
   runBackChain,
 } from '@/lib/back-chain'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import { TOGGLE_FOCUS_MODE_EVENT } from '@/lib/overlay-events'
 import { useJournalStore } from '@/stores/journal'
@@ -178,6 +178,20 @@ describe('FocusModeProvider', () => {
       t('focusMode.enteredKeys', { escape: 'Esc', toggle: '⌘⇧J' }),
       { id: 'focus-mode' },
     )
+  })
+
+  it('says it is left in the language the app has by then', async () => {
+    const before = i18n.language
+    i18n.addResourceBundle('qa', 'translation', { 'focusMode.left': 'QA-LEFT' })
+    onTestFinished(async () => {
+      await act(() => i18n.changeLanguage(before))
+      i18n.removeResourceBundle('qa', 'translation')
+    })
+    renderFocusMode()
+    toggle()
+    await act(() => i18n.changeLanguage('qa'))
+    toggle()
+    expect(announce).toHaveBeenCalledExactlyOnceWith('QA-LEFT')
   })
 
   it('names the button where there is no keyboard', () => {

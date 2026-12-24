@@ -41,6 +41,8 @@ mod trashed_tag_name_tests;
 #[cfg(test)]
 mod travels_with_a_page_tests;
 #[cfg(test)]
+mod two_device_first_write_tests;
+#[cfg(test)]
 mod two_device_move_proptest;
 #[cfg(test)]
 mod two_device_move_tests;
