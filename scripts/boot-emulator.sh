@@ -4,7 +4,7 @@
 set -euo pipefail
 
 : "${ANDROID_HOME:?}"
-image="$(cd "$ANDROID_HOME" && echo system-images/*/default/x86_64)"
+image="$(bash "$(dirname "${BASH_SOURCE[0]}")/pins.sh" version android-system-image)"
 log="${RUNNER_TEMP:-/tmp}/emulator.log"
 adb="$ANDROID_HOME/platform-tools/adb"
 
@@ -13,7 +13,7 @@ adb="$ANDROID_HOME/platform-tools/adb"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force \
-  --name smoke --package "${image//\//;}" <<<no
+  --name smoke --package "system-images;android-${image%%_*};default;x86_64" <<<no
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
   -no-snapshot -gpu swiftshader_indirect >"$log" 2>&1 &
 

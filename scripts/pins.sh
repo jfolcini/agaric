@@ -108,14 +108,22 @@ pin_bin() {
   esac
 }
 
+pin_installed() {
+  # tauri-driver has no `--version`; cargo keeps a record of what it installed.
+  if [ "$1" = tauri-driver ]; then
+    cargo install --list | sed -n 's/^tauri-driver v\([0-9.]*\).*/\1/p'
+  else
+    "$(pin_bin "$1")" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1
+  fi
+}
+
 # A `.crate` is compiled with the Cargo.lock inside it, whose checksums cover
 # its dependencies; any other asset holds the binary itself.
 pin_install() {
   local name="$1" platform version line file bin found dest="${CARGO_HOME:-$HOME/.cargo}/bin"
   version="$(pin_version "$name")"
   bin="$(pin_bin "$name")"
-  if command -v "$bin" >/dev/null 2>&1 \
-    && [ "$("$bin" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" = "$version" ]; then
+  if command -v "$bin" >/dev/null 2>&1 && [ "$(pin_installed "$name")" = "$version" ]; then
     return
   fi
   platform="$(pin_platform)"

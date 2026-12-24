@@ -1,6 +1,6 @@
 // Tests for pins.txt, scripts/pins.mjs and scripts/pins.sh.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -622,6 +622,31 @@ void describe('pins.sh install', () => {
       run()
       assert.equal(installed(dir), 'tool 1.2.3\n')
     })
+  })
+
+  void it("reads tauri-driver's version from cargo's record of what it installed", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pins-driver-'))
+    const run = (version) => {
+      writeFileSync(join(dir, 'cargo'), `#!/bin/sh\necho 'tauri-driver v${version} (/crate):'\n`, {
+        mode: 0o755,
+      })
+      return spawnSync('bash', [join(ROOT, 'scripts/pins.sh'), 'install', 'tauri-driver'], {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env['PATH']}`,
+          PINS_FILE: join(dir, 'pins.txt'),
+        },
+        encoding: 'utf8',
+      }).stderr
+    }
+    try {
+      writeFileSync(join(dir, 'pins.txt'), 'version tauri-driver 1.2.3 -\n')
+      writeFileSync(join(dir, 'tauri-driver'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+      assert.equal(run('1.2.3'), '')
+      assert.match(run('1.2.2'), /no `asset tauri-driver/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   void it('fails naming an older copy that stays first on PATH', () => {

@@ -28,7 +28,8 @@ runs:
   using: composite
   steps:
     - name: Fetch the pinned Node (sha256-checked)
-      # Into the tool cache, where the step below finds it and downloads nothing.
+      # Into the tool cache, in place of the runner image's copy, where the step
+      # below finds it and downloads nothing.
       id: node
       shell: bash
       env:
@@ -42,8 +43,6 @@ runs:
         cache="$RUNNER_TOOL_CACHE"
         if [ "$RUNNER_OS" = Windows ]; then cache="$(cygpath -u "$cache")"; fi
         dir="$cache/node/$version/$arch"
-        # Already in the runner image.
-        [ ! -e "$dir.complete" ] || exit 0
         tmp="$(mktemp -d)"
         bash scripts/pins.sh fetch "$PIN" "$platform" "$tmp/node"
         mkdir "$tmp/out"

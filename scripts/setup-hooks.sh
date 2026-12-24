@@ -40,9 +40,9 @@ warn() { printf '  \033[33m! %s\033[0m\n' "$*"; }
 OS="$(uname -s)"
 
 # Cargo / local binaries land here; make sure they're visible to the rest of
-# the script (a fresh shell may not have sourced the cargo env yet). Appended,
-# so an old copy the user's own PATH puts first is reported, not hidden.
-export PATH="$PATH:$HOME/.cargo/bin:$HOME/.local/bin"
+# the script (a fresh shell may not have sourced the cargo env yet), before any
+# copy of the same tool from the distro.
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 
 # pkg_install <brew-name> <apt-name> <binary> — install a system package via
 # the platform package manager, or warn with a manual hint. (apt name doubles
