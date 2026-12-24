@@ -35,7 +35,6 @@ import {
   setRowTaskState,
 } from '@/hooks/block-value-write'
 import {
-  movedDates,
   movedFields,
   type PlacedTask,
   RESCHEDULE_FIELDS,
@@ -342,7 +341,8 @@ function BlockListItemInner({
   const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placed)
 
   const moveTo = async (date: string | null): Promise<void> => {
-    if (task && (await setRowTaskDates(task, movedDates(dates, date, fields)))) onDateChanged?.()
+    const moved = Object.fromEntries(movedFields(dates, fields).map((field) => [field, date]))
+    if (task && (await setRowTaskDates(task, moved))) onDateChanged?.()
   }
 
   const reschedule = (date: string | null): void => {

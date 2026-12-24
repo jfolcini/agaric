@@ -143,6 +143,7 @@ async function createAgent(name: string): Promise<string> {
     name,
     mode: 'read_write',
     spaceIds: null,
+    readOnlySpaceIds: [],
   })
   return agent.token
 }

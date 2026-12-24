@@ -55,6 +55,35 @@ pub fn nfc_normalise(input: &str) -> String {
     input.nfc().collect()
 }
 
+pub use unicode_normalization::char::is_combining_mark;
+
+/// `c` as the search index compares it, in its own case: `é` → `e`, `Ñ` →
+/// `N`, and `None` for a combining mark the index skips.
+///
+/// It is FTS5's `remove_diacritics`, which takes the accents off ASCII letters
+/// only: `ά`, `й` and `ø` stay. `accent_folding_matches_the_index_tokenizer`
+/// (`agaric-store/src/fts/tests.rs`) holds the two together.
+#[must_use]
+pub fn without_accent(c: char) -> Option<char> {
+    use unicode_normalization::UnicodeNormalization;
+    /// Bit `n` is U+0300 + n: `sqlite3Fts5UnicodeIsdiacritic`'s two masks.
+    const SKIPPED_MARKS: u64 = 0x0003_61F8_0802_9FDF;
+    if c.is_ascii() {
+        return Some(c);
+    }
+    if let Some(bit) = u32::from(c).checked_sub(0x300)
+        && bit < u64::BITS
+        && SKIPPED_MARKS >> bit & 1 == 1
+    {
+        return None;
+    }
+    let mut parts = std::iter::once(c).nfd();
+    match parts.next() {
+        Some(base) if base.is_ascii_alphabetic() && parts.all(is_combining_mark) => Some(base),
+        _ => Some(c),
+    }
+}
+
 /// Strip a single layer of matching surrounding quotes (`"…"` or `'…'`)
 /// from a frontmatter scalar value — the symmetric counterpart of the
 /// exporter's `yaml_flow_item` quoting. YAML quoting is preserved on export

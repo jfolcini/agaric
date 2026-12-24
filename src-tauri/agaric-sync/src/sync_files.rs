@@ -73,8 +73,8 @@ pub struct MissingAttachment {
 /// request to this peer leaves it out for as long as the attachment's row is
 /// the one the offer was refused against. The file is not given up on: another
 /// peer has its own record and is still asked, a row whose size or hash changes
-/// is asked for again, and the record is memory only, so a restart asks every
-/// peer again.
+/// is asked for again, a press on Sync forgets the record of the peer it
+/// syncs with, and the record is memory only, so a restart asks every peer again.
 #[derive(Debug, Default)]
 pub struct RefusedOffers(std::sync::Mutex<HashMap<String, (i64, Option<String>)>>);
 

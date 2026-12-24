@@ -673,8 +673,8 @@ impl SyncScheduler {
         }
     }
 
-    /// The record of `peer_id`'s refused offers, kept for as long as the
-    /// scheduler lives. `peer_id` is the key [`Self::try_lock_peer`] takes, so
+    /// The record of `peer_id`'s refused offers, kept until
+    /// [`Self::forget_refused_offers`]. `peer_id` is the key [`Self::try_lock_peer`] takes, so
     /// both roles of a session reach the same record.
     pub fn refused_offers(&self, peer_id: &str) -> Arc<RefusedOffers> {
         Arc::clone(
@@ -684,6 +684,16 @@ impl SyncScheduler {
                 .entry(peer_id.to_string())
                 .or_default(),
         )
+    }
+
+    /// Ask `peer_id` again for the files it was refused, which it may have
+    /// repaired since. A press on Sync does. `peer_id` is as for
+    /// [`Self::refused_offers`].
+    pub fn forget_refused_offers(&self, peer_id: &str) {
+        self.refused_offers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(peer_id);
     }
 
     /// Register a per-session sink wrapper for streaming progress to the

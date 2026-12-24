@@ -6,11 +6,11 @@ On a Mac, press `⌘` where this page says `Ctrl`, and `⌥` where it says `Alt`
 
 ## Set it up
 
-1. Open *Journal* in the sidebar, or in the bar at the bottom of a phone. Press *Today* at the top, or tap *Journal* once more on a phone.
-2. Click the grey words *Start writing* and write a line. `Enter` starts the next one. Later, press *Add block* under the last line to go on. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
+1. Open *Journal* in the sidebar, or in the bar at the bottom of a phone. Press *Today* at the top, or *Journal* once more.
+2. Click the grey words *Start writing* and write a line. `Enter` starts the next one. Later, click below the last line to go on. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
 3. Type `[ ]` and a space at the start of a line to make it a task. `Enter` gives you the next task, and `Enter` on an empty one ends the list.
 
-That is a journal. It opens on the day you last looked at, so press *Today* (`Alt+T`) each morning. Or let it start there: *Settings*, *General*, *Open on startup*, *Today's journal*.
+That is a journal. It opens on the day you last looked at, so press *Today* (`Alt+T`) or *Journal* once more each morning. Or let it start there: *Settings*, *General*, *Open on startup*, *Today's journal*.
 
 Write for a few days before you add a template: by then you know which headings you want.
 

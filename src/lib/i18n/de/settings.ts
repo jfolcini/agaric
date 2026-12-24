@@ -246,6 +246,8 @@ export const settings: Record<string, string> = {
   'agentAccess.toggleOnSuccess': 'Agentenzugriff aktiviert',
   'agentAccess.toggleOffSuccess': 'Agentenzugriff deaktiviert',
   'agentAccess.toggleFailed': 'Agentenzugriff konnte nicht umgeschaltet werden',
+  'agentAccess.notListening':
+    'Agenten können sich gerade nicht verbinden: Agaric konnte den Socket unten nicht öffnen. Schalte den Schalter aus und wieder ein oder starte Agaric neu.',
   'agentAccess.foreignPathBridge':
     'Ein anderes agaric-mcp liegt in deinem PATH unter {{path}}, daher führen Skripte und Agenten womöglich dieses statt des Programms dieser App aus. Entferne es und starte Agaric neu, damit das aktuelle dort liegt.',
   'agentAccess.socketPathLabel': 'Socket-Pfad',

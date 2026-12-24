@@ -54,10 +54,15 @@ macro_rules! ids_and_tokens_primer {
         "Ids are 26-character ULIDs in uppercase Crockford base32 \
          (e.g. 01HZY3V9Q8K2M4N6P7R8S9T0VW). Take them from tool results; never \
          invent one.\n\
-         Block content refers to things by id:\n\
-         - `[[ULID]]` links a page\n\
-         - `#[ULID]` applies a tag\n\
-         - `((ULID))` references a block\n"
+         Block content you read names what it refers to; text read this way can be \
+         written back as it is in the same space (in another, a name links that \
+         space's page or tag, made new when it has none):\n\
+         - `[[Title]]` links a page\n\
+         - `#name` or `#[[a name]]` applies a tag\n\
+         - `[[Title#^ULID]]` or `[[Title#Heading]]` references a block\n\
+         Where a name would not read back as the same one, as a page in another \
+         space, the text keeps the ids: `[[ULID]]`, `#[ULID]`, `((ULID))`. Written \
+         content may use either.\n"
     };
 }
 
@@ -123,7 +128,8 @@ impl agents::McpAgentMode {
                  user-visible activity feed and is reversible from the app.\n",
                 ids_and_tokens_primer!(),
                 read_tools_primer!(),
-                "Writes: a write that creates blocks returns them with their ids. `capture` \
+                "Writes: `list_spaces` gives your `access` to each space; a write in a \
+                 space you may only read is refused. A write that creates blocks returns them with their ids. `capture` \
                  also takes `today` or `yesterday` as its date.\n\
                  Undo: a write that changed something returns `op_refs`; pass them to \
                  `undo` to revert it. `delete_block` is a soft delete that `restore_block` \
@@ -921,6 +927,8 @@ pub async fn bind_socket(pipe_path: &Path) -> Result<SocketKind, AppError> {
 /// `get_mcp_recent_activity` command, so the feed survives enable/disable
 /// cycles. `lifecycle` surfaces connection counts and the disconnect signal
 /// to Settings; `None` for headless / test callers.
+///
+/// Returns what [`spawn_mcp_task_with_server`] does, or `None` while MCP is off.
 #[expect(clippy::too_many_arguments)]
 pub fn spawn_mcp_task<R: tauri::Runtime>(
     app_data_dir: &Path,
@@ -931,13 +939,13 @@ pub fn spawn_mcp_task<R: tauri::Runtime>(
     device_id: String,
     activity_ring: Arc<std::sync::Mutex<activity::ActivityRing>>,
     lifecycle: Option<McpLifecycle>,
-) {
+) -> Option<tokio::sync::oneshot::Receiver<()>> {
     if !mcp_enabled(app_data_dir) {
         tracing::info!(
             target: "mcp",
             "MCP disabled ({} marker absent)", MCP_ENABLED_MARKER,
         );
-        return;
+        return None;
     }
 
     let socket_path = default_mcp_socket_path(app_data_dir);
@@ -970,7 +978,7 @@ pub fn spawn_mcp_task<R: tauri::Runtime>(
         agents: agents::AgentStore::new(read_pool, write_pool),
         activity_ctx: Some(activity_ctx),
     };
-    spawn_mcp_task_with_server(socket_path, server, lifecycle);
+    Some(spawn_mcp_task_with_server(socket_path, server, lifecycle))
 }
 
 /// Spawn the MCP task against a caller-supplied server and socket path, so
@@ -979,15 +987,20 @@ pub fn spawn_mcp_task<R: tauri::Runtime>(
 /// When `lifecycle` is `Some`, `task_running` is `true` from this call until
 /// the spawned task ends; each per-connection task increments / decrements
 /// `active_connections` and `select!`s on the disconnect signal.
+///
+/// The returned receiver resolves, with an error that means nothing, once the
+/// socket is bound or the bind failed; `task_running` tells which.
 pub fn spawn_mcp_task_with_server<RO, RW>(
     socket_path: PathBuf,
     server: server::McpServer<RO, RW>,
     lifecycle: Option<McpLifecycle>,
-) where
+) -> tokio::sync::oneshot::Receiver<()>
+where
     RO: server::ToolRegistry,
     RW: server::ToolRegistry,
 {
     let server = Arc::new(server);
+    let (settled, bind_settled) = tokio::sync::oneshot::channel::<()>();
     // Armed and marked running here, not at the task's first poll: a disable
     // that lands in between must find a task to wait for, and must close a
     // gate the task does not open again. A previous disable left `enabled`
@@ -1002,6 +1015,7 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
     tauri::async_runtime::spawn(async move {
         match bind_socket(&socket_path).await {
             Ok(socket) => {
+                drop(settled);
                 if let Err(e) = server::serve(socket, server, lifecycle.clone()).await {
                     tracing::error!(
                         target: "mcp",
@@ -1022,11 +1036,14 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
                 );
             }
         }
+        // After a failed bind `settled` drops when this block ends, so its
+        // receiver finds the flag already cleared.
         if let Some(ref lc) = lifecycle {
             lc.task_running
                 .store(false, std::sync::atomic::Ordering::Release);
         }
     });
+    bind_settled
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,7 +1080,7 @@ pub(crate) mod test_support {
         let pool = crate::db::init_pool(&dir.path().join("mcp.db"))
             .await
             .unwrap();
-        let agent = insert_agent(&pool, name, mode, space_ids)
+        let agent = insert_agent(&pool, name, mode, space_ids, vec![])
             .await
             .unwrap()
             .expect("the name is free");
@@ -1361,6 +1378,30 @@ mod tests {
         );
     }
 
+    /// Settings reads `is_running` as soon as the receiver resolves, to say
+    /// that nothing listens.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_bind_has_cleared_running_once_it_settles() {
+        let (pool, _agent, dir) =
+            test_support::vault_with_agent("a", agents::McpAgentMode::ReadOnly, None).await;
+        // A file where the socket's folder belongs.
+        let blocked = dir.path().join("file");
+        std::fs::write(&blocked, b"").unwrap();
+        for (socket_path, running) in [
+            (blocked.join(MCP_SOCKET_FILENAME), false),
+            (dir.path().join(MCP_SOCKET_FILENAME), true),
+        ] {
+            let lifecycle = McpLifecycle::new();
+            let server = Arc::into_inner(test_support::real_server(pool.clone(), None)).unwrap();
+            let settled =
+                spawn_mcp_task_with_server(socket_path.clone(), server, Some(lifecycle.clone()));
+            let _ = settled.await;
+            assert_eq!(lifecycle.is_running(), running, "{}", socket_path.display());
+            lifecycle.shutdown();
+        }
+    }
+
     /// The `agaric-mcp` binary built by `cargo build --bin agaric-mcp`.
     #[cfg(all(unix, feature = "ci-smoke"))]
     fn bridge_binary() -> std::path::PathBuf {
@@ -1451,7 +1492,7 @@ mod tests {
         let (pool, agent, dir) =
             test_support::vault_with_agent("Smoke", agents::McpAgentMode::ReadOnly, None).await;
         // A live agent a lookup could wrongly fall back to.
-        agents::insert_agent(&pool, "Live", agents::McpAgentMode::ReadOnly, None)
+        agents::insert_agent(&pool, "Live", agents::McpAgentMode::ReadOnly, None, vec![])
             .await
             .unwrap()
             .unwrap();

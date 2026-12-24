@@ -19,7 +19,8 @@ pub async fn list_mcp_agents_inner(pool: &SqlitePool) -> Result<Vec<McpAgent>, A
 }
 
 /// Create an agent and return it with its token. `space_ids: None` grants
-/// every space, including spaces created later.
+/// every space, including spaces created later. `read_only_space_ids` are
+/// those of `space_ids` a read-write agent may only read.
 ///
 /// # Errors
 ///
@@ -27,13 +28,16 @@ pub async fn list_mcp_agents_inner(pool: &SqlitePool) -> Result<Vec<McpAgent>, A
 /// blank after trimming, holds a control character or is longer than
 /// [`MAX_AGENT_NAME_LEN`]; [`ValidationCode::DuplicateAgentName`] for a name
 /// another agent holds in any letter case; uncoded `Validation` for an empty
-/// space list or one naming a space that is not live.
+/// space list or one naming a space that is not live, and for
+/// `read_only_space_ids` that are not some, but not all, of a read-write
+/// agent's `space_ids`: an agent that writes nowhere is read-only.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn create_mcp_agent_inner(
     pool: &SqlitePool,
     name: String,
     mode: McpAgentMode,
     space_ids: Option<Vec<SpaceId>>,
+    read_only_space_ids: Vec<SpaceId>,
 ) -> Result<McpAgent, AppError> {
     let name = valid_agent_name(&name)?;
     let space_ids: Option<Vec<String>> =
@@ -50,7 +54,21 @@ pub async fn create_mcp_agent_inner(
             return Err(AppError::validation(format!("space {dead} does not exist")));
         }
     }
-    agents::insert_agent(pool, name, mode, space_ids)
+    let read_only: Vec<String> = read_only_space_ids
+        .into_iter()
+        .map(SpaceId::into_string)
+        .collect();
+    let listed = space_ids.as_deref().unwrap_or_default();
+    if !read_only.is_empty()
+        && (mode == McpAgentMode::ReadOnly
+            || !read_only.iter().all(|id| listed.contains(id))
+            || listed.iter().all(|id| read_only.contains(id)))
+    {
+        return Err(AppError::validation(
+            "the spaces an agent only reads are some, not all, of a read-write agent's".into(),
+        ));
+    }
+    agents::insert_agent(pool, name, mode, space_ids, read_only)
         .await?
         .ok_or_else(|| {
             AppError::validation_coded(
@@ -108,8 +126,9 @@ pub async fn create_mcp_agent(
     name: String,
     mode: McpAgentMode,
     space_ids: Option<Vec<SpaceId>>,
+    read_only_space_ids: Vec<SpaceId>,
 ) -> Result<McpAgent, AppError> {
-    create_mcp_agent_inner(&pool.0, name, mode, space_ids)
+    create_mcp_agent_inner(&pool.0, name, mode, space_ids, read_only_space_ids)
         .await
         .map_err(sanitize_internal_error)
 }

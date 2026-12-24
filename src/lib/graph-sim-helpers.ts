@@ -225,7 +225,7 @@ function drawEdges(edgeLayer: GSel, simEdges: GraphEdge[]): LinkSel {
       return `${s}->${t}`
     })
     .join('line')
-    .attr('stroke', 'var(--graph-edge)')
+    .attr('stroke', 'var(--graph-node)')
     .attr('stroke-opacity', (d: GraphEdge) => {
       const count = Math.max(1, d.ref_count ?? 1)
       return Math.min(EDGE_OPACITY_BASE + EDGE_OPACITY_STEP * (count - 1), EDGE_OPACITY_MAX)

@@ -767,11 +767,12 @@ async fn run_select_loop(
             //
             // When the app is backgrounded (`lifecycle.is_foreground`
             // == false), short-circuit the body so we don't spin up DB
-            // queries and network connections while the user isn't looking.
+            // queries and network connections while the user isn't looking
+            // (a phone; a computer's hooks never background).
             // We still drain the tick so the interval timer's internal
             // cursor doesn't fall behind, but skip the expensive parts.
             _ = resync_interval.tick() => {
-                // Asked before the foreground gate, since a minimized app has
+                // Asked before the foreground gate, since a backgrounded app has
                 // to follow the network too. A session in flight keeps its endpoint,
                 // and the next tick asks again. A connection not yet counted as a
                 // session (in its handshake, or awaiting its first frame) closes with
@@ -4251,7 +4252,7 @@ mod tests {
     /// a stored `peer_refs.last_address` carries, and what every direct caller
     /// of `try_sync_with_peer` in the test suites carries. It must never open
     /// the gate.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn the_probe_gate_only_opens_for_a_peer_mdns_is_still_announcing_4299() {
         let now = tokio::time::Instant::now();
 
@@ -4268,10 +4269,8 @@ mod tests {
             "inside the window the daemon itself keeps the entry in the map"
         );
         assert!(
-            !mdns_is_reaching_us(Some(
-                now - (MDNS_STALE_AFTER + std::time::Duration::from_secs(1))
-            )),
-            "outside it, the periodic-resync sweep would have evicted the entry — \
+            !mdns_is_reaching_us(Some(now - MDNS_STALE_AFTER)),
+            "at its end, the periodic-resync sweep would have evicted the entry — \
              the predicate and the sweep must agree"
         );
     }
@@ -5172,7 +5171,7 @@ mod tests {
         );
     }
 
-    /// Minimized, a resync tick runs no round; back in the foreground, it does.
+    /// Backgrounded, a resync tick runs no round; back in the foreground, it does.
     ///
     /// The round is seen through a paired peer that is due and announces another
     /// key than the one bound to it: a round refuses it, booking one failure, and
@@ -5189,7 +5188,7 @@ mod tests {
         let harness = crate::transport::test_support::ServiceHarness::new().await;
         let daemon = SyncDaemonContext {
             pool,
-            device_id: "DEV_MINIMIZED".into(),
+            device_id: "DEV_BACKGROUND".into(),
             materializer: Arc::new(crate::apply_host::test_support::RecordingApplyHost::new()),
             scheduler: Arc::new(SyncScheduler::new()),
             endpoint_secret: SecretKey::generate(),
@@ -5229,7 +5228,7 @@ mod tests {
         assert_eq!(
             daemon.scheduler.failure_count(PEER),
             0,
-            "a tick of a minimized app must not run the round"
+            "a tick of a backgrounded app must not run the round"
         );
 
         daemon.lifecycle.mark_foreground();

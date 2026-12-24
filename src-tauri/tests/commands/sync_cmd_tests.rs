@@ -1051,6 +1051,34 @@ async fn sync_start_sync_reports_in_progress_while_the_daemon_holds_the_peer_loc
     );
 }
 
+/// A press on Sync asks the peer again for the files whose copy was refused,
+/// which it may have repaired since; a scheduled sync does not (#7765).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_press_on_sync_forgets_the_peers_refused_files() {
+    let (pool, _dir) = test_pool().await;
+    let scheduler = SyncScheduler::new();
+    let lock_key = bind_peer_and_lock_key(&pool, "peer-1").await;
+    let refused = scheduler.refused_offers(&lock_key);
+
+    for (user_initiated, kept) in [(false, true), (true, false)] {
+        start_sync_inner(
+            &pool,
+            &scheduler,
+            "device-local",
+            "peer-1".into(),
+            user_initiated,
+            Box::new(|sink| sink),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            std::sync::Arc::ptr_eq(&refused, &scheduler.refused_offers(&lock_key)),
+            kept,
+            "user_initiated: {user_initiated}"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sync_start_sync_probes_the_key_the_daemon_locks_under() {
     // The collision above must come from the *endpoint-id* key and nothing else.

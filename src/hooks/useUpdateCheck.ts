@@ -39,7 +39,7 @@
 
 // Hoist `@tauri-apps/plugin-process` (used in performInstall) to the top
 // so the dynamic chunk is fetched at module load, not at click time.
-// If the network drops between `downloadAndInstall()` (which succeeded)
+// If the network drops between `install()` (which succeeded)
 // and a lazy import of `relaunch`, the install completes but the
 // relaunch silently fails — pre-fetching the relaunch chunk closes that
 // gap. The plugin-updater import stays lazy because (a) it's only used
@@ -229,8 +229,15 @@ function isWithinDebounceWindow(nowMs: number): boolean {
   return delta < ONE_DAY_MS
 }
 
+/** What the install needs of `@tauri-apps/plugin-updater`'s `Update`. */
+interface InstallableUpdate {
+  version: string
+  download: () => Promise<void>
+  install: () => Promise<void>
+}
+
 /** Trigger the install-and-relaunch flow. Flushes drafts first. */
-async function performInstall(update: { downloadAndInstall: () => Promise<void> }): Promise<void> {
+async function performInstall(update: InstallableUpdate): Promise<void> {
   try {
     // Mid-edit safety — flush any pending drafts before tearing the
     // process down. Failures here ABORT the install: losing a draft
@@ -241,7 +248,10 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
     // editor, which saved: a row an editor still dirty behind this flush saved
     // again would be replayed on the text the flush wrote, its change twice.
     unwrap(await commands.flushAllDrafts())
-    await update.downloadAndInstall()
+    await update.download()
+    // On Windows the install ends the app itself.
+    await saveBeforeExit()
+    await update.install()
     await saveBeforeExit()
     await relaunch()
   } catch (err) {
@@ -268,10 +278,7 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
  * actions. Uses a stable id so re-renders / repeat checks don't stack
  * multiple toasts.
  */
-function showUpdateAvailableToast(update: {
-  version: string
-  downloadAndInstall: () => Promise<void>
-}): void {
+function showUpdateAvailableToast(update: InstallableUpdate): void {
   notify.message(i18n.t('help.updateAvailableToast', { version: update.version }), {
     id: UPDATE_AVAILABLE_TOAST_ID,
     duration: Number.POSITIVE_INFINITY,
@@ -291,12 +298,12 @@ function showUpdateAvailableToast(update: {
 }
 
 /** Shape of the object returned by `@tauri-apps/plugin-updater#check`. */
-type UpdaterCheckResult = {
-  version: string
-  /** Currently-running version per the updater metadata (may be absent in older plugin versions). */
-  currentVersion?: string
-  downloadAndInstall: () => Promise<void>
-} | null
+type UpdaterCheckResult =
+  | (InstallableUpdate & {
+      /** Currently-running version per the updater metadata (may be absent in older plugin versions). */
+      currentVersion?: string
+    })
+  | null
 
 // In-flight check guard. Both the boot effect and the manual button
 // route through `runUpdateCheck`; without this, a fast user click while

@@ -251,6 +251,8 @@ struct DeletePropertyArgs {
 struct UndoArgs {
     op_refs: Vec<OpRef>,
     space_id: String,
+    #[serde(default)]
+    target_space_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -442,6 +444,13 @@ pub(crate) fn write_tool_descriptions() -> Vec<ToolDescription> {
         tool_desc_attach_file(),
         tool_desc_add_meeting(),
     ]
+}
+
+/// Whether the tool `name` is one of the write tools.
+pub(crate) fn is_write_tool(name: &str) -> bool {
+    write_tool_descriptions()
+        .iter()
+        .any(|tool| tool.name == name)
 }
 
 /// Static tool-description list for the read-write MCP surface.
@@ -887,6 +896,10 @@ fn tool_desc_undo() -> ToolDescription {
                 "space_id": {
                     "type": "string",
                     "description": "ULID of the space the agent is operating in. The undo is rejected with a Validation error if a block the ops touched lives in a different space.",
+                },
+                "target_space_id": {
+                    "type": "string",
+                    "description": "Only to undo a page move: ULID of the space the page goes back to.",
                 },
             },
         }),
@@ -2108,6 +2121,8 @@ async fn handle_undo(
     let args: UndoArgs = parse_args(TOOL_UNDO, args)?;
     let space_id = normalize_ulid_arg(&args.space_id);
     let block_ids = own_op_block_ids(pool, &args.op_refs).await?;
+    let target_space_id = args.target_space_id.as_deref().map(normalize_ulid_arg);
+    check_undone_moves(pool, &args.op_refs, &space_id, target_space_id.as_deref()).await?;
     let guarded: Vec<String> = block_ids.iter().map(|id| id.as_str().to_owned()).collect();
     // Resolved before the revert: a move undone leaves its page, which reloads too.
     let old_pages =
@@ -2122,6 +2137,38 @@ async fn handle_undo(
     seeds.extend(old_pages.iter().map(|id| BlockId::from_trusted(id)));
     emit_blocks_changed_for_all(pool, emitter, &seeds).await;
     to_tool_result(&json!({ "undone": undone }))
+}
+
+/// Undoing a page move writes in the space the page goes back to, which the
+/// call must name as its `target_space_id`: the agent gate reads that argument.
+async fn check_undone_moves(
+    pool: &SqlitePool,
+    refs: &[OpRef],
+    space_id: &str,
+    target_space_id: Option<&str>,
+) -> Result<(), AppError> {
+    use agaric_engine::reverse::{compute_reverse_batch, get_op_records_batch};
+    use agaric_store::op::{OpPayload, SPACE_PROPERTY_KEY};
+    let mut conn = pool.acquire().await?;
+    let records = get_op_records_batch(&mut conn, refs).await?;
+    // An op with no inverse is left for the revert to refuse.
+    let reverses = compute_reverse_batch(&mut conn, &records).await?;
+    for payload in reverses.into_iter().flatten() {
+        let OpPayload::SetProperty(set) = payload else {
+            continue;
+        };
+        let Some(back_to) = set.value_ref.filter(|_| set.key == SPACE_PROPERTY_KEY) else {
+            continue;
+        };
+        let back_to = back_to.as_str();
+        if back_to != space_id && Some(back_to) != target_space_id {
+            return Err(AppError::validation(format!(
+                "tool `{TOOL_UNDO}`: this moves a page back to space {back_to}; pass it as \
+                 `target_space_id`"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// `today` is the device's date, passed in so a test can fix it.

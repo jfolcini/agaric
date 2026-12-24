@@ -236,7 +236,7 @@ use sqlx::SqlitePool;
 /// `rebuild_agenda_cache` and `rebuild_projected_agenda_cache` both
 /// Consult `b.page_id` to apply the template-page exclusion
 /// (`NOT EXISTS (... tp.block_id = b.page_id AND tp.key IN ('template',
-/// 'journal-template'))`).
+/// 'journal-template') AND tp.value_text = 'true')`).
 /// Running them before page_ids is populated would silently include or
 /// exclude template-page blocks until something else triggered another
 /// rebuild — eventual consistency, not data loss, but visible to the

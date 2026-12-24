@@ -1,7 +1,7 @@
 //! The `mcp_agents` table (migration 0125): the agents Settings →
 //! Agent access manages, and the gate every MCP connection and tool call
-//! passes. Each agent has a name, a mode, the spaces it may use and the
-//! token its `agaric-mcp` bridge presents. Device-local: no op is
+//! passes. Each agent has a name, a mode, the spaces it may use, those of
+//! them it may only read, and the token its `agaric-mcp` bridge presents. Device-local: no op is
 //! appended, so nothing syncs or exports a row.
 
 use rand::RngExt;
@@ -11,6 +11,7 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use super::handler_utils::normalize_ulid_arg;
+use super::tools_rw::is_write_tool;
 use agaric_core::error::AppError;
 
 /// The longest agent name, in chars. The name is stamped into the
@@ -59,6 +60,8 @@ pub struct McpAgent {
     pub mode: McpAgentMode,
     /// `None`: every space, including spaces created later.
     pub space_ids: Option<Vec<String>>,
+    /// Those of `space_ids` a read-write agent may only read.
+    pub read_only_space_ids: Vec<String>,
     /// `agt_` and 32 hex digits, passed to the bridge as `--token`.
     pub token: String,
     pub created_at_ms: i64,
@@ -67,9 +70,10 @@ pub struct McpAgent {
 }
 
 impl McpAgent {
-    /// Refuses a call whose [`SPACE_ARGS`] name a space this agent may not
-    /// use. Ids compare as the tools read them, uppercased.
-    pub fn check_spaces(&self, args: &Value) -> Result<(), AppError> {
+    /// Refuses a call of `tool` whose [`SPACE_ARGS`] name a space this agent
+    /// may not use, or, for a write tool, may only read. Ids compare as the
+    /// tools read them, uppercased.
+    pub fn check_spaces(&self, tool: &str, args: &Value) -> Result<(), AppError> {
         let Some(allowed) = &self.space_ids else {
             return Ok(());
         };
@@ -82,21 +86,47 @@ impl McpAgent {
                         self.name
                     )));
                 }
+                if self.read_only_space_ids.contains(&id) && is_write_tool(tool) {
+                    return Err(AppError::validation(format!(
+                        "agent '{}' may read space {id} but not change it; list_spaces gives \
+                         the access to each space",
+                        self.name
+                    )));
+                }
             }
         }
         Ok(())
     }
 
-    /// Drops the rows of a `list_spaces` result this agent may not use.
-    pub fn retain_spaces(&self, spaces: &mut Value) {
-        if let (Some(allowed), Value::Array(rows)) = (&self.space_ids, spaces) {
-            rows.retain(|row| {
-                row.get("id")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| allowed.iter().any(|space| space == id))
-            });
+    /// Drops the rows of a `list_spaces` result this agent may not use, and
+    /// gives the others its `access` to them.
+    pub fn scope_spaces(&self, spaces: &mut Value) {
+        let Value::Array(rows) = spaces else { return };
+        let holds = |ids: &[String], row: &Value| ids.iter().any(|id| row["id"] == id.as_str());
+        if let Some(allowed) = &self.space_ids {
+            rows.retain(|row| holds(allowed, row));
+        }
+        for row in rows {
+            let access = if holds(&self.read_only_space_ids, row) {
+                McpAgentMode::ReadOnly
+            } else {
+                self.mode
+            };
+            row["access"] = access.as_db().into();
         }
     }
+}
+
+/// One entry of the `space_ids` column.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum StoredSpace {
+    /// A space the agent uses by its own mode, as every agent added before
+    /// access could differ per space stores it.
+    ByMode(String),
+    ReadOnly {
+        read_only: String,
+    },
 }
 
 struct AgentRow {
@@ -113,15 +143,28 @@ impl TryFrom<AgentRow> for McpAgent {
     type Error = AppError;
 
     fn try_from(row: AgentRow) -> Result<Self, AppError> {
+        let stored: Option<Vec<StoredSpace>> = row
+            .space_ids
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()?;
+        let mut read_only_space_ids = Vec::new();
+        let space_ids = stored.map(|spaces| {
+            let id_of = |space| match space {
+                StoredSpace::ByMode(id) => id,
+                StoredSpace::ReadOnly { read_only } => {
+                    read_only_space_ids.push(read_only.clone());
+                    read_only
+                }
+            };
+            spaces.into_iter().map(id_of).collect()
+        });
         Ok(Self {
             id: row.id,
             name: row.name,
             mode: McpAgentMode::from_db(&row.mode)?,
-            space_ids: row
-                .space_ids
-                .as_deref()
-                .map(serde_json::from_str)
-                .transpose()?,
+            space_ids,
+            read_only_space_ids,
             token: row.token,
             created_at_ms: row.created_at_ms,
             last_used_ms: row.last_used_ms,
@@ -222,20 +265,31 @@ pub async fn insert_agent(
     name: &str,
     mode: McpAgentMode,
     space_ids: Option<Vec<String>>,
+    read_only_space_ids: Vec<String>,
 ) -> Result<Option<McpAgent>, AppError> {
     let agent = McpAgent {
         id: ulid::Ulid::generate().to_string(),
         name: name.to_owned(),
         mode,
         space_ids,
+        read_only_space_ids,
         token: format!("agt_{:032x}", rand::rng().random::<u128>()),
         created_at_ms: crate::db::now_ms(),
         last_used_ms: None,
     };
+    let stored = |id: &String| {
+        if agent.read_only_space_ids.contains(id) {
+            StoredSpace::ReadOnly {
+                read_only: id.clone(),
+            }
+        } else {
+            StoredSpace::ByMode(id.clone())
+        }
+    };
     let space_ids = agent
         .space_ids
         .as_ref()
-        .map(serde_json::to_string)
+        .map(|ids| serde_json::to_string(&ids.iter().map(stored).collect::<Vec<_>>()))
         .transpose()?;
     let mode = agent.mode.as_db();
     let inserted = sqlx::query!(
@@ -303,11 +357,11 @@ pub struct ConnectedAgent {
 }
 
 impl ConnectedAgent {
-    /// The agent as it stands now, when it may make a call with `args`.
+    /// The agent as it stands now, when it may call `tool` with `args`.
     /// Read on every call, so a revoke takes effect on the next one; stamps
     /// `last_used_ms`. That read is the accepted cost of an immediate revoke,
     /// measured by `core_bench -- mcp_dispatch`.
-    pub async fn authorize(&self, args: &Value) -> Result<McpAgent, AppError> {
+    pub async fn authorize(&self, tool: &str, args: &Value) -> Result<McpAgent, AppError> {
         let agent = agent_by_id(&self.store.reads, &self.id)
             .await?
             .ok_or_else(|| {
@@ -316,7 +370,7 @@ impl ConnectedAgent {
                     self.name
                 ))
             })?;
-        agent.check_spaces(args)?;
+        agent.check_spaces(tool, args)?;
         if let Err(err) = stamp_last_used(&self.store.writes, &agent, crate::db::now_ms()).await {
             // The stamp only feeds Settings' "last used"; the call goes on.
             tracing::warn!(target: "mcp", agent_id = %agent.id, error = %err, "could not stamp the agent's last use");

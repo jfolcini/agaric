@@ -22,9 +22,8 @@
 //! their periodic work bodies. Foreground transitions wake waiters via
 //! [`tokio::sync::Notify`] so no tick is lost on resume.
 //!
-//! On desktop the same hooks double as a "laptop-lid-closed" optimization
-//! — Tauri emits `WindowEvent::Focused(false)` when the window loses
-//! focus on every supported platform.
+//! On desktop the sync daemon goes on while the window is hidden or minimized
+//! ([`LifecycleHooks::never_backgrounded`]); the metrics log pauses there too.
 //!
 //! Cross-platform (not gated on `target_os = "android"`) because the same
 //! mechanism applies to iOS / backgrounded desktop use.
@@ -44,7 +43,7 @@ use tokio::sync::Notify;
 /// sync directly on `Focused(false)` therefore conflates the two: a
 /// device that simply lost focus would start running backgrounded-only
 /// maintenance (a noticeable pause while the user is still looking at
-/// the window), and the periodic sync tick would starve.
+/// the window), and a phone's periodic sync tick would starve.
 ///
 /// [`derive_app_state`] is the pure discrimination function: it takes
 /// the relevant window-state flags and returns which regime the app is
@@ -57,8 +56,8 @@ pub enum AppState {
     /// and maintenance work should behave as foreground.
     Foreground,
     /// The app is genuinely backgrounded — minimized, hidden, or
-    /// OS-suspended. Maintenance may run its heavier jobs and periodic
-    /// sync short-circuits.
+    /// OS-suspended. Maintenance may run its heavier jobs and a phone's
+    /// periodic sync short-circuits.
     Background,
 }
 
@@ -144,6 +143,16 @@ impl LifecycleHooks {
         }
     }
 
+    /// These hooks for work that goes on in the background: the same wake, and
+    /// a flag of their own that nothing clears.
+    #[must_use]
+    pub fn never_backgrounded(&self) -> Self {
+        Self {
+            is_foreground: Arc::new(AtomicBool::new(true)),
+            wake: Arc::clone(&self.wake),
+        }
+    }
+
     /// Cheap check: should the caller skip its periodic work body?
     #[must_use]
     pub fn is_backgrounded(&self) -> bool {
@@ -188,6 +197,23 @@ impl Default for LifecycleHooks {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The desktop sync daemon's hooks: hiding the window does not stop its
+    /// periodic round, and showing it again still wakes it.
+    #[tokio::test]
+    async fn never_backgrounded_ignores_the_background_and_shares_the_wake() {
+        let app = LifecycleHooks::new();
+        let sync = app.never_backgrounded();
+        let mut woken = std::pin::pin!(sync.wake.notified());
+        woken.as_mut().enable();
+
+        app.mark_backgrounded();
+        assert!(app.is_backgrounded());
+        assert!(!sync.is_backgrounded());
+
+        app.mark_foreground();
+        woken.await;
+    }
 
     #[test]
     fn new_starts_in_foreground() {

@@ -5899,7 +5899,24 @@ async fn agenda_leaves_out_the_journal_templates_tasks() {
             .unwrap();
         range_rows(&page)
     };
+    // Another value makes no template (#7786).
+    let both = vec![
+        row(&day(0), "AR_JT_TASK", "due_date", false),
+        row(&day(0), "AR_OWN_TASK", "due_date", false),
+        row(&day(7), "AR_JT_TASK", "due_date", true),
+        row(&day(7), "AR_OWN_TASK", "due_date", true),
+    ];
+    let set_value = async |value: &str| {
+        sqlx::query("UPDATE block_properties SET value_text = ?1 WHERE block_id = 'AR_JT_PAGE'")
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
     assert_eq!(range().await, expected, "computed on the fly");
+    set_value("Daily").await;
+    assert_eq!(range().await, both, "computed on the fly");
+    set_value("true").await;
     // A row the older rule left behind stays hidden until the next rebuild.
     agaric_store::cache::rebuild_projected_agenda_cache(&pool)
         .await
@@ -5913,6 +5930,8 @@ async fn agenda_leaves_out_the_journal_templates_tasks() {
     .await
     .unwrap();
     assert_eq!(range().await, expected, "from the cache");
+    set_value("Daily").await;
+    assert_eq!(range().await, both, "from the cache");
 }
 
 /// A `.+` rule projects from today, so a base date of `today + 7` projects

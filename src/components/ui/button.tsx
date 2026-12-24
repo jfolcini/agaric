@@ -68,6 +68,29 @@ const buttonVariants = cva(
 /** Ghost and outline icons take the theme's icon color; a `text-*` on the icon wins. */
 const paletteIcons = "[&_svg:not([class*='text-'])]:text-icon"
 
+type ButtonProps = React.ComponentProps<'button'> &
+  VariantProps<typeof buttonVariants> & {
+    /**
+     * Button contents — text, icons, or fragments. Explicit (rather than
+     * relying on the implicit `children` from `ComponentProps<'button'>`) so
+     * the signature documents intent. For icon-only buttons use `IconButton`,
+     * which enforces a tooltip + accessible name.
+     */
+    children?: React.ReactNode
+  } & (
+    | {
+        asChild?: false
+        /**
+         * The button's action is running: it is disabled and busy, and a spinner
+         * takes the icon's place, or lies over the label when there is no icon, so
+         * the button keeps its width. Leave the label as it is.
+         */
+        loading?: boolean
+      }
+    // The child is the button, so there is no content of its own to put a spinner in.
+    | { asChild: true; loading?: never }
+  )
+
 const Button = ({
   ref,
   className,
@@ -78,23 +101,7 @@ const Button = ({
   disabled,
   children,
   ...props
-}: React.ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-    /**
-     * The button's action is running: it is disabled and busy, and a spinner
-     * takes the icon's place, or lies over the label when there is no icon, so
-     * the button keeps its width. Leave the label as it is.
-     */
-    loading?: boolean
-    /**
-     * Button contents — text, icons, or fragments. Explicit (rather than
-     * relying on the implicit `children` from `ComponentProps<'button'>`) so
-     * the signature documents intent. For icon-only buttons use `IconButton`,
-     * which enforces a tooltip + accessible name.
-     */
-    children?: React.ReactNode
-  }) => {
+}: ButtonProps) => {
   const Comp = asChild ? Slot.Root : 'button'
   // A text color the caller sets on the button reaches its icons too, so a
   // row action's red delete hover is not stopped at the glyph. tailwind-merge

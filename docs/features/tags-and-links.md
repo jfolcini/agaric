@@ -267,5 +267,5 @@ The content and page cells stay links, and keys the app keeps for itself are sho
 - **Two same-named tags from two devices merge.**
   A tag name is unique within its space, in any case.
   Two devices that each create `#project` while apart merge them into the older tag after they sync; in rare cases both stay ([Sync](sync.md#how-sync-runs)).
-- **Incoming mentions match the title's (or an alias's) words, in any case and order, anywhere in a block.**
+- **Incoming mentions match the title's (or an alias's) words, in any case and order, accents ignored, anywhere in a block.**
   They can be noisy for a common word; an alias or a rename narrows them.

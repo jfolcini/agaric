@@ -88,8 +88,19 @@ impl Vault {
 
     /// An agent on the spaces at `spaces` (`None`: every space).
     async fn agent(&self, name: &str, mode: McpAgentMode, spaces: Option<&[usize]>) -> McpAgent {
-        let space_ids = spaces.map(|ix| ix.iter().map(|&i| self.spaces[i].clone()).collect());
-        insert_agent(&self.pool, name, mode, space_ids)
+        self.agent_reading(name, mode, spaces, &[]).await
+    }
+
+    /// [`Self::agent`], which may only read the spaces at `read_only`.
+    async fn agent_reading(
+        &self,
+        name: &str,
+        mode: McpAgentMode,
+        spaces: Option<&[usize]>,
+        read_only: &[usize],
+    ) -> McpAgent {
+        let ids = |ix: &[usize]| ix.iter().map(|&i| self.spaces[i].clone()).collect();
+        insert_agent(&self.pool, name, mode, spaces.map(ids), ids(read_only))
             .await
             .unwrap()
             .expect("the name is free")
@@ -324,6 +335,175 @@ async fn move_to_a_disallowed_space_is_refused_5667() {
     );
 }
 
+/// An agent that writes in A and only reads B: a write naming B, a move to
+/// or from B among them, is refused before it runs, and the activity feed
+/// shows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_in_a_space_the_agent_only_reads_is_refused_7792() {
+    let v = Vault::new().await;
+    let mode = McpAgentMode::ReadWrite;
+    let agent = v.agent_reading("Drafter", mode, Some(&[A, B]), &[B]).await;
+    let append =
+        |i: usize| json!({ "parent_id": v.pages[i], "content": "hi", "space_id": v.spaces[i] });
+    let move_page = |from: usize, to: usize| {
+        json!({
+            "page_id": v.pages[from],
+            "space_id": v.spaces[from],
+            "target_space_id": v.spaces[to],
+        })
+    };
+
+    let read = json!({ "page_id": v.pages[B], "space_id": v.spaces[B] });
+    let page = v.call(&agent, "get_page", read).await.expect("reads B");
+    assert_eq!(page["page"]["id"], v.pages[B]);
+    v.call(&agent, "append_block", append(A))
+        .await
+        .expect("writes in A");
+
+    let ops = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM op_log")
+            .fetch_one(&v.pool)
+            .await
+            .unwrap()
+    };
+    let before = ops().await;
+    for (tool, args) in [
+        ("append_block", append(B)),
+        ("move_page_to_space", move_page(A, B)),
+        ("move_page_to_space", move_page(B, A)),
+    ] {
+        let error = v.call(&agent, tool, args).await.expect_err(tool);
+        let message = format!(
+            "agent 'Drafter' may read space {} but not change it; \
+             list_spaces gives the access to each space",
+            v.spaces[B]
+        );
+        assert_eq!(error.code.0, -32602, "{tool}: {error:?}");
+        assert!(error.message.contains(&message), "{tool}: {error:?}");
+        let ring = v.ring.lock().unwrap();
+        let entry = ring.entries().back().expect("an activity entry");
+        assert_eq!(entry.tool_name, tool);
+        assert!(
+            matches!(&entry.result, ActivityResult::Err(text) if text.contains(&message)),
+            "{tool}: {entry:?}"
+        );
+    }
+    assert_eq!(ops().await, before, "a refused call writes nothing");
+}
+
+/// Undoing a page move writes in the space the page goes back to, so it names
+/// that space and needs write in it. The new agent has the name of the one
+/// that moved the page, whose writes `undo` therefore takes for its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_into_a_space_the_agent_only_reads_is_refused_7792() {
+    let v = Vault::new().await;
+    let mode = McpAgentMode::ReadWrite;
+    let first = v.agent("Mover", mode, None).await;
+    let args = json!({
+        "page_id": v.pages[A],
+        "space_id": v.spaces[A],
+        "target_space_id": v.spaces[B],
+    });
+    let moved = v.call(&first, "move_page_to_space", args).await.unwrap();
+    super::delete_agent(&v.pool, &first.id).await.unwrap();
+    let second = v.agent_reading("Mover", mode, Some(&[A, B]), &[A]).await;
+    let space_of_page = || async {
+        sqlx::query_scalar::<_, String>("SELECT space_id FROM blocks WHERE id = ?")
+            .bind(&v.pages[A])
+            .fetch_one(&v.pool)
+            .await
+            .unwrap()
+    };
+
+    let undo = json!({ "op_refs": moved["op_refs"], "space_id": v.spaces[B] });
+    let mut undo_into_a = undo.clone();
+    undo_into_a["target_space_id"] = json!(v.spaces[A]);
+    for (args, reason) in [
+        (undo, "pass it as `target_space_id`"),
+        (undo_into_a.clone(), "but not change it"),
+    ] {
+        let error = v.call(&second, "undo", args).await.expect_err(reason);
+        assert!(error.message.contains(reason), "{error:?}");
+        assert_eq!(space_of_page().await, v.spaces[B], "{reason}");
+    }
+
+    super::delete_agent(&v.pool, &second.id).await.unwrap();
+    let third = v.agent("Mover", mode, Some(&[A, B])).await;
+    v.call(&third, "undo", undo_into_a).await.unwrap();
+    assert_eq!(
+        space_of_page().await,
+        v.spaces[A],
+        "write in both undoes it"
+    );
+}
+
+/// `list_spaces` tells an agent where it may write.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn list_spaces_gives_the_agents_access_to_each_space_7792() {
+    let v = Vault::new().await;
+    let (read, write) = (McpAgentMode::ReadOnly, McpAgentMode::ReadWrite);
+    let drafter = v.agent_reading("Drafter", write, Some(&[A, B]), &[B]).await;
+    let reader = v.agent("Reader", read, None).await;
+    let writer = v.agent("Writer", write, None).await;
+
+    for (agent, expected) in [
+        (&drafter, vec![(A, "read_write"), (B, "read_only")]),
+        (
+            &reader,
+            vec![(A, "read_only"), (B, "read_only"), (C, "read_only")],
+        ),
+        (
+            &writer,
+            vec![(A, "read_write"), (B, "read_write"), (C, "read_write")],
+        ),
+    ] {
+        let listed = v.call(agent, "list_spaces", json!({})).await.unwrap();
+        let mut got: Vec<(&str, &str)> = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| (row["id"].as_str().unwrap(), row["access"].as_str().unwrap()))
+            .collect();
+        got.sort_unstable();
+        let mut expected: Vec<(&str, &str)> = expected
+            .into_iter()
+            .map(|(i, access)| (v.spaces[i].as_str(), access))
+            .collect();
+        expected.sort_unstable();
+        assert_eq!(got, expected, "{}", agent.name);
+    }
+}
+
+/// A row stored before access could differ per space keeps its access, and
+/// an agent with one access for every space is still stored that way.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plain_space_list_loads_with_the_agents_own_mode_7792() {
+    let v = Vault::new().await;
+    let plain = serde_json::to_string(&[&v.spaces[A], &v.spaces[B]]).unwrap();
+    sqlx::query(
+        "INSERT INTO mcp_agents (id, name, mode, space_ids, token, created_at_ms) \
+         VALUES ('01OLD', 'Old', 'read_write', ?, 'agt_old', 1)",
+    )
+    .bind(&plain)
+    .execute(&v.pool)
+    .await
+    .unwrap();
+    let mode = McpAgentMode::ReadWrite;
+    let new = v.agent("New", mode, Some(&[A, B])).await;
+
+    let agents = super::list_agents(&v.pool).await.unwrap();
+    let old = agents.iter().find(|agent| agent.name == "Old").unwrap();
+    assert_eq!(
+        (old.mode, &old.space_ids, &old.read_only_space_ids),
+        (new.mode, &new.space_ids, &Vec::new()),
+    );
+    let stored: String = sqlx::query_scalar("SELECT space_ids FROM mcp_agents WHERE name = 'New'")
+        .fetch_one(&v.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, plain);
+}
+
 /// The tools uppercase a ULID argument; the gate reads it the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn lowercase_space_id_checks_like_the_handler_5667() {
@@ -399,8 +579,10 @@ fn space_args_cover_every_tool_schema_5667() {
                 "{}: `{key}` names a space the gate does not read: add it to `SPACE_ARGS` in `mcp/agents.rs`",
                 tool.name,
             );
+            // `undo` refuses a page move back to a space the call does not name.
             assert!(
-                required.contains(&key.as_str()),
+                required.contains(&key.as_str())
+                    || (tool.name.as_str(), key.as_str()) == ("undo", "target_space_id"),
                 "{}: `{key}` is optional, so the tool can run in a space the gate never saw",
                 tool.name,
             );
@@ -566,6 +748,33 @@ async fn markdown_writes_a_linked_page_of_another_space_by_its_id_6277() {
         markdown.contains(&format!("[[{linked}]]")) && !markdown.contains("Linked"),
         "the link reads as the id of B's page: {page}",
     );
+}
+
+/// The other read tools keep to the same rule: a page of another space stays
+/// an id, and so does the rest of its block's text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn search_gives_a_linked_page_of_another_space_by_its_id_7792() {
+    let v = Vault::new().await;
+    let (from_a, linked) = link_that_crosses_to_b(&v).await;
+    let own = v
+        .block_under(&v.pages[A], &format!("see [[{}]] too", v.pages[A]))
+        .await;
+    let agent = v.agent("Reader", McpAgentMode::ReadOnly, Some(&[A])).await;
+
+    let found = v
+        .call(
+            &agent,
+            "search",
+            json!({ "query": "see", "space_id": v.spaces[A] }),
+        )
+        .await
+        .unwrap();
+    let text_of = |id: &str| {
+        let rows = found["items"].as_array().unwrap();
+        rows.iter().find(|row| row["id"] == id).unwrap()["content"].clone()
+    };
+    assert_eq!(text_of(&own), "see [[Page A]] too", "{found}");
+    assert_eq!(text_of(&from_a), format!("see [[{linked}]]"), "{found}");
 }
 
 /// Gap 2: a block's history keeps the text it had in its old space.
@@ -799,18 +1008,26 @@ impl Vault {
         n: usize,
         mode: McpAgentMode,
         allowed: Option<Vec<usize>>,
+        read_only: [bool; 3],
         call: Call,
     ) -> Result<(), proptest::test_runner::TestCaseError> {
         use proptest::prop_assert_eq;
 
+        // Only a read-write agent's listed spaces can be read-only ones.
+        let read_only: Vec<usize> = allowed
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|&s| mode == McpAgentMode::ReadWrite && read_only[s])
+            .collect();
         let agent = self
-            .agent(&format!("agent {n}"), mode, allowed.as_deref())
+            .agent_reading(&format!("agent {n}"), mode, allowed.as_deref(), &read_only)
             .await;
         let (tool, args) = self.tool_call(&call, n).await;
-        let space_ok = call
-            .spaces()
-            .iter()
-            .all(|s| allowed.as_ref().is_none_or(|a| a.contains(s)));
+        let space_ok = call.spaces().iter().all(|s| {
+            allowed.as_ref().is_none_or(|a| a.contains(s))
+                && !(call.writes() && read_only.contains(s))
+        });
         let mode_ok = !call.writes() || mode == McpAgentMode::ReadWrite;
 
         let result = self.call(&agent, tool, args).await;
@@ -835,7 +1052,8 @@ impl Vault {
             }
             _ => {
                 return Err(proptest::test_runner::TestCaseError::fail(format!(
-                    "{call:?} by a {mode:?} agent on {allowed:?}: {result:?}"
+                    "{call:?} by a {mode:?} agent on {allowed:?}, reading {read_only:?}: \
+                     {result:?}"
                 )));
             }
         }
@@ -859,11 +1077,12 @@ async fn a_call_runs_exactly_when_mode_and_spaces_allow_it_5667() {
     });
     runner
         .run(
-            &(mode, allowed, call_strategy()),
-            |(mode, allowed, call)| {
+            &(mode, allowed, any::<[bool; 3]>(), call_strategy()),
+            |(mode, allowed, read_only, call)| {
                 let n = counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 tokio::task::block_in_place(|| {
-                    tokio::runtime::Handle::current().block_on(v.check_case(n, mode, allowed, call))
+                    tokio::runtime::Handle::current()
+                        .block_on(v.check_case(n, mode, allowed, read_only, call))
                 })
             },
         )

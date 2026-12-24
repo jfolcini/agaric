@@ -223,6 +223,30 @@ describe('DaySection', () => {
     expect(screen.getByText('Sun, Jun 15, 2025')).toBeInTheDocument()
   })
 
+  it('shows a template’s lines as plain text, each set in by its depth, over the hint', () => {
+    render(
+      <DaySection
+        entry={makeDayEntry()}
+        mode="daily"
+        hideHeading
+        onAddBlock={noop}
+        templatePreview={[
+          { id: 'T1', content: '## Attendees', depth: 0, caret: false },
+          { id: 'T2', content: 'Ada', depth: 2, caret: false },
+        ]}
+      />,
+    )
+
+    const preview = screen.getByTestId('journal-template-preview')
+    expect(within(preview).queryByRole('heading')).not.toBeInTheDocument()
+    const lines = [...preview.children].slice(0, 2) as HTMLElement[]
+    expect(lines.map((line) => [line.textContent, line.style.paddingInlineStart])).toEqual([
+      ['Attendees', '0rem'],
+      ['Ada', '3rem'],
+    ])
+    expect(within(preview).getByText(t('journal.templatePreviewHint'))).toBeInTheDocument()
+  })
+
   it('with dayHeader, sets the date as a title over a separator', () => {
     const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })
 

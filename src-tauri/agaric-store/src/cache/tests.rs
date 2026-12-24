@@ -2404,10 +2404,12 @@ async fn projected_agenda_cache_leaves_out_the_journal_template() {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
     let blocks = || async {
-        sqlx::query_scalar::<_, String>("SELECT DISTINCT block_id FROM projected_agenda_cache")
-            .fetch_all(&pool)
-            .await
-            .unwrap()
+        sqlx::query_scalar::<_, String>(
+            "SELECT DISTINCT block_id FROM projected_agenda_cache ORDER BY block_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
     };
 
     rebuild_projected_agenda_cache(&pool).await.unwrap();
@@ -2418,6 +2420,20 @@ async fn projected_agenda_cache_leaves_out_the_journal_template() {
     assert_eq!(blocks().await, ["OWN"], "the split rebuild");
     update_projected_agenda_block(&pool, "JTASK").await.unwrap();
     assert_eq!(blocks().await, ["OWN"], "the one-block refresh");
+
+    // Another value makes no template (#7786).
+    sqlx::query("UPDATE block_properties SET value_text = 'Daily' WHERE block_id = 'JT'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    update_projected_agenda_block(&pool, "JTASK").await.unwrap();
+    assert_eq!(blocks().await, ["JTASK", "OWN"], "the one-block refresh");
+    rebuild_projected_agenda_cache(&pool).await.unwrap();
+    assert_eq!(blocks().await, ["JTASK", "OWN"], "the rebuild");
+    rebuild_projected_agenda_cache_split(&pool, &pool)
+        .await
+        .unwrap();
+    assert_eq!(blocks().await, ["JTASK", "OWN"], "the split rebuild");
 }
 
 #[tokio::test]

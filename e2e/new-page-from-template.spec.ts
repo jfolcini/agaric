@@ -177,6 +177,21 @@ test.describe('New page from a template @pages @editor', () => {
     await expect(editor).toHaveText('Book')
   })
 
+  test('a day made by typing its date has the caret where the journal template says {{cursor}}', async ({
+    page,
+  }) => {
+    const day = await seedTemplate(page, 'Day', 'Slept {{cursor}}')
+    const value = { value_text: 'true' }
+    await ipc(page, 'set_property', { blockId: day, key: 'journal-template', value })
+    await page.keyboard.press('Control+n')
+    await titleInput(page).fill(DUE)
+    await titleInput(page).press('Enter')
+
+    const editor = page.getByTestId('block-editor').locator('[contenteditable="true"]')
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText(/^Slept/)
+  })
+
   test('the title of a page that exists, typed and confirmed at once, opens that page unchanged', async ({
     page,
   }) => {

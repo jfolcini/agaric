@@ -98,7 +98,7 @@ async fn seed_vault(pool: &SqlitePool, today: chrono::NaiveDate) {
         .unwrap();
     }
     sqlx::query(
-        "INSERT INTO block_properties (block_id, key, value_bool) VALUES (?, 'template', 1)",
+        "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'template', 'true')",
     )
     .bind(TEMPLATE_PAGE)
     .execute(pool)

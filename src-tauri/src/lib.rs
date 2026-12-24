@@ -1299,9 +1299,8 @@ fn build_materializer(
     //
     // Wire up the app-lifecycle hooks so the metrics-
     // snapshot task stops emitting debug-level log lines while
-    // the app is backgrounded on mobile. The same hooks are
-    // later passed into the sync daemon below so its periodic
-    // resync tick short-circuits when backgrounded.
+    // the app is backgrounded. The sync daemon below gets them
+    // through `sync_daemon_lifecycle`.
     let lifecycle = LifecycleHooks::new();
     // `setup` runs outside any tokio runtime, so the materializer
     // binds its startup tasks to Tauri's stored handle.
@@ -1586,7 +1585,8 @@ fn surface_recovery_status<R: tauri::Runtime>(
 }
 
 /// [`boot_cache_gating`]'s FTS check. An empty index with rows to index
-/// is the post-migration-0006 state, not a fresh install.
+/// is a damaged vault (a migration that empties it also drops its derivation
+/// record), not a fresh install.
 async fn schedule_fts_rebuild_if_empty(
     read_pool: &sqlx::SqlitePool,
     materializer_handle: &materializer::Materializer,
@@ -1627,12 +1627,12 @@ async fn schedule_fts_rebuild_if_empty(
 /// rule's version is not the one its last vault-wide rebuild recorded
 /// (`agaric_store::derivations`). The queued rebuilds record it themselves;
 /// the two passes with no task run here, on the writer, each in one
-/// transaction that records it.
+/// transaction that records it. Answers the stale ones.
 async fn rebuild_stale_derivations(
     write_pool: &sqlx::SqlitePool,
     read_pool: &sqlx::SqlitePool,
     materializer_handle: &materializer::Materializer,
-) {
+) -> Vec<agaric_store::derivations::Derivation> {
     use agaric_store::derivations::Derivation;
     use materializer::MaterializeTask;
 
@@ -1640,10 +1640,10 @@ async fn rebuild_stale_derivations(
         Ok(stale) => stale,
         Err(e) => {
             tracing::warn!(error = %e, "could not read the derivation versions at boot");
-            return;
+            return Vec::new();
         }
     };
-    for derivation in stale {
+    for &derivation in &stale {
         tracing::info!(
             ?derivation,
             "rebuilding a cache its rule's version left behind"
@@ -1683,6 +1683,7 @@ async fn rebuild_stale_derivations(
             }
         }
     }
+    stale
 }
 
 /// [`boot_cache_gating`]'s `block_tag_refs` check. An empty table while live
@@ -1789,8 +1790,12 @@ async fn boot_cache_gating(
         }
     }
 
-    rebuild_stale_derivations(&write_pool, &read_pool, &materializer_handle).await;
-    schedule_fts_rebuild_if_empty(&read_pool, &materializer_handle).await;
+    let stale = rebuild_stale_derivations(&write_pool, &read_pool, &materializer_handle).await;
+    // A migration that makes the index again leaves it both stale and empty:
+    // one rebuild, not a second one emptying what the first just filled.
+    if !stale.contains(&agaric_store::derivations::Derivation::FtsStrip) {
+        schedule_fts_rebuild_if_empty(&read_pool, &materializer_handle).await;
+    }
     schedule_block_tag_refs_rebuild_if_empty(&read_pool, &materializer_handle).await;
     schedule_pages_cache_rebuild_if_stale(&read_pool, &materializer_handle).await;
 }
@@ -2292,7 +2297,7 @@ fn register_managed_state<R: tauri::Runtime>(
     // side effect of a real minimize/hide. We must NOT treat plain
     // focus-loss as backgrounded, or maintenance jobs gated on
     // `!is_foreground` would fire while the user is still looking at the
-    // window and the periodic sync tick would starve. So on focus-loss
+    // window. So on focus-loss
     // we query the window (`is_visible()` / `is_minimized()`) and let
     // the pure `agaric_sync::foreground::derive_app_state` decide the regime. The
     // mobile-only `Suspended` / `Resumed` events are unambiguous OS
@@ -2544,12 +2549,25 @@ fn spawn_local_device_name_refresh(pool: sqlx::SqlitePool) {
     });
 }
 
+/// The hooks the sync daemon gates its periodic round on. A computer syncs
+/// while the window is hidden or minimised, as *Keep running* promises; a phone
+/// stops in the background, where its connections die.
+fn sync_daemon_lifecycle(
+    app: agaric_sync::foreground::LifecycleHooks,
+) -> agaric_sync::foreground::LifecycleHooks {
+    if cfg!(desktop) {
+        app.never_backgrounded()
+    } else {
+        app
+    }
+}
+
 /// Boot-phase 13 — install the rustls CryptoProvider and spawn the
 /// [`SyncDaemon`](agaric_sync::sync_daemon::SyncDaemon).
 ///
 /// `start_if_peers_exist` keeps the daemon dormant until a device is
 /// Paired; lifecycle threading short-circuits the resync tick while
-/// backgrounded.
+/// a phone has the app in the background.
 fn wire_sync_daemon(w: SyncDaemonWiring) {
     use tauri::Manager;
 
@@ -2566,7 +2584,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     //
     // `_with_lifecycle` threads the foreground flag +
     // wake notify into the daemon loop so its periodic resync
-    // tick short-circuits while the app is backgrounded.
+    // tick short-circuits while a phone has the app in the background.
     tauri::async_runtime::spawn(async move {
         // Read once, here, so the setting takes effect at the next app
         // launch — the endpoint binds exactly once per daemon. A read failure
@@ -2590,7 +2608,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
                 endpoint_secret: w.endpoint_secret,
                 event_sink: w.sink,
                 cancel: w.cancel_flag,
-                lifecycle: w.lifecycle,
+                lifecycle: sync_daemon_lifecycle(w.lifecycle),
                 internet_relay,
             },
         )
@@ -3079,6 +3097,10 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     #[cfg(desktop)]
     {
         tauri_builder = tauri_builder.plugin(tray::plugin());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        tauri_builder = tauri_builder.menu(tray::app_menu);
     }
 
     // Register `tauri-plugin-global-shortcut` so the JS API can
@@ -5143,6 +5165,39 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
+    /// A migration that makes the search index again leaves it empty and its
+    /// record gone. Boot fills it with one rebuild: a second one would empty
+    /// what the first had just filled.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_index_a_migration_emptied_is_rebuilt_once() {
+        use agaric_store::derivations::{Derivation, record};
+        use std::sync::atomic::Ordering::Relaxed;
+        let dir = tempfile::TempDir::new().unwrap();
+        let pools = db::init_pools(&dir.path().join("test.db")).await.unwrap();
+        seed_tag_and_source(&pools.write, "a note".to_owned()).await;
+        for derivation in Derivation::ALL {
+            if derivation != Derivation::FtsStrip {
+                record(&pools.write, derivation).await.unwrap();
+            }
+        }
+
+        let mat =
+            materializer::Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background().await.expect("drain the boot");
+        assert_eq!(
+            count(&pools.read, "SELECT COUNT(*) FROM fts_blocks").await,
+            2
+        );
+        let metrics = mat.metrics();
+        assert_eq!(
+            metrics.bg_processed.load(Relaxed) + metrics.bg_deduped.load(Relaxed),
+            2,
+            "one rebuild, and the flush barrier"
+        );
+        mat.shutdown();
+    }
+
     /// Content with no inline `#[` token keeps `block_tag_refs` empty
     /// for good, so once the first boot has built the FTS index, a boot
     /// schedules nothing at all.
@@ -5564,6 +5619,19 @@ mod page_ids_backstop_tests {
             "the daemon's first tick must re-derive the stale page_id"
         );
         mat.shutdown();
+    }
+}
+
+#[cfg(all(test, desktop))]
+mod sync_daemon_lifecycle_tests {
+    /// Closing the window with *Keep running* on, or minimising it, marks the
+    /// app backgrounded.
+    #[test]
+    fn sync_daemon_goes_on_while_a_computers_window_is_hidden() {
+        let app = agaric_sync::foreground::LifecycleHooks::new();
+        let daemon = super::sync_daemon_lifecycle(app.clone());
+        app.mark_backgrounded();
+        assert!(!daemon.is_backgrounded());
     }
 }
 

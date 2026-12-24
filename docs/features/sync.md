@@ -89,10 +89,12 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Discovery**: devices find each other on the local network automatically.
   On Android this, and sync, happen only while Agaric is open on screen.
 - **When it syncs**: about two seconds after you stop typing, every minute or so in the background, and at once when the network comes back.
+  On a computer that goes on while the window is hidden or minimised; on Android the round every minute stops while the app is in the background.
   A device that keeps failing is retried less and less often until a sync succeeds or you press Sync.
 - **Network changes**: moving to another network, or a connection that drops and comes back, is picked up without a restart within about half a minute.
 - **Encrypted**: everything travels encrypted over UDP between your devices.
 - **Attachments** reach the other device with their bytes, checked against the hash they were added with; bytes a device already holds are not sent again.
+  A file refused because its bytes were damaged is not asked for again until you press Sync, restart Agaric, or another device offers it.
 - **Blocks you added under a page another device purged** are kept.
   If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.

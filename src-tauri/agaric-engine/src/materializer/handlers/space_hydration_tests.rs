@@ -1812,7 +1812,9 @@ async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
         (CHILD_ID, attachment_op(CHILD_ID)),
     ] {
         let (pool, _dir, state) = page_awaiting_its_purge().await;
-        apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
+        if matches!(op, OpPayload::AddTag(_)) {
+            apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
+        }
         assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
 
         apply(&pool, &state, op.clone()).await;
@@ -1855,7 +1857,9 @@ async fn a_replayed_edit_of_a_block_awaiting_its_purge_does_not_mark_it() {
         attachment_op(CHILD_ID),
     ] {
         let (pool, _dir, state) = page_awaiting_its_purge().await;
-        apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
+        if matches!(op, OpPayload::AddTag(_)) {
+            apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
+        }
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, op)
             .await
             .expect("append op");

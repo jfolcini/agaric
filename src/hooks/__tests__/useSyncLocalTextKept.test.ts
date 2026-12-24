@@ -59,9 +59,9 @@ describe('useSyncLocalTextKept', () => {
     onDismiss: expect.any(Function),
   }
   const ONE = (title: string) =>
-    `Another device deleted or moved “${title}”. The blocks you added under it here that had not synced yet are in the Trash.`
+    `Another device deleted or moved “${title}”. The blocks you added or changed under it here that had not synced yet are in the Trash.`
   const MANY = (count: number) =>
-    `Another device deleted or moved ${count} pages. The blocks you added under them here that had not synced yet are in the Trash.`
+    `Another device deleted or moved ${count} pages. The blocks you added or changed under them here that had not synced yet are in the Trash.`
 
   it('names a single kept page in one lasting toast that opens the Trash', async () => {
     const report = await subscribed()

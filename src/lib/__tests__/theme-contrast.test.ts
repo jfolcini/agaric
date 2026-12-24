@@ -574,7 +574,7 @@ function blendedLuminance(fg: Oklch, opacity: number, bg: Oklch): number {
 describe('a graph link with one reference shows, and stays under its nodes (#7595)', () => {
   it.each(THEMES)('$theme', (theme) => {
     const page = resolveToken(theme, false, 'background')
-    const edge = resolveToken(theme, false, 'graph-edge')
+    const edge = resolveToken(theme, false, 'graph-node')
     const [link, ground] = [
       blendedLuminance(edge, EDGE_OPACITY_BASE, page),
       relativeLuminance(page),

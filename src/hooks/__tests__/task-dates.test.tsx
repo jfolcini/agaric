@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { fieldsToMove, movedDates, rescheduleTask, writeDates } from '@/hooks/task-dates'
+import { fieldsToMove, movedFields, rescheduleTask, writeDates } from '@/hooks/task-dates'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -25,33 +25,31 @@ beforeEach(() => {
   })
 })
 
-describe('movedDates', () => {
+describe('movedFields', () => {
   it.each([
-    ['a task with no date', { due_date: null, scheduled_date: null }, { due_date: '2026-04-15' }],
+    ['a task with no date', { due_date: null, scheduled_date: null }, 'due_date'],
     [
       'a task that is only scheduled',
       { due_date: null, scheduled_date: '2026-04-10' },
-      { scheduled_date: '2026-04-15' },
+      'scheduled_date',
     ],
     [
       'a task with both dates',
       { due_date: '2026-04-09', scheduled_date: '2026-04-10' },
-      { due_date: '2026-04-15' },
+      'due_date',
     ],
   ])('moves one date of %s', (_name, task, moved) => {
-    expect(movedDates(task, '2026-04-15')).toEqual(moved)
-    expect(movedDates(task, '2026-04-15', [])).toEqual(moved)
+    expect(movedFields(task)).toEqual([moved])
+    expect(movedFields(task, [])).toEqual([moved])
   })
 
   it('moves the fields it is told to, whatever dates the task has', () => {
     const task = { due_date: '2026-04-09', scheduled_date: null }
-    expect(movedDates(task, '2026-04-15', ['scheduled_date'])).toEqual({
-      scheduled_date: '2026-04-15',
-    })
-    expect(movedDates(task, '2026-04-15', ['due_date', 'scheduled_date'])).toEqual({
-      due_date: '2026-04-15',
-      scheduled_date: '2026-04-15',
-    })
+    expect(movedFields(task, ['scheduled_date'])).toEqual(['scheduled_date'])
+    expect(movedFields(task, ['due_date', 'scheduled_date'])).toEqual([
+      'due_date',
+      'scheduled_date',
+    ])
   })
 })
 

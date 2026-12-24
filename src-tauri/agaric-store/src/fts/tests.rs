@@ -1307,6 +1307,242 @@ async fn short_term_is_a_literal_in_any_letter_case() {
     );
 }
 
+/// Rust's fold (short terms, highlights, toggles) and the index's tokenizer
+/// read the same letter in every BMP character with an accent, and skip the
+/// same combining marks. The four that differ: the index reads the long s as a
+/// letter case of `s`, and keeps an `a` with both a dot and a macron.
+#[tokio::test]
+async fn accent_folding_matches_the_index_tokenizer() {
+    let (pool, _dir) = test_pool().await;
+    let chars: Vec<char> = ('\u{80}'..='\u{FFFF}').collect();
+    // `q{c}z` is one trigram, or none when the tokenizer skips `c`.
+    for (chunk, first) in chars.chunks(10_000).zip((1..).step_by(10_000)) {
+        let rows: Vec<(usize, String)> = chunk
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (first + i, format!("q{c}z")))
+            .collect();
+        let mut insert = sqlx::QueryBuilder::new("INSERT INTO fts_blocks (rowid, stripped) ");
+        insert.push_values(rows, |mut row, (rowid, text)| {
+            row.push_bind(i64::try_from(rowid).unwrap()).push_bind(text);
+        });
+        insert.build().execute(&pool).await.unwrap();
+    }
+    sqlx::query("CREATE VIRTUAL TABLE v USING fts5vocab(fts_blocks, instance)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let indexed: HashMap<i64, String> = sqlx::query_as("SELECT doc, term FROM v")
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect();
+
+    let mut differ = Vec::new();
+    for (c, rowid) in chars.into_iter().zip(1_i64..) {
+        let index = indexed
+            .get(&rowid)
+            .map(|term| term.chars().nth(1).unwrap())
+            .map(|c| if c.is_ascii() { c } else { '*' });
+        let ours = agaric_core::text_utils::without_accent(c).map(|c| {
+            if c.is_ascii() {
+                c.to_ascii_lowercase()
+            } else {
+                '*'
+            }
+        });
+        if index != ours {
+            differ.push(format!("U+{:04X} {c}: {index:?} {ours:?}", u32::from(c)));
+        }
+    }
+    assert_eq!(
+        differ,
+        [
+            "U+017F ſ: Some('s') Some('*')",
+            "U+01E0 Ǡ: Some('*') Some('a')",
+            "U+01E1 ǡ: Some('*') Some('a')",
+            "U+1E9B ẛ: Some('s') Some('*')",
+        ]
+    );
+}
+
+/// What `query` finds and what each hit highlights: the marked parts of the
+/// snippet, or the parts the offsets cover.
+async fn highlighted(
+    pool: &SqlitePool,
+    query: &str,
+    toggles: SearchToggles,
+) -> Vec<(String, Vec<String>)> {
+    let page = PageRequest::new(None, Some(50)).unwrap();
+    let mut hits: Vec<_> = search_page(pool, query, toggles, &page)
+        .await
+        .items
+        .into_iter()
+        .map(|row| {
+            let units: Vec<u16> = row.content.as_deref().unwrap().encode_utf16().collect();
+            let marked = match &row.snippet {
+                Some(snippet) => snippet
+                    .split(SNIPPET_HL_OPEN)
+                    .skip(1)
+                    .map(|s| s.split(SNIPPET_HL_CLOSE).next().unwrap().to_owned())
+                    .collect(),
+                None => row
+                    .match_offsets
+                    .iter()
+                    .map(|m| String::from_utf16(&units[m.start as usize..m.end as usize]).unwrap())
+                    .collect(),
+            };
+            (row.id.as_str().to_owned(), marked)
+        })
+        .collect();
+    hits.sort();
+    hits
+}
+
+fn marked(hits: &[(usize, &[&str])]) -> Vec<(String, Vec<String>)> {
+    hits.iter()
+        .map(|(i, parts)| {
+            (
+                short_id(*i),
+                parts.iter().map(ToString::to_string).collect(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn search_ignores_accents_and_marks_the_accented_letters() {
+    let (pool, _dir) = test_pool().await;
+    seed_short_term_blocks(
+        &pool,
+        &[
+            "🙂 un café solo",
+            "cafe solo",
+            "le cafe\u{301} noir",
+            "CAFÉS",
+            "tea",
+        ],
+    )
+    .await;
+
+    let plain = SearchToggles::default();
+    // The snippet is cut from the indexed text, which is composed.
+    let all = marked(&[
+        (0, &["café"]),
+        (1, &["cafe"]),
+        (2, &["café"]),
+        (3, &["CAFÉ"]),
+    ]);
+    for query in ["cafe", "café", "cafe\u{301}", "CAFÉ"] {
+        assert_eq!(highlighted(&pool, query, plain).await, all, "{query}");
+    }
+
+    let case_sensitive = SearchToggles {
+        case_sensitive: true,
+        ..plain
+    };
+    let lower = marked(&[(0, &["café"]), (1, &["cafe"]), (2, &["cafe\u{301}"])]);
+    let whole_word = SearchToggles {
+        whole_word: true,
+        ..plain
+    };
+    for query in ["cafe", "café"] {
+        assert_eq!(
+            highlighted(&pool, query, case_sensitive).await,
+            lower,
+            "{query}"
+        );
+        assert_eq!(
+            highlighted(&pool, query, whole_word).await,
+            lower,
+            "{query}"
+        );
+    }
+    assert_eq!(
+        highlighted(&pool, "caf", whole_word).await,
+        [],
+        "é is a letter, so `caf` is no word of café"
+    );
+
+    let regex = SearchToggles {
+        is_regex: true,
+        ..plain
+    };
+    assert_eq!(
+        highlighted(&pool, "cafe\\b", regex).await,
+        marked(&[(1, &["cafe"])]),
+        "a regex is literal: it reads the stored text, where é is another letter"
+    );
+}
+
+#[tokio::test]
+async fn a_short_term_ignores_accents_as_a_longer_one_does() {
+    let (pool, _dir) = test_pool().await;
+    seed_short_term_blocks(
+        &pool,
+        &[
+            "thé vert",
+            "THE END",
+            "os",
+            "Él dijo",
+            "e\u{301}l",
+            "50% [a]^b",
+            "Straße",
+            "ΆΒ",
+        ],
+    )
+    .await;
+
+    let plain = SearchToggles::default();
+    for query in ["he", "hé", "HE\u{301}"] {
+        assert_eq!(
+            highlighted(&pool, query, plain).await,
+            marked(&[(0, &["hé"]), (1, &["HE"])]),
+            "{query}"
+        );
+    }
+    assert_eq!(
+        highlighted(&pool, "el", plain).await,
+        marked(&[(3, &["Él"]), (4, &["e\u{301}l"])])
+    );
+    assert_eq!(
+        highlighted(
+            &pool,
+            "el",
+            SearchToggles {
+                case_sensitive: true,
+                ..plain
+            }
+        )
+        .await,
+        marked(&[(4, &["e\u{301}l"])])
+    );
+    assert_eq!(
+        highlighted(&pool, "vert he", plain).await,
+        marked(&[(0, &["hé", "vert"])]),
+        "beside a longer word"
+    );
+    assert_eq!(
+        highlighted(&pool, "[a", plain).await,
+        marked(&[(5, &["[a"])])
+    );
+    assert_eq!(highlighted(&pool, "ß", plain).await, marked(&[(6, &["ß"])]));
+    assert_eq!(
+        highlighted(&pool, "άβ", plain).await,
+        marked(&[(7, &["ΆΒ"])]),
+        "in any case of a letter that keeps its accent"
+    );
+}
+
+#[test]
+fn an_accented_word_that_folds_to_an_operator_stays_a_word() {
+    assert_eq!(
+        sanitize_fts_query("hellig ånd rum"),
+        r#""hellig" "and" "rum""#
+    );
+}
+
 #[tokio::test]
 async fn short_term_matches_the_text_the_editor_shows() {
     let (pool, _dir) = test_pool().await;

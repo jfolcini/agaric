@@ -2059,37 +2059,35 @@ describe('UnlinkedReferences', () => {
     )
   })
 
-  it('"Link it" does not splice mid-grapheme into an NFD-decomposed accented cluster', async () => {
-    // Page titled "cafe" (no accent) must NOT match inside NFD-decomposed
-    // "café" ("caf" + "e" + U+0301 combining acute) — without `\p{M}` in the
-    // boundary class, the combining mark isn't `\p{L}\p{N}_`, so a naive
-    // lookahead would treat it as a valid right boundary and splice the
-    // link in the middle of the accented cluster, corrupting the accent.
-    const decomposedCafe = `caf${'e'}${'́'}`
+  // The backend finds a mention whatever its accents, so the button must too,
+  // and take the whole letter: a link that ended before a combining mark would
+  // leave the mark behind.
+  it.each([
+    ['cafe', 'my café today', 'my [[PAGE1|café]] today'],
+    ['cafe', 'my cafe\u0301 today', 'my [[PAGE1|cafe\u0301]] today'],
+    ['Café', 'my cafe today', 'my [[PAGE1|cafe]] today'],
+    ['Cafe\u0301', 'my CAFÉ, today', 'my [[PAGE1|CAFÉ]], today'],
+    ['cafe', 'no cafés, one cafe', 'no cafés, one [[PAGE1]]'],
+    ['papa', 'mi papá come una papa', 'mi papá come una [[PAGE1]]'],
+    // Decomposed in the title and in the text, a letter that keeps its mark.
+    ['\u0418\u0306од', 'про \u0418\u0306од', 'про [[PAGE1]]'],
+  ])('"Link it" ignores accents: page %s, text %s', async (pageTitle, content, expected) => {
     const user = userEvent.setup()
     mockedGetPageAliases.mockResolvedValue([])
-    const resp = {
-      groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: `my ${decomposedCafe} today` }])],
+    mockedListUnlinked.mockResolvedValue({
+      groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content }])],
       next_cursor: null,
       has_more: false,
       total_count: 1,
       filtered_count: 1,
       truncated: false,
-    }
-    mockedListUnlinked.mockResolvedValue(resp)
+    })
 
-    renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'cafe' })
+    renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle })
     await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
-    await screen.findByText(`my ${decomposedCafe} today`)
+    await user.click(await screen.findByRole('button', { name: /link it/i }))
 
-    await user.click(screen.getByRole('button', { name: /link it/i }))
-
-    expect(mockedEditBlock).not.toHaveBeenCalled()
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-      'UnlinkedReferences',
-      'No title/alias match found for Link it',
-      expect.objectContaining({ blockId: 'B1', pageId: 'PAGE1' }),
-    )
+    expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, null)
   })
 })
 

@@ -41,3 +41,19 @@ for (const view of [
     await expect(dateDisplay).toHaveText(todayText)
   })
 }
+
+test('Journal pressed in the sidebar on another day goes to today @journal', async ({ page }) => {
+  await waitForBoot(page)
+  const dateDisplay = page.locator(DATE_DISPLAY)
+  await expect(dateDisplay).toBeVisible()
+  const todayText = (await dateDisplay.textContent()) ?? ''
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(dateDisplay).not.toHaveText(todayText)
+
+  await page
+    .locator('[data-slot="sidebar"]')
+    .getByRole('button', { name: 'Journal', exact: true })
+    .click()
+
+  await expect(dateDisplay).toHaveText(todayText)
+})

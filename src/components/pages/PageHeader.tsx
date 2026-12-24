@@ -697,6 +697,7 @@ export function PageHeader({
               onCreateTag={() => void handleTagCreate()}
               propertyCount={propertyCount}
               onOpenProperties={() => setPropertiesOpen(true)}
+              returnFocusRef={kebab}
             />
           )}
 

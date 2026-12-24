@@ -22,7 +22,7 @@ export const CLOSE_ALL_OVERLAYS_EVENT = 'agaric:closeAllOverlays'
  * keyboard opened it and it holds the focus (`data-editor-portal`).
  */
 const OPEN_POPUP_SELECTOR = [
-  '.suggestion-renderer',
+  '.suggestion-popup',
   '[role="dialog"][data-state="open"]',
   '[role="dialog"][data-editor-portal]:not([data-state])',
   '[role="menu"]:not([data-state="closed"])',

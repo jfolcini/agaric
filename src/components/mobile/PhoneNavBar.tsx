@@ -22,7 +22,6 @@ import { PAGES_NAV_ITEM, SEARCH_NAV_ITEM } from '@/lib/nav-items'
 import { getPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { cn } from '@/lib/utils'
-import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
@@ -76,14 +75,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
   const onPages = currentView === 'pages' || currentView === 'page-editor'
   const onSearch = currentView === 'search'
   const rows = {
-    journal: {
-      ...journal,
-      select: () => {
-        if (!journal.active) return journal.select()
-        scrollViewToTop()
-        useJournalStore.getState().goToToday()
-      },
-    },
+    journal,
     agenda: { ...agenda, select: agenda.active ? scrollViewToTop : agenda.select },
     pages: {
       id: PAGES_NAV_ITEM.id,

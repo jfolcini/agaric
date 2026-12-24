@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandTemplate } from '@/components/block-tree/use-block-slash-commands/useSlashCommandTemplate'
+import { createPageBlockStore } from '@/stores/page-blocks'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -24,7 +25,7 @@ vi.mock('@/lib/template-utils', () => ({
 const defaultParams = () => ({
   focusedBlockId: 'BLOCK_1' as string | null,
   rootParentId: 'PAGE_1' as string | null,
-  blocks: [{ id: 'BLOCK_1', parent_id: 'PAGE_1', content: 'hello' }],
+  pageStore: createPageBlockStore('PAGE_1'),
   load: vi.fn(async () => {}),
   t: vi.fn((k: string) => k) as unknown as TFunction,
 })

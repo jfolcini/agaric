@@ -18,7 +18,14 @@ async fn create(
     name: &str,
     space_ids: Option<Vec<SpaceId>>,
 ) -> Result<McpAgent, AppError> {
-    create_mcp_agent_inner(pool, name.to_owned(), McpAgentMode::ReadOnly, space_ids).await
+    create_mcp_agent_inner(
+        pool,
+        name.to_owned(),
+        McpAgentMode::ReadOnly,
+        space_ids,
+        vec![],
+    )
+    .await
 }
 
 #[tokio::test]
@@ -31,6 +38,7 @@ async fn create_then_list_returns_the_agent_with_its_token_5667() {
         "  Planner ".to_owned(),
         McpAgentMode::ReadWrite,
         spaces(&[TEST_SPACE_ID]),
+        vec![],
     )
     .await
     .expect("create a one-space agent");
@@ -127,6 +135,54 @@ async fn create_refuses_an_empty_unknown_or_trashed_space_list_5667() {
         );
     }
     assert_eq!(list_mcp_agents_inner(&pool).await.unwrap(), Vec::new());
+}
+
+/// An agent that writes in one of its spaces and only reads the other is
+/// stored so, and no other shape of `read_only_space_ids` is taken.
+#[tokio::test]
+async fn create_gives_a_read_write_agent_a_space_it_only_reads_7792() {
+    let (pool, _dir) = test_pool().await;
+    ensure_test_space(&pool).await;
+    ensure_test_space_b(&pool).await;
+    let both = [TEST_SPACE_ID, TEST_SPACE_B_ID];
+    let create = |mode, space_ids: Option<&[&str]>, read_only: &[&str]| {
+        create_mcp_agent_inner(
+            &pool,
+            "Drafter".to_owned(),
+            mode,
+            space_ids.and_then(spaces),
+            spaces(read_only).unwrap(),
+        )
+    };
+
+    let write = McpAgentMode::ReadWrite;
+    for (mode, space_ids, read_only, what) in [
+        (write, Some(&both[..]), &both[..], "every space read-only"),
+        (write, Some(&both[..1]), &both[1..], "a space not its own"),
+        (write, None, &both[1..], "one of every space"),
+        (
+            McpAgentMode::ReadOnly,
+            Some(&both[..]),
+            &both[1..],
+            "a read-only agent",
+        ),
+    ] {
+        let err = create(mode, space_ids, read_only).await.expect_err(what);
+        assert!(
+            matches!(err, AppError::Validation { code: None, .. }),
+            "{what} is refused as an uncoded validation, got {err:?}"
+        );
+    }
+
+    let drafter = create(write, Some(&both), &both[1..]).await.unwrap();
+    assert_eq!(
+        (&drafter.space_ids, &drafter.read_only_space_ids),
+        (
+            &Some(both.map(str::to_owned).to_vec()),
+            &vec![TEST_SPACE_B_ID.to_owned()]
+        )
+    );
+    assert_eq!(list_mcp_agents_inner(&pool).await.unwrap(), vec![drafter]);
 }
 
 #[tokio::test]

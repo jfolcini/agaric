@@ -162,9 +162,9 @@ export const sync: Record<string, string> = {
   'sync.notFoundForDevice': '{{name}} est introuvable sur ce réseau',
   'sync.failed': 'Échec de la synchronisation\u00A0: {{message}}',
   'sync.localTextKept_one':
-    'Un autre appareil a supprimé ou déplacé “{{title}}”. Les blocs que vous y aviez ajoutés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',
+    'Un autre appareil a supprimé ou déplacé “{{title}}”. Les blocs que vous y aviez ajoutés ou modifiés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',
   'sync.localTextKept_other':
-    'Un autre appareil a supprimé ou déplacé {{count}} pages. Les blocs que vous y aviez ajoutés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',
+    'Un autre appareil a supprimé ou déplacé {{count}} pages. Les blocs que vous y aviez ajoutés ou modifiés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',
   'sync.versionMismatchUpdatePeer':
     '{{peer}} utilise une version plus ancienne d’Agaric. Mettez à jour Agaric sur {{peer}}, puis relancez la synchronisation.',
   'sync.versionMismatchUpdatePeerUnnamed':

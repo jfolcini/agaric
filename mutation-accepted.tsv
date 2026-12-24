@@ -619,3 +619,11 @@ frontend	src/hooks/useSpaceTags.ts	StringLiteral	79	1	return unwrap(await comman
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	37	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	55	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	67	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+# #7824 DayPageEditor: `?.()` on `writeAtEnd`: only a canvas's handle lacks it, and a day never shows a canvas; the `?.` on `current` shares this key and is killed by 'writes at the end of the document, and nothing while it loads'
+frontend	src/components/journal/DayPageEditor.tsx	OptionalChaining	28	1	<WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+# #7828 PageModeEditor: the null check for `true`: `cursorInto` then looks for a block with no id, which the document of a page just read has only on an empty page, whose start takes the cursor anyway; the arms that share this key are killed by 'takes a block focused once it is open'
+frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
+# #7824 DayPageEditor: `changeMode` compares its argument with 'page' only, and sets 'blocks' itself for anything else
+frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
+# #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
+frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	5	1	if (box === null || row === undefined) return

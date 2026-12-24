@@ -108,7 +108,7 @@ async fn apply_agenda_diff(
 ///
 /// Template-page filter: every source excludes blocks whose
 /// owning page (`b.page_id`, denormalised by migration 0027) carries a
-/// `template` or `journal-template` property, so the agenda surface — and the
+/// `template` or `journal-template` property that is `true`, so the agenda surface — and the
 /// Google Calendar push layer that consumes it — never sees template
 /// scaffolding.
 /// Top-level tags have `page_id IS NULL` and pass the `NOT EXISTS`
@@ -141,6 +141,7 @@ macro_rules! desired_agenda_sql {
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
                 WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                  AND tp.value_text = 'true'
               )",
             $of_property,
             "
@@ -162,6 +163,7 @@ macro_rules! desired_agenda_sql {
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
                 WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                  AND tp.value_text = 'true'
               )",
             $of_tag,
             "
@@ -173,6 +175,7 @@ macro_rules! desired_agenda_sql {
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
                 WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                  AND tp.value_text = 'true'
               )",
             $of_block,
             "
@@ -184,6 +187,7 @@ macro_rules! desired_agenda_sql {
               AND NOT EXISTS (
                 SELECT 1 FROM block_properties tp
                 WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                  AND tp.value_text = 'true'
               )",
             $of_block,
             "
@@ -1211,6 +1215,38 @@ mod tests {
                 "column:due_date".to_owned()
             )]
         );
+    }
+
+    /// Only `true` makes a page a template: front matter such as Obsidian's
+    /// `template: Daily` hides no date (#7786).
+    #[tokio::test]
+    async fn every_source_dates_a_block_under_another_template_value() {
+        let (pool, _dir) = test_pool().await;
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, page_id) VALUES \
+             ('PG', 'page', 'p', NULL, 'PG'), ('PROP', 'content', 'c', 'PG', 'PG'), \
+             ('TAGGED', 'content', 'c', 'PG', 'PG'), ('DUE', 'content', 'c', 'PG', 'PG'), \
+             ('SCHED', 'content', 'c', 'PG', 'PG'), ('DTAG', 'tag', 'date/2025-06-01', NULL, NULL)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text, value_date) VALUES \
+             ('PG', 'template', 'Daily', NULL), ('PG', 'journal-template', 'Daily', NULL), \
+             ('PROP', 'deadline', NULL, '2025-06-02')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        add_tag(&pool, "TAGGED", "DTAG").await;
+        set_due_date(&pool, "DUE", "2025-06-03").await;
+        set_scheduled_date(&pool, "SCHED", "2025-06-04").await;
+
+        rebuild_agenda_cache_impl(&pool, &pool).await.unwrap();
+
+        let dated: Vec<String> = snapshot(&pool).await.into_iter().map(|row| row.1).collect();
+        assert_eq!(dated, ["TAGGED", "PROP", "DUE", "SCHED"]);
     }
 
     /// The split rebuild leaves `agenda_cache` where the rebuild it

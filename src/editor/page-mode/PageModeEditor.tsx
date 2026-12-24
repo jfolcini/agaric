@@ -100,6 +100,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
+import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
@@ -202,6 +203,8 @@ export interface PageModeEditorHandle {
   flush: () => Promise<boolean>
   /** The caret, for the mode switch to keep it; none while the document lacks the focus. */
   cursor: () => BlockCaret | null
+  /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
+  writeAtEnd?: () => void
 }
 
 export interface PageModeEditorProps {
@@ -1283,17 +1286,26 @@ function PageModeDocument({
 
     const { cursor = null, place = null } = openedOn() ?? {}
     // A block focused for block mode to edit, as a new journal day focuses its template's first.
-    const focused = useBlockStore.getState().focusedBlockId
+    const takeFocused = (): void => {
+      const { focusedBlockId, setFocused } = useBlockStore.getState()
+      if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
+    }
+    // The day can show before the journal knows that block, so one focused later is taken too, but
+    // only until the text first has the focus: leaving for block mode focuses a block there.
+    const unsubscribeFocused = useBlockStore.subscribe(takeFocused)
+    editor.on('focus', unsubscribeFocused)
     if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos)
-    else if (focused !== null && cursorInto(editor, focused))
-      useBlockStore.getState().setFocused(null)
-    // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-    else if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus('start')
+    else {
+      takeFocused()
+      // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
+      if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus()
+    }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()
 
     return () => {
       unsubscribe()
+      unsubscribeFocused()
       unsubscribeAttachments()
       editor.off('transaction', onTransaction)
       editor.off('focus', onFocus)
@@ -1339,6 +1351,20 @@ function PageModeDocument({
       cursor: () => {
         const current = editorRef.current
         return current === null || !current.view.hasFocus() ? null : caretOf(current)
+      },
+      writeAtEnd: () => {
+        const current = editorRef.current
+        if (current === null) return
+        const { doc, schema } = current.state
+        const blank = schema.nodeFromJSON({
+          type: PAGE_BLOCK,
+          attrs: { depth: 0 },
+          content: [{ type: 'paragraph' }],
+        })
+        if (doc.lastChild?.content.eq(blank.content) !== true) {
+          current.view.dispatch(current.state.tr.insert(doc.content.size, blank))
+        }
+        current.commands.focus('end')
       },
     }),
     [],

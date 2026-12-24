@@ -75,7 +75,7 @@
       },
       {
         "block_type": "content",
-        "content": "note six on [[000000000000000000000000S1]]",
+        "content": "note six, café on [[000000000000000000000000S1]]",
         "deleted_at": null,
         "due_date": null,
         "id": "B6",
@@ -455,6 +455,30 @@
         "filtered#count=1#truncated=false"
       ],
       "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "contains_ignores_accents",
+      "rows": [
+        "B2#page_title=Alpha#truncated=false",
+        "B2->B6#parent_id=B2#page_id=B2#position=3#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "contains_short_term_ignores_accents",
+      "rows": [
+        "B2#page_title=Alpha#truncated=false",
+        "B2->B6#parent_id=B2#page_id=B2#position=3#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
     }
   ],
   "name": "query_backlinks_grouped_filters",
@@ -476,7 +500,7 @@
     {
       "args": {
         "blockId": "S6",
-        "toText": "note six on [[000000000000000000000000S1]]"
+        "toText": "note six, café on [[000000000000000000000000S1]]"
       },
       "command": "edit_block"
     },
@@ -952,6 +976,44 @@
       "command": "list_backlinks_grouped",
       "comment": "#6752 — beside a longer word the short term narrows its match: only \"task five\", though `fi task` is not one substring of it.",
       "name": "contains_word_and_short_term"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "query": "cafe",
+            "type": "Contains"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "The index ignores accents: \"café\" in B6.",
+      "name": "contains_ignores_accents"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "query": "fe",
+            "type": "Contains"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "So does the scan a term under three characters takes: B6 again.",
+      "name": "contains_short_term_ignores_accents"
     }
   ],
   "seed": {

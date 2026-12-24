@@ -11,6 +11,11 @@
 //! glue prefix is passed in because it differs between `search_fts` (11-space
 //! indent) and the toggle builders (13-space indent).
 
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use agaric_core::text_utils::without_accent;
+
 use super::metadata_filter::{DatePredicate as MetaDatePredicate, MetadataPredicates};
 use crate::filters::primitive::{
     Bind, DatePredicate, FilterPrimitive, LastEditedSpec, Projection, PropertyPredicate,
@@ -43,30 +48,41 @@ pub(crate) fn normalize_tag_ids(tag_ids: Option<&[String]>) -> Vec<String> {
 }
 
 /// `EXISTS (…)`: the indexed text of the block aliased `b`, the stripped text
-/// the editor shows, holds every term in any letter case. It reads
-/// FTS5's content table by `block_id` (`idx_fts_blocks_content_block`), so a
-/// walk of `blocks` in its own order can test one block at a time; a `LIKE` on
-/// `fts_blocks` itself would scan the whole index before the first row.
+/// the editor shows, holds every term in any letter case, accents ignored. It
+/// reads FTS5's content table by `block_id` (`idx_fts_blocks_content_block`),
+/// so a walk of `blocks` in its own order can test one block at a time; a
+/// `LIKE` on `fts_blocks` itself would scan the whole index before the first
+/// row.
+///
+/// `LIKE` folds ASCII case only and `GLOB` is many times slower, so `GLOB`
+/// runs only for a term with other spellings, and only on a text that is not
+/// all ASCII. A combining mark that composes with no letter is in neither
+/// pattern: two letters with such a mark between them are missed.
 ///
 /// Returns the SQL, its placeholders numbered from `?{first_param}`, and the
-/// `LIKE` patterns to bind to them in order. `terms` is non-empty.
+/// patterns to bind to them in order. `terms` is non-empty and holds each
+/// term without its accents (`parse_query`).
 pub(crate) fn shown_text_contains(terms: &[String], first_param: usize) -> (String, Vec<String>) {
     let mut patterns = Vec::new();
     let mut holds_term = Vec::new();
     for term in terms {
-        let mut forms = Vec::new();
-        for form in like_case_forms(term) {
-            let escaped = form
-                .replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_");
-            forms.push(format!(
-                "s.c1 LIKE ?{} ESCAPE '\\'",
-                first_param + patterns.len()
-            ));
-            patterns.push(format!("%{escaped}%"));
-        }
-        holds_term.push(format!("({})", forms.join(" OR ")));
+        let escaped = term
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let like = first_param + patterns.len();
+        patterns.push(format!("%{escaped}%"));
+        holds_term.push(match glob_spellings(term) {
+            Some(glob) => {
+                patterns.push(glob);
+                format!(
+                    "(s.c1 LIKE ?{like} ESCAPE '\\' \
+                     OR (octet_length(s.c1) > length(s.c1) AND s.c1 GLOB ?{}))",
+                    like + 1
+                )
+            }
+            None => format!("s.c1 LIKE ?{like} ESCAPE '\\'"),
+        });
     }
     let sql = format!(
         "EXISTS (SELECT 1 FROM fts_blocks_content s WHERE s.c0 = b.id AND {})",
@@ -75,27 +91,60 @@ pub(crate) fn shown_text_contains(terms: &[String], first_param: usize) -> (Stri
     (sql, patterns)
 }
 
-/// The spellings of `term` to hand `LIKE`, which folds ASCII case only while
-/// the trigram index folds every script: each non-ASCII letter is tried as
-/// typed, lowercased and uppercased, in every combination. Only a term under
-/// the trigram floor comes here, so that is at most nine spellings.
-fn like_case_forms(term: &str) -> Vec<String> {
-    let mut forms = vec![String::new()];
+/// The accented letters the index reads as each ASCII letter, both cases
+/// together, as the inside of a `GLOB` class: runs of neighbours as ranges.
+static ACCENTED_FORMS: LazyLock<HashMap<char, String>> = LazyLock::new(|| {
+    let mut runs: HashMap<char, Vec<(char, char)>> = HashMap::new();
+    // Latin-1 letters to the end of Latin Extended Additional.
+    for c in '\u{C0}'..='\u{1EFF}' {
+        let Some(base) = without_accent(c).filter(char::is_ascii) else {
+            continue;
+        };
+        let runs = runs.entry(base.to_ascii_lowercase()).or_default();
+        match runs.last_mut() {
+            Some((_, last)) if u32::from(*last) + 1 == u32::from(c) => *last = c,
+            _ => runs.push((c, c)),
+        }
+    }
+    let class = |runs: Vec<(char, char)>| {
+        runs.into_iter()
+            .map(|(first, last)| format!("{first}-{last}"))
+            .collect()
+    };
+    runs.into_iter().map(|(c, runs)| (c, class(runs))).collect()
+});
+
+/// The `GLOB` pattern for a text holding `term` in any spelling the index
+/// reads as the same letters, or `None` when `LIKE` alone finds them all.
+fn glob_spellings(term: &str) -> Option<String> {
+    let mut beyond_like = false;
+    let mut pattern = String::from("*");
     for c in term.chars() {
-        let mut cases = vec![c.to_string()];
-        if !c.is_ascii() {
-            for case in [c.to_lowercase().collect(), c.to_uppercase().collect()] {
-                if !cases.contains(&case) {
-                    cases.push(case);
+        let mut class = String::from(c);
+        if c.is_ascii_alphabetic() {
+            class = format!("{}{}", c.to_ascii_lowercase(), c.to_ascii_uppercase());
+            if let Some(accented) = ACCENTED_FORMS.get(&c.to_ascii_lowercase()) {
+                class.push_str(accented);
+                beyond_like = true;
+            }
+        } else if !c.is_ascii() {
+            for case in [c.to_lowercase().to_string(), c.to_uppercase().to_string()] {
+                // `ß` uppercases to two letters, which are no spelling of it.
+                if case.chars().count() == 1 && !class.contains(&case) {
+                    class.push_str(&case);
+                    beyond_like = true;
                 }
             }
         }
-        forms = forms
-            .iter()
-            .flat_map(|form| cases.iter().map(move |case| format!("{form}{case}")))
-            .collect();
+        // Outside a class only `*`, `?` and `[` are special, inside one `^`.
+        if class.chars().count() > 1 || matches!(c, '*' | '?' | '[') {
+            pattern.push_str(&format!("[{class}]"));
+        } else {
+            pattern.push(c);
+        }
     }
-    forms
+    pattern.push('*');
+    beyond_like.then_some(pattern)
 }
 
 /// Bridge the search-side resolved [`MetaDatePredicate`]

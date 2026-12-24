@@ -13,6 +13,7 @@ From the keyboard, `Enter` or `F2` edits the block under the selection cursor, w
 The block being edited sits in a box that holds its whole row: a task's checkbox, the text and the chips under it.
 Page mode draws no box per block.
 A page's first block shows *Start writing, or type / for commands* while it is empty.
+A click on the empty part of a page or a journal day below its blocks starts a new one, or goes to the last one when that is empty.
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
 It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Make this a task*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.
@@ -314,7 +315,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
-Closing the window, *Quit* in the tray and a restart from inside Agaric wait for the saves on their way, at most ten seconds for the first two.
+Closing the window, *Quit* in the tray or in the macOS app menu, `Cmd+Q`, and on Linux and macOS a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
+A restart from inside Agaric and the installation of an update wait for them too.
+Logging out, shutting the computer down, and *Quit* in the macOS Dock's menu do not wait: a change made in the last moment can be lost there, except for text the autosave above already keeps.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
 
 ### Text that could not be saved

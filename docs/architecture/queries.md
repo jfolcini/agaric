@@ -5,7 +5,7 @@ How Agaric finds blocks by content, by tag, by property, and by reference.
 
 ## Full-text search (FTS5)
 
-Backed by SQLite's FTS5 virtual table (`fts_blocks`) with a **trigram tokenizer** (`tokenize = 'trigram case_sensitive 0'`). The trigram choice is load-bearing: SQLite's default tokenizer doesn't handle CJK languages; trigrams index any 3-character sliding window regardless of language. A term under 3 characters is not in the index; search, the backlink `Contains` filter and the query engine scan the indexed text for it instead (see [search.md](search.md) § Terms under the trigram floor).
+Backed by SQLite's FTS5 virtual table (`fts_blocks`) with a **trigram tokenizer** (`tokenize = 'trigram case_sensitive 0 remove_diacritics 1'`, so case and accents are ignored). The trigram choice is load-bearing: SQLite's default tokenizer doesn't handle CJK languages; trigrams index any 3-character sliding window regardless of language. A term under 3 characters is not in the index; search, the backlink `Contains` filter and the query engine scan the indexed text for it instead (see [search.md](search.md) § Terms under the trigram floor).
 
 The materializer maintains the FTS index incrementally on every `edit_block` / `create_block`; a full rebuild (`RebuildFtsIndex`) re-strips every block. Optimize scheduling: [operations.md](operations.md) § FTS5 maintenance.
 

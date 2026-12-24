@@ -60,6 +60,7 @@ const TASK = runScopedMarker('wdio-tray-task')
 const LAST_LINE = runScopedMarker('wdio-tray-last')
 const QUEUED_AT_QUIT = runScopedMarker('wdio-queued-quit')
 const QUEUED_AT_CLOSE = runScopedMarker('wdio-queued-close')
+const QUEUED_AT_SIGTERM = runScopedMarker('wdio-queued-term')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const SWITCH = '#keep-running-toggle'
 
@@ -164,6 +165,14 @@ async function waitForNoApp(): Promise<void> {
   await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
     timeout: ACTION_TIMEOUT,
     timeoutMsg: 'the app is still running',
+  })
+}
+
+/** Before `QUIT_LIMIT` in `tray.rs`, 10 s. */
+async function waitForNoAppBeforeLimit(): Promise<void> {
+  await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
+    timeout: 8000,
+    timeoutMsg: 'the app waits for a page that cannot answer',
   })
 }
 
@@ -387,6 +396,21 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await expectQueuedSaveKept(QUEUED_AT_CLOSE, () => pressChord('alt+F4'))
   })
 
+  it('SIGTERM keeps a save that waits behind an unanswered one', async () => {
+    await expectQueuedSaveKept(QUEUED_AT_SIGTERM, () => process.kill(theApp(), 'SIGTERM'))
+  })
+
+  it('SIGTERM to all its processes, as at the end of a session, does not hold the app up', async () => {
+    const pid = theApp()
+    const webKit = execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' })
+    for (const each of [pid, ...webKit.trim().split('\n').map(Number)])
+      process.kill(each, 'SIGTERM')
+
+    await waitForNoAppBeforeLimit()
+    await browser.reloadSession()
+    await waitForAppReady()
+  })
+
   it('closing keeps a page title being typed', async () => {
     const page = runScopedMarker('wdio-title')
     await openNewPage(page)
@@ -399,6 +423,23 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await browser.reloadSession()
     await waitForAppReady()
     await reopenPageByTitle(`${page}Z`)
+  })
+
+  it('closing ends the process at once while a page that is loading does not listen yet', async () => {
+    // What a reload shows until the new page listens, held there.
+    await browser.execute(() => {
+      window.location.href = 'about:blank'
+    })
+    await browser.waitUntil(async () => (await browser.getUrl()) === 'about:blank', {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the blank page never loaded',
+    })
+
+    pressChord('alt+F4')
+
+    await waitForNoAppBeforeLimit()
+    await browser.reloadSession()
+    await waitForAppReady()
   })
 
   it('closing ends the process though a save is never answered', async () => {

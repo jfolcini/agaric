@@ -43,7 +43,7 @@ In the list, after the seven days come *Overdue* (tasks from before the week and
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
-A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date link or picker, or an agent ([spaces.md](spaces.md)).
+A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
 With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
@@ -56,7 +56,7 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | --- | --- |
 | Previous day / week / month | `Alt+←` |
 | Next day / week / month | `Alt+→` |
-| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today) |
+| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today), or *Journal* in the sidebar or the phone's bottom bar, pressed again |
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 
@@ -221,13 +221,14 @@ Escape, the × and a click outside keep what you typed for the next time you ope
 
 ## Reminders
 
-Agaric can send an OS notification for each open task on its due date.
+Agaric can send an OS notification for each open task on its due date; the tasks on a template page or the journal template send none.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
 On desktop reminders fire while Agaric is running, minimised included, never while it is closed.
 On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
+A reminder whose day has passed is not sent any more.
 The same tab sends a test notification, and on Android asks for the permission to show them.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 

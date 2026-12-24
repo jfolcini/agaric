@@ -8,6 +8,7 @@ import { untagBlock } from '@/hooks/block-value-write'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
 import { cn } from '@/lib/utils'
+import { useBlockStore } from '@/stores/blocks'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
 /** As tall as the dates and properties beside it, at every text size. */
@@ -63,6 +64,11 @@ export function BlockTagChip({
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => openTag(tagId)}
       onRemove={() => void untagBlock({ id: blockId, page_id: pageId || null }, tagId, name)}
+      onFocusLost={(pill) => {
+        // Only the cursor's row can take the focus; another takes it as the cursor lands on it.
+        pill.closest<HTMLElement>('li[tabindex]')?.focus()
+        useBlockStore.setState({ selectionFocusId: blockId })
+      }}
       removeAriaLabel={t('pageHeader.removeTag', { name })}
     />
   )

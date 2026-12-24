@@ -1105,7 +1105,7 @@ export const commands = {
 	 *  Tauri command: create an MCP agent. Delegates to
 	 *  [`create_mcp_agent_inner`].
 	 */
-	createMcpAgent: (name: string, mode: McpAgentMode, spaceIds: SpaceId[] | null, options?: InvokeOptions) => typedError<McpAgent, AppError>(__TAURI_INVOKE("create_mcp_agent", { name, mode, spaceIds }, options)),
+	createMcpAgent: (name: string, mode: McpAgentMode, spaceIds: SpaceId[] | null, readOnlySpaceIds: SpaceId[], options?: InvokeOptions) => typedError<McpAgent, AppError>(__TAURI_INVOKE("create_mcp_agent", { name, mode, spaceIds, readOnlySpaceIds }, options)),
 	/**
 	 *  Tauri command: revoke an MCP agent. Delegates to
 	 *  [`revoke_mcp_agent_inner`].
@@ -3091,6 +3091,8 @@ export type McpAgent = {
 	mode: McpAgentMode,
 	/**  `None`: every space, including spaces created later. */
 	space_ids: string[] | null,
+	/**  Those of `space_ids` a read-write agent may only read. */
+	read_only_space_ids: string[],
 	/**  `agt_` and 32 hex digits, passed to the bridge as `--token`. */
 	token: string,
 	created_at_ms: number,
@@ -3128,6 +3130,11 @@ export type McpStatus = {
 	 *  (#6980). Always `None` outside an AppImage.
 	 */
 	foreign_path_bridge: string | null,
+	/**
+	 *  Whether a serve task runs ([`McpLifecycle::is_running`]). `false` while
+	 *  `enabled` is `true` means the socket could not be opened.
+	 */
+	listening: boolean,
 	active_connections: number,
 };
 

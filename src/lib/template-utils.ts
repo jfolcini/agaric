@@ -56,7 +56,7 @@ async function loadJournalTemplatePages(spaceId: string): Promise<BlockRow[]> {
         valueDate: null,
         operator: null,
         cursor: null,
-        limit: paginationLimit(10),
+        limit: paginationLimit(100),
         excludeParentId: null,
         contentNonEmpty: null,
         blockType: 'page',
@@ -71,27 +71,29 @@ async function loadJournalTemplatePages(spaceId: string): Promise<BlockRow[]> {
 }
 
 /**
- * Load the journal template page, the first of the pages set as it (or null),
- * and an optional warning when there are several, so the caller can surface it
- * to the user.
+ * Load the journal template page (or null): of several, which two devices can
+ * still leave, the first, as the backend takes it.
  *
  * `spaceId` — the active space; `null` (store not hydrated) returns no
  * template without dispatching.
  */
-export async function loadJournalTemplate(spaceId: string | null): Promise<{
-  template: BlockRow | null
-  duplicateWarning: string | null
-}> {
-  if (spaceId == null) return { template: null, duplicateWarning: null }
-  const pages = await loadJournalTemplatePages(spaceId)
-  const [template, ...extra] = pages
-  if (template === undefined) return { template: null, duplicateWarning: null }
-  const duplicateWarning =
-    extra.length > 0
-      ? `Multiple journal templates found (${pages.length}). Using "${template.content ?? template.id}". ` +
-        'Remove the journal-template property from extra pages to avoid ambiguity.'
-      : null
-  return { template, duplicateWarning }
+export async function loadJournalTemplate(spaceId: string | null): Promise<BlockRow | null> {
+  if (spaceId == null) return null
+  return (await loadJournalTemplatePages(spaceId))[0] ?? null
+}
+
+/**
+ * Take the journal template's mark from every page of the space but `keptId`
+ * (`null`: from all), as only one page can be it.
+ */
+export async function unsetOtherJournalTemplates(
+  spaceId: string | null,
+  keptId: string | null,
+): Promise<void> {
+  if (spaceId == null) return
+  for (const { id } of await loadJournalTemplatePages(spaceId)) {
+    if (id !== keptId) unwrap(await commands.deleteProperty(id, 'journal-template'))
+  }
 }
 
 /** The ids of the space's page templates and of every page set as its journal template. */
@@ -399,7 +401,7 @@ export async function loadJournalTemplatePreview(
   spaceId: string,
   dateStr: string,
 ): Promise<JournalTemplatePreviewBlock[] | null> {
-  const { template } = await loadJournalTemplate(spaceId)
+  const template = await loadJournalTemplate(spaceId)
   if (template == null) return null
   const descendants = unwrap(
     await commands.loadPageSubtree(template.id, requireActiveScope(spaceId)),
@@ -422,8 +424,9 @@ export async function loadJournalTemplatePreview(
 }
 
 /**
- * Insert a template's blocks under the given parent, after its last child:
- * content, task state, priority, dates, properties, order and nesting, in one
+ * Insert a template's blocks under the given parent, from the 0-based slot
+ * `context.slot` among its children on, or after the last of them: content,
+ * task state, priority, dates, properties, order and nesting, in one
  * `create_blocks_batch` (one transaction: all of it lands or none of it, and a
  * failure rejects).
  *
@@ -447,6 +450,7 @@ export async function insertTemplateBlocks(
   spaceId: string | null,
   context?: {
     pageTitle?: string
+    slot?: number
     onCursorBlock?: (blockId: string) => void
     onOpRefs?: (refs: OpRef[]) => void
   },
@@ -475,6 +479,8 @@ export async function insertTemplateBlocks(
   const childrenByParent = sortedChildrenByParent(descendants)
 
   const specs: CreateBlockSpec[] = []
+  // `position` is a 1-based slot, and each spec lands with the ones before it in place.
+  let position = context?.slot === undefined ? null : context.slot + 1
   // The index of the first block that carried a `{{cursor}}` marker.
   let cursorIndex: number | null = null
 
@@ -496,9 +502,10 @@ export async function insertTemplateBlocks(
         content: text,
         parentId: destParentIndex == null ? parentId : null,
         parentIndex: destParentIndex,
-        position: null,
+        position: destParentIndex === null ? position : null,
         ...copiedProperties(child, propertiesById[child.id] ?? []),
       })
+      if (destParentIndex === null && position !== null) position += 1
       walkChildren(child.id, index)
     }
   }

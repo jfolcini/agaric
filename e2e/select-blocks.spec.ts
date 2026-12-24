@@ -23,7 +23,7 @@ import { PAGE_EDITOR, modeSwitch } from './page-mode'
  */
 
 const PAGE = 'Getting Started'
-const { BLOCK_GS_1: GS_1, BLOCK_GS_2: GS_2, BLOCK_GS_3: GS_3, TAG_WORK } = SEED_IDS
+const { BLOCK_GS_1: GS_1, BLOCK_GS_2: GS_2, BLOCK_GS_3: GS_3, TAG_WORK, TAG_PERSONAL } = SEED_IDS
 
 const row = (page: Page, id: string) =>
   page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
@@ -104,6 +104,23 @@ test.describe('Selected blocks @editor @journal @pages', () => {
     await inPageMode.click()
     await expect(inPageMode).toHaveCount(0)
     await expect.poll(() => tagsOf(page, [GS_1, GS_3])).toEqual([[], []])
+  })
+
+  test('a tag taken off with the keyboard passes the focus on, to the row at the last', async ({
+    page,
+  }) => {
+    for (const tagId of [TAG_WORK, TAG_PERSONAL])
+      await ipc(page, 'add_tag', { blockId: GS_1, tagId })
+    const removes = row(page, GS_1).getByRole('button', { name: /^Remove tag / })
+    await expect(removes).toHaveCount(2)
+    await removes.first().focus()
+    await page.keyboard.press('Enter')
+    await expect(removes).toHaveCount(1)
+    await expect(removes).toBeFocused()
+    await page.keyboard.press('Delete')
+    await expect(removes).toHaveCount(0)
+    await expect(row(page, GS_1).locator('xpath=ancestor-or-self::li[1]')).toBeFocused()
+    expect(await tagsOf(page, [GS_1])).toEqual([[]])
   })
 
   test('a tag taken off a block while writing in it leaves the caret there', async ({ page }) => {

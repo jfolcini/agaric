@@ -20,7 +20,7 @@
 //! | `list_property_defs` | [`list_property_defs_inner`] | A space's typed property schema; cursor paginated. |
 //! | `get_agenda` | [`agenda_range_inner`] | Dated blocks in the range plus projected repeats, one row each. `space_id` required. |
 //! | `journal_for_date` | [`journal_for_date_inner`] | Idempotent date → page lookup with a **bounded create carve-out**: for `date` within today ± [`JOURNAL_CREATE_WINDOW_MONTHS`] months, creates the missing page on first call (single `CreateBlock`+`SetProperty` op pair, origin `agent:<name>`); outside that window the tool never creates — it returns an existing page as a pure read or `AppError::NotFound`. See [`ReadOnlyTools`] and `handle_journal_for_date` below. |
-//! | `list_spaces` | [`list_spaces_registry_inner`] | #633 — space discovery for agents. Returns `{ id, name, is_default }` per live space from the canonical `spaces` registry. |
+//! | `list_spaces` | [`list_spaces_registry_inner`] | #633 — space discovery for agents. Returns `{ id, name, is_default }` per live space from the canonical `spaces` registry; the dispatcher drops the spaces the agent may not use and adds its `access` to the rest. |
 //! | `get_page_markdown` | [`get_page_for_agent_inner`] | #5375 — the page's title, and its buffer as Edit as Markdown edits it and `edit_page_markdown` takes it back: front matter, then the blocks in the dialect `append_markdown` reads, a name only where it reads back and every block with its `^ID`, a [`RESPONSE_BYTES_CAP`] stretch at a time from a block cursor. `space_id` required; a page in another space is rejected. |
 //! | `page_history` | [`list_page_history_inner`] | Ops on a page's blocks, newest first: device, origin, op type, time, clipped before/after. Cursor paginated. `space_id` required. |
 //! | `block_history` | [`get_block_history_inner`] | The same rows for one block. |
@@ -29,6 +29,9 @@
 //! | `list_trash` | [`list_trash_inner`] | Deleted blocks of one space (deletion roots), newest first. Cursor paginated. `space_id` required. |
 //! | `query` | [`compile_and_run`] | #5398 — the advanced-query engine over one space: a `FilterExpr` tree, sort, group, aggregate. Rows add the page title and the properties the query reads. Cursor paginated. `space_id` required. |
 //! | `list_attachments` | [`list_attachments_paged_inner`], or [`list_page_attachments_inner`] for `page_id` | #5410 — one block's files, or a page's and its live blocks', each with its absolute `path` under the app data dir. Cursor paginated on the attachment id. `space_id` required; a target in another space is rejected. `get_block` and `get_page` carry `{ id, filename, mime_type }` entries per block. |
+//!
+//! Every tool that returns block text writes what it links by name
+//! (`name_block_refs`), as `get_page_markdown` does.
 //!
 //! # Actor scoping
 //!
@@ -79,8 +82,8 @@ use sqlx::SqlitePool;
 
 use super::dispatch::{scoped_dispatch, unknown_tool_error};
 use super::handler_utils::{
-    Named, fetch_op_origins, normalize_ulid_arg, parse_args, resolve_id_arg, resolve_id_args,
-    resolve_journal_date, to_tool_result,
+    Named, fetch_op_origins, name_block_refs, normalize_ulid_arg, parse_args, resolve_id_arg,
+    resolve_id_args, resolve_journal_date, to_tool_result,
 };
 use super::registry::{
     TOOL_BLOCK_HISTORY, TOOL_GET_AGENDA, TOOL_GET_BLOCK, TOOL_GET_JOURNAL, TOOL_GET_PAGE,
@@ -90,7 +93,9 @@ use super::registry::{
     ToolRegistry,
 };
 use super::view_notify::{NoopViewChangeEmitter, ViewChangeEmitter};
-use crate::commands::pages::markdown::{get_page_buffer_inner, match_page_names, match_tag_names};
+use crate::commands::pages::markdown::{
+    get_page_buffer_inner, match_page_names, match_tag_names, name_refs,
+};
 use crate::commands::pages::metadata::{
     ListPagesWithMetadataFilter, PageSort, PageWithMetadataRow, list_pages_with_metadata_inner,
 };
@@ -943,7 +948,7 @@ fn tool_desc_search() -> ToolDescription {
                 },
                 "include_match_offsets": {
                     "type": "boolean",
-                    "description": "Add each row's `match_offsets` (UTF-16 offsets into `content`). Only case_sensitive, whole_word and is_regex searches fill them.",
+                    "description": "Add each row's `match_offsets` (UTF-16 offsets into `content`, which then keeps its ids in place of names). Only case_sensitive, whole_word and is_regex searches fill them.",
                 },
                 "space_id": {
                     "type": "string",
@@ -1138,11 +1143,13 @@ fn tool_desc_journal_for_date() -> ToolDescription {
 fn tool_desc_list_spaces() -> ToolDescription {
     ToolDescription {
         name: TOOL_LIST_SPACES.to_string(),
-        description: "List the spaces you may use as { id, name, is_default }. Every other \
-             tool requires a space_id — call this first to discover one. is_default marks the \
+        description:
+            "List the spaces you may use as { id, name, is_default, access }. Every other \
+             tool requires a space_id — call this first to discover one. `access` is \
+             `read_only`, where every write tool is refused, or `read_write`. is_default marks the \
              space that takes a page with none: Personal, or the oldest other space once \
              Personal is deleted."
-            .to_string(),
+                .to_string(),
         input_schema: json!({
             "type": "object",
             "additionalProperties": false,
@@ -1552,6 +1559,7 @@ async fn handle_get_page(pool: &SqlitePool, args: Value) -> Result<Value, AppErr
     result["page"] = to_tool_result(&page)?;
     result["children"] = to_tool_result(&children)?;
     result["truncated"] = json!(truncated);
+    name_block_refs(pool, &space_id, &mut result).await?;
     Ok(result)
 }
 
@@ -1911,6 +1919,10 @@ async fn search_result(
             row.insert("page_title".into(), Value::String(title));
         }
     }
+    // The offsets point into the stored text.
+    if !include_match_offsets {
+        name_block_refs(pool, space_id, &mut result).await?;
+    }
     Ok(result)
 }
 
@@ -1947,6 +1959,7 @@ async fn handle_get_block(pool: &SqlitePool, args: Value) -> Result<Value, AppEr
             result["page_title"] = Value::String(title.clone());
         }
     }
+    name_block_refs(pool, &space_id, &mut result).await?;
     Ok(result)
 }
 
@@ -1967,7 +1980,7 @@ async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, 
     )
     .await?;
     let block_id = BlockId::from_trusted(&block_id);
-    let scope = SpaceScope::Active(space_id);
+    let scope = SpaceScope::Active(space_id.clone());
     let mut resp =
         list_backlinks_grouped_inner(pool, block_id, None, None, args.cursor, limit, &scope, None)
             .await?;
@@ -1991,7 +2004,9 @@ async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, 
         resp.has_more = true;
         resp.truncated = true;
     }
-    to_tool_result(&resp)
+    let mut result = to_tool_result(&resp)?;
+    name_block_refs(pool, &space_id, &mut result).await?;
+    Ok(result)
 }
 
 async fn handle_list_tags(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
@@ -2037,6 +2052,7 @@ async fn handle_get_agenda(pool: &SqlitePool, args: Value) -> Result<Value, AppE
             row["page_title"] = json!(title);
         }
     }
+    name_block_refs(pool, &space_id, &mut result).await?;
     Ok(result)
 }
 
@@ -2181,9 +2197,9 @@ async fn handle_page_history(pool: &SqlitePool, args: Value) -> Result<Value, Ap
     )
     .await?;
     validate_block_in_space(pool, &page_id, space_id.as_str()).await?;
-    let scope = SpaceScope::Active(space_id);
+    let scope = SpaceScope::Active(space_id.clone());
     let resp = list_page_history_inner(pool, page_id, None, &scope, args.cursor, limit).await?;
-    history_result(pool, resp).await
+    history_result(pool, resp, &space_id).await
 }
 
 async fn handle_block_history(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
@@ -2193,7 +2209,7 @@ async fn handle_block_history(pool: &SqlitePool, args: Value) -> Result<Value, A
     let space_id = SpaceId::from_string(args.space_id)?;
     validate_block_in_space(pool, block_id.as_str(), space_id.as_str()).await?;
     let resp = get_block_history_inner(pool, block_id, None, args.cursor, limit).await?;
-    history_result(pool, resp).await
+    history_result(pool, resp, &space_id).await
 }
 
 async fn handle_list_trash(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
@@ -2208,7 +2224,9 @@ async fn handle_list_trash(pool: &SqlitePool, args: Value) -> Result<Value, AppE
         false,
     )
     .await?;
-    to_tool_result(&resp)
+    let mut result = to_tool_result(&resp)?;
+    name_block_refs(pool, &space_id, &mut result).await?;
+    Ok(result)
 }
 
 async fn handle_list_attachments(
@@ -2341,7 +2359,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
         },
     )
     .await?;
-    let titles = query_titles(pool, &resp, groups_name_blocks, space_id).await?;
+    let titles = query_titles(pool, &resp, groups_name_blocks, space_id.clone()).await?;
     let mut properties = if property_keys.is_empty() {
         HashMap::new()
     } else {
@@ -2372,14 +2390,16 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
             aggregates: g.aggregates,
         })
         .collect();
-    to_tool_result(&QueryResult {
+    let mut result = to_tool_result(&QueryResult {
         rows,
         groups,
         aggregates: resp.aggregates,
         next_cursor: resp.next_cursor,
         has_more: resp.has_more,
         total_count: resp.total_count,
-    })
+    })?;
+    name_block_refs(pool, &space_id, &mut result).await?;
+    Ok(result)
 }
 
 /// The property keys a query reads off its own rows: `HasProperty` leaves
@@ -2520,6 +2540,7 @@ struct HistoryRow {
 async fn history_result(
     pool: &SqlitePool,
     resp: PageResponse<HistoryEntry>,
+    space_id: &SpaceId,
 ) -> Result<Value, AppError> {
     let refs: Vec<OpRef> = resp
         .items
@@ -2530,12 +2551,24 @@ async fn history_result(
         })
         .collect();
     let origins = fetch_op_origins(pool, &refs).await?;
-    let payloads = resp
+    let mut payloads = resp
         .items
         .iter()
         .map(|e| serde_json::from_str::<Value>(&e.payload))
         .collect::<Result<Vec<_>, _>>()?;
     let mut before_texts = prior_texts(pool, &resp.items, &payloads).await?;
+    // Named before the clip, which would cut a token in two.
+    let written = payloads.iter_mut().filter_map(Value::as_object_mut);
+    let texts = written
+        .flat_map(|fields| fields.iter_mut())
+        .filter(|(key, _)| ["content", "to_text"].contains(&key.as_str()))
+        .filter_map(|(_, text)| match text {
+            Value::String(text) => Some(text),
+            _ => None,
+        })
+        .chain(before_texts.values_mut())
+        .collect();
+    name_refs(pool, space_id.as_str(), texts).await?;
     let mut items = Vec::with_capacity(resp.items.len());
     for (entry, payload) in resp.items.into_iter().zip(payloads) {
         let origin = origins

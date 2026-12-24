@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -13,6 +13,7 @@ import {
   navigateToView,
   openPage,
   openSettingsTab,
+  reopenPage,
   switchToSpace,
   test,
   typeSlashCommand,
@@ -263,6 +264,62 @@ test.describe('Apply template @editor @pages', () => {
   })
 })
 
+test.describe('Where /template inserts @editor @pages', () => {
+  const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+  const TEMPLATE = ['Attendees', /^Notes/, /^Action items/]
+
+  /** A page of `lines`, open, and the lines’ ids. */
+  async function openLines(page: Page, lines: string[]): Promise<string[]> {
+    const parentId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Places',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const ids: string[] = []
+    for (const content of lines) {
+      const args = { blockType: 'content', content, parentId, index: null, scope: SCOPE }
+      ids.push((await ipc<{ id: string }>(page, 'create_block', { ...args, blockId: null })).id)
+    }
+    await openPage(page, 'Places')
+    return ids
+  }
+
+  /** `/template` in the block `id`, picking the meeting template; what the page then holds. */
+  async function insertIn(page: Page, id: string | undefined): Promise<Locator> {
+    await focusBlockById(page, id as string)
+    await page.keyboard.press('End')
+    const dialog = await openTemplatePicker(page)
+    await dialog.getByText('Meeting Notes Template').click()
+    await expect(page.getByText('Template inserted')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
+    await reopenPage(page, 'Places')
+    return page.getByTestId('block-static')
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('the lines go right after the line it was typed in', async ({ page }) => {
+    const [, second] = await openLines(page, ['one', 'two', 'three'])
+    const lines = await insertIn(page, second)
+    await expect(lines).toHaveText(['one', /^two\s*$/, ...TEMPLATE, 'three'])
+  })
+
+  test('from an empty line, they take its place', async ({ page }) => {
+    const [, second] = await openLines(page, ['one', 'x', 'three'])
+    await focusBlockById(page, second as string)
+    await page.keyboard.press('Backspace')
+    const dialog = await openTemplatePicker(page)
+    await dialog.getByText('Meeting Notes Template').click()
+    await expect(page.getByText('Template inserted')).toBeVisible()
+    await expect(page.locator('[data-testid="block-editor"]')).toContainText('Attendees')
+    await reopenPage(page, 'Places')
+    await expect(page.getByTestId('block-static')).toHaveText(['one', ...TEMPLATE, 'three'])
+  })
+})
+
 // ===========================================================================
 // 5. Template variable expansion
 // ===========================================================================
@@ -354,6 +411,30 @@ test.describe('Journal template toggle @editor @pages', () => {
     // Re-open kebab
     await openKebabMenu(page)
     await expect(activePopover(page).getByText('Remove journal template')).toBeVisible()
+  })
+
+  test('a second page set as journal template takes the place of the first', async ({ page }) => {
+    const setFromMenu = async (title: string) => {
+      await openPage(page, title)
+      await openKebabMenu(page)
+      await activePopover(page).getByText('Set as journal template').click()
+      await expect(activePopover(page)).not.toBeVisible()
+    }
+    const marked = async () => {
+      const { items } = await ipc<{ items: Array<{ content: string }> }>(
+        page,
+        'query_by_property',
+        {
+          request: { key: 'journal-template', valueText: 'true', limit: 100 },
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        },
+      )
+      return items.map((row) => row.content)
+    }
+    await setFromMenu('Getting Started')
+    await expect.poll(marked).toEqual(['Getting Started'])
+    await setFromMenu('Meeting Notes Template')
+    await expect.poll(marked).toEqual(['Meeting Notes Template'])
   })
 })
 

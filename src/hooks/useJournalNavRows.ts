@@ -1,6 +1,7 @@
 /**
  * The two ways into the journal that the sidebar and the phone's bottom bar list: Journal, which
- * always opens a dated mode, and Agenda, one tap from anywhere.
+ * always opens a dated mode and, pressed again there, goes to today; and Agenda, one tap from
+ * anywhere.
  */
 
 import { CheckSquare } from 'lucide-react'
@@ -8,6 +9,7 @@ import type { ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { JOURNAL_NAV_ITEM } from '@/lib/nav-items'
+import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useJournalStore } from '@/stores/journal'
 import type { View } from '@/types/view'
 
@@ -26,14 +28,21 @@ export function useJournalNavRows(
   const { t } = useTranslation()
   const mode = useJournalStore((s) => s.mode)
   const setMode = useJournalStore((s) => s.setMode)
+  const goToToday = useJournalStore((s) => s.goToToday)
   const onAgenda = mode === 'agenda'
+  const onJournal = currentView === 'journal' && !onAgenda
   return [
     {
       id: 'journal',
       icon: JOURNAL_NAV_ITEM.icon,
       label: t(JOURNAL_NAV_ITEM.labelKey),
-      active: currentView === 'journal' && !onAgenda,
+      active: onJournal,
       select: () => {
+        if (onJournal) {
+          scrollViewToTop()
+          goToToday()
+          return
+        }
         if (onAgenda) setMode('daily')
         onSelectView('journal')
       },

@@ -97,7 +97,7 @@ describe('renderGraphElements — edges recede (#5428)', () => {
     const lines = Array.from(svg.querySelectorAll('line'))
     expect(lines).toHaveLength(5)
     for (const line of lines) {
-      expect(line.getAttribute('stroke')).toBe('var(--graph-edge)')
+      expect(line.getAttribute('stroke')).toBe('var(--graph-node)')
       expect(line.getAttribute('stroke-width')).toBe('1')
       expect(line.getAttribute('vector-effect')).toBe('non-scaling-stroke')
     }

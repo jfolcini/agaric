@@ -7,17 +7,19 @@ The search stack has three layers — FTS5 trigram index in SQLite, a typed Taur
 
 ## FTS5 trigram pipeline
 
-The index is a single virtual table, `fts_blocks`, created in migration `0006_fts5_trigram.sql`:
+The index is a single virtual table, `fts_blocks`, last made again in migration `0143_fts_ignore_accents.sql`:
 
 ```sql
 CREATE VIRTUAL TABLE fts_blocks USING fts5(
   block_id UNINDEXED,
   stripped,
-  tokenize = 'trigram case_sensitive 0'
+  tokenize = 'trigram case_sensitive 0 remove_diacritics 1'
 );
 ```
 
 The `stripped` column carries the text the editor shows for the block, not its raw markdown, so a search matches what the user sees (`strip_for_fts_with_maps` in `src-tauri/agaric-store/src/fts/strip.rs`). Markup delimiters are removed; backslash escapes outside code are decoded, so `arr\[0\]` indexes as `arr[0]`; code keeps its text as written; a `#[ULID]` becomes its tag's name, a `[[ULID]]` its label or else its page's title, and a `((ULID))` its target's whole first line, the text the block-ref chip shows before it truncates (a soft-deleted target keeps it; a purged one indexes as nothing once the referrer is re-indexed). The case-sensitive and whole-word toggles re-check matches against the raw content, so with either on, a match on decoded or resolved text is dropped. An edit to a page, a tag or a block-ref target re-strips the blocks that reference it (`reindex_fts_references`). The strip is a versioned derivation (`Derivation::FtsStrip` in `agaric-store/src/derivations.rs`): a full rebuild records its version, and boot rebuilds the index when the recorded version is not the code's, so a change to the strip rules bumps the version and every vault re-strips once on its next boot. Only block content is indexed: attachment bytes never reach `fts_blocks`, so the text inside an attached file is not searchable. That limit is deliberate for now (#5364). The `case_sensitive 0` flag is required for the trigram tokenizer to fold case; without it FTS5 falls back to exact-case matching on the trigram alphabet.
+
+`remove_diacritics 1` makes the index read an accented ASCII letter as the letter (`é` as `e`); `ø`, `ß`, `ά` and `й` stay as they are. Rust follows the same rule through `without_accent` (`agaric-core/src/text_utils.rs`), and `accent_folding_matches_the_index_tokenizer` compares the two over the whole BMP. `parse_query` takes the accents off each term after it has looked for operators, so the Danish `ånd` is a word and not `AND`. A migration that remakes the table leaves it empty and deletes the `derivation.fts_strip` record, so the next boot rebuilds it; a rebuild cut short leaves the record unfinished and runs again at the boot after.
 
 Trigrams give substring matching for free — a query of `alp` matches `alpha`, `alphabet`, `cephalopod` — but they pay for it in index size (every overlapping three-character window of every block) and in worst-case match selectivity (short queries have many candidate trigrams). The pagination cap (`MAX_SEARCH_RESULTS` in `src-tauri/agaric-store/src/fts/search/constants.rs`) keeps that cost bounded.
 
@@ -25,10 +27,10 @@ Trigrams give substring matching for free — a query of `alp` matches `alpha`, 
 
 A term shorter than `TRIGRAM_MIN_LEN` *Unicode scalars* (`chars().count()`, so a 2-character CJK word is measured as 2, not by byte length) emits no trigram and cannot be in the MATCH expression. `parse_query` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) returns those terms beside the expression, and `build_fts_fetch` (`fetch.rs`) answers them with a substring test on the block's indexed text, the `stripped` column:
 
-- **The predicate** (`shown_text_contains`, in `filter_builder.rs`) is `EXISTS (SELECT 1 FROM fts_blocks_content s WHERE s.c0 = b.id AND s.c1 LIKE ? …)`. It reads FTS5's content table by `block_id` through `idx_fts_blocks_content_block`, so one block is tested at a time. A `LIKE` on `fts_blocks` itself scans the whole index before the first row and leaves the result to be sorted.
+- **The predicate** (`shown_text_contains`, in `filter_builder.rs`) is `EXISTS (SELECT 1 FROM fts_blocks_content s WHERE s.c0 = b.id AND …)`, a `LIKE` on `s.c1` per term. It reads FTS5's content table by `block_id` through `idx_fts_blocks_content_block`, so one block is tested at a time. A `LIKE` on `fts_blocks` itself scans the whole index before the first row and leaves the result to be sorted.
 - **Beside a MATCH**, that predicate narrows the MATCH's rows. Order, cursor and snippet projection are the MATCH's.
 - **Alone**, the query has no MATCH. The same builder emits a walk of `blocks` instead, with the same structural filters, `ORDER BY b.id DESC`, a keyset on `b.id`, a constant `search_rank` and no snippet. The placeholder layout and row shape are the MATCH query's, so the cursor path, the toggle post-filter and the palette's partitioned scan page it unchanged. The scan is pinned to the primary key (`INDEXED BY sqlite_autoindex_blocks_1`): it stops at the page limit, so a term most blocks hold reads one page and no term reads more than one pass over the table. Left to the planner it took the space index and sorted every match.
-- `LIKE` folds ASCII case only, where the trigram index folds every script, so each non-ASCII letter of a term is tried as typed, lowercased and uppercased, in every combination (`like_case_forms`).
+- `LIKE` folds ASCII case only, where the trigram index folds every script, so a term with other spellings (an accented letter, a non-ASCII letter's other case) also gets a `GLOB` with a class per letter (`glob_spellings`). `GLOB` is many times slower, so it runs only on a text that is not all ASCII. In a vault where most blocks hold an accent, a two-letter term few blocks hold can pass the 200 ms target at 100K blocks; the probes below run on ASCII text and do not show it.
 - With every toggle off, `highlight_short_term_rows` (`toggle_filter.rs`) gives the rows of a query that has a short term `match_offsets` for all its terms, and a row they mark drops its snippet. The terms are matched in the text the editor shows, and `shown_text` (`strip.rs`), the strip the index runs, maps each match back to the raw content the offsets index: a copied byte maps to itself, so a term split by markup marks `foo**bar`, and a resolved name (a tag's, a link's page title, a block ref's first line) has no raw counterpart, so a match in it marks the whole token. With a toggle on, the post-filter already marks every row, on raw content.
 - A short term in a query with an `OR` anywhere, or after `NOT`, stays out of the query (`short_term_stands_alone`): FTS5 binds the implicit AND tighter than OR, so in `cats OR dogs ab` a required `ab` would drop the `cats` rows, and requiring the operand of a `NOT` would invert it. The query is the free text alone: an `OR` between filters goes to `filter_expr`, so it does not count. A bare `or` outside an operator position stays dropped; a quoted `"or"` is a short term.
 
@@ -172,7 +174,7 @@ Brace expansion is hand-rolled (no `glob` crate dependency) and capped at `EXPAN
 
 The three search toggles (`case_sensitive`, `whole_word`, `is_regex`) all land as `#[serde(default)] bool` fields on `SearchFilter`. They drive one module — `src-tauri/agaric-store/src/fts/toggle_filter.rs` — that sits between `search_blocks_inner` and the candidate-set sources. A blank free-text query that carries at least one structural filter is handled first (see *Filter-only search* below); otherwise the dispatch is binary:
 
-- **`is_regex == false`** → `search_fts` (the FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped.
+- **`is_regex == false`** → `search_fts` (the FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex, both without accents (`Shown::without_accents` maps each match back to the raw letters): the toggles narrow by case and word edge alone. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped.
 - **`is_regex == true`** → `search_fts` is **bypassed entirely** (FTS5 MATCH cannot accept a regex). A separate recency-ordered scan over `blocks` (filtered by tags / space / path globs and any structural metadata predicates) returns up to `REGEX_PRE_FILTER_CAP` candidates; each is matched against the user's regex.
 
 ### Filter-only search
@@ -208,11 +210,12 @@ The recency-ordered scan reuses the same parent / tag / space / path-glob filter
 
 ### Regex matches raw content, FTS matches the stripped index
 
-Regex mode and FTS mode see **different text for the same block**. FTS5 matches the `fts_blocks.stripped` column — markup-stripped, reference-resolved, NFC-normalised (written by `strip_for_fts_with_maps`). Regex mode runs the user's pattern against the **raw `blocks.content`** column instead. The authoritative contract is the comment block at the top of `regex_mode_query` in `src-tauri/agaric-store/src/fts/toggle_filter.rs`. Three concrete consequences:
+Regex mode and FTS mode see **different text for the same block**. FTS5 matches the `fts_blocks.stripped` column — markup-stripped, reference-resolved, NFC-normalised (written by `strip_for_fts_with_maps`). Regex mode runs the user's pattern against the **raw `blocks.content`** column instead. The authoritative contract is the comment block at the top of `regex_mode_query` in `src-tauri/agaric-store/src/fts/toggle_filter.rs`. Four concrete consequences:
 
 1. **Reference tokens are visible to regex, invisible to FTS.** A `#[ULID]` tag/page reference stays verbatim in `blocks.content` but is resolved to its target name in the stripped index. A regex on a tag or page *name* therefore MISSES a block that only references that name via `#[ULID]` — FTS would match it. (Use the `tag:` structural filter instead of a regex when you want reference-aware tag matching.)
 2. **Raw markdown/markup is matchable by regex only.** Link wrappers, formatting markers, and other syntax the strip pass removes are still present in `blocks.content`, so only a regex can match them.
 3. **NFC vs NFD.** `blocks.content` is stored as the user typed it (may be NFD, e.g. a macOS paste); the stripped index is NFC. The regex *pattern* is NFC-normalised before compilation (cheap, safe), but the stored content on this path is **not** re-normalised — a regex against NFD-stored content can still diverge from the FTS index.
+4. **Accents.** The index ignores them, a regex does not.
 
 Changing the scanned column (stripped vs raw) is a deliberate out-of-scope behaviour change; the code comment is the documented contract.
 
@@ -270,7 +273,7 @@ Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` wit
 - `src-tauri/agaric-store/src/fts/search/` — FTS5 query construction (`fetch.rs`) + `snippet()` projection (`constants.rs`).
 - `src-tauri/agaric-store/src/fts/toggle_filter.rs` — `SearchToggles`, `search_with_toggles`, regex pipeline.
 - `src-tauri/agaric-store/src/fts/glob_filter.rs` — page-name glob parser + brace-expansion.
-- `src-tauri/migrations/0006_fts5_trigram.sql` — index definition + tokenizer config.
+- `src-tauri/migrations/0143_fts_ignore_accents.sql` — index definition + tokenizer config.
 - `src/lib/search-query/` — inline filter syntax parser, AST, serialiser, autocomplete.
 - `src/components/search/FilterChipRow.tsx` — AST → chip projection.
 - `src/components/search/FilterHelperPopover.tsx` — Search's rows of the *Add filter* menu (`src/components/filters/AddFilterMenu.tsx`).

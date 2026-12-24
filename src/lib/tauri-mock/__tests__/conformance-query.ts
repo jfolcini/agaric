@@ -498,7 +498,7 @@ const MCP_AGENT_TOKEN = {
   kind: 'id',
   idKey: 'name',
   attrKeys: ['mode', 'last_used_ms'],
-  listKeys: ['space_ids'],
+  listKeys: ['space_ids', 'read_only_space_ids'],
 } as const
 /** The `ReminderSettings` struct: no id, so a fixed head. MUST match
  *  the `get_reminder_settings` arm in the Rust twin. */

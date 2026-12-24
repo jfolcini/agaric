@@ -74,7 +74,7 @@ export function AgentAccessTab(): React.ReactElement {
     errorLogMessage: 'failed to set MCP enabled',
     errorLogContext: ({ enabled }) => ({ enabled }),
     optimistic: ({ enabled }) => {
-      setStatus((s) => (s === null ? s : { ...s, enabled }))
+      setStatus((s) => (s === null ? s : { ...s, enabled, listening: enabled }))
     },
     revert: ({ previous }) => {
       setStatus(previous)

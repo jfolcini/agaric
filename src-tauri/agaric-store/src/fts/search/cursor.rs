@@ -38,8 +38,8 @@ use super::sanitizer::prepare_query;
 ///
 /// ## Tokenization
 ///
-/// The FTS5 table uses the `trigram` tokenizer (`tokenize = 'trigram
-/// case_sensitive 0'`, see migration `0006_fts5_trigram.sql`).  Trigrams
+/// The FTS5 table uses the `trigram` tokenizer and ignores case
+/// and accents (migration `0143_fts_ignore_accents.sql`).  Trigrams
 /// give substring search across all scripts including CJK, at the cost
 /// of increased index size and a 3-character minimum match length —
 /// shorter terms are matched by a substring scan instead.  Earlier

@@ -144,7 +144,7 @@ expression: wire
             type: boolean
         type: object
       include_match_offsets:
-        description: "Add each row's `match_offsets` (UTF-16 offsets into `content`). Only case_sensitive, whole_word and is_regex searches fill them."
+        description: "Add each row's `match_offsets` (UTF-16 offsets into `content`, which then keeps its ids in place of names). Only case_sensitive, whole_word and is_regex searches fill them."
         type: boolean
       limit:
         description: Max results per response (capped at 50).
@@ -288,7 +288,7 @@ expression: wire
       - space_id
     type: object
   name: journal_for_date
-- description: "List the spaces you may use as { id, name, is_default }. Every other tool requires a space_id — call this first to discover one. is_default marks the space that takes a page with none: Personal, or the oldest other space once Personal is deleted."
+- description: "List the spaces you may use as { id, name, is_default, access }. Every other tool requires a space_id — call this first to discover one. `access` is `read_only`, where every write tool is refused, or `read_write`. is_default marks the space that takes a page with none: Personal, or the oldest other space once Personal is deleted."
   inputSchema:
     additionalProperties: false
     properties: {}

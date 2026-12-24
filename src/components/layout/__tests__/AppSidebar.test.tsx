@@ -428,6 +428,16 @@ describe('AppSidebar', () => {
     expect(useJournalStore.getState().mode).toBe('weekly')
   })
 
+  it('goes to today when Journal is pressed on the journal', async () => {
+    useJournalStore.getState().navigateToDate(new Date(2020, 0, 15), 'daily')
+    const user = userEvent.setup()
+    renderSidebar({ currentView: 'journal' })
+
+    await user.click(screen.getByRole('button', { name: t('sidebar.journal') }))
+
+    expect(useJournalStore.getState().currentDate.toDateString()).toBe(new Date().toDateString())
+  })
+
   it('calls onNewPage / onSyncClick from the New Page and Sync rows', async () => {
     const onNewPage = vi.fn()
     const onSyncClick = vi.fn()

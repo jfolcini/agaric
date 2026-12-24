@@ -219,8 +219,8 @@ pub struct DueTask {
 
 /// Open tasks due on `today` that this device has not yet notified for that
 /// date. "Open" is the agenda's reading — live, and not `DONE` or
-/// `CANCELLED`; a block with a due date and no `todo_state` counts, because
-/// the agenda lists it too.
+/// `CANCELLED`, nor on a template page or the journal template; a block with a
+/// due date and no `todo_state` counts, because the agenda lists it too.
 pub async fn due_tasks(pool: &SqlitePool, today: NaiveDate) -> Result<Vec<DueTask>, AppError> {
     let today = today.format("%Y-%m-%d").to_string();
     let rows = sqlx::query!(
@@ -228,6 +228,11 @@ pub async fn due_tasks(pool: &SqlitePool, today: NaiveDate) -> Result<Vec<DueTas
          WHERE deleted_at IS NULL
            AND due_date = ?1
            AND (todo_state IS NULL OR todo_state NOT IN ('DONE', 'CANCELLED'))
+           AND NOT EXISTS (
+               SELECT 1 FROM block_properties tp
+               WHERE tp.block_id = blocks.page_id AND tp.key IN ('template', 'journal-template')
+                 AND tp.value_text = 'true'
+           )
            AND NOT EXISTS (
                SELECT 1 FROM app_settings
                WHERE key = ?2 || blocks.id || '|' || ?1
@@ -380,8 +385,9 @@ pub struct ScheduledReminder {
 /// answer with the ones Android is to announce from now on.
 ///
 /// `cancelled` are the numbers of the alarms the caller just cancelled, late
-/// ones included: Android rings up to an hour after the asked time. One whose
-/// time has passed is announced here at once, as the tick would.
+/// ones included: Android rings up to an hour after the asked time. One of
+/// today whose time has passed is announced here at once, as the tick would;
+/// one of an earlier day is not announced any more.
 ///
 /// The rows are written before the caller sets the alarms: like a dispatch that
 /// fails, an alarm that could not be set is a reminder lost, never a duplicate.
@@ -421,6 +427,11 @@ pub async fn hand_over(
            AND due_date BETWEEN ?1 AND ?2
            AND (todo_state IS NULL OR todo_state NOT IN ('DONE', 'CANCELLED'))
            AND NOT EXISTS (
+               SELECT 1 FROM block_properties tp
+               WHERE tp.block_id = blocks.page_id AND tp.key IN ('template', 'journal-template')
+                 AND tp.value_text = 'true'
+           )
+           AND NOT EXISTS (
                SELECT 1 FROM app_settings
                WHERE key = ?3 || blocks.id || '|' || blocks.due_date
            )
@@ -448,7 +459,18 @@ pub async fn hand_over(
         });
         ledger.push((key, at.to_string()));
     }
-    let ledger = serde_json::to_string(&ledger)?;
+    write_handed_over(&mut tx, now_ms, &ledger).await?;
+    tx.commit_without_dispatch().await?;
+    Ok(reminders)
+}
+
+/// Write a ledger row for each handed-over reminder: its key and when it rings.
+async fn write_handed_over(
+    conn: &mut sqlx::SqliteConnection,
+    now_ms: i64,
+    ledger: &[(String, String)],
+) -> Result<(), AppError> {
+    let ledger = serde_json::to_string(ledger)?;
     sqlx::query!(
         "INSERT INTO app_settings (key, value, updated_at)
          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?
@@ -456,10 +478,9 @@ pub async fn hand_over(
         now_ms,
         ledger,
     )
-    .execute(&mut **tx)
+    .execute(conn)
     .await?;
-    tx.commit_without_dispatch().await?;
-    Ok(reminders)
+    Ok(())
 }
 
 /// Delete the ledger rows of the handed-over reminders that did not ring: the
@@ -633,6 +654,58 @@ mod tests {
             vec!["01NOSTATE", "01OPEN"],
             "only live, open, due-today, not-yet-notified tasks are selected"
         );
+    }
+
+    /// One open task due on `due` on each of three pages: a template, the
+    /// journal template, and one whose `template` is not `true`, an ordinary page.
+    async fn insert_tasks_on_template_pages(pool: &SqlitePool, due: &str) {
+        for (page, key, value) in [
+            ("TPL", "template", "true"),
+            ("JOURNAL", "journal-template", "true"),
+            ("DAILY", "template", "Daily"),
+        ] {
+            let task = format!("01{page}");
+            insert_task(pool, &task, page, due, Some("TODO"), false).await;
+            for sql in [
+                "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'p', ?1)",
+                "INSERT INTO block_properties (block_id, key, value_text) VALUES (?1, ?2, ?3)",
+                "UPDATE blocks SET parent_id = ?1, page_id = ?1 WHERE id = ?4",
+            ] {
+                sqlx::query(sql)
+                    .bind(page)
+                    .bind(key)
+                    .bind(value)
+                    .bind(&task)
+                    .execute(pool)
+                    .await
+                    .unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn due_tasks_leaves_out_the_templates_tasks() {
+        let (pool, _dir) = test_pool().await;
+        insert_tasks_on_template_pages(&pool, TODAY).await;
+
+        let tasks = due_tasks(&pool, NaiveDate::parse_from_str(TODAY, "%Y-%m-%d").unwrap())
+            .await
+            .unwrap();
+        let ids: Vec<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(ids, ["01DAILY"]);
+    }
+
+    #[tokio::test]
+    async fn hand_over_leaves_out_the_templates_tasks() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_tasks_on_template_pages(&pool, "2026-09-08").await;
+        let sink = recording_sink(&Arc::default());
+
+        let reminders = hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&reminders), ["DAILY"]);
     }
 
     #[tokio::test]

@@ -63,7 +63,7 @@ An agent's access cannot be changed later, so add a second one with *Read and wr
 Two careful ways to begin:
 
 - **A page of its own.** Revoke the first agent (the bin in its row), remove it from the assistant's settings, and tell the new one: “Write only on the page *From my assistant*.” From there it can link to all your notes. This is a request; Agaric does not enforce it.
-- **A space of its own.** Give the new agent only a space called *Drafts*, and keep the read-only one for your notes. It cannot change anything else, but its drafts cannot link to your notes: a link there makes an empty page in *Drafts*. For the Lisbon page above, choose the first way.
+- **A space of its own.** Give the new agent a space called *Drafts* and the ones your notes are in, and set those to *Read only*. It then replaces the first agent, reads your notes and cannot change them, but its drafts cannot link to your notes: a link there makes an empty page in *Drafts*. For the Lisbon page above, choose the first way.
 
 *Recent activity*, on the same settings page, lists each call with the agent's name.
 *Undo* (the arrow beside a call) takes that change back; a new page can take two, the page and its text.

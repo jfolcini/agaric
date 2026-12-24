@@ -1713,45 +1713,6 @@ pub async fn move_blocks_to_space(
     .map_err(sanitize_internal_error)
 }
 
-/// One restored root's engine fan-out, in the restore's transaction:
-/// the seed cohort and the ancestor chain onto the per-space Loro engine. The
-/// command's `loro_doc_delta` row holds it, and a rollback rewinds it.
-///
-/// The restore commands do no other engine work: unlike `delete_block_inner`
-/// they do not route through `apply_op_projected`, so without this every
-/// block they un-delete stays tombstoned in the per-space CRDT and the next
-/// `reproject_block_deleted_at_from_engine` re-deletes it in SQL, or,
-/// for the ancestor chain alone, re-deletes a PARENT over its now-live
-/// child.
-///
-/// It runs after the command's own cohort UPDATE and upward walk, because
-/// the fan-out resolves the space from the seed, which
-/// `resolve_block_space` answers only once the row is live again.
-/// `apply_restore_block_via_loro` could not have carried the write for the
-/// same reason: it resolves BEFORE the rows are alive, so it anchors on the
-/// seed's PARENT — and in the shape (child trashed first, parent
-/// trashed after) that parent is itself tombstoned and the apply degrades to
-/// the `sql_only` fallback. Engine `apply_restore_block` is idempotent, so
-/// re-applying an already-live member is a no-op. Infallible / log-only,
-/// descendants first, then ancestors, as `apply_op_tx` orders them.
-async fn restore_root_onto_engine(
-    tx: &mut CommandTx,
-    state: &agaric_engine::loro::shared::LoroState,
-    op_record: &op_log::OpRecord,
-    restore_cohort: &[String],
-    restored_chain: &[String],
-) {
-    crate::materializer::dispatch_restored(
-        tx,
-        op_record,
-        restore_cohort,
-        restored_chain,
-        None,
-        state,
-    )
-    .await;
-}
-
 /// Restore a soft-deleted block and its descendants.
 ///
 /// [`restore_blocks_by_ids_inner`] with one id, plus the optimistic
@@ -2164,7 +2125,7 @@ pub async fn restore_all_deleted_inner(
     agaric_store::cache::rederive_space_ids_in_tx(&mut tx, &restored).await?;
     agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
 
-    // #3856 engine fan-out per root, the same `restore_root_onto_engine` the
+    // #3856 engine fan-out per root, the same `dispatch_restored` the
     // single and batch restores run. The ancestor chain is EMPTY here and
     // that is not an omission: this variant clears EVERY tombstone, so an
     // ancestor chain is either inside a root's cohort or is a root of its own,
@@ -2172,7 +2133,15 @@ pub async fn restore_all_deleted_inner(
     // #3818 on the batch path that copied it). Overlapping cohorts are
     // harmless: engine `apply_restore_block` is idempotent.
     for (op_record, cohort) in &restore_fanout {
-        restore_root_onto_engine(&mut tx, materializer.loro_state(), op_record, cohort, &[]).await;
+        crate::materializer::dispatch_restored(
+            &mut tx,
+            op_record,
+            cohort,
+            &[],
+            None,
+            materializer.loro_state(),
+        )
+        .await;
         crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, &[]).await?;
     }
 
@@ -2626,9 +2595,19 @@ async fn restore_roots(
     // `enqueue_lifecycle_background` above), not synchronously here — see
     // `delete_block_inner`.
 
+    // After the cohort UPDATE and the upward walk: the fan-out resolves the
+    // space from the seed, which `resolve_block_space` answers only once the
+    // row is live again.
     for (op_record, cohort, ancestors) in &restore_fanout {
-        let state = materializer.loro_state();
-        restore_root_onto_engine(&mut tx, state, op_record, cohort, ancestors).await;
+        crate::materializer::dispatch_restored(
+            &mut tx,
+            op_record,
+            cohort,
+            ancestors,
+            None,
+            materializer.loro_state(),
+        )
+        .await;
         crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, ancestors).await?;
     }
 

@@ -17,11 +17,17 @@ import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { metaChipVariants, NEUTRAL_CHIP } from '@/components/ui/meta-chip'
+import { metaChipVariants } from '@/components/ui/meta-chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToday } from '@/hooks/useToday'
 import { DATE_ICONS } from '@/lib/date-icons'
-import { capitalized, dueDateColor, formatFullDate, formatNearDay } from '@/lib/date-utils'
+import {
+  capitalized,
+  dueDateColor,
+  formatFullDate,
+  formatNearDay,
+  NEUTRAL_CHIP,
+} from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 
 export type DateKind = keyof typeof DATE_ICONS

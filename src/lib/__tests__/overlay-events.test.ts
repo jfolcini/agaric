@@ -9,7 +9,7 @@ describe('isPopupOpen', () => {
 
   it.each([
     ['nothing open', '<main></main>', false],
-    ['a suggestion list', '<div class="suggestion-renderer"></div>', true],
+    ['a suggestion list', '<div class="suggestion-popup"></div>', true],
     ['an open dialog', '<div role="dialog" data-state="open"></div>', true],
     ['a dialog on its way out', '<div role="dialog" data-state="closed"></div>', false],
     ['a peek the keyboard opened', '<div role="dialog" data-editor-portal=""></div>', true],

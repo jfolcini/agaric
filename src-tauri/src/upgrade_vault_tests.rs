@@ -366,6 +366,53 @@ fn head_boots_the_vault_the_last_release_wrote_6567() {
     });
 }
 
+/// The first boot after migration 0143 fills the search index again: a note the
+/// release indexed is found without its accents. The release's vault holds no accented word, so the
+/// test adds a block to it, with the index row and the strip record a release
+/// leaves.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn the_released_vault_finds_an_accented_word_without_its_accent() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_released_vault(dir.path());
+    tauri::async_runtime::block_on(async {
+        use sqlx::Connection as _;
+        let path = dir.path().join("notes.db");
+        let mut conn = sqlx::SqliteConnection::connect(path.to_str().unwrap())
+            .await
+            .unwrap();
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
+             SELECT '01MAD4MB000000000000000ACC', block_type, 'Un café con leche', parent_id, 99, \
+                    page_id, space_id \
+               FROM blocks WHERE content = 'Water the plants'",
+            "INSERT INTO fts_blocks (block_id, stripped) \
+             VALUES ('01MAD4MB000000000000000ACC', 'Un café con leche')",
+            "INSERT INTO app_settings (key, value, updated_at) \
+             VALUES ('derivation.fts_strip', '1', 0)",
+        ] {
+            assert_eq!(
+                sqlx::query(sql)
+                    .execute(&mut conn)
+                    .await
+                    .unwrap()
+                    .rows_affected(),
+                1
+            );
+        }
+        conn.close().await.unwrap();
+    });
+
+    let vault = boot(dir, device_id);
+    let pool = &vault.pools.read;
+    tauri::async_runtime::block_on(async {
+        for word in ["cafe", "café", "zebrafish"] {
+            assert_eq!(search_hits(pool, word).await, 1, "{word}");
+        }
+    });
+}
+
 /// The released vault was written by a build that saved no engine
 /// rows, so its first boot under head replays the op log and then marks the
 /// saved rows as holding every engine write. An edit after that is in a

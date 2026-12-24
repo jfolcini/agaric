@@ -165,7 +165,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
     }
 
     /// Run tool `name` as `agent`, who may make this call. A `list_spaces`
-    /// result keeps only the agent's spaces.
+    /// result keeps only the agent's spaces, each with its access.
     async fn run_as(
         &self,
         agent: &McpAgent,
@@ -187,7 +187,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
         .await;
         let result = result.map(|mut value| {
             if name == TOOL_LIST_SPACES {
-                agent.retain_spaces(&mut value);
+                agent.scope_spaces(&mut value);
             }
             with_op_refs(value, &op_refs)
         });
@@ -198,8 +198,9 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
     /// which only adds the rmcp request plumbing on top, so a test can drive
     /// the real dispatch without an rmcp `RequestContext`.
     ///
-    /// The agent is re-read first: a revoked agent, or an argument naming a
-    /// space it may not use, is refused before the tool runs. A refusal
+    /// The agent is re-read first: a revoked agent, an argument naming a
+    /// space it may not use, or a write in a space it may only read, is
+    /// refused before the tool runs. A refusal
     /// reaches the activity feed like any failed call.
     pub(crate) async fn dispatch_tool_call(
         &self,
@@ -207,7 +208,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
         args: Value,
     ) -> Result<CallToolResult, ErrorData> {
         let args_for_summary = args.clone();
-        let (agent_name, result, op_refs) = match self.agent.authorize(&args).await {
+        let (agent_name, result, op_refs) = match self.agent.authorize(&name, &args).await {
             Ok(agent) => {
                 let (result, op_refs) = self.run_as(&agent, &name, args).await;
                 (agent.name, result, op_refs)
@@ -446,7 +447,7 @@ mod tests {
 
     /// A read-write agent named `name` in `pool`, as its connection sees it.
     async fn agent_in(pool: &sqlx::SqlitePool, name: &str) -> ConnectedAgent {
-        let agent = insert_agent(pool, name, McpAgentMode::ReadWrite, None)
+        let agent = insert_agent(pool, name, McpAgentMode::ReadWrite, None, vec![])
             .await
             .unwrap()
             .expect("the name is free");

@@ -67,7 +67,7 @@ export interface UseJournalBlockCreationResult {
  * the journal template's `{{cursor}}`, else its first block. The day itself no longer says, as the
  * backend takes the marker out.
  */
-async function templateCaretBlock(
+export async function templateCaretBlock(
   pageId: string,
   dateStr: string,
   first: BlockRow | undefined,

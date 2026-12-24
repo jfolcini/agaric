@@ -31,13 +31,15 @@ export interface AgentListProps {
   bridge: BridgeSource | null
 }
 
-function spacesLabel(
-  spaceIds: string[] | null,
-  spaces: SpaceRow[],
-  t: (key: string) => string,
-): string {
+/** The agent's spaces by name, the ones a read-write agent only reads marked so. */
+function spacesLabel(agent: McpAgent, spaces: SpaceRow[], t: (key: string) => string): string {
+  const { space_ids: spaceIds, read_only_space_ids: readOnlyIds } = agent
   if (spaceIds === null) return t('agentAccess.agents.allSpaces')
-  const names = spaces.filter((s) => spaceIds.includes(s.id)).map((s) => s.name)
+  const names = spaces
+    .filter((s) => spaceIds.includes(s.id))
+    .map((s) =>
+      readOnlyIds.includes(s.id) ? `${s.name} (${t('agentAccess.agents.modeReadOnly')})` : s.name,
+    )
   return names.length > 0 ? names.join(', ') : t('agentAccess.agents.noSpacesLeft')
 }
 
@@ -148,7 +150,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                {spacesLabel(agent.space_ids, spaces, t)} ·{' '}
+                {spacesLabel(agent, spaces, t)} ·{' '}
                 {agent.last_used_ms === null
                   ? t('agentAccess.agents.neverUsed')
                   : t('agentAccess.agents.lastUsed', {

@@ -119,6 +119,58 @@ fn a_kept_vault_is_what_every_later_reset_opens() {
     );
 }
 
+/// A connection of the closed app can outlive its pools. While it is open the
+/// vault's last commits are only in the `-wal`; the template's last one folds
+/// the `-wal` in and deletes it on closing.
+#[test]
+fn a_copy_is_whole_while_connections_open_and_close_on_the_template() {
+    use sqlx::{ConnectOptions as _, Connection as _};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let root = tempfile::TempDir::new().unwrap();
+    let vault = |dir: &str| {
+        sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(root.path().join(dir).join("notes.db"))
+            .busy_timeout(WAIT)
+    };
+    let read = "SELECT count(*) FROM blocks";
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut bridge = Bridge::start(root.path()).expect("start the bridge");
+
+    let mut held = runtime.block_on(vault("vault-1").connect()).unwrap();
+    runtime
+        .block_on(sqlx::query(read).execute(&mut held))
+        .unwrap();
+    let seeded = create_page(&mut bridge, "seeded");
+    call(&mut bridge, json!({ "op": "keep" })).expect("keep");
+    assert_eq!(
+        page_title(&mut bridge, &seeded),
+        Ok(json!("seeded")),
+        "a copy holds the commits still in the template's `-wal`"
+    );
+    runtime.block_on(held.close()).unwrap();
+
+    let done = Arc::new(AtomicBool::new(false));
+    let late = vault("template");
+    let connections = runtime.spawn({
+        let done = done.clone();
+        async move {
+            while !done.load(Ordering::Relaxed) {
+                let mut conn = late.connect().await.expect("open the template");
+                sqlx::query(read).execute(&mut conn).await.expect("read it");
+                conn.close().await.expect("close it");
+            }
+        }
+    });
+    for _ in 0..20 {
+        call(&mut bridge, json!({ "op": "reset" })).expect("reset");
+        assert_eq!(page_title(&mut bridge, &seeded), Ok(json!("seeded")));
+    }
+    done.store(true, Ordering::Relaxed);
+    runtime.block_on(connections).expect("the connections");
+}
+
 /// The payloads of the frames queued for `event`, oldest first. The app emits
 /// on its own schedule too (a write's rebuild follows it with a second
 /// `block:properties-changed`), so a check reads one event's frames, not all.

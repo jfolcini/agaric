@@ -219,7 +219,7 @@ async fn move_block_into_template_page_rebuilds_projected_agenda_cache() {
     .execute(&pool)
     .await
     .unwrap();
-    // Template destination page: carries a `template` property row, which is
+    // Template destination page: is marked `template = true`, which is
     // exactly what excludes its owned repeating blocks from the projected
     // agenda cache (`cache/projected_agenda.rs` NOT EXISTS(template) guard).
     sqlx::query(
@@ -230,8 +230,8 @@ async fn move_block_into_template_page_rebuilds_projected_agenda_cache() {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO block_properties (block_id, key, value_bool) \
-         VALUES ('MV_TPL_PAGE', 'template', 1)",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         VALUES ('MV_TPL_PAGE', 'template', 'true')",
     )
     .execute(&pool)
     .await

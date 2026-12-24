@@ -143,7 +143,7 @@ Each new endpoint has the same identity (`endpoint_secret`) and, with the intern
 
 ### Lifecycle-aware
 
-`LifecycleHooks` gates the periodic resync tick on `is_foreground`. Backgrounded → skip ticks until `wake.notified()` fires on foreground. This matters most on Android (battery + Doze) but also helps desktop laptops on battery.
+`LifecycleHooks` gates the periodic resync tick on `is_foreground`. Backgrounded → skip ticks until `wake.notified()` fires on foreground, which spares Android's battery and Doze. A computer's daemon gets hooks that never background (`LifecycleHooks::never_backgrounded`), so it goes on while the window is hidden or minimised.
 
 ## Dual-backoff
 
@@ -183,7 +183,7 @@ These plus their `*_inner` testable bodies live in `sync_cmds.rs`; the canonical
 Same Rust backend + WebView shell as desktop (Tauri 2 mobile). Architectural deltas:
 
 - **mDNS multicast lock** as above.
-- **Foreground-only sync** — Android Doze + battery saver kill background network connections aggressively and a QUIC/UDP session does not survive them. The daemon defers all work via `LifecycleHooks` when backgrounded; sync resumes on foreground.
+- **Foreground-only sync on Android** — Android Doze + battery saver kill background network connections aggressively and a QUIC/UDP session does not survive them. The daemon defers all work via `LifecycleHooks` when backgrounded; sync resumes on foreground.
 - **ABI matrix**: ARM64 device + x86_64 emulator. 32-bit ABIs (armv7, i686) are intentionally not supported.
 - **DB path**: `/data/data/com.agaric.app/notes.db` (Android-managed app-private storage; no sdcard).
 - **QR scanner**: `html5-qrcode` over the webview's `getUserMedia`. On Android wry's `WebChromeClient` asks the OS for `CAMERA` at runtime and grants the webview's video capture; on Linux WebKitGTK denies a permission request nobody answers, so `allow_capture_permission` (`lib.rs`) grants the camera and microphone and leaves every other request to WebKitGTK's default, and a real camera needs WebKitGTK's GStreamer capture plugins, which the AppImage bundles ([BUILD.md](../BUILD.md#linux)). Manual 4-word passphrase fallback always works.

@@ -8,7 +8,7 @@
 
 import { cva } from 'class-variance-authority'
 
-export const NEUTRAL_CHIP = 'bg-chip text-chip-foreground'
+import { NEUTRAL_CHIP } from '@/lib/date-utils'
 
 export const metaChipVariants = cva(
   'inline-flex h-(--block-chip-height) shrink-0 items-center justify-center gap-1 rounded-sm px-1.5 text-block-chip leading-none font-medium tabular-nums select-none',

@@ -63,6 +63,10 @@ export function McpStatusSection({
         />
       </div>
 
+      {status?.enabled && !status.listening && (
+        <Alert tone="warning">{t('agentAccess.notListening')}</Alert>
+      )}
+
       {status?.foreign_path_bridge && (
         <Alert tone="warning">
           {t('agentAccess.foreignPathBridge', { path: status.foreign_path_bridge })}
