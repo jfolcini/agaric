@@ -63,10 +63,11 @@ export interface SearchPropertyFilter {
 
 /** A single recognised filter token in the parsed query. */
 export type FilterToken =
+  // `tag:#tag` — the tag or one nested under it, attached or written inline
   | { kind: 'tag'; value: string; span: [number, number] }
-  // `under:#tag` — the tag attached, written inline, or inherited
+  // `under:#tag` — what `tag:` finds, and what inherits the tag
   | { kind: 'under'; value: string; span: [number, number] }
-  // `not-tag:#tag` — the block carries neither the tag nor one nested under it, attached
+  // `not-tag:#tag` — the block carries neither the tag nor one nested under it
   | { kind: 'notTag'; value: string; span: [number, number] }
   | { kind: 'pathInclude'; value: string; span: [number, number] }
   | { kind: 'pathExclude'; value: string; span: [number, number] }

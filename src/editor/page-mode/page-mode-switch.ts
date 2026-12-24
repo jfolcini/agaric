@@ -60,18 +60,22 @@ export function scrollPlace(): ScrollPlace | null {
  * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`); without a
  * switch between them the one mode on screen needs no naming.
  *
- * Block mode draws a row it has not shown yet as a bare box, a few frames before its block: the
- * room a heading keeps above itself is scrolled past once the block is there to tell it.
+ * Block mode draws a row it has not shown yet as a bare box, a few frames before its block, which
+ * tells the room a heading keeps above itself: the place is restored again once it is there,
+ * whole, as rows above it drawn in the same frames can have grown too.
  */
 export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS): void {
   const box = scroller()
   const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
   const row = [...rows].find((el) => rowId(el) === place.blockId)
   if (box === null || row === undefined) return
-  box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
+  const restore = (): void => {
+    box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
+  }
+  restore()
   if (!row.hasAttribute('data-placeholder')) return
   new MutationObserver((_, observer) => {
     observer.disconnect()
-    box.scrollTop += blockTop(row) - row.getBoundingClientRect().top
+    restore()
   }).observe(row, { childList: true })
 }

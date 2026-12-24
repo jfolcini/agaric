@@ -5323,7 +5323,7 @@ async fn seed_under_tag_fixture(pool: &SqlitePool) -> (Vec<String>, Vec<String>)
     let ids = seed_blocks_bulk(pool, FIXTURE_SIZE).await;
     assign_all_to_slo_space(pool).await;
     let mut under = Vec::new();
-    let mut attached = Vec::new();
+    let mut direct = Vec::new();
     let mut tx = pool.begin().await.unwrap();
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, position) VALUES (?, 'tag', 'under', 1)",
@@ -5357,17 +5357,18 @@ async fn seed_under_tag_fixture(pool: &SqlitePool) -> (Vec<String>, Vec<String>)
             .execute(&mut *tx)
             .await
             .unwrap();
-        under.push(inline.clone());
-        under.push(parent.clone());
-        attached.push(parent.clone());
+        for id in [inline, parent] {
+            under.push(id.clone());
+            direct.push(id.clone());
+        }
     }
     tx.commit().await.unwrap();
     agaric_store::tag_inheritance::rebuild_all(pool)
         .await
         .unwrap();
     under.sort_unstable_by(|a, b| b.cmp(a));
-    attached.sort_unstable_by(|a, b| b.cmp(a));
-    (under, attached)
+    direct.sort_unstable_by(|a, b| b.cmp(a));
+    (under, direct)
 }
 
 /// `search_blocks` on `under:#tag` alone, the query the Tags view's link
@@ -5375,11 +5376,11 @@ async fn seed_under_tag_fixture(pool: &SqlitePool) -> (Vec<String>, Vec<String>)
 /// until `bench-slo` has measured them.
 fn bench_search_blocks_under_tag(c: &mut Criterion) {
     const UNDER: &str = "search_blocks (under:#tag, 1.1K of 100K) @ 100K";
-    const ATTACHED: &str = "search_blocks (tag:#tag, 100 of 100K) @ 100K";
+    const DIRECT: &str = "search_blocks (tag:#tag, 200 of 100K) @ 100K";
     let rt = Runtime::new().unwrap();
     let dir = TempDir::new().unwrap();
     let pool = rt.block_on(fresh_pool(&dir, "slo_search_under_tag"));
-    let (under_ids, attached_ids) = rt.block_on(seed_under_tag_fixture(&pool));
+    let (under_ids, direct_ids) = rt.block_on(seed_under_tag_fixture(&pool));
     let tag_filter = |widen: bool| SearchFilter {
         tag_ids: vec![UNDER_TAG_ID.to_owned()],
         tags_match_inline_and_inherited: widen,
@@ -5389,7 +5390,7 @@ fn bench_search_blocks_under_tag(c: &mut Criterion) {
         ..slo_search_filter()
     };
 
-    for (cmd, widen, expected) in [(UNDER, true, &under_ids), (ATTACHED, false, &attached_ids)] {
+    for (cmd, widen, expected) in [(UNDER, true, &under_ids), (DIRECT, false, &direct_ids)] {
         let observed = rt.block_on(search_first_page(&pool, "", tag_filter(widen)));
         let observed_ids: Vec<&str> = observed.items.iter().map(|row| row.id.as_str()).collect();
         assert_eq!(
@@ -5403,7 +5404,7 @@ fn bench_search_blocks_under_tag(c: &mut Criterion) {
         );
     }
 
-    let acc_attached = time_search_blocks(
+    let acc_direct = time_search_blocks(
         c,
         &rt,
         pool.clone(),
@@ -5420,7 +5421,7 @@ fn bench_search_blocks_under_tag(c: &mut Criterion) {
         tag_filter(true),
     );
     report_measurement_only(UNDER, &acc_under);
-    report_measurement_only(ATTACHED, &acc_attached);
+    report_measurement_only(DIRECT, &acc_direct);
 }
 
 /// What the sweep that ends every completed pull

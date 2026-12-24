@@ -79,6 +79,7 @@ test('a nested AND / OR / NOT tree returns exactly the blocks it selects @search
     /Fix login bug/,
     /Ship v2\.0 release/,
     /Buy groceries/,
+    /Try tagging blocks/, // types both tags in its text
   ])
 })
 

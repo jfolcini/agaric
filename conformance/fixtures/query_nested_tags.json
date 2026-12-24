@@ -403,7 +403,7 @@
       "cursor": null,
       "error": null,
       "has_more": false,
-      "name": "search_excluded_tag_stays_attached_beside_under",
+      "name": "search_excluded_tag_never_inherits_beside_under",
       "rows": ["B6", "B2"],
       "total_count": null
     },
@@ -603,7 +603,7 @@
       },
       "command": "search_blocks",
       "comment": "`tagsMatchInlineAndInherited` does not widen the exclusion: S6 only inherits `projects/web`, so it stays beside S2.",
-      "name": "search_excluded_tag_stays_attached_beside_under"
+      "name": "search_excluded_tag_never_inherits_beside_under"
     },
     {
       "args": {

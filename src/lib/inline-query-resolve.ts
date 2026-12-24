@@ -19,7 +19,7 @@
  *     `query_by_tags` uses) → a SINGLE `Or` over the union of all prefixes'
  *     resolved tag ids (legacy marshals tags as one `mode:'or'` set), using the
  *     ref-inclusive `TagOrRef` primitive (block_tags ∪ block_tag_refs) so it
- *     matches the same blocks the legacy paths do (NOT attached-only `Tag`).
+ *     matches the same blocks the legacy paths do (NOT `Tag`, which takes in nested tags).
  *   - reserved keys route to the row-column primitives the legacy path falls back
  *     to: `todo_state → State`, `priority → Priority`, `due_date → DueDate`,
  *     `scheduled_date → Scheduled`. State/Priority are pure set membership, so
@@ -197,7 +197,7 @@ function propertyFilterToExpr(pf: PropertyFilter, dateInfer: boolean): FilterExp
  * tag ids. Legacy marshals all tag prefixes as a single `mode:'or'` set
  * (`query_by_tags` / `filtered_blocks_query`), so ALL prefixes' ids go into ONE
  * `Or` — and `TagOrRef` (block_tags ∪ block_tag_refs) matches the same blocks the
- * legacy paths do (NOT the attached-only `Tag` primitive).
+ * legacy paths do (NOT `Tag`, which takes in nested tags).
  */
 function tagIdsToExpr(ids: string[]): FilterExpr {
   return {

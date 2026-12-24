@@ -219,8 +219,8 @@ pub struct SearchFilter {
     /// observe today's behaviour unchanged.
     #[serde(default)]
     pub last_edited: Option<LastEditedSpec>,
-    /// Match [`Self::tag_ids`] against inline `#tag` references and tags
-    /// inherited from an ancestor, not only attached tags. The MCP `search`
+    /// Match [`Self::tag_ids`] against tags inherited from an ancestor too, not
+    /// only those attached to the block or written in it. The MCP `search`
     /// tool always sets it; the app sets it for an `under:#tag` search
     /// ("Search everything under #tag", #5679).
     #[serde(default)]
@@ -232,7 +232,7 @@ pub struct SearchFilter {
     #[serde(default)]
     pub tag_any_of: Vec<Vec<String>>,
     /// `not-tag:` — drop a block carrying any of these tags, or a tag nested
-    /// under one, attached: the blocks a [`Self::tag_ids`] entry keeps.
+    /// under one, attached or written inline: the blocks a [`Self::tag_ids`] entry keeps.
     /// [`Self::tags_match_inline_and_inherited`] does not widen it.
     #[serde(default)]
     pub excluded_tag_ids: Vec<String>,

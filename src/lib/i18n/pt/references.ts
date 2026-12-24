@@ -515,7 +515,7 @@ export const references: Record<string, string> = {
     'Blocos com a etiqueta `name` ou uma aninhada nela (`name/sub`). Escrito duas vezes, as duas etiquetas.',
   'search.help.filter.cell.bareTag': 'O mesmo que tag:#name.',
   'search.help.filter.cell.underTag':
-    'O mesmo, e também blocos que têm a etiqueta no texto ou a recebem da página ou de um bloco pai.',
+    'O mesmo, e também blocos que recebem a etiqueta da página ou de um bloco pai.',
   'search.help.filter.cell.notTag':
     'Blocos que tag:#name não encontra. Escrito duas vezes, os que não têm nenhuma das duas.',
   'search.help.filter.cell.path':

@@ -2419,15 +2419,14 @@ export type FilterExpr =
 export type FilterPrimitive = 
 /**
  *  Shared — block carries this tag, or a tag named under it
- *  (`projects/web` under `projects`), attached.
+ *  (`projects/web` under `projects`), attached or written inline.
  */
 { type: "Tag"; tag: string } | 
 /**
  *  Shared — block carries `tag` via an ATTACHED `block_tags` row OR an
- *  inline `block_tag_refs` reference (`source_id`). The ref-inclusive tag
- *  semantics the legacy `query_by_tags`/`filtered_blocks_query` paths use;
- *  `Tag` is attached-only. This leaf is the one tag: a tag nested under
- *  it does not match.
+ *  inline `block_tag_refs` reference (`source_id`), as the legacy
+ *  `query_by_tags`/`filtered_blocks_query` paths match. This leaf is the
+ *  one tag: unlike for `Tag`, a tag nested under it does not match.
  */
 { type: "TagOrRef"; tag: string } | 
 /**
@@ -4733,8 +4732,8 @@ export type SearchFilter = {
 	 */
 	lastEdited?: LastEditedSpec | null,
 	/**
-	 *  Match [`Self::tag_ids`] against inline `#tag` references and tags
-	 *  inherited from an ancestor, not only attached tags. The MCP `search`
+	 *  Match [`Self::tag_ids`] against tags inherited from an ancestor too, not
+	 *  only those attached to the block or written in it. The MCP `search`
 	 *  tool always sets it; the app sets it for an `under:#tag` search
 	 *  ("Search everything under #tag", #5679).
 	 */
@@ -4748,7 +4747,7 @@ export type SearchFilter = {
 	tagAnyOf?: string[][],
 	/**
 	 *  `not-tag:` — drop a block carrying any of these tags, or a tag nested
-	 *  under one, attached: the blocks a [`Self::tag_ids`] entry keeps.
+	 *  under one, attached or written inline: the blocks a [`Self::tag_ids`] entry keeps.
 	 *  [`Self::tags_match_inline_and_inherited`] does not widen it.
 	 */
 	excludedTagIds?: string[],

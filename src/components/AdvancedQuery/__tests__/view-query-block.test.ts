@@ -154,6 +154,16 @@ describe('viewQueryBlock', () => {
     expect(viewQueryBlock(view({ filter: all(), fulltext: '[[Quick]]' }))).toBe('copyUnfitWords')
   })
 
+  it('names the words when they fit in no block, whatever conditions stand beside them', () => {
+    const conditions = all(
+      leaf({ type: 'State', values: ['TODO'], is_null: false, exclude: false }),
+    )
+    for (const filter of [conditions, NOT_TODO]) {
+      expect(viewQueryBlock(view({ filter, fulltext: '[[Quick]]' }))).toBe('copyUnfitWords')
+      expect(viewQueryBlock(view({ filter, fulltext: 'state:TODO' }))).toBe('copyUnfitWords')
+    }
+  })
+
   it('has no line for search words that read as a filter', () => {
     expect(viewQueryBlock(view({ filter: all(), fulltext: 'state:TODO' }))).toBe('copyUnfitWords')
   })

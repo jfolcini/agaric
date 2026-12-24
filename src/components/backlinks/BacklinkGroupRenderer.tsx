@@ -99,6 +99,8 @@ interface BacklinkRowProps {
   emptyLabel: string
   /** Stable, unique DOM id for the row (aria-activedescendant target). */
   domId?: string | undefined
+  /** The row's place among the rows of the open groups, as the list's cursor counts them. */
+  rowIndex?: number | undefined
   /** Whether this row holds the roving keyboard focus (drives aria-current). */
   isFocused?: boolean
   /** See {@link BacklinkGroupRendererProps.anchorRefId}. */
@@ -149,6 +151,7 @@ function BacklinkRowInner({
   resolveTagName,
   emptyLabel,
   domId,
+  rowIndex,
   isFocused,
   anchorRefId,
   style,
@@ -238,6 +241,7 @@ function BacklinkRowInner({
       style={style}
       data-index={dataIndex}
       data-backlink-item={block.id}
+      data-row-index={rowIndex}
       // Roving focus is exposed to AT via the container's aria-activedescendant
       // (pointing at this row's `id`) plus aria-current here.
       aria-current={isFocused ? true : undefined}
@@ -342,6 +346,10 @@ export function BacklinkGroupRenderer({
 }: BacklinkGroupRendererProps): React.ReactElement {
   const { t } = useTranslation()
   const onTagClick = useTagClickHandler()
+  const rowIndexes = useMemo(() => {
+    const rows = groups.flatMap((g) => (expandedGroups[g.page_id] ? g.blocks : []))
+    return new Map(rows.map((block, index) => [block.id, index]))
+  }, [groups, expandedGroups])
 
   return (
     <CollapsibleGroupList
@@ -377,6 +385,7 @@ export function BacklinkGroupRenderer({
           resolveTagName={resolveTagName}
           emptyLabel={t('references.empty')}
           domId={rowDomId ? rowDomId(block.id) : undefined}
+          rowIndex={rowIndexes.get(block.id)}
           isFocused={focusedBlockId != null && block.id === focusedBlockId}
           anchorRefId={anchorRefId}
           childrenExpanded={blockChildren?.expanded.has(block.id)}

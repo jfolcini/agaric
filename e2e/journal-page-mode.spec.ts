@@ -55,6 +55,20 @@ function topBlock(page: Page): Promise<Place | null> {
   return page.evaluate(placeShown)
 }
 
+/** Keep `command` from the backend until the page hears `release-command`. */
+async function holdCommand(page: Page, command: string): Promise<void> {
+  await page.evaluate((held) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> })
+      .__TAURI_INTERNALS__
+    const invoke = internals['invoke'] as (...args: unknown[]) => Promise<unknown>
+    const released = new Promise((resolve) => {
+      window.addEventListener('release-command', resolve, { once: true })
+    })
+    internals['invoke'] = (...args: unknown[]) =>
+      args[0] === held ? released.then(() => invoke(...args)) : invoke(...args)
+  }, command)
+}
+
 /** The day's blocks' text as the backend holds them, in order. */
 async function backendTexts(page: Page): Promise<string[]> {
   const { blocks } = await ipc<{
@@ -204,9 +218,8 @@ test.describe('the journal’s daily view in page mode (#5691) @journal @editor'
     expect((await backendTexts(page))[SEEDED_BLOCKS + 42]).toBe('blo!?ck 42')
   })
 
-  test('a new day made from the journal template opens with the cursor on its first block', async ({
-    page,
-  }) => {
+  /** Ask for tomorrow's day, with the seeded template the journal's; `beforeAsk` runs just ahead. */
+  async function addTemplatedDay(page: Page, beforeAsk = async (): Promise<void> => {}) {
     await page.addInitScript(() => localStorage.setItem('agaric-edit-mode', 'page'))
     await waitForBoot(page)
     await ipc(page, 'set_property', {
@@ -220,11 +233,30 @@ test.describe('the journal’s daily view in page mode (#5691) @journal @editor'
         value_bool: null,
       },
     })
-
     await page.getByRole('button', { name: 'Next day' }).click()
+    await beforeAsk()
     await page.getByRole('button', { name: 'Add your first block' }).click()
-
     await expect(page.locator(`${EDITOR} [data-page-block]`).first()).toContainText('Attendees')
+  }
+
+  test('a new day made from the journal template opens with the cursor on its first block', async ({
+    page,
+  }) => {
+    await addTemplatedDay(page)
+
+    await expect(page.locator(EDITOR)).toBeFocused()
+    await expect.poll(() => cursor(page)).toEqual({ index: 0, offset: 0 })
+  })
+
+  test('a new day on screen before its first block is known gets the cursor there too', async ({
+    page,
+  }) => {
+    // The journal reads its days again as the new one is made, and can show it that early.
+    await addTemplatedDay(page, () => holdCommand(page, 'first_child_for_blocks'))
+    await expect(page.locator(EDITOR)).not.toBeFocused()
+
+    await page.evaluate(() => window.dispatchEvent(new Event('release-command')))
+
     await expect(page.locator(EDITOR)).toBeFocused()
     await expect.poll(() => cursor(page)).toEqual({ index: 0, offset: 0 })
   })

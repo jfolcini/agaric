@@ -9,7 +9,8 @@
  * The two texts share `tag:` and disagree on it. The older text's `tag:work`
  * is every tag whose name starts with `work`, attached or written inline, its
  * repeats OR'd; the search syntax's is the tag named `work` and the tags
- * nested under it (`work/urgent`), attached, its repeats AND'd. {@link isLegacyQueryText} therefore reads a block as the older
+ * nested under it (`work/urgent`), attached or written inline too, its repeats
+ * AND'd. {@link isLegacyQueryText} therefore reads a block as the older
  * text when it uses a key only that text has, or its only keyed words are `tag:`
  * words without `#` (the older text skips a word with no key), which is every
  * such block stored before the search syntax was accepted, so none of them

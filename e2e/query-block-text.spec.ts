@@ -69,8 +69,10 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
 
   // What the search box runs, a query block runs.
   test('runs free text, a page name, under: and a relative date', async ({ page }) => {
-    // `tag:#work` is the attached tag; `under:` also the block that writes it inline.
-    await expect(await writeQuery(page, 'tag:#work tagging')).toContainText('No results')
+    // The block writes the tag inline: `tag:` finds it, and `under:` too.
+    await expect(
+      (await writeQuery(page, 'tag:#work tagging')).getByTestId('query-result-item'),
+    ).toHaveText([/Try tagging blocks/])
     await expect(
       (await writeQuery(page, 'under:#work tagging')).getByTestId('query-result-item'),
     ).toHaveText([/Try tagging blocks/])
@@ -124,17 +126,18 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
 
   test('the older text still matches tags by name prefix, inline ones too', async ({ page }) => {
     // `tag:work` without `#` reads as the older text: the three blocks the tag
-    // is attached to and the one naming it inline. `tag:#work` is the search
-    // syntax: the attached ones only.
+    // is attached to and the one naming it inline. `tag:#work`, the search
+    // syntax, lists the same four, newest first.
     const legacy = await writeQuery(page, 'tag:work')
     await expect(legacy).toContainText('4 results')
 
     const search = await writeQuery(page, 'tag:#work')
-    await expect(search).toContainText('3 results')
+    await expect(search).toContainText('4 results')
     await expect(search.getByTestId('query-result-item')).toHaveText([
       /Weekly standup notes/,
       /Fix login bug/,
       /Ship v2\.0 release/,
+      /Try tagging blocks/,
     ])
   })
 

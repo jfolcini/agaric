@@ -522,7 +522,7 @@ export const references: Record<string, string> = {
     'Blöcke mit dem Tag `name` oder einem darunter (`name/sub`). Zweimal geschrieben: beide Tags.',
   'search.help.filter.cell.bareTag': 'Dasselbe wie tag:#name.',
   'search.help.filter.cell.underTag':
-    'Dasselbe, dazu Blöcke, die den Tag im Text haben oder von ihrer Seite oder einem übergeordneten Block bekommen.',
+    'Dasselbe, dazu Blöcke, die den Tag von ihrer Seite oder einem übergeordneten Block bekommen.',
   'search.help.filter.cell.notTag':
     'Blöcke, die tag:#name nicht findet. Zweimal geschrieben: Blöcke ohne beide Tags.',
   'search.help.filter.cell.path':

@@ -188,7 +188,7 @@ describe('TagSearchList', () => {
 
     expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
     expect(warn).toHaveBeenCalledWith(
-      'TagSearchList',
+      'useSpaceTags',
       'reading the tags failed',
       { spaceId: 'SPACE_TEST' },
       expect.any(Error),

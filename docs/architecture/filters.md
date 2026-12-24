@@ -39,7 +39,7 @@ other groups are surface specialties.
 |-------|----------|
 | **Shared** | `Tag`, `TagOrRef`, `PathGlob { pattern, exclude }` (the page's own row on Pages; the title of the block's page on Search and the advanced query), `HasProperty { key, predicate: PropertyPredicate }`, `LastEdited { spec: LastEditedSpec }`, `Space { space_id }`, `Priority { values, is_null, exclude }` |
 | **Metadata** | `State { values, is_null, exclude }`, `BlockType { values, exclude }`, `DueDate { predicate: DatePredicate }`, `Scheduled { predicate: DatePredicate }`, `Created { after, before }` |
-| **Advanced query only** | `TagUnder { tag }` (attached, inline or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }` |
+| **Advanced query only** | `TagUnder { tag }` (what `Tag` matches, or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }` |
 | **Pages-only** | `Orphan`, `Stub`, `HasNoInboundLinks` |
 | **Search-only** | `Regex`, `CaseSensitive`, `WholeWord`, `Snippet { spec: SnippetSpec }` |
 
@@ -48,8 +48,10 @@ other groups are surface specialties.
 - **`Tag`** matches the tag and every live tag of its space named under it
   (`projects` finds `projects/web`, ASCII case folded): the names are the only
   hierarchy, read by `TAG_AND_NESTED_IDS_SQL`. Pages, Search and the advanced
-  query share the leaf. `TagOrRef`, the leaf a tag's own page lists by, matches
-  the one tag, attached or written inline.
+  query share the leaf. A block carries a tag attached (`block_tags`) or written
+  inline (`block_tag_refs`), except a query block's inline tags, which name what
+  it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
+  matches the one tag, carried the same two ways.
 - **`PropertyPredicate`** — an internally-tagged enum that fuses the operator
   with its operand, so an `Eq`-without-value or `Exists`-with-value state is
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
