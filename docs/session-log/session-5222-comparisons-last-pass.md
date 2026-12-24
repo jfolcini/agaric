@@ -1,4 +1,4 @@
-# Session 5221 — The comparisons' last pass, and five places where the docs and the app disagreed
+# Session 5222 — The comparisons' last pass, and five places where the docs and the app disagreed
 
 After session 5203 several changes landed that the comparison pages name. This brings the pages up to them and settles what that session found wrong elsewhere.
 
