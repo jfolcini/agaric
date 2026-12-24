@@ -13,9 +13,9 @@ description: >-
 inputs:
   packages:
     description: >-
-      Whitespace/newline-separated package names to install. Names only —
-      anything that is not `[A-Za-z0-9][A-Za-z0-9.+_-]*` is rejected rather
-      than passed to apt as a flag.
+      Whitespace/newline-separated package names, or absolute paths of .deb
+      files, to install. Anything else is rejected rather than passed to apt
+      as a flag.
     required: true
   cache:
     description: >-
@@ -116,8 +116,8 @@ runs:
         fi
         for p in "${pkgs[@]}"; do
           case "$p" in
-            [A-Za-z0-9]*) ;;
-            *) echo "::error::apt-install: refusing package name '$p' — names must start alphanumeric, so a stray flag cannot reach apt."; exit 1 ;;
+            [A-Za-z0-9/]*) ;;
+            *) echo "::error::apt-install: refusing package '$p' — it must be a name or an absolute path, so a stray flag cannot reach apt."; exit 1 ;;
           esac
         done
 

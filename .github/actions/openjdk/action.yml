@@ -1,0 +1,45 @@
+name: Install OpenJDK 17 (pinned)
+description: >-
+  Install Ubuntu's OpenJDK 17 at the version and sha256s in pins.txt, point
+  JAVA_HOME and PATH at it, and fail unless it is the Java the next steps run:
+  the runner image carries Javas of its own. For ubuntu-24.04 runners.
+runs:
+  using: composite
+  steps:
+    - name: Fetch the packages (checked against pins.txt)
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir "$RUNNER_TEMP/openjdk"
+        for package in jre jdk; do
+          bash scripts/pins.sh fetch openjdk-17 "linux-x86_64-$package" "$RUNNER_TEMP/openjdk/$package.deb"
+        done
+
+    - name: Prepare apt
+      uses: ./.github/actions/prepare-apt
+
+    # Through apt, not `dpkg -x`: the JDK links to /etc/java-17-openjdk and to
+    # the CA store that ca-certificates-java's scripts build.
+    - name: Install the packages
+      uses: ./.github/actions/apt-install
+      with:
+        packages: ${{ runner.temp }}/openjdk/jre.deb ${{ runner.temp }}/openjdk/jdk.deb
+
+    - name: Point JAVA_HOME and PATH at it
+      shell: bash
+      run: |
+        echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+        echo "/usr/lib/jvm/java-17-openjdk-amd64/bin" >> "$GITHUB_PATH"
+
+    - name: Check which Java runs
+      shell: bash
+      run: |
+        set -euo pipefail
+        want=/usr/lib/jvm/java-17-openjdk-amd64
+        java -version
+        got="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.home = //p')"
+        echo "java.home=$got JAVA_HOME=$JAVA_HOME"
+        if [ "$got" != "$want" ] || [ "$JAVA_HOME" != "$want" ]; then
+          echo "::error::The pinned OpenJDK is at $want, but \`java\` runs from $got and JAVA_HOME is $JAVA_HOME."
+          exit 1
+        fi
