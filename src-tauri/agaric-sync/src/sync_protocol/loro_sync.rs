@@ -1524,8 +1524,8 @@ async fn defer_doubled_blocks(
 }
 
 /// What this import leaves for the sweep beside the purged rows: the blocks
-/// under a Trash page it kept, the purged blocks that hold a tag or a file
-/// the purge never saw, and the changed blocks two docs hold.
+/// under a Trash page it kept, the purged blocks that hold text, a tag or a
+/// file the purge never saw, and the changed blocks two docs hold.
 async fn defer_what_follows_a_move(
     tx: &mut sqlx::SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
@@ -1534,15 +1534,16 @@ async fn defer_what_follows_a_move(
     changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
     record_kept_blocks(tx, engine, kept).await?;
-    mark_unseen_additions(tx, engine, purged_blocks).await?;
+    mark_what_a_purge_never_saw(tx, engine, purged_blocks).await?;
     defer_doubled_blocks(tx, engine.0, changed_blocks).await
 }
 
-/// Mark the blocks this import purged that hold a tag or an attachment the
-/// purge never saw (`LoroEngine::additions_a_purge_never_saw`), as a block
-/// written while its purge waits is marked (`sync_deferred_purges.edited`):
-/// the sweep keeps it in the Trash when no doc holds it.
-async fn mark_unseen_additions(
+/// Mark the blocks this import purged that hold text, a tag or an attachment
+/// the purge never saw (`LoroEngine::unseen_local_edits`,
+/// `LoroEngine::additions_a_purge_never_saw`), as a block written while its
+/// purge waits is marked (`sync_deferred_purges.edited`): the sweep keeps it
+/// in the Trash when no doc holds it.
+async fn mark_what_a_purge_never_saw(
     tx: &mut sqlx::SqliteConnection,
     (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
     purged_blocks: &[agaric_core::ulid::BlockId],
@@ -1554,13 +1555,18 @@ async fn mark_unseen_additions(
         .iter()
         .map(agaric_core::ulid::BlockId::as_str)
         .collect();
-    let added = registry.with_engine(space_id, device_id, |engine| {
-        engine.additions_a_purge_never_saw(&purged)
+    let written = registry.with_engine(space_id, device_id, |engine| {
+        let edited = engine.unseen_local_edits(&purged).into_iter();
+        let mut written: Vec<String> = edited
+            .filter_map(|(block_id, _, text)| text.map(|_| block_id))
+            .collect();
+        written.extend(engine.additions_a_purge_never_saw(&purged));
+        written
     })?;
-    if added.is_empty() {
+    if written.is_empty() {
         return Ok(());
     }
-    let ids_json = serde_json::to_string(&added)?;
+    let ids_json = serde_json::to_string(&written)?;
     sqlx::query!(
         "INSERT INTO sync_deferred_purges (block_id, edited) \
          SELECT id, 1 FROM blocks WHERE id IN (SELECT value FROM json_each(?)) \
@@ -1779,7 +1785,8 @@ async fn carry_unseen_moves(
 /// device never received (`LoroEngine::unseen_local_edits`) to the doc that
 /// holds the block now: its page moved to another space, and the text
 /// follows as an edit made there. A block no doc holds was purged for good,
-/// and its text with it. Returns the blocks whose rows it wrote.
+/// and is kept in the Trash instead (`mark_what_a_purge_never_saw`). Returns
+/// the blocks whose rows it wrote.
 async fn carry_unseen_edits(
     tx: &mut sqlx::SqliteConnection,
     (registry, revert): agaric_engine::apply::loro_apply::EngineWrite<'_>,
