@@ -97,8 +97,6 @@ e2e-tauri/artifacts/
 .claude/verify_results.json
 .claude/wf-*.js
 .claude/scratch/
-# Added by code-review-graph
-.code-review-graph/
 
 # Per-machine active cargo config (the staged `.example` is tracked;
 # activating it makes the build depend on host-installed mold).

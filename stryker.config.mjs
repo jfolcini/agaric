@@ -72,11 +72,10 @@ export default {
     'playwright-report',
     'test-results',
     'blob-report',
-    '.code-review-graph',
     'worktrees',
     'public',
     'packaging',
-    // A local Python venv (used by prek's python-based hooks) with
+    // A local Python venv, with
     // symlinked `lib64 -> lib`; Node's sandbox-copy chokes on it with
     // `EISDIR` the same way it chokes on `src-tauri`'s size. Not needed to
     // run vitest against a pure TS/JS lib either way.

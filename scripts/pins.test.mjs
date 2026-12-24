@@ -234,19 +234,6 @@ void describe('upstream readers', () => {
     })
   })
 
-  void it('pypi reads the newest version and its upload time', async () => {
-    const http = fakeHttp({
-      'pypi.org/pypi/tool/json': {
-        info: { version: '2.4.0' },
-        releases: { '2.4.0': [{ upload_time_iso_8601: '2026-10-01T00:00:00Z' }] },
-      },
-    })
-    assert.deepEqual(await UPSTREAMS.pypi('tool', http), {
-      version: '2.4.0',
-      publishedAt: '2026-10-01T00:00:00Z',
-    })
-  })
-
   void it('lock reads the highest version of the crate in Cargo.lock', () => {
     const cargoLock = 'name = "sqlx"\nversion = "0.8.6"\n\nname = "sqlx"\nversion = "0.9.0"\n'
     assert.equal(UPSTREAMS.lock('sqlx', null, { cargoLock }).version, '0.9.0')
@@ -353,17 +340,12 @@ void describe('file pins', () => {
         join(dir, 'package.json'),
         '{\n  "name": "x",\n  "packageManager": "npm@12.2.0"\n}\n',
       )
-      writeFileSync(
-        join(dir, '.mcp.json'),
-        '{"mcpServers":{"g":{"command":"uvx","args":["code-review-graph@2.3.8","serve"]}}}',
-      )
       assert.deepEqual(
         FILE_PINS.map((p) => [p.name, filePinVersion(p, dir)]),
         [
           ['node', '24.1.0'],
           ['rust', '1.90.0'],
           ['npm', '12.2.0'],
-          ['code-review-graph', '2.3.8'],
         ],
       )
       for (const p of FILE_PINS) {

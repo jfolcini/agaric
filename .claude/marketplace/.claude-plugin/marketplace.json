@@ -9,6 +9,11 @@
       "name": "tsc-lsp",
       "description": "TypeScript 7's native language server (tsc --lsp) from this repo's node_modules",
       "source": "./plugins/tsc-lsp"
+    },
+    {
+      "name": "rust-analyzer-lsp",
+      "description": "rust-analyzer from the toolchain rust-toolchain.toml pins",
+      "source": "./plugins/rust-analyzer-lsp"
     }
   ]
 }
