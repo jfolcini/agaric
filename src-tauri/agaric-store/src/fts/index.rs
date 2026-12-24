@@ -27,9 +27,10 @@
 //! FTS5 can't reject the duplicate, nothing fails at write time — the bug is
 //! latent until a search returns the same block twice.
 //!
-//! An FTS5 table takes no constraint, so there is no schema-level guard. Instead [`debug_assert_single_fts_row`] (debug builds)
-//! and [`assert_no_duplicate_fts_rows`] (tests) provide a cheap runtime check;
-//! see the regression test `reindex_fts_references_multi_row_insert_no_duplicates`
+//! An FTS5 table takes no constraint, so there is no schema-level guard.
+//! Instead [`debug_assert_single_fts_row`] (debug builds) and
+//! [`assert_no_duplicate_fts_rows`] (tests) provide a cheap runtime check; see
+//! the regression test `reindex_fts_references_multi_row_insert_no_duplicates`
 //! in `fts/tests.rs`, which asserts `COUNT(*) == 1` per block on the riskiest
 //! (reindex) write path.
 //!
