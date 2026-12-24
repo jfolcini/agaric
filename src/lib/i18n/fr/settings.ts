@@ -432,6 +432,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'sauvegarde copie backup restaurer',
   'settings.search.reference':
     'aide touches clavier markdown mise en forme guide manuel aide-mémoire',
+  'settings.search.howTo': 'aide comment tutoriel apprendre manuel documentation exemples',
   'settings.search.reportBug': 'retour problème erreur plantage',
   'settings.search.welcomeTour': 'aide introduction tutoriel visite',
   'settings.search.updates': 'version nouvelle',

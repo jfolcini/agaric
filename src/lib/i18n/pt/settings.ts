@@ -428,6 +428,7 @@ export const settings: Record<string, string> = {
     'espelho markdown arquivos ler alterações de volta perguntar copiar anexos',
   'settings.search.snapshot': 'backup cópia de segurança restaurar',
   'settings.search.reference': 'ajuda teclas teclado markdown formatação guia manual cola',
+  'settings.search.howTo': 'ajuda como tutorial aprender manual documentação exemplos',
   'settings.search.reportBug': 'feedback problema erro falha',
   'settings.search.welcomeTour': 'ajuda introdução tutorial tour',
   'settings.search.updates': 'versão nova',

@@ -92,6 +92,16 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
   return { template, duplicateWarning }
 }
 
+/** The ids of the space's page templates and of its journal template. */
+export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<string>> {
+  if (spaceId == null) return new Set()
+  const [pageIds, { template }] = await Promise.all([
+    commands.listTemplatePageIdsInSpace(requireActiveScope(spaceId)).then(unwrap),
+    loadJournalTemplate(spaceId),
+  ])
+  return new Set(template ? [...pageIds, template.id] : pageIds)
+}
+
 /**
  * Load template pages with a preview of their first child's content.
  * Returns the page data plus a truncated preview string.
@@ -370,6 +380,8 @@ export interface JournalTemplatePreviewBlock {
   id: string
   content: string
   depth: number
+  /** Its text holds the template's `{{cursor}}`. */
+  caret: boolean
 }
 
 /**
@@ -398,8 +410,8 @@ export async function loadJournalTemplatePreview(
         walk(child.id, depth)
         continue
       }
-      const { text } = expandTemplateBlock(child.content ?? '', { pageTitle: dateStr })
-      preview.push({ id: child.id, content: text, depth })
+      const { text, hasCursor } = expandTemplateBlock(child.content ?? '', { pageTitle: dateStr })
+      preview.push({ id: child.id, content: text, depth, caret: hasCursor })
       walk(child.id, depth + 1)
     }
   }
