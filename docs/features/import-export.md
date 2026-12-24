@@ -39,6 +39,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   `aliases`/`alias` and `tags`/`tag` become the page's aliases and tags, as Logseq's leading `alias::` and `tags::` lines do.
   Keys match existing ones ignoring case and `-`/`_` (`Priority::`, `due-date::`).
   A value the property's type refuses stays in the block as text, with a warning; in front matter it is skipped.
+  Only `template: true` makes a page a template; another value, such as Obsidian's `template: Daily`, is kept on the page, unseen, and written back on export.
   A ref property takes a page title, `[[Title]]` or a block id.
   Only YAML front matter is read; TOML and JSON front matter stay text.
   An `icon` that is one emoji becomes the [page's icon](views.md#page-editor); any other text is kept on the page, unseen, and written back on export.

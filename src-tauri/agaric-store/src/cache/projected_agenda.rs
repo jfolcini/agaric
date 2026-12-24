@@ -197,6 +197,7 @@ async fn rebuild_projected_agenda_cache_impl(
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                 AND tp.value_text = 'true'
            )"#,
     )
     .fetch_all(pool)
@@ -512,6 +513,7 @@ async fn rebuild_projected_agenda_cache_split_impl(
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                 AND tp.value_text = 'true'
            )"#,
     )
     .fetch_all(&mut *read_tx)
@@ -613,6 +615,7 @@ pub async fn update_projected_agenda_block_with_today(
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
                WHERE tp.block_id = b.page_id AND tp.key IN ('template', 'journal-template')
+                 AND tp.value_text = 'true'
            )"#,
         block_id,
     )

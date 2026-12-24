@@ -3547,6 +3547,29 @@ async fn query_leaves_out_the_journal_templates_tasks_alone() {
     assert_eq!(ids(&resp), set(&[TPL_CHILD, "JT_TASK"]));
 }
 
+/// Only `true` makes a page a template, for either key: another value hides
+/// neither the page nor its tasks (#7786).
+#[tokio::test]
+async fn query_lists_a_page_whose_template_property_is_not_true() {
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    for sql in [
+        "UPDATE block_properties SET value_text = 'Daily' WHERE key = 'template'",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         SELECT page_id, 'journal-template', 'Daily' FROM blocks WHERE id = ?1",
+        "UPDATE blocks SET todo_state = 'TODO' WHERE id = ?1",
+    ] {
+        sqlx::query(sql)
+            .bind(TPL_CHILD)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let listed = ids(&compile_and_run(&pool, req(default_filter())).await.unwrap());
+    assert!(listed.contains(TPL_PAGE) && listed.contains(TPL_CHILD));
+}
+
 /// "not a template", negated, as `NotExists` or as `Ne`, asks to leave
 /// templates out, so it keeps the guard and the placeholder block stays out.
 #[tokio::test]

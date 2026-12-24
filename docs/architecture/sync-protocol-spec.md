@@ -874,8 +874,8 @@ Mechanics:
   would have it sent in full to be discarded. The record is memory only
   (`sync_files::RefusedOffers`, one per peer in `SyncScheduler`) and names the
   row's size and hash the offer was refused against, so the file is asked for
-  again from another peer, once its row's size or hash changes, and from every
-  peer after a restart. A file skipped for any other reason is requested again
+  again from another peer, once its row's size or hash changes, from the
+  same peer after a press on Sync, and from every peer after a restart. A file skipped for any other reason is requested again
   by the next sync.
 - `FileTransferComplete` concludes one half; a side with nothing to offer
   still sends it (and an empty `FileRequest` means "I need nothing").

@@ -742,7 +742,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         ""
     } else {
         " AND NOT EXISTS (SELECT 1 FROM block_properties tp \
-           WHERE tp.block_id = b.page_id AND (tp.key = 'template' \
+           WHERE tp.block_id = b.page_id AND tp.value_text = 'true' AND (tp.key = 'template' \
              OR tp.key = 'journal-template' AND b.todo_state IS NOT NULL))"
     };
 

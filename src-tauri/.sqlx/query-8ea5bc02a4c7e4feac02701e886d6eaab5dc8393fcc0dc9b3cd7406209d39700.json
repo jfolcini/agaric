@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, content, due_date AS \"due_date!\" FROM blocks\n         WHERE deleted_at IS NULL\n           AND due_date BETWEEN ?1 AND ?2\n           AND (todo_state IS NULL OR todo_state NOT IN ('DONE', 'CANCELLED'))\n           AND NOT EXISTS (\n               SELECT 1 FROM app_settings\n               WHERE key = ?3 || blocks.id || '|' || blocks.due_date\n           )\n         ORDER BY due_date, id\n         LIMIT ?4",
+  "query": "SELECT id, content, due_date AS \"due_date!\" FROM blocks\n         WHERE deleted_at IS NULL\n           AND due_date BETWEEN ?1 AND ?2\n           AND (todo_state IS NULL OR todo_state NOT IN ('DONE', 'CANCELLED'))\n           AND NOT EXISTS (\n               SELECT 1 FROM block_properties tp\n               WHERE tp.block_id = blocks.page_id AND tp.key IN ('template', 'journal-template')\n                 AND tp.value_text = 'true'\n           )\n           AND NOT EXISTS (\n               SELECT 1 FROM app_settings\n               WHERE key = ?3 || blocks.id || '|' || blocks.due_date\n           )\n         ORDER BY due_date, id\n         LIMIT ?4",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       true
     ]
   },
-  "hash": "8abe514cfeb26d181402c903c22797699cd1c6dc82264afb373e9d4151d96497"
+  "hash": "8ea5bc02a4c7e4feac02701e886d6eaab5dc8393fcc0dc9b3cd7406209d39700"
 }

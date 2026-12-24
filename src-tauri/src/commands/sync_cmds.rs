@@ -402,6 +402,9 @@ pub async fn start_sync_inner(
         .and_then(|peer| peer.endpoint_id)
     {
         let lock_key = agaric_sync::sync_daemon::peer_lock_key_from_stored(&endpoint_id)?;
+        if user_initiated {
+            scheduler.forget_refused_offers(&lock_key);
+        }
         if scheduler.try_lock_peer(&lock_key).is_none() {
             return Ok(info("in_progress", peer_id));
         }

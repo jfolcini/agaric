@@ -1299,9 +1299,8 @@ fn build_materializer(
     //
     // Wire up the app-lifecycle hooks so the metrics-
     // snapshot task stops emitting debug-level log lines while
-    // the app is backgrounded on mobile. The same hooks are
-    // later passed into the sync daemon below so its periodic
-    // resync tick short-circuits when backgrounded.
+    // the app is backgrounded. The sync daemon below gets them
+    // through `sync_daemon_lifecycle`.
     let lifecycle = LifecycleHooks::new();
     // `setup` runs outside any tokio runtime, so the materializer
     // binds its startup tasks to Tauri's stored handle.
@@ -2298,7 +2297,7 @@ fn register_managed_state<R: tauri::Runtime>(
     // side effect of a real minimize/hide. We must NOT treat plain
     // focus-loss as backgrounded, or maintenance jobs gated on
     // `!is_foreground` would fire while the user is still looking at the
-    // window and the periodic sync tick would starve. So on focus-loss
+    // window. So on focus-loss
     // we query the window (`is_visible()` / `is_minimized()`) and let
     // the pure `agaric_sync::foreground::derive_app_state` decide the regime. The
     // mobile-only `Suspended` / `Resumed` events are unambiguous OS
@@ -2550,12 +2549,25 @@ fn spawn_local_device_name_refresh(pool: sqlx::SqlitePool) {
     });
 }
 
+/// The hooks the sync daemon gates its periodic round on. A computer syncs
+/// while the window is hidden or minimised, as *Keep running* promises; a phone
+/// stops in the background, where its connections die.
+fn sync_daemon_lifecycle(
+    app: agaric_sync::foreground::LifecycleHooks,
+) -> agaric_sync::foreground::LifecycleHooks {
+    if cfg!(desktop) {
+        app.never_backgrounded()
+    } else {
+        app
+    }
+}
+
 /// Boot-phase 13 — install the rustls CryptoProvider and spawn the
 /// [`SyncDaemon`](agaric_sync::sync_daemon::SyncDaemon).
 ///
 /// `start_if_peers_exist` keeps the daemon dormant until a device is
 /// Paired; lifecycle threading short-circuits the resync tick while
-/// backgrounded.
+/// a phone has the app in the background.
 fn wire_sync_daemon(w: SyncDaemonWiring) {
     use tauri::Manager;
 
@@ -2572,7 +2584,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     //
     // `_with_lifecycle` threads the foreground flag +
     // wake notify into the daemon loop so its periodic resync
-    // tick short-circuits while the app is backgrounded.
+    // tick short-circuits while a phone has the app in the background.
     tauri::async_runtime::spawn(async move {
         // Read once, here, so the setting takes effect at the next app
         // launch — the endpoint binds exactly once per daemon. A read failure
@@ -2596,7 +2608,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
                 endpoint_secret: w.endpoint_secret,
                 event_sink: w.sink,
                 cancel: w.cancel_flag,
-                lifecycle: w.lifecycle,
+                lifecycle: sync_daemon_lifecycle(w.lifecycle),
                 internet_relay,
             },
         )
@@ -5607,6 +5619,19 @@ mod page_ids_backstop_tests {
             "the daemon's first tick must re-derive the stale page_id"
         );
         mat.shutdown();
+    }
+}
+
+#[cfg(all(test, desktop))]
+mod sync_daemon_lifecycle_tests {
+    /// Closing the window with *Keep running* on, or minimising it, marks the
+    /// app backgrounded.
+    #[test]
+    fn sync_daemon_goes_on_while_a_computers_window_is_hidden() {
+        let app = agaric_sync::foreground::LifecycleHooks::new();
+        let daemon = super::sync_daemon_lifecycle(app.clone());
+        app.mark_backgrounded();
+        assert!(!daemon.is_backgrounded());
     }
 }
 

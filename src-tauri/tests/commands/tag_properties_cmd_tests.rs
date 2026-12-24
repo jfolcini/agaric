@@ -323,6 +323,18 @@ async fn suggested_properties_follow_direct_tags_and_name_nesting_6755() {
         [],
         "a template page's blocks are offered nothing"
     );
+
+    // Another value makes no template (#7786).
+    f.set_text(&template, "template", "Daily").await;
+    assert_eq!(
+        f.suggested(&placeholder).await,
+        f.suggested(&f.tagged("note", &f.book).await).await
+    );
+    assert_eq!(
+        f.preview(f.write("final", false, false)).await.unwrap(),
+        counts(3, 0),
+        "it is counted beside the note and the inline one"
+    );
 }
 
 /// The preview counts the live blocks tagged with the tag (and, asked, with

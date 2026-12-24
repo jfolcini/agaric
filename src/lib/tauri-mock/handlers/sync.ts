@@ -333,6 +333,7 @@ export const syncHandlers = {
     bridge_command: '/mock/agaric/agaric-mcp',
     bridge_args: [],
     foreign_path_bridge: null,
+    listening: mcpEnabled.on,
     active_connections: 0,
   }),
 

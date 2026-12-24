@@ -67,7 +67,7 @@ pub fn mdns_last_seen(discovered: &DiscoveredPeers, peer_id: &str) -> Option<tok
 /// WiFi address — two addresses on the same LAN, both of which reach the peer.
 #[must_use]
 pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
-    seen_at.is_some_and(|at| at.elapsed() <= MDNS_STALE_AFTER)
+    seen_at.is_some_and(|at| at.elapsed() < MDNS_STALE_AFTER)
 }
 
 /// Determine whether a discovered mDNS peer should trigger an immediate
