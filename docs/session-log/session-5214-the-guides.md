@@ -1,6 +1,6 @@
 # Session 5214 — The guides
 
-Refs #7792: seven guides in `docs/guides/` with their index, a *Guides* row in Settings › About, and a line in the README. The guide about agents is its own PR.
+Refs #7792: seven guides in `docs/guides/` with their index, a *Guides* row in Settings › About, and a line in the README. The guide about agents came in #7801.
 
 **The list** is the issue's. Read against "Where Agaric is the better tool" in both comparisons and their matrices: the journal, tasks, properties, the canvas, PDF highlights, spaces and sync are all there, and each has its guide. Search and replace, page mode and rename safety are strong too, but are features inside these ways of working, not a wish of their own. Nothing was swapped or dropped.
 

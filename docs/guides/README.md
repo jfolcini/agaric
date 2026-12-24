@@ -13,5 +13,6 @@ New here? Start with the journal. It needs no setup, and every other guide build
 | Run a project, and leave meetings with clear next steps | [Projects and meetings](projects-and-meetings.md) |
 | Read a paper or a book, and keep what you thought | [Read and research](read-and-research.md) |
 | Write on the phone and sort at the computer | [Phone and computer together](phone-and-computer-together.md) |
+| Let an AI assistant read and add to your notes | [A second brain with an agent](second-brain-with-an-agent.md) |
 
 The guides show one good way each. What a feature can do in full is in the [feature index](../FEATURE-MAP.md).
