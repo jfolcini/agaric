@@ -10,7 +10,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Bookmark, Home } from 'lucide-react'
 import * as React from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { paletteIconsOf } from '@/__tests__/helpers/palette-icons'
@@ -496,5 +496,37 @@ describe('mobile drawer open focus', () => {
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(dialog).toHaveFocus())
     expect(screen.getByRole('button', { name: 'First control' })).not.toHaveFocus()
+  })
+})
+
+describe('SidebarMenuButton', () => {
+  const width = window.innerWidth
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: width,
+    })
+  })
+
+  // `index.css` moves a tapped row's icon, which on a desktop the hover does.
+  it.each([
+    [390, true],
+    [1024, false],
+  ])('marks the row that was pressed at a width of %i: %s', (innerWidth, marked) => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: innerWidth,
+    })
+    render(
+      <SidebarProvider>
+        <SidebarMenuButton>Pages</SidebarMenuButton>
+      </SidebarProvider>,
+    )
+    const row = screen.getByRole('button', { name: 'Pages' })
+    expect(row).not.toHaveAttribute('data-tapped')
+    fireEvent.click(row)
+    expect(row.hasAttribute('data-tapped')).toBe(marked)
   })
 })

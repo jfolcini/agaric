@@ -337,3 +337,32 @@ test('the formatting bar sticks right under the top bar @pages @editor', async (
     })
     .toBe(0)
 })
+
+for (const gesture of ['wheel', 'key', 'press'] as const) {
+  test(`the bar's name comes at once to a page that opens scrolled, and fades after the reader's ${gesture} @pages`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openLong(page)
+    const faded = await name(page).evaluateHandle((el) => {
+      const seen: string[] = []
+      el.addEventListener('transitionrun', (e) => seen.push((e as TransitionEvent).propertyName))
+      return seen
+    })
+    // As a page's kept place is put back: by no gesture.
+    const scrollTo = (top: number) => main(page).evaluate((el, to) => el.scrollTo(0, to), top)
+    await scrollTo(400)
+    await expect(name(page)).toBeVisible()
+    expect(await faded.jsonValue()).toEqual([])
+
+    const box = await main(page).boundingBox()
+    if (!box) throw new Error('no scroller')
+    await page.mouse.move(box.x + 16, box.y + box.height - 40)
+    if (gesture === 'wheel') await page.mouse.wheel(0, 20)
+    else if (gesture === 'press') await page.mouse.click(box.x + 16, box.y + box.height - 40)
+    else await main(page).press('Shift')
+    await scrollTo(0)
+    await expect(name(page)).toBeHidden()
+    expect(await faded.jsonValue()).toContain('opacity')
+  })
+}

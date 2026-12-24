@@ -980,6 +980,16 @@ describe('PageSourceEditor draft', () => {
     )
   })
 
+  it('an editor that was left stores nothing more at the end of the app', async () => {
+    const { unmount } = renderEditor()
+    edit(await loadedEditor(), 'second', 'second x')
+    unmount()
+    // As when the page is opened again and its draft discarded.
+    localStorage.removeItem(draftKey())
+    window.dispatchEvent(new Event('pagehide'))
+    expect(localStorage.getItem(draftKey())).toBeNull()
+  })
+
   it('leaving after Cancel and Discard stores nothing', async () => {
     const user = userEvent.setup()
     const { unmount } = renderEditor()

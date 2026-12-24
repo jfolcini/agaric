@@ -241,6 +241,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
     const editable = !def.builtin && spaceId !== null
     const description = propertyDescription(def, t)
     const descriptionId = `property-description-${def.key}`
+    const counts = usage?.get(def.key)
     return (
       // A user property's row is one button, its name stretched over the row
       // (`after:inset-0`), that opens the property's sheet; the unfit-values
@@ -282,16 +283,16 @@ export function PropertyDefinitionsList(): React.ReactElement {
           )}
           {/* Type, use count and Built-in are one kind of chip: metadata. */}
           <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
-          {usage?.has(def.key) && (
+          {counts && (
             <Badge tone="metadata" data-testid={`property-usage-${def.key}`}>
-              {t('propertiesView.usageCount', { count: usage.get(def.key)?.count })}
+              {t('propertiesView.usageCount', { count: counts.count })}
             </Badge>
           )}
           {spaceId !== null && (
             <UnfitPropertyValues
               definition={def}
               spaceId={spaceId}
-              counts={usage?.get(def.key) ?? null}
+              counts={counts ?? null}
               definitions={definitions}
               onChanged={reload}
             />

@@ -192,6 +192,11 @@ describe('PageBrowserRowRenderer — folder rows', () => {
     expect(screen.getByRole('button', { name: 'garden' })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('marks what the filter matched, whatever blanks are typed around it', () => {
+    const { container } = renderRow(baseProps(folderRow(), { filterText: ' den ' }))
+    expect(container.querySelector('mark')).toHaveTextContent('den')
+  })
+
   it('creates a page in the folder', async () => {
     const onCreateUnder = vi.fn()
     const user = userEvent.setup()

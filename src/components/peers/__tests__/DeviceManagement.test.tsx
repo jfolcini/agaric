@@ -32,6 +32,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { DeviceManagement } from '@/components/peers/DeviceManagement'
 import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 // #4084 (review): `comparePeers` moved to `@/lib/peer-sync-activity` so the
 // pairing dialog's list can apply the same order without importing
@@ -902,6 +903,31 @@ describe('DeviceManagement', () => {
     })
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+
+  it('Sync all counts a device that is already syncing as no failure, and says nothing', async () => {
+    const asked: string[] = []
+    mockInvokeByCommand({
+      get_device_id: () => mockDeviceId,
+      list_peer_refs: () => mockPeers,
+      start_sync: (args) => {
+        const { peerId, progress } = args as {
+          peerId: string
+          progress: { onmessage?: (update: SyncProgressUpdate) => void }
+        }
+        asked.push(peerId)
+        const session = { remote_device_id: peerId, ops_received: 0, ops_sent: 0 }
+        progress.onmessage?.({ kind: 'sync', state: 'in_progress', ...session })
+        return { state: 'in_progress', local_device_id: mockDeviceId, ...session }
+      },
+    })
+    render(<DeviceManagement />)
+    const syncAll = await screen.findByRole('button', { name: t('device.syncAllLabel') })
+    await userEvent.click(syncAll)
+    await waitFor(() => expect(asked).toHaveLength(2))
+    await waitFor(() => expect(syncAll).toBeEnabled())
+    expect(screen.queryByText(/Sync failed for/)).toBeNull()
+    expect(toast.info).not.toHaveBeenCalled()
   })
 
   it('Sync all continues when first peer fails (#421)', async () => {

@@ -265,6 +265,7 @@ describe('FilterPillRow', () => {
         type: 'Not',
         filter: { type: 'Or', filters },
       })
+      expect(filterSummary({ type: 'TodoState', state: 'TODO' })).toBe('state = TODO')
       expect(filterSummary(noneOf([{ type: 'TodoState', state: 'TODO' }]))).toBe('state = none')
       expect(filterSummary(noneOf([{ type: 'Priority', level: '1' }]))).toBe('priority = none')
       expect(filterSummary(noneOf([{ type: 'Contains', query: 'x' }]))).toBe('filter')

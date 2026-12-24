@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createPortal } from 'react-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { useBlockTouchLongPress } from '@/components/block-tree/use-block-touch-long-press'
@@ -379,6 +379,66 @@ describe('NewTabTarget', () => {
         expect(screen.queryByRole(role)).not.toBeInTheDocument()
         expect(fireEvent.touchEnd(target, { touches: [] }), 'no tap').toBe(false)
         expect(screen.getByRole(role)).toBeInTheDocument()
+      })
+
+      it('claims the menu’s event, so nothing around it opens a menu of its own', () => {
+        window.innerWidth = 1280
+        const around: boolean[] = []
+        render(
+          <div onContextMenu={(e) => around.push(e.defaultPrevented)}>
+            <NewTabTarget
+              pageId="TARGET"
+              title="Target page"
+              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            >
+              <button type="button">Target page</button>
+            </NewTabTarget>
+          </div>,
+        )
+        const target = screen.getByRole('button', { name: 'Target page' })
+        fireEvent.touchStart(target, at)
+        pass()
+        fireEvent.touchEnd(target, { touches: [] })
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+        expect(around).toEqual([true])
+      })
+
+      it('claims it from the editor it is drawn in too', () => {
+        window.innerWidth = 1280
+        const view = document.createElement('div')
+        const block = document.createElement('div')
+        view.append(block)
+        document.body.append(view)
+        onTestFinished(() => view.remove())
+        const around: boolean[] = []
+        view.addEventListener('contextmenu', (e) => around.push(e.defaultPrevented))
+        render(
+          createPortal(
+            <NewTabTarget
+              pageId="TARGET"
+              title="Target page"
+              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            >
+              <button type="button">Target page</button>
+            </NewTabTarget>,
+            block,
+          ),
+        )
+        const target = screen.getByRole('button', { name: 'Target page' })
+        fireEvent.touchStart(target, at)
+        pass()
+        fireEvent.touchEnd(target, { touches: [] })
+        expect(around).toEqual([true])
+      })
+
+      it('opens the one row it has without items during the hold, on a tablet', () => {
+        window.innerWidth = 1280
+        renderTarget()
+        const target = screen.getByRole('button', { name: 'Target page' })
+        fireEvent.pointerDown(target, { pointerType: 'touch' })
+        fireEvent.touchStart(target, at)
+        act(() => void vi.advanceTimersByTime(1000))
+        expect(screen.getByRole('menuitem', { name: 'Open in new tab' })).toBeInTheDocument()
       })
 
       it('opens them the same way a second time, and leaves a mouse its press', () => {

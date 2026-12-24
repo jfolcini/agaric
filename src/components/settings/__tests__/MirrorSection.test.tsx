@@ -7,13 +7,13 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { deferred, stubInvoke } from '@/__tests__/helpers/invoke'
 import { MirrorSection } from '@/components/settings/MirrorSection'
 import { MIRROR_HELD_EVENT, MIRROR_INGESTED_EVENT } from '@/hooks/useMirrorIngestEvents'
 import type { AppError, MirrorPending, MirrorPendingKind, MirrorStatus } from '@/lib/bindings'
@@ -752,6 +752,38 @@ describe('MirrorSection', () => {
     await waitFor(async () => {
       expect((await storedStatus()).unmirrored_spaces).toEqual([])
     })
+  })
+
+  it('a space’s name turns its own switch, and one space alone has none', async () => {
+    useSpaceStore.setState({ availableSpaces: SPACES })
+    folder = PICKED
+    const user = userEvent.setup()
+    await renderLoaded()
+    await user.click(screen.getByText('Work'))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Work' })).not.toBeChecked())
+    expect(screen.getByRole('switch', { name: 'Personal' })).toBeChecked()
+
+    act(() => void useSpaceStore.setState({ availableSpaces: SPACES.slice(0, 1) }))
+    expect(screen.queryByText(t('data.mirrorSpacesHeading'))).toBeNull()
+  })
+
+  it('takes one change at a time', async () => {
+    useSpaceStore.setState({ availableSpaces: SPACES })
+    folder = PICKED
+    const user = userEvent.setup()
+    await renderLoaded()
+    const saved = deferred<MirrorStatus>()
+    stubInvoke(vi.mocked(invoke), { set_mirror_copy_files: () => saved.promise })
+    await user.click(screen.getByRole('switch', { name: t('data.mirrorCopyFilesLabel') }))
+    const controls = [
+      ...screen.getAllByRole('switch'),
+      screen.getByRole('button', { name: t('data.mirrorChooseButton') }),
+      screen.getByRole('button', { name: t('data.mirrorTurnOffButton') }),
+    ]
+    expect(controls).toHaveLength(3 + SPACES.length + 2)
+    for (const control of controls) expect(control).toBeDisabled()
+    await act(async () => saved.resolve(status()))
+    for (const control of controls) expect(control).toBeEnabled()
   })
 
   it('a refused space change says why and keeps the switch as it was', async () => {

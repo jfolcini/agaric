@@ -667,7 +667,7 @@ export function PdfViewerDialog({
               className="pdfViewer"
               onInput={(event) => {
                 const comment = (event.target as Element).closest('.freeTextEditor')
-                setTypedComment(!!comment?.textContent?.trim())
+                setTypedComment(!!comment?.textContent.trim())
               }}
               onBlur={() => setTypedComment(false)}
             />

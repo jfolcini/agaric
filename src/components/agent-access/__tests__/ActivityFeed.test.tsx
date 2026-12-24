@@ -10,7 +10,7 @@
 
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
@@ -21,6 +21,7 @@ import {
   getGraphStructureKey,
 } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
+import { setLocale } from '@/lib/i18n/set-locale'
 import { notify } from '@/lib/notify'
 import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
@@ -134,6 +135,21 @@ describe('ActivityFeed', () => {
       expect(mockRevert).toHaveBeenCalledWith([UNDOABLE.opRef])
       expect(mockNotify.success).toHaveBeenCalled()
     })
+  })
+
+  it('speaks the language switched to while the feed is open', async () => {
+    const user = userEvent.setup()
+    mockRevert.mockResolvedValue(ok([]))
+    // i18next is a singleton shared by every suite in this worker.
+    onTestFinished(() => act(() => setLocale('en')))
+    render(<ActivityFeed entries={[UNDOABLE]} />)
+    await act(() => setLocale('es'))
+
+    await user.click(screen.getByTestId('mcp-activity-undo'))
+
+    await waitFor(() =>
+      expect(mockNotify.success).toHaveBeenCalledWith('Acción del agente deshecha'),
+    )
   })
 
   it('keeps an undone action undone after the tab is left and opened again', async () => {

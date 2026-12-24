@@ -11,9 +11,10 @@
  *  - a11y: `axe(container)` clean
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { Fragment, useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FilterPill } from '@/components/ui/filter-pill'
@@ -250,6 +251,72 @@ describe('FilterPill', () => {
     await user.click(body)
     expect(screen.getByText('values')).toBeInTheDocument()
     expect(onRemove).toHaveBeenCalledOnce()
+  })
+
+  // -- The focus of a × that goes away -----------------------------------------
+
+  describe('the focus on the × of a pill that is removed', () => {
+    const onFocusLost = vi.fn()
+    /** A row of pills with a word between them, and a field elsewhere on the page. */
+    function Row({ start }: { start: string[] }) {
+      const [labels, setLabels] = useState(start)
+      return (
+        <>
+          {labels.map((label) => (
+            <Fragment key={label}>
+              <FilterPill
+                label={label}
+                removeAriaLabel={`Remove ${label}`}
+                onRemove={() => setLabels((all) => all.filter((l) => l !== label))}
+                onFocusLost={onFocusLost}
+              />
+              <button type="button">and</button>
+            </Fragment>
+          ))}
+          <input aria-label="Elsewhere" />
+        </>
+      )
+    }
+    const cross = (label: string) => screen.getByRole('button', { name: `Remove ${label}` })
+    beforeEach(() => onFocusLost.mockClear())
+
+    it('goes to the next pill’s ×, past what stands between them', async () => {
+      const user = userEvent.setup()
+      render(<Row start={['a', 'b', 'c']} />)
+      cross('a').focus()
+      await user.keyboard('{Delete}')
+      expect(cross('b')).toHaveFocus()
+      await user.keyboard('{Enter}')
+      expect(cross('c')).toHaveFocus()
+      expect(onFocusLost).not.toHaveBeenCalled()
+    })
+
+    it('is the owner’s to place where no pill follows', async () => {
+      const user = userEvent.setup()
+      render(<Row start={['a', 'b', 'c']} />)
+      const last = screen.getByRole('group', { name: 'c' })
+      cross('c').focus()
+      await user.keyboard('{Backspace}')
+      expect(onFocusLost).toHaveBeenCalledExactlyOnceWith(last)
+    })
+
+    it('stays where it went when it had left the × by then', () => {
+      render(<Row start={['a', 'b', 'c']} />)
+      const field = screen.getByRole('textbox', { name: 'Elsewhere' })
+      field.focus()
+      fireEvent.click(cross('a'))
+      expect(screen.queryByRole('group', { name: 'a' })).toBeNull()
+      expect(field).toHaveFocus()
+      fireEvent.click(cross('c'))
+      expect(onFocusLost).not.toHaveBeenCalled()
+    })
+
+    it('is nobody’s to place when the view goes, and not the pill', () => {
+      const { unmount } = render(<Row start={['a']} />)
+      cross('a').focus()
+      unmount()
+      expect(onFocusLost).not.toHaveBeenCalled()
+    })
   })
 
   // -- a11y -------------------------------------------------------------------

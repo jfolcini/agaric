@@ -684,6 +684,8 @@ describe('SearchPanel on a phone', () => {
     expect(await screen.findAllByRole('option')).toHaveLength(1)
     expect(spinner()).toBeNull()
 
+    fireEvent.change(field, { target: { value: 'receipt' } })
+    expect(screen.queryByText(t('search.typing'))).not.toBeInTheDocument()
     typeAndSubmit(field, 'receipt')
     await waitFor(() => expect(spinner()).toBeInTheDocument())
     expect(screen.getAllByRole('option')).toHaveLength(1)

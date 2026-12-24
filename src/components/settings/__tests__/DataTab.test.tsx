@@ -607,9 +607,12 @@ describe('DataTab', () => {
     })
   })
 
-  it('shows error toast on export failure', async () => {
+  it.each([
+    ['an error of its own', new Error('export error')],
+    ['a refusal of the backend', { kind: 'database', message: 'locked' }],
+  ])('shows error toast on export failure: %s', async (_what, failure) => {
     const user = userEvent.setup()
-    mockExportGraphAsZip.mockRejectedValueOnce(new Error('export error'))
+    mockExportGraphAsZip.mockRejectedValueOnce(failure)
 
     render(<DataTab />)
 

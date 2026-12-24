@@ -118,6 +118,7 @@ describe('QueryBoard', () => {
       'TODO card T1 Roadmap',
       'TODO card T2 Roadmap',
     ])
+    expect(cards('TODO')[0]).toHaveTextContent(/^card T1Roadmap$/)
     expect(cards('DONE')).toHaveLength(1)
     expect(within(column('TODO')).getByRole('heading', { name: 'TODO 2' })).toBeInTheDocument()
     expect(

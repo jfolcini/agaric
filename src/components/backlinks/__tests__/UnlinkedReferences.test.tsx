@@ -2071,6 +2071,10 @@ describe('UnlinkedReferences', () => {
     ['papa', 'mi papá come una papa', 'mi papá come una [[PAGE1]]'],
     // Decomposed in the title and in the text, a letter that keeps its mark.
     ['\u0418\u0306од', 'про \u0418\u0306од', 'про [[PAGE1]]'],
+    // Two marks on one letter.
+    ['Vie\u0323\u0302t', 'about Viet', 'about [[PAGE1|Viet]]'],
+    // The page's own accents win in capitals too, whose \u1E9E is no "SS".
+    ['Straße', 'Sträße, then STRAẞE', 'Sträße, then [[PAGE1|STRAẞE]]'],
   ])('"Link it" ignores accents: page %s, text %s', async (pageTitle, content, expected) => {
     const user = userEvent.setup()
     mockedGetPageAliases.mockResolvedValue([])
