@@ -661,6 +661,8 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
 
   it.each([
     ['a blank block gives the caret to the first inserted line', '', 'NEW_1'],
+    ['one holding only spaces does too', '  ', 'NEW_1'],
+    ['one with no content at all does too', null, 'NEW_1'],
     ['a block with text keeps it', 'hello', 'BLOCK_1'],
   ])('inserts right after the current block; %s', async (_name, content, caret) => {
     pageStore.setState({
@@ -682,6 +684,32 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
     // After BLOCK_0 and BLOCK_1, before BLOCK_2.
     expect(vi.mocked(insertTemplateBlocks).mock.lastCall?.[3]).toMatchObject({ slot: 2 })
     expect(useBlockStore.getState().focusedBlockId).toBe(caret)
+  })
+
+  it('inserts at the block the caret is in now, not where it was', async () => {
+    pageStore.setState({
+      blocks: ['BLOCK_1', 'BLOCK_2'].map((id) => makeBlock({ id, parent_id: 'PAGE_1' })),
+    })
+    const { result, rerender } = renderHook(
+      ({ focusedBlockId }) => useBlockSlashCommands(makeDefaultParams({ focusedBlockId })),
+      { wrapper, initialProps: { focusedBlockId: 'BLOCK_1' } },
+    )
+    rerender({ focusedBlockId: 'BLOCK_2' })
+    await act(async () => {
+      await result.current.handleTemplateSelect('TEMPLATE_1')
+    })
+    expect(vi.mocked(insertTemplateBlocks).mock.lastCall?.[3]).toMatchObject({ slot: 2 })
+  })
+
+  it('inserts nothing, and reports nothing, once the block is gone', async () => {
+    pageStore.setState({ blocks: [] })
+    const { result } = renderHook(() => useBlockSlashCommands(makeDefaultParams()), { wrapper })
+    vi.mocked(insertTemplateBlocks).mockClear()
+    await act(async () => {
+      await result.current.handleTemplateSelect('TEMPLATE_1')
+    })
+    expect(insertTemplateBlocks).not.toHaveBeenCalled()
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
 
   // The insert is one transaction: a failure leaves nothing to show.

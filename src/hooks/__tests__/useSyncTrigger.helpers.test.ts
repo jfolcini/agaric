@@ -1,6 +1,8 @@
+import { toast } from 'sonner'
 import { describe, expect, it } from 'vitest'
 
-import { computeNextSyncDelay } from '@/hooks/useSyncTrigger'
+import { computeNextSyncDelay, notifyPeerNotFound } from '@/hooks/useSyncTrigger'
+import { useSyncStore } from '@/stores/sync'
 
 // `runWithTimeout`'s tests moved with the helper itself to
 // `src/lib/__tests__/promise-timeout.test.ts`.
@@ -27,5 +29,21 @@ describe('computeNextSyncDelay', () => {
 
   it('resets to BASE_INTERVAL_MS on success even when current is at the cap', () => {
     expect(computeNextSyncDelay(MAX_INTERVAL_MS, false)).toBe(BASE_INTERVAL_MS)
+  })
+})
+
+describe('notifyPeerNotFound', () => {
+  it('names the device that was not found, not another', () => {
+    const peer = (peerId: string, name: string) => ({
+      peerId,
+      name,
+      lastSyncedAt: null,
+      resetCount: 0,
+    })
+    useSyncStore.setState({ peers: [peer('P1', 'Laptop'), peer('P2', 'Phone')] })
+    notifyPeerNotFound('P2')
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Phone'), {
+      id: 'sync-peer-away:P2',
+    })
   })
 })
