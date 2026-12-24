@@ -1668,7 +1668,7 @@ jobs:
       - name: Merge the shards into one mutants.out
         id: merge
         # The merge is only as complete as the shards that uploaded, and with
-        # `fail-fast: false` across 21 jobs the realistic failure is a HANDFUL
+        # `fail-fast: false` the realistic failure is a HANDFUL
         # of dead shards, not all of them. The shards that DID run are real
         # signal, so a short merge is published — what must not run on a short
         # set is the FILER'S REWRITE: the missing shards' survivors are simply
@@ -1695,10 +1695,11 @@ jobs:
           # still writes an outcomes.json (carrying that Baseline verdict) and
           # an empty missed.txt. Counting files would therefore read the exact
           # week this gate exists to catch — the `agaric` suite outgrowing
-          # `--timeout`, all 31 of its shards aborting on a Timeout baseline —
+          # `--timeout`, all of its shards aborting on a Timeout baseline —
           # as a FULL merge, and let the filer resolve away every `agaric`
           # survivor (#3364). Usable means what the per-shard zero-coverage
-          # guard means by it: `Baseline` summary == Success.
+          # guard means by it: `Baseline` summary == Success. A shard cut short
+          # after that has tested fewer mutants than its `mutants.json` lists.
           merged=0
           # `parsed` is the subset the concatenation below may read. A shard
           # SIGKILLed by `--kill-after` or cancelled at the job cap can upload a
@@ -1714,7 +1715,13 @@ jobs:
             fi
             parsed+=("$outcome")
             if [ "$summary" = "Success" ]; then
-              merged=$((merged + 1))
+              tested=$(jq '.total_mutants // 0' "$outcome")
+              listed=$(jq length "$(dirname "$outcome")/mutants.json" 2>/dev/null) || listed='?'
+              if [ "$listed" != '?' ] && [ "$tested" -ge "$listed" ]; then
+                merged=$((merged + 1))
+              else
+                echo "::warning::shard '$(dirname "$outcome")' was cut short: it tested $tested of $listed mutants, so it does not count toward the merged total."
+              fi
             else
               echo "::warning::shard '$(dirname "$outcome")' tested nothing (baseline summary=$summary) — it uploaded output but its slice is uncovered, so it does not count toward the merged total."
             fi
@@ -1724,11 +1731,11 @@ jobs:
             echo "expected=$expected"
           } >> "$GITHUB_OUTPUT"
           if [ "$merged" -eq 0 ]; then
-            echo "::error::no shard produced usable results (${#outcomes[@]} of $expected uploaded an outcomes.json, none of them with a successful baseline). Nothing to merge; the filer's \`--require-input\` will red rather than read an empty missed.txt as 'no rust survivors' (#3364)."
+            echo "::error::no shard produced usable results (${#outcomes[@]} of $expected uploaded an outcomes.json, each cut short or without a successful baseline). Nothing to merge; the filer's \`--require-input\` will red rather than read an empty missed.txt as 'no rust survivors' (#3364)."
             exit 1
           fi
           if [ "$merged" -lt "$expected" ]; then
-            echo "::warning::SHORT MERGE: only $merged of $expected mutants shards produced usable results. The missing shards' survivors are absent from this week's missed.txt, so \`file-mutation-survivors\` runs --dry-run: it would otherwise report them as resolved, drop them from the tracking issue's marker block and re-report them as new next week (#3364). The merged artifact below still unions every shard whose output was READABLE, unusable ones included: such a shard contributes an empty missed.txt against its full mutants.json, which is what renders its package as \`0 of N  <-- NOT COVERED\` in the summary. Re-run the failed shards for a full week."
+            echo "::warning::SHORT MERGE: only $merged of $expected mutants shards produced full results. What the others did not test is absent from this week's missed.txt, so \`file-mutation-survivors\` runs --dry-run: it would otherwise report them as resolved, drop them from the tracking issue's marker block and re-report them as new next week (#3364). The merged artifact below still unions every shard whose output was READABLE, unusable ones included: a shard cut short contributes what it tested, and one without a baseline an empty missed.txt, both against their full mutants.json, so the summary shows their package tested below its generated count. Re-run those shards for a full week."
           fi
           mkdir -p mutants.out
           # The four lists are one finding per line, and the shards partition

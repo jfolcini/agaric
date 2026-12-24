@@ -169,7 +169,7 @@ export interface UseBlockDnDReturn {
    * Whether the projected drop lands AFTER the over-row (i.e. the user
    * is dragging downward, with the active block currently above the over-row in
    * document order). The drop indicator renders BELOW the over-row when true,
-   * ABOVE it when false. Null when there is no active drag / over-target.
+   * ABOVE it when false, as it is when there is no active drag / over-target.
    */
   dropAfter: boolean
   visibleItems: readonly FlatBlock[]

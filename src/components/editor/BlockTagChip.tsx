@@ -63,7 +63,7 @@ export function BlockTagChip({
       // Keep editor focus on click (see the collapse toggle's note in `BlockInlineControls`).
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => openTag(tagId)}
-      onRemove={() => void untagBlock({ id: blockId, page_id: pageId || null }, tagId, name)}
+      onRemove={() => untagBlock({ id: blockId, page_id: pageId || null }, tagId, name)}
       onFocusLost={(pill) => {
         // Only the cursor's row can take the focus; another takes it as the cursor lands on it.
         pill.closest<HTMLElement>('li[tabindex]')?.focus()
