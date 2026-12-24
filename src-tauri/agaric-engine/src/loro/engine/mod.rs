@@ -169,7 +169,10 @@ const BLOCKS_TREE_ROOT: &str = "blocks_tree";
 
 /// Top-level LoroMap key holding per-block properties.  Each value is
 /// a `LoroMap<key, value>` with LWW semantics — overwriting a key on
-/// two peers concurrently resolves via Loro's per-key LWW.
+/// two peers concurrently resolves via Loro's per-key LWW. The map is a
+/// mergeable child (`ensure_mergeable_map`), so two devices that each give a
+/// block its first property write into one map (#7838). Docs written before
+/// that hold a regular container in the slot, read and written in place.
 const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 
 /// Top-level LoroMap key holding per-block tag associations.
@@ -215,11 +218,10 @@ const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 /// the check-then-push (a concurrent duplicate is still representable
 /// there but harmless — reads flatten it and removal sweeps it).
 ///
-/// Concurrent-container-creation caveat (both shapes):
-/// two peers concurrently creating the per-block container at this
-/// root race on the slot via per-key LWW (`LoroMap::insert_container`
-/// pitfall note in loro 1.12) — the losing container's entries are
-/// orphaned; same exposure as `block_properties`.
+/// The map is a mergeable child, as under [`BLOCK_PROPERTIES_ROOT`]. A
+/// regular container an older build made (either shape) still races a map
+/// first made elsewhere before the two devices met: one of the two wins
+/// whole.
 const BLOCK_TAGS_ROOT: &str = "block_tags";
 
 /// Top-level LoroMap key holding each page's aliases: per page a
@@ -277,7 +279,9 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// unchanged, but a space move stamps `FIELD_MOVED_AT` and the copy moved
 /// last is the one kept (#7586): the move of a build that stamps nothing
 /// would lose to an older copy that carries a stamp, and the page be purged
-/// everywhere.
+/// everywhere. A block's property and tag maps are mergeable from `10` on
+/// too (#7838): an older build's purge hides one without emptying it, so
+/// what it held would come back with the block.
 /// Each bump makes the sync handshake turn away a peer that would carry state
 /// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via

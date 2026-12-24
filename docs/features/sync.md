@@ -102,7 +102,6 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Kept blocks sit directly under that page: a block between them that you did not touch is not kept.
   What the other device had received before it deleted the page goes with the page.
   A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.
-  If both devices gave an untagged block its first tag (or a block with no file its first file) before one deleted the page, the block may go with the page: which of the two writes the doc keeps is not yours to choose.
   A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, tag or attach a file to, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
 - **A page another device moved to another space** takes with it what you did to it here before the two synced: the text you edited, the blocks you added and the blocks you dragged onto it are on the page in its new space, on both devices, with no toast.
   Where both devices edited one block, the text from the device that did not move the page is the one kept.
