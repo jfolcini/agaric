@@ -151,11 +151,26 @@ test('a canvas card takes the emoji where it was right-clicked @canvas', async (
 
   await rightClickIn(card(TEXT).locator('.block-static'), 4)
   await cardRow.click()
+  // The picker has the keys, not the card behind it.
+  const search = activeDialog(page).getByRole('searchbox')
+  await expect(cardRow).toHaveCount(0)
+  await expect(search).toBeFocused()
+  await page.keyboard.type('rock')
+  await expect(search).toHaveValue('rock')
   await pickRocket(page)
   const editor = card('morning').locator('.ProseMirror')
   await expect(editor).toHaveText(WITH_ROCKET)
   await page.keyboard.press('Control+z')
   await expect(editor).toHaveText(TEXT)
+  await page.keyboard.press('Escape')
+
+  // Escape gives the card its cursor back.
+  await rightClickIn(card(TEXT).locator('.block-static'), 4)
+  await cardRow.click()
+  await expect(search).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(activeDialog(page)).toHaveCount(0)
+  await expect(editor).toBeFocused()
   await page.keyboard.press('Escape')
 
   await rightClickIn(card(TEXT).locator('.block-static'), 4)

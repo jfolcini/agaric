@@ -504,6 +504,21 @@ export const MODULES = {
       'src/hooks/__tests__/page-undo-message.test.tsx',
     ],
   },
+  // The title's own menu: a survivor is a cut, a paste or an emoji at the wrong place in the name.
+  'page-title-menu': {
+    setup: true,
+    src: 'src/components/pages/PageTitleMenu.tsx',
+    tests: ['src/components/pages/__tests__/PageTitleMenu.test.tsx'],
+  },
+  // A survivor is a task dragged to another day than the one it was dropped on.
+  'reschedule-drag': {
+    setup: true,
+    src: 'src/components/journal/RescheduleDragSourceProvider.tsx',
+    tests: [
+      'src/components/journal/__tests__/RescheduleDragSourceProvider.test.tsx',
+      'src/components/journal/__tests__/RescheduleDropZone.test.tsx',
+    ],
+  },
 }
 
 /**

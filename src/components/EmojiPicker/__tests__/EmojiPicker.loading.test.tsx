@@ -57,7 +57,7 @@ afterEach(() => {
 
 describe('<EmojiPicker> — lazy dataset loading window (#2671)', () => {
   it('renders search + skin-tone + a loading placeholder before the dataset resolves, then populates the grid', async () => {
-    const { rerender } = render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
+    const { rerender } = render(<EmojiPicker onSelect={vi.fn()} />)
 
     // Search box, skin-tone swatches, and the grid container mount
     // immediately — none of them need the dataset.
@@ -72,7 +72,7 @@ describe('<EmojiPicker> — lazy dataset loading window (#2671)', () => {
 
     // A re-render while still loading must not re-invoke the loader (the
     // mount effect has an empty dep array).
-    rerender(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
+    rerender(<EmojiPicker onSelect={vi.fn()} />)
     expect(loadCalls).toBe(1)
 
     // Resolve with the REAL dataset (so the eventual content is meaningful),
@@ -96,7 +96,7 @@ describe('<EmojiPicker> — lazy dataset loading window (#2671)', () => {
     const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
     const loadErr = new Error('chunk load failed')
 
-    const { container } = render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
+    const { container } = render(<EmojiPicker onSelect={vi.fn()} />)
     rejectDataset?.(loadErr)
 
     const failure = await screen.findByTestId('emoji-load-failed')

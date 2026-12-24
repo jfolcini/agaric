@@ -250,6 +250,39 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     await expect(pageTitle(page)).toHaveText(pageName)
   })
 
+  test('Query results: an arrow key on a control of a row cut off below leaves the page still when the next row is in view', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(page, [
+      ...Array.from({ length: 40 }, (_, i) => ({
+        content: `long query ${String(i).padStart(2, '0')}`,
+        todo: 'TODO',
+        tagIds: [SEED_IDS.TAG_WORK],
+      })),
+      { content: '{{query tag:work}}', parentId: SEED_IDS.PAGE_MEETINGS },
+    ])
+    await openPage(page, 'Meetings')
+    const rows = page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
+    const cut = rows.filter({ hasText: /long query/ }).nth(25)
+    await expect(cut).toBeVisible()
+    const above = (await cut.evaluate((row) => row.previousElementSibling?.textContent)) ?? ''
+
+    const scroller = page.locator('#main-content')
+    const place = await cut.evaluate((row) => {
+      const box = document.getElementById('main-content') as HTMLElement
+      const { top, height } = row.getBoundingClientRect()
+      box.scrollTop += Math.round(top + height / 2 - box.getBoundingClientRect().bottom)
+      row.querySelector<HTMLElement>('.task-marker')?.focus({ preventScroll: true })
+      return box.scrollTop
+    })
+    await expect(cut).not.toBeInViewport({ ratio: 0.9 })
+    await page.keyboard.press('ArrowUp')
+
+    const focused = page.locator('[data-row-index]:focus')
+    await expect(focused).toHaveText(above)
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(place)
+  })
+
   test('Query results: arrows, Home and End move the cursor, Enter opens the row’s page', async ({
     page,
   }) => {
