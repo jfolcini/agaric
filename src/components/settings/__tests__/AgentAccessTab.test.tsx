@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { AgentAccessTab } from '@/components/settings/AgentAccessTab'
+import { opsRevertedFromFeed } from '@/hooks/useMcpActivityFeed'
 import { writeText } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 
@@ -164,6 +165,7 @@ function setupInvoke(status: McpStatus = makeStatus()) {
 beforeEach(() => {
   vi.clearAllMocks()
   eventListeners.clear()
+  opsRevertedFromFeed.clear()
   // Re-arm the wrapper mock — `vi.clearAllMocks()` wipes the default
   // resolution installed at module load.
   clipboardWriteText.mockResolvedValue(undefined)

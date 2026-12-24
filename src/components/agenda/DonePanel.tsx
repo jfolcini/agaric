@@ -219,7 +219,7 @@ export function DonePanel({
   // offscreen groups in their entirety instead of mounting every
   // sub-list, threads `flatItemIndex` back to the keyboard-nav
   // `flatItems` array, and owns the focused-row scroll-into-view effect.
-  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
+  const { setListEl, scroller, scrollMargin } = useListScroller()
 
   const { virtualRows, virtualizer } = useVirtualizedGroupedRows({
     groups: grouped,
@@ -231,7 +231,7 @@ export function DonePanel({
     itemHeight: 44,
     focusedIndex,
     listRef,
-    scrollParentRef,
+    scroller,
     scrollMargin,
   })
 

@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
@@ -553,6 +555,86 @@ test.describe('An untouched templated day stays unsaved @editor @journal', () =>
       { rootBlockId: dayPage?.id, scope },
     )
     expect(blocks.map((b) => b.content)).toEqual(['Standup notes with Ana'])
+  })
+})
+
+/** Make a journal template page of `contents` in the Work space, which has no page for today. */
+async function seedWorkDayTemplate(page: Page, contents: string[]): Promise<string[]> {
+  const template = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Work day template',
+    spaceId: SEED_IDS.SPACE_WORK,
+  })
+  await ipc(page, 'set_property', {
+    blockId: template,
+    key: 'journal-template',
+    value: {
+      value_text: 'true',
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+  const ids: string[] = []
+  for (const content of contents) {
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content,
+      parentId: template,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_WORK },
+      blockId: null,
+    })
+    ids.push(id)
+  }
+  return ids
+}
+
+test.describe('A journal template in use @editor @journal', () => {
+  test('a new day opens with the caret where the template says {{cursor}}', async ({ page }) => {
+    await waitForBoot(page)
+    await seedWorkDayTemplate(page, ['## Plan', '', '## Notes', '{{cursor}}', '## Tomorrow'])
+    await switchToSpace(page, 'Work')
+    await navigateToView(page, 'Journal')
+    await page.getByTestId('journal-template-preview').click()
+    await expect(page.locator('[data-testid="block-editor"]')).toBeVisible()
+    await page.keyboard.type('Sowed the beans')
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await expect(page.locator('[data-testid="sortable-block"]')).toContainText([
+      'Plan',
+      '',
+      'Notes',
+      'Sowed the beans',
+      'Tomorrow',
+    ])
+  })
+
+  test('the Agenda leaves out the tasks written in it', async ({ page }) => {
+    await waitForBoot(page)
+    const ids = await seedWorkDayTemplate(page, ['Water the beds'])
+    await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+    const own = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Kitchen garden',
+      spaceId: SEED_IDS.SPACE_WORK,
+    })
+    const task = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: 'Order seed potatoes',
+      parentId: own,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_WORK },
+      blockId: null,
+    })
+    await ipc(page, 'set_todo_state', { blockId: task.id, state: 'TODO' })
+
+    await switchToSpace(page, 'Work')
+    await navigateToView(page, 'Agenda')
+    const main = page.locator('#main-content')
+    await expect(main.getByText('Order seed potatoes')).toBeVisible()
+    await expect(main.getByText('Water the beds')).toHaveCount(0)
   })
 })
 

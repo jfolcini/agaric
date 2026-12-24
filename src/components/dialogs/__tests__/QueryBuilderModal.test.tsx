@@ -50,6 +50,7 @@ describe('QueryBuilderModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     // The known keys are the active space's definitions.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     // The boot preload caches the active space's page titles.
@@ -416,6 +417,26 @@ describe('QueryBuilderModal', () => {
     expect(screen.getByTestId('readable-preview')).toHaveTextContent('Blocks that link to Roadmap')
     expect(screen.getByTestId('expression-preview')).toHaveTextContent(
       `type:backlinks target:${ROADMAP_ID}`,
+    )
+  })
+
+  it('names a journal page in the date format of the user, in the picker and in the sentence', () => {
+    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+    useResolveStore.setState({
+      cache: new Map([
+        [keyFor('SPACE_1', ROADMAP_ID), { title: '2026-06-17', deleted: false, resolved: true }],
+      ]),
+    })
+    render(
+      <QueryBuilderModal
+        {...defaultProps}
+        initialExpression={`type:backlinks target:${ROADMAP_ID}`}
+      />,
+    )
+
+    expect(screen.getByTestId('page-ref-selected')).toHaveTextContent('Selected: 17/06/2026')
+    expect(screen.getByTestId('readable-preview')).toHaveTextContent(
+      'Blocks that link to 17/06/2026',
     )
   })
 

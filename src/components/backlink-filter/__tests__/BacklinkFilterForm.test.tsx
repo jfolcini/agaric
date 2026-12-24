@@ -23,10 +23,10 @@ const SOURCE_PAGES: SourcePageOption[] = [
   { pageId: 'P3', pageTitle: null, blockCount: 1 },
 ]
 
-function setup(kind: BacklinkFilterKind) {
+function setup(kind: BacklinkFilterKind, sourcePages = SOURCE_PAGES) {
   const added: BacklinkFilter[] = []
   const { container } = render(
-    <BacklinkFilterForm kind={kind} sourcePages={SOURCE_PAGES} onAdd={(f) => added.push(f)} />,
+    <BacklinkFilterForm kind={kind} sourcePages={sourcePages} onAdd={(f) => added.push(f)} />,
   )
   return { user: userEvent.setup(), added, container }
 }
@@ -34,6 +34,7 @@ function setup(kind: BacklinkFilterKind) {
 const add = () => screen.getByRole('button', { name: 'Add' })
 
 beforeEach(() => {
+  localStorage.clear()
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
@@ -139,6 +140,24 @@ describe('BacklinkFilterForm', () => {
     expect(rows()).toEqual(['Alpha(2)'])
     await user.type(screen.getByRole('textbox'), 'zz')
     expect(screen.getByText(t('sourceFilter.noPagesFound'))).toBeInTheDocument()
+  })
+
+  it("source page: a journal page is shown in the user's date format, and found by it and by its title", async () => {
+    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+    const { user, added } = setup('sourcePage', [
+      ...SOURCE_PAGES,
+      { pageId: 'DAY', pageTitle: '2026-06-17', blockCount: 9 },
+    ])
+    const rows = () => screen.queryAllByRole('button').map((row) => row.textContent)
+    expect(rows()).toEqual(['17/06/2026(9)', 'Beta(5)', 'Alpha(2)', 'Untitled(1)'])
+    const field = screen.getByRole('textbox')
+    for (const typed of ['17/06', '2026-06-17']) {
+      await user.clear(field)
+      await user.type(field, typed)
+      expect(rows()).toEqual(['17/06/2026(9)'])
+    }
+    await user.click(screen.getByRole('button', { name: /^17/ }))
+    expect(added).toEqual([{ type: 'SourcePage', included: ['DAY'], excluded: [] }])
   })
 
   it.each<[string, BacklinkFilter]>([

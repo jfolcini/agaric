@@ -4,7 +4,8 @@
  *
  * With `onClick` the text is a button (it edits what the chip says), and every
  * prop that is not the pill's own goes to that button, so
- * `<PopoverTrigger asChild>` can wrap the pill.
+ * `<PopoverTrigger asChild>` can wrap the pill. `onMouseDown` goes to the × as
+ * well: a pill beside an open editor keeps the caret there with it.
  */
 
 import { X } from 'lucide-react'
@@ -82,6 +83,7 @@ export function FilterPill({
         // from the pill's edge as the label does and adds no height; the 44 px
         // target is invisible.
         className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted-foreground/20 active:bg-muted-foreground/20 active:scale-95 focus-ring-visible touch-hit-area"
+        onMouseDown={rest.onMouseDown}
         onClick={onRemove}
         onKeyDown={(e: React.KeyboardEvent) => {
           if (e.key === 'Delete' || e.key === 'Backspace') {

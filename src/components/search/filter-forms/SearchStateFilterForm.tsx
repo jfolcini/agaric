@@ -2,7 +2,7 @@
  * `state:` / `not-state:` builder form.
  *
  * The State vocabulary is now the SINGLE canonical
- * task-state set shared with the backlink "Status" form via
+ * task-state set shared with the backlink "State" form via
  * `components/filters/forms/stateVocabulary.ts` (value set sourced from
  * `STATE_VALUES`, with translated labels). Emits a `state` or `notState`
  * `FilterToken` with `span: [0, 0]` and closes the popover.

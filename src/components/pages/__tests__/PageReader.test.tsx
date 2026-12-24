@@ -50,6 +50,7 @@ function row(id: string, content: string, parentId: string, position: number) {
 function servePage(blocks: ReturnType<typeof row>[]): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
+      list_block_tags_in_page: () => [],
       load_page_subtree: (args) => {
         const served = args['rootBlockId'] === PAGE ? blocks : []
         return { blocks: served, truncated: false, total: served.length }
@@ -110,6 +111,7 @@ describe('PageReader', () => {
     const retry = vi.spyOn(notify, 'retry').mockImplementation(() => '')
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
+        list_block_tags_in_page: () => [],
         load_page_subtree: () => {
           throw new Error('disk on fire')
         },
@@ -163,6 +165,7 @@ describe('PageReader in the side pane', () => {
     let gone = false
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
+        list_block_tags_in_page: () => [],
         load_page_subtree: () => {
           if (gone) throw Object.assign(new Error('stale page reference'), rejection)
           return { blocks: [row('B1', 'First block', PAGE, 0)], truncated: false, total: 1 }

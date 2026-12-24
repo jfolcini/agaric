@@ -288,7 +288,7 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.add': 'Agent hinzufügen',
   'agentAccess.agents.empty': 'Noch keine Agenten',
   'agentAccess.agents.emptyDescription':
-    'Füge pro Client einen Agenten hinzu und ersetze dann die Einträge agaric-ro und agaric-rw dieses Clients durch die Konfiguration des Agenten.',
+    'Füge pro Client einen Agenten hinzu und kopiere dann seine Konfiguration in diesen Client. Hat der Client noch die Einträge agaric-ro und agaric-rw, entferne sie.',
   'agentAccess.agents.modeReadOnly': 'Nur lesen',
   'agentAccess.agents.modeReadWrite': 'Lesen und schreiben',
   'agentAccess.agents.allSpaces': 'Alle Bereiche',
@@ -433,6 +433,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
   'settings.search.reference':
     'Hilfe Tasten Tastatur Markdown Formatierung Anleitung Handbuch Spickzettel',
+  'settings.search.howTo': 'Hilfe Tutorial lernen Handbuch Dokumentation Beispiele Guides',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
   'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',

@@ -47,6 +47,7 @@ A new day starts from the space's journal template (Settings › General › *Jo
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
 With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
+The caret then stands where the template says `{{cursor}}`, or else on the day's first line.
 Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation
@@ -88,7 +89,7 @@ A toast names the task and its new date, and offers *Undo*. When a drop changes 
 
 The Day view's *Tasks* panel lists the day's open tasks.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
-Open tasks on template pages are not listed, here or in Week and Month.
+Open tasks on template pages are not listed, here or in Week, Month and the Agenda, and neither are the undated ones of the journal template.
 
 Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
 There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
@@ -132,8 +133,8 @@ A click on a row's checkbox opens the task again.
 A flat task list across a date range, with filtering, sorting and grouping.
 The filters are chips; the *View ▾* button beside them sets *Group by* (Date, Priority, State, Page, None) and *Sort by* (Date, Priority, State, Page).
 
-- **Status filter**: opens on TODO and DOING.
-  Edit or remove the Status chip, or press *Clear all*, to see DONE and CANCELLED too.
+- **State filter**: opens on TODO and DOING.
+  Edit or remove the State chip, or press *Clear all*, to see DONE and CANCELLED too.
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by date: *Overdue*, *Today*, *Tomorrow*, then each day.
 - **Default sort**: by priority, then by date.
@@ -149,7 +150,7 @@ Grouping and sorting are kept per device, and the filters per device and space, 
 
 You can stack any combination of:
 
-- **Status** (TODO / DOING / DONE / CANCELLED)
+- **State** (TODO / DOING / DONE / CANCELLED)
 - **Priority** (P1 / P2 / P3 plus none)
 - **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days); *overdue* leaves out tasks that are done or cancelled
 - **Scheduled date** preset (same choices as due date)
@@ -166,7 +167,7 @@ Each row is dashed, labelled *Projected* and shows its date; the list keeps date
 A row opens its task's page; it has no task actions, since it is not a block of its own.
 
 Without a due or scheduled date filter, the list covers the next 7 days; with one, it covers that filter's span from today on.
-Status and priority filters apply to the repeating task; a tag, property, completed-date or created-date filter hides the list.
+State and priority filters apply to the repeating task; a tag, property, completed-date or created-date filter hides the list.
 The occurrences follow the task's repeat rule, its mode and its end ([Repeating tasks](#repeating-tasks)).
 
 ## Date chips

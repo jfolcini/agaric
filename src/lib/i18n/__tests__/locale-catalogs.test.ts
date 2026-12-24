@@ -64,17 +64,14 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'advancedQuery.builder.rootLabel',
     'advancedQuery.sort.column.position',
     'advancedQuery.view.board',
-    'agendaFilter.status',
     'agendaFilter.tag',
     'agentAccess.agents.nameLabel',
-    'backlink.statusOption',
     'backlink.tagLabel',
     'blockContext.tag',
     'callout.info',
     'duePanel.duePanelLabel',
     'editor.suggestion.tags',
     'filter.group',
-    'graph.filter.status',
     'help.version',
     'history.filterLabel',
     'integrity.table.agenda',
@@ -94,7 +91,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'palette.modeTags',
     'palette.tagsTitle',
     'propertiesView.nameLabel',
-    'query.column.status',
     'queryBuilder.propertyOperator',
     'queryBuilder.type.backlinks',
     'search.filterGroupLabel',
@@ -155,6 +151,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'editor.suggestion.fallback',
     'errorBoundary.section.notifications',
     'filter.summary.type',
+    'help.howToTitle',
     'help.version',
     'integrity.table.agenda',
     'journal.agendaTab',
@@ -212,12 +209,8 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'trash.typePage',
   ],
   pt: [
-    'agendaFilter.status',
-    'backlink.statusOption',
     'bugReport.logsSize',
     'duePanel.duePanelLabel',
-    'filter.summary.status',
-    'graph.filter.status',
     'integrity.table.agenda',
     'journal.agendaTab',
     'journal.refsBadge',
@@ -228,7 +221,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'pageProperty.urlType',
     'pdfViewer.source',
     'pdfViewer.sourceUnknown',
-    'query.column.status',
     'queryBuilder.type.backlinks',
     'search.help.toggles.mode.regex',
     'search.toggle.regex',
@@ -361,3 +353,24 @@ describe.each(SUPPORTED_LOCALES.filter((tag) => tag !== DEFAULT_LOCALE))(
     })
   },
 )
+
+/** Each place that names the task state by one word: a filter, a column, a grouping, a menu. */
+const TASK_STATE_NAMES = [
+  'advancedQuery.group.state',
+  'agenda.groupState',
+  'agenda.sortState',
+  'agendaFilter.status',
+  'backlink.statusOption',
+  'blockContext.state',
+  'graph.filter.status',
+  'pageBrowser.filter.facetState',
+  'query.column.status',
+  'search.filterCategory.state',
+]
+
+describe.each(SUPPORTED_LOCALES)('task state in %s', (tag) => {
+  it('has one name', async () => {
+    await loadLocale(tag)
+    expect(new Set(TASK_STATE_NAMES.map((key) => i18n.t(key, { lng: tag }))).size).toBe(1)
+  })
+})

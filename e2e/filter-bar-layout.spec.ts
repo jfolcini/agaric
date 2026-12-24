@@ -109,7 +109,7 @@ const VIEWS: View[] = [
     },
   },
   {
-    // The default status chip.
+    // The default state chip.
     name: 'Agenda',
     open: async (page) => {
       await navigateToView(page, 'Agenda')

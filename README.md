@@ -54,6 +54,8 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 ## What you can do
 
+**New here?** [The guides](docs/guides/README.md) show, one page each, how to use the parts together: keep a journal, link your notes, plan your tasks, read and research.
+
 **Outline.** Every paragraph, heading, task or code snippet is a block with its own id. Blocks nest (to `MAX_BLOCK_DEPTH`), fold, drag, zoom and multi-select, and a heading folds the section under it. A page is a block that holds blocks; page titles can be namespaced (`work/meetings/standup`).
 
 **Write.** *Block mode* edits one block at a time, with the Markdown syntax shown around the cursor. *Page mode* (off by default; `Ctrl+E`, or Settings › Editor) edits the whole page as one document while each block keeps its id. *Edit as Markdown* opens the page as plain Markdown text, with a preview and a diff before you save. All three write the same blocks.

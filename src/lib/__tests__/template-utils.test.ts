@@ -24,6 +24,7 @@ import {
   insertTemplateBlocks,
   loadJournalTemplate,
   loadJournalTemplatePreview,
+  loadTemplatePageIds,
   loadTemplatePages,
   loadTemplatePagesWithPreview,
 } from '@/lib/template-utils'
@@ -536,6 +537,28 @@ describe('loadJournalTemplate', () => {
 
     const { duplicateWarning } = await loadJournalTemplate('SPACE_1')
     expect(duplicateWarning).toBeNull()
+  })
+})
+
+describe('loadTemplatePageIds', () => {
+  it('names the page templates and the journal template', async () => {
+    stubTemplates({
+      list_template_page_ids_in_space: () => ['PAGE_TEMPLATE'],
+      query_by_property: () => propertyPage([makeBlockRow({ id: 'JOURNAL_TEMPLATE' })]),
+    })
+    expect(await loadTemplatePageIds('SPACE_1')).toEqual(
+      new Set(['PAGE_TEMPLATE', 'JOURNAL_TEMPLATE']),
+    )
+  })
+
+  it('fails when the templates cannot be read', async () => {
+    stubTemplates({
+      list_template_page_ids_in_space: () => {
+        throw new Error('locked')
+      },
+      query_by_property: () => propertyPage([]),
+    })
+    await expect(loadTemplatePageIds('SPACE_1')).rejects.toThrow('locked')
   })
 })
 
@@ -1382,7 +1405,7 @@ describe('loadJournalTemplatePreview', () => {
             position: 1,
           }),
           makeBlockRow({ id: 'REC', content: '<% recording %>', parent_id: 'A', position: 1 }),
-          makeBlockRow({ id: 'A1', content: 'Child', parent_id: 'REC', position: 1 }),
+          makeBlockRow({ id: 'A1', content: 'Child{{cursor}}', parent_id: 'REC', position: 1 }),
           makeBlockRow({ id: 'E', content: null, parent_id: 'TMPL', position: 3 }),
         ],
         truncated: false,
@@ -1392,11 +1415,11 @@ describe('loadJournalTemplatePreview', () => {
 
     // A day other than today: the title is the day, not the clock.
     expect(await loadJournalTemplatePreview('SPACE_TEST', '2001-02-03')).toEqual([
-      { id: 'A', content: 'Notes for 2001-02-03 / 2001-02-03', depth: 0 },
+      { id: 'A', content: 'Notes for 2001-02-03 / 2001-02-03', depth: 0, caret: false },
       // The recording placeholder gives its place to its children, as the copy does.
-      { id: 'A1', content: 'Child', depth: 1 },
-      { id: 'B', content: 'Second', depth: 0 },
-      { id: 'E', content: '', depth: 0 },
+      { id: 'A1', content: 'Child', depth: 1, caret: true },
+      { id: 'B', content: 'Second', depth: 0, caret: false },
+      { id: 'E', content: '', depth: 0, caret: false },
     ])
   })
 

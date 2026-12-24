@@ -81,6 +81,7 @@ describe('metadata row / block text alignment', () => {
       <BlockMetadataRow
         blockId="B1"
         scheduledDate="2025-09-08"
+        tagIds={[]}
         filteredProperties={[]}
         attachmentCount={0}
         showAttachments={false}

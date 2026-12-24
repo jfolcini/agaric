@@ -29,6 +29,8 @@ function bordered(label: Locator): Promise<boolean> {
 
 test.describe('Block side sheets @editor', () => {
   test.beforeEach(async ({ page }) => {
+    // The seed dates its tasks at boot, so an unpinned day ends when a run crosses midnight.
+    await page.clock.setFixedTime(new Date('2026-03-11T12:00:00'))
     await waitForBoot(page)
   })
 
@@ -61,9 +63,7 @@ test.describe('Block side sheets @editor', () => {
 
     expect(await bordered(sheet.getByText('Due', { exact: true }))).toBe(false)
     // The seed's task is due today, which its chip says in a word.
-    await expect(due).toHaveText(
-      new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    )
+    await expect(due).toHaveText('Mar 11')
   })
 })
 

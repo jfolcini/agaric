@@ -125,7 +125,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No status*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
+| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
@@ -220,7 +220,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Switching keeps your place** (cursor and scroll).
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
-- **Everything block mode shows is here**: task checkboxes, priority and date chips, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
+- **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
   Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
   A query or embed shows its text while the cursor is in it; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.

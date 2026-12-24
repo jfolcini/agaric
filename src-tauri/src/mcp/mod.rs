@@ -85,6 +85,8 @@ macro_rules! read_tools_primer {
          Names: in a tool that takes `space_id`, a page or tag argument that is not \
          a ULID is a page's title or alias, or a tag's name, in that space; \
          `resolve` looks many up at once.\n\
+         Citing notes: `agaric://block/<ULID>` opens a block in the app and \
+         `agaric://page/<ULID>` a page; give the user these links with what you found.\n\
          Query: `query` filters one space's blocks with a `where` tree (its ids are \
          ULIDs, not names), then sorts, groups (`group_by`) or counts (`aggregate`); \
          its description has the grammar. E.g. LastEdited {spec: Range {start, end}}, \
@@ -1305,6 +1307,18 @@ mod tests {
             !read_write.contains("read-only"),
             "a read-write agent is never told it is read-only: {read_write:?}",
         );
+    }
+
+    #[test]
+    fn instructions_name_the_links_that_open_a_note() {
+        for mode in [
+            agents::McpAgentMode::ReadOnly,
+            agents::McpAgentMode::ReadWrite,
+        ] {
+            for link in ["agaric://block/<ULID>", "agaric://page/<ULID>"] {
+                assert!(mode.instructions().contains(link), "{mode:?}: {link}");
+            }
+        }
     }
 
     #[cfg(unix)]

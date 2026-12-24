@@ -57,6 +57,14 @@ describe('PageMetadataBar', () => {
       expect(countWords(blocks)).toBe(0)
     })
 
+    it('leaves out the markers of Markdown', () => {
+      const blocks = [
+        makeBlock({ id: '1', content: '## Notes' }),
+        makeBlock({ id: '2', content: '> 3 días – ok' }),
+      ]
+      expect(countWords(blocks)).toBe(4)
+    })
+
     it('handles blocks with extra whitespace', () => {
       const blocks = [makeBlock({ id: '1', content: '  hello   world  ' })]
       expect(countWords(blocks)).toBe(2)

@@ -147,6 +147,8 @@ macro_rules! agaric_commands {
             // prefix listing is capped at `MAX_TAGS_PREFIX`).
             $crate::commands::tags::list_all_tags_in_space,
             $crate::commands::tags::list_tags_for_block,
+            // The tags attached to a page's blocks, for the chips on their rows.
+            $crate::commands::tags::list_block_tags_in_page,
             // Inherited (derived) tag IDs, paired with list_tags_for_block so
             // the UI can render inherited chips distinctly.
             $crate::commands::tags::list_inherited_tags_for_block,

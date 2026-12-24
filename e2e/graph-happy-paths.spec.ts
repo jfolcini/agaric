@@ -148,7 +148,7 @@ test.describe('Graph view happy paths @graph', () => {
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
   })
 
-  test('the Status, Priority, Has due date and Has scheduled date filters each keep their page', async ({
+  test('the State, Priority, Has due date and Has scheduled date filters each keep their page', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -161,7 +161,7 @@ test.describe('Graph view happy paths @graph', () => {
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
     for (const { dimension, value, checkbox, pill, kept } of [
-      { dimension: 'Status', checkbox: 'TODO', pill: 'Status: TODO', kept: 'Projects' },
+      { dimension: 'State', checkbox: 'TODO', pill: 'State: TODO', kept: 'Projects' },
       { dimension: 'Priority', checkbox: 'High (1)', pill: 'Priority: 1', kept: 'Meetings' },
       { dimension: 'Has due date', value: 'Yes', pill: 'Has due date: Yes', kept: 'Quick Notes' },
       {

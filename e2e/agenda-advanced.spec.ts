@@ -425,7 +425,7 @@ test.describe('Page-centric agenda defaults @journal', () => {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
     await expect(page.locator('[data-testid="agenda-view"]')).toBeVisible()
 
-    // The agenda opens with the TODO+DOING status filter applied.
+    // The agenda opens with the TODO+DOING state filter applied.
     // Clear filters so undated DONE tasks surface — the whole point of
     // this test is verifying undated tasks are NOT hidden by the "no date"
     // filter, not that DONE shows by default.

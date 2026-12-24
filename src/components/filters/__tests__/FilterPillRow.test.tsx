@@ -31,6 +31,7 @@ import type { BacklinkFilter } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 
 beforeEach(() => {
+  localStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -145,7 +146,7 @@ describe('FilterPillRow', () => {
 
     render(<FilterPillRow filters={filters} onRemove={vi.fn()} />)
 
-    expect(screen.getByText('status = DONE')).toBeInTheDocument()
+    expect(screen.getByText('state = DONE')).toBeInTheDocument()
     expect(screen.getByText('estimate > 2')).toBeInTheDocument()
     expect(screen.getByText('priority = 1')).toBeInTheDocument()
     // A user property that happens to be named `todo` is not the task status.
@@ -259,12 +260,12 @@ describe('FilterPillRow', () => {
   })
 
   describe('filterSummary', () => {
-    it('names the Status and Priority `none` sentinels', () => {
+    it('names the State and Priority `none` sentinels', () => {
       const noneOf = (filters: BacklinkFilter[]): BacklinkFilter => ({
         type: 'Not',
         filter: { type: 'Or', filters },
       })
-      expect(filterSummary(noneOf([{ type: 'TodoState', state: 'TODO' }]))).toBe('status = none')
+      expect(filterSummary(noneOf([{ type: 'TodoState', state: 'TODO' }]))).toBe('state = none')
       expect(filterSummary(noneOf([{ type: 'Priority', level: '1' }]))).toBe('priority = none')
       expect(filterSummary(noneOf([{ type: 'Contains', query: 'x' }]))).toBe('filter')
     })
@@ -287,6 +288,12 @@ describe('FilterPillRow', () => {
       { type: 'DueDate', op: 'Eq', value: '2024-12-31' },
     ] satisfies BacklinkFilter[])('returns "filter" for $type', (filter) => {
       expect(filterSummary(filter)).toBe('filter')
+    })
+
+    it("names a journal source page in the user's date format", () => {
+      localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+      const day: BacklinkFilter = { type: 'SourcePage', included: ['DAY'], excluded: [] }
+      expect(filterSummary(day, undefined, t, () => '2026-06-17')).toBe('source page is 17/06/2026')
     })
 
     it('names an included or excluded source page through the page resolver', () => {

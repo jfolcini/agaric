@@ -1119,6 +1119,12 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
+  list_block_tags_in_page: {
+    rows: { kind: 'bare-array' },
+    token: { kind: 'id', idKey: 'block_id', attrKeys: ['tag_id'] },
+    hasMoreKey: null,
+    totalKey: null,
+  },
   list_tags_for_block: {
     rows: { kind: 'bare-array' },
     token: { kind: 'scalar' },

@@ -92,6 +92,20 @@ async function width(locator: Locator): Promise<number> {
   return box?.width ?? Number.NaN
 }
 
+/**
+ * How far the letters of `name`, a cut line, reach out of the box that cuts it:
+ * the font's own height, so any name shows it. `scrollHeight` rounds it away.
+ */
+function clippedPx(name: Locator): Promise<number> {
+  return name.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const text = range.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return Math.max(0, box.top - text.top, text.bottom - box.bottom)
+  })
+}
+
 for (const [size, textPx] of Object.entries(TEXT_PX)) {
   test.describe(`font size ${size} @settings @editor @journal @pages @search`, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
@@ -249,6 +263,32 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
       expect(await fontSize(pagePriority), 'page-mode priority').toBe(
         `${MEDIUM_CHIP.pageText * scale}px`,
       )
+    })
+
+    test("a tag chip is as tall as the dates beside it and shows its name's letters whole", async ({
+      page,
+    }) => {
+      const title = `Tag chips ${size}`
+      const [tagged = ''] = await seedPage(page, `${title} source`, ['Water the beds'])
+      await ipc(page, 'add_tag', { blockId: tagged, tagId: SEED_IDS.TAG_PERSONAL })
+      await ipc(page, 'set_due_date', { blockId: tagged, date: '2030-01-15' })
+      await seedPage(page, title, [`{{embed ((${tagged}))}}`])
+
+      const chipHeight = MEDIUM_CHIP.height * (textPx / MEDIUM.text)
+      const check = async (row: Locator, where: string) => {
+        const chip = row.locator('[data-variant="tag"]')
+        await expect(chip).toHaveText('personal')
+        expect(await height(chip), `${where}: height`).toBeCloseTo(chipHeight, 1)
+        expect(await height(row.locator('.due-date-chip')), `${where}: date`).toBeCloseTo(
+          chipHeight,
+          1,
+        )
+        expect(await clippedPx(chip.getByText('personal')), `${where}: letters cut off`).toBe(0)
+      }
+      await openPage(page, title)
+      await check(page.getByTestId('embed-tree'), 'embed')
+      await openPage(page, `${title} source`)
+      await check(blockRow(page, tagged), 'block')
     })
 
     test.describe('block text wherever it shows keeps its ratio to the block text', () => {

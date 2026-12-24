@@ -1,0 +1,394 @@
+{
+  "description": "#7603 — `list_block_tags_in_page`, the read behind the tag chips on a block's row. Page S1's blocks and the page itself carry tags, as does a block of page S6; one tagged block is deleted and so is one tag, and S5 holds a tag only in its text. The ops tag S3 before S2, so an answer in the order the blocks were tagged differs from the sorted one.",
+  "expected": {
+    "block_tags": [
+      {
+        "block_id": "B1",
+        "tag_id": "B8"
+      },
+      {
+        "block_id": "B2",
+        "tag_id": "B9"
+      },
+      {
+        "block_id": "B2",
+        "tag_id": "B10"
+      },
+      {
+        "block_id": "B3",
+        "tag_id": "B8"
+      },
+      {
+        "block_id": "B3",
+        "tag_id": "B9"
+      },
+      {
+        "block_id": "B4",
+        "tag_id": "B8"
+      },
+      {
+        "block_id": "B7",
+        "tag_id": "B8"
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Page",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "both tags",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "two tags",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "deleted",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "text #[S8]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Other",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "elsewhere",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B6",
+        "parent_id": "B6",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "work",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B9",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "gone",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B10",
+        "page_id": "B10",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 9,
+      "ops": [
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "tags_attached_to_the_pages_blocks",
+      "rows": ["B2#tag_id=B9", "B3#tag_id=B8", "B3#tag_id=B9"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "tags_of_another_page",
+      "rows": ["B7#tag_id=B8"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": "validation",
+      "has_more": null,
+      "name": "a_blank_page_is_refused",
+      "rows": [],
+      "total_count": null
+    }
+  ],
+  "name": "query_block_tags_in_page",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S1",
+        "tagId": "S8"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "tagId": "S9"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "tagId": "S8"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "tagId": "S9"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "tagId": "S10"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "tagId": "S8"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "tagId": "S8"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S10"
+      },
+      "command": "delete_block"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "pageId": "S1"
+      },
+      "command": "list_block_tags_in_page",
+      "comment": "S2 and S3 with their live tags, in id order. Not listed: the page's own S8, the deleted S4, the deleted tag S10, S5's tag in text and S7 on another page.",
+      "name": "tags_attached_to_the_pages_blocks"
+    },
+    {
+      "args": {
+        "pageId": "S6"
+      },
+      "command": "list_block_tags_in_page",
+      "comment": "The other page answers with its own block alone.",
+      "name": "tags_of_another_page"
+    },
+    {
+      "args": {
+        "pageId": " "
+      },
+      "command": "list_block_tags_in_page",
+      "comment": "A blank page id is refused.",
+      "expect_error": "validation",
+      "name": "a_blank_page_is_refused"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Page",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "both tags",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "two tags",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "deleted",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "text #[S8]",
+        "id": "S5",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Other",
+        "id": "S6",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "elsewhere",
+        "id": "S7",
+        "parent_id": "S6",
+        "position": 1
+      },
+      {
+        "block_type": "tag",
+        "content": "home",
+        "id": "S8",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "tag",
+        "content": "work",
+        "id": "S9",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "tag",
+        "content": "gone",
+        "id": "S10",
+        "parent_id": null,
+        "position": 5
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

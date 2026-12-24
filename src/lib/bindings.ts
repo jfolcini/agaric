@@ -291,6 +291,11 @@ export const commands = {
 	/**  Tauri command: list tag IDs for a block. Delegates to [`list_tags_for_block_inner`]. */
 	listTagsForBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_tags_for_block", { blockId }, options)),
 	/**
+	 *  Tauri command: the tags attached to a page's blocks. Delegates to
+	 *  [`list_block_tags_in_page_inner`].
+	 */
+	listBlockTagsInPage: (pageId: PageId, options?: InvokeOptions) => typedError<BlockTagRow[], AppError>(__TAURI_INVOKE("list_block_tags_in_page", { pageId }, options)),
+	/**
 	 *  Tauri command: list inherited tag IDs for a block (#1423).
 	 *  Delegates to [`list_inherited_tags_for_block_inner`].
 	 */
@@ -1909,6 +1914,12 @@ export type BlockRow = {
 	due_date: string | null,
 	scheduled_date: string | null,
 	page_id: BlockId | null,
+};
+
+/**  One tag attached to one block: a row of [`list_block_tags_in_page`]. */
+export type BlockTagRow = {
+	block_id: string,
+	tag_id: string,
 };
 
 /**

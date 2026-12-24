@@ -74,15 +74,15 @@ test('a column whose only value is removed stays until the page is opened again 
   await openPageByTitle(page, 'Emptied table')
   const table = page.locator('[data-testid="query-result"] table')
   const headers = table.getByRole('columnheader')
-  await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
+  await expect(headers).toHaveText(['Content', 'State', 'Due date', 'Lent By', 'Page'])
 
   await table.getByRole('button', { name: 'Edit Due date: 2099-01-15' }).click()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(table.getByRole('button', { name: 'Set Due date' })).toBeFocused()
-  await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
+  await expect(headers).toHaveText(['Content', 'State', 'Due date', 'Lent By', 'Page'])
 
   await reopenPage(page, 'Emptied table')
-  await expect(headers).toHaveText(['Content', 'Status', 'Lent By', 'Page'])
+  await expect(headers).toHaveText(['Content', 'State', 'Lent By', 'Page'])
 })
 
 test('query table cells hold their words whole beside a long one, in block mode and page mode @search @editor', async ({

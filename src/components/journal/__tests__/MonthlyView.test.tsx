@@ -449,6 +449,7 @@ describe('MonthlyView', () => {
             'page-2025-01-11': makeBlockRow({ id: 'EMPTY', content: '' }),
             'page-2025-01-08': makeBlockRow({ id: 'QUERY', content: '{{query todo:TODO}}' }),
           }),
+          list_template_page_ids_in_space: () => [],
           query_by_property: () => ({
             items: [
               makeBlockRow({
@@ -539,6 +540,7 @@ describe('MonthlyView', () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
           first_child_for_blocks: () => ({}),
+          list_template_page_ids_in_space: () => [],
           query_by_property: () => ({
             items: [
               makeBlockRow({
@@ -575,7 +577,8 @@ describe('MonthlyView', () => {
           })}
         />,
       )
-      await waitFor(() => expect(reads()).toHaveLength(2))
+      // The day's first block, the open tasks, and the journal template they leave out.
+      await waitFor(() => expect(reads()).toHaveLength(3))
       expect(reads().find(([command]) => command === 'first_child_for_blocks')?.[1]).toEqual({
         blockIds: ['ONLY'],
       })

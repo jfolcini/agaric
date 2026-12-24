@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { BacklinkFilter, PropertyPredicate } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { displayPageTitle, matchesPageTitle } from '@/lib/date-utils'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
 
@@ -179,7 +179,7 @@ function SourcePageForm({
   const [search, setSearch] = useState('')
   const pages = sourcePages
     .map((page) => ({ ...page, title: page.pageTitle ?? t('block.untitled') }))
-    .filter((page) => matchesSearchFolded(page.title, search.trim()))
+    .filter((page) => matchesPageTitle(page.title, search.trim()))
     .toSorted((a, b) => b.blockCount - a.blockCount)
 
   return (
@@ -210,7 +210,7 @@ function SourcePageForm({
               })
             }
           >
-            <span className="flex-1 truncate">{page.title}</span>
+            <span className="flex-1 truncate">{displayPageTitle(page.title)}</span>
             <span className="text-muted-foreground">({page.blockCount})</span>
           </PopoverMenuItem>
         ))}
