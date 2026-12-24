@@ -210,8 +210,13 @@ test.describe('Settings › Help @settings @sync @boot', () => {
       const original = internals['invoke'] as (c: string, a?: unknown, o?: unknown) => unknown
       internals['invoke'] = (cmd: string, args?: unknown, opts?: unknown) => {
         if (cmd === 'flush_all_drafts') steps.push(cmd)
-        if (cmd === 'plugin:updater|download_and_install') {
+        if (cmd === 'plugin:updater|download') {
           steps.push(`${cmd} ${(args as { rid: number }).rid}`)
+          return Promise.resolve(8)
+        }
+        if (cmd === 'plugin:updater|install') {
+          const { updateRid, bytesRid } = args as { updateRid: number; bytesRid: number }
+          steps.push(`${cmd} ${updateRid} ${bytesRid}`)
           return Promise.resolve(null)
         }
         if (cmd === 'plugin:process|restart') {
@@ -233,7 +238,8 @@ test.describe('Settings › Help @settings @sync @boot', () => {
       )
       .toEqual([
         'flush_all_drafts',
-        'plugin:updater|download_and_install 7',
+        'plugin:updater|download 7',
+        'plugin:updater|install 7 8',
         'plugin:process|restart',
       ])
   })

@@ -10,7 +10,7 @@
  *  - No update on boot → silent (no toast)
  *  - `checkForUpdatesNow` bypass of the debounce window
  *  - `checkForUpdatesNow` no-update confirmation toast
- *  - Install flow: flushAllDrafts → downloadAndInstall → relaunch in order
+ *  - Install flow: flushAllDrafts → download → save → install → save → relaunch in order
  *  - Install failure: notify.error called, no relaunch
  *  - Periodic re-check: 24-h interval fires another check
  *  - Periodic re-check: visibilitychange to visible fires another check
@@ -218,7 +218,8 @@ describe('useUpdateCheck — boot effect', () => {
   it('shows the update-available toast with the stable id when an update is found', async () => {
     mockCheck.mockResolvedValueOnce({
       version: '1.2.3',
-      downloadAndInstall: vi.fn(),
+      download: vi.fn(),
+      install: vi.fn(),
     })
 
     renderHook(() => useUpdateCheck())
@@ -262,7 +263,8 @@ describe('checkForUpdatesNow — manual entry point', () => {
   it('shows the update-available toast when an update is found', async () => {
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
-      downloadAndInstall: vi.fn(),
+      download: vi.fn(),
+      install: vi.fn(),
     })
 
     await checkForUpdatesNow()
@@ -274,23 +276,26 @@ describe('checkForUpdatesNow — manual entry point', () => {
 })
 
 describe('install flow', () => {
-  it('flushes drafts, downloads + installs, then relaunches in order', async () => {
+  it('flushes drafts, downloads, installs, then relaunches, saving before each end of the app', async () => {
     const order: string[] = []
     mockFlushAllDrafts.mockImplementation(async () => {
       order.push('flush')
       return { status: 'ok', data: { flushed: 0 } }
     })
-    const downloadAndInstall = vi.fn(async () => {
+    const download = vi.fn(async () => {
+      order.push('download')
+    })
+    // Ends the app itself on Windows.
+    const install = vi.fn(async () => {
       order.push('install')
     })
-    // What was typed during the download.
     const onPageHide = () => order.push('save')
     window.addEventListener('pagehide', onPageHide)
     onTestFinished(() => window.removeEventListener('pagehide', onPageHide))
     mockRelaunch.mockImplementation(async () => {
       order.push('relaunch')
     })
-    mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
+    mockCheck.mockResolvedValueOnce({ version: '1.2.3', download, install })
 
     await checkForUpdatesNow()
 
@@ -301,14 +306,15 @@ describe('install flow', () => {
     action.onClick()
 
     await waitFor(() => expect(mockRelaunch).toHaveBeenCalled())
-    expect(order).toEqual(['flush', 'install', 'save', 'relaunch'])
+    expect(order).toEqual(['flush', 'download', 'save', 'install', 'save', 'relaunch'])
   })
 
-  it('reports a notify.error and skips relaunch when downloadAndInstall rejects', async () => {
-    const downloadAndInstall = vi.fn(async () => {
+  it('reports a notify.error and neither installs nor relaunches when the download rejects', async () => {
+    const download = vi.fn(async () => {
       throw new Error('network down')
     })
-    mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
+    const install = vi.fn(async () => {})
+    mockCheck.mockResolvedValueOnce({ version: '1.2.3', download, install })
 
     await checkForUpdatesNow()
 
@@ -320,6 +326,7 @@ describe('install flow', () => {
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith('Update install failed: network down'),
     )
+    expect(install).not.toHaveBeenCalled()
     expect(mockRelaunch).not.toHaveBeenCalled()
     // Toast-cleanup on install failure (technical review #2):
     // the persistent `update-available` toast must be dismissed so the
@@ -333,8 +340,8 @@ describe('install flow', () => {
   // The updater plugin rejects with a bare string, which read
   // "Update install failed: Update install failed".
   it("names the updater's reason when the install rejects with a bare string", async () => {
-    const downloadAndInstall = vi.fn(() => Promise.reject('signature mismatch'))
-    mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
+    const download = vi.fn(() => Promise.reject('signature mismatch'))
+    mockCheck.mockResolvedValueOnce({ version: '1.2.3', download, install: vi.fn() })
 
     await checkForUpdatesNow()
     await waitFor(() => expect(notify.message).toHaveBeenCalled())
@@ -349,11 +356,11 @@ describe('install flow', () => {
 
   it('aborts the install when flushAllDrafts rejects (mid-edit safety)', async () => {
     // Technical review #1: flushAllDrafts failure must prevent
-    // downloadAndInstall so an interrupted install can't lose a
+    // the download so an interrupted install can't lose a
     // user's in-flight edit.
     mockFlushAllDrafts.mockRejectedValueOnce(new Error('sqlite contention'))
-    const downloadAndInstall = vi.fn(async () => {})
-    mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
+    const download = vi.fn(async () => {})
+    mockCheck.mockResolvedValueOnce({ version: '1.2.3', download, install: vi.fn() })
 
     await checkForUpdatesNow()
     await waitFor(() => expect(notify.message).toHaveBeenCalled())
@@ -362,7 +369,7 @@ describe('install flow', () => {
     action.onClick()
 
     await waitFor(() => expect(notify.error).toHaveBeenCalled())
-    expect(downloadAndInstall).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
     expect(mockRelaunch).not.toHaveBeenCalled()
     expect(notify.dismiss).toHaveBeenCalledWith('update-available')
   })
@@ -605,7 +612,8 @@ describe('update status (#3076)', () => {
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
       currentVersion: '0.9.1',
-      downloadAndInstall: vi.fn(),
+      download: vi.fn(),
+      install: vi.fn(),
     })
 
     await checkForUpdatesNow()
