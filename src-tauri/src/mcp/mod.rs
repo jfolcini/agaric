@@ -55,7 +55,8 @@ macro_rules! ids_and_tokens_primer {
          (e.g. 01HZY3V9Q8K2M4N6P7R8S9T0VW). Take them from tool results; never \
          invent one.\n\
          Block content you read names what it refers to; text read this way can be \
-         written back as it is:\n\
+         written back as it is in the same space (in another, a name links that \
+         space's page or tag, made new when it has none):\n\
          - `[[Title]]` links a page\n\
          - `#name` or `#[[a name]]` applies a tag\n\
          - `[[Title#^ULID]]` or `[[Title#Heading]]` references a block\n\

@@ -391,6 +391,52 @@ async fn a_write_in_a_space_the_agent_only_reads_is_refused_7792() {
     assert_eq!(ops().await, before, "a refused call writes nothing");
 }
 
+/// Undoing a page move writes in the space the page goes back to, so it names
+/// that space and needs write in it. The new agent has the name of the one
+/// that moved the page, whose writes `undo` therefore takes for its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_into_a_space_the_agent_only_reads_is_refused_7792() {
+    let v = Vault::new().await;
+    let mode = McpAgentMode::ReadWrite;
+    let first = v.agent("Mover", mode, None).await;
+    let args = json!({
+        "page_id": v.pages[A],
+        "space_id": v.spaces[A],
+        "target_space_id": v.spaces[B],
+    });
+    let moved = v.call(&first, "move_page_to_space", args).await.unwrap();
+    super::delete_agent(&v.pool, &first.id).await.unwrap();
+    let second = v.agent_reading("Mover", mode, Some(&[A, B]), &[A]).await;
+    let space_of_page = || async {
+        sqlx::query_scalar::<_, String>("SELECT space_id FROM blocks WHERE id = ?")
+            .bind(&v.pages[A])
+            .fetch_one(&v.pool)
+            .await
+            .unwrap()
+    };
+
+    let undo = json!({ "op_refs": moved["op_refs"], "space_id": v.spaces[B] });
+    let mut undo_into_a = undo.clone();
+    undo_into_a["target_space_id"] = json!(v.spaces[A]);
+    for (args, reason) in [
+        (undo, "pass it as `target_space_id`"),
+        (undo_into_a.clone(), "but not change it"),
+    ] {
+        let error = v.call(&second, "undo", args).await.expect_err(reason);
+        assert!(error.message.contains(reason), "{error:?}");
+        assert_eq!(space_of_page().await, v.spaces[B], "{reason}");
+    }
+
+    super::delete_agent(&v.pool, &second.id).await.unwrap();
+    let third = v.agent("Mover", mode, Some(&[A, B])).await;
+    v.call(&third, "undo", undo_into_a).await.unwrap();
+    assert_eq!(
+        space_of_page().await,
+        v.spaces[A],
+        "write in both undoes it"
+    );
+}
+
 /// `list_spaces` tells an agent where it may write.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_spaces_gives_the_agents_access_to_each_space_7792() {
@@ -533,8 +579,10 @@ fn space_args_cover_every_tool_schema_5667() {
                 "{}: `{key}` names a space the gate does not read: add it to `SPACE_ARGS` in `mcp/agents.rs`",
                 tool.name,
             );
+            // `undo` refuses a page move back to a space the call does not name.
             assert!(
-                required.contains(&key.as_str()),
+                required.contains(&key.as_str())
+                    || (tool.name.as_str(), key.as_str()) == ("undo", "target_space_id"),
                 "{}: `{key}` is optional, so the tool can run in a space the gate never saw",
                 tool.name,
             );

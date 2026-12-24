@@ -96,7 +96,7 @@ Agents can:
 - name pages and tags instead of ids (`resolve`, or a name wherever a page or tag id is taken).
 
 Each tool's arguments are described to the agent by the server.
-Block text comes back with the names of the pages and tags it links (`[[Marta]]`, `#travel`, and `[[Journal#^ULID]]` for a block), in every tool that returns it, and the agent can write that text back as it is.
+Block text comes back with the names of the pages and tags it links (`[[Marta]]`, `#travel`, and `[[Journal#^ULID]]` for a block), in every tool that returns it, and the agent can write that text back in the same space as it is.
 Where a name would not read back as the same page, tag or block, that block's text keeps the ids (`[[ULID]]`, `#[ULID]`, `((ULID))`), as it does in a `search` that asks for match offsets.
 Large reads come back in parts: the agent passes `next_cursor` back to continue, and no block is skipped.
 
@@ -124,7 +124,7 @@ A call without it is refused with an error naming the field.
 
 An agent limited to some spaces is refused, before the tool runs, any call that names another space; the refusal reaches the activity feed.
 So is a write tool called with a space the agent may only read.
-Moving a page to another space needs write access to both.
+Moving a page to another space needs write access to both, and so does undoing that move (`undo` with the space the page goes back to as `target_space_id`).
 The `journal_for_date` exception [above](#what-agents-can-do) holds in a space it only reads too.
 
 ### What a limited agent can still see

@@ -237,6 +237,9 @@ expression: wire
       space_id:
         description: ULID of the space the agent is operating in. The undo is rejected with a Validation error if a block the ops touched lives in a different space.
         type: string
+      target_space_id:
+        description: "Only to undo a page move: ULID of the space the page goes back to."
+        type: string
     required:
       - op_refs
       - space_id
