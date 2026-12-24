@@ -65,12 +65,9 @@ ZIZMOR_PINNED_VERSION="$(bash "$(dirname "$0")/pins.sh" version zizmor)"
 # `zizmor <semver>` output is turned into a bare version string. Extracted
 # as `$2` (the second field) rather than `$NF` (the last field) — the two
 # agree today but silently diverge the moment the output ever grows a
-# trailing token. scripts/setup-hooks.sh reads this constant via `sed`, the
-# same way it once read the version, instead of hard-coding its
-# own awk program (#3545): before this, a divergence would leave the
-# wrapper's assertion silent while `cargo_get_pinned` decided the installed
-# version no longer matched and reinstalled zizmor on every run — a hook
-# that quietly became expensive with no error anywhere.
+# trailing token. scripts/setup-hooks.sh reads this constant via `sed`,
+# instead of hard-coding its own awk program (#3545): a divergence would leave
+# this assertion silent while setup-hooks.sh reinstalled zizmor on every run.
 ZIZMOR_VERSION_AWK='NR == 1 { print $2 }'
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -106,14 +103,14 @@ if have zizmor; then
     if [ -n "${CI:-}" ]; then
       echo "ERROR: zizmor version drift — CI has '${actual:-unknown}', the repo pins ${ZIZMOR_PINNED_VERSION}." >&2
       echo "A CI binary that is not the pinned one makes the local gate's guarantee meaningless:" >&2
-      echo "audits appear and disappear between versions (#3475). Update the \`tool: …,zizmor@<v>\`" >&2
-      echo "pins in .github/workflows/ and ZIZMOR_PINNED_VERSION in scripts/zizmor-hook.sh together." >&2
+      echo "audits appear and disappear between versions (#3475). CI installs the" >&2
+      echo "version pins.txt names: move the pin with \`just pin-bump zizmor <version>\`." >&2
       exit 1
     fi
     notify \
       "zizmor: LOCAL VERSION DRIFT — you have ${actual:-unknown}, CI runs ${ZIZMOR_PINNED_VERSION}." \
       "  Audits differ between versions, so a green local run does NOT predict a green CI." \
-      "  Fix: cargo install --locked zizmor@${ZIZMOR_PINNED_VERSION}"
+      "  Fix: bash scripts/setup-hooks.sh"
   fi
 fi
 

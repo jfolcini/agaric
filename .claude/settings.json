@@ -1,7 +1,4 @@
 {
-  "env": {
-    "MCP_TIMEOUT": "120000"
-  },
   "permissions": {
     "allow": [
       "Bash(gh api -X PATCH repos/jfolcini/agaric/dependabot/alerts/*)",
@@ -23,7 +20,6 @@
       }
     ]
   },
-  "enabledMcpjsonServers": ["code-review-graph"],
   "extraKnownMarketplaces": {
     "agaric": {
       "source": { "source": "directory", "path": "./.claude/marketplace" }
@@ -31,6 +27,7 @@
   },
   "enabledPlugins": {
     "tsc-lsp@agaric": true,
+    "rust-analyzer-lsp@agaric": false,
     "typescript-lsp@claude-plugins-official": false
   }
 }

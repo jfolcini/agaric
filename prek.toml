@@ -4,7 +4,7 @@
 # All four git shims this config relies on (#819 (7) / #817): a plain
 # `prek install` only writes `.git/hooks/pre-commit` by default, so
 # without this list the prepare-commit-msg (dco-signoff), pre-push
-# (verify-ci-equivalent) and commit-msg (conventional-pre-commit) stages
+# (verify-ci-equivalent) and commit-msg (conventional-commit) stages
 # would silently never fire on a fresh clone.
 default_install_hook_types = ["pre-commit", "commit-msg", "prepare-commit-msg", "pre-push"]
 
@@ -103,12 +103,16 @@ repo = "https://github.com/gitleaks/gitleaks"
 rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e"                                                # v8.30.1
 hooks = [{ id = "gitleaks", entry = "bash scripts/gitleaks-hook.sh", stages = ["pre-commit"] }]
 
-# Conventional Commits enforcement on commit-msg stage.
-# WHY: non-conventional subjects break changelog and scope tooling — third-party, maintained upstream
+# WHY: non-conventional subjects break changelog and scope tooling
 [[repos]]
-repo = "https://github.com/compilerla/conventional-pre-commit"
-rev = "91ab4bf57e58b32adf1a122681f6ebe164d081c8"                                 # v4.4.0
-hooks = [{ id = "conventional-pre-commit", stages = ["commit-msg"], args = [] }]
+repo = "local"
+[[repos.hooks]]
+id = "conventional-commit"
+name = "Conventional Commit message"
+entry = "node scripts/conventional-commit.mjs"
+language = "system"
+stages = ["commit-msg"]
+always_run = true
 
 # DCO sign-off auto-append. Mirrors `git commit -s` so the DCO check on
 # CI (.github/workflows/dco.yml) never rejects a PR for a forgotten
@@ -1816,11 +1820,8 @@ stages = ["manual"]
 # exfil class, and similar workflow/composite-action security smells. Existing
 # findings are baselined in `.github/zizmor.yml`; the hook fires for workflow
 # and composite-action definitions, on new findings only.
-# Install: `cargo install --locked zizmor@<pin>` (or `scripts/setup-hooks.sh`).
-# The version is PINNED (#3476) — `ZIZMOR_PINNED_VERSION` in
-# scripts/zizmor-hook.sh is the single source of truth, and the same version
-# is pinned in the `tool:` lists of .github/workflows/_validate.yml and
-# .github/workflows/scheduled-deep-checks.yml. It used to float on both sides,
+# Install: `scripts/setup-hooks.sh`. The version is PINNED (#3476) in pins.txt,
+# which CI reads too. It used to float on both sides,
 # so local and CI ran different audit SETS: #3475 reddened every open PR with
 # `ref-version-mismatch` findings from an audit that did not exist in the
 # local binary, which no local run could have reproduced. The wrapper asserts

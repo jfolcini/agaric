@@ -3,7 +3,7 @@
 # actions and the setup scripts read this file through scripts/pins.sh; the
 # lockfiles, Actions SHAs, the Gradle verification file and the file pins
 # (`FILE_PINS` in scripts/pins.mjs: `.nvmrc`, `rust-toolchain.toml`,
-# package.json's `packageManager`, `.mcp.json`) pin the rest.
+# package.json's `packageManager`) pin the rest.
 #
 #   version <name> <version> <upstream>
 #   asset   <name> <platform> <sha256> <url>    `{version}` expands to the version
@@ -36,8 +36,6 @@
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
-version prek          0.6.1    taiki:prek
-version zizmor        1.33.1   taiki:zizmor
 version taplo-cli     0.10.0   taiki:taplo-cli
 version typos-cli     1.53.0   taiki:typos-cli
 version cargo-deny    0.22.3   taiki:cargo-deny
@@ -48,6 +46,18 @@ version just          1.59.0   crate:just
 version sqlx-cli      0.9.1    lock:sqlx
 version tauri-driver  2.2.0    crate:tauri-driver
 version cargo-fuzz    0.13.2   crate:cargo-fuzz
+
+version prek          0.6.1    taiki:prek
+asset   prek linux-x86_64   438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-unknown-linux-musl.tar.gz
+asset   prek linux-aarch64  fd0c04a65fbfa32ad9be76de1ec8c22959dd7f1e2aab36718bfdd21ce5c50cc8 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-unknown-linux-musl.tar.gz
+asset   prek darwin-x86_64  c33d0ed219970ee3eb1bd0c3ff62743bf60bec29018addaaabb97a4bc02b1dfa https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-apple-darwin.tar.gz
+asset   prek darwin-arm64   eb5fbb30a3e66f0c574dc2aa2459151809a47c5263f9979f20a9a991036441e8 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-apple-darwin.tar.gz
+
+version zizmor        1.33.1   taiki:zizmor
+asset   zizmor linux-x86_64   3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-x86_64-unknown-linux-gnu.tar.gz
+asset   zizmor linux-aarch64  aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-aarch64-unknown-linux-gnu.tar.gz
+asset   zizmor darwin-x86_64  8b609d38243c6dd6ddd29bf93d02d886eb507383fe4735b1cde73e66e4de4f29 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-x86_64-apple-darwin.tar.gz
+asset   zizmor darwin-arm64   68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-aarch64-apple-darwin.tar.gz
 
 version cargo-nextest 0.9.152  taiki:cargo-nextest
 asset   cargo-nextest linux-x86_64   d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz
@@ -83,12 +93,6 @@ asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d85
 version cargo-binstall 1.29.0  github:cargo-bins/cargo-binstall@v
 asset   cargo-binstall linux-x86_64   c8e8f2b51819b8b58603d38419898a610b9e571182a3344afe5e728004c62609 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
 asset   cargo-binstall linux-aarch64  0c68315ba8b896fdcade22d1b570466a5c0f042bf16f7ca7f45a1cec6b47157f https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
-
-version uv            0.13.13   github:astral-sh/uv
-asset   uv linux-x86_64   926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-musl.tar.gz
-asset   uv linux-aarch64  f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-unknown-linux-musl.tar.gz
-asset   uv darwin-arm64   9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5 https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-apple-darwin.tar.gz
-asset   uv darwin-x86_64  3d03adbdd9f943190a6cc21042396d084f5389a2f2fdeea947616ed8f39d90f5 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-apple-darwin.tar.gz
 
 version nvm           0.42.0   github:nvm-sh/nvm@v
 asset   nvm any  8c0bc6548cde57706635d080161aeb5c7bf90052a62f25f70e5a126a984d4280 https://raw.githubusercontent.com/nvm-sh/nvm/v{version}/nvm.sh
