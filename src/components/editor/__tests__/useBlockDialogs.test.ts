@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockDialogs, writeBuiltQuery } from '@/components/editor/useBlockDialogs'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -80,7 +80,13 @@ it('puts the query below a block that holds text', async () => {
 
 it('shows the old query again when the write fails', async () => {
   const pageStore = await pageHolding('{{query state:TODO}}')
-  vi.mocked(invoke).mockRejectedValue(new Error('disk full'))
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({
+      edit_block: () => {
+        throw new Error('disk full')
+      },
+    }),
+  )
 
   expect(await writeBuiltQuery(pageStore, blockId, 'state:DONE', vi.fn())).toBe(false)
 

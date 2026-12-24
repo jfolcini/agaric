@@ -2426,7 +2426,7 @@ export type FilterPrimitive =
  *  Shared — block carries `tag` via an ATTACHED `block_tags` row OR an
  *  inline `block_tag_refs` reference (`source_id`), as the legacy
  *  `query_by_tags`/`filtered_blocks_query` paths match. This leaf is the
- *  one tag: a tag nested under it does not match, as it does for `Tag`.
+ *  one tag: unlike for `Tag`, a tag nested under it does not match.
  */
 { type: "TagOrRef"; tag: string } | 
 /**

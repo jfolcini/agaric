@@ -44,7 +44,7 @@ pub enum FilterPrimitive {
     /// Shared — block carries `tag` via an ATTACHED `block_tags` row OR an
     /// inline `block_tag_refs` reference (`source_id`), as the legacy
     /// `query_by_tags`/`filtered_blocks_query` paths match. This leaf is the
-    /// one tag: a tag nested under it does not match, as it does for `Tag`.
+    /// one tag: unlike for `Tag`, a tag nested under it does not match.
     TagOrRef { tag: String },
     /// Block carries `tag`, or a tag nested under it, attached, written inline
     /// or inherited from an ancestor: the search syntax's `under:`.
