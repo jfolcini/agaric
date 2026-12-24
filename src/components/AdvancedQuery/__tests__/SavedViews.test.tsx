@@ -287,6 +287,33 @@ describe('SavedViews', () => {
     }
     act(() => options.action.onClick())
     await waitFor(async () => expect(await storedNames()).toEqual(['My view']))
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
+        t('pageBrowser.savedViews.restored', { name: 'My view' }),
+      ),
+    )
+  })
+
+  it('says so when the backend refuses the Undo of a delete', async () => {
+    renderPicker()
+    const user = userEvent.setup()
+    const menu = await openActions(user, 'My view')
+    await user.click(within(menu).getByRole('button', { name: t('action.delete') }))
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
+    vi.mocked(invoke).mockImplementation((cmd: string, args?: InvokeArgs) =>
+      cmd === 'restore_block'
+        ? Promise.reject({ kind: 'database', message: 'disk I/O error' })
+        : Promise.resolve(dispatch(cmd, args)),
+    )
+
+    const options = mockedToastSuccess.mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    act(() => options.action.onClick())
+    await waitFor(() =>
+      expect(mockedToastError).toHaveBeenCalledWith(t('pageBrowser.savedViews.restoreFailed')),
+    )
+    expect(await storedNames()).toEqual([])
   })
 
   it('reports a delete the backend refuses, and keeps listing the view', async () => {
