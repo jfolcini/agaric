@@ -172,9 +172,9 @@ jobs:
         run: npm ci
 
       - name: Install tauri-driver
-        # A cargo binary with no prebuilt release; the specs job runs this
+        # Compiled from its crate, as it has no release binaries; the specs job runs this
         # build of it from the artifact below.
-        run: cargo install tauri-driver --version "$(bash scripts/pins.sh version tauri-driver)" --locked
+        run: bash scripts/pins.sh install tauri-driver
 
       - name: Build the app, the sync peer and the agaric-mcp bridge
         # One compile. The CLI runs `cargo build --bins --features

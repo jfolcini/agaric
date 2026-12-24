@@ -21,13 +21,8 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-# sqlx-cli at the pins.txt version with the feature set CI uses (sqlite + rustls).
-# Only install when missing — `cargo install` is slow and networked.
-if ! command -v cargo-sqlx >/dev/null 2>&1; then
-  echo "→ installing sqlx-cli (sqlite, rustls)…"
-  cargo install --locked sqlx-cli --version "$(bash ../scripts/pins.sh version sqlx-cli)" \
-    --no-default-features --features rustls,sqlite
-fi
+# Compiled when missing or not at its pin, and slow.
+bash ../scripts/pins.sh install sqlx-cli
 
 # DATABASE_URL is read from src-tauri/.env by sqlx-cli.
 cargo sqlx database create

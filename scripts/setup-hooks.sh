@@ -22,21 +22,13 @@
 # the whole bootstrap (so it is safe to call from `scripts/setup.sh` and from
 # VM provisioning). Because a failed installer is silent-by-exit-code, the
 # script ends with a loud `MISSING:` summary (issue #2535) listing every hook
-# binary still absent after all fallbacks ran — read that block, not the
-# exit code, to know whether provisioning fully succeeded.
+# binary still absent afterwards — read that block, not the exit code, to know
+# whether provisioning fully succeeded.
 #
-# Remote-container / egress-proxy hardening (issue #2535): some sandboxed
-# sessions only allow crates.io + cargo-binstall traffic through the egress
-# proxy and 403 on GitHub release-tarball downloads. Every installer below
-# that pulls a prebuilt GitHub release tarball (lychee, cargo-binstall
-# itself) therefore falls back to `cargo binstall`, then `cargo install
-# --locked`, before giving up.
-#
-# Every tool installs at the exact version in pins.txt, the same one CI reads,
-# and replaces a differing one already on PATH (#3602, #3611). A tarball this
-# script downloads itself is checked against its pins.txt sha256 (AGENTS.md
-# § Supply-chain pinning); binstall and `cargo install` take no hash,
-# so for them the exact version is the pin.
+# Every tool installs through `scripts/pins.sh install`, at the version pins.txt
+# pins and CI reads, checked against its sha256 (AGENTS.md § Supply-chain
+# pinning), and replaces a differing one already on PATH (#3602, #3611). There
+# is no second way: one that fails says why.
 set -uo pipefail
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -46,11 +38,6 @@ note() { printf '  \033[36m%s\033[0m\n' "$*"; }
 warn() { printf '  \033[33m! %s\033[0m\n' "$*"; }
 
 OS="$(uname -s)"
-
-# Every version and download digest below comes from pins.txt through
-# scripts/pins.sh (AGENTS.md § Supply-chain pinning).
-pin() { bash "$(dirname "$0")/pins.sh" "$@"; }
-PLATFORM="$(pin platform 2>/dev/null || true)"
 
 # Cargo / local binaries land here; make sure they're visible to the rest of
 # the script (a fresh shell may not have sourced the cargo env yet).
@@ -98,377 +85,28 @@ pkg_install() {
   esac
 }
 
-# cargo-binstall pulls prebuilt release binaries (seconds, low disk) instead
-# of the multi-minute from-source `cargo install` compile. Install it from the
-# pinned upstream prebuilt release TARBALL — NOT by piping the upstream install
-# script into a shell.
-#
-# Pinned-Dependencies (OpenSSF Scorecard, code-scanning #215): a `curl | bash`
-# — or a curl-to-temp-then-`bash` — of the install script is a download-then-run
-# that Scorecard flags *regardless of any hash check*, because the static check
-# only cares that a downloaded file reaches a shell interpreter. So fetch the
-# release *binary* tarball directly (the same `curl … | tar` shape as
-# `install_lychee`, which Scorecard accepts) and verify its SHA-256 before
-# extracting. The matrix below is Linux-only (where the dev VMs run and where
-# the prebuilt speed matters); macOS / other arches fall back to the
-# equally-pinned `cargo install --locked` to keep the pinned-hash set small.
-#
-BINSTALL_VERSION="$(pin version cargo-binstall)"
-ensure_cargo_binstall() {
-  if have cargo-binstall; then
-    ok "cargo-binstall (already installed)"
-    return
-  fi
-  note "installing cargo-binstall (prebuilt-binary fetcher)…"
-  if pin asset cargo-binstall "$PLATFORM" >/dev/null 2>&1; then
-    local dest="$HOME/.cargo/bin" tmp
-    tmp="$(mktemp -d)"
-    # `set -u` does NOT fire on a failed `mktemp -d` (#3622): the command
-    # substitution yields an empty STRING, and assigning "" is not an unset
-    # variable — and this script deliberately runs without `set -e` (see the
-    # header), so nothing stops it either. With $tmp="" the download below
-    # writes `/cb.tgz` at the filesystem ROOT (root-owned in the CI
-    # containers this runs in), `tar -C ""` then fails, `rm -rf ""` removes
-    # nothing, and the function falls back to `cargo install` — so
-    # provisioning "succeeds" and the stray root-owned file is never even
-    # reported. Bail out BEFORE anything is written, and before any cleanup
-    # path can expand to `rm -rf ""`.
-    if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
-      warn "mktemp -d failed (no writable temp dir?) — skipping the prebuilt cargo-binstall download, falling back to cargo install"
-    else
-      mkdir -p "$dest"
-      # Download the tarball, verify its pinned SHA-256, then extract the
-      # single `cargo-binstall` binary and install it. No downloaded content
-      # is ever handed to a shell interpreter.
-      if pin fetch cargo-binstall "$PLATFORM" "$tmp/cb.tgz" \
-        && tar -xzf "$tmp/cb.tgz" -C "$tmp" cargo-binstall \
-        && install -m 0755 "$tmp/cargo-binstall" "$dest/cargo-binstall" \
-        && have cargo-binstall; then
-        ok "cargo-binstall (prebuilt v${BINSTALL_VERSION}, ${PLATFORM})"
-        rm -rf "$tmp"
-        return
-      fi
-      rm -rf "$tmp"
-      warn "prebuilt cargo-binstall download/verify failed — falling back to cargo install"
-    fi
-  fi
-  if cargo install --locked "cargo-binstall@${BINSTALL_VERSION}" >/dev/null 2>&1; then
-    ok "cargo-binstall ${BINSTALL_VERSION} (cargo install)"
+# install_pinned <pin> — pins.sh's last line names what went wrong; a tool that
+# compiles prints its whole build, so only that line is shown.
+install_pinned() {
+  local out
+  if out="$(bash "$(dirname "$0")/pins.sh" install "$1" 2>&1)"; then
+    ok "$1"
   else
-    warn "cargo-binstall unavailable — remaining cargo tools will compile from source (slow)"
-  fi
-}
-
-# pinned_version_for <crate> — the EXACT version a tool installs at, shared
-# with CI (the `taiki-e/install-action` `tool:` lists, and sqruff's
-# .github/actions/install-sqruff). prek is pinned because it IS the hook
-# runner (#3742): a newer CI prek enforced a YAML limit the local one did not.
-# The prek, zizmor, shellcheck and shfmt rows are `release_get_pinned`'s.
-pinned_version_for() { pin version "$1" 2>/dev/null || echo ""; }
-
-# prebuilt_get <crate> <version> <binary> — fetch a prebuilt binary by its
-# release URL, for a box where binstall cannot: a cloud session's proxy 403s
-# api.github.com, which binstall needs to find a release, so every tool there
-# compiled from source (#6560). Release downloads pass that proxy. The tarball
-# is cargo-quickinstall's, the one binstall's quick-install strategy picks, so
-# like binstall it has no recorded sha256 and the exact version is the pin;
-# taplo-cli has none there, so it comes from upstream's release, sha256-checked.
-prebuilt_get() {
-  local crate="$1" version="$2" bin="$3" arch libc tmp
-  local dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-  [ "$OS" = Linux ] || return 1
-  arch="$(uname -m)"
-  [ "$arch" = arm64 ] && arch=aarch64
-  [ -n "$version" ] || return 1
-  mkdir -p "$dest" || return 1
-  if [ "$crate" = taplo-cli ]; then
-    # The pinned version only: pins.txt holds no digest for any other.
-    [ "$version" = "$(pin version taplo-cli)" ] || return 1
-    tmp="$(mktemp)"
-    [ -n "$tmp" ] || return 1
-    if pin fetch taplo-cli "linux-$arch" "$tmp.gz" 2>/dev/null \
-      && gunzip -c "$tmp.gz" >"$tmp" 2>/dev/null \
-      && install -m 0755 "$tmp" "$dest/taplo"; then
-      rm -f "$tmp" "$tmp.gz"
-      return 0
-    fi
-    rm -f "$tmp" "$tmp.gz"
-    return 1
-  fi
-  for libc in gnu musl; do
-    if curl -fsSL "https://github.com/cargo-bins/cargo-quickinstall/releases/download/${crate}-${version}/${crate}-${version}-${arch}-unknown-linux-${libc}.tar.gz" 2>/dev/null \
-      | tar -xzf - -C "$dest" >/dev/null 2>&1 && have "$bin"; then
-      return 0
-    fi
-  done
-  return 1
-}
-
-# cargo_get_pinned <crate> <version> [binary] — install an EXACT version, and
-# REPLACE a differing one that is already on PATH.
-#
-# Skipping any binary that merely exists is wrong where local/CI agreement is
-# the property being bought (#3476): a linter's rule SET changes between
-# releases, so an older local build gates pushes with fewer rules than CI.
-# <version-awk> extracts the version from `<tool> --version`; it defaults to
-# the last field.
-cargo_get_pinned() {
-  local crate="$1" version="$2" bin="${3:-$1}" field="${4-}" current=""
-  # NOT `${4:-NR == 1 { print $NF }}`: bash ends `${param:-word}` at the first
-  # unquoted `}` — a bare `{` does not increment the nesting count, only `${`
-  # does. That form parses as the expansion up to the first `}` plus a LITERAL
-  # trailing `}`, so a supplied $4 becomes `<field>}` and awk dies of a syntax
-  # error. Its stderr is not redirected below, `current` comes back empty, the
-  # version comparison fails, and the crate reinstalls on every run — which is
-  # the exact failure this file was being changed to prevent (#3545).
-  [ -n "$field" ] || field='NR == 1 { print $NF }'
-  if [ -z "$version" ]; then
-    warn "no pinned version found for $crate — not installing it unpinned"
-    return 1
-  fi
-  if have "$bin"; then
-    current="$("$bin" --version 2>/dev/null | awk "$field")"
-    if [ "$current" = "$version" ]; then
-      ok "$bin $version (already installed)"
-      return
-    fi
-    note "$bin ${current:-unknown} differs from the pinned $version — reinstalling"
-  fi
-  if have cargo-binstall && cargo binstall -y --disable-strategies compile "${crate}@${version}" >/dev/null 2>&1; then
-    ok "$bin $version (binstall)"
-    return
-  fi
-  if prebuilt_get "$crate" "$version" "$bin"; then
-    ok "$bin $version (prebuilt)"
-    return
-  fi
-  if cargo install --locked "${crate}@${version}" >/dev/null 2>&1; then
-    ok "$bin $version (cargo install)"
-    return
-  fi
-  warn "could not install ${crate}@${version} — run: cargo install --locked ${crate}@${version}"
-}
-
-# The `zizmor --version` field extraction must be the exact one
-# zizmor-hook.sh's own assertion uses, or the two can silently diverge (#3545)
-# the moment that output ever grows a trailing token.
-ZIZMOR_VERSION_AWK="$(
-  sed -n "s/^ZIZMOR_VERSION_AWK='\([^']*\)'.*/\1/p" \
-    "$(dirname "$0")/zizmor-hook.sh" 2>/dev/null | head -n 1
-)"
-# Rename the constant or break the pattern and this comes back empty, so zizmor
-# reads as not at its pin and downloads again on every run. Warn, never exit:
-# see the header.
-if [ -z "$ZIZMOR_VERSION_AWK" ]; then
-  warn "could not source ZIZMOR_VERSION_AWK from zizmor-hook.sh — zizmor will be downloaded again on every run (#3545)"
-fi
-
-# `sqruff --version` prints `sqruff 0.44.0` — unlike zizmor, no separate
-# hook wrapper owns a competing version assertion for sqruff to drift
-# against (prek.toml's sqruff hook shells out to `sqruff lint` directly,
-# with no version check of its own), so there is no second file to source
-# this from. Spelled out explicitly anyway, rather than left to
-# `cargo_get_pinned`'s `$NF` default, so the extraction sits next to the
-# call site that uses it and stays visible if that output ever grows a
-# trailing token the way zizmor's did (#3545).
-SQRUFF_VERSION_AWK='NR == 1 { print $2 }'
-
-# `prek --version` / `taplo --version` / `typos --version` all print
-# `<name> <version>` on one line, same shape as sqruff (#3742). prek has no
-# wrapper of its own to source this from — it IS the hook runner, there is
-# nothing standing between it and the developer's shell the way
-# zizmor-hook.sh stands in front of zizmor.
-PREK_VERSION_AWK='NR == 1 { print $2 }'
-TAPLO_VERSION_AWK='NR == 1 { print $2 }'
-TYPOS_VERSION_AWK='NR == 1 { print $2 }'
-
-# prek, zizmor, shellcheck and shfmt are the upstream release binaries at the
-# pinned version, verified against their pins.txt digests: the ones the CI lint
-# job's taiki-e/install-action manifest checks for the same `tool:` pins.
-# A package manager's copy is whatever its distro carries, so a differing one on
-# PATH is replaced, as `cargo_get_pinned` does. It lands in ~/.cargo/bin, which
-# rustup's env puts ahead of the system directories that hold an apt or brew
-# copy.
-#
-# `shellcheck --version` prints `version: X.Y.Z` on its second line;
-# `shfmt --version` prints `vX.Y.Z`.
-SHELLCHECK_VERSION_AWK='$1 == "version:" { print $2 }'
-SHFMT_VERSION_AWK='NR == 1 { sub(/^v/, ""); print }'
-
-# release_get_pinned <tool> — install one of those four at its pinned version.
-# The download is verified before anything is extracted or installed, and no
-# downloaded content reaches a shell.
-release_get_pinned() {
-  local bin="$1" version field current="" platform="" url member=""
-  local dest="${CARGO_HOME:-$HOME/.cargo}/bin" tmp
-  version="$(pinned_version_for "$bin")"
-  case "$bin" in
-    prek) field="$PREK_VERSION_AWK" ;;
-    zizmor) field="$ZIZMOR_VERSION_AWK" ;;
-    shellcheck) field="$SHELLCHECK_VERSION_AWK" ;;
-    shfmt) field="$SHFMT_VERSION_AWK" ;;
-  esac
-  if have "$bin"; then
-    current="$("$bin" --version 2>/dev/null | awk "$field")"
-    if [ "$current" = "$version" ]; then
-      ok "$bin $version (already installed)"
-      return
-    fi
-    note "$bin ${current:-unknown} differs from the pinned $version — reinstalling"
-  fi
-  platform="$PLATFORM"
-  if ! pin asset "$bin" "$platform" >/dev/null 2>&1; then
-    warn "no pinned $bin build for $platform in pins.txt — install $bin $version by hand"
-    return
-  fi
-  url="$(pin asset "$bin" "$platform" | awk '{ print $2 }')"
-  case "$bin" in
-    prek) member="$(basename "$url" .tar.gz)/prek" ;;
-    zizmor) member=zizmor ;;
-    shellcheck) member="shellcheck-v${version}/shellcheck" ;;
-  esac
-  tmp="$(mktemp -d)"
-  # Same guard, same reasoning as ensure_cargo_binstall above (#3622).
-  if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
-    warn "mktemp -d failed (no writable temp dir?) — skipping the $bin download"
-    return
-  fi
-  if pin fetch "$bin" "$platform" "$tmp/download" \
-    && { [ -z "$member" ] || { tar -xf "$tmp/download" -C "$tmp" "$member" && mv "$tmp/$member" "$tmp/download"; }; } \
-    && mkdir -p "$dest" && install -m 0755 "$tmp/download" "$dest/$bin"; then
-    current="$("$dest/$bin" --version 2>/dev/null | awk "$field")"
-    if [ "$current" = "$version" ]; then
-      ok "$bin $version (release binary, $platform)"
-    else warn "$dest/$bin reports ${current:-no version} after install, not $version"; fi
-  else
-    warn "$bin $version download/verify failed — install it by hand from $url"
-  fi
-  rm -rf "$tmp"
-}
-
-# lychee is a heavy crate that cargo-binstall can't fetch prebuilt, so — like
-# CI — pull the release tarball at CI's version and check its sha256. If that
-# download fails (some sandbox proxies 403 GitHub release assets, #2535), fall
-# back to binstall, then `cargo install --locked`, at the same version.
-LYCHEE_VERSION="$(pin version lychee)"
-install_lychee() {
-  if have lychee && [ "$(lychee --version 2>/dev/null | awk 'NR == 1 { print $NF }')" = "$LYCHEE_VERSION" ]; then
-    ok "lychee $LYCHEE_VERSION (already installed)"
-    return
-  fi
-  if pin asset lychee "$PLATFORM" >/dev/null 2>&1; then
-    local tmp bin=""
-    tmp="$(mktemp -d)"
-    # A failed `mktemp -d` leaves $tmp empty and nothing stops the script
-    # (#3622); fail with the real reason instead of a misleading one.
-    if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
-      warn "mktemp -d failed (no writable temp dir?) — skipping the prebuilt lychee download, falling back to cargo binstall"
-    else
-      # Find the binary rather than hard-code its path: the tarball layout
-      # has changed between releases.
-      if pin fetch lychee "$PLATFORM" "$tmp/lychee.tgz" \
-        && tar -xzf "$tmp/lychee.tgz" -C "$tmp" >/dev/null 2>&1; then
-        bin="$(find "$tmp" -type f -name lychee 2>/dev/null | head -1)"
-      fi
-      if [ -n "$bin" ] && mkdir -p "$HOME/.local/bin" && install -m 0755 "$bin" "$HOME/.local/bin/lychee" 2>/dev/null; then
-        ok "lychee $LYCHEE_VERSION (prebuilt $PLATFORM)"
-        rm -rf "$tmp"
-        return
-      fi
-      rm -rf "$tmp"
-      warn "prebuilt lychee tarball unreachable or failed its sha256 check — falling back to cargo binstall"
-    fi
-  else
-    warn "no prebuilt lychee tarball for $PLATFORM in pins.txt — falling back to cargo binstall"
-  fi
-  if have cargo && have cargo-binstall && cargo binstall -y --disable-strategies compile "lychee@${LYCHEE_VERSION}" >/dev/null 2>&1; then
-    ok "lychee $LYCHEE_VERSION (binstall fallback)"
-    return
-  fi
-  if have cargo && cargo install --locked "lychee@${LYCHEE_VERSION}" >/dev/null 2>&1; then
-    ok "lychee $LYCHEE_VERSION (cargo install fallback, slow from-source build)"
-    return
-  fi
-  warn "could not install lychee $LYCHEE_VERSION (prebuilt tarball and cargo fallbacks all failed) — install it by hand from https://github.com/lycheeverse/lychee/releases"
-}
-
-# cargo-nextest is never compiled here: from source it was the longest step of
-# a cloud session's boot, and it competed with the agent's own first cargo run.
-# binstall without its compile fallback, then upstream's tarball, checked against pins.txt.
-install_nextest() {
-  local version
-  version="$(pinned_version_for cargo-nextest)"
-  if have cargo-nextest && [ "$(cargo-nextest --version 2>/dev/null | awk 'NR == 1 { print $2 }')" = "$version" ]; then
-    ok "cargo-nextest $version (already installed)"
-    return
-  fi
-  if have cargo-binstall && cargo binstall -y --disable-strategies compile "cargo-nextest@${version}" >/dev/null 2>&1; then
-    ok "cargo-nextest $version (binstall)"
-    return
-  fi
-  local dest="${CARGO_HOME:-$HOME/.cargo}/bin" tmp
-  tmp="$(mktemp -d)"
-  if [ -n "$tmp" ] && mkdir -p "$dest" \
-    && pin fetch cargo-nextest "$PLATFORM" "$tmp/nextest.tgz" \
-    && tar -xzf "$tmp/nextest.tgz" -C "$dest" >/dev/null 2>&1 \
-    && have cargo-nextest; then
-    ok "cargo-nextest $version (prebuilt $PLATFORM)"
-    rm -rf "$tmp"
-    return
-  fi
-  [ -n "$tmp" ] && rm -rf "$tmp"
-  warn "could not install cargo-nextest $version — run: bash scripts/pins.sh fetch cargo-nextest $PLATFORM /tmp/nextest.tgz && tar -xzf /tmp/nextest.tgz -C \"$dest\""
-}
-
-# sqlx-cli needs custom features (rustls + sqlite only) — same as CI, and at
-# CI's version.
-SQLX_CLI_VERSION="$(pin version sqlx-cli)"
-install_sqlx_cli() {
-  if have sqlx && [ "$(sqlx --version 2>/dev/null | awk 'NR == 1 { print $NF }')" = "$SQLX_CLI_VERSION" ]; then
-    ok "sqlx-cli $SQLX_CLI_VERSION (already installed)"
-    return
-  fi
-  if have cargo-binstall && cargo binstall -y --disable-strategies compile "sqlx-cli@${SQLX_CLI_VERSION}" >/dev/null 2>&1; then
-    ok "sqlx-cli $SQLX_CLI_VERSION (binstall)"
-    return
-  fi
-  if prebuilt_get sqlx-cli "$SQLX_CLI_VERSION" sqlx; then
-    ok "sqlx-cli $SQLX_CLI_VERSION (prebuilt)"
-    return
-  fi
-  if cargo install --locked --force sqlx-cli --version "$SQLX_CLI_VERSION" --no-default-features --features rustls,sqlite >/dev/null 2>&1; then
-    ok "sqlx-cli $SQLX_CLI_VERSION (cargo install)"
-  else
-    warn "install sqlx-cli by hand: cargo install --locked sqlx-cli --version $SQLX_CLI_VERSION --no-default-features --features rustls,sqlite"
+    warn "$1: $(tail -n 1 <<<"$out")"
   fi
 }
 
 echo "Setting up the prek hook toolchain (OS: $OS)…"
 
-# --- Rust hook tools the pre-commit stage needs ------------------------------
+# --- The tools the pre-commit stage needs ------------------------------------
 # Only these come before the wiring below: in a cloud session the setup runs
 # in the background, and every minute the hooks are unwired is a minute of
 # commits with no hook feedback. The pre-push-only tools follow the wiring.
-if ! have cargo; then
-  warn "Rust/cargo not found — install via https://rustup.rs, then re-run."
-  warn "Skipping the cargo-based tools (cargo-deny, sqlx-cli, …)."
-else
-  ensure_cargo_binstall
-  # just first: every documented command goes through it, a tool below that has
-  # no prebuilt compiles for minutes, and a session works meanwhile.
-  cargo_get_pinned just "$(pin version just)"
-  cargo_get_pinned cargo-deny "$(pinned_version_for cargo-deny)"
-  cargo_get_pinned cargo-machete "$(pinned_version_for cargo-machete)"
-  cargo_get_pinned sqruff "$(pinned_version_for sqruff)" sqruff "$SQRUFF_VERSION_AWK"
-  cargo_get_pinned typos-cli "$(pinned_version_for typos-cli)" typos "$TYPOS_VERSION_AWK"
-  cargo_get_pinned taplo-cli "$(pinned_version_for taplo-cli)" taplo "$TAPLO_VERSION_AWK"
-fi
-
-# --- System hook tools -----------------------------------------------------
-release_get_pinned prek
-release_get_pinned zizmor
-release_get_pinned shellcheck
-release_get_pinned shfmt
+# just first: every documented command goes through it, and a session works
+# meanwhile.
+for tool in just cargo-deny cargo-machete sqruff typos-cli taplo-cli prek zizmor shellcheck shfmt; do
+  install_pinned "$tool"
+done
 
 # go: prek BUILDS the `gitleaks` and `actionlint` hooks from their pinned
 # upstream repos via its Go backend, so the box needs a Go toolchain (the
@@ -507,10 +145,12 @@ else
 fi
 
 # --- Tools only the pre-push stage and the verifier need -------------------
+install_pinned cargo-nextest
+install_pinned lychee
 if have cargo; then
-  install_nextest
-  install_lychee
-  install_sqlx_cli
+  install_pinned sqlx-cli # compiled from its crate, so last
+else
+  warn "Rust/cargo not found, sqlx-cli needs it — install via https://rustup.rs, then re-run."
 fi
 
 # --- Summary: make gaps loud, without failing the bootstrap ----------------
@@ -521,15 +161,13 @@ fi
 # issue #2535 was filed over (a proxy 403 scrolled past as a `warn` and only
 # surfaced later as a hard-failed push), so instead of relying on the exit
 # code, print an impossible-to-miss `MISSING:` block naming every hook
-# binary still absent after every installer + fallback above ran.
+# binary still absent after every installer above ran.
 HOOK_BINS="prek cargo-deny cargo-machete sqruff typos zizmor taplo cargo-nextest just lychee shellcheck shfmt go"
 missing=""
 for bin in $HOOK_BINS; do
   have "$bin" || missing="$missing $bin"
 done
-# sqlx-cli ships two possible binary names (see install_sqlx_cli); check
-# both before flagging it missing.
-have cargo-sqlx || have sqlx || missing="$missing sqlx-cli"
+have sqlx || missing="$missing sqlx-cli"
 
 echo
 if [ -n "$missing" ]; then

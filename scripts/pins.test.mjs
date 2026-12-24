@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
@@ -12,12 +21,14 @@ import { describe, it } from 'node:test'
 import {
   FILE_PINS,
   UPSTREAMS,
+  assertCooled,
   bumpText,
   compareVersions,
   expandUrl,
   filePinVersion,
   httpClient,
   parsePins,
+  publishedAt,
   staleMarkdown,
   staleRows,
 } from './pins.mjs'
@@ -126,6 +137,37 @@ const fakeHttp = (routes) => ({
   },
 })
 const NOW = Date.parse('2026-11-18T00:00:00Z')
+
+void describe('the cooldown on a bump', () => {
+  const pin = { name: 'tool', upstream: 'crate:tool' }
+  const http = fakeHttp({
+    '/crates/tool': {
+      crate: { max_stable_version: '3.0.0' },
+      versions: [{ num: '2.0.0', created_at: '2026-11-01T00:00:00Z' }],
+    },
+  })
+
+  void it('refuses a version younger than 7 days or of unknown age, naming the override', () => {
+    assert.throws(
+      () => assertCooled('tool', '2.0.0', Date.parse('2026-11-11T00:00:01Z'), NOW),
+      /published 2026-11-11.*less than 7 days.*pin-bump tool 2\.0\.0 --allow-young/,
+    )
+    assert.throws(() => assertCooled('tool', '2.0.0', Number.NaN, NOW), /no publish date/)
+    assertCooled('tool', '2.0.0', Date.parse('2026-11-11T00:00:00Z'), NOW)
+  })
+
+  void it('dates a version by its newest download, else by its own upstream entry', async () => {
+    const dates = ['Sun, 01 Nov 2026 00:00:00 GMT', 'Tue, 17 Nov 2026 00:00:00 GMT']
+    assert.equal(await publishedAt(pin, '2.0.0', dates, http), Date.parse('2026-11-17T00:00:00Z'))
+    const upstream = Date.parse('2026-11-01T00:00:00Z')
+    assert.equal(
+      await publishedAt(pin, '2.0.0', ['Tue, 17 Nov 2026 00:00:00 GMT', null], http),
+      upstream,
+    )
+    assert.equal(await publishedAt(pin, '2.0.0', [], http), upstream)
+    assert.ok(Number.isNaN(await publishedAt(pin, '9.9.9', [], http)))
+  })
+})
 
 void describe('upstream readers', () => {
   void it('taiki reads the manifest at the pinned action sha, mapping taplo-cli/typos-cli', async () => {
@@ -411,6 +453,99 @@ void describe('pins.sh fetch', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+void describe('pins.sh install', () => {
+  /** Install `tool` from a `name` download made of `files`, in a sandbox `check` reads. */
+  const install = (name, build, check, digest) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pins-install-'))
+    const stub = (cmd, body) => {
+      writeFileSync(join(dir, 'bin', cmd), `#!/usr/bin/env bash\n${body}\n`)
+      chmodSync(join(dir, 'bin', cmd), 0o755)
+    }
+    try {
+      mkdirSync(join(dir, 'bin'))
+      build(dir, name)
+      const bytes = readFileSync(join(dir, name))
+      digest ??= createHash('sha256').update(bytes).digest('hex')
+      writeFileSync(
+        join(dir, 'pins.txt'),
+        `version tool 1.2.3 -\nasset tool any ${digest} https://example.com/${name}\n`,
+      )
+      stub('curl', `while [ "$1" != -o ]; do shift; done\ncp '${join(dir, name)}' "$2"`)
+      stub('cargo', `echo "$@" >'${join(dir, 'cargo-args')}'`)
+      const run = () =>
+        execFileSync('bash', [join(ROOT, 'scripts/pins.sh'), 'install', 'tool'], {
+          env: {
+            ...process.env,
+            PATH: `${join(dir, 'home/bin')}:${join(dir, 'bin')}:${process.env['PATH']}`,
+            CARGO_HOME: join(dir, 'home'),
+            PINS_FILE: join(dir, 'pins.txt'),
+          },
+          stdio: 'pipe',
+        })
+      check(run, dir, stub)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const script = (version) => `#!/usr/bin/env bash\necho "tool ${version}"\n`
+  const tarball = (path) => (dir, name) => {
+    mkdirSync(join(dir, 'src', path, '..'), { recursive: true })
+    writeFileSync(join(dir, 'src', path), script('1.2.3'))
+    execFileSync('tar', ['-czf', join(dir, name), '-C', join(dir, 'src'), '.'])
+  }
+  const installed = (dir) => execFileSync(join(dir, 'home/bin/tool'), { encoding: 'utf8' })
+
+  void it('puts the binary of a tarball or a bare download in ~/.cargo/bin', () => {
+    const bare = (dir, name) => writeFileSync(join(dir, name), script('1.2.3'))
+    /** @type {[string, (dir: string, name: string) => void][]} */
+    const cases = [
+      ['tool.tar.gz', tarball('nested/tool')],
+      ['tool_linux', bare],
+    ]
+    for (const [name, build] of cases) {
+      install(name, build, (run, dir) => {
+        run()
+        assert.equal(installed(dir), 'tool 1.2.3\n', name)
+      })
+    }
+  })
+
+  void it('compiles a crate with its own Cargo.lock', () => {
+    install('tool-1.2.3.crate', tarball('tool-1.2.3/Cargo.lock'), (run, dir) => {
+      run()
+      assert.match(
+        readFileSync(join(dir, 'cargo-args'), 'utf8'),
+        /^install --locked --force --path .*\/tool-1\.2\.3$/m,
+      )
+    })
+  })
+
+  void it('installs nothing from a download that does not match its sha256', () => {
+    install(
+      'tool.tar.gz',
+      tarball('tool'),
+      (run, dir) => {
+        assert.throws(run, (/** @type {{ stderr: Buffer }} */ e) =>
+          /sha256 mismatch for tool/.test(e.stderr.toString()),
+        )
+        assert.equal(existsSync(join(dir, 'home/bin/tool')), false)
+      },
+      sha('a'),
+    )
+  })
+
+  void it('keeps a tool on PATH at the pinned version and replaces any other', () => {
+    install('tool.tar.gz', tarball('tool'), (run, dir, stub) => {
+      stub('tool', 'echo "tool 1.2.3"')
+      run()
+      assert.equal(existsSync(join(dir, 'home/bin/tool')), false)
+      stub('tool', 'echo "tool 1.2.4"')
+      run()
+      assert.equal(installed(dir), 'tool 1.2.3\n')
+    })
   })
 })
 

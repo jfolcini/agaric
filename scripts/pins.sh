@@ -6,6 +6,9 @@
 #   pins.sh asset <name> <platform>          "<sha256> <url>" for that platform
 #   pins.sh fetch <name> <platform> <dest>   download the asset to <dest> and
 #                                            check its sha256; exit 1 on mismatch
+#   pins.sh install <name>                   fetch the tool for this machine and
+#                                            put it in ~/.cargo/bin, unless the
+#                                            one on PATH is at the pinned version
 #   pins.sh platform                         this machine's platform key
 #   pins.sh github-output                    every version as `<name>=<version>`
 #                                            (dashes as underscores) into
@@ -93,10 +96,58 @@ pin_fetch() {
   fi
 }
 
+# The binaries a tool installs, where they are not named after its pin.
+pin_bins() {
+  case "$1" in
+    sqlx-cli) echo "sqlx cargo-sqlx" ;;
+    taplo-cli | typos-cli) echo "${1%-cli}" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# A `.crate` is compiled with the Cargo.lock inside it, whose checksums cover
+# its dependencies; any other asset holds the binary itself.
+pin_install() {
+  local name="$1" platform version line file bins bin found dest="${CARGO_HOME:-$HOME/.cargo}/bin"
+  version="$(pin_version "$name")"
+  bins="$(pin_bins "$name")"
+  bin="${bins%% *}"
+  if command -v "$bin" >/dev/null 2>&1 \
+    && [ "$("$bin" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" = "$version" ]; then
+    return
+  fi
+  platform="$(pin_platform)"
+  line="$(pin_asset "$name" "$platform")"
+  tmp="$(mktemp -d)" || die "mktemp -d failed"
+  trap 'rm -rf "$tmp"' EXIT
+  file="$tmp/${line##*/}"
+  pin_fetch "$name" "$platform" "$file"
+  mkdir -p "$tmp/out" "$dest"
+  case "$file" in
+    *.crate)
+      tar -xzf "$file" -C "$tmp/out"
+      set --
+      # The features CI and the dev DB need; the default ones add three databases.
+      [ "$name" != sqlx-cli ] || set -- --no-default-features --features rustls,sqlite
+      cargo install --locked --force --path "$tmp/out/$name-$version" "$@"
+      return
+      ;;
+    *.tar.* | *.tgz) tar -xf "$file" -C "$tmp/out" ;;
+    *.gz) gunzip -c "$file" >"$tmp/out/$bin" ;;
+    *) mv "$file" "$tmp/out/$bin" ;;
+  esac
+  for bin in $bins; do
+    found="$(find "$tmp/out" -type f -name "$bin")"
+    [ -f "$found" ] || die "want one file named $bin in ${line##* }"
+    install -m 0755 "$found" "$dest/$bin"
+  done
+}
+
 case "${1:-}" in
   version) pin_version "${2:?name}" ;;
   asset) pin_asset "${2:?name}" "${3:?platform}" ;;
   fetch) pin_fetch "${2:?name}" "${3:?platform}" "${4:?dest}" ;;
+  install) pin_install "${2:?name}" ;;
   platform) pin_platform ;;
   github-output)
     : "${GITHUB_OUTPUT:?github-output runs inside a GitHub Actions step}"
@@ -106,5 +157,5 @@ case "${1:-}" in
       printf '%s\n' "$files"
     } >>"$GITHUB_OUTPUT"
     ;;
-  *) die "usage: pins.sh version|asset|fetch|platform|github-output …" ;;
+  *) die "usage: pins.sh version|asset|fetch|install|platform|github-output …" ;;
 esac

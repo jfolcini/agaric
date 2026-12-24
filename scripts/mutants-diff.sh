@@ -30,7 +30,7 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root/src-tauri"
 if ! command -v cargo-mutants >/dev/null; then
-  echo "mutants-diff: cargo-mutants is missing: cargo binstall cargo-mutants@$("$root/scripts/pins.sh" version cargo-mutants)" >&2
+  echo "mutants-diff: cargo-mutants is missing: cargo install --locked cargo-mutants@$("$root/scripts/pins.sh" version cargo-mutants)" >&2
   exit 1
 fi
 if [ -n "$(git status --porcelain -- '*.rs')" ]; then

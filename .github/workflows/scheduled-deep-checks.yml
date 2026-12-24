@@ -2407,12 +2407,9 @@ jobs:
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-fuzz
-        # From crates.io at an exact version with its own lockfile: taiki-e has
-        # no checksummed manifest for cargo-fuzz and would fall back to an
-        # unverified prebuilt binary.
-        # `+$FUZZ_TOOLCHAIN`: a bare `cargo` here would pull the repo's pinned
+        # RUSTUP_TOOLCHAIN: a bare `cargo` here would pull the repo's pinned
         # toolchain (see the target-list step).
-        run: cargo +"$FUZZ_TOOLCHAIN" install cargo-fuzz --version "$(bash scripts/pins.sh version cargo-fuzz)" --locked
+        run: RUSTUP_TOOLCHAIN="$FUZZ_TOOLCHAIN" bash scripts/pins.sh install cargo-fuzz
 
       - name: Fuzz each parser target
         working-directory: src-tauri/fuzz
@@ -3112,12 +3109,10 @@ jobs:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
-      - name: Install sqlx-cli (custom features, cargo fallback)
+      - name: Install sqlx-cli (custom features, compiled)
         # Same as the lint job: sqlx-cli's feature set isn't in taiki-e's binary
         # list, so compile from source on every run (this lane has no cargo cache).
-        run: |
-          v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+        run: bash scripts/pins.sh install sqlx-cli
 
       # sqlx offline cache check of `src-tauri/.sqlx`, the one cache, with
       # `--workspace` on both sides as `just gen-sqlx` writes it. This is the
@@ -3135,15 +3130,8 @@ jobs:
 
       - name: Install lychee (prebuilt binary)
         # The `lychee` prek hook is a `local` hook calling the system binary;
-        # install it the same pinned+checksummed way the lint job does.
-        run: |
-          set -euo pipefail
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version
+        # install it the way the lint job does.
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

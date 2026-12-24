@@ -1186,7 +1186,7 @@ stages = ["pre-commit"]
 #
 # A `local`-language hook calling the system `lychee` binary
 # sidesteps both failure modes entirely. Install via
-# `cargo install lychee` if missing. CI installs lychee explicitly
+# `scripts/setup-hooks.sh` if missing. CI installs lychee explicitly
 # in the workflow, so this stays consistent across environments.
 # WHY: dead external links in docs — standard toolchain lane
 [[repos]]
@@ -1609,7 +1609,7 @@ stages = ["pre-commit"]
 # are never handed to it; `--force-exclude` keeps `_typos.toml`'s
 # excludes for explicitly named paths. Unlike a walk of the repo, this
 # also reads the hidden directories (`.github/`).
-# Install: `cargo install typos-cli --locked`.
+# Install: `scripts/setup-hooks.sh`.
 # WHY: typos in source and docs — third-party, maintained upstream
 [[repos]]
 repo = "local"
@@ -1855,7 +1855,7 @@ stages = ["pre-commit"]
 # style overrides live in `.taplo.toml` (4-space indent, 200-col
 # width, no auto-collapse). `fmt --check` is read-only — it never
 # rewrites the file in the index.
-# Install: `cargo install taplo-cli --locked`.
+# Install: `scripts/setup-hooks.sh`.
 # WHY: TOML formatting drift — standard toolchain lane
 [[repos]]
 repo = "local"

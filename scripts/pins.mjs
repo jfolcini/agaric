@@ -3,10 +3,11 @@
 // and the workflows live in scripts/pins.sh; this file owns the two jobs that
 // need the network:
 //
-//   node scripts/pins.mjs bump <name> <version>   rewrite the version and
-//       recompute every asset's sha256 from the new download (fetched, never
-//       run). `node` bumps .nvmrc, `rust` rust-toolchain.toml, `npm`
-//       package.json's packageManager.
+//   node scripts/pins.mjs bump <name> <version> [--allow-young]   rewrite the
+//       version and recompute every asset's sha256 from the new download
+//       (fetched, never run). `node` bumps .nvmrc, `rust` rust-toolchain.toml,
+//       `npm` package.json's packageManager. A version younger than
+//       COOLDOWN_DAYS, or of unknown age, is refused without --allow-young.
 //   node scripts/pins.mjs stale                   list pins behind upstream;
 //       exit 1 if any is, or if an upstream could not be read (fail closed).
 //       A release younger than COOLDOWN_DAYS is reported, not flagged, the
@@ -120,7 +121,8 @@ export function compareVersions(a, b) {
 }
 
 // --- upstream readers: each takes the scheme argument and an `http` with
-// `json(url)` / `text(url)`, and returns { version, publishedAt? } ----------
+// `json(url)` / `text(url)`, and returns { version, publishedAt? } of the newest
+// version, or of `ctx.version` where the upstream dates older ones too --------
 
 export function taikiShaFromWorkflows(root = ROOT) {
   const dir = join(root, '.github/workflows')
@@ -133,6 +135,8 @@ export function taikiShaFromWorkflows(root = ROOT) {
 
 export const UPSTREAMS = {
   async taiki(tool, http, ctx) {
+    // The manifest has no dates; every tool pinned through it is also a crate.
+    if (ctx.version) return UPSTREAMS.crate(tool, http, ctx)
     const manifest = tool.replace(/^(taplo|typos)-cli$/, '$1')
     const sha = ctx.taikiSha ?? taikiShaFromWorkflows()
     const m = await http.json(
@@ -140,16 +144,17 @@ export const UPSTREAMS = {
     )
     return { version: m.latest.version }
   },
-  async github(arg, http) {
+  async github(arg, http, ctx = {}) {
     const [repo, prefix = ''] = arg.split('@')
-    const r = await http.json(`https://api.github.com/repos/${repo}/releases/latest`)
+    const release = ctx.version ? `tags/${prefix}${ctx.version}` : 'latest'
+    const r = await http.json(`https://api.github.com/repos/${repo}/releases/${release}`)
     if (!r.tag_name.startsWith(prefix))
       throw new Error(`${repo}: tag ${r.tag_name} lacks prefix "${prefix}"`)
     return { version: r.tag_name.slice(prefix.length), publishedAt: r.published_at }
   },
-  async crate(name, http) {
+  async crate(name, http, ctx = {}) {
     const r = await http.json(`https://crates.io/api/v1/crates/${name}`)
-    const version = r.crate.max_stable_version
+    const version = ctx.version ?? r.crate.max_stable_version
     const v = r.versions?.find((x) => x.num === version)
     return { version, publishedAt: v?.created_at }
   },
@@ -202,9 +207,9 @@ export const UPSTREAMS = {
     if (found.length === 0) throw new Error(`no stable ${line}.x in repository2-3.xml`)
     return { version: found.at(-1) }
   },
-  async npm(name, http) {
+  async npm(name, http, ctx = {}) {
     const r = await http.json(`https://registry.npmjs.org/${name}`)
-    const version = r['dist-tags'].latest
+    const version = ctx.version ?? r['dist-tags'].latest
     return { version, publishedAt: r.time[version] }
   },
   async temurin(major, http) {
@@ -223,22 +228,26 @@ export const UPSTREAMS = {
     }
     throw new Error('no stable-channel emulator in repository2-3.xml')
   },
-  async 'rust-nightly'(_arg, http) {
-    const date = (
-      await http.text('https://static.rust-lang.org/dist/channel-rust-nightly-date.txt')
-    ).trim()
+  async 'rust-nightly'(_arg, http, ctx = {}) {
+    const date =
+      ctx.version ??
+      (await http.text('https://static.rust-lang.org/dist/channel-rust-nightly-date.txt')).trim()
     return { version: date, publishedAt: `${date}T00:00:00Z` }
   },
-  async node(major, http) {
+  async node(major, http, ctx = {}) {
     const index = await http.json('https://nodejs.org/dist/index.json')
-    const r = index.find((x) => x.version.startsWith(`v${major}.`))
+    const r = index.find((x) =>
+      ctx.version ? x.version === `v${ctx.version}` : x.version.startsWith(`v${major}.`),
+    )
+    if (!r) throw new Error(`nodejs.org lists no ${ctx.version ?? `${major}.x`}`)
     return { version: r.version.slice(1), publishedAt: r.date }
   },
-  async 'rust-stable'(_arg, http) {
-    const toml = await http.text('https://static.rust-lang.org/dist/channel-rust-stable.toml')
+  async 'rust-stable'(_arg, http, ctx = {}) {
+    const channel = ctx.version ?? 'stable'
+    const toml = await http.text(`https://static.rust-lang.org/dist/channel-rust-${channel}.toml`)
     const date = toml.match(/^date = "([^"]+)"/m)?.[1]
     const version = toml.match(/\[pkg\.rust\]\nversion = "([0-9.]+)/)?.[1]
-    if (!version) throw new Error('no [pkg.rust] version in channel-rust-stable.toml')
+    if (!version) throw new Error(`no [pkg.rust] version in channel-rust-${channel}.toml`)
     return { version, publishedAt: date && `${date}T00:00:00Z` }
   },
 }
@@ -290,6 +299,30 @@ export async function staleRows(pins, http, { now = Date.now(), ctx = {} } = {})
   return rows
 }
 
+/**
+ * When `version` of `pin` was published, in ms: the newest Last-Modified of
+ * the files just downloaded for it, else the date its upstream gives. NaN when
+ * neither has one.
+ */
+export async function publishedAt(pin, version, lastModified, http) {
+  const newest = Math.max(...lastModified.map((d) => Date.parse(d ?? '')))
+  if (lastModified.length > 0 && !Number.isNaN(newest)) return newest
+  const [scheme, ...rest] = pin.upstream.split(':')
+  const found = await UPSTREAMS[scheme](rest.join(':'), http, { version })
+  return found.version === version ? Date.parse(found.publishedAt ?? '') : Number.NaN
+}
+
+/** Throw unless `published` (ms) is at least COOLDOWN_DAYS before `now`. */
+export function assertCooled(name, version, published, now = Date.now()) {
+  if (now - published >= COOLDOWN_DAYS * DAY_MS) return
+  const why = Number.isNaN(published)
+    ? 'has no publish date this script can read'
+    : `was published ${new Date(published).toISOString()}, less than ${COOLDOWN_DAYS} days ago`
+  throw new Error(
+    `${name} ${version} ${why}; nothing changed. For a security fix that cannot wait, or a date checked by hand: just pin-bump ${name} ${version} --allow-young`,
+  )
+}
+
 /** The command that bumps a stale row. */
 function bumpLine(r) {
   return `just pin-bump ${r.name} ${r.latest}`
@@ -335,9 +368,10 @@ export function httpClient() {
   }
 }
 
-async function sha256OfUrl(url) {
+async function sha256OfUrl(url, lastModified) {
   const res = await fetch(url, { redirect: 'follow' })
   if (!res.ok) throw new Error(`GET ${url}: ${res.status}`)
+  lastModified.push(res.headers.get('last-modified'))
   return createHash('sha256')
     .update(Buffer.from(await res.arrayBuffer()))
     .digest('hex')
@@ -345,18 +379,26 @@ async function sha256OfUrl(url) {
 
 async function main(argv) {
   const pinsPath = join(ROOT, 'pins.txt')
-  const [cmd, name, version] = argv
+  const [cmd, name, version, flag] = argv
   if (cmd === 'bump') {
-    if (!name || !version) throw new Error('usage: pins.mjs bump <name> <version>')
+    if (!name || !version || (flag && flag !== '--allow-young'))
+      throw new Error('usage: pins.mjs bump <name> <version> [--allow-young]')
+    const checkAge = async (pin, lastModified) => {
+      if (flag) return
+      assertCooled(name, version, await publishedAt(pin, version, lastModified, httpClient()))
+    }
     const file = FILE_PINS.find((p) => p.name === name)
     if (file) {
+      await checkAge(file, [])
       const path = join(ROOT, file.file)
       writeFileSync(path, file.write(readFileSync(path, 'utf8'), version))
       console.log(`${file.file}: ${version}`)
       return 0
     }
     const before = readFileSync(pinsPath, 'utf8')
-    const after = await bumpText(before, name, version, sha256OfUrl)
+    const lastModified = []
+    const after = await bumpText(before, name, version, (url) => sha256OfUrl(url, lastModified))
+    await checkAge(parsePins(before).versions.get(name), lastModified)
     writeFileSync(pinsPath, after)
     console.log(`pins.txt: ${name} -> ${version}; review the sha256 diff before committing`)
     return 0
@@ -371,7 +413,7 @@ async function main(argv) {
     if (process.env['GITHUB_STEP_SUMMARY']) appendFileSync(process.env['GITHUB_STEP_SUMMARY'], md)
     return rows.some((r) => r.status === 'stale' || r.status === 'error') ? 1 : 0
   }
-  throw new Error('usage: pins.mjs bump <name> <version> | stale')
+  throw new Error('usage: pins.mjs bump <name> <version> [--allow-young] | stale')
 }
 
 if (import.meta.main) {
