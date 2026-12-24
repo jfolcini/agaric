@@ -1856,6 +1856,22 @@ describe('PageHeader breadcrumb', () => {
     ).toContainEqual(expect.objectContaining({ pattern: 'work/project-alpha/*' }))
   })
 
+  it('opens a folder behind the … of a deep path', async () => {
+    const user = userEvent.setup()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="a/b/c/d/e/f" />)
+
+    await user.click(screen.getByRole('button', { name: t('breadcrumb.showHidden') }))
+    await user.click(await screen.findByRole('menuitem', { name: 'b' }))
+
+    await waitFor(() => expect(useNavigationStore.getState().currentView).toBe('pages'))
+    expect(
+      selectPageFiltersForSpace(
+        usePageBrowserFiltersStore.getState(),
+        useSpaceStore.getState().currentSpaceId,
+      ),
+    ).toContainEqual(expect.objectContaining({ pattern: 'a/b/*' }))
+  })
+
   it('a11y: no violations with breadcrumb', async () => {
     const { container } = renderPageHeader(
       <PageHeader pageId="PAGE_1" title="work/project-alpha/tasks" />,

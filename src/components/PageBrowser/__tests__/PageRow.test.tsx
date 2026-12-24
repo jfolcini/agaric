@@ -89,7 +89,6 @@ describe('PageRow', () => {
     expect(container.querySelector('#page-row-abc')).not.toBeNull()
   })
 
-  // SVG icons, not text glyphs a system may draw as colour emoji.
   it('stands where the list places it, over its whole width', () => {
     render(<PageRow {...baseProps({ virtualRowStart: 88 })} />)
     expect(screen.getByRole('row')).toHaveStyle({
@@ -101,6 +100,7 @@ describe('PageRow', () => {
     })
   })
 
+  // SVG icons, not text glyphs a system may draw as colour emoji.
   it('shows the link and block counts with an SVG icon each when counts > 0', () => {
     const { container } = render(
       <PageRow {...baseProps({ inboundLinkCount: 5, childBlockCount: 12 })} />,

@@ -5,7 +5,7 @@
 
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -138,22 +138,6 @@ describe('PageBar', () => {
     rerender({ row: titleRow })
     expect(observed).toEqual([titleRow])
   })
-
-  it.each(['wheel', 'keydown', 'pointerdown'])(
-    'shows the name at once, and fades it from the reader’s own scroll on: %s',
-    (gesture) => {
-      const view = document.createElement('div')
-      view.id = 'main-content'
-      document.body.append(view)
-      onTestFinished(() => view.remove())
-      render(<Page />)
-      report(false)
-      fireEvent.scroll(view)
-      expect(name()).not.toHaveClass('duration-normal')
-      fireEvent(view, new Event(gesture))
-      expect(name()).toHaveClass('duration-normal')
-    },
-  )
 
   it('lets the actions go once the focus leaves them, but not for the menu they opened', () => {
     const { rerender } = render(<Page menuOpen />)

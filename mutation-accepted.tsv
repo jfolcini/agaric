@@ -639,8 +639,6 @@ frontend	src/components/agenda/AgendaResults.tsx	OptionalChaining	9	1	pageId={ro
 frontend	src/components/agenda/AgendaResults.tsx	StringLiteral	41	1	pageId={row.group.blocks[0]?.page_id ?? ''}
 # DuePanel: no page has either id, so no icon shows.
 frontend	src/components/agenda/DuePanel.tsx	StringLiteral	29	1	<PageIcon pageId={pageId ?? ''} className="me-1 align-[-1px]" />
-# ActivityFeed: `markReverted` never changes, nor does `t`: the app has one language.
-frontend	src/components/agent-access/ActivityFeed.tsx	ArrayDeclaration	1	1	[markReverted, t],
 # CreateAgentDialog: the extra id has no mode, so the filter drops it.
 frontend	src/components/agent-access/CreateAgentDialog.tsx	ArrayDeclaration	34	1	const readOnlyIds = (spaceIds ?? []).filter((id) => spaceModes.get(id) === 'read_only')
 # DateEditor: for the type: neither text is a date, so both give no day.
@@ -700,8 +698,6 @@ frontend	src/components/pages/PageAliasSection.tsx	OptionalChaining	20	1	onFocus
 frontend	src/components/pages/PageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
 # PageEditor: for the type: only a canvas has none, and it is not shown with this. The other `?.` of the line is killed by 'writes at the end of a page in page mode, once its editor is there'. Only the `pageMode.editorRef.current?.writeAtEnd()` arm: the other mutants that share its key are killed.
 frontend	src/components/pages/PageEditor.tsx	OptionalChaining	28	1	<WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
-# PageHeader: React's key: a crumb keeps its place among its siblings, which updates it in place without one.
-frontend	src/components/pages/PageHeader.tsx	StringLiteral	5	1	id: `${i}-${segment}`,
 # PageHeader: a state setter never changes.
 frontend	src/components/pages/PageHeader.tsx	ArrayDeclaration	1	1	[holdActions],
 # PageHeader: a listener left behind finds nothing unsaved.
