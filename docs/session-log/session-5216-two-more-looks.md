@@ -1,4 +1,4 @@
-# Session 5214 — Two more looks: Fly agaric and Foxfire
+# Session 5216 — Two more looks: Fly agaric and Foxfire
 
 Issue #7791, on the model of #7594. *Look* now offers Plain, Spore print, Fly agaric and Foxfire. Spore print stays the default.
 
