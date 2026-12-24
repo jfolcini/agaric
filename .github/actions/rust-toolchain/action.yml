@@ -1,7 +1,8 @@
 name: Rust toolchain
 description: >-
   `rustup toolchain install` + `rustup default` for an exact toolchain, using
-  the rustup every GitHub-hosted image already ships. It replaces
+  the rustup every GitHub-hosted image already ships, checked against the
+  channel manifest pins.txt pins. It replaces
   dtolnay/rust-toolchain, whose `v1` tag moves under the SHA pin: each move
   failed zizmor's `ref-version-mismatch` audit until someone re-pinned by hand
   (#3434, #4502, #5116, #5230).
@@ -48,5 +49,6 @@ runs:
         # rust-cache entries, coloured cargo logs. A workflow's own value wins.
         [ -n "${CARGO_INCREMENTAL+set}" ] || echo CARGO_INCREMENTAL=0 >> "$GITHUB_ENV"
         [ -n "${CARGO_TERM_COLOR+set}" ] || echo CARGO_TERM_COLOR=always >> "$GITHUB_ENV"
+        bash scripts/pins.sh verify-rust "$TOOLCHAIN"
         # Fails the step if the toolchain does not run; the version is the pin.
         rustc "+$TOOLCHAIN" --version >/dev/null

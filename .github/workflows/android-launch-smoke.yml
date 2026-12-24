@@ -70,14 +70,8 @@ jobs:
       - name: Set up JDK 17
         uses: ./.github/actions/openjdk
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          log-accepted-android-sdk-licenses: false
-          packages: >
-            platforms;android-36
-            build-tools;${{ steps.pins.outputs.android_build_tools }}
-            ndk;${{ steps.pins.outputs.android_ndk }}
+      - name: Install the Android platform, build-tools and NDK (sha256-checked)
+        run: bash scripts/install-android-sdk.sh
 
       - name: Install Node.js
         uses: ./.github/actions/setup-node
@@ -157,7 +151,7 @@ jobs:
             echo "::error::expected APK not found at $src"
             exit 1
           fi
-          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          build_tools="$ANDROID_HOME/build-tools/$(bash scripts/pins.sh version android-build-tools)"
           keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.jks" -storepass android -keypass android \
             -alias smoke -keyalg RSA -keysize 2048 -validity 1 -dname "CN=agaric launch smoke"
           "$build_tools/zipalign" -P 16 -f 4 "$src" "$RUNNER_TEMP/aligned.apk"
@@ -166,29 +160,24 @@ jobs:
             --out "$RUNNER_TEMP/launch-smoke.apk" "$RUNNER_TEMP/aligned.apk"
 
       - name: Enable KVM
-        # Hardware acceleration on the hosted runner, as the emulator action documents.
+        # Hardware acceleration on the hosted runner: the emulator needs it.
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Install the Android emulator and its system image (sha256-checked)
+        run: bash scripts/install-android-sdk.sh emulator
+
       - name: Launch the APK on an emulator, then check insets, persistence, entry points and reminders
         # No AVD cache: a key this job alone reads costs every other lane its
         # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
-        # Each `script` line runs in its own shell and a non-zero exit fails
-        # the step, so a later check never runs on an app that did not launch.
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: 34
-          arch: x86_64
-          target: default
-          # Emulator 37.2.13 (stable channel). Unset, the action installs whatever
-          # sdkmanager offers that day.
-          emulator-build: ${{ steps.pins.outputs.android_emulator }}
-          emulator-boot-timeout: 300
-          script: |
-            node scripts/android-launch-smoke.mjs "$RUNNER_TEMP/launch-smoke.apk"
-            node scripts/android-e2e-safe-area.mjs
-            node scripts/android-e2e-persist.mjs
-            node scripts/android-e2e-entry-points.mjs
-            node scripts/android-e2e-reminders.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/boot-emulator.sh
+          node scripts/android-launch-smoke.mjs "$RUNNER_TEMP/launch-smoke.apk"
+          node scripts/android-e2e-safe-area.mjs
+          node scripts/android-e2e-persist.mjs
+          node scripts/android-e2e-entry-points.mjs
+          node scripts/android-e2e-reminders.mjs

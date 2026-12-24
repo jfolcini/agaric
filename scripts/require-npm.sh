@@ -51,16 +51,21 @@ major="$(npm_major)"
 if [ "$major" -lt "$floor" ]; then
   if [ "$install" -eq 1 ]; then
     echo "npm $(npm -v) is older than the required npm ${floor}+ — installing npm@${pin} into $(npm prefix -g)…"
-    # The pinned npm installs itself: an older npm that replaces its own files
-    # mid-install can crash (npm 10 -> 12: MODULE_NOT_FOUND). Run from outside
-    # the repo so the project .npmrc and engines gate do not apply.
-    (cd / && npx -y "npm@${pin}" install -g "npm@${pin}")
+    # The pinned npm installs itself, from the tarball pins.txt pins: an older
+    # npm that replaces its own files mid-install can crash (npm 10 -> 12:
+    # MODULE_NOT_FOUND). Run from outside the repo so the project .npmrc and
+    # engines gate do not apply; its `ignore-scripts` is then said here.
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    bash scripts/pins.sh fetch npm any "$tmp/npm.tgz"
+    tar -xzf "$tmp/npm.tgz" -C "$tmp"
+    (cd / && node "$tmp/package/bin/npm-cli.js" install -g --offline --ignore-scripts "$tmp/npm.tgz")
     hash -r
     major="$(npm_major)"
   fi
   if [ "$major" -lt "$floor" ]; then
     echo "error: npm $(npm -v) at $(command -v npm) is older than the required npm ${floor}+ (engines.npm in package.json)." >&2
-    echo "       Fix: run 'bash scripts/setup.sh' (or 'npx -y npm@${pin} install -g npm@${pin}')." >&2
+    echo "       Fix: run 'bash scripts/setup.sh' (or 'bash scripts/require-npm.sh --install')." >&2
     exit 1
   fi
 fi

@@ -167,9 +167,9 @@ jobs:
         # The classifier picks a UI change's e2e specs with node
         # (`e2e-related.sh --pr-tier`); on a node that cannot run those scripts
         # it would run both e2e lanes whole on every PR, and say so only in its log.
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
       - id: classify
         shell: bash
@@ -633,7 +633,7 @@ jobs:
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
 
       - name: Install sqruff (sha256-checked)
-        uses: ./.github/actions/install-sqruff
+        run: bash scripts/pins.sh install sqruff
 
       # ci/path-conditional-jobs: the cargo-* plugins are invoked only by the
       # Rust prek hooks (cargo-deny/cargo-machete) + the cargo deny steps below,

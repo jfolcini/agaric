@@ -143,7 +143,8 @@ updates:
   #                   exactly; its own PR, so a UI regression points at it.
   #   • vitest      — runner + matchers + DOM env must agree.
   #   • playwright  — `@playwright/test` and the `playwright` runtime
-  #                   ship as a pair.
+  #                   ship as a pair. When a bump moves the browser, the
+  #                   e2e jobs fail naming the two `just pin-bump`s it needs.
   #   • lint-and-build — oxlint, oxfmt, typescript, vite, tslib — bumping
   #                   these together avoids tsc/oxc rule churn
   #                   landing across multiple PRs in the same week.

@@ -276,8 +276,8 @@ jobs:
         # default ubuntu-24.04 runner leaves free → "No space left on device"
         # (run 26804729629, android-build). Reclaim the large preinstalled
         # toolchains this job never uses BEFORE the SDK/NDK install and the
-        # builds. The preinstalled Android NDKs are removed too — `setup-android`
-        # below reinstalls the single pinned NDK this build needs. ~20-25 GB
+        # builds. The preinstalled Android NDKs are removed too; the install
+        # below brings the single pinned NDK this build needs. ~20-25 GB
         # recovered. The "Disk usage" step at the end of the job prints `df`
         # when it fails.
         run: |
@@ -325,15 +325,8 @@ jobs:
       - name: Set up JDK 17
         uses: ./.github/actions/openjdk
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          # Do not print the accepted licence texts.
-          log-accepted-android-sdk-licenses: false
-          packages: >
-            platforms;android-36
-            build-tools;${{ steps.pins.outputs.android_build_tools }}
-            ndk;${{ steps.pins.outputs.android_ndk }}
+      - name: Install the Android platform, build-tools and NDK (sha256-checked)
+        run: bash scripts/install-android-sdk.sh
 
       - name: Install Node.js
         uses: ./.github/actions/setup-node

@@ -24,20 +24,17 @@ runs:
       run: |
         version=$(node -p "require('@playwright/test/package.json').version")
         echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "chromium=$(bash scripts/pins.sh version chromium)" >> "$GITHUB_OUTPUT"
 
     # Each cache saves only on `main`: a PR's save is scoped to
     # `refs/pull/<n>/merge`, which nothing else restores (#5853).
     - name: Cache Playwright browsers
-      # `playwright install` below is idempotent, so a `restore-keys` partial
-      # hit is a safe base layer.
       id: playwright-cache
       if: github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-        restore-keys: |
-          playwright-${{ runner.os }}-
+        key: chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.chromium }}
 
     - name: Restore Playwright browsers
       id: playwright-restore
@@ -45,9 +42,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-        restore-keys: |
-          playwright-${{ runner.os }}-
+        key: chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.chromium }}
 
     - name: Prepare apt (free dpkg lock, bound downloads)
       uses: ./.github/actions/prepare-apt
@@ -203,16 +198,7 @@ runs:
         fi
         exit "${status}"
 
-    - name: Install Playwright browser binaries (on cache miss)
+    - name: Install Chromium (sha256-checked, on cache miss)
       if: (steps.playwright-cache.outputs.cache-hit || steps.playwright-restore.outputs.cache-hit) != 'true'
       shell: bash
-      run: |
-        for attempt in 1 2 3; do
-          if timeout 360 npx playwright install chromium; then
-            exit 0
-          fi
-          echo "::warning::playwright install chromium attempt ${attempt} stalled/failed; retrying"
-          sleep 15
-        done
-        echo "::error::playwright install chromium failed after 3 attempts"
-        exit 1
+      run: timeout 600 bash scripts/install-chromium.sh

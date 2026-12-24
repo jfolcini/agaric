@@ -1,6 +1,6 @@
 // Tests for pins.txt, scripts/pins.mjs and scripts/pins.sh.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -114,6 +114,21 @@ void describe('bumpText', () => {
     await assert.rejects(bumpText(FIXTURE, 'nope', '1', hash, old), /no version line for nope/)
     await assert.rejects(bumpText(FIXTURE, 'tool', '9', fail('GET failed'), old), /GET failed/)
     await assert.rejects(bumpText(FIXTURE, 'tool', '9', hash, fail('too young')), /too young/)
+  })
+})
+
+void describe('bumpText on a pin whose version or file name is elsewhere', () => {
+  const old = () => Promise.resolve()
+  void it('rehashes the asset of a file pin, which has no version line', async () => {
+    const text = `asset node any ${sha('a')} https://example.com/v{version}.tgz\n`
+    const hash = (url) => Promise.resolve(url === 'https://example.com/v9.tgz' ? sha('b') : '')
+    assert.equal(await bumpText(text, 'node', '9', hash, old), text.replace(sha('a'), sha('b')))
+  })
+
+  void it('refuses a url without {version} that still gives the file pinned now', async () => {
+    const text = `version ndk 1.0 -\nasset ndk any ${sha('a')} https://example.com/r1.zip\n`
+    const same = () => Promise.resolve(sha('a'))
+    await assert.rejects(bumpText(text, 'ndk', '2.0', same, old), /r1\.zip is still the file/)
   })
 })
 
@@ -272,6 +287,54 @@ void describe('upstream readers', () => {
     await assert.rejects(UPSTREAMS['android-sdk']('ndk;26', http), /no stable ndk;26/)
   })
 
+  void it('android-archive reads the revision in the archive name of that one package', async () => {
+    const pkg = (path, url) => `<remotePackage path="${path}"><url>${url}</url></remotePackage>`
+    const http = fakeHttp({
+      'repository/repository2-3.xml':
+        pkg('platforms;android-37.0-ext9', 'platform-37.0-ext9_r05.zip') +
+        pkg('platforms;android-37.0', 'platform-37.0_r02.zip') +
+        pkg('platforms;android-38', ''),
+      'sys-img/android/sys-img2-3.xml': pkg(
+        'system-images;android-34;default;x86_64',
+        'x86_64-34_r04.zip',
+      ),
+    })
+    const read = UPSTREAMS['android-archive']
+    assert.deepEqual(await read('platforms;android-37.0', http), { version: '37.0_r02' })
+    assert.deepEqual(await read('system-images;android-34;default;x86_64', http), {
+      version: '34_r04',
+    })
+    await assert.rejects(read('platforms;android-38', http), /no platforms;android-38 archive/)
+  })
+
+  void it("playwright reads the browser version of package-lock.json's Playwright", async () => {
+    const http = fakeHttp({
+      '/v1.66.0/packages/playwright-core/browsers.json': {
+        browsers: [{ name: 'chromium', browserVersion: '160.0.1.2' }],
+      },
+    })
+    const ctx = {
+      packageLock: { packages: { 'node_modules/playwright-core': { version: '1.66.0' } } },
+    }
+    assert.deepEqual(await UPSTREAMS.playwright('chromium', http, ctx), {
+      version: '160.0.1.2',
+      exact: true,
+    })
+    await assert.rejects(UPSTREAMS.playwright('webkit', http, ctx), /no webkit in Playwright 1\.66/)
+  })
+
+  void it('engines reads the first x.y.z of that tool, and no other key', () => {
+    const packageJson = { engines: { npm: '11.0.0', node: '^24.2.1 || >=26.1.0' } }
+    assert.deepEqual(UPSTREAMS.engines('node', undefined, { packageJson }), {
+      version: '24.2.1',
+      exact: true,
+    })
+    assert.throws(
+      () => UPSTREAMS.engines('yarn', undefined, { packageJson }),
+      /no x\.y\.z in package\.json's engines\.yarn/,
+    )
+  })
+
   void it('npm reads the latest dist-tag and its publish time', async () => {
     const http = fakeHttp({
       'registry.npmjs.org/npm': {
@@ -415,8 +478,9 @@ void describe('pins.sh agrees with pins.mjs on the real pins.txt', () => {
     execFileSync('bash', [join(ROOT, 'scripts/pins.sh'), ...args], { encoding: 'utf8' }).trim()
   void it('for every version and asset', () => {
     for (const v of versions.values()) assert.equal(sh('version', v.name), v.version, v.name)
+    for (const p of FILE_PINS) assert.equal(sh('version', p.name), filePinVersion(p), p.name)
     for (const a of assets.filter((x) => x.platform !== 'any')) {
-      const version = versions.get(a.name).version
+      const version = sh('version', a.name)
       assert.equal(
         sh('asset', a.name, a.platform),
         `${a.sha256} ${expandUrl(a.url, version)}`,
@@ -560,6 +624,31 @@ void describe('pins.sh install', () => {
     })
   })
 
+  void it("reads tauri-driver's version from cargo's record of what it installed", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pins-driver-'))
+    const run = (version) => {
+      writeFileSync(join(dir, 'cargo'), `#!/bin/sh\necho 'tauri-driver v${version} (/crate):'\n`, {
+        mode: 0o755,
+      })
+      return spawnSync('bash', [join(ROOT, 'scripts/pins.sh'), 'install', 'tauri-driver'], {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env['PATH']}`,
+          PINS_FILE: join(dir, 'pins.txt'),
+        },
+        encoding: 'utf8',
+      }).stderr
+    }
+    try {
+      writeFileSync(join(dir, 'pins.txt'), 'version tauri-driver 1.2.3 -\n')
+      writeFileSync(join(dir, 'tauri-driver'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+      assert.equal(run('1.2.3'), '')
+      assert.match(run('1.2.2'), /no `asset tauri-driver/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   void it('fails naming an older copy that stays first on PATH', () => {
     install('tool.tar.gz', tarball('tool'), (run, dir, stub) => {
       stub('tool', 'echo "tool 1.2.2"')
@@ -569,6 +658,50 @@ void describe('pins.sh install', () => {
           /bin\/tool comes before .* hides tool 1\.2\.3; delete it/.test(e.stderr.toString()),
       )
     })
+  })
+})
+
+void describe('pins.sh verify-rust', () => {
+  const manifest = (...hashes) => hashes.map((h) => `hash = "${sha(h)}"\n`).join('')
+  /** Verify a toolchain whose kept manifest has `kept`, against a pinned one with `a` and `b`. */
+  const verify = (kept, toolchain = '1.2.3') => {
+    const dir = mkdtempSync(join(tmpdir(), 'pins-rust-'))
+    try {
+      const lib = join(dir, 'rustup/toolchains/1.2.3-x86_64-unknown-linux-gnu/lib/rustlib')
+      mkdirSync(lib, { recursive: true })
+      writeFileSync(join(lib, 'multirust-channel-manifest.toml'), kept)
+      writeFileSync(join(dir, 'channel'), manifest('a', 'b'))
+      const digest = createHash('sha256').update(manifest('a', 'b')).digest('hex')
+      writeFileSync(join(dir, 'rust-toolchain.toml'), 'channel = "1.2.3"\n')
+      writeFileSync(join(dir, 'pins.txt'), `asset rust any ${digest} https://example.com/channel\n`)
+      mkdirSync(join(dir, 'bin'))
+      writeFileSync(
+        join(dir, 'bin/curl'),
+        `#!/usr/bin/env bash\nwhile [ "$1" != -o ]; do shift; done\ncp '${join(dir, 'channel')}' "$2"\n`,
+      )
+      chmodSync(join(dir, 'bin/curl'), 0o755)
+      execFileSync('bash', [join(ROOT, 'scripts/pins.sh'), 'verify-rust', toolchain], {
+        env: {
+          ...process.env,
+          PATH: `${join(dir, 'bin')}:${process.env['PATH']}`,
+          RUSTUP_HOME: join(dir, 'rustup'),
+          PINS_FILE: join(dir, 'pins.txt'),
+        },
+        stdio: 'pipe',
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  void it('accepts a manifest whose hashes are all in the pinned one', () => {
+    verify(manifest('b'))
+  })
+
+  void it('refuses an unknown hash, a manifest without hashes and another toolchain', () => {
+    assert.throws(() => verify(manifest('a', 'c')), /1 component hashes .* are not in/)
+    assert.throws(() => verify('xz_url = "x"\n'), /no component hash in/)
+    assert.throws(() => verify(manifest('a'), '1.2.4'), /1\.2\.4 is not the pinned rust/)
   })
 })
 
@@ -596,39 +729,19 @@ const inPinsDir = (files, fn) => {
 
 void describe('pins.sh github-output', () => {
   const RUST_TOOLCHAIN = '[toolchain]\n# channel = "0.0.0"\nchannel = "1.90.0"\n'
-  const PACKAGE =
-    '{\n  "engines": {\n    "npm": "11.0.0",\n    "node": "^24.2.1 || >=26.1.0"\n  }\n}\n'
-  const NO_CHANNEL = /no `channel = "<version>"` line in .*rust-toolchain\.toml/
-  const NO_FLOOR = /no x\.y\.z in engines\.node of .*package\.json/
+  const NO_CHANNEL = /no version of rust beside|rust-toolchain\.toml: No such file/
 
-  void it("adds rust-toolchain.toml's channel and the engines.node floor to the pins", () => {
-    const lines = inPinsDir(
-      { 'rust-toolchain.toml': RUST_TOOLCHAIN, 'package.json': PACKAGE },
-      githubOutput,
-    )
-    assert.deepEqual(lines, ['tool_x=1.0.0', 'rust=1.90.0', 'node_floor=24.2.1'])
+  void it("adds rust-toolchain.toml's channel to the pins", () => {
+    const lines = inPinsDir({ 'rust-toolchain.toml': RUST_TOOLCHAIN }, githubOutput)
+    assert.deepEqual(lines, ['tool_x=1.0.0', 'rust=1.90.0'])
   })
 
-  void it('fails, writing nothing, when either file has no version', () => {
-    /** @type {[Record<string, string>, RegExp][]} */
-    const cases = [
-      [{ 'package.json': PACKAGE }, NO_CHANNEL],
-      [{ 'rust-toolchain.toml': '[toolchain]\n', 'package.json': PACKAGE }, NO_CHANNEL],
-      [{ 'rust-toolchain.toml': RUST_TOOLCHAIN }, NO_FLOOR],
-      [
-        {
-          'rust-toolchain.toml': RUST_TOOLCHAIN,
-          'package.json':
-            '{\n  "engines": {\n    "npm": "11.0.0"\n  },\n  "x": {\n    "node": "24.0.0"\n  }\n}\n',
-        },
-        NO_FLOOR,
-      ],
-    ]
-    for (const [files, message] of cases) {
+  void it('fails, writing nothing, when the file has no version', () => {
+    for (const files of [{}, { 'rust-toolchain.toml': '[toolchain]\n' }]) {
       inPinsDir(files, (pinsFile, out) => {
         assert.throws(
           () => githubOutput(pinsFile, out),
-          (/** @type {{ stderr: Buffer }} */ e) => message.test(e.stderr.toString()),
+          (/** @type {{ stderr: Buffer }} */ e) => NO_CHANNEL.test(e.stderr.toString()),
         )
         assert.equal(readFileSync(out, 'utf8'), '')
       })
@@ -661,7 +774,7 @@ void describe('workflows read versions from pins.txt', () => {
       }
     }
   })
-  void it('hard-codes no version of a pinned tool in a `tool:` list, emulator-build, toolchain, node-version or Android SDK package', () => {
+  void it('hard-codes no version of a pinned tool in a `tool:` list, toolchain, node-version or Android SDK package', () => {
     for (const f of files) {
       for (const line of readFileSync(join(ROOT, f), 'utf8').split('\n')) {
         const tool = line.match(/^\s*tool:\s*(.*)$/)?.[1]
@@ -670,11 +783,7 @@ void describe('workflows read versions from pins.txt', () => {
           if (versions.has(name))
             assert.match(version ?? '', /steps\.pins\.outputs/, `${f}: ${entry.trim()}`)
         }
-        if (
-          /^\s*emulator-build:|^\s*(toolchain|node-version):\s*\d|\b(ndk|build-tools)[;/]\d/.test(
-            line,
-          )
-        )
+        if (/^\s*(toolchain|node-version):\s*\d|\b(ndk|build-tools)[;/]\d/.test(line))
           assert.match(line, /steps\.pins\.outputs/, `${f}: ${line.trim()}`)
       }
     }

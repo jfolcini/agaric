@@ -261,7 +261,7 @@ android_only_re='^src-tauri/gen/android/'
 # `scripts/check-android-trigger.mjs` asserts every literal path `android_re`
 # lists still exists, so it names each one plainly.
 desktop_re='^(packaging/appimagehub/[^/]*\.appdata\.xml$|src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(in-jammy\.sh|fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
-android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/(agaric-store|agaric-sync)/Cargo\.toml$|src-tauri/build\.rs$|src-tauri/capabilities/|src-tauri/src/android_jni\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block)\.rs$|scripts/patch-android-build\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$|\.github/actions/|\.github/gradle/)'
+android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/(agaric-store|agaric-sync)/Cargo\.toml$|src-tauri/build\.rs$|src-tauri/capabilities/|src-tauri/src/android_jni\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block)\.rs$|pins\.txt$|scripts/(patch-android-build|install-android-sdk)\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$|\.github/actions/|\.github/gradle/)'
 
 # A lane's own definition: `_validate.yml` and the composites its jobs run
 # through. Such a change runs every `_validate.yml` lane whole, so the PR that
@@ -347,7 +347,7 @@ vitest_only_re='^(scripts/|src-tauri/)'
 # and these scripts pick and deal the specs it runs: this classifier,
 # `e2e-related.sh` with the area lib it sources, and the coverage map and
 # shard dealer.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|install-chromium\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else, but for the two files a test reads: no other suite,

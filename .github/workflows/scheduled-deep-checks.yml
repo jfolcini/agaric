@@ -1649,9 +1649,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every shard's output
@@ -1970,9 +1970,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every group's reports
@@ -2107,9 +2107,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download cargo-mutants survivor list
@@ -2323,45 +2323,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Restore the accumulated fuzz corpus (#4496)
-        # Coverage-guided fuzzing reaches depth only if the corpus ACCUMULATES
-        # across weekly runs; without it every run re-explores the shallow
-        # frontier `-max_total_time` reaches from the committed seeds, and
-        # reports `ok` for doing so. The corpus lives in a 90-day `fuzz-corpus`
-        # artifact, not the Actions cache: under the shared quota's LRU
-        # eviction a weekly entry was gone before the next run (#5853).
-        #
-        # This takes the newest unexpired `fuzz-corpus` artifact from a `main`
-        # run and unions it with the committed seeds. None found (the first
-        # run, or 90 days without an upload) fuzzes from the seeds alone. A
-        # feature-branch dispatch also starts from main's corpus, and uploads
-        # nothing.
-        #
-        # `continue-on-error` so a failed lookup or download still fuzzes from
-        # the seeds. The cmin and upload steps are gated on this step's
-        # `outcome`, so such a run never publishes a seeds-only corpus as the
-        # newest artifact.
-        id: corpus-restore
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          run_id="$(gh api "repos/$GH_REPO/actions/artifacts?name=fuzz-corpus&per_page=100" --jq '
-            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
-            | max_by(.created_at) | .workflow_run.id // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::warning::no fuzz-corpus artifact from main: fuzzing from the committed seeds only. Expected on the first run after #5853; on any later run suspect the upload step."
-          else
-            # Into a scratch dir first: `gh run download` refuses to overwrite a
-            # file, and `corpus/` already holds the committed seeds.
-            gh run download "$run_id" --name fuzz-corpus --dir "$RUNNER_TEMP/fuzz-corpus"
-            cp -R "$RUNNER_TEMP/fuzz-corpus/." src-tauri/fuzz/corpus/
-            echo "corpus restored from run $run_id (warm start)"
-          fi
-          find src-tauri/fuzz/corpus -type f | wc -l | xargs echo "corpus files on disk before fuzzing:"
-
       - name: Prepare apt (free dpkg lock, bound downloads)
         uses: ./.github/actions/prepare-apt
 
@@ -2417,6 +2378,47 @@ jobs:
         # RUSTUP_TOOLCHAIN: a bare `cargo` here would pull the repo's pinned
         # toolchain (see the target-list step).
         run: RUSTUP_TOOLCHAIN="$FUZZ_TOOLCHAIN" bash scripts/pins.sh install cargo-fuzz
+
+      - name: Restore the accumulated fuzz corpus (#4496)
+        # After every install, so that no step that fills a shared cache runs
+        # with a downloaded artifact in the tree.
+        # Coverage-guided fuzzing reaches depth only if the corpus ACCUMULATES
+        # across weekly runs; without it every run re-explores the shallow
+        # frontier `-max_total_time` reaches from the committed seeds, and
+        # reports `ok` for doing so. The corpus lives in a 90-day `fuzz-corpus`
+        # artifact, not the Actions cache: under the shared quota's LRU
+        # eviction a weekly entry was gone before the next run (#5853).
+        #
+        # This takes the newest unexpired `fuzz-corpus` artifact from a `main`
+        # run and unions it with the committed seeds. None found (the first
+        # run, or 90 days without an upload) fuzzes from the seeds alone. A
+        # feature-branch dispatch also starts from main's corpus, and uploads
+        # nothing.
+        #
+        # `continue-on-error` so a failed lookup or download still fuzzes from
+        # the seeds. The cmin and upload steps are gated on this step's
+        # `outcome`, so such a run never publishes a seeds-only corpus as the
+        # newest artifact.
+        id: corpus-restore
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api "repos/$GH_REPO/actions/artifacts?name=fuzz-corpus&per_page=100" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
+            | max_by(.created_at) | .workflow_run.id // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::warning::no fuzz-corpus artifact from main: fuzzing from the committed seeds only. Expected on the first run after #5853; on any later run suspect the upload step."
+          else
+            # Into a scratch dir first: `gh run download` refuses to overwrite a
+            # file, and `corpus/` already holds the committed seeds.
+            gh run download "$run_id" --name fuzz-corpus --dir "$RUNNER_TEMP/fuzz-corpus"
+            cp -R "$RUNNER_TEMP/fuzz-corpus/." src-tauri/fuzz/corpus/
+            echo "corpus restored from run $run_id (warm start)"
+          fi
+          find src-tauri/fuzz/corpus -type f | wc -l | xargs echo "corpus files on disk before fuzzing:"
 
       - name: Fuzz each parser target
         working-directory: src-tauri/fuzz
@@ -2874,9 +2876,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download per-target fuzz status
@@ -3106,7 +3108,7 @@ jobs:
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
 
       - name: Install sqruff (sha256-checked)
-        uses: ./.github/actions/install-sqruff
+        run: bash scripts/pins.sh install sqruff
 
       - name: Install cargo plugins via prebuilt binaries
         # cargo-deny/cargo-machete are invoked by prek Rust hooks.
@@ -3212,17 +3214,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read pins.txt
-        id: pins
-        run: bash scripts/pins.sh github-output
-
       - name: Install Node at the `engines.node` floor
         # The Node floor is checked weekly here, not per PR. The exact floor
-        # of `engines.node` (pins.sh reads its first x.y.z), not a floating 24,
-        # so the lane tests the lowest version we claim to support.
+        # of `engines.node`, not a floating 24, so the lane tests the lowest
+        # version we claim to support. `stale-pins` goes red when the pin and
+        # `engines.node` differ.
         uses: ./.github/actions/setup-node
         with:
-          node-version: ${{ steps.pins.outputs.node_floor }}
+          pin: node-floor
           cache: npm
 
       - name: Install npm dependencies (Node floor)
@@ -3278,9 +3277,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Compare every pin with its upstream
@@ -3494,9 +3493,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: File, update or close the single scheduled-failure tracking issue

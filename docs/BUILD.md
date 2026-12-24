@@ -52,7 +52,7 @@ A few specifics for that environment:
 
 Nearly every hook in `prek.toml` is `language = "system"` — it shells out to a binary that must already be on PATH, or your first `git commit` aborts. `scripts/setup-hooks.sh` (run by `npm run setup` / `just install-hooks`) installs that toolchain, mirroring CI's install set in `.github/workflows/_validate.yml` so the local gate matches CI:
 
-- **Pinned tools**, each through `bash scripts/pins.sh install <pin>` at its version and sha256 in `pins.txt`: `just`, `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `taplo-cli`, `prek`, `zizmor`, `shellcheck`, `shfmt`, `cargo-nextest` and `lychee` as upstream's release binary, and `sqlx-cli` compiled from its crate, which takes a minute or two. A differing copy already on PATH, such as one from `apt` or `brew`, is replaced in `~/.cargo/bin`. There is no fallback: a download that fails or does not match its sha256 says so, and so does a platform upstream has no build for (`cargo-deny` on an Intel Mac). `shfmt` reads its options from `.editorconfig`.
+- **Pinned tools**, each through `bash scripts/pins.sh install <pin>` at its version and sha256 in `pins.txt`: `just`, `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `taplo-cli`, `prek`, `zizmor`, `shellcheck`, `shfmt`, `cargo-nextest` and `lychee` as upstream's release binary, and `sqlx-cli` compiled from its crate, which takes a minute or two. They go to `~/.cargo/bin`, whatever copy `apt` or `brew` installed elsewhere, so that directory has to come first on your PATH, where rustup puts it. There is no fallback: a download that fails or does not match its sha256 says so, and so does a platform upstream has no build for (`cargo-deny` on an Intel Mac). `shfmt` reads its options from `.editorconfig`.
 - **Platform package manager** (`brew` on macOS, `apt`/`dnf`/`pacman` on Linux): `go` — prek *builds* two hooks from pinned upstream repos rather than calling a host binary (`gitleaks` and `actionlint`).
 - **npm devDependencies** (already installed by `npm ci`): `oxlint`, `oxfmt`, `knip`, `markdownlint-cli2`.
 
@@ -90,7 +90,7 @@ Xcode Command Line Tools (`xcode-select --install`). The rest installs via `brew
 
 ### Android
 
-**One command:** `just setup-android` (or `bash scripts/setup-android.sh`) installs everything below that is missing and skips what is present. It reads the SDK package versions and Rust targets from the `android-build` job in `.github/workflows/ci.yml`, so it cannot drift from CI. It checks Java 17 and the SDK (it never downloads Google's command-line tools; with no SDK it tells you where to get them), installs the SDK packages and the `spike_test` AVD, adds the Rust targets, and prints the `ANDROID_HOME` / `ANDROID_NDK_HOME` / `NDK_HOME` lines for your shell profile (it does not edit the profile). `--check` reports what it would do and changes nothing. `--init-project` also regenerates `src-tauri/gen/android` (`cargo tauri android init`, then `scripts/patch-android-build.sh`); it is opt-in because it wipes untracked files under that directory. The manual steps follow.
+**One command:** `just setup-android` (or `bash scripts/setup-android.sh`) installs everything below that is missing and skips what is present. It reads the SDK package versions from `pins.txt` and the Rust targets from the `android-build` job in `.github/workflows/ci.yml`, so it cannot drift from CI. It checks Java 17 and the SDK (it never downloads Google's command-line tools; with no SDK it tells you where to get them), installs the SDK packages and the `spike_test` AVD, adds the Rust targets, and prints the `ANDROID_HOME` / `ANDROID_NDK_HOME` / `NDK_HOME` lines for your shell profile (it does not edit the profile). `--check` reports what it would do and changes nothing. `--init-project` also regenerates `src-tauri/gen/android` (`cargo tauri android init`, then `scripts/patch-android-build.sh`); it is opt-in because it wipes untracked files under that directory. The manual steps follow.
 
 - Android SDK (cmdline-tools, platform-tools, build-tools).
 - Android NDK r27 (any 27.x patch; CI pins a specific build but local can float).
@@ -99,13 +99,13 @@ Xcode Command Line Tools (`xcode-select --install`). The rest installs via `brew
 
 Set `ANDROID_HOME` / `ANDROID_NDK_HOME` per Tauri's [Android setup](https://v2.tauri.app/start/prerequisites/#android).
 
-`sdkmanager` is now a deprecated wrapper around the `android` CLI, whose first run downloads it to `~/.android/bin` and hangs silently meanwhile. Package names take slashes, licenses need no separate step, and the platform is the one `.github/workflows/ci.yml` installs; the build-tools and NDK versions are the `android-build-tools` and `android-ndk` pins in `pins.txt` (`bash scripts/pins.sh version android-ndk`):
+`sdkmanager` is now a deprecated wrapper around the `android` CLI, whose first run downloads it to `~/.android/bin` and hangs silently meanwhile. Package names take slashes, licenses need no separate step, and the platform, build-tools and NDK versions are the `android-platform`, `android-build-tools` and `android-ndk` pins in `pins.txt` (`bash scripts/pins.sh version android-ndk`):
 
 ```bash
-android sdk install platform-tools platforms/android-36 "build-tools/$(bash scripts/pins.sh version android-build-tools)" \
+android sdk install platform-tools platforms/android-37.0 "build-tools/$(bash scripts/pins.sh version android-build-tools)" \
   "ndk/$(bash scripts/pins.sh version android-ndk)" \
-  emulator system-images/android-36/google_apis/x86_64
-avdmanager create avd -n spike_test -k "system-images;android-36;google_apis;x86_64"
+  emulator system-images/android-37.0/google_apis/x86_64
+avdmanager create avd -n spike_test -k "system-images;android-37.0;google_apis;x86_64"
 ```
 
 `android emulator create` can neither name the AVD nor pick its image, so the `spike_test` AVD that [AGENTS.md § Android](../AGENTS.md#android) launches comes from `avdmanager`.

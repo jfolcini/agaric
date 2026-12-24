@@ -172,6 +172,16 @@ ensure_node() {
   fi
   # shellcheck disable=SC1091
   . "$NVM_DIR/nvm.sh"
+  # nvm checks its download only against nodejs.org's own list, so put the
+  # archive pins.txt pins where nvm looks for one it has already.
+  local slug platform
+  platform="$(bash scripts/pins.sh platform)"
+  slug="node-v$want-$(nvm_get_os)-$(nvm_get_arch)"
+  mkdir -p "$NVM_DIR/.cache/bin/$slug"
+  if ! retry bash scripts/pins.sh fetch node "$platform" "$NVM_DIR/.cache/bin/$slug/$slug.tar.xz"; then
+    echo "error: could not fetch the Node pins.txt pins — not installing one." >&2
+    exit 1
+  fi
   retry nvm install "$want" \
     && nvm use "$want" >/dev/null \
     && nvm alias default "$want" >/dev/null
@@ -241,8 +251,7 @@ npm ci
 # Playwright's chromium for e2e (no longer pulled by a package.json postinstall
 # — removed in #816, dead weight on the many CI jobs that never run e2e). This
 # is BEST-EFFORT: e2e is not needed to build, test, or commit, and the 177 MB
-# download from cdn.playwright.dev is both flaky and off the default "Trusted"
-# network allowlist, so it must never sink the rest of the bootstrap. Skip the
+# download is flaky, so it must never sink the rest of the bootstrap. Skip the
 # download whenever a Chromium is ALREADY available:
 #   * PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 — explicit opt-out (some CI/VMs); or
 #   * an existing chromium build under PLAYWRIGHT_BROWSERS_PATH (or the default
@@ -252,12 +261,12 @@ npm ci
 #     of re-downloading a version-matched build that may not even be reachable.
 pw_path="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
 if [ "${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-}" = "1" ]; then
-  echo "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 — skipping playwright install"
+  echo "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 — skipping Chromium"
 elif compgen -G "$pw_path/chromium-*" >/dev/null 2>&1 || [ -e "$pw_path/chromium" ]; then
-  echo "Chromium already present under $pw_path — skipping playwright install"
+  echo "Chromium already present under $pw_path — skipping its download"
 else
-  npx playwright install chromium \
-    || echo "warning: playwright chromium install failed — run 'npx playwright install chromium' before e2e tests"
+  bash scripts/install-chromium.sh \
+    || echo "warning: Chromium did not install — run 'bash scripts/install-chromium.sh' before e2e tests"
 fi
 cp -n src-tauri/.env.example src-tauri/.env 2>/dev/null || true
 node scripts/prepare-external-bins.mjs --placeholder-only
@@ -403,6 +412,8 @@ else
   have_rustc_version="$(rustc --version 2>/dev/null | awk '{print $2}')"
   if [ -n "$pinned_channel" ] && [ -n "$have_rustc_version" ] && [ "$have_rustc_version" != "$pinned_channel" ]; then
     echo "note: active rustc ${have_rustc_version} differs from the ${pinned_channel} pin in rust-toolchain.toml — rustup should auto-select the pinned toolchain for this repo; if a build still picks the wrong one, run 'rustup toolchain install ${pinned_channel}'."
+  elif command -v rustup >/dev/null 2>&1 && ! rust_check="$(bash scripts/pins.sh verify-rust "$pinned_channel" 2>&1)"; then
+    rust_problems+=("$rust_check")
   fi
 fi
 
