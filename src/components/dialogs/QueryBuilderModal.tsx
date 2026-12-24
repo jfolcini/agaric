@@ -38,6 +38,7 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { FilterPrimitive } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import {
   encodeInlineQueryPayload,
   decodeInlineQueryPayload,
@@ -146,7 +147,7 @@ export function QueryBuilderModal({
   const [propertyOperator, setPropertyOperator] = useState('eq')
   const [backlinkTarget, setBacklinkTarget] = useState('')
   const backlinkTitle = useResolveStore((s) =>
-    backlinkTarget ? s.resolveTitle(backlinkTarget) : '',
+    backlinkTarget ? displayPageTitle(s.resolveTitle(backlinkTarget)) : '',
   )
   const [showAsTable, setShowAsTable] = useState(false)
   // A search-syntax text the builder has no leaf for (a relative date, free

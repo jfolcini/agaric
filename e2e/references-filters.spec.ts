@@ -132,18 +132,22 @@ test.describe('References filters @pages @search', () => {
     await seedSearchBlocks(page, [
       { content: `Filter task F on [[${GETTING_STARTED}]]`, parentId: SEED_IDS.PAGE_DAILY },
     ])
-    // The seeded journal page is today's.
-    const today = await page.evaluate(() => {
+    const title = await page.evaluate(async (blockId) => {
       localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
-      return new Date().toLocaleDateString('en-CA')
-    })
-    const shown = today.split('-').toReversed().join('/')
+      const { invoke } = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      return ((await invoke('get_block', { blockId })) as { content: string }).content
+    }, SEED_IDS.PAGE_DAILY)
+    const shown = title.split('-').toReversed().join('/')
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
     const form = await pickFilterRow(page, 'Source page', references)
     const search = form.getByRole('textbox', { name: 'Search source pages' })
     const pages = form.getByRole('button', { name: /\(\d+\)$/ })
-    for (const typed of [shown.slice(0, 5), today]) {
+    for (const typed of [shown.slice(0, 5), title]) {
       await search.fill(typed)
       await expect(pages).toHaveText([`${shown}(1)`])
     }

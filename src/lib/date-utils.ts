@@ -305,8 +305,8 @@ export function isDateFormattedPage(title: string): boolean {
 
 /**
  * A page title as a list or picker shows it: a journal page in the user's
- * journal date format, any other title unchanged. Display only: lookups,
- * matching and navigation keep the stored title.
+ * journal date format, any other title unchanged. Display only: lookups
+ * and navigation keep the stored title.
  */
 export function displayPageTitle(title: string): string {
   return isDateFormattedPage(title)
