@@ -694,7 +694,7 @@ frontend	src/editor/held-caret.ts	LogicalOperator	5	1	if (start === null || end 
 frontend	src/editor/insert-emoji.ts	OptionalChaining	2	1	!parse(content).content?.every(({ type }) => type === 'math_block' || type === 'horizontalRule')
 # useCanvasGestures: a card drawn on the canvas is in the page's store; a card without content has no text to point into
 frontend	src/components/canvas/engine/useCanvasGestures.ts	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
-frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	68	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
+frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	69	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
 # useAppKeyboardShortcuts: once F11 is dealt with, only the New page key is still tried, which another press is bound to
 frontend	src/hooks/useAppKeyboardShortcuts.ts	BooleanLiteral	8	11	return true
 frontend	src/hooks/useAppKeyboardShortcuts.ts	ConditionalExpression	5	1	if (tryFocusMode(e)) return
