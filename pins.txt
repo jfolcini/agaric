@@ -16,9 +16,8 @@
 #   github:<repo>[@<tag-prefix>]   newest GitHub release
 #   crate:<name>     newest stable version on crates.io
 #   lock:<crate>     the version of <crate> in src-tauri/Cargo.lock
-#   temurin:<major>  newest Temurin JDK release of that major, in the Adoptium
-#                    API's semver form, which folds a point release's fourth
-#                    field into the build number; setup-java matches that form
+#   ubuntu:<series>/<package>   the version in that series' -updates pocket;
+#                    any difference is stale
 #   android-emulator newest stable-channel emulator build
 #   android-sdk:<pkg>;<major>   newest stable <pkg> release of that major
 #   tauri-bundler:<tool>   the name tauri-bundler's prepare_tools fetches at the
@@ -34,6 +33,7 @@
 # build installs (snapcraft, LXD, the base and the GNOME and Mesa content
 # snaps), which the Snap Store serves by channel, with no digest to pin.
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
+# (openjdk-17 is two packages of one version, so its platforms name the package)
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
 version taplo-cli     0.10.0   taiki:taplo-cli
@@ -130,8 +130,13 @@ asset   type2-runtime linux-x86_64  2fca8b443c92510f1483a883f60061ad09b46b978b26
 # The image scripts/in-jammy.sh builds the Linux bundles in, for its glibc.
 version ubuntu-jammy  sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f docker:library/ubuntu@22.04
 
+# --- Android build and signing ---
+# Launchpad keeps every version; the Ubuntu mirrors drop superseded ones.
+version openjdk-17    17.0.21.1+2-1~24.04.1  ubuntu:noble/openjdk-17-jdk-headless
+asset   openjdk-17 linux-x86_64-jre  e7c01b78a2cbbafbb2f7ca9e03b85b4553db2c090ccb3175d8aff00ea47a2d63 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jre-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jdk  288c75d61943a1d7284868fae125118aa4b25c31294f090e209f4b0c614f2719 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jdk-headless_{version}_amd64.deb
+
 # --- Toolchains whose installers take no hash (exact version is the pin) ---
-version temurin       17.0.21+100000002   temurin:17
 version android-emulator 16970787 android-emulator
 version android-ndk   27.3.13750724 android-sdk:ndk;27
 version android-build-tools 36.1.0 android-sdk:build-tools;36
