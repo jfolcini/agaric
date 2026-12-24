@@ -8,6 +8,7 @@ import type React from 'react'
 import { useEffect, useEffectEvent, useRef } from 'react'
 
 import { getActiveEditor } from '@/editor/active-editor'
+import { isPopupOpen } from '@/lib/overlay-events'
 import { useBlockStore } from '@/stores/blocks'
 
 /** How far a press may move, in px, and still be a click and not a sweep over text. */
@@ -53,10 +54,9 @@ export function WriteBelow({
     let press: PointerEvent | null = null
     const onPointerDown = (e: PointerEvent): void => {
       const row = rowRef.current
-      // A press that closes an open menu or popover does only that.
-      const popover = document.querySelector('[data-radix-popper-content-wrapper]')
+      // A press that closes an open menu, list or popover does only that.
       const taken =
-        e.button === 0 && row !== null && popover === null && takesPress() && onEmptyBelow(e, row)
+        e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
       press = taken ? e : null
     }
     // The line being edited keeps the focus where a blur would close its editor: on an empty last
@@ -71,7 +71,7 @@ export function WriteBelow({
       if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > SWEEP) return
       if (!onEmptyLastLine()) write()
     }
-    // Before Radix, which closes a popover on this same press.
+    // Before what is open closes on this same press.
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', onMouseDown)
     document.addEventListener('click', onClick)

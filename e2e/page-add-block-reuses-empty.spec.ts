@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   createPageFromPagesView,
   expect,
+  focusBlock,
   ipc,
   navigateToView,
   openPage,
@@ -74,6 +75,32 @@ for (const width of [1280, 1900]) {
     await expect(page.getByTestId('block-static').last()).toHaveText('from below')
   })
 }
+
+test('a click below that closes the block menu or the slash list starts no line @editor @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Quick Notes')
+  const rows = page.locator('[data-testid="sortable-block"]')
+  await expect(rows).toHaveCount(2)
+
+  const menu = page.getByRole('menu')
+  await page.getByTestId('block-static').first().click({ button: 'right' })
+  await expect(menu).toBeVisible()
+  await pressBelow(page)
+  await expect(menu).toHaveCount(0)
+  await expect(page.getByTestId('block-editor')).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
+
+  await focusBlock(page, 1)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' /tem')
+  await expect(page.getByTestId('suggestion-popup')).toBeVisible()
+  await pressBelow(page)
+  await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
+  await expect(page.getByTestId('block-editor')).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
+})
 
 test('a click on the empty part below a page in page mode starts a line @editor @pages', async ({
   page,
