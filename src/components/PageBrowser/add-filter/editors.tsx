@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import type { DatePredicate, PageHeading } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { displayPageTitle, matchesPageTitle } from '@/lib/date-utils'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
 import { useResolveStore } from '@/stores/resolve'
@@ -127,7 +127,7 @@ function usePagePicker(search: string): {
 
   const filtered = useMemo(() => {
     if (!search) return pages
-    return pages.filter((p) => matchesSearchFolded(labelFor(p), search))
+    return pages.filter((p) => matchesPageTitle(labelFor(p), search))
   }, [pages, search, labelFor])
 
   return { filtered, loading, labelFor }
@@ -172,7 +172,7 @@ function PagePickerResults({
                   the search filter matches on, so display and filtering agree.
                   The chip/value then resolves the id BACK to a title via the
                   SAME resolver after selection. */}
-              <span className="truncate">{labelFor(page)}</span>
+              <span className="truncate">{displayPageTitle(labelFor(page))}</span>
             </button>
           ))
         )}
@@ -245,7 +245,9 @@ export function PageRefInput({
       />
       {value && (
         <p className="px-1 text-xs text-muted-foreground" data-testid="page-ref-selected">
-          {t('pageBrowser.filter.propertyRefSelected', { title: selectedTitle })}
+          {t('pageBrowser.filter.propertyRefSelected', {
+            title: displayPageTitle(selectedTitle),
+          })}
         </p>
       )}
     </div>

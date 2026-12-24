@@ -197,7 +197,7 @@ A force-directed graph of pages and the links between them.
 - **Node size** grows with the page's links on screen, in and out; journal pages, once the filter lets them in, take a colour of their own; the selected node, else the page open in the active tab, is marked in the accent colour.
 - **Layout**: a well-linked page pushes its neighbours further out than an unlinked one, and separate clusters stay close together instead of drifting apart.
   The layout takes the canvas's shape, tall on an upright phone and wide on a desktop window.
-- **Filter bar** above the canvas: filter by tag, task status, priority, presence of a due date, presence of a scheduled date, presence of backlinks, exclude templates, and exclude journal pages (pages titled `YYYY-MM-DD`).
+- **Filter bar** above the canvas: filter by tag, state, priority, presence of a due date, presence of a scheduled date, presence of backlinks, exclude templates, and exclude journal pages (pages titled `YYYY-MM-DD`).
   Filters stack as removable pills; there is no date-range or content-match filter.
   A space with no saved graph filters starts with *Exclude journal pages*; removing it is remembered per space.
   On a phone they are in a sheet behind a **Filters** button, as on Pages.

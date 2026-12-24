@@ -51,7 +51,7 @@ describe('SearchStateFilterForm — render', () => {
   })
 
   // This surface offers the SINGLE canonical state
-  // vocabulary (`STATE_FILTER_VALUES`), now shared with the backlink Status
+  // vocabulary (`STATE_FILTER_VALUES`), now shared with the backlink State
   // form. Proves no vocab drift after sourcing the value control from the
   // unified vocabulary.
   it('offers the unified state vocabulary', () => {

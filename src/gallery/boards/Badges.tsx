@@ -82,7 +82,7 @@ export function Badges(): ReactElement {
           removeAriaLabel="Remove"
         />
         <FilterPill
-          label="Status: TODO"
+          label="State: TODO"
           onClick={() => undefined}
           onRemove={() => undefined}
           removeAriaLabel="Remove"

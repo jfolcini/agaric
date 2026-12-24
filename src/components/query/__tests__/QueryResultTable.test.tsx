@@ -46,7 +46,7 @@ const resolveTitleProp = (id: string): string =>
 
 const defaultColumns: TableColumn[] = [
   { key: 'content', label: 'Content' },
-  { key: 'todo_state', label: 'Status' },
+  { key: 'todo_state', label: 'State' },
 ]
 
 beforeEach(() => {
@@ -93,7 +93,7 @@ describe('QueryResultTable', () => {
   it('renders a table with correct column headers', () => {
     const columns: TableColumn[] = [
       { key: 'content', label: 'Content' },
-      { key: 'todo_state', label: 'Status' },
+      { key: 'todo_state', label: 'State' },
       { key: 'priority', label: 'Priority' },
     ]
 
@@ -110,7 +110,7 @@ describe('QueryResultTable', () => {
 
     const table = screen.getByRole('table')
     expect(within(table).getByText('Content')).toBeInTheDocument()
-    expect(within(table).getByText('Status')).toBeInTheDocument()
+    expect(within(table).getByText('State')).toBeInTheDocument()
     expect(within(table).getByText('Priority')).toBeInTheDocument()
     expect(within(table).getByText('Page')).toBeInTheDocument()
   })
@@ -152,12 +152,12 @@ describe('QueryResultTable', () => {
     )
     const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
     const { rerender } = render(table([page, untitled]))
-    expect(headings()).toEqual(['Content', 'Status'])
+    expect(headings()).toEqual(['Content', 'State'])
     expect(screen.getAllByRole('cell')).toHaveLength(4)
 
     // One row in a page brings it back, blank for the others.
     rerender(table([page, inPage]))
-    expect(headings()).toEqual(['Content', 'Status', 'Page'])
+    expect(headings()).toEqual(['Content', 'State', 'Page'])
     expect(screen.getAllByRole('cell').map((td) => td.textContent)).toEqual([
       'Dune',
       '—',
@@ -228,7 +228,7 @@ describe('QueryResultTable', () => {
     await user.click(screen.getByRole('button', { name: 'Sort by Content' }))
     expect(onColumnSort).toHaveBeenCalledWith('content')
 
-    await user.click(screen.getByRole('button', { name: 'Sort by Status' }))
+    await user.click(screen.getByRole('button', { name: 'Sort by State' }))
     expect(onColumnSort).toHaveBeenCalledWith('todo_state')
   })
 
@@ -300,7 +300,7 @@ describe('QueryResultTable', () => {
     expect(onColumnSort).toHaveBeenCalledWith('content')
 
     onColumnSort.mockClear()
-    const statusSortBtn = screen.getByRole('button', { name: 'Sort by Status' })
+    const statusSortBtn = screen.getByRole('button', { name: 'Sort by State' })
     statusSortBtn.focus()
     await user.keyboard(' ')
     expect(onColumnSort).toHaveBeenCalledWith('todo_state')
@@ -337,8 +337,8 @@ describe('QueryResultTable', () => {
     const contentHeader = screen.getByText('Content').closest('th')
     expect(contentHeader).toHaveAttribute('aria-sort', 'ascending')
 
-    const statusHeader = screen.getByText('Status').closest('th')
-    expect(statusHeader).toHaveAttribute('aria-sort', 'none')
+    const stateHeader = screen.getByText('State').closest('th')
+    expect(stateHeader).toHaveAttribute('aria-sort', 'none')
   })
 
   it('shows descending aria-sort on active sort column', () => {
@@ -651,7 +651,7 @@ describe('QueryResultTable', () => {
 
     const sortButtons = [
       screen.getByRole('button', { name: 'Sort by Content' }),
-      screen.getByRole('button', { name: 'Sort by Status' }),
+      screen.getByRole('button', { name: 'Sort by State' }),
     ]
     for (const btn of sortButtons) {
       const cls = btn.className
@@ -662,7 +662,7 @@ describe('QueryResultTable', () => {
   it('has no a11y violations', async () => {
     const columns: TableColumn[] = [
       { key: 'content', label: 'Content' },
-      { key: 'todo_state', label: 'Status' },
+      { key: 'todo_state', label: 'State' },
     ]
 
     const { container } = render(

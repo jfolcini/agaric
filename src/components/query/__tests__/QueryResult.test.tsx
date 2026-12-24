@@ -663,7 +663,7 @@ describe('QueryResult – table mode', () => {
     // Check column headers
     const table = screen.getByRole('table')
     expect(within(table).getByText('Content')).toBeInTheDocument()
-    expect(within(table).getByText('Status')).toBeInTheDocument()
+    expect(within(table).getByText('State')).toBeInTheDocument()
     expect(within(table).getByText('Priority')).toBeInTheDocument()
     expect(within(table).getByText('Due date')).toBeInTheDocument()
     expect(within(table).getByText('Page')).toBeInTheDocument()
@@ -740,21 +740,21 @@ describe('QueryResult – table mode', () => {
       expect(screen.getByRole('table')).toBeInTheDocument()
     })
     const table = screen.getByRole('table')
-    expect(within(table).getByText('Status')).toBeInTheDocument()
+    expect(within(table).getByText('State')).toBeInTheDocument()
 
     // Change what the catalog says BEFORE switching languages — this alone
     // must not move anything (nothing has re-rendered yet).
     i18n.addResource('en', 'translation', 'query.column.status', '__STATUS_OVERRIDE__')
-    expect(within(table).getByText('Status')).toBeInTheDocument()
+    expect(within(table).getByText('State')).toBeInTheDocument()
 
     try {
       await act(async () => {
         await i18n.changeLanguage('es')
       })
       expect(within(table).getByText('__STATUS_OVERRIDE__')).toBeInTheDocument()
-      expect(within(table).queryByText('Status')).not.toBeInTheDocument()
+      expect(within(table).queryByText('State')).not.toBeInTheDocument()
     } finally {
-      i18n.addResource('en', 'translation', 'query.column.status', 'Status')
+      i18n.addResource('en', 'translation', 'query.column.status', 'State')
       await act(async () => {
         await i18n.changeLanguage('en')
       })

@@ -103,7 +103,7 @@ for (const [where, viewport] of [
     const columns = (await table.getByRole('columnheader').allTextContents()).map((name) =>
       name.toLowerCase(),
     )
-    for (const column of ['status', 'due date', ...KEYS.map(({ key }) => key)]) {
+    for (const column of ['state', 'due date', ...KEYS.map(({ key }) => key)]) {
       const cell = row.getByRole('cell').nth(columns.indexOf(column))
       const closed = cell.getByRole('button', { name: new RegExp(`^Edit ${column}`, 'i') })
       await closed.press('Enter')

@@ -133,8 +133,8 @@ A click on a row's checkbox opens the task again.
 A flat task list across a date range, with filtering, sorting and grouping.
 The filters are chips; the *View ▾* button beside them sets *Group by* (Date, Priority, State, Page, None) and *Sort by* (Date, Priority, State, Page).
 
-- **Status filter**: opens on TODO and DOING.
-  Edit or remove the Status chip, or press *Clear all*, to see DONE and CANCELLED too.
+- **State filter**: opens on TODO and DOING.
+  Edit or remove the State chip, or press *Clear all*, to see DONE and CANCELLED too.
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by date: *Overdue*, *Today*, *Tomorrow*, then each day.
 - **Default sort**: by priority, then by date.
@@ -150,7 +150,7 @@ Grouping and sorting are kept per device, and the filters per device and space, 
 
 You can stack any combination of:
 
-- **Status** (TODO / DOING / DONE / CANCELLED)
+- **State** (TODO / DOING / DONE / CANCELLED)
 - **Priority** (P1 / P2 / P3 plus none)
 - **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days); *overdue* leaves out tasks that are done or cancelled
 - **Scheduled date** preset (same choices as due date)
@@ -167,7 +167,7 @@ Each row is dashed, labelled *Projected* and shows its date; the list keeps date
 A row opens its task's page; it has no task actions, since it is not a block of its own.
 
 Without a due or scheduled date filter, the list covers the next 7 days; with one, it covers that filter's span from today on.
-Status and priority filters apply to the repeating task; a tag, property, completed-date or created-date filter hides the list.
+State and priority filters apply to the repeating task; a tag, property, completed-date or created-date filter hides the list.
 The occurrences follow the task's repeat rule, its mode and its end ([Repeating tasks](#repeating-tasks)).
 
 ## Date chips

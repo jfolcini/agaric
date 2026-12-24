@@ -66,7 +66,7 @@ test.describe('Journal view modes @editor @pages @journal @search', () => {
     await page.getByRole('tab', { name: 'Agenda view' }).click()
 
     // Agenda view renders a filter-driven task list: the container, the filter
-    // builder fieldset, and the default-filter pill (Status: TODO, DOING) the
+    // builder fieldset, and the default-filter pill (State: TODO, DOING) the
     // View opens with must all be visible.
     await expect(page.locator('[data-testid="agenda-view"]')).toBeVisible()
     await expect(page.locator('[data-testid="agenda-filter-builder"]')).toBeVisible()

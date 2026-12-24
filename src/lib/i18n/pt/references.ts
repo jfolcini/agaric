@@ -125,7 +125,7 @@ export const references: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'As contagens de backlinks não ficam disponíveis enquanto o grafo estiver truncado.',
   'graph.filter.tag': 'Etiqueta',
-  'graph.filter.status': 'Status',
+  'graph.filter.status': 'Estado',
   'graph.filter.priority': 'Prioridade',
   'graph.filter.hasDueDate': 'Tem data de vencimento',
   'graph.filter.hasScheduledDate': 'Tem data agendada',
@@ -186,7 +186,7 @@ export const references: Record<string, string> = {
     'Uma etiqueta e a sua página de notas são renomeadas juntas, e outra página ou etiqueta já tem esse nome. Renomeie-a ou exclua-a primeiro.',
   'backlink.sourcePageOption': 'Página de origem',
   'backlink.typeOption': 'Tipo de bloco',
-  'backlink.statusOption': 'Status',
+  'backlink.statusOption': 'Estado',
   'backlink.priorityOption': 'Prioridade',
   'backlink.containsOption': 'Contém',
   'backlink.propertyOption': 'Propriedade',

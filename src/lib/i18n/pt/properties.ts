@@ -7,7 +7,7 @@
 export const properties: Record<string, string> = {
   'query.noResults': 'Nenhum resultado',
   'query.column.content': 'Conteúdo',
-  'query.column.status': 'Status',
+  'query.column.status': 'Estado',
   'query.column.priority': 'Prioridade',
   'query.column.dueDate': 'Data de vencimento',
   'query.column.scheduled': 'Data agendada',
@@ -203,7 +203,7 @@ export const properties: Record<string, string> = {
     'Esta consulta usa um filtro que não tem controle no construtor. Ela só pode ser editada como texto, no próprio bloco.',
   'property.drawerTitle': 'Propriedades do bloco',
   'property.drawerDescription':
-    'Veja, edite e adicione propriedades a este bloco (status, prioridade, datas, campos personalizados).',
+    'Veja, edite e adicione propriedades a este bloco (estado, prioridade, datas, campos personalizados).',
   'property.loading': 'Carregando...',
   'property.noProperties': 'Nenhuma propriedade definida',
   'property.loadFailed': 'Não foi possível carregar as propriedades',
@@ -483,7 +483,7 @@ export const properties: Record<string, string> = {
   'filter.tagPrefix': 'prefixo de etiqueta',
   'filter.default': 'filtro',
   'filter.summary.type': 'tipo',
-  'filter.summary.status': 'status',
+  'filter.summary.status': 'estado',
   'filter.summary.priority': 'prioridade',
   'filter.summary.hasTag': 'tem a etiqueta',
   'filter.summary.created': 'criado',

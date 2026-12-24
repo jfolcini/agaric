@@ -212,7 +212,7 @@ It shows from six references up, with the sort and the link kind, or while one o
 | --- | --- |
 | Source page | *is* a page shows only the references written on it, *is not* hides them (Incoming links only) |
 | Block type | Content, page or tag blocks |
-| Status / Priority | A task state, a priority, or none |
+| State / Priority | A task state, a priority, or none |
 | Contains | Text in the block |
 | Property | A property from the space's list, compared to a value of its type (a page property has no comparison), or whether the block has it |
 | Created date | Created between two dates |
@@ -250,7 +250,7 @@ The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still 
 
 A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
-*Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
+*State*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.
 A task's [checkbox](editor.md#markdown-surface) stands before its text, in a list and in a table, and ticks it there.
 In a list its priority and dates stand after the text and [change there](journal-and-agenda.md#task-rows) too.
