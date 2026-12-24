@@ -257,6 +257,20 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     )
   })
 
+  it('Paste as text takes no other block’s text for this one’s', async () => {
+    const pasting = target()
+    Object.assign(pasting.rovingEditor(), { activeBlockId: NEXT, getMarkdown: () => 'Hello' })
+    await pasteIntoBlock(pasting, PASTE)
+
+    pastedToast().cancel?.onClick()
+
+    await vi.waitFor(() =>
+      expect(dispatch('get_block', { blockId: ANCHOR })).toEqual(
+        expect.objectContaining({ content: PASTE.asText }),
+      ),
+    )
+  })
+
   it('takes nothing back once the page has changed after the paste', async () => {
     await pasteIntoBlock(target(), PASTE)
     const pasted = await topLevel()

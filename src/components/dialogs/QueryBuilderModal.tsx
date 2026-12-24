@@ -252,7 +252,7 @@ export function QueryBuilderModal({
       if (!tagExpr.trim()) return ''
       // By name, the older text lists what is tagged `article` for `art` too; the
       // expression of an opened block keeps that reading until a tag is picked.
-      expr = tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr.trim()}`
+      expr = tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr}`
     } else if (queryType === 'property') {
       if (!propertyKey.trim()) return ''
       expr = `type:property key:${propertyKey.trim()}`

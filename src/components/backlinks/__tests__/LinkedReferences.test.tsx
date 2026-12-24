@@ -689,6 +689,14 @@ describe('LinkedReferences', () => {
     screen.getByTestId('task-marker').focus()
     await user.keyboard('{ArrowDown}')
     expect(screen.getByText('block 4').closest('li')).toHaveAttribute('aria-current', 'true')
+
+    await user.click(
+      screen.getAllByRole('button', { name: t('group.collapseGroup') })[0] as Element,
+    )
+    expect(screen.queryByText('block 1')).not.toBeInTheDocument()
+    screen.getByTestId('task-marker').focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByText('block 4').closest('li')).toHaveAttribute('aria-current', 'true')
   })
 
   // 13. pagination: shows load more when hasMore

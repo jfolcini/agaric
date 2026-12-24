@@ -11,9 +11,11 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PropertyDefinition, TagCacheRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { getPathHistory } from '@/lib/path-history'
 import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
@@ -269,8 +271,37 @@ describe('useAutocompleteSources', () => {
     })
 
     expect(warnSpy).toHaveBeenCalled()
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[t('search.failed')]])
     expect(result.current.items).toEqual([])
     expect(result.current.loading).toBe(false)
+  })
+
+  it('tag anchor: says nothing when the read was cancelled, nor when it worked', async () => {
+    mockListAllTags.mockRejectedValueOnce({ kind: 'cancelled', message: 'cancelled' })
+    const anchor: AutocompleteAnchor = { active: 'tag', query: '', anchor: 0 }
+    const { rerender } = renderHook(
+      ({ spaceId }: { spaceId: string }) => useAutocompleteSources({ anchor, spaceId }),
+      { initialProps: { spaceId: 'S1' } },
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    rerender({ spaceId: 'S2' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(mockListAllTags).toHaveBeenCalledTimes(2)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('tag anchor: offers the first 20 of a long list', async () => {
+    mockListAllTags.mockResolvedValue(Array.from({ length: 21 }, (_, i) => tag(`t${i}`)))
+    const anchor: AutocompleteAnchor = { active: 'tag', query: 't', anchor: 0 }
+    const { result } = renderHook(() => useAutocompleteSources({ anchor, spaceId: 'S1' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(result.current.items).toHaveLength(20)
   })
 
   it('propValue anchor: surfaces fetched usage-ranked values for the key (#1425)', async () => {
