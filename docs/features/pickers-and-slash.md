@@ -51,7 +51,7 @@ Closing the date or emoji picker puts the caret back where it was.
 | **Formatting** | BOLD, ITALIC, INLINE CODE, STRIKE, HIGHLIGHT |
 | **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), BULLET LIST, NUMBERED LIST, DIVIDER, TURN INTO, DUPLICATE, MOVE (to another page, [editor.md](editor.md#block-operations)). The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |
 | **Properties** | EFFORT, ASSIGNEE, LOCATION, each with presets; ASSIGNEE and LOCATION also offer *Custom…*, which opens the block's property drawer on that field, as picking the plain command does |
-| **Templates** | TEMPLATE inserts a template page's children under the current block |
+| **Templates** | TEMPLATE inserts a template page's blocks after the current block's siblings |
 | **Queries** | QUERY inserts a `{{query …}}` block through the visual query builder |
 | **Help** | HELP opens the [*Quick reference*](keyboard.md), or the *Writing guide* on a touch device with no keyboard |
 | **Repeat** | REPEAT daily / weekly / monthly / yearly, the same from completion (`.+`) or catching up (`++`), REPEAT REMOVE, and an end: REPEAT UNTIL a date, REPEAT LIMIT 5 / 10 / 20, REPEAT LIMIT REMOVE. Other intervals (`+3d`) go in the `repeat` property. The modes are explained in [properties.md](properties.md#repeat-properties-recurring-tasks). |

@@ -41,7 +41,7 @@ Type, paste, or use the toolbar:
 | Strikethrough | `Ctrl+Shift+S` |
 | Highlight | `Ctrl+Shift+H` |
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
-| Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, the toolbar's *Turn into*, or `/h1` … `/h6` |
+| Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, `/h1` … `/h6`, or the toolbar's *Turn into* for the first three |
 | Blockquote | Toolbar, or `/quote` |
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, or `/code` |
 | Divider | `/divider` |

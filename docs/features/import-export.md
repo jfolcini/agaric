@@ -4,7 +4,7 @@
 ## Import (Settings → Data)
 
 Settings → Data has one import button per source: *Markdown, text or Org files*; *Folder* (a Logseq graph, a Notion export or any folder of Markdown, recognised automatically); *Obsidian vault*; *Evernote* (`.enex`); *Joplin* (`.jex`); and *Bibliography* (`.bib`, `.json`).
-On desktop the folder and Obsidian vault buttons open the system folder dialog; on Android they open the system's folder picker.
+On desktop the folder and Obsidian vault buttons open the system folder dialog; on Android they ask the system for a folder, which has not been tried on a phone yet (#6513).
 Imports land in the **active space**, which the card names under its buttons; to import into another space, switch first.
 The one exception is restoring an all-spaces export, below.
 
@@ -55,6 +55,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   Files a note embeds or links (`![[scan.pdf]]`, `![](pic.png)`, `[paper](paper.pdf)`) are found in the picked folder (relative to the note, else by name) and attached, keeping Obsidian image sizes (`![[pic.png|300]]`).
   A file name with spaces needs `<…>` or `%20`, as in CommonMark.
   A single-file pick brings no attachments.
+  Video and other types Agaric does not attach are skipped with a warning, but every `.webm` is taken as audio, so a video in one plays without its picture; the file itself is kept whole.
 - **Highlight, math and comments.**
   Logseq's `^^x^^` becomes a highlight, LaTeX `\(x\)` and `\[x\]` and GitHub's ```` ```math ```` become math, and Obsidian's coloured highlights keep their colour.
   A block that is one Obsidian `%%comment%%` becomes a quiet `> [!comment]` callout; export writes it back as a callout, which Obsidian shows rather than hides.
@@ -101,7 +102,7 @@ Each note becomes a page titled by its file name and title: `Work.enex`'s note `
 The body is converted to Markdown (headings, lists, links, emphasis, code, checkboxes, tables) and imported as a Markdown file is; an encrypted block becomes a warning callout.
 Note tags become page tags; the created and updated dates and a web clip's URL become the properties `created`, `updated` and `source-url`, beside `source: evernote`.
 Evernote tasks become task blocks with their state, due date and reminder (as the scheduled date); a note reminder becomes a task named after the note.
-Images, PDFs, text, audio and archives become attachments; Office, video and other files are skipped with a warning.
+Images, PDFs, text, audio and archives become attachments; Office, video (but not `.webm`, [as above](#import-settings--data)) and other files are skipped with a warning.
 A link to another note of the same file becomes a page link; other Evernote links stay as written, counted in one warning.
 Not imported: a task's flag and recurrence, other note attributes (author, location), and styling such as highlight, colour and underline.
 
