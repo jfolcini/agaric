@@ -133,7 +133,7 @@ export function DayPicture({
     const head = document.querySelector('[data-testid="day-tasks"]')
     const scroller = document.getElementById('main-content')
     const pane = scroller?.parentElement
-    if (!inPlace || place !== 'tasks' || !box || !head || !scroller || !pane || !outlet) return
+    if (place !== 'tasks' || !box || !head || !scroller || !pane || !outlet) return
     const follow = () => {
       const inPane = head.getBoundingClientRect().top - pane.getBoundingClientRect().top
       const top = inPane + pane.offsetTop - outlet.offsetTop
@@ -143,7 +143,7 @@ export function DayPicture({
     const observer = new ResizeObserver(follow)
     observer.observe(scroller)
     return () => observer.disconnect()
-  }, [inPlace, place, date, outlet])
+  }, [place, date, outlet])
 
   if (draw == null || place == null || !inPlace) return null
   const box = (

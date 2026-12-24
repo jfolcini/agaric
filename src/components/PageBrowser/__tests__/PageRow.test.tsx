@@ -5,16 +5,18 @@
  * user interaction, and suppresses zero link / block counts per the design.
  */
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { staticViewport } from '@/__tests__/helpers/viewport-observer-mocks'
 import { formatRelativeShort, PageRow } from '@/components/PageBrowser/PageRow'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import type { ViewportObserver } from '@/hooks/useViewportObserver'
+import { PAGE_PREFETCH_DWELL_MS, prefetchPageSubtree } from '@/lib/prefetch-page-subtree'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: vi.fn(() => false) }))
@@ -22,23 +24,10 @@ vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
 type RequiredProps = React.ComponentProps<typeof PageRow>
 
-/**
- * No-op `ViewportObserver` stub. `PageRow` reads it only to
- * drive the mobile/no-hover prefetch fallback (per-id `subscribe` +
- * `isOffscreen` via `useSyncExternalStore`, and `createObserveRef` merged
- * into the row's ref); none of that is under test here, so every member
- * is a inert no-op that satisfies the shape.
- */
-function makeMockViewport(): ViewportObserver {
-  return {
-    createObserveRef: () => () => {},
-    isOffscreen: () => false,
-    getHeight: () => undefined,
-    subscribe: () => () => {},
-    subscribeWindow: () => () => {},
-    getWindowVersion: () => 0,
-  }
-}
+vi.mock('@/lib/prefetch-page-subtree', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  prefetchPageSubtree: vi.fn(),
+}))
 
 function baseProps(overrides: Partial<RequiredProps> = {}): RequiredProps {
   return {
@@ -69,7 +58,7 @@ function baseProps(overrides: Partial<RequiredProps> = {}): RequiredProps {
     onToggleStar: vi.fn(),
     onToggleFolder: vi.fn(),
     menuItems: () => [],
-    viewport: makeMockViewport(),
+    viewport: staticViewport(),
     ...overrides,
   }
 }
@@ -101,6 +90,17 @@ describe('PageRow', () => {
   })
 
   // SVG icons, not text glyphs a system may draw as colour emoji.
+  it('stands where the list places it, over its whole width', () => {
+    render(<PageRow {...baseProps({ virtualRowStart: 88 })} />)
+    expect(screen.getByRole('row')).toHaveStyle({
+      position: 'absolute',
+      top: '0px',
+      left: '0px',
+      width: '100%',
+      transform: 'translateY(88px)',
+    })
+  })
+
   it('shows the link and block counts with an SVG icon each when counts > 0', () => {
     const { container } = render(
       <PageRow {...baseProps({ inboundLinkCount: 5, childBlockCount: 12 })} />,
@@ -182,6 +182,14 @@ describe('PageRow', () => {
     expect(container.querySelector('[data-page-item][data-starred="true"]')).not.toBeNull()
   })
 
+  it('fills the bookmark of a bookmarked page only', () => {
+    const { rerender } = render(<PageRow {...baseProps({ starred: false })} />)
+    const icon = () => screen.getByRole('button', { name: /bookmark/i }).querySelector('svg')
+    expect(icon()).toHaveAttribute('fill', 'none')
+    rerender(<PageRow {...baseProps({ starred: true })} />)
+    expect(icon()).toHaveAttribute('fill', 'currentColor')
+  })
+
   it('click on the title fires onSelect with id + resolved title', async () => {
     const onSelect = vi.fn()
     const user = userEvent.setup()
@@ -249,6 +257,73 @@ describe('PageRow', () => {
       expect(openedTabs()).toEqual([[{ pageId: 'p', title: 'Hi' }]])
       expect(useNavigationStore.getState().currentView).toBe('pages')
       expect(onSelect).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('prefetching what a finger scrolls to', () => {
+    /** A viewport whose rows go off screen on demand, and that knows which elements it watches. */
+    function movingViewport(offscreen: string[]) {
+      const gone = new Set(offscreen)
+      const heard = new Map<string, Set<() => void>>()
+      const watched = new Map<string, HTMLElement | null>()
+      const viewport = staticViewport({
+        isOffscreen: (id) => gone.has(id),
+        subscribe: (id, onChange) => {
+          const listeners = heard.get(id) ?? new Set()
+          heard.set(id, listeners.add(onChange))
+          return () => listeners.delete(onChange)
+        },
+        createObserveRef: (id) => (el) => watched.set(id, el),
+      })
+      const move = (id: string, off: boolean) =>
+        act(() => {
+          if (off) gone.add(id)
+          else gone.delete(id)
+          for (const onChange of heard.get(id) ?? []) onChange()
+        })
+      return { viewport, move, watched }
+    }
+    const dwell = () => {
+      act(() => void vi.advanceTimersByTime(PAGE_PREFETCH_DWELL_MS))
+    }
+    const prefetched = () => vi.mocked(prefetchPageSubtree).mock.calls.map(([, pageId]) => pageId)
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.mocked(prefetchPageSubtree).mockClear()
+      vi.mocked(useIsTouch).mockReturnValue(true)
+      useSpaceStore.setState({ currentSpaceId: 'S1' })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.mocked(useIsTouch).mockReturnValue(false)
+      useSpaceStore.setState({ currentSpaceId: null })
+    })
+
+    it('loads a page once its row comes near and stays', () => {
+      const { viewport, move } = movingViewport(['row-1'])
+      render(<PageRow {...baseProps({ rowId: 'row-1', viewport })} />)
+      dwell()
+      expect(prefetched()).toEqual([])
+      move('row-1', false)
+      move('row-1', true)
+      dwell()
+      expect(prefetched()).toEqual([])
+      move('row-1', false)
+      dwell()
+      expect(prefetched()).toEqual(['page-1'])
+    })
+
+    it('follows a row that becomes another one', () => {
+      const { viewport, move, watched } = movingViewport(['row-1', 'row-2'])
+      const { rerender } = render(<PageRow {...baseProps({ rowId: 'row-1', viewport })} />)
+      expect(watched.get('row-1')).toBe(screen.getByRole('row'))
+      rerender(<PageRow {...baseProps({ rowId: 'row-2', pageId: 'page-2', viewport })} />)
+      expect(watched.get('row-1')).toBeNull()
+      expect(watched.get('row-2')).toBe(screen.getByRole('row'))
+      move('row-2', false)
+      dwell()
+      expect(prefetched()).toEqual(['page-2'])
     })
   })
 
@@ -390,6 +465,18 @@ describe('PageRow', () => {
   })
 
   describe('with pages under it', () => {
+    it('has its arrow one step further in per folder', () => {
+      const inset = (depth: number) => {
+        const { unmount } = render(
+          <PageRow {...baseProps({ title: 'Work', depth, expanded: true })} />,
+        )
+        const padding = screen.getByRole('button', { name: 'Pages in Work' }).style.paddingLeft
+        unmount()
+        return padding
+      }
+      expect([0, 1, 2].map(inset)).toEqual(['12px', '28px', '44px'])
+    })
+
     it('has an arrow that says whether they show, and folds them', async () => {
       const onToggleFolder = vi.fn()
       const onSelect = vi.fn()

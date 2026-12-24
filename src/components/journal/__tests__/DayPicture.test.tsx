@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
@@ -117,6 +117,62 @@ describe('DayPicture (#7594)', () => {
   it('stands behind the head of the tasks where they are beside the notes', () => {
     show('2026-11-03', {}, true)
     expect(box()).toHaveAttribute('data-day-picture', 'tasks')
+  })
+
+  describe('the fade, which starts at the head of the tasks', () => {
+    let headTop: number
+    let resized: () => void
+    const fade = () => box()?.style.getPropertyValue('--tasks-head')
+    beforeEach(() => {
+      headTop = 230
+      // The app's boxes around the day.
+      const pane = document.createElement('div')
+      pane.innerHTML = '<div id="main-content"><div data-testid="day-tasks"></div></div>'
+      document.body.append(pane)
+      onTestFinished(() => pane.remove())
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return new DOMRect(0, this === pane ? 100 : headTop, 10, 10)
+      })
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this === pane ? 60 : 10
+      })
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resized = callback
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('is as far below the heading as they are, also once they moved', () => {
+      show('2026-11-03', {}, true)
+      expect(fade()).toBe('180px')
+      headTop = 250
+      resized()
+      expect(fade()).toBe('200px')
+    })
+
+    it('is not there beside the notes, nor in Plain', () => {
+      const { unmount } = show('2026-11-03')
+      expect(box()).toHaveAttribute('data-day-picture', 'notes')
+      expect(fade()).toBe('')
+      unmount()
+      localStorage.setItem('agaric:look', 'plain')
+      __resetThemeStoreForTests()
+      show('2026-11-03', {}, true)
+      expect(box()).toBeNull()
+    })
   })
 
   it('scrolls with the notes on a phone, and leaves a template’s preview alone', () => {

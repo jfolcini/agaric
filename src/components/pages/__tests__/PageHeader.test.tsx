@@ -1241,6 +1241,11 @@ describe('PageHeader editing-mode switch (#5691)', () => {
     expect(onEditModeChange).toHaveBeenCalledWith('page')
   })
 
+  it('shows a page given no mode as in Blocks', () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" onEditModeChange={vi.fn()} />)
+    expect(screen.getByRole('radio', { name: t('pageMode.blocks') })).toBeChecked()
+  })
+
   it('Ctrl+Shift+M switches the page’s mode, as the switch does', () => {
     const onEditModeChange = vi.fn()
     const asBlocks = renderPageHeader(
@@ -1814,6 +1819,20 @@ describe('PageHeader breadcrumb', () => {
     expect(screen.queryByRole('navigation', { name: /page breadcrumb/i })).not.toBeInTheDocument()
   })
 
+  it('follows the title', () => {
+    const header = (title: string) => (
+      <TooltipProvider>
+        <PageBlockContext.Provider value={pageStore}>
+          <PageHeader pageId="PAGE_1" title={title} />
+        </PageBlockContext.Provider>
+      </TooltipProvider>
+    )
+    const { rerender } = render(header('work/tasks'))
+    rerender(header('home/chores'))
+    expect(screen.getByRole('button', { name: 'home' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'work' })).toBeNull()
+  })
+
   it('stands above the title', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="work/tasks" />)
 
@@ -2084,6 +2103,159 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Tag picker')).toBeInTheDocument()
     })
+  })
+
+  it.each([
+    ['shows the tags, scrolled away, for the picker beside them', false, 0],
+    ['leaves the page where it is on a phone, whose picker is a sheet', true, 300],
+  ])('"Add tag" %s', async (_what, phone, scrollTop) => {
+    const width = window.innerWidth
+    vi.mocked(useIsTouch).mockReturnValue(phone)
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: phone ? 390 : width })
+    onTestFinished(() => {
+      vi.mocked(useIsTouch).mockReturnValue(false)
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    })
+    const user = userEvent.setup()
+    setupTagMock([])
+    renderPageHeader(
+      <ViewHeaderOutletProvider>
+        <HeaderBarSlot />
+        <main id="main-content">
+          <ViewHeaderOutletSlot insideScroller />
+        </main>
+        <PageHeader pageId="PAGE_1" title="My Page" />
+      </ViewHeaderOutletProvider>,
+    )
+    const view = document.getElementById('main-content') as HTMLElement
+    view.scrollTop = 300
+    await choosePageAction(user, /^add tag$/i)
+    expect(await screen.findByLabelText('Tag picker')).toBeInTheDocument()
+    expect(view.scrollTop).toBe(scrollTop)
+  })
+
+  it('"Add tag" goes by the layout there is now, after a phone’s became a desktop’s', async () => {
+    const width = window.innerWidth
+    const layout = (phone: boolean) => {
+      vi.mocked(useIsTouch).mockReturnValue(phone)
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: phone ? 390 : width,
+      })
+    }
+    onTestFinished(() => {
+      layout(false)
+    })
+    const user = userEvent.setup()
+    setupTagMock([])
+    const page = (title: string) => (
+      <TooltipProvider>
+        <PageBlockContext.Provider value={pageStore}>
+          <ViewHeaderOutletProvider>
+            <HeaderBarSlot />
+            <main id="main-content">
+              <ViewHeaderOutletSlot insideScroller />
+            </main>
+            <PageHeader pageId="PAGE_1" title={title} />
+          </ViewHeaderOutletProvider>
+        </PageBlockContext.Provider>
+      </TooltipProvider>
+    )
+    layout(true)
+    const { rerender } = render(page('My Page'))
+    layout(false)
+    act(() => void window.dispatchEvent(new Event('resize')))
+    rerender(page('My page'))
+    const view = document.getElementById('main-content') as HTMLElement
+    view.scrollTop = 300
+    await choosePageAction(user, /^add tag$/i)
+    expect(await screen.findByLabelText('Tag picker')).toBeInTheDocument()
+    expect(view.scrollTop).toBe(0)
+  })
+
+  it('an open menu holds the actions beside the title until it closes', async () => {
+    let titleShown = (_shown: boolean): void => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          titleShown = (isIntersecting) =>
+            act(() => callback([{ isIntersecting } as IntersectionObserverEntry], this as never))
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      focusVisible.mockRestore()
+    })
+    // As a click leaves the menu's button in a browser; a focus that shows would hold them too.
+    const focusVisible = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector,
+    ) {
+      return selector !== ':focus-visible' && this.closest(selector) === this
+    })
+    const user = userEvent.setup()
+    renderPageHeader(
+      <ViewHeaderOutletProvider>
+        <header data-testid="bar">
+          <HeaderBarSlot />
+        </header>
+        <ViewHeaderOutletSlot insideScroller />
+        <input aria-label="Elsewhere" />
+        <PageHeader
+          pageId="PAGE_1"
+          title="My Page"
+          onEditSource={() =>
+            void Promise.resolve().then(() => screen.getByLabelText('Elsewhere').focus())
+          }
+        />
+      </ViewHeaderOutletProvider>,
+    )
+    const inBar = () =>
+      screen.getByTestId('bar').contains(document.querySelector('[data-testid="star-icon"]'))
+    await user.click(screen.getByRole('button', { name: /page actions/i }))
+    expect(await screen.findByRole('menu', { name: /page actions/i })).toBeInTheDocument()
+    titleShown(false)
+    expect(inBar()).toBe(false)
+    // A row that takes the focus elsewhere: back on the menu's button, the keyboard would hold them.
+    await user.click(screen.getByRole('menuitem', { name: t('pageSource.edit') }))
+    await waitFor(() => expect(inBar()).toBe(true))
+  })
+
+  it.each([
+    ['ends with its button beside the title, at the window’s right', true, 'end'],
+    ['starts with its button in the bar', false, 'start'],
+  ])('the menu %s', async (_what, shown, align) => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        readonly callback: IntersectionObserverCallback
+        constructor(callback: IntersectionObserverCallback) {
+          this.callback = callback
+        }
+        observe() {
+          this.callback([{ isIntersecting: shown } as IntersectionObserverEntry], this as never)
+        }
+        disconnect() {}
+      },
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const user = userEvent.setup()
+    renderPageHeader(
+      <ViewHeaderOutletProvider>
+        <HeaderBarSlot />
+        <ViewHeaderOutletSlot insideScroller />
+        <PageHeader pageId="PAGE_1" title="My Page" />
+      </ViewHeaderOutletProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: /page actions/i }))
+    const menu = await screen.findByRole('menu', { name: /page actions/i })
+    expect(menu.closest('[data-align]')).toHaveAttribute('data-align', align)
   })
 
   // ⋮ › Properties… opens the page's properties whether or not it has any.

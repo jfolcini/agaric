@@ -14,6 +14,7 @@ import { axe } from 'vitest-axe'
 
 import { EmojiPickerDialog } from '@/components/EmojiPicker/EmojiPickerDialog'
 import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
+import { t } from '@/lib/i18n'
 
 vi.mock('@/components/EmojiPicker/EmojiPicker', () => ({
   EmojiPicker: () => <div data-testid="emoji-picker" />,
@@ -74,6 +75,18 @@ describe('EmojiPickerDialog', () => {
       await user.keyboard('{Escape}')
       await waitFor(() => expect(field).toHaveFocus())
     }
+  })
+
+  it.each([
+    ['dialog', false],
+    ['sheet', true],
+  ])('the %s says what the emoji is for, or that it is inserted', (_shell, mobile) => {
+    viewport.mobile = mobile
+    const picker = { open: true, onOpenChange: vi.fn(), onSelect: vi.fn() }
+    const { rerender } = render(<EmojiPickerDialog {...picker} />)
+    expect(screen.getByRole('dialog', { name: t('emojiPicker.title') })).toBeInTheDocument()
+    rerender(<EmojiPickerDialog {...picker} heading="Page icon" />)
+    expect(screen.getByRole('dialog', { name: 'Page icon' })).toBeInTheDocument()
   })
 
   it('inherits the shared mobile sheet cap without a local height override', () => {

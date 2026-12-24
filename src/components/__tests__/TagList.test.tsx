@@ -21,7 +21,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,6 +34,7 @@ import {
   mockInvokeCommands,
 } from '@/__tests__/helpers/invoke'
 import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TagList } from '@/components/TagList'
 import { i18n, t } from '@/lib/i18n'
@@ -222,6 +223,27 @@ describe('TagList', () => {
       }),
     ).toBeVisible()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('lays each row under the one before it, one step further in per level', async () => {
+    stubTags([makeTag('T1', 'a'), makeTag('T2', 'a/b'), makeTag('T3', 'a/b/c')])
+    render(<TagList />)
+    await screen.findByTestId('tag-item-a')
+    const rows = screen.getAllByRole('listitem')
+    const offsets = rows.map((row) =>
+      Number(/^translateY\((\d+)px\)$/.exec(row.style.transform)?.[1]),
+    )
+    expect(offsets[0]).toBe(0)
+    expect(offsets[1]).toBeGreaterThan(0)
+    expect(offsets[2]).toBe(2 * (offsets[1] ?? Number.NaN))
+    const indents = rows.map((row) =>
+      [...row.querySelectorAll<HTMLElement>('[aria-hidden]')].map((el) => el.style.width),
+    )
+    expect(indents.map((widths) => widths.filter((width) => width !== ''))).toEqual([
+      [],
+      ['16px'],
+      ['32px'],
+    ])
   })
 
   it('shows empty state when no tags exist', async () => {
@@ -456,6 +478,19 @@ describe('TagList', () => {
       await user.clear(field())
       await user.type(field(), '#c#')
       expect(createRow()).toHaveTextContent('Create "#c#"')
+      await user.clear(field())
+      await user.type(field(), 'c#')
+      expect(createRow()).toHaveTextContent('Create "#c#"')
+    })
+
+    it('offers to create a name that only its capitals spell like a tag', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'STRASSE')])
+      render(<TagList />)
+      await screen.findByTestId('tag-item-STRASSE')
+
+      await user.type(field(), 'straße')
+      expect(createRow()).toHaveTextContent('Create "#straße"')
     })
   })
 
@@ -467,7 +502,8 @@ describe('TagList', () => {
     await user.click(trigger)
     const [colour, rename, remove] = await screen.findAllByRole('menuitem')
     await waitFor(() => expect(colour).toHaveFocus())
-    await user.keyboard('{ArrowDown}')
+    // Not prevented, an arrow key would scroll the list behind the menu too.
+    expect(fireEvent.keyDown(colour as HTMLElement, { key: 'ArrowDown' })).toBe(false)
     expect(rename).toHaveFocus()
     await user.keyboard('{ArrowUp}{ArrowUp}')
     expect(remove).toHaveFocus()
@@ -985,10 +1021,13 @@ describe('TagList', () => {
     it('does not crash when onTagClick is not provided', async () => {
       stubTags([makeTag('T1', 'no-handler')])
 
+      const errors = uncaughtErrors()
+      const user = userEvent.setup()
       render(<TagList />)
 
-      // Should render without errors
-      expect(await screen.findByText('no-handler')).toBeInTheDocument()
+      await user.click(await screen.findByText('no-handler'))
+      await user.type(field(), 'no-handler{Enter}')
+      expect(errors).toEqual([])
     })
   })
 

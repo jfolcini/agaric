@@ -10,6 +10,7 @@ import { axe } from 'vitest-axe'
 
 import { makePage } from '@/__tests__/fixtures'
 import { pageList, stubPageRowInvoke } from '@/__tests__/helpers/invoke'
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { PageBrowser } from '@/components/PageBrowser'
 import { usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
@@ -358,6 +359,33 @@ describe('PageBrowser', () => {
       fireEvent.keyDown(document, { key: 'ArrowDown' })
       fireEvent.keyDown(document, { key: 'Enter' })
       expect(onPageSelect.mock.calls).toEqual([['P1', 'work/project-a']])
+    })
+
+    it('Enter on a page is no error where nothing opens one', async () => {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([makePage({ id: 'P1', content: 'work/project-a' })]),
+      })
+      const errors = uncaughtErrors()
+      render(<PageBrowser />)
+      await screen.findByText('project-a')
+      fireEvent.keyDown(document, { key: 'ArrowDown' })
+      fireEvent.keyDown(document, { key: 'Enter' })
+      expect(errors).toEqual([])
+    })
+
+    it('blanks in the search field find nothing, so a folded folder stays folded', async () => {
+      const user = userEvent.setup()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([makePage({ id: 'P1', content: 'work/project-a' })]),
+      })
+      render(<PageBrowser />)
+      await screen.findByText('project-a')
+      await user.click(screen.getByRole('button', { name: 'work' }))
+      await user.type(screen.getByPlaceholderText('Search pages...'), '  ')
+      expect(screen.getByRole('button', { name: 'work' })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText('project-a')).not.toBeInTheDocument()
     })
 
     it('a search opens a folded folder on its matches, and folds nothing', async () => {

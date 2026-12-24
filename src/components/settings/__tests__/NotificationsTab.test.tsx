@@ -241,6 +241,16 @@ describe('NotificationsTab', () => {
     expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('09:00')
   })
 
+  it.each([
+    ['asks for the permission, and says what for, on a phone', true],
+    ['does neither on a desktop, which grants it unasked', false],
+  ])('%s', async (_what, mobile) => {
+    mockIsMobile.mockReturnValue(mobile)
+    await renderLoaded()
+    expect(screen.queryAllByText(t('notifications.permissionDescription'))).toHaveLength(+mobile)
+    expect(screen.queryAllByTestId('notifications-request-permission-button')).toHaveLength(+mobile)
+  })
+
   it('request permission: success toasts on grant', async () => {
     mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()

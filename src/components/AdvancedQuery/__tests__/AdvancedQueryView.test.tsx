@@ -1077,6 +1077,22 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     })
   })
 
+  it('saves the query as it is after a change, and names no view it left', async () => {
+    render(<AdvancedQueryView />)
+    await saveViewNamed('Everything')
+    await waitFor(() => expect(trigger()).toHaveTextContent('Everything'))
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+
+    await userEvent.setup().type(screen.getByTestId('advanced-query-fulltext'), 'budget')
+    await waitFor(() => expect(trigger()).not.toHaveTextContent('Everything'))
+    await saveViewNamed('Budget')
+    await waitFor(() => expect(trigger()).toHaveTextContent('Budget'))
+    const views = await loadSavedViews(SEED_IDS.SPACE_PERSONAL)
+    expect(views.find((view) => view.name === 'Budget')?.payload).toMatchObject({
+      spec: { fulltext: 'budget' },
+    })
+  })
+
   it('folds the form under the summary once a saved view loads (#7040)', async () => {
     render(<AdvancedQueryView />)
     await saveViewNamed('My saved query')
@@ -1150,7 +1166,11 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     render(<AdvancedQueryView />)
     await saveViewNamed('Doomed view')
 
-    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(vi.mocked(toast.error).mock.calls).toEqual([
+        [t('advancedQuery.savedViews.saveError')],
+      ]),
+    )
     expect(screen.queryByText('Doomed view')).not.toBeInTheDocument()
   })
 })

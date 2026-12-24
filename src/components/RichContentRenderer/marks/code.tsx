@@ -108,7 +108,7 @@ export const HIGHLIGHT_MAX_NODES = 3_000
 // grammar work off the critical path, while `HIGHLIGHT_MAX_NODES` separately
 // bounds the synchronous HAST-to-React conversion and React commit:
 //
-//   1. A bounded module-level LRU keyed on `(language ?? 'auto', code)` caches
+//   1. A bounded module-level LRU keyed on `(language, code)` caches
 //      the produced HAST tree (or `null` for "known plain": over either cap or
 //      a highlighter error). Identical blocks and re-renders never re-scan — an
 //      O(1) lookup replaces the grammar walk. We cache the HAST (not the React
@@ -158,12 +158,7 @@ const highlightCache = new Map<string, HighlightCacheEntry>()
 let cacheBytes = 0
 
 function highlightCacheKey(code: string, language: string): string {
-  // NUL separator can't appear in a language identifier, so the join is
-  // unambiguous ("l:js\0x" can only come from language "js", code "x"). The
-  // explicit-language namespace is `l:`-prefixed so a literal language string
-  // "auto" (bogus — highlights to null) can never collide with, and poison,
-  // the auto-detect entry for the same code.
-  return `${language ? `l:${language}` : 'auto'}\u0000${code}`
+  return `${language}\u0000${code}`
 }
 
 /**

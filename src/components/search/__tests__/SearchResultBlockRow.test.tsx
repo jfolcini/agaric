@@ -17,6 +17,7 @@ import { axe } from 'vitest-axe'
 
 import { SearchResultBlockRow } from '@/components/search/SearchResultBlockRow'
 import type { SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 
 // The backend `snippet()` highlight sentinels (PUA U+E000 open /
 // U+E001 close) that `SnippetHighlight` parses into `<mark>` nodes.
@@ -222,6 +223,29 @@ describe('SearchResultBlockRow', () => {
       </ul>,
     )
     expect(screen.getByRole('option')).toHaveTextContent(new RegExp(`^${shown}$`))
+  })
+
+  it.each([null, ''])('says that a row with the text %j is empty', (content) => {
+    render(
+      <ul>
+        <SearchResultBlockRow row={makeRow({ content })} isFocused={false} onClick={() => {}} />
+      </ul>,
+    )
+    expect(screen.getByRole('option')).toHaveTextContent(t('common.empty'))
+  })
+
+  it('draws a link as text, since the row is what is pressed', () => {
+    render(
+      <ul>
+        <SearchResultBlockRow
+          row={makeRow({ content: 'see [[01HZ0000000000000000000001]]' })}
+          isFocused={false}
+          onClick={() => {}}
+        />
+      </ul>,
+    )
+    expect(screen.getByTestId('block-link-chip')).not.toHaveAttribute('tabindex')
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('invokes onClick when the row is clicked', () => {

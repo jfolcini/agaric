@@ -16,14 +16,16 @@
  *  12. axe audit
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { es } from 'date-fns/locale/es'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { dragToTarget, putUnderPointer, releasePointer } from '@/__tests__/helpers/pointer-drag'
 import { MonthlyDayCell, type MonthTask } from '@/components/journal/MonthlyDayCell'
+import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { registerDateLocale, __unregisterDateLocaleForTests } from '@/lib/i18n/locales'
@@ -431,6 +433,28 @@ describe('MonthlyDayCell', () => {
         />,
       )
       expect(cell()).toHaveTextContent(/^15Task 1Task 22 more$/)
+    })
+
+    it('marks the task that is lifted, and no other', async () => {
+      render(
+        <RescheduleDragSourceProvider>
+          <MonthlyDayCell
+            {...defaultProps}
+            detail={{ firstBlock: undefined, tasks: [task(1), task(2)], otherCounts: {} }}
+          />
+        </RescheduleDragSourceProvider>,
+      )
+      const liftedTasks = () =>
+        within(cell())
+          .getAllByText(/^Task/)
+          .filter((text) => text.closest('[data-lifted]') !== null)
+          .map((text) => text.textContent)
+      putUnderPointer(cell())
+      expect(liftedTasks()).toEqual([])
+      await act(async () => dragToTarget(screen.getByText('Task 1'), cell()))
+      expect(liftedTasks()).toEqual(['Task 1'])
+      await act(async () => releasePointer())
+      expect(liftedTasks()).toEqual([])
     })
 
     it('does not repeat a listed task as the words, but does one behind "more"', () => {

@@ -82,7 +82,8 @@ export function JournalTemplateRow(): React.ReactElement {
   async function pick(value: string): Promise<void> {
     try {
       if (value !== NONE) await setFlag(value, 'journal-template')
-      await unsetOtherJournalTemplates(spaceId, value === NONE ? null : value)
+      // `NONE` is no page's id, so it keeps none.
+      await unsetOtherJournalTemplates(spaceId, value)
     } catch (err) {
       reportIpcError(LOG_MODULE, 'pageHeader.journalTemplateFailed', err, t, { pageId: value })
     }

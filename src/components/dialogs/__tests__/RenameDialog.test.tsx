@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -119,6 +120,45 @@ describe('RenameDialog', () => {
     it('treats input that becomes empty after stripping control chars as empty', () => {
       expect(validateRenameInput('\u0000\u001F\u007F')).toBe('empty')
     })
+  })
+
+  it('takes at most twice the longest name, so a pasted text is cut', async () => {
+    const user = userEvent.setup()
+    render(<RenameDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} currentName="" />)
+    const input = screen.getByRole('textbox', { name: /device name/i })
+    await user.click(input)
+    await user.paste('x'.repeat(MAX_RENAME_LENGTH * 3))
+    expect(input).toHaveValue('x'.repeat(MAX_RENAME_LENGTH * 2))
+  })
+
+  it.each([
+    ['back to what opened it', false],
+    ['where its caller sends it', true],
+  ])('gives the focus %s', async (_name, sent) => {
+    const elsewhere = createRef<HTMLButtonElement>()
+    const dialog = (open: boolean) => (
+      <>
+        <button type="button">Opener</button>
+        <button type="button" ref={elsewhere}>
+          Elsewhere
+        </button>
+        <RenameDialog
+          open={open}
+          onOpenChange={vi.fn()}
+          onConfirm={vi.fn()}
+          currentName="Laptop"
+          {...(sent && { onCloseAutoFocus: () => elsewhere.current?.focus() })}
+        />
+      </>
+    )
+    const { rerender } = render(dialog(false))
+    screen.getByRole('button', { name: 'Opener' }).focus()
+    rerender(dialog(true))
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    rerender(dialog(false))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: sent ? 'Elsewhere' : 'Opener' })).toHaveFocus(),
+    )
   })
 
   it('takes a name of any length with no `maxLength`', async () => {

@@ -50,7 +50,7 @@ export function CreateAgentDialog({
   const [mode, setMode] = useState<McpAgentMode>('read_only')
   const [allSpaces, setAllSpaces] = useState(true)
   // The ticked spaces, each with the access a read-write agent has there.
-  const [spaceModes, setSpaceModes] = useState<ReadonlyMap<string, McpAgentMode>>(() => new Map())
+  const [spaceModes, setSpaceModes] = useState<ReadonlyMap<string, McpAgentMode>>(new Map())
   const [error, setError] = useState<UiCopy | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const inFlight = useRef(false)

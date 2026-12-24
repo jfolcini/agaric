@@ -3,9 +3,9 @@
  * room for is measured in `e2e/page-title-scrolls.spec.ts` and `e2e/phone-top-bar.spec.ts`.
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -14,8 +14,10 @@ import {
   PageBar,
   usePageActionsPlace,
 } from '@/components/layout/PageBar'
+import { t } from '@/lib/i18n'
 import { pageIconsQueryKey } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
+import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
@@ -115,6 +117,44 @@ describe('PageBar', () => {
     expect(actionsIn('bar')).toBe(true)
   })
 
+  it('leaves the actions where the keyboard is on them, and not where a mouse was', async () => {
+    const user = userEvent.setup()
+    render(<Page />)
+    await user.tab()
+    while (document.activeElement?.textContent !== 'Hold') await user.tab()
+    report(false)
+    expect(actionsIn('title')).toBe(true)
+    act(() => screen.getByRole('button', { name: 'Hold' }).blur())
+    expect(actionsIn('bar')).toBe(true)
+    // Their room keeps the title's lines as they were.
+    expect(screen.getByTestId('title')).not.toBeEmptyDOMElement()
+  })
+
+  it('watches a title’s row from when there is one', () => {
+    const { rerender } = renderHook(({ row }) => usePageActionsPlace(row), {
+      initialProps: { row: null as Element | null },
+    })
+    expect(observed).toEqual([])
+    rerender({ row: titleRow })
+    expect(observed).toEqual([titleRow])
+  })
+
+  it.each(['wheel', 'keydown', 'pointerdown'])(
+    'shows the name at once, and fades it from the reader’s own scroll on: %s',
+    (gesture) => {
+      const view = document.createElement('div')
+      view.id = 'main-content'
+      document.body.append(view)
+      onTestFinished(() => view.remove())
+      render(<Page />)
+      report(false)
+      fireEvent.scroll(view)
+      expect(name()).not.toHaveClass('duration-normal')
+      fireEvent(view, new Event(gesture))
+      expect(name()).toHaveClass('duration-normal')
+    },
+  )
+
   it('lets the actions go once the focus leaves them, but not for the menu they opened', () => {
     const { rerender } = render(<Page menuOpen />)
     const hold = () => screen.getByRole('button', { name: 'Hold' })
@@ -182,5 +222,21 @@ describe('PageBar', () => {
     report(false)
     expect(name()).toHaveTextContent('2026/Projects')
     expect(name().parentElement).not.toHaveClass('hidden')
+  })
+
+  it('has Back on a touch phone alone, where there is a step back', async () => {
+    // The history takes a view down once the change is over.
+    useNavigationStore.getState().setView('settings')
+    await Promise.resolve()
+    useNavigationStore.getState().setView('tags')
+    await Promise.resolve()
+    const back = () => screen.queryByRole('button', { name: t('nav.back') })
+    const { unmount } = render(<Page />)
+    expect(back()).toBeNull()
+    unmount()
+    touch = true
+    phone = true
+    render(<Page />)
+    expect(back()).toBeInTheDocument()
   })
 })

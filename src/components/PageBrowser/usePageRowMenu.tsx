@@ -136,9 +136,7 @@ export function usePageRowMenu({
       <>
         <RenameDialog
           open={renaming !== null}
-          onOpenChange={(open) => {
-            if (!open) setRenaming(null)
-          }}
+          onOpenChange={() => setRenaming(null)}
           currentName={renaming?.title ?? ''}
           title={t('pageBrowser.renameDialog.title')}
           description={t('pageBrowser.renameDialog.description')}

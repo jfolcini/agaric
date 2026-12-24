@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
+import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { readText, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 
@@ -12,11 +13,33 @@ vi.mock('@/lib/clipboard', () => ({ readText: vi.fn(), writeText: vi.fn() }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 
+// The virtualized grid draws nothing in jsdom.
+vi.mock('@/components/EmojiPicker/EmojiPicker', () => ({
+  EmojiPicker: ({ onSelect }: { onSelect: (char: string) => void }) => (
+    <button type="button" onClick={() => onSelect('🌳')}>
+      pick a tree
+    </button>
+  ),
+}))
+
 // jsdom has no `execCommand`; `e2e/insert-emoji.spec.ts` shows what it does to the title.
 const execCommand = vi.fn()
 
+/** Where the selection starts and ends in the text of `el`. */
+function offsetsIn(el: HTMLElement): [number, number] {
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection() as Selection
+  const offset = (node: Node | null, at: number) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.setEnd(node as Node, at)
+    return range.toString().length
+  }
+  return [offset(anchorNode, anchorOffset), offset(focusNode, focusOffset)]
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   touch = false
   Object.assign(document, { execCommand })
 })
@@ -100,6 +123,85 @@ describe('PageTitleMenu', () => {
     choose(t('pageHeader.cut'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
     expect(execCommand).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['after the text selected', 0, 4, 4],
+    ['at the cursor', 5, 5, 5],
+  ])('puts a picked emoji %s, and keeps it for the next pick', async (_where, start, end, at) => {
+    const title = renderTitle(start, end)
+    const insertedAt: [number, number][] = []
+    execCommand.mockImplementationOnce(() => insertedAt.push(offsetsIn(title)))
+    fireEvent.contextMenu(title)
+    choose(t('contextMenu.insertEmoji'))
+    fireEvent.click(await screen.findByRole('button', { name: 'pick a tree' }))
+    await waitFor(() =>
+      expect(execCommand).toHaveBeenCalledExactlyOnceWith('insertText', false, '🌳'),
+    )
+    expect(insertedAt).toEqual([[at, at]])
+    expect(title).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(renderHook(() => useEmojiRecents()).result.current.frequent).toEqual(['🌳'])
+  })
+
+  it('gives the selection back, and inserts nothing, when no emoji is picked', async () => {
+    const title = renderTitle(0, 4)
+    // One picked before is not inserted again.
+    fireEvent.contextMenu(title)
+    choose(t('contextMenu.insertEmoji'))
+    fireEvent.click(await screen.findByRole('button', { name: 'pick a tree' }))
+    await waitFor(() => expect(execCommand).toHaveBeenCalledOnce())
+    execCommand.mockClear()
+
+    getSelection()?.setBaseAndExtent(title.firstChild as Text, 0, title.firstChild as Text, 4)
+    fireEvent.contextMenu(title)
+    choose(t('contextMenu.insertEmoji'))
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(offsetsIn(title)).toEqual([0, 4])
+    expect(execCommand).not.toHaveBeenCalled()
+  })
+
+  it('goes to the end of the title when what is selected is elsewhere', async () => {
+    const title = renderTitle(0, 0)
+    const elsewhere = document.createElement('p')
+    elsewhere.textContent = 'Some notes'
+    document.body.append(elsewhere)
+    onTestFinished(() => elsewhere.remove())
+    getSelection()?.setBaseAndExtent(
+      elsewhere.firstChild as Text,
+      0,
+      elsewhere.firstChild as Text,
+      4,
+    )
+    fireEvent.contextMenu(title)
+    expect(rows()).toEqual([t('pageHeader.paste'), t('contextMenu.insertEmoji')])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(offsetsIn(title)).toEqual([10, 10])
+  })
+
+  it('finds the selection again in a title typed in pieces, below other text', async () => {
+    const above = document.createElement('p')
+    above.textContent = 'Projects'
+    document.body.prepend(above)
+    onTestFinished(() => above.remove())
+    const title = renderTitle(0, 0)
+    ;(title.firstChild as Text).splitText(4)
+    getSelection()?.setBaseAndExtent(title.lastChild as Text, 1, title.lastChild as Text, 6)
+    fireEvent.contextMenu(title)
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(selectedText()).toBe('notes')
+  })
+
+  it('goes to the end of a title that got shorter while the menu was open', async () => {
+    const title = renderTitle(10, 10)
+    fireEvent.contextMenu(title)
+    title.textContent = 'Trip'
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(offsetsIn(title)).toEqual([4, 4])
   })
 
   it('leaves the webview its own menu on touch', () => {

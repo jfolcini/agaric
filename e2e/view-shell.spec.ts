@@ -163,6 +163,19 @@ test.describe('the view shell at 1440 px @pages @journal @settings @graph @searc
 
 // At 1440 px the tab rail exactly fills the room left of a centred column, so
 // only a wider window tells a centred Settings from a left-aligned one.
+test('a day’s notes are as wide in a window that shows a week as columns @journal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1360, height: 900 })
+  await waitForBoot(page)
+  const notes = page.getByTestId('block-tree').first()
+  await expect(notes).toBeVisible()
+  const { width } = await box(notes, 'notes')
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await expect(page.locator('[data-tasks-beside]')).toBeVisible()
+  expect((await box(notes, 'notes in the wide window')).width).toBe(width)
+})
+
 test('Settings stays centred on a wide window @settings', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await waitForBoot(page)

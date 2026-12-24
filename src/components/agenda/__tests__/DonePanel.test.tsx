@@ -183,6 +183,23 @@ describe('DonePanel', () => {
     expect(await screen.findByRole('button', { name: doneHeader(3) })).toBeInTheDocument()
   })
 
+  it('leaves the page to scroll the list, and stands the first row at its top', async () => {
+    mockedQueryByProperty.mockResolvedValue({ ...emptyResponse, items: [makeBlock({ id: 'B1' })] })
+    const rect = vi
+      .spyOn(HTMLUListElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 100, 300, 40))
+    render(
+      <div data-slot="scroll-area-viewport" data-testid="page">
+        <DonePanel date="2025-06-15" />
+      </div>,
+    )
+
+    const list = await screen.findByRole('list')
+    expect(list.closest('[data-slot="scroll-area-viewport"]')).toBe(screen.getByTestId('page'))
+    expect(list.firstElementChild).toHaveStyle({ transform: 'translateY(0px)' })
+    rect.mockRestore()
+  })
+
   // 1b. Singular count
   it('renders singular count header ("Completed 1")', async () => {
     mockedQueryByProperty.mockResolvedValue({
