@@ -677,3 +677,5 @@ frontend	src/components/editor/BlockTree.tsx	OptionalChaining	5	1	if (rovingEdit
 frontend	src/components/editor/BlockTree.tsx	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
 # use-block-dnd: with no drag the roots are `[null]`, whose folded siblings are none, so the list is one long and answers empty; the `true` arm shares this key and is killed
 frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if (!activeId) return []
+# BlockBatchActionMenu: the calendar hands on a real day; the check is for the type
+frontend	src/components/block-tree/BlockBatchActionMenu.tsx	ConditionalExpression	5	1	if (day) void onBatchSetDate(formatDate(day))
