@@ -10,7 +10,7 @@ What was dead and went:
 - `use-block-dnd`: guards for ids the list always holds, and the single-block path, which is the multi-block one with one root.
 - `useListMultiSelect`: the signature ref around an effect that already runs only when the signature changes.
 - `useAppDialogs`: the setter that emptied Quick Capture's prefill on close. The dialog stays mounted and takes a prefill once, as it changes, so an old one is not added again.
-- One-line guards for the type's sake in `block-value-write`, `useUndoShortcuts`, `agenda-filters`, `open-page-folder`, `SelectionToolbar`, `useDebouncedContentCommit`, `useLeftOutNotices`, `usePageBrowserFolders`, `BlockTreeDialogs`, `PageModeEditor` and `error-display`.
+- One-line guards for the type's sake in `block-value-write`, `useUndoShortcuts`, `agenda-filters`, `open-page-folder`, `SelectionToolbar`, `useDebouncedContentCommit`, `useLeftOutNotices`, `usePageBrowserFolders`, `BlockTreeDialogs` and `PageModeEditor`.
 
 No product bug came out of the mutants. The review met `focus-mode.spec.ts`, "the bars that come back do not push the caret out of view", failing now and then on `main` too; its cause and fix went to the flakes session.
 

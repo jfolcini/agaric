@@ -110,7 +110,7 @@ interface UseBlockDnDParams {
  * The JS `INDENT_WIDTH` constant is 24, but the CSS var drops to 16px on coarse
  * pointers and 12px on ≤640px viewports (see index.css). Reading the constant
  * made the drag disagree with the guides on those viewports. Falls back to
- * `INDENT_WIDTH` when unset or unparseable.
+ * `INDENT_WIDTH` when unset, not a number, or not above zero.
  * Page mode's drag reads it too.
  */
 export function resolveIndentWidth(): number {
