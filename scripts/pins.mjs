@@ -100,7 +100,7 @@ export async function bumpText(text, name, version, sha256Of, checkAge) {
     lines[pin.line] = lines[pin.line].replace(/^(\s*version\s+\S+\s+)\S+/, `$1${version}`)
   for (const a of assets.filter((x) => x.name === name)) {
     const sha = await sha256Of(expandUrl(a.url, version))
-    if (sha === a.sha256 && !a.url.includes('{version}') && version !== pin.version)
+    if (sha === a.sha256 && !a.url.includes('{version}'))
       throw new Error(`${a.url} is still the file pinned now; put the new one's name in pins.txt`)
     lines[a.line] = lines[a.line].replace(a.sha256, sha)
   }
