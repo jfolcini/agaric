@@ -1993,6 +1993,42 @@ describe('PageModeEditor tasks (#5743)', () => {
     await checkbox(container, ids[1] as string)
   })
 
+  it('a marker typed and left while an earlier save runs becomes the task after the next one', async () => {
+    const { pageId, ids } = seedPage(['first', 'buy milk'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    let answer = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      const payload = args as Record<string, unknown>
+      const result = dispatch(cmd, payload)
+      if (cmd === 'edit_block' && payload['blockId'] === ids[0]) await held
+      return result
+    })
+
+    typeAt(editor, 0, 5, '!')
+    caretTo(editor, 1)
+    await waitFor(() => {
+      expect(backendText(ids[0] as string)).toBe('first!')
+    })
+    typeAt(editor, 1, 0, '[ ] ')
+    caretTo(editor, 0)
+    await act(async () => {
+      answer()
+      await flushActiveDraft()
+    })
+
+    await waitFor(() => {
+      expect(backendState(ids[1] as string)).toBe('TODO')
+    })
+    await waitFor(() => {
+      expect(docTexts(editor)).toEqual(['first!', 'buy milk'])
+    })
+    expect(backendText(ids[1] as string)).toBe('buy milk')
+  })
+
   it('a marker the block already held stays text when the block is edited and left', async () => {
     const { pageId, ids } = seedPage(['first', '[x] means unknown'])
     const { container, handle } = renderPageMode(pageId)
