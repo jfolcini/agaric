@@ -224,7 +224,7 @@ describe('astToFilterProjection — under: (#5679)', () => {
     expect(p.tagsMatchInlineAndInherited).toBe(true)
   })
 
-  it('leaves tag:#tag matching attached tags only', () => {
+  it('leaves tag:#tag without inherited tags', () => {
     const p = project('tag:#idea')
     expect(p.tagNames).toEqual(['idea'])
     expect(p.tagsMatchInlineAndInherited).toBe(false)

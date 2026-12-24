@@ -228,6 +228,7 @@ describe('SearchPanel', () => {
 
   // The filter syntax is explained at the field for good, not by a toast on the first visit.
   it('describes the input with the filter-syntax hint, kept while typing, with no toast', () => {
+    stubInvoke({ list_all_tags_in_space: () => [] })
     render(<SearchPanel />)
     const input = screen.getByLabelText(t('search.searchLabel'))
     const hint = `${t('search.filterSyntaxIntro')} ${t('search.filterHelpKey')}`

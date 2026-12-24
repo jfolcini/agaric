@@ -723,8 +723,8 @@ export function tagAndNestedIds(tagId: string): Set<string> {
 /**
  * Ref-INCLUSIVE tag set for a block: ATTACHED tags (`block_tags`) ∪ inline tag
  * REFERENCES (`block_tag_refs`). This is the set legacy tag queries
- * (`query_by_tags`, `filtered_blocks_query`) and the rich `TagOrRef` primitive
- * match against; the attached-only `Tag` primitive uses `blockTags` directly.
+ * (`query_by_tags`, `filtered_blocks_query`) and the `Tag` and `TagOrRef`
+ * primitives match against.
  *
  * The references are derived from the block's live content, the way
  * `reindex_block_tag_refs` derives `block_tag_refs` from `#[ULID]` tokens: a
@@ -1135,6 +1135,12 @@ function inOrNullMatches(column: string | null, f: Record<string, unknown>): boo
   return inValues || (isNull && column == null)
 }
 
+/** The tags a `Tag` leaf reads off a row: not those a query block's text looks for. */
+function heldTags(r: PageMetaRow): Iterable<string> {
+  const query = r.content?.startsWith('{{query ') && r.content.endsWith('}}')
+  return query ? (blockTags.get(r.id) ?? []) : refInclusiveTags(r.id)
+}
+
 /**
  * One arm per compound-filter primitive this surface accepts; a type with no
  * entry is refused as `InvalidFilter` by {@link metaRowMatchesFilter}.
@@ -1143,16 +1149,16 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   Stub: (r) => r.childBlockCount === 0,
   HasNoInboundLinks: (r) => r.inboundLinkCount === 0,
   Orphan: (r) => r.inboundLinkCount === 0 && !r.hasOutboundLink,
+  // Both ref-inclusive; `Tag` takes in the nested tags, `TagOrRef` is the one tag.
   Tag: (r, f) => {
     const wanted = tagAndNestedIds(f['tag'] as string)
-    return [...(blockTags.get(r.id) ?? [])].some((t) => wanted.has(t))
+    return [...heldTags(r)].some((t) => wanted.has(t))
   },
-  // Ref-inclusive: attached `block_tags` ∪ inline `block_tag_refs`.
   TagOrRef: (r, f) => refInclusiveTags(r.id).has(f['tag'] as string),
   TagUnder: (r, f) => {
-    // `compile_tag_under`: the tag or one nested under it, attached, inline or inherited.
+    // `compile_tag_under`: what `Tag` finds, and what inherits such a tag.
     const wanted = tagAndNestedIds(f['tag'] as string)
-    return [...refInclusiveTags(r.id), ...inheritedTagIds(r.id)].some((t) => wanted.has(t))
+    return [...heldTags(r), ...inheritedTagIds(r.id)].some((t) => wanted.has(t))
   },
   // An outbound `block_links` edge to `target` (`compile_links_to`).
   LinksTo: (r, f) => linksTo({ id: r.id, content: r.content }, f['target'] as string),

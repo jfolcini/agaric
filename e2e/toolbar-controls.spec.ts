@@ -434,7 +434,7 @@ test.describe('the rarer inserts @editor', () => {
           (await ipc<{ content: string | null }>(page, 'get_block', { blockId: BLOCK_GS_1 }))
             .content,
       )
-      .toBe('{{query type:tag expr:work}}')
+      .toBe(`{{query #[${SEED_IDS.TAG_WORK}]}}`)
     // The block shows its query at once, as `/query` leaves it, not an emptied editor.
     const result = page
       .locator(`[data-testid="sortable-block"][data-block-id="${BLOCK_GS_1}"]`)

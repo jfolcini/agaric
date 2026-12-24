@@ -723,17 +723,37 @@ frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	14	1	const pa
 frontend	src/hooks/usePageIcons.ts	StringLiteral	39	1	return await loadPageIcons(spaceId ?? '')
 frontend	src/hooks/usePageIcons.ts	StringLiteral	40	1	queryKey: pageIconsQueryKey(spaceId ?? ''),
 frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
-# filter.ts: both the keys and the typed text go through it, so either case compares the same.
+# filter: both the keys and the typed text go through it, so either case compares the same
 frontend	src/lib/keyboard-config/filter.ts	MethodExpression	49	1	const withoutSpaces = (text: string): string => text.toLowerCase().replaceAll(' ', '')
-# PageModeEditor.tsx: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from.
+# PageModeEditor: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from
 frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
 frontend	src/editor/page-mode/PageModeEditor.tsx	EqualityOperator	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
-# onboarding.ts: the event's name is read from this constant at both ends.
+# onboarding: the event's name is read from this constant at both ends
 frontend	src/lib/onboarding.ts	StringLiteral	37	1	export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'
-# page-tree.ts: a page without a title is in no folder, and any text without a slash is in none either.
+# page-tree: a page without a title is in no folder, and any text without a slash is in none either
 frontend	src/lib/page-tree.ts	StringLiteral	26	1	const title = content ?? ''
-# preferences.ts: a stored value that is not on the list falls back to the default, which is this value.
+# preferences: a stored value that is not on the list falls back to the default, which is this value
 frontend	src/lib/preferences.ts	StringLiteral	40	1	const TAG_SORTS: readonly TagSort[] = ['name', 'use']
 frontend	src/lib/preferences.ts	StringLiteral	53	1	const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
-# query-text.ts: conditions without a text would be written as the word null, which the read-back in filterToQueryText refuses all the same.
+# query-text: conditions without a text would be written as the word null, which the read-back in filterToQueryText refuses all the same
 frontend	src/lib/query-text.ts	ConditionalExpression	5	1	if (conditionWords === null) return null
+# tag-filter useBlockDialogs: a block the store no longer holds: whatever stands for its text, the write finds no block and fails
+frontend	src/components/editor/useBlockDialogs.ts	StringLiteral	50	1	const held = blocksById.get(blockId)?.content ?? ''
+# tag-filter useAutocompleteSources: the key only tells this failure from the hook's others, and no other key is empty
+frontend	src/hooks/useAutocompleteSources.ts	StringLiteral	20	1	surfaceFailureOnce('autocomplete:tags', () => notify.error(t('search.failed')))
+# tag-filter useSpaceTags: the text only names the cache entry, and no other key starts empty
+frontend	src/hooks/useSpaceTags.ts	StringLiteral	12	1	queryKey: ['tagSearch', spaceId],
+# tag-filter useSpaceTags: the query is off while spaceId is null; the fallback is for the type
+frontend	src/hooks/useSpaceTags.ts	StringLiteral	79	1	return unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? '')))
+# tag-filter QueryResultTable: a class name: it changes the table's size, which no unit test can see
+frontend	src/components/query/QueryResultTable.tsx	StringLiteral	37	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+frontend	src/components/query/QueryResultTable.tsx	StringLiteral	55	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+frontend	src/components/query/QueryResultTable.tsx	StringLiteral	67	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+# #7824 DayPageEditor: `?.()` on `writeAtEnd`: only a canvas's handle lacks it, and a day never shows a canvas; the `?.` on `current` shares this key and is killed by 'writes at the end of the document, and nothing while it loads'
+frontend	src/components/journal/DayPageEditor.tsx	OptionalChaining	28	1	<WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+# #7828 PageModeEditor: the null check for `true`: `cursorInto` then looks for a block with no id, which the document of a page just read has only on an empty page, whose start takes the cursor anyway; the arms that share this key are killed by 'takes a block focused once it is open'
+frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
+# #7824 DayPageEditor: `changeMode` compares its argument with 'page' only, and sets 'blocks' itself for anything else
+frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
+# #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
+frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	5	1	if (box === null || row === undefined) return

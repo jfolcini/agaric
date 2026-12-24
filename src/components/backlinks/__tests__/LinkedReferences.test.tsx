@@ -157,7 +157,7 @@ const mockedInvoke = vi.mocked(invoke)
 function makeGroup(
   pageId: string,
   pageTitle: string | null,
-  blocks: Array<{ id: string; content: string }>,
+  blocks: Array<{ id: string; content: string; todo_state?: string }>,
 ) {
   return {
     page_id: pageId,
@@ -170,6 +170,7 @@ function makeGroup(
       page_id: pageId,
       position: 1,
       deleted_at: null,
+      todo_state: b.todo_state ?? null,
     })),
   }
 }
@@ -660,6 +661,42 @@ describe('LinkedReferences', () => {
     expect(container).toHaveAttribute('aria-activedescendant', 'linked-ref-row-B2')
     expect(row2).toHaveAttribute('aria-current', 'true')
     expect(row1).not.toHaveAttribute('aria-current')
+  })
+
+  it('goes on from the row whose control has the focus, counted over the open groups', async () => {
+    const user = userEvent.setup()
+    mockInvokeWith({
+      groups: [
+        makeGroup('P1', 'Page One', [
+          { id: 'B1', content: 'block 1' },
+          { id: 'B2', content: 'block 2' },
+        ]),
+        makeGroup('P2', 'Page Two', [
+          { id: 'B3', content: 'block 3', todo_state: 'TODO' },
+          { id: 'B4', content: 'block 4' },
+        ]),
+      ],
+      next_cursor: null,
+      has_more: false,
+      total_count: 4,
+      filtered_count: 4,
+      truncated: false,
+    })
+
+    renderLinkedReferences({ targetId: 'PAGE1' })
+
+    await screen.findByText('block 3')
+    screen.getByTestId('task-marker').focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByText('block 4').closest('li')).toHaveAttribute('aria-current', 'true')
+
+    await user.click(
+      screen.getAllByRole('button', { name: t('group.collapseGroup') })[0] as Element,
+    )
+    expect(screen.queryByText('block 1')).not.toBeInTheDocument()
+    screen.getByTestId('task-marker').focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByText('block 4').closest('li')).toHaveAttribute('aria-current', 'true')
   })
 
   // 13. pagination: shows load more when hasMore

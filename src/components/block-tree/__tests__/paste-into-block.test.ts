@@ -53,7 +53,12 @@ let unmountProvider: () => void
 let mount: ReturnType<typeof vi.fn>
 
 function target(): PasteIntoBlockTarget {
-  const editor = { activeBlockId: ANCHOR, editor: null, mount } as unknown as RovingEditorHandle
+  const editor = {
+    activeBlockId: ANCHOR,
+    editor: null,
+    mount,
+    getMarkdown: () => 'Hello world',
+  } as unknown as RovingEditorHandle
   return { blockId: ANCHOR, rootParentId: PAGE, pageStore, rovingEditor: () => editor }
 }
 
@@ -69,6 +74,7 @@ function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandl
   const handle = {
     activeBlockId: ANCHOR as string | null,
     editor,
+    getMarkdown: () => 'Hello world',
     mount: (blockId: string, markdown: string, opts?: MountOptions) => {
       handle.activeBlockId = blockId
       editor.commands.setContent(parse(markdown) as JSONContent)
@@ -229,6 +235,39 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     )
     expect(dispatch('get_block', { blockId: ANCHOR })).toEqual(
       expect.objectContaining({ content: PASTE.asText }),
+    )
+  })
+
+  it('Paste as text keeps what another device wrote in the block and this one has not seen', async () => {
+    await pasteIntoBlock(target(), PASTE)
+    const answer = mockedInvoke.getMockImplementation() as typeof invoke
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'edit_block') {
+        dispatch('edit_block', { blockId: ANCHOR, toText: 'Hello world, from the phone' })
+      }
+      return answer(cmd, args)
+    })
+
+    pastedToast().cancel?.onClick()
+
+    await vi.waitFor(() =>
+      expect(dispatch('get_block', { blockId: ANCHOR })).toEqual(
+        expect.objectContaining({ content: `${PASTE.asText}, from the phone` }),
+      ),
+    )
+  })
+
+  it('Paste as text takes no other block’s text for this one’s', async () => {
+    const pasting = target()
+    Object.assign(pasting.rovingEditor(), { activeBlockId: NEXT, getMarkdown: () => 'Hello' })
+    await pasteIntoBlock(pasting, PASTE)
+
+    pastedToast().cancel?.onClick()
+
+    await vi.waitFor(() =>
+      expect(dispatch('get_block', { blockId: ANCHOR })).toEqual(
+        expect.objectContaining({ content: PASTE.asText }),
+      ),
     )
   })
 

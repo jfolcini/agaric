@@ -69,7 +69,7 @@ export function treeFilterParams(
   try {
     return {
       filterExpr: compileFilterTree(ast, (token) => {
-        // `not-tag:` excludes what `tag:` keeps: attached tags only.
+        // `not-tag:` excludes what `tag:` keeps, never what a block inherits.
         const type = token.kind === 'under' ? 'TagUnder' : 'Tag'
         const resolved = byName.get(token.value.normalize('NFC').toLowerCase()) ?? []
         const ids = typeof resolved === 'string' ? [resolved] : resolved

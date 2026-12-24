@@ -221,7 +221,7 @@ function clause(
 ): Node {
   if (sexp.k === 'string') return { t: 'word', text: `"${sexp.text}"` }
   if (sexp.k === 'page') {
-    // An inline `#x` is a reference, not an attached tag, and `under:` matches both.
+    // Logseq's `[[x]]` reaches the blocks under a tagged one, as `under:` does.
     if (!tags.has(sexp.text.toLowerCase())) throw new Unsupported()
     return filters({ kind: 'under', value: sexp.text, span: noSpan })
   }

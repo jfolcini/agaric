@@ -3,11 +3,12 @@
 import { needsBlockPath } from '@/editor/extensions/html-paste'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import type { InlineNode } from '@/editor/types'
+import type { FilterExpr } from '@/lib/bindings'
 import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { filterToQueryText, unescapeQueryText } from '@/lib/query-text'
 import { parseQuerySpec } from '@/stores/advancedQuery'
 
-/** Why no line holds a view, as the i18n key that says it: its words alone, or beside its conditions. */
+/** Why no line holds a view, as the i18n key that says it: its words by themselves, or only beside its conditions. */
 export type ViewUnfit = 'copyUnfitWords' | 'copyUnfit'
 
 /** What a view can have that a query block cannot. */
@@ -32,6 +33,12 @@ function pastable(line: string): string | null {
   return [line, stored([{ type: 'text', text: line }])].find(keeps) ?? null
 }
 
+/** The readable line for `filter` and `fulltext`, `null` when no such line holds them. */
+function readableLine(filter: FilterExpr, fulltext: string): string | null {
+  const text = filterToQueryText(filter, fulltext)
+  return text === null ? null : pastable(`{{query ${text}}}`)
+}
+
 /**
  * The line for the saved view `payload`, or why no line holds its words: the
  * coded form has no place for them. Throws, as opening the view does, when the
@@ -39,11 +46,10 @@ function pastable(line: string): string | null {
  */
 export function viewQueryBlock(payload: unknown): ViewQueryBlock | ViewUnfit {
   const spec = parseQuerySpec(payload)
-  const text = filterToQueryText(spec.filter, spec.fulltext)
-  const readable = text === null ? null : pastable(`{{query ${text}}}`)
+  const readable = readableLine(spec.filter, spec.fulltext)
   if (readable === null && spec.fulltext.trim() !== '') {
-    const { filter } = spec
-    return filter.type === 'And' && filter.children.length === 0 ? 'copyUnfitWords' : 'copyUnfit'
+    const wordsAlone = readableLine({ type: 'And', children: [] }, spec.fulltext)
+    return wordsAlone === null ? 'copyUnfitWords' : 'copyUnfit'
   }
   const coded = encodeInlineQueryPayload({ filter: spec.filter, table: false })
   const has: Record<ViewOnlyPart, boolean> = {

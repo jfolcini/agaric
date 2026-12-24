@@ -2154,6 +2154,43 @@ describe('QueryResult – Edit Query button', () => {
           '{{query type:tag expr:updated}}',
         )
       })
+      // What the block held, so another device's edit of it not yet seen here is kept.
+      expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
+        blockId: 'BLOCK1',
+        toText: '{{query type:tag expr:updated}}',
+        baseText: '{{query type:tag expr:project}}',
+      })
+    })
+
+    it('starts from the text a sync brought, and shows it again when the save fails', async () => {
+      mockTagResultsWithBlock()
+      const pageStore = createPageBlockStore('PAGE1')
+      const holding = (content: string) => ({ blocks: [makeBlock({ id: 'BLOCK1', content })] })
+      pageStore.setState(holding('{{query type:tag expr:project}}'))
+      const user = userEvent.setup()
+      render(
+        <PageBlockContext.Provider value={pageStore}>
+          <QueryResult expression="type:tag expr:project" blockId="BLOCK1" />
+        </PageBlockContext.Provider>,
+      )
+      await user.click(await screen.findByRole('button', { name: 'Edit query' }))
+      act(() => pageStore.setState(holding('{{query type:tag expr:synced}}')))
+      const answer = mockedInvoke.getMockImplementation() as typeof invoke
+      mockedInvoke.mockImplementation(async (cmd, args) => {
+        if (cmd === 'edit_block') throw new Error('disk full')
+        return answer(cmd, args)
+      })
+
+      await user.click(await screen.findByTestId('modal-save-button'))
+
+      await waitFor(() => expect(mockedToastError).toHaveBeenCalledWith('Failed to save'))
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'edit_block',
+        expect.objectContaining({ baseText: '{{query type:tag expr:synced}}' }),
+      )
+      expect(pageStore.getState().blocksById.get('BLOCK1')?.content).toBe(
+        '{{query type:tag expr:synced}}',
+      )
     })
 
     // Saving from the builder must also reset the undo
