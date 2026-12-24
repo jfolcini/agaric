@@ -107,6 +107,33 @@ pub fn strip_yaml_quotes(value: &str) -> &str {
 mod tests {
     use super::*;
 
+    /// What search ignores: the accents of an ASCII letter, whether they come
+    /// with it or after it, and nothing of any other character.
+    #[test]
+    fn without_accent_takes_the_accents_off_ascii_letters_only() {
+        for (c, expected) in [
+            ('e', Some('e')),
+            ('=', Some('=')),
+            ('é', Some('e')),
+            ('Ñ', Some('N')),
+            ('ế', Some('e')),
+            ('ø', Some('ø')),
+            ('ά', Some('ά')),
+            ('й', Some('й')),
+            ('≠', Some('≠')),
+            ('会', Some('会')),
+            ('\u{300}', None),
+            ('\u{301}', None),
+            ('\u{331}', None),
+            // Marks the index keeps, the last one just past the mask.
+            ('\u{305}', Some('\u{305}')),
+            ('\u{33F}', Some('\u{33F}')),
+            ('\u{340}', Some('\u{340}')),
+        ] {
+            assert_eq!(without_accent(c), expected, "{c:?}");
+        }
+    }
+
     /// `strip_yaml_quotes` only strips a MATCHING pair; mismatched or
     /// unbalanced quotes are left verbatim so a value is never corrupted.
     /// #1922 (`no-direct-helper-unit-tests`) — this helper is otherwise only
