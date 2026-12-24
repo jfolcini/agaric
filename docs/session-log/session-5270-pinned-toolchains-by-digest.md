@@ -1,4 +1,4 @@
-# Session 5267 — the toolchains that build what ships, checked by digest
+# Session 5270 — the toolchains that build what ships, checked by digest
 
 The second of two PRs for the maintainer's rule (known digest, checked at install, 7 days old). The first is session 5266.
 
