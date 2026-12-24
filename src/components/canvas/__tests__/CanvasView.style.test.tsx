@@ -369,6 +369,14 @@ describe('CanvasView selection toolbar: menu', () => {
     expect(menuRows()).toEqual([t('action.delete')])
   })
 
+  it('the menu key opens it from a button of the toolbar too', async () => {
+    const { beta } = await openBoard()
+    select(beta)
+    const more = screen.getByRole('button', { name: t('canvas.moreActions') })
+    fireEvent.keyDown(more, { key: 'F10', shiftKey: true })
+    expect(menuRows()).toContain(t('canvas.editText'))
+  })
+
   it('Insert emoji… puts the picked one in the card, and the picker goes', async () => {
     const { beta } = await openBoard()
     select(beta)

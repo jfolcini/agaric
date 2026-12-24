@@ -575,6 +575,8 @@ describe('CanvasView on a tablet: a hold', () => {
 
     touchDown(card('Alpha'))
     expect(fireEvent.contextMenu(card('Alpha')), 'a finger').toBe(false)
+    // The finger's own opens as it is let go (`a hold`), not under it.
+    expect(menu()).toBeNull()
     touchUp(card('Alpha'))
 
     // A Ctrl+click on a Mac presses the main button and asks for the menu.
@@ -599,6 +601,17 @@ describe('CanvasView on a tablet: a hold', () => {
 
     expect(menu()).not.toBeNull()
     expect(selected()).toEqual(['Beta'])
+  })
+
+  it('a right-click on one of several selected cards opens the menu of them all', async () => {
+    await openBoard()
+    fireEvent.keyDown(screen.getByTestId('canvas-viewport'), { key: 'a', ctrlKey: true })
+    expect(selected()).toEqual(['Alpha', 'Beta', 'Gamma'])
+
+    fireEvent.contextMenu(card('Beta'))
+
+    expect(menu()).not.toBeNull()
+    expect(selected()).toEqual(['Alpha', 'Beta', 'Gamma'])
   })
 
   it('a tap is no hold: the hold’s time passing after the finger is up opens no menu and selects nothing', async () => {
