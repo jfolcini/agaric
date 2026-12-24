@@ -21,6 +21,7 @@ import {
   settleBackend,
   submitSearch,
   test,
+  typeDate,
 } from './helpers'
 
 // ===========================================================================
@@ -417,7 +418,7 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
         await pickFilterRow(page, 'Scheduled date')
         await pickInForm(page, 'Date filter shape', 'Comparison')
         await pickInForm(page, 'Comparison operator', '<')
-        await form.getByLabel('Date', { exact: true }).fill('2026-01-01')
+        await typeDate(page, form.getByLabel('Date', { exact: true }), '2026-01-01')
         await form.getByRole('button', { name: 'Add', exact: true }).click()
       },
     )

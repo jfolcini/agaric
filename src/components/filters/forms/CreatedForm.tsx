@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FilterForm } from '@/components/filters/forms/FilterForm'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/properties/DateField'
 
 export function CreatedForm({
   onAdd,
@@ -27,12 +27,12 @@ export function CreatedForm({
       {fields.map(({ label, value, set }) => (
         <label key={label} className="flex flex-col gap-1 text-xs">
           {label}
-          <Input
-            size="sm"
-            type="date"
+          <DateField
+            inSheet
             value={value}
-            onChange={(e) => set(e.target.value)}
-            aria-label={label}
+            onPick={set}
+            onClear={value === '' ? undefined : () => set('')}
+            ariaLabel={label}
           />
         </label>
       ))}

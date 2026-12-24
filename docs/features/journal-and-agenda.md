@@ -187,7 +187,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
-A block's dates, a date property and a date in a query's table open the same editor.
+A block's dates, a date property, a date in a query's table, the date of a filter, of *New meeting* and of the Pages selection's *Set property* open the same editor.
 
 The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15` and `2026-04-15`, and says which day it read; Enter applies it, Escape cancels.
 A weekday or a day of the month is the next one, today included.

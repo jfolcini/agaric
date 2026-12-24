@@ -101,7 +101,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 - **One phone rule.**
   `usePhoneLayout` is true in a window under 768 px wide, or on a touch screen under 500 px tall (a phone in landscape; the screen's height, since the soft keyboard shrinks the viewport on Android).
-  It picks every phone surface: bottom sheet or dialog, bottom sheet or popover for a popover holding a field (`Popover`'s `sheetTitle`), menu sheet or dropdown, the drawer and, with `useIsTouch`, the phone header and the bottom bar, so a narrow mouse window keeps its tab bar, its shortcuts and every view in the drawer.
+  It picks every phone surface: bottom sheet or dialog, bottom sheet or popover for a popover holding a field (`Popover`'s `sheetTitle`; a `DateField` in a form that is a sheet itself takes `inSheet` and stays a popover, so no second sheet covers the first), menu sheet or dropdown, the drawer and, with `useIsTouch`, the phone header and the bottom bar, so a narrow mouse window keeps its tab bar, its shortcuts and every view in the drawer.
   `useIsMobile` (width alone) only decides how much fits on a row; a touch-only affordance (hit areas, the pinned toolbar, a long press) keys on `useIsTouch` alone.
   Both hooks read their value on first render, so no frame of desktop layout precedes the switch.
 - **The platform decides touch** (`detectTouch`, `src/lib/touch.ts`).

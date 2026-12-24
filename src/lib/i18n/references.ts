@@ -613,7 +613,6 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateBucketLabel': 'Named date range',
   'search.filterHelper.dateOpLabel': 'Comparison operator',
   'search.filterHelper.dateValueLabel': 'Date',
-  'search.filterHelper.dateInvalid': 'Enter a valid date (YYYY-MM-DD)',
   'search.filterHelper.daysValueLabel': 'Number of days',
   'search.filterHelper.daysInvalid': 'Enter a whole number of days, from 1',
   'search.filterHelper.propKeyLabel': 'Property key',

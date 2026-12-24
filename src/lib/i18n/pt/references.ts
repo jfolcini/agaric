@@ -299,7 +299,6 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateBucketLabel': 'Intervalo de datas nomeado',
   'search.filterHelper.dateOpLabel': 'Operador de comparação',
   'search.filterHelper.dateValueLabel': 'Data',
-  'search.filterHelper.dateInvalid': 'Digite uma data válida (AAAA-MM-DD)',
   'search.filterHelper.daysValueLabel': 'Número de dias',
   'search.filterHelper.daysInvalid': 'Digite um número inteiro de dias, a partir de 1',
   'search.filterHelper.propKeyLabel': 'Chave da propriedade',

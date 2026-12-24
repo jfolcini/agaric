@@ -1,19 +1,28 @@
-import type { Locator, Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { pageRow } from './domain'
 import {
   activeDialog,
   activeMenu,
   activePopover,
   activeSheet,
+  centerOf,
+  chooseSelectOption,
   expect,
+  fingerTap,
   ipc,
   navigateToView,
+  openFiltersSheet,
   openPage,
+  pickFilterRow,
   reopenPage,
+  runPaletteCommand,
+  seedLinksTo,
   seedSearchBlocks,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 /**
@@ -159,3 +168,132 @@ for (const [surface, open] of Object.entries(SURFACES)) {
     await expect(date).toHaveText(tomorrow)
   })
 }
+
+/** The field of the open date editor. */
+const typeADate = (page: Page): Locator => page.getByRole('textbox', { name: 'Type a date' })
+
+test('Search’s date filter reads a typed word @search @journal', async ({ page }) => {
+  await navigateToView(page, 'Search')
+  const menu = await pickFilterRow(page, 'Due date')
+  await chooseSelectOption(page, 'Date filter shape', 'Comparison')
+  const date = menu.getByRole('button', { name: 'Date', exact: true })
+  const add = menu.getByRole('button', { name: 'Add', exact: true })
+
+  await date.click()
+  // A date that cannot be read says so, Enter adds nothing, and Escape closes the editor alone.
+  await typeADate(page).fill('soonish')
+  await page.keyboard.press('Enter')
+  await expect(typeADate(page)).toHaveAccessibleDescription('Could not parse date')
+  await page.keyboard.press('Escape')
+  await expect(typeADate(page)).toHaveCount(0)
+  await expect(date).toBeFocused()
+  await expect(add).toBeDisabled()
+
+  await page.keyboard.press('Enter')
+  await typeADate(page).fill('tom')
+  await page.keyboard.press('Enter')
+  await expect(typeADate(page)).toHaveCount(0)
+  await expect(date).toBeFocused()
+  await expect(date).toHaveText('Mar 12')
+  await add.click()
+  await expect(page.getByTestId('filter-chip-bar')).toContainText('due:=2026-03-12')
+})
+
+test('a Created filter keeps one end of the range empty @pages @search', async ({ page }) => {
+  await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
+  await openPage(page, 'Getting Started')
+  const refs = page.getByTestId('linked-references')
+  const menu = await pickFilterRow(page, 'Created date', refs)
+  const after = menu.getByRole('button', { name: 'Created after' })
+  const before = menu.getByRole('button', { name: 'Created before' })
+  for (const [end, word] of [
+    [after, '2026-03-01'],
+    [before, '3d'],
+  ] as const) {
+    await end.click()
+    await typeADate(page).fill(word)
+    await page.keyboard.press('Enter')
+  }
+  await expect(before).toHaveText('Mar 14')
+  await after.click()
+  await page.getByTestId('date-editor').getByRole('button', { name: 'Clear' }).click()
+  await expect(after).toHaveText('Pick a date…')
+  await menu.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(refs.locator('[data-slot="filter-pill"]')).toHaveText(/before (2026-03-14|Mar 14)/)
+})
+
+test('Pages’ toolbar dates the selected pages with a typed word @pages', async ({ page }) => {
+  await navigateToView(page, 'Pages')
+  await pageRow(page, PAGE).getByRole('checkbox', { name: 'Select page' }).click()
+  await page.getByTestId('page-batch-set-property-btn').click()
+  await chooseSelectOption(page, 'Choose a property…', 'Due date')
+  const date = page.getByTestId('page-batch-property-date')
+  await date.click()
+  await expect(typeADate(page)).toBeFocused()
+  // Escape closes the editor and leaves the selection.
+  await page.keyboard.press('Escape')
+  await expect(typeADate(page)).toHaveCount(0)
+  await expect(date).toBeFocused()
+  await page.keyboard.press('Enter')
+  await typeADate(page).fill('eow')
+  await page.keyboard.press('Enter')
+  await expect(date).toHaveText('Mar 15')
+  await page.getByTestId('page-batch-property-confirm').click()
+  await expect
+    .poll(async () => {
+      const block = await ipc<{ due_date: string | null }>(page, 'get_block', {
+        blockId: SEED_IDS.PAGE_QUICK_NOTES,
+      })
+      return block.due_date
+    })
+    .toBe('2026-03-15')
+})
+
+test('New meeting takes a typed word as its date @pages @editor @attachments', async ({ page }) => {
+  await runPaletteCommand(page, 'New meeting')
+  const dialog = activeDialog(page)
+  const date = dialog.getByRole('button', { name: 'Date', exact: true })
+  await expect(date).toHaveText('Mar 11')
+  await date.click()
+  await expect(typeADate(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(typeADate(page)).toHaveCount(0)
+  await expect(date).toBeFocused()
+  await page.keyboard.press('Enter')
+  await typeADate(page).fill('fri')
+  await page.keyboard.press('Enter')
+  await expect(date).toHaveText('Mar 13')
+})
+
+test.describe('on a phone @mobile @search @pages', () => {
+  const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']
+  test.use({ viewport, hasTouch, isMobile, deviceScaleFactor, userAgent })
+
+  test('a date in a sheet opens over it, not in a sheet of its own', async ({ page }) => {
+    await navigateToView(page, 'Search')
+    await pickFilterRow(page, 'Due date', await openFiltersSheet(page))
+    await chooseSelectOption(page, 'Date filter shape', 'Comparison')
+    const sheets = page.locator('[data-slot="sheet-content"]')
+    const before = await sheets.count()
+    const date = activeSheet(page).getByRole('button', { name: 'Date', exact: true })
+    await date.tap()
+    await expect(typeADate(page)).toBeFocused()
+    await expect(sheets).toHaveCount(before)
+
+    // With the keyboard up the editor is taller than the room it has, and scrolls.
+    await page.setViewportSize({ width: 412, height: 520 })
+    const editor = activePopover(page)
+    const lastDay = editor.locator('[role="gridcell"][data-day="2026-04-04"]').getByRole('button')
+    await expect(lastDay).not.toBeInViewport({ ratio: 1 })
+    const { x, y } = await centerOf(editor, 'the date editor')
+    await withTouch(page, async (touch) => {
+      await touch.start(x, y)
+      for (let moved = 10; moved <= 200; moved += 10) await touch.move(x, y - moved)
+      await touch.end()
+    })
+    await expect(lastDay).toBeInViewport({ ratio: 1 })
+    await fingerTap(page, lastDay)
+    await expect(editor).toHaveCount(0)
+    await expect(date).toHaveText('Apr 4')
+  })
+})

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 
+import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
@@ -83,8 +84,13 @@ export function Fields(): ReactElement {
         <Choice value="alphabetical" disabled />
       </Row>
       <Row label="date">
-        <Input aria-label="Date" type="date" className="w-40" />
-        <Input aria-label="Date, filled" type="date" defaultValue="2026-11-25" className="w-40" />
+        <DateField ariaLabel="Date" value="" onPick={() => undefined} className="w-40" />
+        <DateField
+          ariaLabel="Date, filled"
+          value="2026-11-25"
+          onPick={() => undefined}
+          className="w-40"
+        />
       </Row>
       <Row label="long text">
         <Textarea aria-label="Notes" placeholder="What happened?" className="w-72" />

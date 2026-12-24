@@ -1,6 +1,6 @@
 /**
- * DateField — a property's date: a button that shows it and opens the date
- * editor.
+ * DateField — a date in a form or a property's row: a button that shows it and
+ * opens the date editor.
  */
 
 import type React from 'react'
@@ -25,6 +25,9 @@ export interface DateFieldProps {
   onPick: (date: string) => void
   /** Offers *Clear*. A property's row leaves it out: its own button removes the property. */
   onClear?: (() => void) | undefined
+  /** The field is in a form that is a sheet on a phone: its editor opens over it, not in a second sheet. */
+  inSheet?: boolean
+  id?: string
   testId?: string | undefined
   className?: string
 }
@@ -34,6 +37,8 @@ export function DateField({
   ariaLabel,
   onPick,
   onClear,
+  inSheet = false,
+  id,
   testId,
   className,
 }: DateFieldProps): React.ReactElement {
@@ -42,9 +47,10 @@ export function DateField({
   const valueId = useId()
 
   return (
-    <Popover open={open} onOpenChange={setOpen} sheetTitle={ariaLabel}>
+    <Popover open={open} onOpenChange={setOpen} {...(!inSheet && { sheetTitle: ariaLabel })}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           size="xs"
           className={cn('w-full min-w-0 shrink justify-start font-normal', className)}

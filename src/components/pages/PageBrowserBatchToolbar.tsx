@@ -49,8 +49,8 @@ import { useTranslation } from 'react-i18next'
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
+import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -95,7 +95,7 @@ export interface PageBrowserBatchToolbarProps {
 type ActivePicker = 'tag' | 'space' | 'property' | null
 
 // The reserved, backend-allowlisted property keys settable in batch. The two
-// date keys route to a native date input; the rest use a value `Select`.
+// date keys route to a `DateField`; the rest use a value `Select`.
 const PROPERTY_KEYS = ['todo_state', 'priority', 'due_date', 'scheduled_date'] as const
 type PropertyKey = (typeof PROPERTY_KEYS)[number]
 const DATE_KEYS: ReadonlySet<PropertyKey> = new Set(['due_date', 'scheduled_date'])
@@ -121,7 +121,7 @@ export function PageBrowserBatchToolbar({
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>('')
   const [propertyKey, setPropertyKey] = useState<string>('')
   // For todo_state/priority this holds the reserved value (or CLEAR_VALUE);
-  // for the two date keys the native date input drives it (ISO YYYY-MM-DD).
+  // for the two date keys the `DateField` drives it (ISO YYYY-MM-DD).
   const [propertyValue, setPropertyValue] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [trashConfirmOpen, setTrashConfirmOpen] = useState(false)
@@ -157,7 +157,7 @@ export function PageBrowserBatchToolbar({
   }
   const isDateKey = DATE_KEYS.has(propertyKey as PropertyKey)
   // Reserved value options (todo_state / priority). The leading Clear entry
-  // maps to `null`; date keys use the date input instead of this list.
+  // maps to `null`; date keys use the `DateField` instead of this list.
   const valueOptions = useMemo<{ value: string; label: string }[]>(() => {
     const clear = { value: CLEAR_VALUE, label: t('pageBrowser.batch.clearValue') }
     if (propertyKey === 'todo_state') {
@@ -643,7 +643,10 @@ export function PageBrowserBatchToolbar({
       {/* Set-property action: reveals a property picker + value control, then
           confirms via `setPropertyBatch`. */}
       {activePicker === 'property' ? (
-        <span className="flex items-center gap-2" data-testid="page-batch-property-picker">
+        <span
+          className="flex flex-wrap items-center gap-2"
+          data-testid="page-batch-property-picker"
+        >
           <Select
             value={propertyKey}
             onValueChange={(v) => {
@@ -653,7 +656,7 @@ export function PageBrowserBatchToolbar({
           >
             <SelectTrigger
               size="sm"
-              className="min-w-40"
+              className="w-auto min-w-40"
               aria-label={t('pageBrowser.batch.propertyPlaceholder')}
               data-testid="page-batch-property-select"
             >
@@ -670,14 +673,12 @@ export function PageBrowserBatchToolbar({
 
           {propertyKey !== '' &&
             (isDateKey ? (
-              <Input
-                size="sm"
-                type="date"
+              <DateField
                 value={propertyValue}
-                onChange={(e) => setPropertyValue(e.target.value)}
-                aria-label={t('pageBrowser.batch.datePlaceholder')}
-                data-testid="page-batch-property-date"
-                className="w-auto"
+                onPick={setPropertyValue}
+                ariaLabel={t('pageBrowser.batch.datePlaceholder')}
+                testId="page-batch-property-date"
+                className="w-auto shrink-0"
               />
             ) : (
               <Select value={propertyValue} onValueChange={setPropertyValue}>

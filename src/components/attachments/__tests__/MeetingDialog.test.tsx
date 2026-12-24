@@ -7,15 +7,17 @@
  */
 
 import { type InvokeArgs, invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { MeetingDialog } from '@/components/attachments/MeetingDialog'
 import type { AddMeetingInput, MeetingResult, OpRef, WithOps } from '@/lib/bindings'
+import { formatCompactDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -106,8 +108,8 @@ function file(name: string, bytes: number[], type = ''): File {
   return new File([new Uint8Array(bytes)], name, { type })
 }
 
-async function dateInput(): Promise<HTMLInputElement> {
-  return (await screen.findByLabelText(t('meeting.dateLabel'))) as HTMLInputElement
+async function dateField(): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: t('meeting.dateLabel') })
 }
 
 beforeEach(() => {
@@ -130,7 +132,9 @@ describe('MeetingDialog', () => {
     const blockId = blockOnDay('2031-03-14')
     render(<Harness blockId={blockId} />)
 
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
     expect(screen.getByLabelText(t('meeting.titleLabel'))).toHaveAttribute(
       'placeholder',
       t('meeting.defaultTitle'),
@@ -142,11 +146,12 @@ describe('MeetingDialog', () => {
     vi.setSystemTime(new Date(2030, 0, 2, 10, 0))
     render(<Harness blockId={SEED_IDS.BLOCK_GS_1} />)
 
-    const input = await dateInput()
-    await waitFor(() => expect(input.value).toBe('2030-01-02'))
+    const field = await dateField()
+    await waitFor(() => expect(field).toHaveTextContent(formatCompactDate('2030-01-02')))
   })
 
   it('keeps a date picked before the block’s day arrives', async () => {
+    const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
     let releaseBlock = (): void => {}
     const blockRead = new Promise<void>((resolve) => {
@@ -158,13 +163,15 @@ describe('MeetingDialog', () => {
     })
     render(<Harness blockId={blockId} />)
 
-    fireEvent.change(await dateInput(), { target: { value: '2031-05-01' } })
+    await typeDate(user, await dateField(), '2031-05-01')
     releaseBlock()
 
     await waitFor(() =>
       expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'get_block')).toHaveLength(2),
     )
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-05-01'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-05-01')),
+    )
   })
 
   it('sends the title, day, template, files and summary, linked from the block', async () => {
@@ -175,7 +182,9 @@ describe('MeetingDialog', () => {
     const { container } = render(
       <Harness blockId={blockId} onClose={onClose} onCreated={onCreated} />,
     )
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.type(screen.getByLabelText(t('meeting.titleLabel')), 'Sync')
     const templateSelect = container.ownerDocument.querySelector('select')
@@ -219,7 +228,9 @@ describe('MeetingDialog', () => {
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
     render(<Harness blockId={blockId} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
     await user.upload(screen.getByLabelText(t('meeting.summaryFileLabel')), file('recap.txt', [83]))
@@ -239,7 +250,9 @@ describe('MeetingDialog', () => {
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
     render(<Harness blockId={blockId} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
@@ -255,7 +268,7 @@ describe('MeetingDialog', () => {
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
     render(<Harness blockId={blockId} onClose={onClose} />)
-    await dateInput()
+    await dateField()
 
     await user.click(screen.getByRole('button', { name: t('action.cancel') }))
 
@@ -273,7 +286,9 @@ describe('MeetingDialog', () => {
     )
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
@@ -291,8 +306,10 @@ describe('MeetingDialog', () => {
     })
     const onClose = vi.fn()
     render(<Harness blockId={blockId} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
-    fireEvent.change(await dateInput(), { target: { value: '2031-03-15' } })
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
+    await typeDate(user, await dateField(), '2031-03-15')
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
@@ -369,7 +386,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     const onClose = vi.fn()
     const onCreated = vi.fn()
     render(<MeetingDialog open onClose={onClose} onCreated={onCreated} />)
-    fireEvent.change(await dateInput(), { target: { value: '2031-04-01' } })
+    await typeDate(user, await dateField(), '2031-04-01')
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
@@ -415,7 +432,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
           mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'get_block').length,
         ).toBeGreaterThan(0),
       )
-      await waitFor(async () => expect((await dateInput()).value).toBe('2030-01-02'))
+      await waitFor(async () =>
+        expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02')),
+      )
       unmount()
       mockedInvoke.mockClear()
     }
@@ -435,7 +454,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     })
     render(<Harness blockId={SEED_IDS.BLOCK_GS_1} />)
     await pageRead
-    await waitFor(async () => expect((await dateInput()).value).toBe('2030-01-02'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02')),
+    )
   })
 
   it('opens on the remembered template among several, and remembers no template too', async () => {
@@ -463,7 +484,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.type(screen.getByLabelText(t('meeting.titleLabel')), '  Sync  ')
     await user.type(screen.getByLabelText(t('meeting.summaryTextLabel')), 'Written.')
@@ -485,7 +508,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsText') }))
     expect(screen.getByLabelText(t('meeting.summaryTextLabel'))).toBeInTheDocument()
@@ -508,7 +533,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     })
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     const saving = await screen.findByRole('button', { name: t('meeting.create'), busy: true })
@@ -525,7 +552,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await dateInput()
+    await dateField()
 
     await user.keyboard('{Escape}')
 
@@ -538,7 +565,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
       <MeetingDialog open={open} onClose={vi.fn()} onCreated={vi.fn()} />
     )
     const { rerender } = render(dialog(true))
-    await dateInput()
+    await dateField()
 
     rerender(dialog(false))
 
@@ -555,7 +582,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
       const onClose = vi.fn()
       const day = title.slice(-10)
       const { unmount } = render(<Harness blockId={blockOnDay(day)} onClose={onClose} />)
-      await waitFor(async () => expect((await dateInput()).value).toBe(day))
+      await waitFor(async () => expect(await dateField()).toHaveTextContent(formatCompactDate(day)))
       if (typed !== '') await user.type(screen.getByLabelText(t('meeting.titleLabel')), typed)
       await user.click(screen.getByRole('button', { name: t('meeting.create') }))
       await created(onClose)
@@ -573,7 +600,9 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     const onClose = vi.fn()
     const onCreated = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} onCreated={onCreated} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await created(onClose)
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
@@ -672,7 +701,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     })
     render(<Harness blockId={blockOnDay('2031-03-14')} />)
 
-    expect((await dateInput()).value).toBe('2030-01-02')
+    expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02'))
     expect(templateOptions()).toEqual(['none'])
   })
 
@@ -683,7 +712,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     await waitFor(() => expect(templateOptions()).toContain(SEED_IDS.PAGE_TMPL_MEETING))
     await settle()
 
-    expect((await dateInput()).value).toBe('2030-01-02')
+    expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02'))
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -696,7 +725,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     )
     await settle()
 
-    expect((await dateInput()).value).toBe('2030-01-02')
+    expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02'))
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -715,7 +744,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
         failure,
       ),
     )
-    expect((await dateInput()).value).toBe('2030-01-02')
+    expect(await dateField()).toHaveTextContent(formatCompactDate('2030-01-02'))
   })
 
   it('logs templates it cannot list and offers no template', async () => {
@@ -769,7 +798,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.type(screen.getByLabelText(t('meeting.titleLabel')), '  Sync  ')
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
@@ -783,7 +814,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
     await user.upload(screen.getByLabelText(t('meeting.summaryFileLabel')), file('recap.txt', [83]))
@@ -803,7 +836,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     const failure = new Error('backend down')
     failing('add_meeting', failure)
     render(<Harness blockId={blockId} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
@@ -821,7 +856,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-    await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+    await waitFor(async () =>
+      expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+    )
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     const failure = new Error('backend down')
@@ -848,7 +885,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     document.addEventListener('submit', record)
     try {
       render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
-      await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
+      await waitFor(async () =>
+        expect(await dateField()).toHaveTextContent(formatCompactDate('2031-03-14')),
+      )
 
       await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
