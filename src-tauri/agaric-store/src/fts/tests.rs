@@ -1523,6 +1523,13 @@ async fn a_short_term_ignores_accents_as_a_longer_one_does() {
         marked(&[(0, &["hé", "vert"])]),
         "beside a longer word"
     );
+    for query in ["he ve", "ve he"] {
+        assert_eq!(
+            highlighted(&pool, query, plain).await,
+            marked(&[(0, &["hé", "ve"])]),
+            "beside another short one: {query}"
+        );
+    }
     assert_eq!(
         highlighted(&pool, "[a", plain).await,
         marked(&[(5, &["[a"])])
