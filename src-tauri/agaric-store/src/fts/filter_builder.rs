@@ -677,7 +677,7 @@ impl StructuralFilterBuilder {
             self.add_last_edited_via_projection(METADATA_AND_PREFIX, spec);
         }
 
-        // `not-tag:` — the complement of the `Tag` leaves, whatever `under:` widens.
+        // `not-tag:` — the complement of the `Tag` leaves, never widened by `under:`.
         if !metadata.excluded_tag_ids.is_empty() {
             let leaves = metadata
                 .excluded_tag_ids
