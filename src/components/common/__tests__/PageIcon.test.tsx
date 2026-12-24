@@ -15,7 +15,6 @@ beforeEach(() => useSpaceStore.setState({ currentSpaceId: SPACE }))
 
 describe('isOneEmoji', () => {
   it.each([
-    ['a number on a key', '1️⃣'],
     ['one emoji', '🌱'],
     ['a pictograph shown as an emoji by its selector', '❤️'],
     ['a pictograph without the selector', '☎'],
@@ -26,6 +25,7 @@ describe('isOneEmoji', () => {
     ['a keycap', '1️⃣'],
     ['the hash keycap', '#️⃣'],
     ['a keycap without the selector', '*⃣'],
+    ['a digit’s keycap without the selector', '1\u20E3'],
   ])('takes %s', (_what, text) => {
     expect(isOneEmoji(text)).toBe(true)
   })

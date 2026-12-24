@@ -735,3 +735,5 @@ frontend	src/lib/page-tree.ts	StringLiteral	26	1	const title = content ?? ''
 # preferences.ts: a stored value that is not on the list falls back to the default, which is this value.
 frontend	src/lib/preferences.ts	StringLiteral	40	1	const TAG_SORTS: readonly TagSort[] = ['name', 'use']
 frontend	src/lib/preferences.ts	StringLiteral	53	1	const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
+# query-text.ts: conditions without a text would be written as the word null, which the read-back in filterToQueryText refuses all the same.
+frontend	src/lib/query-text.ts	ConditionalExpression	5	1	if (conditionWords === null) return null
