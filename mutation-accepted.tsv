@@ -695,3 +695,14 @@ frontend	src/editor/insert-emoji.ts	OptionalChaining	2	1	!parse(content).content
 # useCanvasGestures: a card drawn on the canvas is in the page's store; a card without content has no text to point into
 frontend	src/components/canvas/engine/useCanvasGestures.ts	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
 frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	68	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
+# useAppKeyboardShortcuts: once F11 is dealt with, only the New page key is still tried, which another press is bound to
+frontend	src/hooks/useAppKeyboardShortcuts.ts	BooleanLiteral	8	11	return true
+frontend	src/hooks/useAppKeyboardShortcuts.ts	ConditionalExpression	5	1	if (tryFocusMode(e)) return
+# useCheckboxSyntax: a block with the caret is on a page, so the page is never null here; the check is for the type
+frontend	src/hooks/useCheckboxSyntax.ts	ConditionalExpression	5	1	if (rootParentId) {
+# PageModeEditor: a block drawn on the page is in its store with its content; a document always has a last block; 0 is the depth's default
+frontend	src/editor/page-mode/PageModeEditor.tsx	ObjectLiteral	8	1	attrs: { depth: 0 },
+frontend	src/editor/page-mode/PageModeEditor.tsx	OptionalChaining	5	1	if (doc.lastChild?.content.eq(blank.content) !== true) {
+frontend	src/editor/page-mode/PageModeEditor.tsx	StringLiteral	53	1	pageStore.getState().blocksById.get(id)?.content ?? '',
+# page-slash-commands: the text is for block mode's editor, read only while a block is active, and here none is
+frontend	src/editor/page-mode/page-slash-commands.tsx	StringLiteral	78	1	rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },

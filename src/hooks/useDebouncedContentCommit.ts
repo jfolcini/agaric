@@ -138,7 +138,7 @@ export function useDebouncedContentCommit(params: {
       if (!ok) return
       const cur = rovingEditorRef.current
       // Nor when a command mounted its own text meanwhile, which is the baseline then.
-      if (cur?.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
+      if (cur.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
     } catch (err) {
       logger.warn('editor', 'debounced content commit failed', { blockId }, err)
     }

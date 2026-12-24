@@ -284,6 +284,36 @@ describe('PageModeEditor', () => {
     expect(selection.$from.index(0)).toBe(2)
   })
 
+  it('shows a block’s reference count and attached tags, a tag its text shows not twice', async () => {
+    const tag = (name: string) =>
+      dispatch('create_block', {
+        blockType: 'tag',
+        content: name,
+        parentId: null,
+        index: null,
+        scope: SCOPE,
+      }) as BlockRow
+    const [work, home] = [tag('work').id, tag('home').id]
+    useResolveStore.getState().set(work, 'work', false)
+    useResolveStore.getState().set(home, 'home', false)
+    const { pageId, ids } = seedPage([`pay rent #[${work}]`, 'plain'])
+    const [tagged = '', plain = ''] = ids
+    seedPage([`see ((${tagged}))`], 'Elsewhere')
+    for (const tagId of [work, home]) dispatch('add_tag', { blockId: tagged, tagId })
+
+    const { container } = renderPageMode(pageId)
+    await editorIn(container)
+
+    const chips = (id: string) =>
+      [
+        ...container.querySelectorAll(
+          `[data-page-block-id="${id}"] [data-testid="ref-count-chip"], [data-page-block-id="${id}"] [data-variant="tag"]`,
+        ),
+      ].map((el) => el.textContent)
+    await waitFor(() => expect(chips(tagged)).toEqual(['home', '1']))
+    expect(chips(plain)).toEqual([])
+  })
+
   it('saves typing through the block commands, one undo entry per block as block mode', async () => {
     const { pageId, ids } = seedPage(['first', 'second'])
     const { container, handle } = renderPageMode(pageId)

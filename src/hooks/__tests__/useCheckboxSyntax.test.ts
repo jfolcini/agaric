@@ -61,9 +61,10 @@ vi.mock('sonner', () => ({
   },
 }))
 
+const onNewAction = vi.hoisted(() => vi.fn())
 vi.mock('@/stores/undo', () => ({
   useUndoStore: {
-    getState: () => ({ onNewAction: vi.fn() }),
+    getState: () => ({ onNewAction }),
   },
 }))
 
@@ -266,6 +267,14 @@ describe('useCheckboxSyntax — [x] on a repeating task (#5285)', () => {
     const pageStore = await completeTask(repeat)
 
     expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(ids)
+  })
+
+  it('leaves a task’s list style, and its own write alone, to Undo', async () => {
+    const op = { device_id: 'dev', seq: 7 }
+    const row = makeBlockRow({ id: 'BLOCK_1', parent_id: 'PAGE_1', todo_state: 'DONE' })
+    mockedSetTodoState.mockResolvedValue({ status: 'ok', data: { ...row, op_refs: [op] } })
+    await completeTask(null)
+    expect(onNewAction).toHaveBeenCalledExactlyOnceWith('PAGE_1', [op])
   })
 
   it('does not reload when set_todo_state fails', async () => {

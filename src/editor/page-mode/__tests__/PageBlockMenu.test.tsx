@@ -645,7 +645,28 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.history')))
     await settled(view)
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: t('history.title') })).toBeInTheDocument()
+
+    // Closed, it gives the caret back to the page, which shows what a restore there wrote.
+    dispatch('edit_block', { blockId: view.ids[0] as string, toText: 'restored' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(view.editor.getText().trim()).toBe('restored'))
+    await waitFor(() => expect(view.editor.view.dom).toHaveFocus())
+  })
+
+  it('Set due date… opens the date picker, whose date is the block’s', async () => {
+    const view = await open([
+      [0, 'a'],
+      [0, 'b'],
+    ])
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('contextMenu.dueDate')))
+    await settled(view)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).not.toBeNull())
+    expect(backendBlock(view.ids[0] as string).due_date).toBeNull()
   })
 
   it('copies the block’s reference, its content and its subtree’s', async () => {

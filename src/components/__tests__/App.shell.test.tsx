@@ -4,14 +4,18 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { App } from '@/App'
+import { t } from '@/lib/i18n'
+import { openNewMeetingDialog } from '@/lib/overlay-events'
 import { useBootStore } from '@/stores/boot'
 import { useNavigationStore } from '@/stores/navigation'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 const { loaded, listeners } = vi.hoisted(() => ({
@@ -89,6 +93,39 @@ it('says which value of a template a new day was made without', async () => {
   listeners.get('template:values-left-out')?.({ payload: [{ key: 'reviewer', value: 'Ana' }] })
   expect(vi.mocked(toast.warning).mock.calls.map(([text]) => text)).toContainEqual(
     expect.stringContaining('reviewer: Ana'),
+  )
+})
+
+it('a meeting made from New meeting shows on the journal day it is linked from', async () => {
+  const empty = vi.mocked(invoke).getMockImplementation() as typeof invoke
+  let made = false
+  const link = makeBlockRow({ id: 'LINK', page_id: 'DAY', parent_id: 'DAY', content: 'Standup' })
+  const meeting = { page_id: 'MEETING', recording_block_id: 'R', link_block_id: 'LINK' }
+  vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+    if (cmd === 'add_meeting') {
+      made = true
+      return { ...meeting, attachments: [], op_refs: [] }
+    }
+    if (cmd === 'get_block') return link
+    if (cmd === 'load_page_subtree')
+      return { blocks: made ? [link] : [], truncated: false, total: made ? 1 : 0 }
+    return empty(cmd, args)
+  })
+  render(
+    <>
+      <PageBlockStoreProvider pageId="DAY">{null}</PageBlockStoreProvider>
+      <App />
+    </>,
+  )
+  await screen.findByRole('combobox', { name: /Switch space/ })
+  act(() => openNewMeetingDialog())
+  fireEvent.click(await screen.findByRole('button', { name: t('meeting.create') }))
+  await waitFor(() =>
+    expect(
+      getPageStore('DAY')
+        ?.getState()
+        .blocks.map((b) => b.id),
+    ).toEqual(['LINK']),
   )
 })
 

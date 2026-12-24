@@ -4,7 +4,7 @@
  * `e2e/page-mode-switch-seamless.spec.ts` has the real ones.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { restoreScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
 
@@ -56,17 +56,44 @@ describe('restoreScrollPlace', () => {
     expect(box.scrollTop).toBe(238)
   })
 
+  it('with no mode named, scrolls to the block in the mode on screen', () => {
+    const box = scroller(`
+      <li data-block-id="A" data-box="60 100"></li>
+      <li data-block-id="B" data-box="200 240"></li>`)
+    box.scrollTop = 100
+    restoreScrollPlace({ blockId: 'B', top: 12 })
+    expect(box.scrollTop).toBe(238)
+  })
+
+  /** Give the row its block, whose text starts `top` down, and let whoever watches the row hear. */
+  async function draw(top: number): Promise<void> {
+    const drawn = document.createElement('div')
+    drawn.className = 'sortable-block'
+    drawn.getBoundingClientRect = () => new DOMRect(0, top, 300, 16)
+    document.querySelector('li')?.replaceChildren(drawn)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
   it('scrolls past a heading’s room once its row, a placeholder till then, draws it', async () => {
     const box = scroller('<li data-block-id="H" data-placeholder data-box="200 240"></li>')
     box.scrollTop = 100
     restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks')
     expect(box.scrollTop).toBe(238)
 
-    const drawn = document.createElement('div')
-    drawn.className = 'sortable-block'
-    drawn.getBoundingClientRect = () => new DOMRect(0, 224, 300, 16)
-    document.querySelector('li')?.append(drawn)
-    await vi.waitFor(() => expect(box.scrollTop).toBe(262))
+    await draw(224)
+    expect(box.scrollTop).toBe(262)
+
+    // Drawn again, later, the row moves the page no more.
+    await draw(224)
+    expect(box.scrollTop).toBe(262)
+  })
+
+  it('leaves the scroll alone when a row that was drawn already is drawn again', async () => {
+    const box = scroller('<li data-block-id="H" data-box="200 240"></li>')
+    box.scrollTop = 100
+    restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks')
+    await draw(224)
+    expect(box.scrollTop).toBe(238)
   })
 
   it('stays put when the mode does not draw the block', () => {
