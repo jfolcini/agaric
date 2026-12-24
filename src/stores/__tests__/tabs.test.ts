@@ -657,6 +657,14 @@ describe('a tab shown counts its page as opened', () => {
     expect(stamped()).toEqual(['A'])
   })
 
+  it('not for a stored tab that holds no page, which still opens', () => {
+    useTabsStore.setState({ tabs: [tab('0', 'A'), { id: '1', pageStack: [], label: '' }] })
+    useTabsStore.getState().switchTab(1)
+    expect(useTabsStore.getState().activeTabIndex).toBe(1)
+    expect(stamped()).toEqual([])
+    expect(recents()).toEqual([])
+  })
+
   it('when the tab over it closes, and not while another view is on screen', () => {
     useTabsStore.getState().closeTab(0)
     expect(stamped()).toEqual(['B'])

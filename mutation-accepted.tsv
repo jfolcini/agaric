@@ -607,3 +607,27 @@ rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violati
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
 # loro_sync: the count is a log field
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in account_unresolved_slot	out.quarantined += 1;
+# page-rename: edit_block appends an op for every rename it accepts, so the answer always holds a ref; the `?.` is for the index's type
+frontend	src/stores/page-rename.ts	OptionalChaining	31	1	const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
+# sync: only the `sync` arm of the union has a `state`, so the kind check is for the type; the `false` arm shares this key and is killed by the not_found test
+frontend	src/stores/sync.ts	ConditionalExpression	5	1	if (update.kind === 'sync' && update.state === 'not_found') get().setWaiting(peerId)
+# tabs: every caller passes a tab it just indexed in range; the `?.` is for the index's type
+frontend	src/stores/tabs.ts	OptionalChaining	14	1	const page = tab?.pageStack.at(-1)
+# tabs: `index` is clamped to the kept tabs and the active index to the tabs, so both exist; the `?.` is for the index's type
+frontend	src/stores/tabs.ts	OptionalChaining	1	1	shown?.id !== tabs[activeTabIndex]?.id &&
+frontend	src/stores/tabs.ts	OptionalChaining	15	1	shown?.id !== tabs[activeTabIndex]?.id &&
+# WriteBelow: the row is mounted whenever the listeners are on, so its ref is set; the check is for the type, and the other arm shares this key and is killed by the press tests
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	17	1	e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
+# WriteBelow: the row is mounted whenever the listeners are on, so its ref is set; the check is for the type
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	22	1	if (from === null || rowRef.current === null || !onEmptyBelow(e, rowRef.current)) return
+# BlockTreeDialogs: LazyOverlay draws no child before it first opens, and by then the remembered value is set; the check is for the type
+frontend	src/components/editor/BlockTreeDialogs.tsx	ConditionalExpression	2	1	{lastMeetingBlockId !== null && (
+frontend	src/components/editor/BlockTreeDialogs.tsx	ConditionalExpression	2	1	{lastMoveToPage !== null && (
+# BlockZoomBar: a bar without a page asks for the icon of an id no page has, whichever text that is, and draws an icon only when that lookup found one, so with a page
+frontend	src/components/editor/BlockZoomBar.tsx	StringLiteral	39	1	const hasIcon = usePageIcon(pageId ?? '') !== undefined
+frontend	src/components/editor/BlockZoomBar.tsx	StringLiteral	45	1	icon: hasIcon ? <PageIcon pageId={pageId ?? ''} /> : undefined,
+# TaskRowMarks: a displayName is read by React's developer tools only
+frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	27	1	RowDateChip.displayName = 'RowDateChip'
+frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	28	1	TaskRowMarks.displayName = 'TaskRowMarks'
+# TaskMarkerButton: every place that draws the checkbox passes a handler; the prop is optional only because the row's actions type has it so
+frontend	src/components/editor/TaskMarkerButton.tsx	OptionalChaining	6	1	void onSetTodo?.(blockId, state)
