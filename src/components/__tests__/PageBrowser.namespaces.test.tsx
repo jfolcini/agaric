@@ -317,6 +317,23 @@ describe('PageBrowser', () => {
       expect(await screen.findByText('garden')).toBeInTheDocument()
     })
 
+    it('unfolding a folder leaves the other folded ones folded', async () => {
+      const user = userEvent.setup()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([
+            makePage({ id: 'P1', content: 'work/project-a' }),
+            makePage({ id: 'P2', content: 'home/garden' }),
+          ]),
+      })
+      render(<PageBrowser />)
+      await user.click(await screen.findByRole('button', { name: 'work' }))
+      await user.click(screen.getByRole('button', { name: 'home' }))
+      await user.click(screen.getByRole('button', { name: 'work' }))
+      expect(screen.getByText('project-a')).toBeInTheDocument()
+      expect(screen.queryByText('garden')).not.toBeInTheDocument()
+    })
+
     it('reads no page index for a list with no folder in it', async () => {
       stubPageRowInvoke(mockedInvoke, {
         list_pages_with_metadata: () =>
@@ -333,10 +350,12 @@ describe('PageBrowser', () => {
     it('says how many pages a folder holds, over the whole space and not the pages listed', async () => {
       stubPageRowInvoke(mockedInvoke, {
         list_pages_with_metadata: () => pageList([makePage({ id: 'P1', content: 'work/a' })]),
-        list_all_pages_in_space: () =>
-          ['work', 'work/a', 'work/b', 'work/deep/c', 'workshop'].map((content, i) =>
-            makePage({ id: `P${i + 1}`, content }),
-          ),
+        list_all_pages_in_space: (args) =>
+          (args as { scope: { space_id: string } }).scope.space_id === 'SPACE_TEST'
+            ? ['work', 'work/a', 'work/b', 'work/deep/c', 'workshop'].map((content, i) =>
+                makePage({ id: `P${i + 1}`, content }),
+              )
+            : [],
       })
       render(<PageBrowser />)
       expect(await screen.findByRole('button', { name: /^work\s*3 pages$/ })).toBeInTheDocument()

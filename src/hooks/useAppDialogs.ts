@@ -77,7 +77,6 @@ export interface UseAppDialogsReturn {
   quickCaptureOpened: boolean
   setQuickCaptureOpen: React.Dispatch<React.SetStateAction<boolean>>
   quickCapturePrefill: QuickCapturePrefill | null
-  setQuickCapturePrefill: React.Dispatch<React.SetStateAction<QuickCapturePrefill | null>>
   // No-peers warning
   showNoPeersDialog: boolean
   setShowNoPeersDialog: React.Dispatch<React.SetStateAction<boolean>>
@@ -226,7 +225,6 @@ export function useAppDialogs(): UseAppDialogsReturn {
     quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
-    setQuickCapturePrefill,
     showNoPeersDialog,
     setShowNoPeersDialog,
     shortcutsOpen,

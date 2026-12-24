@@ -201,17 +201,16 @@ function scheduledRefusedMessage(tasks: readonly DatedTask[], { ids }: DateWrite
 }
 
 /**
- * Run `write`, of the dates of `tasks`, all of one page, as one undoable change.
+ * Run `write`, of the dates of `tasks`, all of the page of `first`, as one undoable change.
  * With one date in and the other refused, the toast says which did not change,
  * and its Undo takes back the one that did. Whether any was written.
  */
-async function undoableDates(
+function undoableDates(
+  first: DatedTask,
   tasks: readonly DatedTask[],
   write: () => Promise<WrittenDates>,
   done: () => UiCopy,
 ): Promise<boolean> {
-  const [first] = tasks
-  if (!first) return false
   return undoableWrite(
     first,
     async () => {
@@ -274,6 +273,7 @@ export function cycleRowTaskPriority(task: RowTask): Promise<void> {
 /** Write `dates` on a task outside its page. Whether they were written. */
 export function setRowTaskDates(task: DatedTask, dates: TaskDates): Promise<boolean> {
   return undoableDates(
+    task,
     [task],
     () => rescheduleTask(task, dates),
     () => taskDatesMessage(task, dates),
@@ -358,7 +358,8 @@ function movedMessage(
 export async function moveTasks(lifted: readonly PlacedTask[], day: string): Promise<void> {
   const to = day === NO_DATE ? null : day
   const moving = lifted.filter((placed) => fieldsToMove(placed, to).length > 0)
-  if (moving.length === 0) return
+  const [first] = moving
+  if (!first) return
   const moves = RESCHEDULE_FIELDS.map((field) => ({
     field,
     date: to,
@@ -369,6 +370,7 @@ export async function moveTasks(lifted: readonly PlacedTask[], day: string): Pro
   const [move, other] = moves
   const moved = move && !other ? move.field : null
   await undoableDates(
+    first.task,
     moving.map(({ task }) => task),
     () => writeDates(moves),
     () => movedMessage(moving, to, moved),

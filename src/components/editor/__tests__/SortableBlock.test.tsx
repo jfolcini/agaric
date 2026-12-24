@@ -27,7 +27,9 @@ vi.mock('@dnd-kit/utilities', () => ({
 vi.mock('@/components/editor/EditableBlock', () => ({
   EditableBlock: (props: { blockId: string; textId?: string }) => (
     <div data-testid={`editable-block-${props.blockId}`}>
-      <span id={props.textId}>EditableBlock</span>
+      <span id={props.textId} data-testid="block-static">
+        EditableBlock
+      </span>
     </div>
   ),
 }))
@@ -192,7 +194,11 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
           Close
         </button>
         <span data-testid="context-menu-block-id">{blockId}</span>
-        {actions.onInsertEmoji && <span>Insert emoji</span>}
+        {actions.onInsertEmoji && (
+          <button type="button" role="menuitem" onClick={() => actions.onInsertEmoji?.(blockId)}>
+            Insert emoji
+          </button>
+        )}
       </div>,
       document.body,
     ),
@@ -2073,6 +2079,68 @@ describe('SortableBlock long-press and context menu', () => {
     )
     fireEvent.contextMenu(container.querySelector('.sortable-block') as HTMLElement)
     expect(screen.queryByText('Insert emoji') !== null).toBe(offered)
+  })
+
+  it('its menu offers no emoji where nothing inserts one', () => {
+    const { container } = render(
+      <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content="plain text"
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>,
+    )
+    fireEvent.contextMenu(container.querySelector('.sortable-block') as HTMLElement)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText('Insert emoji')).toBeNull()
+  })
+
+  describe('where its menu puts an emoji', () => {
+    const openMenu = (content: string, onInsertEmoji: BlockActions['onInsertEmoji']) => (
+      <TestBlockActionsOverride actions={{ onInsertEmoji }}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content={content}
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>
+    )
+    const insert = () => fireEvent.click(screen.getByRole('menuitem', { name: 'Insert emoji' }))
+
+    beforeEach(() => {
+      // The pointer is over the third letter of the text.
+      document.caretPositionFromPoint = () =>
+        ({
+          offsetNode: screen.getByTestId('block-static').firstChild as Node,
+          offset: 2,
+        }) as CaretPosition
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint')
+    })
+
+    it('is the clicked place in the text, as it reads now', () => {
+      const onInsertEmoji = vi.fn()
+      const { rerender } = render(openMenu('old text', onInsertEmoji))
+      rerender(openMenu('EditableBlock', onInsertEmoji))
+      fireEvent.contextMenu(screen.getByTestId('block-static'), { clientX: 50, clientY: 75 })
+      insert()
+      expect(onInsertEmoji).toHaveBeenCalledExactlyOnceWith('BLOCK_1', {
+        textOffset: 2,
+        bias: 'before',
+      })
+    })
+
+    it('is left to the editor for a click beside the text', () => {
+      const onInsertEmoji = vi.fn()
+      const { container } = render(openMenu('EditableBlock', onInsertEmoji))
+      fireEvent.contextMenu(container.querySelector('.sortable-block') as HTMLElement)
+      insert()
+      expect(onInsertEmoji).toHaveBeenCalledExactlyOnceWith('BLOCK_1', undefined)
+    })
   })
 
   it('context menu closes when onClose callback is triggered', () => {

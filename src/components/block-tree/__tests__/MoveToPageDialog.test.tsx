@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Editor } from '@tiptap/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { MoveToPageDialog } from '@/components/block-tree/MoveToPageDialog'
+import { setActiveEditor } from '@/editor/active-editor'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
 import { useRecentPagesStore } from '@/stores/recent-pages'
@@ -204,6 +206,44 @@ describe('MoveToPageDialog', () => {
     await user.keyboard('{Escape}')
     rerender(dialog(false))
     await waitFor(() => expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus())
+  })
+
+  describe('with a block open in the editor', () => {
+    const editing = () => {
+      render(<div data-testid="editor" tabIndex={-1} />)
+      const element = screen.getByTestId('editor')
+      setActiveEditor({ commands: { focus: () => element.focus() } } as unknown as Editor)
+      return element
+    }
+    const opener = () => {
+      const view = render(<button type="button">opener</button>)
+      screen.getByRole('button', { name: 'opener' }).focus()
+      return view
+    }
+    afterEach(() => setActiveEditor(null))
+
+    it('goes back to it once the menu row that opened the window is gone', async () => {
+      const element = editing()
+      const menu = opener()
+      const { rerender } = open()
+      menu.unmount()
+      rerender(dialog(false))
+      await waitFor(() => expect(element).toHaveFocus())
+    })
+
+    it('leaves the focus on the button that opened the window', async () => {
+      editing()
+      opener()
+      const { rerender } = open()
+      rerender(dialog(false))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus())
+    })
+  })
+
+  it('stays closed with nothing to go back to', async () => {
+    const { rerender } = open()
+    rerender(dialog(false))
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
   })
 
   it('closes on Escape without a pick', async () => {

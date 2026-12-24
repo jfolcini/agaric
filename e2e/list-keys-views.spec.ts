@@ -79,8 +79,12 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
       await navigateToView(page, 'Journal')
       await page.getByRole('tab', { name: 'Agenda view' }).click()
       await expect(rows.first()).toBeInViewport()
+      // The agenda comes back at any offset, so the last row in view may be cut off a little.
       const last = await rows.evaluateAll((all) =>
-        all.findLastIndex((row) => row.getBoundingClientRect().bottom <= window.innerHeight),
+        all.findLastIndex((row) => {
+          const { bottom, height } = row.getBoundingClientRect()
+          return bottom - height * 0.1 <= window.innerHeight
+        }),
       )
       const next = rows.nth(last + 1)
       await expect(next).not.toBeInViewport({ ratio: 0.9 })

@@ -753,7 +753,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             top !== undefined &&
             now - top.at <= UNDO_GROUP_WINDOW_MS &&
             now >= top.at
-          const sameAction = !topIsInFlightUndo && top !== undefined && action?.entry === top
+          const sameAction = !topIsInFlightUndo && action?.entry === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
             top === undefined ||

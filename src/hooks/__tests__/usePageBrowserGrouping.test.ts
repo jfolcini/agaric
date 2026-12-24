@@ -116,6 +116,12 @@ describe('buildMultiPageBranch', () => {
     expect(result.filteredPages).toEqual([root, child, flat])
   })
 
+  it('leaves a page with no title for its row to name, in the user’s language', () => {
+    const untitled = makePage({ id: 'P1', content: null })
+    const { groupedRows } = buildMultiPageBranch([untitled], new Set(), ALL_OPEN)
+    expect(groupedRows[1]).toStrictEqual({ kind: 'page', page: untitled, pageIndex: 0, depth: 0 })
+  })
+
   it('stops the cursor on a folder that is no page, which has none to open', () => {
     const page = makePage({ id: 'P1', content: 'work/a/b' })
     const result = buildMultiPageBranch([page], new Set(), ALL_OPEN)
@@ -315,6 +321,31 @@ describe('usePageBrowserGrouping (hook)', () => {
     expect(result.current.groupedRows).toHaveLength(1)
     expect(result.current.groupedRows[0]).toMatchObject({ kind: 'page' })
     expect(result.current.hasStarred).toBe(false)
+  })
+
+  it('follows a page starred meanwhile', () => {
+    const pages = [
+      makePage({ id: 'P1', content: 'Alpha' }),
+      makePage({ id: 'P2', content: 'Bravo' }),
+    ]
+    const { result, rerender } = renderHook(
+      ({ starredIds }) =>
+        usePageBrowserGrouping({
+          filteredPages: pages,
+          starredIds,
+          isSinglePageVault: false,
+          folders: ALL_OPEN,
+        }),
+      { initialProps: { starredIds: new Set<string>() } },
+    )
+    expect(outline(result.current.groupedRows)).toEqual(['== pages 2', 'Alpha P1', 'Bravo P2'])
+    rerender({ starredIds: new Set(['P2']) })
+    expect(outline(result.current.groupedRows)).toEqual([
+      '== starred 1',
+      'Bravo P2',
+      '== pages 1',
+      'Alpha P1',
+    ])
   })
 
   it('selects the multi-page branch otherwise', () => {

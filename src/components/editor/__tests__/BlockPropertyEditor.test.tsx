@@ -329,6 +329,20 @@ describe('BlockPropertyEditor', () => {
     expect(setEditingProp).toHaveBeenCalledWith(null)
   })
 
+  it('takes the Escape that closes it from the view behind', async () => {
+    const setEditingProp = vi.fn()
+    render(
+      <BlockPropertyEditor
+        {...makeProps({ editingProp: { key: 'effort', value: '2h' }, setEditingProp })}
+      />,
+    )
+    // Heard at the document, which the popup listens on from the next frame.
+    await waitFor(() => {
+      expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false)
+    })
+    expect(setEditingProp).toHaveBeenCalledWith(null)
+  })
+
   it('blurs input on Enter key', () => {
     const setEditingProp = vi.fn()
     render(

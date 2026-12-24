@@ -65,7 +65,7 @@ function useViewHasNotes(): boolean {
 
 /** A shortcut's keys as this platform writes them in a sentence. */
 function keyText(shortcutId: string): string {
-  return formatChord(getShortcutKeys(shortcutId)).replace(/^Escape$/, 'Esc')
+  return formatChord(getShortcutKeys(shortcutId)).replace('Escape', 'Esc')
 }
 
 /** A page's zoom is a step of the Back history, which undoes it before Focus mode goes. */

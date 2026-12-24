@@ -92,6 +92,9 @@ export const Toaster = ({
   if (typeof props['theme'] === 'string') {
     domProps['data-sonner-theme'] = props['theme']
   }
+  if (typeof props['position'] === 'string') {
+    domProps['data-sonner-position'] = props['position']
+  }
   return createElement('section', {
     ref,
     'data-testid': 'sonner-toaster-mock',

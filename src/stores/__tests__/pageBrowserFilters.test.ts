@@ -59,6 +59,13 @@ describe('pageBrowserFilters store', () => {
     ])
   })
 
+  it('gives a folder chip an id of its own, beside the journal chip and one added later', () => {
+    const { addFilter, showFolder } = usePageBrowserFiltersStore.getState()
+    showFolder(SPACE_FRESH, 'Work/*')
+    addFilter(SPACE_FRESH, orphan)
+    expect(new Set(filtersFor(SPACE_FRESH).map((chip) => chip._addId)).size).toBe(3)
+  })
+
   it('partitions chips by space', () => {
     const { addFilter } = usePageBrowserFiltersStore.getState()
     addFilter(SPACE_A, orphan)

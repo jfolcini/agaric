@@ -27,6 +27,7 @@ import {
   loadTemplatePageIds,
   loadTemplatePages,
   loadTemplatePagesWithPreview,
+  unsetOtherJournalTemplates,
 } from '@/lib/template-utils'
 
 // Falsification helper: see the matching comment in
@@ -518,6 +519,31 @@ describe('loadJournalTemplate', () => {
     })
 
     expect((await loadJournalTemplate('SPACE_1'))?.id).toBe('JT1')
+  })
+})
+
+describe('unsetOtherJournalTemplates', () => {
+  const SPACE = SEED_IDS.SPACE_PERSONAL
+
+  it('leaves one page as the journal template', async () => {
+    seedBlocks()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    const pages: string[] = []
+    for (const title of ['Daily', 'Weekly', 'Other']) {
+      const id = unwrap(await commands.createPageInSpace(null, title, SPACE))
+      unwrap(await commands.setProperty(id, 'journal-template', { value_text: 'true' }))
+      pages.push(id)
+    }
+    const kept = pages[1] as string
+
+    await unsetOtherJournalTemplates(SPACE, kept)
+
+    const marked: string[] = []
+    for (const id of pages) {
+      const rows = unwrap(await commands.getProperties(id))
+      if (rows.some(({ key }) => key === 'journal-template')) marked.push(id)
+    }
+    expect(marked).toEqual([kept])
   })
 })
 
@@ -1014,6 +1040,8 @@ describe('template lookups — no active space', () => {
 
     expect(await loadTemplatePages(null)).toEqual([])
     expect(await loadJournalTemplate(null)).toBeNull()
+    expect(await loadTemplatePageIds(null)).toEqual(new Set())
+    await unsetOtherJournalTemplates(null, 'PAGE')
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 })
@@ -1179,24 +1207,32 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     return mockedInvoke.mock.calls.map(([cmd]) => cmd).filter((cmd) => !reads.has(cmd))
   }
 
-  it('puts its lines, in order, at the slot it is given', async () => {
+  it.each([
+    [{ slot: 0 }, ['one', 'two', 'before', 'after']],
+    [{ slot: 1 }, ['before', 'one', 'two', 'after']],
+    [{}, ['before', 'after', 'one', 'two']],
+  ])('puts its lines, in order, at the slot it is given, or last (%j)', async (at, lines) => {
     const tpl = unwrap(await commands.createPageInSpace(null, 'Two lines', SPACE))
     const first = await block('one', tpl)
-    await block('under one', first)
+    const nested = ['a', 'b', 'c', 'd']
+    for (const text of nested) await block(text, first)
     await block('two', tpl)
     const dest = unwrap(await commands.createPageInSpace(null, 'Monday', SPACE))
     await block('before', dest)
     await block('after', dest)
 
-    await insertTemplateBlocks(tpl, dest, SPACE, { slot: 1 })
+    const [one] = await insertTemplateBlocks(tpl, dest, SPACE, at)
 
     const { blocks } = unwrap(
       await commands.loadPageSubtree(dest, { kind: 'active', space_id: SPACE }),
     )
-    const top = blocks
-      .filter((row) => row.parent_id === dest)
-      .toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    expect(top.map((row) => row.content)).toEqual(['before', 'one', 'two', 'after'])
+    const under = (parentId: string | undefined) =>
+      blocks
+        .filter((row) => row.parent_id === parentId)
+        .toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((row) => row.content)
+    expect(under(dest)).toEqual(lines)
+    expect(under(one)).toEqual(nested)
   })
 
   it('inserts a nested template with every property type in one write', async () => {

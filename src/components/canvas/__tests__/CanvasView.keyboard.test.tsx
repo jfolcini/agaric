@@ -442,6 +442,15 @@ describe('CanvasView Alt+F10 and F6', () => {
     expect(selectedNames()).toEqual(['Beta'])
   })
 
+  it('Shift+F10 there opens the card’s menu', async () => {
+    await openBoard()
+    tab()
+    altF10()
+    const { activeElement } = document
+    expect(fireEvent.keyDown(activeElement as Element, { key: 'F10', shiftKey: true })).toBe(false)
+    expect(await screen.findByRole('dialog', { name: t('canvas.moreActions') })).toBeVisible()
+  })
+
   it('moves the focus into the selected connector’s toolbar, and Escape gives it back', async () => {
     const { ids } = await openBoard(undefined, [1, 2])
     const [, alpha = '', beta = ''] = ids

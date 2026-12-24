@@ -93,6 +93,22 @@ describe('useStreamDates', () => {
     expect(result.current.pageMap.has('2026-06-19')).toBe(false)
   })
 
+  it('reveals a batch at a time again once empty days are shown', async () => {
+    const { result, rerender } = renderHook(({ hide }) => useStreamDates(hide), {
+      initialProps: { hide: true },
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const grow = async (): Promise<number> => {
+      const before = result.current.dates.length
+      act(() => result.current.loadOlder())
+      await waitFor(() => expect(result.current.loadingOlder).toBe(false))
+      return result.current.dates.length - before
+    }
+    expect([await grow(), await grow()]).toEqual([14, 28])
+    rerender({ hide: false })
+    expect(await grow()).toBe(STREAM_BATCH_DAYS)
+  })
+
   // Each growth fetches only the revealed days, not the span from today.
   it('loadOlder fetches only the newly revealed days and merges them', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])

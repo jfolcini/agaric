@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { useBlockContextMenu } from '@/components/block-tree/use-block-context-menu'
+import type { TextPoint } from '@/editor/click-caret'
 
 describe('useBlockContextMenu', () => {
   it('initial state has null contextMenu, editingProp, and editingKey', () => {
@@ -25,6 +26,13 @@ describe('useBlockContextMenu', () => {
 
     expect(result.current.contextMenu).toEqual({ x: 100, y: 200 })
     expect(result.current.contextMenu?.linkUrl).toBeUndefined()
+  })
+
+  it('keeps the page link and the place of the press in the text', () => {
+    const { result } = renderHook(() => useBlockContextMenu())
+    const caret: TextPoint = { textOffset: 3, bias: 'after' }
+    act(() => result.current.openContextMenu(100, 200, undefined, 'PAGE', caret))
+    expect(result.current.contextMenu).toEqual({ x: 100, y: 200, pageLinkId: 'PAGE', caret })
   })
 
   it('openContextMenu(x, y, linkUrl) records the link URL alongside coords', () => {

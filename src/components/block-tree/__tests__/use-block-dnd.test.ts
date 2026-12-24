@@ -171,6 +171,7 @@ function makeDefaultParams(
     ),
     rootParentId: null,
     rovingEditor: { activeBlockId: null },
+    selectedBlockIds: [],
     handleFlush: vi.fn(() => null),
     setFocused: vi.fn(),
     reorder: vi.fn(async () => true),
@@ -2288,6 +2289,11 @@ describe('folded heading sections (#7040)', () => {
 
     it('lands a drop after a folded last sibling past its section', () => {
       expect(slotAmongAll([Y, H, S1, S2], [Y, H], null, 1, new Set(['Y']), folded)).toBe(3)
+    })
+
+    it('counts no hidden sibling that moves too', () => {
+      const moving = new Set(['S1', 'Y'])
+      expect(slotAmongAll([H, S1, S2, Y], [H, Y], null, 1, moving, folded)).toBe(2)
     })
 
     it('leaves a slot alone when nothing is folded', () => {

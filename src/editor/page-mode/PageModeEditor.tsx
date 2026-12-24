@@ -1125,7 +1125,8 @@ function PageModeDocument({
         const seq = lists.want(id, style)
         // Refused, or not run as the block was not saved: it shows the style last read.
         let written: ListStyle | null = null
-        const write = () =>
+        // One undo entry with the save just before, which made the kind change, if one did.
+        void holdUndoWhile(pageId, () =>
           afterSave(id, async () => {
             try {
               notifyUndoNewAction(pageId, await setListStyle(id, style))
@@ -1142,9 +1143,8 @@ function PageModeDocument({
                 ),
               )
             }
-          })
-        // One undo entry with the save just before, which made the kind change, if one did.
-        void holdUndoWhile(pageId, write).then(() => lists.settle(id, seq, written))
+          }),
+        ).then(() => lists.settle(id, seq, written))
       },
       // A failure is logged and told, and resolves the refs of the clears made before it.
       clearLists: async (ids) => {
@@ -1481,8 +1481,7 @@ function PageModeDocument({
         <BlockHistorySheet
           blockId={lastHistoryBlockId}
           open={historyBlockId !== null}
-          onOpenChange={(open) => {
-            if (open) return
+          onOpenChange={() => {
             setHistoryBlockId(null)
             actions.current.propertiesEdited()
           }}

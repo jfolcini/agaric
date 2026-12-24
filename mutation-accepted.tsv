@@ -607,6 +607,128 @@ rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violati
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
 # loro_sync: the count is a log field
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in account_unresolved_slot	out.quarantined += 1;
+# page-rename: edit_block appends an op for every rename it accepts, so the answer always holds a ref; the `?.` is for the index's type
+frontend	src/stores/page-rename.ts	OptionalChaining	31	1	const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
+# sync: only the `sync` arm of the union has a `state`, so the kind check is for the type; the `false` arm shares this key and is killed by the not_found test
+frontend	src/stores/sync.ts	ConditionalExpression	5	1	if (update.kind === 'sync' && update.state === 'not_found') get().setWaiting(peerId)
+# tabs: every caller passes a tab it just indexed in range; the `?.` is for the index's type
+frontend	src/stores/tabs.ts	OptionalChaining	14	1	const page = tab?.pageStack.at(-1)
+# tabs: `index` is clamped to the kept tabs and the active index to the tabs, so both exist; the `?.` is for the index's type
+frontend	src/stores/tabs.ts	OptionalChaining	1	1	shown?.id !== tabs[activeTabIndex]?.id &&
+frontend	src/stores/tabs.ts	OptionalChaining	15	1	shown?.id !== tabs[activeTabIndex]?.id &&
+# WriteBelow: the row is mounted whenever the listeners are on, so its ref is set; the check is for the type, and the other arm shares this key and is killed by the press tests
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	17	1	e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
+# WriteBelow: the row is mounted whenever the listeners are on, so its ref is set; the check is for the type
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	22	1	if (from === null || rowRef.current === null || !onEmptyBelow(e, rowRef.current)) return
+# BlockTreeDialogs: LazyOverlay draws no child before it first opens, and by then the remembered value is set; the check is for the type
+frontend	src/components/editor/BlockTreeDialogs.tsx	ConditionalExpression	2	1	{lastMeetingBlockId !== null && (
+frontend	src/components/editor/BlockTreeDialogs.tsx	ConditionalExpression	2	1	{lastMoveToPage !== null && (
+# BlockZoomBar: a bar without a page asks for the icon of an id no page has, whichever text that is, and draws an icon only when that lookup found one, so with a page
+frontend	src/components/editor/BlockZoomBar.tsx	StringLiteral	39	1	const hasIcon = usePageIcon(pageId ?? '') !== undefined
+frontend	src/components/editor/BlockZoomBar.tsx	StringLiteral	45	1	icon: hasIcon ? <PageIcon pageId={pageId ?? ''} /> : undefined,
+# TaskRowMarks: a displayName is read by React's developer tools only
+frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	27	1	RowDateChip.displayName = 'RowDateChip'
+frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	28	1	TaskRowMarks.displayName = 'TaskRowMarks'
+# TaskMarkerButton: every place in the app that draws the checkbox passes a handler; the prop is optional only because the row's actions type has it so
+frontend	src/components/editor/TaskMarkerButton.tsx	OptionalChaining	6	1	void onSetTodo?.(blockId, state)
+# BlockContextMenu: the builder's caller keeps only the rows with an action or a mark, so an entry that is no row is dropped
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	3	6	: []),
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	37	1	if (!canSelect || !onSelect) return []
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	38	1	if (isBulk || !onInsertEmoji) return []
+# block-value-write: the text of a log entry; what the user is told is the toast beside it, which has its tests
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+# move-to-page: the text of a log entry; what the user is told is the toast beside it, which has its tests
+frontend	src/components/block-tree/move-to-page.ts	ObjectLiteral	55	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	ObjectLiteral	69	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+# useUndoShortcuts: a failed title read is only logged
+frontend	src/hooks/useUndoShortcuts.ts	BlockStatement	15	1	} catch (err) {
+frontend	src/hooks/useUndoShortcuts.ts	ObjectLiteral	81	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	13	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	33	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+# useUndoShortcuts: a constant in the dependency list never changes, as an empty list does not
+frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	4	1	}, [])
+# use-block-dnd: a constant in the dependency list never changes, as an empty list does not
+frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	1	}, [])
+frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	2	}, [])
+# agenda-filters: the set holds page ids, so neither text is in it
+frontend	src/lib/agenda-filters.ts	StringLiteral	44	1	(block) => !templates.has(block.page_id ?? ''),
+frontend	src/lib/agenda-filters.ts	StringLiteral	65	1	const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+# task-buckets: with no due date `null < scheduled` is false, which answers the scheduled one all the same; two equal dates are one answer; the first key's other mutants are killed by the taskDate tests
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	5	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled
+frontend	src/components/agenda/task-buckets.ts	EqualityOperator	46	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled
+# BlockTree: the ref holds the roving editor from the first layout effect on, and a menu opens only on a block the store holds; the `?.` is for the type
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	1	1	rovingEditorRef.current?.mount(blockId, content, { cursorPlacement: at ?? 'end' })
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	12	1	const id = re?.activeBlockId ?? null
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	5	1	if (rovingEditorRef.current?.activeBlockId !== blockId) {
+# BlockTree: a mounted tree has its page's id; the check is for the type
+frontend	src/components/editor/BlockTree.tsx	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+# use-block-dnd: with no drag the roots are `[null]`, whose folded siblings are none, so the list is one long and answers empty; the `true` arm shares this key and is killed
+frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if (!activeId) return []
+# BlockBatchActionMenu: the calendar hands on a real day; the check is for the type
+frontend	src/components/block-tree/BlockBatchActionMenu.tsx	ConditionalExpression	5	1	if (day) void onBatchSetDate(formatDate(day))
+# use-block-auto-create-first-block: the layout effect clears it before any answer
+frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	32	1	const titlePressedRef = useRef(false)
+# block-link: watching the same page anew shows the same icon; the `false` arm shares this key and is killed
+frontend	src/editor/extensions/block-link.ts	ConditionalExpression	5	1	if (blockId !== currentId) {
+# held-caret: both are null only for equal documents, which the line above has answered; the check is for the type
+frontend	src/editor/held-caret.ts	ConditionalExpression	23	1	if (start === null || end === null || pos <= start) return pos
+frontend	src/editor/held-caret.ts	ConditionalExpression	5	1	if (start === null || end === null || pos <= start) return pos
+frontend	src/editor/held-caret.ts	LogicalOperator	5	1	if (start === null || end === null || pos <= start) return pos
+# insert-emoji: a parsed text always has a block, an empty one an empty paragraph; the `?.` is for the type
+frontend	src/editor/insert-emoji.ts	OptionalChaining	2	1	!parse(content).content?.every(({ type }) => type === 'math_block' || type === 'horizontalRule')
+# useCanvasGestures: a card drawn on the canvas is in the page's store; a card without content has no text to point into
+frontend	src/components/canvas/engine/useCanvasGestures.ts	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
+frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	69	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
+# useCheckboxSyntax: a block with the caret is on a page, so the page is never null here; the check is for the type
+frontend	src/hooks/useCheckboxSyntax.ts	ConditionalExpression	5	1	if (rootParentId) {
+# PageModeEditor: a block drawn on the page is in its store with its content; a document always has a last block; 0 is the depth's default
+frontend	src/editor/page-mode/PageModeEditor.tsx	ObjectLiteral	8	1	attrs: { depth: 0 },
+frontend	src/editor/page-mode/PageModeEditor.tsx	OptionalChaining	5	1	if (doc.lastChild?.content.eq(blank.content) !== true) {
+frontend	src/editor/page-mode/PageModeEditor.tsx	StringLiteral	53	1	pageStore.getState().blocksById.get(id)?.content ?? '',
+# page-slash-commands: the text is for block mode's editor, read only while a block is active, and here none is
+frontend	src/editor/page-mode/page-slash-commands.tsx	StringLiteral	78	1	rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
+# useDropDay: the event's name is written and read only through this constant, so any name does
+frontend	src/hooks/useDropDay.ts	StringLiteral	24	1	const DROP_END_EVENT = 'drop-end'
+# useListMultiSelect: with no row pressed there is no key to look for, and none is found either; the check is for the type
+frontend	src/hooks/useListMultiSelect.ts	ConditionalExpression	30	1	setLastClickedKey((prev) => (prev !== null && liveKeys.has(prev) ? prev : null))
+# useLandOnSetting: a settings row always has its label, a `label` or a `p`
+frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	8	1	return row.querySelector('label, p')?.textContent
+# usePageBlockTags: the key is written only here, and no other query is keyed by an empty name
+frontend	src/hooks/usePageBlockTags.ts	StringLiteral	12	1	queryKey: ['pageBlockTags', pageId, structureKey],
+# useOpenTasks: a task on no page is on no template, whatever stands in for its page's id
+frontend	src/hooks/useOpenTasks.ts	StringLiteral	62	1	return items.filter((task) => !templates.has(task.page_id ?? ''))
+# usePageBrowserGrouping: no page has an undefined id to be found by, and a node that is no page always has pages under it; both checks are for the type
+frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	12	1	} else if (folder) {
+frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	14	1	const page = node.pageId === undefined ? undefined : byId.get(node.pageId)
+# usePageIcons: with no space known no read runs and no page is on screen to be given an icon, so the key and the id are never used
+frontend	src/hooks/usePageIcons.ts	StringLiteral	39	1	return await loadPageIcons(spaceId ?? '')
+frontend	src/hooks/usePageIcons.ts	StringLiteral	40	1	queryKey: pageIconsQueryKey(spaceId ?? ''),
+frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
+# filter: both the keys and the typed text go through it, so either case compares the same
+frontend	src/lib/keyboard-config/filter.ts	MethodExpression	49	1	const withoutSpaces = (text: string): string => text.toLowerCase().replaceAll(' ', '')
+# PageModeEditor: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from
+# onboarding: the event's name is read from this constant at both ends
+frontend	src/lib/onboarding.ts	StringLiteral	37	1	export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'
+# page-tree: a page without a title is in no folder, and any text without a slash is in none either
+frontend	src/lib/page-tree.ts	StringLiteral	26	1	const title = content ?? ''
+# preferences: a stored value that is not on the list falls back to the default, which is this value
+frontend	src/lib/preferences.ts	StringLiteral	40	1	const TAG_SORTS: readonly TagSort[] = ['name', 'use']
+frontend	src/lib/preferences.ts	StringLiteral	53	1	const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
+# query-text: conditions without a text would be written as the word null, which the read-back in filterToQueryText refuses all the same
+frontend	src/lib/query-text.ts	ConditionalExpression	5	1	if (conditionWords === null) return null
 # tag-filter useBlockDialogs: a block the store no longer holds: whatever stands for its text, the write finds no block and fails
 frontend	src/components/editor/useBlockDialogs.ts	StringLiteral	50	1	const held = blocksById.get(blockId)?.content ?? ''
 # tag-filter useAutocompleteSources: the key only tells this failure from the hook's others, and no other key is empty
@@ -627,6 +749,29 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (f
 frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
 # #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
 frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	5	1	if (box === null || row === undefined) return
+# useJournalBlockCreation: without a space or the block the read fails, and the catch answers the same first block; the checks are for the type
+frontend	src/hooks/useJournalBlockCreation.ts	ConditionalExpression	28	1	if (first === undefined || spaceId == null) return first?.id
+frontend	src/hooks/useJournalBlockCreation.ts	OptionalChaining	8	1	return buildFlatTree(blocks, pageId)[caret]?.id ?? first.id
+# useFocusMode: the page always has an active element, the body at least; the check is for the type
+frontend	src/hooks/useFocusMode.tsx	ConditionalExpression	5	1	if (focused !== null && focused !== document.body && focused.getClientRects().length > 0) return
+# useFocusMode: a rescue too many finds the focus in place and leaves it
+frontend	src/hooks/useFocusMode.tsx	ArrowFunction	8	1	return () => clearTimeout(timer)
+# useFocusOnClose: what an overlay holds the focus with is an HTML element; the check is for the type
+frontend	src/hooks/useFocusOnClose.ts	ConditionalExpression	5	1	if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+# usePageBrowserFolders: with no space the list holds no page, so nothing is folded or read; the fallback is for the type
+frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	89	1	const [foldedPaths, setFoldedPaths] = usePreference(PREFERENCES.pagesFolded, spaceId ?? '')
+# usePageBrowserFolders: an entry that is no page has no title, and is in no folder
+frontend	src/hooks/usePageBrowserFolders.ts	ArrayDeclaration	63	1	const folderCounts = useMemo(() => countPagesByFolder(data ?? []), [data])
+# usePageBrowserFolders: a list with a folder in it is a space's, so the read has one; the fallback is for the type
+frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	58	1	const { data } = useQuery({ ...pageIndexQuery(spaceId ?? ''), enabled: hasFolders }, queryClient)
+# preferences: a scope other than the device's names its key by the id it is given; which of the two only words a log
+frontend	src/lib/preferences.ts	StringLiteral	8	4	scope: 'space',
+# page-icons: the pattern finds no emoji in the word null; the check is for the type
+frontend	src/lib/page-icons.ts	ConditionalExpression	5	1	if (row.value_text !== null && isOneEmoji(row.value_text)) icons.set(id, row.value_text)
+# overlay-events: the event's name is this constant for what sends it and for Focus mode, which listens
+frontend	src/lib/overlay-events.ts	StringLiteral	40	1	export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
+# WriteBelow: the listener is on the page only while the row is; the check is for the type
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	19	1	e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
 # QueryBoard: for the type: a page title is shown only for a block that has a page.
 frontend	src/components/AdvancedQuery/QueryBoard.tsx	StringLiteral	36	1	<PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
 # SavedViews: with no space the save itself is refused, and the same message says so. Only the `false` arm: the other mutants that share its key are killed.

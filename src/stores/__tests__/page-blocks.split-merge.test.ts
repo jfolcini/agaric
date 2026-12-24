@@ -130,6 +130,28 @@ describe('splitOff and mergeInto (#6531)', () => {
       expect((await storedRows()).find(([id]) => id === NEW_ID)?.[2]).toBe('typed in the new block')
     })
 
+    it('holds a task state set on the new block until the split has answered', async () => {
+      const answerSplit = holdBack('split_block')
+      const split = page
+        .getState()
+        .splitOff(FIRST, firstText.slice(0, 4), firstText.slice(4), NEW_ID)
+      const order: string[] = []
+      const set = page.getState().optimisticWrite(NEW_ID, () => ({
+        patch: { todo_state: 'TODO' },
+        send: async () => void order.push('task state'),
+        commit: () => 'set',
+        failed: () => 'refused',
+      }))
+      await Promise.resolve()
+      await Promise.resolve()
+      order.push('split')
+      answerSplit()
+
+      expect(await Promise.all([split, set])).toEqual([true, 'set'])
+      expect(order).toEqual(['split', 'task state'])
+      expect(page.getState().blocksById.get(NEW_ID)?.todo_state).toBe('TODO')
+    })
+
     it('keeps both halves shown when a reload read before the split answers after it (#6814)', async () => {
       // The reload's snapshot is read when it is asked for, before the split.
       const answer = mockedInvoke.getMockImplementation() as typeof invoke

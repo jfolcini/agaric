@@ -40,11 +40,9 @@ export function usePageBrowserFolders({
     [setFoldedPaths],
   )
 
-  // Counted over every page of the space: the list has loaded only some of them.
-  const { data } = useQuery(
-    { ...pageIndexQuery(spaceId ?? ''), enabled: spaceId != null && hasFolders },
-    queryClient,
-  )
+  // Counted over every page of the space: the list has loaded only some of them. A list with a
+  // folder in it is a space's.
+  const { data } = useQuery({ ...pageIndexQuery(spaceId ?? ''), enabled: hasFolders }, queryClient)
   const folderCounts = useMemo(() => countPagesByFolder(data ?? []), [data])
 
   return { folders, toggleFolder, folderCounts }

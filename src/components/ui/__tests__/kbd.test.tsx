@@ -55,6 +55,7 @@ describe('Kbd', () => {
   it('draws arrow keys as glyphs', () => {
     const { container } = render(<Kbd keys="Alt + Shift + Arrow Up" />)
     expect(keycaps(container)).toEqual(['Alt+Shift+↑'])
+    expect(keycaps(render(<Kbd keys="Arrow Down" />).container)).toEqual(['↓'])
   })
 
   it('draws modifiers as glyphs on macOS, with no separator', () => {

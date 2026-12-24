@@ -205,7 +205,7 @@ async function fetchUnfilteredAgendaPage(
   }
   const cursor = encodeUnfilteredCursor(next)
   const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
-  if (blocks.length === 0 && merged.length > 0 && cursor !== null) {
+  if (blocks.length === 0 && cursor !== null) {
     return fetchUnfilteredAgendaPage(next, spaceId, templatePageIds)
   }
   return { blocks, hasMore: cursor !== null, cursor }

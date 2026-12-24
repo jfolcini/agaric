@@ -6,6 +6,7 @@
  * `e2e/canvas-edit.spec.ts` runs the same on the real backend, with real typing, focus and zoom.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { createRef } from 'react'
@@ -160,6 +161,15 @@ beforeEach(() => {
 })
 
 afterEach(() => restoreViewport())
+
+it('leaving a canvas with no card open for typing writes nothing', async () => {
+  await openBoard()
+  await landed()
+  vi.mocked(invoke).mockClear()
+  cleanup()
+  await landed()
+  expect(vi.mocked(invoke).mock.calls).toEqual([])
+})
 
 describe('CanvasView card editor: opening', () => {
   it.each(['Enter', 'F2'])('%s opens the editor in the one selected card', async (key) => {

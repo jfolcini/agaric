@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { cn } from '@/lib/utils'
 
 describe('cn', () => {
-  it('keeps a block text size beside a colour', () => {
+  it('keeps the title’s or a block text’s size beside a colour', () => {
+    expect(cn('text-title', 'text-muted-foreground')).toBe('text-title text-muted-foreground')
     expect(cn('font-semibold text-block-sm', 'text-alert-info-foreground')).toBe(
       'font-semibold text-block-sm text-alert-info-foreground',
     )

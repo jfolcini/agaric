@@ -10,6 +10,7 @@ import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { deferred, stubInvoke, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import { announce } from '@/lib/announcer'
+import { t } from '@/lib/i18n'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -748,3 +749,55 @@ describe('useBlockDatePicker undo notifications', () => {
     expect(onNewActionSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('useBlockDatePicker says what it did', () => {
+  const DATES = { due_date: '2027-01-01', scheduled_date: '2027-01-02' }
+  const pick = async (mode: 'due' | 'schedule' | 'repeat-until') => {
+    const params = makeDefaultParams({ t: t as unknown as TFunction })
+    const { result } = renderHook(() => useBlockDatePicker(params), { wrapper })
+    act(() => result.current.setDatePickerMode(mode))
+    await act(() => result.current.handleDatePick(new Date(2025, 2, 10)))
+  }
+  beforeEach(() => pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', ...DATES })] }))
+
+  it('names the scheduled day', async () => {
+    await pick('schedule')
+    expect(vi.mocked(announce).mock.calls).toEqual([
+      [t('announce.scheduledDateSet', { date: '2025-03-10' })],
+    ])
+  })
+
+  it('names the day a repeat ends', async () => {
+    await pick('repeat-until')
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe(
+      t('blockTree.repeatUntilMessage', { date: '2025-03-10' }),
+    )
+  })
+
+  it('does not say a due date was cleared when one was set', async () => {
+    await pick('due')
+    expect(announce).not.toHaveBeenCalledWith(t('announce.dateCleared'))
+  })
+
+  it.each([
+    ['schedule', 'set_scheduled_date', 'blockTree.setScheduledDateFailed'],
+    ['repeat-until', 'set_property', 'blockTree.setRepeatEndDateFailed'],
+  ] as const)('a refused %s date keeps the old one and says so', async (mode, command, message) => {
+    stubDatePickerInvoke({ [command]: () => Promise.reject(new Error('refused')) })
+    await pick(mode)
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(t(message))
+    expect(pageStore.getState().blocks[0]).toMatchObject(DATES)
+  })
+})
+
+it.each(['schedule', 'repeat-until'] as const)(
+  'useBlockDatePicker writes no %s date with no block to write it on',
+  async (mode) => {
+    const params = makeDefaultParams({ focusedBlockId: null })
+    const { result } = renderHook(() => useBlockDatePicker(params), { wrapper })
+    act(() => result.current.setDatePickerMode(mode))
+    await act(() => result.current.handleDatePick(new Date(2025, 0, 1)))
+    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+  },
+)

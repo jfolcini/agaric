@@ -11,6 +11,13 @@ afterEach(() => {
   localStorage.clear()
 })
 
+it('is Spore until one is picked', () => {
+  expect(renderHook(() => useLook()).result.current).toMatchObject({
+    picked: 'spore',
+    look: 'spore',
+  })
+})
+
 it('goes to Plain as more contrast is turned on, and stops listening once unmounted', () => {
   localStorage.setItem('agaric:look', 'spore')
   const query = Object.assign(new EventTarget(), { matches: false })

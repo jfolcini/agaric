@@ -23,6 +23,7 @@ import { makePageHeading } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { App } from '@/App'
 import { getPaletteCommand } from '@/hooks/palette-commands'
+import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { _resetHardwareKeyboardLatchForTests } from '@/hooks/useHasHardwareKeyboard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -32,8 +33,14 @@ import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
-import { CLOSE_ALL_OVERLAYS_EVENT, openQuickCapture } from '@/lib/overlay-events'
+import {
+  CLOSE_ALL_OVERLAYS_EVENT,
+  openNewMeetingDialog,
+  openQuickCapture,
+  TOGGLE_FOCUS_MODE_EVENT,
+} from '@/lib/overlay-events'
 import { setWindowTitle } from '@/lib/platform/window'
+import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -125,7 +132,9 @@ vi.mock('@/components/pages/ViewDispatcher', async (importOriginal) => {
   }
 })
 vi.mock('@/components/query/InPageFind', () => ({
-  InPageFind: () => <div data-testid="in-page-find-stub" />,
+  InPageFind: ({ variant }: { variant: string }) => (
+    <div data-testid="in-page-find-stub" data-variant={variant} />
+  ),
 }))
 vi.mock('@/components/mobile/SearchSheet', () => ({
   SearchSheet: () => <div data-testid="search-sheet-stub" />,
@@ -1594,6 +1603,113 @@ describe('App', () => {
         'light',
       )
     })
+  })
+
+  describe('where a toast shows', () => {
+    const position = () =>
+      screen.getByTestId('sonner-toaster-mock').getAttribute('data-sonner-position')
+    const onPhone = () => {
+      mockedUseIsMobile.mockReturnValue(true)
+      mockedUseIsTouch.mockReturnValue(true)
+    }
+    const pick = (ids: string[]) => act(() => useBlockStore.getState().setSelected(ids))
+    afterEach(() => useBlockStore.setState({ selectedBlockIds: [], selectionFocusId: null }))
+
+    it('is the foot of a phone, but the top while blocks are picked', async () => {
+      onPhone()
+      render(<App />)
+      await screen.findByTestId('phone-nav-bar')
+      expect(position()).toBe('bottom-left')
+      pick(['A', 'B'])
+      expect(position()).toBe('top-left')
+      pick([])
+      expect(position()).toBe('bottom-left')
+    })
+
+    it('is the top of a phone while a bottom sheet is open', async () => {
+      onPhone()
+      render(<App />)
+      await screen.findByTestId('phone-nav-bar')
+      act(() => openQuickCapture('text'))
+      await screen.findByTestId('quick-capture-textarea')
+      await waitFor(() => expect(position()).toBe('top-left'))
+    })
+
+    it('is the foot of a desktop, whatever is picked', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      pick(['A', 'B'])
+      expect(position()).toBe('bottom-right')
+    })
+  })
+
+  describe('where find in page shows', () => {
+    const variant = () => screen.getByTestId('in-page-find-stub').getAttribute('data-variant')
+    afterEach(() => act(() => useInPageFindStore.getState().close()))
+
+    it('is the header on a desktop, over the page in focus mode', async () => {
+      render(<App />, { wrapper: FocusModeProvider })
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      act(() => useInPageFindStore.getState().open$())
+      expect(variant()).toBe('header')
+      act(() => void window.dispatchEvent(new Event(TOGGLE_FOCUS_MODE_EVENT)))
+      expect(variant()).toBe('overlay')
+    })
+
+    it('is over the page on a phone', async () => {
+      mockedUseIsMobile.mockReturnValue(true)
+      mockedUseIsTouch.mockReturnValue(true)
+      render(<App />)
+      await screen.findByTestId('phone-nav-bar')
+      act(() => useInPageFindStore.getState().open$())
+      expect(variant()).toBe('overlay')
+    })
+  })
+
+  describe('the focus once the view changes', () => {
+    const toTrash = async () => {
+      act(() => useNavigationStore.getState().setView('trash'))
+      await act(async () => {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      })
+    }
+
+    it('goes to the new view', async () => {
+      render(<App />)
+      const switcher = await screen.findByRole('combobox', { name: /Switch space/ })
+      switcher.focus()
+      await toTrash()
+      expect(document.getElementById('main-content')).toContainElement(
+        document.activeElement as HTMLElement,
+      )
+    })
+
+    it('stays in a menu open over it', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      // Not a modal one, whose focus trap would take the focus back.
+      const menu = render(
+        <div role="menu">
+          <button type="button" role="menuitem">
+            in the menu
+          </button>
+        </div>,
+      )
+      const button = menu.getByRole('menuitem')
+      button.focus()
+      await toTrash()
+      expect(button).toHaveFocus()
+    })
+  })
+
+  it('the New meeting dialog closes on Cancel', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('combobox', { name: /Switch space/ })
+    act(() => openNewMeetingDialog())
+    const dialog = await screen.findByRole('dialog', { name: t('meeting.title') })
+    await user.click(within(dialog).getByRole('button', { name: t('action.cancel') }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 
   // ── close-all-overlays shortcut ─────────────────────────────

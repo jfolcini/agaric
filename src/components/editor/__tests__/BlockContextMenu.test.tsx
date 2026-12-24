@@ -2272,6 +2272,15 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(screen.queryByText(t('contextMenu.insertEmoji'))).toBeNull()
   })
 
+  it.each([
+    ['select', 'onSelect', 'contextMenu.select'],
+    ['insertEmoji', 'onInsertEmoji', 'contextMenu.insertEmoji'],
+  ] as const)('a menu that names the row %s shows it alone', (id, action, label) => {
+    vi.mocked(useIsTouch).mockReturnValue(true)
+    renderMenu({ actionIds: new Set([id]), actions: { [action]: vi.fn() } }, onPage())
+    expect(screen.getAllByRole('menuitem').map((row) => row.textContent)).toEqual([t(label)])
+  })
+
   it('keeps a single block’s move on the per-block action when the bag has a batch one', async () => {
     const user = userEvent.setup()
     const onBatchMove = vi.fn()

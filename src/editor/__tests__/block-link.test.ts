@@ -19,9 +19,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BlockLink } from '@/editor/extensions/block-link'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
+import { watchPageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { setPageDragData } from '@/lib/page-drag'
+import { pageIconsQueryKey } from '@/lib/page-icons'
+import { queryClient } from '@/lib/query-client'
+import { useSpaceStore } from '@/stores/space'
 
 describe('BlockLink', () => {
   it('creates an extension with the correct name', () => {
@@ -309,6 +313,66 @@ describe('BlockLink broken link removal (#5736, #6895)', () => {
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith(LIVE)
     expect(markdown()).toBe(`[[${LIVE}]]`)
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('BlockLink page icon', () => {
+  const PLAN = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  const NOTES = '01ARZ3NDEKTSV4RRFFQ69G5FAW'
+  const KEY = pageIconsQueryKey('SPACE')
+  const { currentSpaceId } = useSpaceStore.getState()
+  let editor: Editor
+
+  const icons = (held: Record<string, string>) =>
+    queryClient.setQueryData(KEY, new Map(Object.entries(held)))
+  const chip = () => editor.view.dom.querySelector('[data-testid="block-link-chip"]')
+  const icon = () => chip()?.getAttribute('data-icon') ?? null
+
+  beforeEach(() => {
+    queryClient.setQueryDefaults(KEY, { staleTime: Number.POSITIVE_INFINITY })
+    useSpaceStore.setState({ currentSpaceId: 'SPACE' })
+    icons({ [PLAN]: '🍄', [NOTES]: '🌲' })
+    editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [Document, Paragraph, Text, BlockLink],
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'block_link', attrs: { id: PLAN } }] }],
+      },
+    })
+  })
+
+  afterEach(() => {
+    editor.destroy()
+    queryClient.removeQueries({ queryKey: KEY })
+    useSpaceStore.setState({ currentSpaceId })
+  })
+
+  it('shows the page’s icon, follows it as it changes, and shows none once it is gone', async () => {
+    expect(icon()).toBe('🍄')
+    icons({ [PLAN]: '🌱' })
+    await waitFor(() => expect(icon()).toBe('🌱'))
+    icons({})
+    await waitFor(() => expect(chip()?.hasAttribute('data-icon')).toBe(false))
+  })
+
+  it('follows the page the link is changed to', async () => {
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'id', NOTES))
+    expect(icon()).toBe('🌲')
+    icons({ [PLAN]: '🍄', [NOTES]: '🌳' })
+    await waitFor(() => expect(icon()).toBe('🌳'))
+  })
+
+  it('stops following either page once the editor is gone', async () => {
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'id', NOTES))
+    const last = chip()
+    const seen = vi.fn()
+    const stop = watchPageIcon(PLAN, seen)
+    editor.destroy()
+    icons({ [PLAN]: '🌱', [NOTES]: '🌳' })
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith('🌱'))
+    stop()
+    expect(last?.getAttribute('data-icon')).toBe('🌲')
   })
 })
 

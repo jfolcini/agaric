@@ -42,7 +42,7 @@ function showLeftOutToast(leftOut: LeftOutValue[]): void {
 }
 
 export function useLeftOutNotices(): void {
-  const enabled = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+  const enabled = '__TAURI_INTERNALS__' in window
   useTauriEventListener<LeftOutValue[]>(
     VALUES_LEFT_OUT_EVENT,
     (event) => {

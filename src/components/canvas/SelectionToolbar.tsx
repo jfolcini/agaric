@@ -451,8 +451,6 @@ function CardMenu({
       run()
     }
   const pageStore = usePageBlockStoreApi()
-  const offersEmoji =
-    only !== undefined && takesEmoji(pageStore.getState().blocksById.get(only)?.content ?? '')
   const copyLink = (id: string) => {
     writeText(`((${id}))`)
       .then(() => notify.success(t('palette.copyLinkSuccess')))
@@ -499,7 +497,7 @@ function CardMenu({
                   {t('canvas.editText')}
                 </PopoverMenuItem>
               </li>
-              {offersEmoji && (
+              {takesEmoji(pageStore.getState().blocksById.get(only)?.content ?? '') && (
                 <li>
                   <PopoverMenuItem onClick={choose(() => insertEmoji(only), true)}>
                     {t('contextMenu.insertEmoji')}

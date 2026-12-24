@@ -480,6 +480,18 @@ describe('useListMultiSelect', () => {
     expect(result.current.toggleSelection).toBe(initialToggle)
   })
 
+  it('a range starts at the row pressed last, also once more rows are loaded', () => {
+    const rows = ['one', 'two', 'three', 'four'].map((id) => ({ id, name: id }))
+    const { result, rerender } = renderHook(
+      ({ shown }) => useListMultiSelect<TestItem>({ items: shown, getItemId: (item) => item.id }),
+      { initialProps: { shown: rows.slice(0, 2) } },
+    )
+    act(() => result.current.handleRowClick('two', mouseEvent()))
+    rerender({ shown: rows })
+    act(() => result.current.handleRowClick('four', mouseEvent({ shiftKey: true })))
+    expect([...result.current.selected]).toEqual(['two', 'three', 'four'])
+  })
+
   it('rangeSelect defaults to index 0 when lastClickedKey is null', () => {
     const { result } = renderHook(() =>
       useListMultiSelect<TestItem>({

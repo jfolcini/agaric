@@ -779,6 +779,13 @@ mod tests {
     const FTS_PREFIX: &str = "\n           AND ";
     const TOGGLE_PREFIX: &str = "\n             AND ";
 
+    /// No search can tell: with every accented letter spelled out the matches
+    /// are the same, but the scan is slower.
+    #[test]
+    fn glob_spellings_writes_neighbouring_letters_as_ranges() {
+        assert_eq!(glob_spellings("z1").as_deref(), Some("*[zZŹ-žẐ-ẕ]1*"));
+    }
+
     #[test]
     #[should_panic(expected = "metadata block alias must be `b`")]
     fn non_b_metadata_alias_hard_errors_in_release() {
