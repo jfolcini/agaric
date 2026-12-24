@@ -281,7 +281,7 @@ describe('KeyboardTab', () => {
     const shown = () =>
       MOCK_SHORTCUTS.filter((s) => screen.queryByText(t(s.description)) !== null).map((s) => s.id)
 
-    await user.type(search, t('keyboard.indentBlock').toUpperCase())
+    await user.type(search, ` ${t('keyboard.indentBlock').toUpperCase()} `)
     expect(shown()).toEqual(['indentBlock'])
 
     await user.clear(search)

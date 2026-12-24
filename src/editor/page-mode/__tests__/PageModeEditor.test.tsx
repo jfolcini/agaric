@@ -284,6 +284,19 @@ describe('PageModeEditor', () => {
     expect(selection.$from.index(0)).toBe(2)
   })
 
+  it('writeAtEnd before the editor is up changes nothing', async () => {
+    const { pageId } = seedPage(['first'])
+    const onHandle = vi.fn((handle: PageModeEditorHandle | null) => handle?.writeAtEnd?.())
+    const { container } = render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <PageModeEditor pageId={pageId} onBlocked={vi.fn()} ref={onHandle} />
+      </PageBlockStoreProvider>,
+    )
+    const editor = await editorIn(container)
+    expect(onHandle).toHaveBeenCalledWith(expect.objectContaining({ flush: expect.any(Function) }))
+    expect(editor.state.doc.childCount).toBe(1)
+  })
+
   it('shows a block’s reference count and attached tags, a tag its text shows not twice', async () => {
     const tag = (name: string) =>
       dispatch('create_block', {

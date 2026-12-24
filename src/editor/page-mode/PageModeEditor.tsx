@@ -1470,8 +1470,7 @@ function PageModeDocument({
         <BlockHistorySheet
           blockId={lastHistoryBlockId}
           open={historyBlockId !== null}
-          onOpenChange={(open) => {
-            if (open) return
+          onOpenChange={() => {
             setHistoryBlockId(null)
             actions.current.propertiesEdited()
           }}

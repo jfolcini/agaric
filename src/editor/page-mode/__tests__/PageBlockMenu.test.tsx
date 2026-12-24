@@ -359,6 +359,7 @@ describe('PageBlockMenu: opening', () => {
     const view = await open([
       [0, 'First'],
       [0, 'Second'],
+      [0, 'Third'],
     ])
     const cursor = () => {
       const { $head } = view.editor.state.selection
@@ -374,10 +375,33 @@ describe('PageBlockMenu: opening', () => {
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    // From the grip of the block it is in, the cursor stays too.
+    act(() => void view.editor.commands.setTextSelection(4))
+    fireEvent.click(await gripOn(view, view.ids[0] as string))
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    expect(cursor()).toBe(at)
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
     act(() => void view.editor.commands.setTextSelection(4))
     fireEvent.keyDown(view.editor.view.dom, { key: 'F10', shiftKey: true })
     fireEvent.click(row(t('contextMenu.insertEmoji')))
     expect(cursor()).toBe(at)
+  })
+
+  it('Insert emoji from a right-click puts the cursor under the pointer', async () => {
+    const view = await open([
+      [0, 'First'],
+      [0, 'Second'],
+    ])
+    act(() => void view.editor.commands.setTextSelection(4))
+    // Three letters into "Second"; the test DOM has no layout to find it by.
+    const inside = view.editor.state.doc.child(0).nodeSize + 2 + 3
+    vi.spyOn(view.editor.view, 'posAtCoords').mockReturnValue({ pos: inside, inside })
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    const { $head } = view.editor.state.selection
+    expect(`${$head.parent.textContent}@${$head.parentOffset}`).toBe('Second@3')
   })
 
   it('does not offer an emoji in a query', async () => {

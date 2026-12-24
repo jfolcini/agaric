@@ -723,3 +723,8 @@ frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	14	1	const pa
 frontend	src/hooks/usePageIcons.ts	StringLiteral	39	1	return await loadPageIcons(spaceId ?? '')
 frontend	src/hooks/usePageIcons.ts	StringLiteral	40	1	queryKey: pageIconsQueryKey(spaceId ?? ''),
 frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
+# filter.ts: both the keys and the typed text go through it, so either case compares the same.
+frontend	src/lib/keyboard-config/filter.ts	MethodExpression	49	1	const withoutSpaces = (text: string): string => text.toLowerCase().replaceAll(' ', '')
+# PageModeEditor.tsx: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from.
+frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
+frontend	src/editor/page-mode/PageModeEditor.tsx	EqualityOperator	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
