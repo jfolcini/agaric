@@ -679,3 +679,8 @@ frontend	src/components/editor/BlockTree.tsx	ConditionalExpression	5	1	if (rootP
 frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if (!activeId) return []
 # BlockBatchActionMenu: the calendar hands on a real day; the check is for the type
 frontend	src/components/block-tree/BlockBatchActionMenu.tsx	ConditionalExpression	5	1	if (day) void onBatchSetDate(formatDate(day))
+# use-block-auto-create-first-block: the layout effect clears it before any answer
+frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	32	1	const titlePressedRef = useRef(false)
+# use-block-auto-create-first-block: a listener left behind only sets a ref that the next page clears and nothing reads once the tree is gone
+frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	60	1	document.removeEventListener('pointerdown', onPointerDown, true)
+frontend	src/components/block-tree/use-block-auto-create-first-block.ts	StringLiteral	30	1	document.removeEventListener('pointerdown', onPointerDown, true)
