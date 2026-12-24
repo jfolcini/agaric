@@ -190,11 +190,11 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
       .getByRole('button', { name: /^Journal view mode/ })
       .click()
     await activePopover(page).getByRole('button', { name: 'Agenda', exact: true }).click()
-    // The agenda opens on its default status filter.
+    // The agenda opens on its default state filter.
     const chip = page
       .getByTestId('agenda-filter-builder')
       .getByRole('button', { name: /^Edit State: .* filter$/ })
-    await expect44(chip, 'status chip')
+    await expect44(chip, 'state chip')
   })
 
   test("Settings › Properties' Task cycle help", async ({ page }) => {

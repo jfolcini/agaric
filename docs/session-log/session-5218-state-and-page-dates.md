@@ -12,3 +12,5 @@ A trap: a page a test makes through `create_page_in_space` is unknown to the res
 Ran, each red first: the tests of the catalogs, `query-summary`, `PageRefInput`, `editors`, `BacklinkFilterForm` and `FilterPillRow`; `e2e/references-filters.spec.ts` on the real backend.
 
 Along the way: `sheets-drawer-rows.spec.ts` read "today" at the end of a test whose task the app dated at boot, and went red on a run that crossed midnight UTC (#7790). Its clock is pinned now.
+
+`main` was red on `the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451` with *Address already in use*: the test let go of the port it had picked and bound it again seconds later, so a test beside it could take it. It holds the port until the peer binds. Red with a second socket bound in that gap, green 20 of 20 now.

@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * The Agenda filter builder narrows the rendered list by status, by priority
+ * The Agenda filter builder narrows the rendered list by state, by priority
  * and by tag, alone and together, and "Clear all" restores the full
  * list. Assertions read the rendered rows, never the IPC payload. The filter
  * outlives opening a task, and an undated task is given a date from its row.
@@ -111,7 +111,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
     await seedErrandTag(page)
     await page.getByRole('tab', { name: 'Agenda view' }).click()
     await expect(page.getByTestId('agenda-filter-builder')).toBeVisible()
-    // The agenda opens on its default TODO + DOING status filter.
+    // The agenda opens on its default TODO + DOING state filter.
     await clearAllFilters(page)
     await expectListed(page, ALL_TASKS)
   })
@@ -167,7 +167,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
 
 /**
  * A date preset and a property filter AND with the default TODO + DOING
- * status filter, and removing them returns the default list. "Next 7
+ * state filter, and removing them returns the default list. "Next 7
  * days" holds the seed's tasks due today and tomorrow, and neither yesterday's
  * nor the one due a week out, on whatever day the run lands; the real backend
  * stamps its seed by its own clock, which `page.clock` does not move.
