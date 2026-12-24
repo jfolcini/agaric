@@ -40,7 +40,7 @@ After a failed commit, never `git switch` with changes still staged: they ride i
 
 ### Two green PRs that break main together
 
-Each PR's CI tests it against the `main` it was cut from, so two approved PRs that touch the same component can each be green and still fail once both are in (a renamed label and a new test that looks it up by the old name). Before merging the second of two PRs that share files or a component, rebase it on the first and wait for its CI.
+Each PR's CI tests it against the `main` it was cut from, so two approved PRs that touch the same component can each be green and still fail once both are in (a renamed label and a new test that looks it up by the old name). Before merging the second of two PRs that share files or a component, test the combined tree locally, as SKILL.md § Merge describes; no push is needed while git merges it cleanly.
 
 ## Branches and `gh` in a cloud session
 
