@@ -1,4 +1,4 @@
-# Session 5225 — Search ignores accents
+# Session 5246 — Search ignores accents
 
 The maintainer chose "Searching cafe also finds café" for 1.1 and approved migration 0143 for it, and that migration alone.
 
