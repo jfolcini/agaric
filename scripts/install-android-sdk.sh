@@ -13,6 +13,8 @@ pins="$(dirname "${BASH_SOURCE[0]}")/pins.sh"
 # A workflow's `env.ANDROID_HOME` sees only what a step or the workflow set, not
 # the runner's own variable.
 [ -z "${GITHUB_ENV:-}" ] || echo "ANDROID_HOME=$ANDROID_HOME" >>"$GITHUB_ENV"
+# The runner does not have adb on PATH.
+[ -z "${GITHUB_PATH:-}" ] || echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
 
 # put <pin> <directory below $ANDROID_HOME>
 put() {

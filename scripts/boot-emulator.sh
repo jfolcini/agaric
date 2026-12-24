@@ -8,6 +8,10 @@ image="$(cd "$ANDROID_HOME" && echo system-images/*/default/x86_64)"
 log="${RUNNER_TEMP:-/tmp}/emulator.log"
 adb="$ANDROID_HOME/platform-tools/adb"
 
+# Unset, avdmanager writes below $XDG_CONFIG_HOME, which the runner sets and the
+# emulator does not read.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force \
   --name smoke --package "${image//\//;}" <<<no
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
