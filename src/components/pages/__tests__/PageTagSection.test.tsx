@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactElement } from 'react'
+import { type ReactElement, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -250,6 +250,22 @@ describe('PageTagSection inherited chips (#1423)', () => {
 })
 
 describe('PageTagSection interaction', () => {
+  it('hands the focus of a removed chip to the next one, and the last one’s to Add tag', async () => {
+    const user = userEvent.setup()
+    function Tags() {
+      const [tags, setTags] = useState([TAG_1, TAG_INHERITED, TAG_2])
+      const remove = (id: string) => setTags((all) => all.filter((tag) => tag.id !== id))
+      return <PageTagSection {...defaultProps} appliedTags={tags} onRemoveTag={remove} />
+    }
+    render(<Tags />)
+
+    screen.getByRole('button', { name: 'Remove tag urgent' }).focus()
+    await user.keyboard('{Delete}')
+    expect(screen.getByRole('button', { name: 'Remove tag review' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Add tag' })).toHaveFocus()
+  })
+
   it('calls onRemoveTag when remove button clicked', async () => {
     const onRemoveTag = vi.fn()
     const user = userEvent.setup()

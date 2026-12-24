@@ -163,9 +163,9 @@ export const sync: Record<string, string> = {
   'sync.notFoundForDevice': '{{name}} não foi encontrado nesta rede',
   'sync.failed': 'Falha na sincronização: {{message}}',
   'sync.localTextKept_one':
-    'Outro dispositivo excluiu ou moveu “{{title}}”. Os blocos que você adicionou sob ele aqui e que ainda não tinham sido sincronizados estão na Lixeira.',
+    'Outro dispositivo excluiu ou moveu “{{title}}”. Os blocos que você adicionou ou alterou sob ele aqui e que ainda não tinham sido sincronizados estão na Lixeira.',
   'sync.localTextKept_other':
-    'Outro dispositivo excluiu ou moveu {{count}} páginas. Os blocos que você adicionou sob elas aqui e que ainda não tinham sido sincronizados estão na Lixeira.',
+    'Outro dispositivo excluiu ou moveu {{count}} páginas. Os blocos que você adicionou ou alterou sob elas aqui e que ainda não tinham sido sincronizados estão na Lixeira.',
   'sync.versionMismatchUpdatePeer':
     '{{peer}} usa uma versão mais antiga do Agaric. Atualize o Agaric em {{peer}} e sincronize novamente.',
   'sync.versionMismatchUpdatePeerUnnamed':

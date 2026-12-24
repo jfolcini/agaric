@@ -10,6 +10,7 @@
 
 import { X } from 'lucide-react'
 import type React from 'react'
+import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 
 import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -24,6 +25,11 @@ interface FilterPillOwnProps {
   onRemove: () => void
   /** Accessible label for the remove button (e.g., "Remove filter status = TODO"). */
   removeAriaLabel: string
+  /**
+   * The pill left with the focus on its ×, and no pill follows to take it.
+   * With it, the focus goes to the next pill's ×; without it, nowhere.
+   */
+  onFocusLost?: (pill: HTMLElement) => void
   tone?: BadgeProps['tone']
   style?: React.CSSProperties | undefined
   /** Optional className for the Badge wrapper. */
@@ -35,9 +41,17 @@ interface FilterPillOwnProps {
 export type FilterPillProps = FilterPillOwnProps &
   Omit<React.ComponentProps<'button'>, keyof FilterPillOwnProps | 'children' | 'title'>
 
+/** The × of the first pill after `pill` in its row. */
+function nextRemoveButton(pill: HTMLElement): HTMLElement | null | undefined {
+  let next = pill.nextElementSibling
+  while (next && !next.matches('[data-slot="filter-pill"]')) next = next.nextElementSibling
+  return next?.querySelector<HTMLElement>(':scope > button:last-child')
+}
+
 export function FilterPill({
   label,
   onRemove,
+  onFocusLost,
   removeAriaLabel,
   tone = 'secondary',
   style,
@@ -45,6 +59,27 @@ export function FilterPill({
   groupAriaLabel,
   ...rest
 }: FilterPillProps): React.ReactElement {
+  const removeRef = useRef<HTMLButtonElement>(null)
+  // Set by the × itself: a pill that leaves with its whole view hands on no focus.
+  const removed = useRef(false)
+  const remove = () => {
+    removed.current = true
+    onRemove()
+  }
+  const passFocusOn = useEffectEvent((button: HTMLButtonElement) => {
+    const pill = button.parentElement
+    if (!onFocusLost || !pill || !removed.current || document.activeElement !== button) return
+    const next = nextRemoveButton(pill)
+    if (next) next.focus()
+    else onFocusLost(pill)
+  })
+  // A layout cleanup runs before the node is removed.
+  useLayoutEffect(() => {
+    const button = removeRef.current
+    return () => {
+      if (button) passFocusOn(button)
+    }
+  }, [])
   // A long tag/path/property value must not stretch the pill to an
   // unbounded width (which wraps the chip to its own line and can push
   // Add-filter / Clear-all off-screen on narrow viewports). Cap the pill and
@@ -78,17 +113,18 @@ export function FilterPill({
         <TruncatedText>{label}</TruncatedText>
       )}
       <button
+        ref={removeRef}
         type="button"
         // The margins cancel all but the glyph of its 24 px box, so it sits as far
         // from the pill's edge as the label does and adds no height; the 44 px
         // target is invisible.
         className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted-foreground/20 active:bg-muted-foreground/20 active:scale-95 focus-ring-visible touch-hit-area"
         onMouseDown={rest.onMouseDown}
-        onClick={onRemove}
+        onClick={remove}
         onKeyDown={(e: React.KeyboardEvent) => {
           if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault()
-            onRemove()
+            remove()
           }
         }}
         aria-label={removeAriaLabel}

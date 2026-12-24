@@ -22,7 +22,15 @@ import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
 
 /** A tag set on the page itself: the tag chip, in the tag's colour, with its remove button. */
-function AppliedTag({ tag, onRemoveTag }: { tag: TagEntry; onRemoveTag: (tagId: string) => void }) {
+function AppliedTag({
+  tag,
+  onRemoveTag,
+  onFocusLost,
+}: {
+  tag: TagEntry
+  onRemoveTag: (tagId: string) => void
+  onFocusLost: () => void
+}) {
   const { t } = useTranslation()
   return (
     <FilterPill
@@ -30,6 +38,7 @@ function AppliedTag({ tag, onRemoveTag }: { tag: TagEntry; onRemoveTag: (tagId: 
       style={useTagColorStyle(tag.id)}
       label={tag.name}
       onRemove={() => onRemoveTag(tag.id)}
+      onFocusLost={onFocusLost}
       removeAriaLabel={t('pageHeader.removeTag', { name: tag.name })}
     />
   )
@@ -66,6 +75,7 @@ export function PageTagSection({
   onOpenProperties,
 }: PageTagSectionProps) {
   const { t } = useTranslation()
+  const addTagRef = useRef<HTMLButtonElement>(null)
   const tagInputRef = useRef<HTMLInputElement>(null)
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
   const { push: pushEmojiRecent } = useEmojiRecents()
@@ -120,7 +130,12 @@ export function PageTagSection({
             )}
           </Fragment>
         ) : (
-          <AppliedTag key={tag.id} tag={tag} onRemoveTag={onRemoveTag} />
+          <AppliedTag
+            key={tag.id}
+            tag={tag}
+            onRemoveTag={onRemoveTag}
+            onFocusLost={() => addTagRef.current?.focus()}
+          />
         ),
       )}
 
@@ -137,6 +152,7 @@ export function PageTagSection({
       >
         <PopoverTrigger asChild>
           <Button
+            ref={addTagRef}
             variant="ghost"
             size="xs"
             className="gap-1 text-muted-foreground"

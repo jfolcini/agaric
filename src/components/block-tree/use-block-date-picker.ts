@@ -102,7 +102,7 @@ function formatLegacyDate(d: Date): string {
 }
 
 // ---------------------------------------------------------------------------
-// Mode handlers — each owns its own optimistic store update + error notify.
+// Mode handlers — each owns its own error notify.
 // ---------------------------------------------------------------------------
 
 /** What writing a due or scheduled date needs: the date itself is the writer's argument. */
@@ -110,57 +110,68 @@ type DateWriteContext = Pick<DatePickContext, 'blockId' | 'rootParentId' | 'page
 
 /** Set the block's due date, or clear it with `null`. */
 async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise<void> {
-  if (!ctx.blockId) return
-  const blockId = ctx.blockId
-  try {
-    const release = ctx.pageStore.getState().holdLoads()
-    unwrap(await commands.setDueDate(blockId, date).finally(release))
-    notifyUndo(ctx.rootParentId)
-    ctx.pageStore.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, due_date: date } : b)),
-    }))
-    if (date === null) announce(ctx.t('announce.dateCleared'))
-  } catch {
-    notify.error(ctx.t('blockTree.setDueDateFailed'))
-  }
+  const { blockId } = ctx
+  if (!blockId) return
+  await ctx.pageStore.getState().optimisticWrite(blockId, () => ({
+    patch: { due_date: date },
+    send: async () => {
+      unwrap(await commands.setDueDate(blockId, date))
+    },
+    failed: () => {
+      notify.error(ctx.t('blockTree.setDueDateFailed'))
+    },
+    commit: () => {
+      notifyUndo(ctx.rootParentId)
+      if (date === null) announce(ctx.t('announce.dateCleared'))
+    },
+  }))
 }
 
 async function handleRepeatUntilMode(ctx: DatePickContext): Promise<void> {
-  if (!ctx.blockId) return
-  try {
-    const resp = unwrap(
-      await commands.setProperty(ctx.blockId, 'repeat-until', {
-        value_text: null,
-        value_num: null,
-        value_date: ctx.dateStr,
-        value_ref: null,
-        value_bool: null,
-      }),
-    )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
-    notify.success(ctx.t('blockTree.repeatUntilMessage', { date: ctx.dateStr }))
-  } catch {
-    notify.error(ctx.t('blockTree.setRepeatEndDateFailed'))
-  }
+  const { blockId } = ctx
+  if (!blockId) return
+  await ctx.pageStore.getState().optimisticWrite(blockId, () => ({
+    send: async () =>
+      unwrap(
+        await commands.setProperty(blockId, 'repeat-until', {
+          value_text: null,
+          value_num: null,
+          value_date: ctx.dateStr,
+          value_ref: null,
+          value_bool: null,
+        }),
+      ).op_refs,
+    failed: () => {
+      notify.error(ctx.t('blockTree.setRepeatEndDateFailed'))
+    },
+    commit: (opRefs: OpRef[]) => {
+      notifyUndo(ctx.rootParentId, opRefs)
+      notify.success(ctx.t('blockTree.repeatUntilMessage', { date: ctx.dateStr }))
+    },
+  }))
 }
 
 /** Set the block's scheduled date, or clear it with `null`. */
 async function writeScheduledDate(ctx: DateWriteContext, date: string | null): Promise<void> {
-  if (!ctx.blockId) return
-  const blockId = ctx.blockId
-  try {
-    const release = ctx.pageStore.getState().holdLoads()
-    unwrap(await commands.setScheduledDate(blockId, date).finally(release))
-    notifyUndo(ctx.rootParentId)
-    ctx.pageStore.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, scheduled_date: date } : b)),
-    }))
-    announce(
-      date === null ? ctx.t('announce.dateCleared') : ctx.t('announce.scheduledDateSet', { date }),
-    )
-  } catch {
-    notify.error(ctx.t('blockTree.setScheduledDateFailed'))
-  }
+  const { blockId } = ctx
+  if (!blockId) return
+  await ctx.pageStore.getState().optimisticWrite(blockId, () => ({
+    patch: { scheduled_date: date },
+    send: async () => {
+      unwrap(await commands.setScheduledDate(blockId, date))
+    },
+    failed: () => {
+      notify.error(ctx.t('blockTree.setScheduledDateFailed'))
+    },
+    commit: () => {
+      notifyUndo(ctx.rootParentId)
+      announce(
+        date === null
+          ? ctx.t('announce.dateCleared')
+          : ctx.t('announce.scheduledDateSet', { date }),
+      )
+    },
+  }))
 }
 
 /**

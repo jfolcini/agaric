@@ -262,7 +262,7 @@ for (const size of ['small', 'medium', 'large'] as const) {
 }
 
 for (const font of ['default', 'literata', 'hyperlegible']) {
-  test(`in ${font} a row with inline code, a tag or a block reference is as tall as a plain one @editor @pages`, async ({
+  test(`in ${font} a row with inline code, a tag, a block reference or a formula is as tall as a plain one @editor @pages`, async ({
     page,
   }) => {
     await page.addInitScript((f) => localStorage.setItem('agaric:note-font', f), font)
@@ -272,16 +272,18 @@ for (const font of ['default', 'literata', 'hyperlegible']) {
       [0, 'some `code` here'],
       [0, `tagged #[${SEED_IDS.TAG_WORK}] here`],
       [0, `see ((${SEED_IDS.BLOCK_GS_1})) here`],
+      [0, 'a formula $x + y$ here'],
     ])
     await openPageByTitle(page, TITLE)
     const rows = page.locator(BLOCKS_TEXT)
-    await expect(rows).toHaveCount(4)
+    await expect(rows).toHaveCount(5)
     await expect(rows.nth(2).locator('.tag-ref-chip')).toHaveText('work')
     await expect(rows.nth(3).locator('.block-ref-chip')).toContainText('Welcome')
+    await expect(rows.nth(4).locator('.katex')).toBeVisible()
     const heights = await rows.evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().height),
     )
-    expect(heights).toEqual([32, 32, 32, 32])
+    expect(heights).toEqual([32, 32, 32, 32, 32])
   })
 }
 
