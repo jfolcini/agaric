@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
+import { playExitAnimations } from '@/__tests__/helpers/exit-animation'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QuickCaptureDialog } from '@/components/dialogs/QuickCaptureDialog'
 import { useCalendarPageDatesEpoch } from '@/hooks/useCalendarPageDates'
@@ -96,6 +97,16 @@ describe('QuickCaptureDialog', () => {
   it('Capture button is disabled while the textarea is empty', () => {
     render(<QuickCaptureDialog open onOpenChange={() => {}} />)
     expect(screen.getByTestId('quick-capture-save')).toBeDisabled()
+  })
+
+  it('lets go of the keys as soon as it closes, while it is still leaving', async () => {
+    playExitAnimations()
+    const { rerender } = render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+    const textarea = screen.getByTestId('quick-capture-textarea')
+    await waitFor(() => expect(textarea).toHaveFocus())
+    rerender(<QuickCaptureDialog open={false} onOpenChange={() => {}} />)
+    await waitFor(() => expect(textarea).not.toHaveFocus())
+    expect(textarea).toBeInTheDocument()
   })
 
   it('typing into the textarea enables the Capture button', async () => {

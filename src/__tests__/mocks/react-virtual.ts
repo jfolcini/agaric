@@ -40,6 +40,8 @@ interface VirtualItem {
 interface VirtualizerOpts {
   count: number
   estimateSize: (index: number) => number
+  /** Where the list starts in its scroller; the real rows' offsets count from there. */
+  scrollMargin?: number
 }
 
 export interface MockReactVirtualOptions {
@@ -102,7 +104,7 @@ export function mockReactVirtual(options: MockReactVirtualOptions = {}) {
       const win = typeof windowSize === 'function' ? windowSize() : windowSize
       const limit = win === null ? opts.count : Math.min(win, opts.count)
 
-      let packed = 0
+      let packed = opts.scrollMargin ?? 0
       const measurementsCache: VirtualItem[] = Array.from({ length: opts.count }, (_, index) => {
         const size = opts.estimateSize(index)
         const start = rowStart?.(index, packed) ?? packed

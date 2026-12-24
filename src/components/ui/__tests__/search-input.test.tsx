@@ -153,6 +153,14 @@ describe('SearchInput', () => {
     expect(screen.getByPlaceholderText('Search')).not.toHaveClass('pl-9')
   })
 
+  it('turns a spinner only while it loads', () => {
+    const { container, rerender } = render(<SearchInput value="a" onChange={() => {}} loading />)
+    const spinner = () => container.querySelector('[data-slot="spinner"]')
+    expect(spinner()).toBeInTheDocument()
+    rerender(<SearchInput value="a" onChange={() => {}} loading={false} />)
+    expect(spinner()).toBeNull()
+  })
+
   it('has no a11y violations when the clear button is visible', async () => {
     const { container } = render(
       <SearchInput value="hello" onChange={() => {}} placeholder="Search" aria-label="Search" />,

@@ -410,10 +410,12 @@ describe('PdfViewerDialog', () => {
         fireEvent.input(field)
       }
 
-      fireEvent.input(viewer.querySelector('select') as HTMLElement)
       expect(save).toBeDisabled()
       type('Ask Ana')
       expect(save).toBeEnabled()
+      fireEvent.input(viewer.querySelector('select') as HTMLElement)
+      expect(save).toBeDisabled()
+      type('Ask Ana')
       type('  ')
       expect(save).toBeDisabled()
       type('Ask Ana')

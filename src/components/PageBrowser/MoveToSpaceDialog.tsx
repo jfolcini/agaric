@@ -31,12 +31,7 @@ export function MoveToSpaceDialog({
   const { isMobile, Root, Content, Header, Title } = useDialogOrSheet('dialog')
   const Body = isMobile ? SheetBody : DialogBody
   return (
-    <Root
-      open={pageTitle !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
+    <Root open={pageTitle !== null} onOpenChange={onClose}>
       <Content aria-describedby={undefined} onCloseAutoFocus={returnFocus}>
         <Header>
           <Title>{t('pageBrowser.moveDialog.title', { title: shownTitle })}</Title>

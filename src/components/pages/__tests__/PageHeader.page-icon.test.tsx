@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -14,6 +14,7 @@ import { axe } from 'vitest-axe'
 import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { setPageIcon } from '@/hooks/usePageIcons'
 import { queryClient } from '@/lib/query-client'
 import { blocks, properties, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -84,7 +85,10 @@ describe('PageHeader page icon', () => {
 
     await waitFor(() => expect(iconButton()).toHaveTextContent(/^🌳$/))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
     expect(screen.getByRole('button', { name: /page actions/i })).toHaveFocus()
+    // The pickers' "Frequently used" row has it from now on.
+    expect(renderHook(() => useEmojiRecents()).result.current.frequent).toEqual(['🌳'])
     expect(iconButton()?.nextElementSibling).toContainElement(titleField())
     expect(titleField()).toHaveTextContent(/^Quick Notes$/)
     expect(storedIcon()).toBe('🌳')

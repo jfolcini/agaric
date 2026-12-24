@@ -39,7 +39,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   const errorId = useId()
   const [text, setText] = useState('')
   /** The text as it stood when the typing paused: "tomo" on its way to "tomorrow" is no error. */
-  const [paused, setPaused] = useState('')
+  const [paused, setPaused] = useState<string>()
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
   const typed = readDateField(text)
   const unreadable = typed === null && text.trim() !== '' && paused === text

@@ -169,7 +169,7 @@ function SearchResultBlockRowImpl({
             offsetNodes
           ) : hasSnippet ? (
             <SnippetHighlight snippet={row.snippet} />
-          ) : row.content && row.content.length > 0 ? (
+          ) : row.content ? (
             // A filter-only search, which sends no snippet and no offsets. The
             // whole row is the click target, so its chips stay inert.
             renderRichContent(row.content, { inline: true, interactive: false, ...richCallbacks })

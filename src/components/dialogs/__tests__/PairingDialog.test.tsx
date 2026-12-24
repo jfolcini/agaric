@@ -37,13 +37,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { strictInvokeFallback } from '@/__tests__/helpers/invoke'
 import { PairingDialog } from '@/components/dialogs/PairingDialog'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { announce } from '@/lib/announcer'
+import { logger } from '@/lib/logger'
 import { PAIRING_MUTATION_TIMEOUT_MS, resetPairingMutationQueue } from '@/lib/pairing-mutations'
 
 // The dialog swaps to a bottom Sheet via `useDialogOrSheet` when
@@ -94,8 +95,7 @@ vi.mock('@/lib/announcer', () => ({
 }))
 
 // Suppress the component's internal logger.warn/error calls (e.g. a failed
-// cancelPairing-on-close) so test output stays clean. Nothing in this file
-// asserts on the logger directly.
+// cancelPairing-on-close) so test output stays clean.
 vi.mock('@/lib/logger', () => ({
   logger: {
     debug: vi.fn(),
@@ -330,6 +330,15 @@ beforeEach(async () => {
 })
 
 describe('PairingDialog', () => {
+  it('waits for no backend event in a browser, which has none to send', async () => {
+    mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })
+    mockListen.mockRejectedValue(new Error('no Tauri here'))
+    onTestFinished(() => void mockListen.mockResolvedValue(vi.fn()))
+    render(<PairingDialog open onOpenChange={vi.fn()} />)
+    await flushMicrotasks()
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled()
+  })
+
   it('renders without crashing when closed', () => {
     render(<PairingDialog open={false} onOpenChange={vi.fn()} />)
     // Should render nothing visible

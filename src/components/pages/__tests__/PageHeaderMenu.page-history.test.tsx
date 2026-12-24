@@ -20,6 +20,7 @@ const props: PageHeaderMenuProps = {
   isTemplate: false,
   isJournalTemplate: false,
   align: 'end',
+  onClosed: vi.fn(),
   onUndo: noop,
   onRedo: noop,
   onOpenOutline: noop,

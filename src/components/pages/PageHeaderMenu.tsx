@@ -76,7 +76,7 @@ export interface PageHeaderMenuProps {
   /** Which edge of the kebab the menu lines up with. */
   align: 'start' | 'end'
   /** The menu is gone from the screen, just before the focus goes back to the kebab. */
-  onClosed?: (() => void) | undefined
+  onClosed: () => void
   onAddAlias: () => void
   onAddTag: () => void
   onOpenProperties: () => void
@@ -550,7 +550,7 @@ export function PageHeaderMenu({
   // Back to the kebab only when closing left focus nowhere: a row that
   // focused something (Edit as Markdown's textarea) keeps it.
   const onCloseAutoFocus = (e: Event) => {
-    onClosed?.()
+    onClosed()
     if (document.activeElement !== document.body) e.preventDefault()
   }
 

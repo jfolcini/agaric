@@ -2364,6 +2364,29 @@ describe('CommandPalette —  regressions', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
+  it('gives the focus back on Escape: to the block being edited, or to what opened it', async () => {
+    const user = userEvent.setup()
+    const block = document.createElement('input')
+    const opener = document.createElement('button')
+    document.body.append(block, opener)
+    onTestFinished(() => {
+      block.remove()
+      opener.remove()
+    })
+    render(<CommandPalette />)
+
+    opener.focus()
+    openPalette()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(opener).toHaveFocus())
+
+    openPalette()
+    const editor = { commands: { focus: () => block.focus() } } as unknown as Editor
+    act(() => useCommandPaletteStore.setState({ reopenHeldCaret: () => editor }))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(block).toHaveFocus())
+  })
+
   it('says a link was not inserted, and stays on the page, when the block being edited is gone', async () => {
     const navigateToPage = vi.fn()
     useTabsStore.setState({ navigateToPage })

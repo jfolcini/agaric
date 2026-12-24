@@ -65,6 +65,7 @@ const defaultProps: PageHeaderMenuProps = {
   isTemplate: false,
   isJournalTemplate: false,
   align: 'end',
+  onClosed: vi.fn(),
   onUndo: vi.fn(),
   onRedo: vi.fn(),
   onOpenOutline: vi.fn(),

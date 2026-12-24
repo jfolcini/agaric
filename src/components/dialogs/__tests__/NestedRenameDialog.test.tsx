@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { playExitAnimations } from '@/__tests__/helpers/exit-animation'
 import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { askNestedRename, type NestedRename } from '@/lib/nested-rename'
@@ -130,15 +131,7 @@ describe.each([
   })
 
   it('keeps its lines while it slides out', async () => {
-    const real = window.getComputedStyle.bind(window)
-    const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
-      const animationName = el.getAttribute('data-state') === 'closed' ? 'exit' : 'enter'
-      return new Proxy(real(el, pseudo), {
-        get: (style, key) =>
-          key === 'animationName' ? animationName : (Reflect.get(style, key) as unknown),
-      })
-    })
-    onTestFinished(() => styles.mockRestore())
+    playExitAnimations()
     const { answer, dialog } = await ask(['a', 'b'], ['c'])
     const shown = lines(dialog)
 

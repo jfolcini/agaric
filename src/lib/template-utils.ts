@@ -83,12 +83,12 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<Block
 }
 
 /**
- * Take the journal template's mark from every page of the space but `keptId`
- * (`null`: from all), as only one page can be it.
+ * Take the journal template's mark from every page of the space but `keptId`,
+ * as only one page can be it.
  */
 export async function unsetOtherJournalTemplates(
   spaceId: string | null,
-  keptId: string | null,
+  keptId: string,
 ): Promise<void> {
   if (spaceId == null) return
   for (const { id } of await loadJournalTemplatePages(spaceId)) {

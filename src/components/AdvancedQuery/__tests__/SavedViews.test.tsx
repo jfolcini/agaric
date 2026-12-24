@@ -149,6 +149,24 @@ describe('SavedViews', () => {
     expect(await within(menu).findByText(t('pageBrowser.savedViews.empty'))).toBeInTheDocument()
   })
 
+  it('says once that a view cannot be saved with no space to save it in', async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    act(() => void useSpaceStore.setState({ currentSpaceId: null }))
+    const menu = await openMenu(user)
+    await user.click(within(menu).getByTestId('saved-views-save-current'))
+    const dialog = await screen.findByRole('dialog', {
+      name: t('pageBrowser.savedViews.dialogTitle'),
+    })
+    await user.type(within(dialog).getByRole('textbox'), 'Nowhere{Enter}')
+    await waitFor(() => expect(mockedToastError).toHaveBeenCalled())
+    await act(async () => {})
+    expect(mockedToastError.mock.calls.map(([text]) => text)).toEqual([
+      t('advancedQuery.savedViews.saveError'),
+    ])
+    expect(await storedNames()).toEqual(['My view'])
+  })
+
   it('lists a view saved while it is mounted', async () => {
     renderPicker()
     const menu = await openMenu(userEvent.setup())
@@ -219,6 +237,7 @@ describe('SavedViews', () => {
     await waitFor(async () => expect(await storedNames()).toEqual(['Renamed view']))
     expect(await rowNames(await openMenu(user))).toEqual(['Renamed view'])
     expect(mockedToastSuccess).not.toHaveBeenCalled()
+    expect(mockedToastError).not.toHaveBeenCalled()
   })
 
   it('closes the sheet for the rename dialog on a phone', async () => {
@@ -319,6 +338,9 @@ describe('SavedViews', () => {
     const user = userEvent.setup()
 
     const menu = await openActions(user, 'Plain')
+    expect(copyRow(menu)).not.toHaveAttribute('aria-disabled')
+    expect(copyRow(menu)).not.toHaveAttribute('aria-describedby')
+    expect(copyRow(menu)).toHaveTextContent(/^Copy as query block$/)
     await user.click(copyRow(menu))
     await waitFor(() =>
       expect(mockedToastSuccess).toHaveBeenCalledWith('Copied. Paste it into an empty line.'),

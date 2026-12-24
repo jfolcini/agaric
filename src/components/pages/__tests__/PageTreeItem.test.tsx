@@ -50,6 +50,35 @@ const defaultProps = {
 }
 
 describe('PageTreeItem', () => {
+  it('indents each level by one step more', () => {
+    const leaf = makeLeaf('Tasks', 'work/home/Tasks', 'P1')
+    const node = makeNamespace('work', 'work', [makeNamespace('home', 'work/home', [leaf])])
+    render(<PageTreeItem node={node} {...defaultProps} />)
+    const indent = (name: string) =>
+      getComputedStyle(screen.getByText(name).closest('.group') as HTMLElement).paddingLeft
+    expect(['work', 'home', 'Tasks'].map(indent)).toEqual(['0px', '16px', '32px'])
+  })
+
+  it('gives a chevron of its own only to a page that is a folder too', () => {
+    const leaf = makeLeaf('Tasks', 'work/Tasks', 'P1')
+    const { rerender } = render(<PageTreeItem node={leaf} {...defaultProps} />)
+    const chevron = () => screen.queryByRole('button', { name: /^Pages in/ })
+    expect(chevron()).toBeNull()
+    rerender(<PageTreeItem node={makeNamespace('work', 'work', [leaf])} {...defaultProps} />)
+    expect(chevron()).toBeNull()
+    rerender(<PageTreeItem node={makeHybrid('work', 'work', 'P2', [leaf])} {...defaultProps} />)
+    expect(chevron()).toBeInTheDocument()
+  })
+
+  it('tells only a page whose title another one has too apart, by its place', () => {
+    const leaf = makeLeaf('Tasks', 'Tasks', '01HZ0000000000000000000001')
+    const { container, rerender } = render(<PageTreeItem node={leaf} {...defaultProps} />)
+    const plain = container.textContent
+    expect(plain).toBe('Tasks')
+    rerender(<PageTreeItem node={{ ...leaf, duplicateTitle: true }} {...defaultProps} />)
+    expect(container.textContent).not.toBe(plain)
+  })
+
   describe('leaf node', () => {
     it('renders the page name', () => {
       const node = makeLeaf('My Page', 'My Page', 'P1')

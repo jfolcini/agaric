@@ -63,13 +63,12 @@ function CopyAsBlockItem({
   const labelId = useId()
   const reasonId = useId()
   // A view that cannot be read says so when pressed, as opening it does.
-  const read = useMemo((): { block: ViewQueryBlock | ViewUnfit } | { error: unknown } => {
-    try {
-      return { block: viewQueryBlock(view.spec) }
-    } catch (error) {
-      return { error }
-    }
-  }, [view.spec])
+  let read: { block: ViewQueryBlock | ViewUnfit } | { error: unknown }
+  try {
+    read = { block: viewQueryBlock(view.spec) }
+  } catch (error) {
+    read = { error }
+  }
   const unfit = 'block' in read && typeof read.block === 'string' ? read.block : null
 
   const handleCopy = async (): Promise<void> => {
@@ -88,7 +87,7 @@ function CopyAsBlockItem({
         parts.length === 0
           ? t('advancedQuery.savedViews.copied')
           : t('advancedQuery.savedViews.copiedPlain', {
-              parts: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
+              parts: new Intl.ListFormat(i18n.language).format(parts),
             }),
       )
     } catch (err) {

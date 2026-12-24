@@ -118,15 +118,11 @@ export function PageHeader({
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
     if (!title.includes('/')) return []
     const segments = title.split('/')
-    return segments.map((segment, i) => {
-      const isLast = i === segments.length - 1
-      const crumb: BreadcrumbCrumb = {
-        id: `${i}-${segment}`,
-        label: segment,
-      }
-      if (!isLast) crumb.onSelect = () => void openPageFolder(segments.slice(0, i + 1).join('/'))
-      return crumb
-    })
+    return segments.map((segment, i) => ({
+      id: `${i}-${segment}`,
+      label: segment,
+      onSelect: () => void openPageFolder(segments.slice(0, i + 1).join('/')),
+    }))
   }, [title])
 
   // --- Title editing ---
@@ -164,7 +160,8 @@ export function PageHeader({
   const handleKebabOpenChange = useCallback(
     (open: boolean) => {
       setKebabOpen(open)
-      if (open) holdActions(true)
+      // Until the menu is gone from the screen: `onClosed`.
+      holdActions(true)
     },
     [holdActions],
   )
@@ -626,14 +623,12 @@ export function PageHeader({
         {/* Capped and centred like `.page-editor`, so the title and its
             actions line up with the column below the outlet. */}
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
-          {breadcrumbItems.length > 0 && (
-            <Breadcrumb
-              items={breadcrumbItems}
-              ariaLabel={t('pageHeader.breadcrumbLabel')}
-              // Its own padding would start the path right of the title.
-              className="-ml-2"
-            />
-          )}
+          <Breadcrumb
+            items={breadcrumbItems}
+            ariaLabel={t('pageHeader.breadcrumbLabel')}
+            // Its own padding would start the path right of the title.
+            className="-ml-2"
+          />
 
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.

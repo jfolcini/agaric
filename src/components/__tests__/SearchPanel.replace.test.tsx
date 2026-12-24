@@ -537,6 +537,10 @@ describe('SearchPanel replace across pages', () => {
     await user.type(input, ' needle')
     await user.keyboard('{Control>}h{/Control}')
     expect(screen.getByTestId('search-replace-input')).toHaveFocus()
+
+    await user.keyboard('{Control>}h{/Control}')
+    expect(screen.queryByTestId('search-replace-bar')).toBeNull()
+    expect(input).toHaveFocus()
   })
 
   // WebKit on macOS leaves the focus where it was when a button is clicked.
