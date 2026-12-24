@@ -154,7 +154,7 @@ jobs:
             echo "::error::expected APK not found at $src"
             exit 1
           fi
-          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          build_tools="$ANDROID_HOME/build-tools/$(bash scripts/pins.sh version android-build-tools)"
           keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.jks" -storepass android -keypass android \
             -alias smoke -keyalg RSA -keysize 2048 -validity 1 -dname "CN=agaric launch smoke"
           "$build_tools/zipalign" -P 16 -f 4 "$src" "$RUNNER_TEMP/aligned.apk"

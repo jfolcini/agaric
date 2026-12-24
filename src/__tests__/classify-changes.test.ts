@@ -923,13 +923,16 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  it('the playwright-setup composite runs every Playwright shard', () => {
-    expect(classify(['.github/actions/playwright-setup/action.yml'])).toMatchObject({
-      vitest: 'false',
-      playwright: 'true',
-      playwright_specs: '',
-    })
-  })
+  it.each(['.github/actions/playwright-setup/action.yml', 'scripts/install-chromium.sh'])(
+    '%s runs every Playwright shard',
+    (path) => {
+      expect(classify([path])).toMatchObject({
+        vitest: 'false',
+        playwright: 'true',
+        playwright_specs: '',
+      })
+    },
+  )
 
   it('an edit inside the test module of a production file is a production change', () => {
     // #5655's shape: `session_supervisor.rs` is classified by file, not hunk.

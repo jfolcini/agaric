@@ -4,11 +4,15 @@
 # used: it takes no digest. CI only; locally, scripts/setup-android.sh.
 #
 #   install-android-sdk.sh             the platform, build-tools and NDK
+#   install-android-sdk.sh build-tools only those, to sign with
 #   install-android-sdk.sh emulator    the emulator and the system image it boots
 set -euo pipefail
 
 pins="$(dirname "${BASH_SOURCE[0]}")/pins.sh"
 : "${ANDROID_HOME:?}"
+# A workflow's `env.ANDROID_HOME` sees only what a step or the workflow set, not
+# the runner's own variable.
+[ -z "${GITHUB_ENV:-}" ] || echo "ANDROID_HOME=$ANDROID_HOME" >>"$GITHUB_ENV"
 
 # put <pin> <directory below $ANDROID_HOME>
 put() {
@@ -49,6 +53,8 @@ api() {
   echo "android-${v%%_*}"
 }
 
+put_build_tools() { put android-build-tools "build-tools/$(version android-build-tools)"; }
+
 case "${1:-}" in
   '')
     platform="$(api android-platform)"
@@ -59,9 +65,10 @@ case "${1:-}" in
       <base-extension>true</base-extension>
       <layoutlib api='$(property "platforms/$platform" Layoutlib.Api)'/>
     </type-details>"
-    put android-build-tools "build-tools/$(version android-build-tools)"
+    put_build_tools
     put android-ndk "ndk/$(version android-ndk)"
     ;;
+  build-tools) put_build_tools ;;
   emulator)
     put android-emulator emulator
     IFS=. read -r major minor micro <<<"$(property emulator Pkg.Revision)"
@@ -70,7 +77,7 @@ case "${1:-}" in
     put android-system-image "system-images/$(api android-system-image)/default/x86_64"
     ;;
   *)
-    echo "usage: install-android-sdk.sh [emulator]" >&2
+    echo "usage: install-android-sdk.sh [build-tools | emulator]" >&2
     exit 2
     ;;
 esac

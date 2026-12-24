@@ -347,7 +347,7 @@ vitest_only_re='^(scripts/|src-tauri/)'
 # and these scripts pick and deal the specs it runs: this classifier,
 # `e2e-related.sh` with the area lib it sources, and the coverage map and
 # shard dealer.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|install-chromium\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else, but for the two files a test reads: no other suite,

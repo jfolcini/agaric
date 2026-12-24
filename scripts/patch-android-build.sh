@@ -84,17 +84,9 @@ if ! grep -qE '^\s*targetSdk = 36$' "$FILE"; then
   exit 1
 fi
 
-# The build-tools pins.txt pins; AGP otherwise asks for its own default.
-build_tools="$(bash "$(dirname "$0")/pins.sh" version android-build-tools)"
-sed -i.bak -E '/^\s*buildToolsVersion = /d; s/^(\s*)compileSdk = .*/&\n\1buildToolsVersion = "'"$build_tools"'"/' "$FILE"
-if ! grep -qE "^\s*buildToolsVersion = \"$build_tools\"$" "$FILE"; then
-  echo "error: no 'compileSdk = ' line in $FILE to set buildToolsVersion after; re-derive the pattern" >&2
-  exit 1
-fi
-
 rm -f "$FILE.bak"
 
-echo "patched $FILE — minSdk=30, targetSdk=36, jvmTarget=17, Java 17 compileOptions, buildTools=$build_tools"
+echo "patched $FILE — minSdk=30, targetSdk=36, jvmTarget=17, Java 17 compileOptions"
 
 # ── Gradle wrapper checksum ───────────────────────────────────────────
 # The wrapper downloads Gradle at build time; distributionSha256Sum makes it
@@ -138,6 +130,32 @@ rm -f "$WRAPPER.bak"
 echo "patched $WRAPPER — distributionSha256Sum pinned, download retried"
 
 # ── SDK packages ──────────────────────────────────────────────────────
+# Every module compiles against the platform and build-tools pins.txt pins:
+# Tauri's plugin modules name an older platform, and AGP has a build-tools
+# default of its own. `finalizeDsl` runs after a module set its values.
+pins="$(dirname "$0")/pins.sh"
+platform="$(bash "$pins" version android-platform)"
+build_tools="$(bash "$pins" version android-build-tools)"
+ROOT_BUILD="src-tauri/gen/android/build.gradle.kts"
+MARKER='// The SDK packages pins.txt pins (scripts/patch-android-build.sh); keep last.'
+sed -i.bak "\\|^$MARKER|,\$d" "$ROOT_BUILD"
+rm -f "$ROOT_BUILD.bak"
+cat >>"$ROOT_BUILD" <<KTS
+$MARKER
+subprojects {
+    plugins.withId("com.android.base") {
+        extensions.configure<com.android.build.api.variant.AndroidComponentsExtension<*, *, *>>("androidComponents") {
+            finalizeDsl {
+                val android = it as com.android.build.api.dsl.CommonExtension
+                android.compileSdk = ${platform%%.*}
+                android.buildToolsVersion = "$build_tools"
+            }
+        }
+    }
+}
+KTS
+echo "patched $ROOT_BUILD — compileSdk=${platform%%.*}, buildTools=$build_tools in every module"
+
 # Gradle would download a missing SDK package itself, unchecked. A build that
 # needs one names it and stops instead.
 PROPERTIES="src-tauri/gen/android/gradle.properties"
