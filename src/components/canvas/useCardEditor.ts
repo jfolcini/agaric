@@ -40,7 +40,7 @@ import { useNewCard } from '@/components/canvas/useNewCard'
 import { persistUnmount } from '@/components/editor/EditableBlock'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
-import { findAnchorBlock, searchHeadings } from '@/editor/anchor-block'
+import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
@@ -117,14 +117,7 @@ export function useCardEditor(
     searchBlockRefs: resolve.searchBlockRefs,
     onCreatePage: resolve.onCreatePage,
     onCreateTag: resolve.onCreateTag,
-    findAnchor: (pageId, anchor) => {
-      const page = pageId ?? pageStore.getState().rootParentId
-      return page === null ? Promise.resolve(undefined) : findAnchorBlock(page, anchor)
-    },
-    searchHeadings: (pageId, text) => {
-      const page = pageId ?? pageStore.getState().rootParentId
-      return page === null ? Promise.resolve([]) : searchHeadings(page, text)
-    },
+    ...pageAnchors(() => pageStore.getState().rootParentId),
     onNavigate: navigate,
     onTagClick,
     listInputRules: false,

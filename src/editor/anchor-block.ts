@@ -88,3 +88,17 @@ export async function findAnchorBlock(pageId: string, anchor: string): Promise<s
     return undefined
   }
 }
+
+/** The `[[` picker's anchor lookups for an editor whose own page is `ownPage()`. */
+export function pageAnchors(ownPage: () => string | null) {
+  return {
+    findAnchor: async (pageId: string | undefined, anchor: string) => {
+      const page = pageId ?? ownPage()
+      return page === null ? undefined : findAnchorBlock(page, anchor)
+    },
+    searchHeadings: async (pageId: string | undefined, text: string) => {
+      const page = pageId ?? ownPage()
+      return page === null ? [] : searchHeadings(page, text)
+    },
+  }
+}

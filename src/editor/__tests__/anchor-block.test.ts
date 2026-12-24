@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { anchorBlockIn, findAnchorBlock, headingItems } from '@/editor/anchor-block'
+import { anchorBlockIn, findAnchorBlock, headingItems, pageAnchors } from '@/editor/anchor-block'
 import type { BlockRow, PageSubtree } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
@@ -115,4 +115,10 @@ describe('findAnchorBlock', () => {
     await expect(findAnchorBlock(PAGE, 'Second')).resolves.toBeUndefined()
     expect(loads).not.toHaveBeenCalled()
   })
+})
+
+it('pageAnchors finds nothing for an editor with no page of its own', async () => {
+  const { findAnchor, searchHeadings } = pageAnchors(() => null)
+  expect(await findAnchor(undefined, 'Second')).toBeUndefined()
+  expect(await searchHeadings(undefined, 'Second')).toEqual([])
 })

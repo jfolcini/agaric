@@ -29,8 +29,8 @@ export interface SourceBufferPickersOptions {
   searchPages: Search
   searchTags: Search
   searchBlockRefs: Search
-  /** The headings `[[Page#` lists; none lists the pages alone. */
-  searchHeadings?: SearchHeadings
+  /** The headings `[[Page#` lists. */
+  searchHeadings: SearchHeadings
 }
 
 const pagePickerKey = new PluginKey('sourcePagePicker')
@@ -107,7 +107,12 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
   priority: 1100,
 
   addOptions() {
-    return { searchPages: () => [], searchTags: () => [], searchBlockRefs: () => [] }
+    return {
+      searchPages: () => [],
+      searchTags: () => [],
+      searchBlockRefs: () => [],
+      searchHeadings: () => Promise.resolve([]),
+    }
   },
 
   addProseMirrorPlugins() {
