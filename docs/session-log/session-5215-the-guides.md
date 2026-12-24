@@ -11,3 +11,11 @@ Refs #7792: seven guides in `docs/guides/` with their index, a *Guides* row in S
 Faults found on the way are in session 5213.
 
 **Reds.** `HelpTab.test.tsx`: no button *Open Guides*. `e2e/settings.spec.ts`, "tutorial" finds the guides: with the entry taken out of the settings index, no option *Guides*.
+
+**A newcomer's review**, of six guides on the real commands: 17 findings, all in the texts, all fixed and walked again. The ones that would have stopped a reader:
+
+- *Journal* opens on the day last looked at, not on today; the guide says to press *Today*, and names *Open on startup*.
+- `/due`, `/schedule` and `/repeat` need a space before them.
+- On a phone the button at the top left is *Back* on an open page; the guides send the reader to *Journal* first.
+- *Projected* does not reach the next weekly repeat, and a repeat needs a date.
+- A new PDF shows under its line only after the line is left.

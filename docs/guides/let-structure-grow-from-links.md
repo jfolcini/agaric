@@ -27,7 +27,7 @@ That is the whole method: write first, link as you go, and let the mentions catc
 
 **Friday.** The garden has grown to several pages. You rename "Beds" to `Garden/Beds` by clicking its title, and call the next one `Garden/Compost`. In *Pages*, both are under *Garden*, as in a folder. Every link to them follows the new name.
 
-**Sunday.** You open *Graph* in the sidebar. Each dot is a page, each line a link, and the pages you link most are the biggest. Journal pages are left out at first; take away *Exclude journal pages* to see them. To look at one page and what is around it, open it, then *Page actions* (⋮) and *Show in graph*.
+**Sunday.** You open *Graph* in the sidebar. Most of your links are in the journal, and the graph leaves journal pages out at first, so take away *Exclude journal pages*. Now each dot is a page, each line a link, and the pages you link most are the biggest. To look at one page and what is around it, open it, then *Page actions* (⋮) and *Show in graph*.
 
 ## When a page deserves to exist
 
@@ -41,7 +41,7 @@ An empty page is fine. What links to it is often all it needs.
 
 ## On a phone
 
-Everything above works by touch. If the brackets are hard to reach on your keyboard, press *More* (⋯) on the toolbar above it: *Internal link*, *Block reference* and *Insert tag* are there. *Graph* is in the menu behind the button at the top left.
+Everything above works by touch. If the brackets are hard to reach on your keyboard, press *More* (⋯) on the toolbar above it: *Internal link*, *Block reference* and *Insert tag* are there. *Graph* is in the menu behind the button at the top left of *Journal*.
 
 ## Go further
 

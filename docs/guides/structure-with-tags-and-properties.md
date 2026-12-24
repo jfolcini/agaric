@@ -16,7 +16,7 @@ If you are in doubt, write a plain line. You can always add the rest.
 
 1. Make a page called "The Overstory" with *New page*.
 2. Open *Page actions* (⋮) at the top of the page and choose *Add tag*. Type `book` and press `Enter`.
-3. Open *Tags* in the sidebar and click *book*. On a phone, *Tags* is in the menu behind the button at the top left.
+3. Open *Tags* in the sidebar and click *book*. On a phone, go to *Journal* first: *Tags* is in the menu behind the button at the top left.
 4. Open *Fields and bulk edit*, press *Add property*, type `author` and choose *Create "author"*. Leave *Value type* on *text* and press *Create definition*.
 5. Do the same with `finished`, and pick *date* as its type.
 
@@ -30,7 +30,7 @@ To add a book, type its title in the last row, *New*, and press `Enter`. That ma
 
 **Tuesday.** In the journal you write "Lend Maya the pruning book #book" and a space. The word turns into a tag. The line is listed under the table, in *Also tagged*: it speaks of a book, but it is not one, so it takes no row.
 
-**Thursday.** You want the books on your page *Reading list* too. On an empty line there, type `/query` and choose *Build query*. Under *Simple*, with *Tag* chosen, pick `book`, turn on *Show results as table*, and press *Insert query*. The list stays in the page, and a new book appears in it by itself. So does the line about Maya, because it has the tag too.
+**Thursday.** You want the books on your page *Reading list* too. On an empty line there, type `/query` and press `Enter`. In *Build query*, under *Simple*, with *Tag* chosen, pick `book`, turn on *Show results as table*, and press *Insert query*. The list stays in the page, and a new book appears in it by itself. So does the line about Maya, because it has the tag too.
 
 **Saturday.** You finish *The Overstory*. You click its *finished* cell, pick the date, then click the heading to sort by it.
 
@@ -44,7 +44,7 @@ It is under *Saved views* from then on, on every device you sync.
 
 ## Adding structure later
 
-Say you wrote about books for a year without a tag. Search for a word they share, open each page and add the tag, or select lines on a page and press *Tag* in the bar that appears. Then add fields to the tag, one at a time, when a question comes up that they would answer.
+Say you wrote about books for a year without a tag. Search for a word they share, open each page and add the tag, or select several lines on a page and press *Tag* in the bar that appears. To select them, press `Esc` in the first one, then hold `Ctrl` (`⌘` on a Mac) and click the others. Then add fields to the tag, one at a time, when a question comes up that they would answer.
 
 You can also write a property as you type. Press `Shift+Enter` for a second line inside the block and write `author:: Richard Powers`.
 

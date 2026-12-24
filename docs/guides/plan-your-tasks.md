@@ -14,9 +14,9 @@ Most tasks need neither. Give a date only to what a date would change.
 ## Set it up
 
 1. In the journal or on any page, start a line with `[ ]` and a space, and write "Pay the electricity bill". On a phone, press *Make this a task* on the toolbar above the keyboard.
-2. In that line, type `/due` and press `Enter`, then type `fri` and press `Enter` again. Days, dates such as `12 jan`, and words such as `tomorrow` all work. On a phone, press *More* (⋯) on the toolbar, then *Set due date*.
+2. At the end of that line, type a space and `/due` and press `Enter`, then type `fri` and press `Enter` again. Days, dates such as `12 jan`, and words such as `tomorrow` all work. On a phone, press *More* (⋯) on the toolbar, then *Set due date*.
 3. For something you only plan, use `/schedule` in the same way.
-4. For something that matters most, press `Ctrl+Shift+1`. That is priority 1; `2` and `3` come after it.
+4. For something that matters most, press `Ctrl+Shift+1`. That is priority 1; `2` and `3` come after it. On a phone, the **P** button on the toolbar does it.
 5. Open *Agenda* in the sidebar. Your open tasks are there, whichever page they are on: *Overdue* first, then *Today*, *Tomorrow* and the days after, and *No date* at the end.
 
 `Ctrl+Enter` in a line takes it through its states: to do, doing, done, cancelled. A click on the checkbox finishes it.
@@ -25,13 +25,13 @@ Most tasks need neither. Give a date only to what a date would change.
 
 **Monday.** You open *Journal* and choose *Week*. "Order seed potatoes" is on Wednesday, but the shop is closed then. You drag the task onto Thursday. A message confirms the new day and offers *Undo*. With a finger, hold the task until it lifts, then drag.
 
-**Tuesday.** The compost heap needs turning every week. In that task you type `/repeat` and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. Until then, the Agenda shows the repeats of the next seven days below your tasks, marked *Projected*.
+**Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. A task that repeats every day also shows its next days in the Agenda, marked *Projected*.
 
 **Wednesday.** Two things are late. In the Agenda, right-click one, or hold it on a phone, and choose *Tomorrow*. For the rest press *Move to today*, beside *Overdue*. It leaves tasks that repeat where they are: finish those, or move them one by one.
 
 **Thursday.** While you write on the page *Lisbon trip*, you add "Book the train to Porto", due next week. You need not copy it to a list. The Agenda has it.
 
-**Friday.** You look under *No date* in the Agenda. This is where ideas wait. Give one of them a day, and cancel one that you will never do.
+**Friday.** You look under *No date* in the Agenda. This is where ideas wait. Give one of them a day, and cancel one that you will never do: right-click it, or hold it on a phone, and choose *Cancel task*.
 
 ## Reminders
 

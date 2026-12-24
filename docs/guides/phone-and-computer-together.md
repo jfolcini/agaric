@@ -21,7 +21,7 @@ Pair before you write much on the second device. Otherwise you may end up with t
 
 **On the bus.** You press the red pen at the bottom of the phone, type "Lisbon: ask Ana which fado house she liked", and press *Capture*. It is on today's page. If you start with `[ ]`, it is a task. You can also share text from another app to Agaric, or hold its icon and choose *New note*.
 
-**At home.** You open Agaric on the phone for a moment, and the note crosses over. If you do not want to wait, press *Sync* in the sidebar, which is behind the button at the top left.
+**At home.** You open Agaric on the phone for a moment, and the note crosses over. If you do not want to wait, press *Sync* in the sidebar, which is behind the button at the top left of *Journal*.
 
 **In the evening, at the computer.** You go through what you captured, line by line. "Ask Ana" gets a link to *Lisbon trip* and a day. Another line has grown, so it moves to a page of its own. Two were not worth keeping, and you delete them.
 
@@ -39,7 +39,7 @@ If your devices are seldom on the same WiFi, turn on *Local network, with an int
 
 A **space** is a separate set of pages with a journal, tags and tasks of its own. You start with two: *Personal* and *Work*.
 
-- Change space with the button at the top of the sidebar. On a phone, open the sidebar first, with the button at the top left.
+- Change space with the button at the top of the sidebar. On a phone, open the sidebar first, with the button at the top left of *Journal*.
 - With a keyboard, press `Alt+1` for the first and `Alt+2` for the second (`⌥1` and `⌥2` on a Mac).
 - A page in the wrong space: open it, then *Page actions* (⋮), *Move to space*.
 - *Manage spaces…*, at the end of the list, is where you add one, or give it another name and colour.

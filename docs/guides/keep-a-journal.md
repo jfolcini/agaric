@@ -1,16 +1,18 @@
 # Keep a journal
 
-At the end you have a page for every day that opens ready to write in, with the headings you like already there. You can put a thought in it from anywhere, and look back over a week or a month.
+At the end you have a page for every day, with the headings you like already there. You can put a thought in it from anywhere, and look back over a week or a month.
 
 On a Mac, press `⌘` where this page says `Ctrl`, and `⌥` where it says `Alt`.
 
 ## Set it up
 
-1. Open *Journal* in the sidebar, or in the bar at the bottom of a phone. Today is there.
-2. Click the page and write a line. `Enter` starts the next one. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
+1. Open *Journal* in the sidebar, or in the bar at the bottom of a phone. Press *Today* at the top, or tap *Journal* once more on a phone.
+2. Click the grey words *Start writing* and write a line. `Enter` starts the next one. Later, press *Add block* under the last line to go on. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
 3. Type `[ ]` and a space at the start of a line to make it a task. `Enter` gives you the next task, and `Enter` on an empty one ends the list.
 
-That is a journal. Write like this for a few days before you add a template: by then you know which headings you want.
+That is a journal. It opens on the day you last looked at, so press *Today* (`Alt+T`) each morning. Or let it start there: *Settings*, *General*, *Open on startup*, *Today's journal*.
+
+Write for a few days before you add a template: by then you know which headings you want.
 
 To add the template:
 
@@ -31,15 +33,15 @@ Until you write, today shows the template in grey. Click it and type: the day is
 
 **Wednesday.** You are out, and something occurs to you. On the phone, press the red pen in the bottom bar, type "Ask the neighbour for his old water butt", and press *Capture*. At the computer, `Ctrl+Alt+N` does the same from any other app while Agaric runs. The line lands at the end of today's page, so keep the heading for loose notes last.
 
-**Thursday.** The library books are still on your desk. You need not copy the task: under today's page, *Tasks* lists what is open from earlier days. A task without a date is under *No date*.
+**Thursday.** The library books are still on your desk. You need not copy the task: *Tasks*, under today's page or beside it, lists what is open from earlier days. A task without a date is under *No date*.
 
-**Sunday.** Press *Week* at the top of the journal (on a phone, press *Day* there and choose *Week*) to see the seven days together. *Month* shows which days have something on them, and *Stream* puts the days one under the other so you can scroll back. `Alt+←` and `Alt+→` go back and forward, and `Alt+T` returns to today.
+**Sunday.** Press *Week* at the top of the journal (on a phone, press *Day* there and choose *Week*) to see the seven days together. *Month* shows which days have something on them, and *Stream* puts the days one under the other so you can scroll back. In *Day*, `Alt+←` and `Alt+→` go back and forward while you are not writing in a line; `Esc` leaves the line.
 
 ## What stays on the day, and what gets a page
 
-Write everything on the day first. It costs nothing, and the date is often what you remember.
+Write everything on the day first. The date is often what you remember.
 
-Give something a page of its own when you come back to it: a person, a place, a project. Then keep writing on the day, with a link to it, as with Maya above. Her page lists every day that names her, under *Incoming links*. When a line has grown into something longer, move it to the page and leave the link.
+Give something a page of its own when you come back to it: a person, a place, a project. Then keep writing on the day, with a link to it, as with Maya above. Her page lists every day that names her, under *Incoming links*. When a line has grown long, move it to the page and leave the link.
 
 ## Go further
 

@@ -14,11 +14,11 @@ Then a project:
 
 1. Press *New page* and type "Kitchen garden". At *Start from*, choose *Project*, and press *Create*.
 2. The page opens with your headings, ready to type under *Goal*. Write one sentence: "Vegetables from May to October".
-3. Under *Next steps*, add tasks: start a line with `[ ]` and a space, then "Build the trellis for bed 2".
+3. Click the end of the heading *Next steps* and press `Enter`. Start the new line with `[ ]` and a space, then "Build the trellis for bed 2".
 
 Last, the list of what is open elsewhere:
 
-1. On an empty line of the project's page, type `/query` and choose *Build query*.
+1. On an empty line of the project's page, type `/query` and press `Enter`. *Build query* opens.
 2. Choose *Advanced*, press *Add filter*, choose *Links to*, and pick *Kitchen garden*.
 3. Press *Add filter* again, choose *State*, tick *TODO* and *DOING*, and press *Add*.
 4. Press *Insert query*.
@@ -38,13 +38,13 @@ The link is what matters. It puts the task on the project's list while the words
 
 **Tuesday.** You open *Kitchen garden*. Both tasks are in the list. You tick one there, and it is done in the meeting notes too.
 
-**Thursday.** You want all your work side by side. Open *Pages*, then *Advanced query*. Press *Add filter*, choose *State*, tick *TODO*, *DOING* and *DONE*, and press *Add*. Then, at *View*, choose *Board*. Each state is a column. Drag a card to another one, or use its *Move to…* button. To keep the board, open *Saved views* and choose *Save current view…*.
+**Thursday.** You want all your work side by side. Open *Pages*, then *Advanced query* (on a phone, under *More Pages options*, ⋮). Press *Add filter*, choose *State*, tick *TODO*, *DOING* and *DONE*, and press *Add*. Then, at *View*, choose *Board*. Each state is a column. Drag a card to another one, or use the arrow on it (*Move to…*). To keep the board, open *Saved views* and choose *Save current view…*.
 
 **Saturday.** You want to see where the beds go. Make a page "Bed plan", open *Page actions* (⋮) and choose *Canvas*. The page becomes a board. Double-click anywhere to put down a card, then click a card and drag one of the dots around it onto another card to join them. Link to *Bed plan* from the project. On a phone you can look at a canvas and move around in it, but you arrange it on a computer or a tablet.
 
 ## When the project is over
 
-Write a last line about how it went, and cancel the tasks you will not do. The page can stay as it is. It asks nothing of you, and next year's garden can link to it.
+Write a last line about how it went, and cancel the tasks you will not do: in the *Agenda*, right-click one, or hold it on a phone, and choose *Cancel task*. The page can stay as it is. It asks nothing of you, and next year's garden can link to it.
 
 ## Go further
 
