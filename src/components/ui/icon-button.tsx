@@ -33,7 +33,7 @@ type IconSize = 'icon-xs' | 'icon-sm' | 'icon'
 
 export interface IconButtonProps extends Omit<
   React.ComponentProps<typeof Button>,
-  'size' | 'children'
+  'size' | 'children' | 'asChild'
 > {
   /**
    * The icon slot — pass a single icon element (e.g. a Lucide icon). Text

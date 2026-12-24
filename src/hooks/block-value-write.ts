@@ -194,9 +194,10 @@ function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): Ui
 
 /** The due date is written first, so the one refused after it is the scheduled date. */
 function scheduledRefusedMessage(tasks: readonly DatedTask[], { ids }: DateWrite): UiCopy {
-  const [only, ...more] = tasks.filter((task) => ids.includes(task.id))
-  if (only && more.length === 0) return t('taskRow.scheduledFailed', { text: nameOf(only) })
-  return t('taskRow.tasksScheduledFailed', { count: ids.length })
+  const refused = tasks.filter((task) => ids.includes(task.id))
+  const [only] = refused
+  if (only && refused.length === 1) return t('taskRow.scheduledFailed', { text: nameOf(only) })
+  return t('taskRow.tasksScheduledFailed', { count: refused.length })
 }
 
 /**

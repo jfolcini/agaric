@@ -8,7 +8,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
@@ -55,8 +55,12 @@ async function pressClearSelection() {
 describe('BatchActionToolbar focus return', () => {
   it('moves focus to the list when its own button empties the selection', async () => {
     render(<Harness listIsTabStop />)
+    const list = screen.getByRole('grid', { name: 'Items' })
+    const focus = vi.spyOn(list, 'focus')
     await pressClearSelection()
-    expect(screen.getByRole('grid', { name: 'Items' })).toHaveFocus()
+    expect(list).toHaveFocus()
+    // A long list focused without it would jump to its top.
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
   })
 
   it('moves focus to the cursor row when the row, not the list, is the Tab stop', async () => {

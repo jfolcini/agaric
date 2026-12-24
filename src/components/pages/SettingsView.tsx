@@ -114,7 +114,7 @@ function visibleTabGroups(hidden: ReadonlySet<SettingsTab>): readonly TabGroup[]
   })).filter((group) => group.tabs.length > 0)
 }
 
-/** The Edit history tab became a row in Data, so its old links land there. */
+/** The Edit history tab is gone, and its old links land on Data. */
 const RETIRED_HISTORY_TAB = 'history'
 
 /** A tab id from a URL, localStorage or a deep link, or `null` if no tab has it. */

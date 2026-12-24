@@ -1,0 +1,329 @@
+{
+  "description": "Two neighbouring blocks moved in one batch and taken back stay in their order: to another page, and further down their own. Each op of the batch records the slot its block left after the one before it had moved. The edit keeps the end from being the seed. Re-author `expected` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "pack",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "book the train",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "buy a paper map",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "stays",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Porto",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "zebra",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B6",
+        "parent_id": "B6",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 9,
+      "ops": [
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "edit_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "to_another_page",
+      "returns": ["B2#new_parent_id=B6#new_position=1", "B3#new_parent_id=B6#new_position=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_move_to_another_page",
+      "returns": [
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B2"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "to_the_end_of_the_page",
+      "returns": ["B2#new_parent_id=B1#new_position=4", "B3#new_parent_id=B1#new_position=4"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_move_within_the_page",
+      "returns": [
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B2"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "edit_a_block",
+      "returns": ["B4#content=buy a paper map"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "the_page",
+      "rows": [
+        "B2#parent_id=B1#page_id=B1#position=1#deleted_at=null",
+        "B3#parent_id=B1#page_id=B1#position=2#deleted_at=null",
+        "B4#parent_id=B1#page_id=B1#position=3#deleted_at=null",
+        "B5#parent_id=B1#page_id=B1#position=4#deleted_at=null"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "the_other_page",
+      "rows": ["B7#parent_id=B6#page_id=B6#position=1#deleted_at=null"],
+      "total_count": null
+    }
+  ],
+  "name": "move_two_neighbours_undone",
+  "ops": [
+    {
+      "args": {
+        "blockIds": ["S2", "S3"],
+        "newIndex": 0,
+        "newParentId": "S6"
+      },
+      "command": "move_blocks_batch",
+      "comment": "O1, O2: S3 leaves the first slot, as S2 has gone.",
+      "name": "to_another_page",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O2", "O1"]
+      },
+      "command": "undo_ops",
+      "name": "undo_the_move_to_another_page",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2", "S3"],
+        "newIndex": 2,
+        "newParentId": "S1"
+      },
+      "command": "move_blocks_batch",
+      "comment": "O5, O6, after the undo's two: S4, S5, S2, S3.",
+      "name": "to_the_end_of_the_page",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O6", "O5"]
+      },
+      "command": "undo_ops",
+      "name": "undo_the_move_within_the_page",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "toText": "buy a paper map"
+      },
+      "command": "edit_block",
+      "name": "edit_a_block",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "limit": 10,
+          "parentId": "S1"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_blocks",
+      "name": "the_page"
+    },
+    {
+      "args": {
+        "request": {
+          "limit": 10,
+          "parentId": "S6"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_blocks",
+      "name": "the_other_page"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Trip",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "pack",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "book the train",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "buy a map",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "stays",
+        "id": "S5",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Porto",
+        "id": "S6",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "zebra",
+        "id": "S7",
+        "parent_id": "S6",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}
