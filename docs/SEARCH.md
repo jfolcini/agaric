@@ -116,10 +116,10 @@ The case, whole-word and regex toggles belong to the search box alone.
 
 | Token | Meaning | Notes |
 |---|---|---|
-| `tag:#name` | The block carries the tag `name`, or a tag nested under it (`name/sub`). | Repeats AND-combine. `name` need not be a tag itself when tags are nested under it. There is no way to ask for the tag without its nested tags. |
+| `tag:#name` | The block carries the tag `name`, or a tag nested under it (`name/sub`), attached or written in its text as `#name`. | Repeats AND-combine. `name` need not be a tag itself when tags are nested under it. There is no way to ask for the tag without its nested tags. |
 | `#name` | Short for `tag:#name`. | |
-| `under:#name` | The block carries the tag or a tag nested under it, whether attached, written inline as `#name`, or inherited from its page or a parent block. | What a tag's *Search everything under #tag* link opens. Repeats AND-combine. Cannot sit beside `tag:#` or a bare `#name`: those chips turn invalid. |
-| `not-tag:#name` | The block carries neither the tag nor a tag nested under it, attached. | Repeats drop a block carrying any of them. Inline and inherited tags do not count. |
+| `under:#name` | What `tag:#name` finds, and also the blocks that inherit such a tag from their page or a parent block. | What a tag's *Search everything under #tag* link opens. Repeats AND-combine. Cannot sit beside `tag:#` or a bare `#name`: those chips turn invalid. |
+| `not-tag:#name` | The block carries neither the tag nor a tag nested under it, attached or written in its text. | Repeats drop a block carrying any of them. Inherited tags do not count. |
 | `path:GLOB` | The page title matches the glob ([Glob matching](#glob-matching)). | Comma-separated globs in one token OR-combine. |
 | `not-path:GLOB` | The page title does not match the glob. | |
 | `state:VALUE` | The block's task state is `TODO`, `DOING`, `DONE` or `CANCELLED` (upper case), or `none` for no state. | Repeats OR-combine. Any other value is an invalid chip. |
@@ -171,7 +171,7 @@ Typing `state:`, `priority:`, `due:`, `scheduled:`, `edited:`, `tag:`, `under:#`
 A bare `#tag` is not completed.
 Focus stays in the box, so typing keeps working; this also works in regex mode, outside the regex part of the query.
 
-Suggestions: task states, priorities, date keywords and `edited:` windows from their fixed lists; tag names as you type; the property keys used in the space, then the values used for that key (a select property's options first); for `path:`, your recent globs in this space.
+Suggestions: task states, priorities, date keywords and `edited:` windows from their fixed lists; the tags whose name holds what you type, those that start with it first; the property keys used in the space, then the values used for that key (a select property's options first); for `path:`, your recent globs in this space.
 
 - `↑` / `↓` move the highlight, wrapping at the ends.
 - `Enter` or `Tab` applies the highlighted value and adds a space; a click does the same.

@@ -92,15 +92,15 @@ Blocks are filtered by tag in **Search** (and in a `{{query …}}` block, which 
 - `tag:#a tag:#b` — blocks carrying both tags
 - `tag:#a OR tag:#b` — blocks carrying either; parentheses group (`state:TODO (tag:#a OR tag:#b)`)
 - `not-tag:#a` — blocks without that tag; `tag:#a not-tag:#b` keeps the blocks tagged `a` and not `b`
-- Each matches the tag or a tag nested under it, attached to the block: `not-tag:#projects` also drops a block tagged `projects/website`.
+- Each matches the tag or a tag nested under it, attached to the block or typed in its text: `not-tag:#projects` also drops a block tagged `projects/website`.
 
-Where a tag is picked from a filter's list (*Add filter* in Search and Pages, the agenda, the graph, a page's backlinks, the query builder), typing finds it by any part of its name: `web` finds `projects/website`, after the tags that start with `web`.
-The list shows 50 tags and says when there are more.
+Where a tag is picked from a filter's list (*Add filter* in Search and Pages, the agenda, the graph, a page's backlinks, the query builder) or suggested after `tag:`, `under:#` or `not-tag:` in the search box, typing finds it by any part of its name: `web` finds `projects/website`, after the tags that start with `web`.
+A picker shows 50 tags and says when there are more; the search box suggests 20.
 
-**`under:#tag`** widens a search to blocks nested under a tagged block and to the tag written inline: a tag on a block applies to every block beneath it, however deep, so a tag on a page's first block matches the entire page.
+**`under:#tag`** widens a search to blocks nested under a tagged block: a tag on a block applies to every block beneath it, however deep, so a tag on a page's first block matches the entire page.
 Only tags added to a block are inherited, not a tag chip in a block's text.
 Inheritance and nesting combine: a block under one tagged `projects/website` is found by `under:#projects`.
-`not-tag:` is never widened: beside `under:` it still drops only the blocks the tag is attached to.
+`not-tag:` is never widened: beside `under:` it still drops only the blocks that carry the tag themselves.
 The page header shows inherited tags as dashed, italic chips; a `tag:` search does not match them, `under:` does.
 
 ## Block & page links
@@ -235,7 +235,7 @@ A saved query of the [Advanced Query](views.md#query-advanced-query) view become
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag picked from the space's list, or with any whose name starts the same), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
 A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
 

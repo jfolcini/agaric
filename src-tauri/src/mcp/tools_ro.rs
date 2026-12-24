@@ -782,7 +782,7 @@ fn tool_desc_list_pages() -> ToolDescription {
                 "filters": {
                     "type": "array",
                     "items": { "type": "object" },
-                    "description": "Primitives, all of which a page must match: {type: Orphan} (no links in or out), {type: HasNoInboundLinks}, {type: Stub} (no blocks but its title), {type: Tag, tag} (attached tag ULID, or a tag nested under it), {type: TagOrRef, tag} (that one tag, attached or inline), {type: PathGlob, pattern, exclude} (title GLOB), {type: LastEdited, spec} (spec: Rolling {days}, OlderThan {days} or Range {start, end}), {type: HasProperty, key, predicate} and {type: Priority, values}, in the `query` tool's shapes. Any other primitive is refused.",
+                    "description": "Primitives, all of which a page must match: {type: Orphan} (no links in or out), {type: HasNoInboundLinks}, {type: Stub} (no blocks but its title), {type: Tag, tag} (tag ULID, or a tag nested under it, attached or inline), {type: TagOrRef, tag} (that one tag), {type: PathGlob, pattern, exclude} (title GLOB), {type: LastEdited, spec} (spec: Rolling {days}, OlderThan {days} or Range {start, end}), {type: HasProperty, key, predicate} and {type: Priority, values}, in the `query` tool's shapes. Any other primitive is refused.",
                 },
                 "cursor": { "type": "string", "description": "Opaque pagination cursor from a prior response." },
                 "limit": {
@@ -1319,8 +1319,8 @@ fn tool_desc_query() -> ToolDescription {
                 "where": {
                     "type": "object",
                     "description": "{type: And|Or, children: [...]}, {type: Not, child} or \
-                                    {type: Leaf, primitive}. Primitives: Tag {tag} (attached, or a tag nested \
-                                    under it), TagOrRef {tag} (that one tag, attached or inline), TagUnder {tag} \
+                                    {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, \
+                                    attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} \
                                     (the tag or one nested under it, attached, inline or inherited), HasProperty {key, \
                                     predicate}, State {values}, Priority {values}, BlockType \
                                     {values, exclude}, DueDate {predicate}, Scheduled \

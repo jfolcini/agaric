@@ -101,14 +101,15 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
 
 /**
  * Revert the paste, if it is still the page's latest undo entry, and with
- * `asText` put the text into the block as literal lines.
+ * `literal` put its text into the block as literal lines: a change of
+ * `baseText`, what the editor held before the paste.
  */
 async function takeBack(
   target: PasteIntoBlockTarget,
   pageId: string,
   entry: UndoStackEntry,
   pasted: readonly string[],
-  asText?: string,
+  literal?: { asText: string; baseText: string | undefined },
 ): Promise<void> {
   if (latestUndoEntry(pageId) !== entry) {
     notify(t('block.pasteUndoStale'))
@@ -119,8 +120,9 @@ async function takeBack(
   if (focused === target.blockId || (focused !== null && pasted.includes(focused))) {
     focus.setFocused(null)
   }
-  if (!(await performPageUndo(pageId)) || asText === undefined) return
-  await target.pageStore.getState().edit(target.blockId, asText)
+  if (!(await performPageUndo(pageId)) || literal === undefined) return
+  const { asText, baseText } = literal
+  await target.pageStore.getState().edit(target.blockId, asText, { baseText })
 }
 
 /** Paste `payload` into the target block; see the module doc. */
@@ -133,6 +135,8 @@ export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePaylo
 async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
   const { input, splice, asText } = payload
   const pageId = target.rootParentId
+  const editor = target.rovingEditor()
+  const baseText = editor.activeBlockId === target.blockId ? editor.getMarkdown() : null
   await flushActiveDraft()
   let pushed: UndoStackEntry | undefined
   const ids = await target.pageStore
@@ -156,7 +160,8 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     ...(asText !== undefined && {
       cancel: {
         label: t('block.pasteAsText'),
-        onClick: () => void takeBack(target, pageId, entry, ids, asText),
+        onClick: () =>
+          void takeBack(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
       },
     }),
   })

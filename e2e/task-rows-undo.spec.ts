@@ -131,6 +131,20 @@ test('a row that leaves its list hands the focus to the next: Agenda, Completed,
   await page.keyboard.type('{{query state:TODO prop:context=fern-care}}', { delay: 20 })
   await saveBlock(page)
   await tickTwo(page.getByTestId('query-result-item'))
+
+  // A table's rows take no focus of their own: the next row's checkbox has it.
+  await focusBlock(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('{{query state:DONE prop:context=fern-care table:true}}', { delay: 20 })
+  await saveBlock(page)
+  const boxes = page.getByTestId('query-result').getByRole('row').getByTestId('task-marker')
+  await expect(boxes).toHaveCount(3)
+  await boxes.first().focus()
+  for (const left of [2, 1]) {
+    await page.keyboard.press('Space')
+    await expect(boxes).toHaveCount(left)
+    await expect(boxes.first()).toBeFocused()
+  }
 })
 
 test('a date set in the Tasks panel’s menu comes back with Undo, and the task’s page has it @journal @pages', async ({

@@ -2154,6 +2154,12 @@ describe('QueryResult – Edit Query button', () => {
           '{{query type:tag expr:updated}}',
         )
       })
+      // What the block held, so another device's edit of it not yet seen here is kept.
+      expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
+        blockId: 'BLOCK1',
+        toText: '{{query type:tag expr:updated}}',
+        baseText: '{{query type:tag expr:project}}',
+      })
     })
 
     // Saving from the builder must also reset the undo

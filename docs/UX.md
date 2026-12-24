@@ -200,7 +200,7 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
-  In the Agenda and the other lists of `BlockListItem` rows, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
+  In the Agenda and the other lists of `BlockListItem` rows, a query's results and the rows of the references and of a tag's page, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
 
 Shortcuts are drawn by `Kbd` (`src/components/ui/kbd.tsx`) from the catalog's `Ctrl + Shift + F` format: one keycap per alternative, `⌘⇧F` on macOS and `Ctrl+Shift+F` elsewhere, arrows as glyphs.
 A menu row's hint is muted secondary text (`tone="muted"`), not a keycap (#7155).

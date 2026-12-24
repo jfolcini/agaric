@@ -524,7 +524,7 @@ export const references: Record<string, string> = {
     'Les blocs avec l’étiquette `name` ou une étiquette imbriquée (`name/sub`). Écrit deux fois, les deux étiquettes.',
   'search.help.filter.cell.bareTag': 'La même chose que tag:#name.',
   'search.help.filter.cell.underTag':
-    'La même chose, plus les blocs qui ont l’étiquette dans leur texte ou la reçoivent de leur page ou d’un bloc parent.',
+    'La même chose, plus les blocs qui reçoivent l’étiquette de leur page ou d’un bloc parent.',
   'search.help.filter.cell.notTag':
     'Les blocs que tag:#name ne trouve pas. Écrit deux fois, ceux qui n’ont aucune des deux.',
   'search.help.filter.cell.path':

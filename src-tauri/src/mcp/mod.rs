@@ -92,9 +92,9 @@ macro_rules! read_tools_primer {
          its description has the grammar. E.g. LastEdited {spec: Range {start, end}}, \
          DueDate {predicate: Between {from, to}}, HasProperty {key, predicate: Gt \
          {value: {type: Num, value: 3}}}, State {values: [TODO]} with group_by \
-         {type: Page}. Tag matches attached tags and the tags nested under them (`a/b` under `a`), \
-         TagOrRef one tag and its inline #refs, TagUnder a tag and its nested tags attached, \
-         inline or inherited.\n"
+         {type: Page}. Tag matches a tag and the tags nested under it (`a/b` under `a`), \
+         attached or as an inline #ref, TagOrRef that one tag alone, TagUnder also the \
+         tags a block inherits.\n"
     };
 }
 

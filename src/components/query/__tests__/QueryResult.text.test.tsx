@@ -1,7 +1,7 @@
 /**
  * QueryResult for a query block in the search syntax, against the mock
  * backend's seed: the tag `work` is attached to "Ship v2.0 release" (TODO),
- * "Fix login bug" (DOING) and "Weekly standup notes".
+ * "Fix login bug" (DOING) and "Weekly standup notes", and typed in "Try tagging blocks …".
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -58,7 +58,7 @@ describe('QueryResult in the search syntax', () => {
     useResolveStore.getState().batchSet([{ id: SEED_IDS.TAG_WORK, title: 'work', deleted: false }])
     render(<QueryResult expression={`#[${SEED_IDS.TAG_WORK}]`} />)
 
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(4))
     expect(within(header()).getByText('tag:#work')).toBeInTheDocument()
   })
 

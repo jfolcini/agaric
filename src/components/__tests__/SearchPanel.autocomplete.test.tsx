@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -321,45 +321,25 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
 })
 
 describe('SearchPanel autocomplete dynamic sources (Phase 2)', () => {
-  it('surfaces tag suggestions from listTagsByPrefix when typing `tag:#`', async () => {
-    vi.useFakeTimers()
-    // `list_tags_by_prefix` returns `TagCacheRow[]`: no `color`, and
+  it('suggests the tags whose name holds what follows `tag:#`', async () => {
+    // `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
     // `usage_count` / `updated_at` are not optional.
     stubInvoke({
-      list_tags_by_prefix: () => [
+      list_all_tags_in_space: () => [
         { tag_id: 'TAG1', name: 'project-x', usage_count: 3, updated_at: '2025-01-01T00:00:00Z' },
-        { tag_id: 'TAG2', name: 'project-y', usage_count: 1, updated_at: '2025-01-01T00:00:00Z' },
+        { tag_id: 'TAG2', name: 'my-project', usage_count: 1, updated_at: '2025-01-01T00:00:00Z' },
+        { tag_id: 'TAG3', name: 'idea', usage_count: 1, updated_at: '2025-01-01T00:00:00Z' },
       ],
     })
 
     render(<SearchPanel />)
     const input = getInput()
     input.focus()
+    typeFull(input, 'tag:#pro')
 
-    // Make the debounce wait deterministic under full-suite parallel
-    // load. The previous shape (`typeFull` outside `act` → advance fake timers
-    // → switch to real timers → `findByTestId`) had a race: `typeFull`
-    // dispatches the input event but the `useEffect` that ARMS the 150 ms
-    // debounce `setTimeout` commits asynchronously. Under worker contention
-    // that effect could run *after* `advanceTimersByTimeAsync`, so the timer
-    // was never armed, advancing was a no-op, and the subsequent real-clock
-    // `waitFor`/`findBy` timed out (the symptom in #775). Driving the whole
-    // sequence inside `act()` with fake timers throughout forces the arming
-    // effect, the debounce fire, and the resolved-promise state update to
-    // flush in order — no wall-clock wait, no real-vs-fake-timer handoff.
-    await act(async () => {
-      typeFull(input, 'tag:#pro')
-    })
-    // Now the debounce timer is armed; advance past it (150 ms) and let the
-    // resolved `listTagsByPrefix` promise flush its state update.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(200)
-    })
-    vi.useRealTimers()
-
-    expect(screen.getByTestId('autocomplete-popover')).toBeInTheDocument()
-    expect(screen.getByTestId('autocomplete-item-project-x')).toBeInTheDocument()
-    expect(screen.getByTestId('autocomplete-item-project-y')).toBeInTheDocument()
+    expect(await screen.findByTestId('autocomplete-item-project-x')).toBeInTheDocument()
+    expect(screen.getByTestId('autocomplete-item-my-project')).toBeInTheDocument()
+    expect(screen.queryByTestId('autocomplete-item-idea')).not.toBeInTheDocument()
   })
 
   it('surfaces recently-used path globs when typing `path:`', async () => {

@@ -3,7 +3,7 @@
  * autocomplete popover.
  *
  * Composes static value lists (state / priority / due / scheduled / edited) with
- * dynamic sources (tag names via IPC, path-history MRU, property keys
+ * dynamic sources (the space's tags, path-history MRU, property keys
  * cached for the session). The hook is the single source of truth for
  * "what should the popover show right now"; the orchestrator
  * (`SearchPanel`) only owns popover open-state and item-selection
@@ -15,13 +15,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useFailedOnce } from '@/hooks/useFailedOnce'
-import { useGenerationGuard } from '@/hooks/useGenerationGuard'
+import { searchTags, useSpaceTags } from '@/hooks/useSpaceTags'
 import { isCancellation, unwrap } from '@/lib/app-error'
 import type { AutocompleteItem } from '@/lib/autocomplete-item'
 import { commands } from '@/lib/bindings'
-import { foldForSearch } from '@/lib/fold-for-search'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { getPathHistory } from '@/lib/path-history'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
@@ -35,9 +33,7 @@ import {
   propertyValuesQueryOptions,
 } from '@/lib/property-values-cache'
 import { queryClient } from '@/lib/query-client'
-import { paginationLimit } from '@/lib/safe-limit'
 import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
-import { requireActiveScope } from '@/lib/space-scope'
 import { TASK_STATE_AUTOCOMPLETE_VALUES } from '@/lib/task-states'
 
 export const STATE_VALUES = TASK_STATE_AUTOCOMPLETE_VALUES
@@ -55,7 +51,6 @@ export const DATE_BUCKET_VALUES = [
 /** The named windows, then one number of days to change. */
 const EDITED_VALUES: readonly string[] = [...LAST_EDITED_BUCKETS.map(({ word }) => word), '7d']
 
-const TAG_DEBOUNCE_MS = 150
 const TAG_LIMIT = 20
 
 /** Stable empty-array reference for the propKey list before it resolves. */
@@ -106,13 +101,8 @@ export function useAutocompleteSources(
   const { anchor, spaceId } = args
 
   const active = anchor?.active ?? null
-  const query = anchor?.query ?? ''
 
-  // Tag IPC state — kept separate from synchronous projections so the
-  // popover can stay open, on the previous items the typed query still
-  // matches, while a new request flies.
-  const [tagItems, setTagItems] = useState<AutocompleteItem[]>([])
-  const [tagLoading, setTagLoading] = useState(false)
+  const { tags, loading: tagLoading, error: tagError } = useSpaceTags(spaceId, active === 'tag')
 
   // Property-key list comes from the shared TanStack query: space-keyed,
   // in-flight-dedup, invalidated on `block:properties-changed`. The query is
@@ -156,16 +146,9 @@ export function useAutocompleteSources(
     selectOptionsRef.current = selectOptions
   })
 
-  // Shared race-discard hook. The guard bumps on
-  // every tag-anchor activation AND on every keystroke while active;
-  // stale resolutions check it before writing state. Leaving the
-  // `tag` anchor entirely also bumps the guard so an in-flight
-  // resolution can't strand stale items for a later return-to-tag.
-  const tagGen = useGenerationGuard()
   // Once-per-session failure surface.
   const surfaceFailureOnce = useFailedOnce()
   const { t } = useTranslation()
-  const tagDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // ── PropKey invalidation wiring ───────────────────────────────────
   // The fetch itself is driven by the `useQuery` above (enabled while the
@@ -220,57 +203,10 @@ export function useAutocompleteSources(
     return undefined
   }, [active, propValueKey, spaceId])
 
-  // ── Tag IPC (debounced, stale-while-loading) ──────────────────────
   useEffect(() => {
-    if (active !== 'tag') {
-      // Bump the guard so any in-flight tag promise that resolves
-      // later can't strand stale items for a future return-to-tag.
-      tagGen.next()
-      if (tagDebounceTimerRef.current) {
-        clearTimeout(tagDebounceTimerRef.current)
-        tagDebounceTimerRef.current = null
-      }
-      // oxlint-disable-next-line react/set-state-in-effect -- clears the tag spinner when the active autocomplete kind switches away from `tag` and the debounced IPC is cancelled; see #4407
-      setTagLoading(false)
-      return
-    }
-
-    if (tagDebounceTimerRef.current) clearTimeout(tagDebounceTimerRef.current)
-    const requestId = tagGen.next()
-    setTagLoading(true)
-    tagDebounceTimerRef.current = setTimeout(() => {
-      tagDebounceTimerRef.current = null
-      if (spaceId == null) {
-        setTagItems([])
-        setTagLoading(false)
-        return
-      }
-      commands
-        .listTagsByPrefix(query, paginationLimit(TAG_LIMIT), requireActiveScope(spaceId))
-        .then(unwrap)
-        .then((rows) => {
-          if (!tagGen.isCurrent(requestId)) return
-          setTagItems(rows.map((row) => ({ value: row.name })))
-          setTagLoading(false)
-        })
-        .catch((err: unknown) => {
-          if (!tagGen.isCurrent(requestId)) return
-          // See CommandPalette.tsx for the cancellation rationale.
-          if (isCancellation(err)) return
-          logger.warn('useAutocompleteSources', 'listTagsByPrefix failed', { prefix: query }, err)
-          // Once-per-session toast for real failures.
-          surfaceFailureOnce('autocomplete:tags', () => notify.error(t('search.failed')))
-          setTagLoading(false)
-        })
-    }, TAG_DEBOUNCE_MS)
-
-    return () => {
-      if (tagDebounceTimerRef.current) {
-        clearTimeout(tagDebounceTimerRef.current)
-        tagDebounceTimerRef.current = null
-      }
-    }
-  }, [active, query, spaceId, tagGen, surfaceFailureOnce, t])
+    if (tagError === null || isCancellation(tagError)) return
+    surfaceFailureOnce('autocomplete:tags', () => notify.error(t('search.failed')))
+  }, [tagError, surfaceFailureOnce, t])
 
   if (anchor == null) {
     return { items: [], loading: false }
@@ -301,11 +237,8 @@ export function useAutocompleteSources(
       return { items: projectStatic(history, anchor.query), loading: false }
     }
     case 'tag': {
-      const typedPrefix = foldForSearch(anchor.query)
-      return {
-        items: tagItems.filter((tag) => foldForSearch(tag.value).startsWith(typedPrefix)),
-        loading: tagLoading,
-      }
+      const matching = searchTags(tags, anchor.query).slice(0, TAG_LIMIT)
+      return { items: matching.map((tag) => ({ value: tag.name })), loading: tagLoading }
     }
     case 'propKey': {
       // `usePropertyKeysCache` returns the stable empty array until the

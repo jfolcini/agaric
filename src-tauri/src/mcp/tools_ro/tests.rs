@@ -5527,7 +5527,7 @@ async fn search_tag_matches_attached_inline_and_inherited_tags_5398() {
     }
 
     // The app's search sets the mode over IPC ("Search everything under
-    // #tag"); without it, `tagIds` matches attached tags only.
+    // #tag"); without it, `tagIds` leaves the inherited tags out.
     let app_search = |widen: Option<bool>| {
         let mut filter = json!({
             "scope": SearchScope::Spaces(vec![SpaceId::from_trusted(&space)]),
@@ -5547,13 +5547,15 @@ async fn search_tag_matches_attached_inline_and_inherited_tags_5398() {
         .map(|row| row.id.to_string())
         .collect();
     widened.sort();
-    let mut text_hits = vec![inherits, inline, attached.clone()];
+    let mut text_hits = vec![inherits.clone(), inline, attached];
     text_hits.sort();
     assert_eq!(widened, text_hits);
+    text_hits.retain(|id| *id != inherits);
     for widen in [None, Some(false)] {
         let app = app_search(widen).await.unwrap();
-        let app_ids: Vec<&str> = app.items.iter().map(|row| row.id.as_str()).collect();
-        assert_eq!(app_ids, [attached.as_str()], "{widen:?}");
+        let mut app_ids: Vec<String> = app.items.iter().map(|row| row.id.to_string()).collect();
+        app_ids.sort();
+        assert_eq!(app_ids, text_hits, "{widen:?}");
     }
 }
 

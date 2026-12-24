@@ -1814,7 +1814,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     const added = (await shown(page))[3]?.id
     await expect
       .poll(async () => (await backend(page, pageId))[3]?.text)
-      .toBe('{{query type:tag expr:work}}')
+      .toBe(`{{query #[${SEED_TAG_WORK}]}}`)
     await caret(page, 0, 'end')
     await expect(inBlock(added, '[data-testid="query-result"]')).toContainText('4 results')
 
@@ -1834,7 +1834,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       'first',
       'call mom',
       'last',
-      '{{query type:tag expr:work}}',
+      `{{query #[${SEED_TAG_WORK}]}}`,
     ])
   })
 

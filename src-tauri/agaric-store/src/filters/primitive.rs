@@ -39,13 +39,12 @@ use std::collections::HashSet;
 #[serde(tag = "type")]
 pub enum FilterPrimitive {
     /// Shared — block carries this tag, or a tag named under it
-    /// (`projects/web` under `projects`), attached.
+    /// (`projects/web` under `projects`), attached or written inline.
     Tag { tag: String },
     /// Shared — block carries `tag` via an ATTACHED `block_tags` row OR an
-    /// inline `block_tag_refs` reference (`source_id`). The ref-inclusive tag
-    /// semantics the legacy `query_by_tags`/`filtered_blocks_query` paths use;
-    /// `Tag` is attached-only. This leaf is the one tag: a tag nested under
-    /// it does not match.
+    /// inline `block_tag_refs` reference (`source_id`), as the legacy
+    /// `query_by_tags`/`filtered_blocks_query` paths match. This leaf is the
+    /// one tag: a tag nested under it does not match, as it does for `Tag`.
     TagOrRef { tag: String },
     /// Block carries `tag`, or a tag nested under it, attached, written inline
     /// or inherited from an ancestor: the search syntax's `under:`.
@@ -795,7 +794,7 @@ impl FilterPrimitive {
     pub fn cost_hint(&self) -> u8 {
         match self {
             FilterPrimitive::Tag { .. }
-            // `TagOrRef` is the ref-inclusive sibling of `Tag`: a UNION of two
+            // `TagOrRef` is `Tag` without the nested tags: a UNION of two
             // index-backed sub-selects (`block_tags.tag_id` +
             // `idx_block_tag_refs_tag`) — same index-backed tier as `Tag`.
             | FilterPrimitive::TagOrRef { .. }
@@ -1326,12 +1325,16 @@ pub(crate) const TAG_AND_NESTED_IDS_SQL: &str = "SELECT n.id FROM blocks p JOIN 
      WHERE p.id = ?";
 
 /// The `Tag` leaf Pages and Search share: the block carries the tag or one
-/// nested under it, attached.
+/// nested under it, attached or written inline. A tag in the text of a query
+/// block is what the query looks for: without the `GLOB` it would list itself.
 fn compile_tag_and_nested(tag: &str, alias: &str) -> WhereClause {
+    // MATERIALIZED: the names are scanned once, not once per arm.
     WhereClause::new(
         format!(
-            "{alias}.id IN (SELECT block_id FROM block_tags \
-             WHERE tag_id IN ({TAG_AND_NESTED_IDS_SQL}))"
+            "{alias}.id IN (WITH wanted(id) AS MATERIALIZED ({TAG_AND_NESTED_IDS_SQL}) \
+             SELECT block_id FROM block_tags WHERE tag_id IN wanted \
+             UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id \
+             WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{{{query *}}}}')"
         ),
         vec![Bind::Text(tag.to_string())],
     )
@@ -2368,10 +2371,9 @@ mod tests {
 
     #[test]
     fn tag_or_ref_emits_union_of_attached_and_inline_refs() {
-        // `TagOrRef` is the ref-inclusive sibling of `Tag`: it must UNION the
-        // attached `block_tags` rows with the inline `block_tag_refs`
-        // (`source_id`) references, binding the tag id TWICE (once per
-        // sub-select). `Tag` stays attached-only.
+        // It must UNION the attached `block_tags` rows with the inline
+        // `block_tag_refs` (`source_id`) references, binding the tag id TWICE
+        // (once per sub-select).
         let prim = FilterPrimitive::TagOrRef {
             tag: "01TAG000000000000000000T1".into(),
         };
@@ -2393,13 +2395,6 @@ mod tests {
                 ]
             );
         }
-
-        // `TagOrRef` is ref-INCLUSIVE; plain `Tag` stays attached-only (no
-        // `block_tag_refs`).
-        let attached_only = PagesProjection.compile(&FilterPrimitive::Tag {
-            tag: "01TAG000000000000000000T1".into(),
-        });
-        assert!(!attached_only.sql.contains("block_tag_refs"));
     }
 
     #[test]

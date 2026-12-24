@@ -723,8 +723,8 @@ export function tagAndNestedIds(tagId: string): Set<string> {
 /**
  * Ref-INCLUSIVE tag set for a block: ATTACHED tags (`block_tags`) ∪ inline tag
  * REFERENCES (`block_tag_refs`). This is the set legacy tag queries
- * (`query_by_tags`, `filtered_blocks_query`) and the rich `TagOrRef` primitive
- * match against; the attached-only `Tag` primitive uses `blockTags` directly.
+ * (`query_by_tags`, `filtered_blocks_query`) and the `Tag` and `TagOrRef`
+ * primitives match against.
  *
  * The references are derived from the block's live content, the way
  * `reindex_block_tag_refs` derives `block_tag_refs` from `#[ULID]` tokens: a
@@ -1143,11 +1143,14 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   Stub: (r) => r.childBlockCount === 0,
   HasNoInboundLinks: (r) => r.inboundLinkCount === 0,
   Orphan: (r) => r.inboundLinkCount === 0 && !r.hasOutboundLink,
+  // Both ref-inclusive; `Tag` takes in the nested tags and leaves out the tags a
+  // query block names in its text, `TagOrRef` is the one tag.
   Tag: (r, f) => {
     const wanted = tagAndNestedIds(f['tag'] as string)
-    return [...(blockTags.get(r.id) ?? [])].some((t) => wanted.has(t))
+    const query = r.content?.startsWith('{{query ') && r.content.endsWith('}}')
+    const tags = query ? (blockTags.get(r.id) ?? []) : refInclusiveTags(r.id)
+    return [...tags].some((t) => wanted.has(t))
   },
-  // Ref-inclusive: attached `block_tags` ∪ inline `block_tag_refs`.
   TagOrRef: (r, f) => refInclusiveTags(r.id).has(f['tag'] as string),
   TagUnder: (r, f) => {
     // `compile_tag_under`: the tag or one nested under it, attached, inline or inherited.

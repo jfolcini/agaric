@@ -102,16 +102,45 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "{{query #[000000000000000000000000S9]}}",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B3",
+        "parent_id": "B3",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "sought",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B9",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 3,
+      "count": 4,
       "ops": [
         {
           "op_type": "add_tag"
         },
         {
           "op_type": "add_tag"
+        },
+        {
+          "op_type": "edit_block"
         },
         {
           "op_type": "edit_block"
@@ -169,9 +198,25 @@
       "cursor": null,
       "error": null,
       "has_more": false,
-      "name": "search_tag_attached_only",
-      "rows": ["B4", "B1"],
+      "name": "search_tag_attached_or_inline",
+      "rows": ["B6", "B4", "B1"],
       "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_tag_leaves_out_the_query_block_naming_it",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_tag_or_ref_finds_the_query_block_naming_it",
+      "rows": ["B8"],
+      "total_count": 1
     }
   ],
   "name": "query_tag_inline_refs",
@@ -194,6 +239,13 @@
       "args": {
         "blockId": "S6",
         "toText": "inline #[000000000000000000000000S7]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "toText": "{{query #[000000000000000000000000S9]}}"
       },
       "command": "edit_block"
     }
@@ -318,8 +370,45 @@
         "query": ""
       },
       "command": "search_blocks",
-      "comment": "Without the mode, `tagIds` matches attached tags only: S1 and S4.",
-      "name": "search_tag_attached_only"
+      "comment": "Without the mode, `tagIds` matches the blocks that carry the tag themselves: the attached S1 and S4 and the inline S6.",
+      "name": "search_tag_attached_or_inline"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "S9",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "S8 is a query block whose text names the tag S9: it looks for the tag and does not carry it, so it never lists itself.",
+      "expect_empty": true,
+      "name": "advanced_tag_leaves_out_the_query_block_naming_it"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "S9",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "Vacuity guard: the token in S8 is indexed.",
+      "name": "advanced_tag_or_ref_finds_the_query_block_naming_it"
     }
   ],
   "seed": {
@@ -372,6 +461,20 @@
         "id": "S7",
         "parent_id": "S1",
         "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "a query",
+        "id": "S8",
+        "parent_id": "S3",
+        "position": 3
+      },
+      {
+        "block_type": "tag",
+        "content": "sought",
+        "id": "S9",
+        "parent_id": null,
+        "position": 3
       }
     ],
     "properties": [],

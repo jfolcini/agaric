@@ -371,13 +371,13 @@ describe('toolbar actions at the cursor', () => {
     await user.click(await screen.findByRole('option', { name: 'work' }))
     await user.click(screen.getByRole('button', { name: t('queryBuilder.insertButton') }))
 
-    expect(lineOf(ed, '{{query')).toEqual(['{{query type:tag expr:work}}', null])
+    expect(lineOf(ed, '{{query')).toEqual([`{{query #[${SEED_IDS.TAG_WORK}]}}`, null])
     await saveAndClose(onClose)
     const { blocks } = store.getState()
     const asked = blocks.findIndex((block) => block.id === GS3)
     expect(blocks.slice(asked, asked + 3).map((block) => block.content)).toEqual([
       'Create new blocks by pressing Enter at the end of any block.',
-      '{{query type:tag expr:work}}',
+      `{{query #[${SEED_IDS.TAG_WORK}]}}`,
       expect.stringContaining('Try tagging blocks'),
     ])
   })
