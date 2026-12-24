@@ -18,12 +18,16 @@ runs:
     - name: Prepare apt
       uses: ./.github/actions/prepare-apt
 
-    # Through apt, not `dpkg -x`: the JDK links to /etc/java-17-openjdk and to
-    # the CA store that ca-certificates-java's scripts build.
-    - name: Install the packages
+    # `apt-get install ./jdk.deb` would download the archive's copy of the same
+    # version and install that, so apt brings only what the two packages need.
+    - name: Install their dependencies
       uses: ./.github/actions/apt-install
       with:
-        packages: ${{ runner.temp }}/openjdk/jre.deb ${{ runner.temp }}/openjdk/jdk.deb
+        packages: ca-certificates-java java-common libjpeg8 liblcms2-2 libnss3 libpcsclite1
+
+    - name: Install the packages
+      shell: bash
+      run: sudo dpkg -i "$RUNNER_TEMP/openjdk/jre.deb" "$RUNNER_TEMP/openjdk/jdk.deb"
 
     - name: Point JAVA_HOME and PATH at it
       shell: bash
