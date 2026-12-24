@@ -175,6 +175,14 @@ describe('setPageIcon', () => {
     expect(storedIcon(PROJ)).toBe('🚀')
   })
 
+  it('has nothing but the icons read again', async () => {
+    await mountIcons()
+    queryClient.setQueryData(['another'], 1)
+    await act(async () => setPageIcon(QN, '🌱'))
+    expect(reads()).toHaveLength(2)
+    expect(queryClient.getQueryState(['another'])?.isInvalidated).toBe(false)
+  })
+
   it('shows the picked icon before the backend has answered', async () => {
     const icons = await mountIcons()
     const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property')

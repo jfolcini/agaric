@@ -716,3 +716,10 @@ frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	8	1	return row.querySele
 frontend	src/hooks/usePageBlockTags.ts	StringLiteral	12	1	queryKey: ['pageBlockTags', pageId, structureKey],
 # useOpenTasks: a task on no page is on no template, whatever stands in for its page's id
 frontend	src/hooks/useOpenTasks.ts	StringLiteral	62	1	return items.filter((task) => !templates.has(task.page_id ?? ''))
+# usePageBrowserGrouping: no page has an undefined id to be found by, and a node that is no page always has pages under it; both checks are for the type
+frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	12	1	} else if (folder) {
+frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	14	1	const page = node.pageId === undefined ? undefined : byId.get(node.pageId)
+# usePageIcons: with no space known no read runs and no page is on screen to be given an icon, so the key and the id are never used
+frontend	src/hooks/usePageIcons.ts	StringLiteral	39	1	return await loadPageIcons(spaceId ?? '')
+frontend	src/hooks/usePageIcons.ts	StringLiteral	40	1	queryKey: pageIconsQueryKey(spaceId ?? ''),
+frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
