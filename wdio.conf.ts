@@ -12,7 +12,7 @@
 //   https://v2.tauri.app/develop/tests/webdriver/example/webdriverio/
 //   https://v2.tauri.app/develop/tests/webdriver/
 //
-// `tauri-driver` is a CARGO binary (`cargo install tauri-driver --locked`),
+// `tauri-driver` is a CARGO binary (`bash scripts/pins.sh install tauri-driver`),
 // NOT an npm package. On Linux it proxies `WebKitWebDriver` (shipped by the
 // `webkit2gtk-driver` apt package) on an internal port and exposes the
 // WebDriver endpoint WDIO connects to at 127.0.0.1:4444. Both are installed by
@@ -52,7 +52,7 @@ const rootDir = import.meta.dirname
 const application =
   process.env['TAURI_APP_BINARY'] ?? path.resolve(rootDir, 'src-tauri', 'target', 'debug', 'agaric')
 
-// `tauri-driver` lands in ~/.cargo/bin from `cargo install`. Allow an override
+// `pins.sh install` puts `tauri-driver` in ~/.cargo/bin. Allow an override
 // so a CI runner with a non-standard CARGO_HOME can point at it directly.
 const tauriDriverPath =
   process.env['TAURI_DRIVER_PATH'] ?? path.resolve(os.homedir(), '.cargo', 'bin', 'tauri-driver')

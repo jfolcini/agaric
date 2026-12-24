@@ -65,9 +65,7 @@ ZIZMOR_PINNED_VERSION="$(bash "$(dirname "$0")/pins.sh" version zizmor)"
 # `zizmor <semver>` output is turned into a bare version string. Extracted
 # as `$2` (the second field) rather than `$NF` (the last field) — the two
 # agree today but silently diverge the moment the output ever grows a
-# trailing token. scripts/setup-hooks.sh reads this constant via `sed`,
-# instead of hard-coding its own awk program (#3545): a divergence would leave
-# this assertion silent while setup-hooks.sh reinstalled zizmor on every run.
+# trailing token (#3545).
 ZIZMOR_VERSION_AWK='NR == 1 { print $2 }'
 
 have() { command -v "$1" >/dev/null 2>&1; }

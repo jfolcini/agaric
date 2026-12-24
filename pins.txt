@@ -36,16 +36,46 @@
 # (openjdk-17 is two packages of one version, so its platforms name the package)
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
-version taplo-cli     0.10.0   taiki:taplo-cli
-version typos-cli     1.53.0   taiki:typos-cli
-version cargo-deny    0.22.3   taiki:cargo-deny
-version cargo-machete 0.10.1   taiki:cargo-machete
 version cargo-mutants 27.1.0   taiki:cargo-mutants
 version cargo-auditable 0.7.8  taiki:cargo-auditable
+
+version taplo-cli     0.10.0   taiki:taplo-cli
+asset   taplo-cli linux-x86_64   8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz
+asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-aarch64.gz
+asset   taplo-cli darwin-x86_64  898122cde3a0b1cd1cbc2d52d3624f23338218c91b5ddb71518236a4c2c10ef2 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-darwin-x86_64.gz
+asset   taplo-cli darwin-arm64   713734314c3e71894b9e77513c5349835eefbd52908445a0d73b0c7dc469347d https://github.com/tamasfe/taplo/releases/download/{version}/taplo-darwin-aarch64.gz
+
+version typos-cli     1.53.0   taiki:typos-cli
+asset   typos-cli linux-x86_64   e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-x86_64-unknown-linux-musl.tar.gz
+asset   typos-cli linux-aarch64  836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-aarch64-unknown-linux-musl.tar.gz
+asset   typos-cli darwin-x86_64  5324d78ad8e0ee0579e515fdfb473c5730b5c76ebbc3da99832f5c48bd08e3b2 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-x86_64-apple-darwin.tar.gz
+asset   typos-cli darwin-arm64   a4877e9ec7062dcd4115a65184c31452dbdc59f06e42c81e13a2230710d92717 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-aarch64-apple-darwin.tar.gz
+
+version cargo-deny    0.22.3   taiki:cargo-deny
+asset   cargo-deny linux-x86_64   f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-x86_64-unknown-linux-musl.tar.gz
+asset   cargo-deny linux-aarch64  7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-aarch64-unknown-linux-musl.tar.gz
+asset   cargo-deny darwin-arm64   be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9 https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-aarch64-apple-darwin.tar.gz
+
+version cargo-machete 0.10.1   taiki:cargo-machete
+asset   cargo-machete linux-x86_64   785d381985140ffa172246d82089adeb7f2eb9c774d961c48f77a4494023afb5 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-unknown-linux-musl.tar.gz
+asset   cargo-machete linux-aarch64  32271da65eee1b52af60aad7ed34c0466d05b58988fbaeadda510bcef5765282 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-aarch64-unknown-linux-musl.tar.gz
+asset   cargo-machete darwin-x86_64  19c7384d636a27032ff0b4695b67e79b75a366e5c0573b220bd12bc71b59b435 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-apple-darwin.tar.gz
+asset   cargo-machete darwin-arm64   0659860970e26179d730d1a2e99fc6513e41fea122ad5451d7ae43234fc1ebab https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-aarch64-apple-darwin.tar.gz
+
 version just          1.59.0   crate:just
+asset   just linux-x86_64   409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-unknown-linux-musl.tar.gz
+asset   just linux-aarch64  23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-unknown-linux-musl.tar.gz
+asset   just darwin-x86_64  036ead9df9bc31dbae9934ae3b4236ed124d0bafcffd33439460ae084d5c9cb7 https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-apple-darwin.tar.gz
+asset   just darwin-arm64   6574cea774ed4cae12e24b6aa11857de33e80dab4667cf628fd5840df96a2a9d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-apple-darwin.tar.gz
+
+# No release binaries upstream for every platform: the crate, compiled with the
+# Cargo.lock inside it.
 version sqlx-cli      0.9.1    lock:sqlx
+asset   sqlx-cli any 7e99f14841a9fe8e5650ccda3dd7607f1f22c33af86b17b4872488a2146bcdfe https://static.crates.io/crates/sqlx-cli/sqlx-cli-{version}.crate
 version tauri-driver  2.2.0    crate:tauri-driver
+asset   tauri-driver any e30cb8c0fed79ad2b125538070ab988296d72dfb67db7acfb2c53a020b26ad31 https://static.crates.io/crates/tauri-driver/tauri-driver-{version}.crate
 version cargo-fuzz    0.13.2   crate:cargo-fuzz
+asset   cargo-fuzz any 5acfd01930e49823e58c30dd8012d3338a620377d7c7d4cc140ca4b2169400e2 https://static.crates.io/crates/cargo-fuzz/cargo-fuzz-{version}.crate
 
 version prek          0.6.1    taiki:prek
 asset   prek linux-x86_64   438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-unknown-linux-musl.tar.gz
@@ -79,6 +109,8 @@ asset   shfmt darwin-arm64   f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519a
 
 version sqruff        0.44.0   github:quarylabs/sqruff@v
 asset   sqruff linux-x86_64  3d0dd223770e99fb17199c16327bdf15bf238261a001815aa172f140817d7e9a https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-x86_64-musl.tar.gz
+asset   sqruff linux-aarch64 51f7be35efb9585aafd9240323792bedef7e5bd3dd48bcc686c7b7b60be4cc32 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-aarch64-musl.tar.gz
+asset   sqruff darwin-x86_64 ebc6c05781c2144cf581549ee9288138401a9df94162117d0d96554c23dbc7a7 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-x86_64.tar.gz
 asset   sqruff darwin-arm64  a4246a192080b9d9d6ef3a747fce3cba4daed42da3c80a097670cd4ed4c4fa41 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-aarch64.tar.gz
 
 version lychee        0.24.2   github:lycheeverse/lychee@lychee-v
@@ -86,13 +118,6 @@ asset   lychee linux-x86_64   1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af97304
 asset   lychee linux-aarch64  91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bddee4c https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-aarch64-unknown-linux-gnu.tar.gz
 asset   lychee darwin-x86_64  887503a9cff667d322b8d0892b40bf49976eb9507af8483220a3706cdad55978 https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-x86_64-apple-darwin.tar.gz
 asset   lychee darwin-arm64   c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977 https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-aarch64-apple-darwin.tar.gz
-
-asset   taplo-cli linux-x86_64   8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz
-asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-aarch64.gz
-
-version cargo-binstall 1.29.0  github:cargo-bins/cargo-binstall@v
-asset   cargo-binstall linux-x86_64   c8e8f2b51819b8b58603d38419898a610b9e571182a3344afe5e728004c62609 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
-asset   cargo-binstall linux-aarch64  0c68315ba8b896fdcade22d1b570466a5c0f042bf16f7ca7f45a1cec6b47157f https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
 
 version nvm           0.42.0   github:nvm-sh/nvm@v
 asset   nvm any  8c0bc6548cde57706635d080161aeb5c7bf90052a62f25f70e5a126a984d4280 https://raw.githubusercontent.com/nvm-sh/nvm/v{version}/nvm.sh

@@ -654,7 +654,7 @@ jobs:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
-      - name: Install sqlx-cli (custom features, cargo fallback)
+      - name: Install sqlx-cli (custom features, compiled)
         # ci/path-conditional-jobs: sqlx-cli compiles from source and is used
         # only by the sqlx offline-cache-check steps below, so it is gated on
         # backend == 'true' — a backend-less PR skips those checks.
@@ -662,10 +662,8 @@ jobs:
         # sqlx-cli with the right features set isn't covered by
         # taiki-e/install-action's binary list — has to compile from source.
         # Cached across runs via Swatinem/rust-cache's cache-bin: 'true';
-        # only recompiles when Cargo.lock invalidates that cache.
-        run: |
-          v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+        # only recompiles when Cargo.lock invalidates that cache or the pin moves.
+        run: bash scripts/pins.sh install sqlx-cli
 
       - name: Install lychee (prebuilt binary)
         # The `lychee` pre-commit hook (prek.toml `[[repos.hooks]] id = "lychee"`)
@@ -674,17 +672,8 @@ jobs:
         # normal dev box (see commit bd3dc79c for the failure modes).
         # That means CI must put a `lychee` binary on PATH explicitly —
         # `taiki-e/install-action` doesn't manifest lychee, so we pull the
-        # official prebuilt release directly. Fast (~1s) and avoids the
-        # slow `cargo install` compile.
-        run: |
-          set -euo pipefail
-          # Checked against pins.txt before anything is extracted.
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version >/dev/null
+        # official prebuilt release directly, checked against pins.txt.
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         # Persist the lychee URL cache across runs so we don't re-hit the
@@ -1016,15 +1005,7 @@ jobs:
       - name: Install lychee (prebuilt binary)
         # The `lychee` prek hook is a `local` hook calling the system
         # binary; install it the same way the full `lint` job does.
-        run: |
-          set -euo pipefail
-          # Checked against pins.txt before anything is extracted.
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version >/dev/null
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
