@@ -223,6 +223,59 @@ async fn a_second_tag_or_file_added_before_the_purge_arrived_keeps_the_block_758
     }
 }
 
+/// Each device gave the block its first tag, or file, and neither had the
+/// other's when A purged the page: what B wrote keeps the block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
+    for purged_by_a in [true, false] {
+        let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+        let dir = tempfile::TempDir::new().unwrap();
+        let page = a.page("Plan", SPACE_WORK_ULID).await;
+        let tagged = a.block(&page, "gets a tag").await;
+        let filed = a.block(&page, "gets a file").await;
+        let tags = [a.tag("red").await, a.tag("blue").await];
+        met(&a, &b, &WORK).await;
+
+        for (device, tag) in [&a, &b].into_iter().zip(tags) {
+            crate::commands::add_tag_inner(
+                &device.pool,
+                device.id,
+                &device.mat,
+                tagged.clone(),
+                tag,
+            )
+            .await
+            .unwrap();
+            crate::commands::attachments::add_attachment_with_bytes_inner(
+                &device.pool,
+                device.id,
+                &device.mat,
+                dir.path(),
+                filed.clone(),
+                format!("{}.png", device.id),
+                "image/png".to_owned(),
+                device.id.as_bytes().to_vec(),
+            )
+            .await
+            .unwrap();
+            device.mat.flush_background().await.unwrap();
+        }
+        let (purging, other) = if purged_by_a { (&a, &b) } else { (&b, &a) };
+        purging.purge(&page).await;
+        other.pull(purging, &WORK).await;
+        purging.pull(other, &WORK).await;
+        other.pull(purging, &WORK).await;
+
+        for device in [&a, &b] {
+            let ctx = format!("{}, purged by {}", device.id, purging.id);
+            assert_eq!(device.kept(&tagged).await, Some((1, 0, true)), "{ctx}");
+            assert_eq!(device.kept(&filed).await, Some((0, 1, true)), "{ctx}");
+        }
+        a.mat.shutdown();
+        b.mat.shutdown();
+    }
+}
+
 /// A writes a page, tags one block and gives another a file, and imports
 /// nothing before it purges the page; B had added a second tag and file.
 /// Then A empties its Trash of the page the blocks were kept under: they are

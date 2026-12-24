@@ -597,8 +597,8 @@ impl LoroEngine {
         value: &PropertyValue,
     ) -> Result<(), AppError> {
         let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
-        // Re-using an attached container is fine; `insert_container`
-        // errors if the slot is already populated, so we read first.
+        // Read first: a doc written before #7838 holds a regular container
+        // here, which `ensure_mergeable_map` refuses.
         let block_props: LoroMap = match props_root.get(block_id) {
             Some(voc) => voc
                 .into_container()
@@ -613,13 +613,11 @@ impl LoroEngine {
                         "loro: set_property block {block_id} props is not a LoroMap"
                     ))
                 })?,
-            None => props_root
-                .insert_container(block_id, LoroMap::new())
-                .map_err(|e| {
-                    AppError::validation(format!(
-                        "loro: set_property: create props map for {block_id}: {e}"
-                    ))
-                })?,
+            None => props_root.ensure_mergeable_map(block_id).map_err(|e| {
+                AppError::validation(format!(
+                    "loro: set_property: create props map for {block_id}: {e}"
+                ))
+            })?,
         };
         block_props.insert(key, value.to_loro()).map_err(|e| {
             AppError::validation(format!(
@@ -754,13 +752,11 @@ impl LoroEngine {
                 })?;
             }
             None => {
-                let tag_map = tags_root
-                    .insert_container(block_id, LoroMap::new())
-                    .map_err(|e| {
-                        AppError::validation(format!(
-                            "loro: add_tag: create tags map for {block_id}: {e}"
-                        ))
-                    })?;
+                let tag_map = tags_root.ensure_mergeable_map(block_id).map_err(|e| {
+                    AppError::validation(format!(
+                        "loro: add_tag: create tags map for {block_id}: {e}"
+                    ))
+                })?;
                 let key = self.tag_map_key_for(tag_id);
                 tag_map.insert(&key, LoroValue::from(tag_id)).map_err(|e| {
                     AppError::validation(format!(
@@ -1031,10 +1027,10 @@ impl LoroEngine {
         let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
         let aliases_root: LoroMap = self.doc.get_map(PAGE_ALIASES_ROOT);
         let attachments_root: LoroMap = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
-        // Deleting a block's key only hides its alias and attachment maps,
-        // and the next write under the key brings them back whole: a page
-        // that moves out of this doc and returns would get back what it held
-        // when it left. So the entries go first.
+        // Deleting a block's key only hides its maps, and the next write
+        // under the key brings them back whole: a page that moves out of
+        // this doc and returns would get back what it held when it left. So
+        // the entries go first.
         let now = agaric_store::db::now_ms();
         for id in &purge_ids {
             for entry in self.read_attachments(id)?.unwrap_or_default() {
@@ -1044,6 +1040,15 @@ impl LoroEngine {
             }
             for alias in self.read_page_aliases(id)?.unwrap_or_default() {
                 self.apply_remove_page_alias(id, &alias)?;
+            }
+            for root in [&props_root, &tags_root] {
+                if let Some(Ok(Container::Map(map))) =
+                    root.get(id).map(loro::ValueOrContainer::into_container)
+                {
+                    map.clear().map_err(|e| {
+                        AppError::validation(format!("loro: purge block {id}: clear maps: {e}"))
+                    })?;
+                }
             }
         }
         for id in &purge_ids {
@@ -1260,5 +1265,160 @@ mod convergence_tests {
             "Help world",
             "both peers converge on the stale-commit winner"
         );
+    }
+}
+
+#[cfg(test)]
+mod per_block_map_tests {
+    //! The map each block has under `block_properties` and `block_tags`, on
+    //! two peers and across a purge, and the older form of it: a regular
+    //! container, which docs written before #7838 hold.
+    use super::*;
+
+    const BLOCK: &str = "01HZ0000000000000000000B01";
+    const RED: &str = "01HZ0000000000000000000T01";
+    const BLUE: &str = "01HZ0000000000000000000T02";
+
+    /// Two peers that share `BLOCK` and the two tags; `prepare` runs on the
+    /// first before the second imports it.
+    fn pair(prepare: impl FnOnce(&mut LoroEngine)) -> (LoroEngine, LoroEngine) {
+        let mut a = LoroEngine::with_peer_id("dev-a").unwrap();
+        a.apply_create_block(BLOCK, "content", "text", None, 0)
+            .unwrap();
+        a.apply_create_block(RED, "tag", "red", None, 1).unwrap();
+        a.apply_create_block(BLUE, "tag", "blue", None, 2).unwrap();
+        prepare(&mut a);
+        let mut b = LoroEngine::with_peer_id("dev-b").unwrap();
+        b.import(&a.export_snapshot().unwrap()).unwrap();
+        (a, b)
+    }
+
+    fn merge(a: &mut LoroEngine, b: &mut LoroEngine) {
+        let (from_a, from_b) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
+        a.import(&from_b).unwrap();
+        b.import(&from_a).unwrap();
+    }
+
+    /// The write of a build before #7838: `BLOCK`'s map under `root` is a
+    /// container of its own.
+    fn regular_map(e: &LoroEngine, root: &str, key: &str, value: &str) {
+        let map = e
+            .doc
+            .get_map(root)
+            .insert_container(BLOCK, LoroMap::new())
+            .unwrap();
+        map.insert(key, value).unwrap();
+        e.doc.commit();
+    }
+
+    fn older_form(e: &mut LoroEngine) {
+        regular_map(e, BLOCK_PROPERTIES_ROOT, "kind", "book");
+        regular_map(e, BLOCK_TAGS_ROOT, "red", RED);
+    }
+
+    fn keys(e: &LoroEngine) -> Vec<String> {
+        e.read_all_properties_typed(BLOCK)
+            .unwrap()
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect()
+    }
+
+    fn write_first(a: &mut LoroEngine, b: &mut LoroEngine) {
+        a.apply_set_property(BLOCK, "kind", Some("book")).unwrap();
+        b.apply_set_property(BLOCK, "stage", Some("draft")).unwrap();
+        a.apply_add_tag(BLOCK, RED).unwrap();
+        b.apply_add_tag(BLOCK, BLUE).unwrap();
+    }
+
+    #[test]
+    fn a_map_in_the_older_form_reads_writes_and_merges_7838() {
+        let (mut a, mut b) = pair(older_form);
+        assert_eq!(keys(&b), ["kind"], "an older map reads");
+        assert_eq!(b.read_tags(BLOCK).unwrap(), [RED], "an older map reads");
+
+        a.apply_set_property(BLOCK, "stage", Some("draft")).unwrap();
+        b.apply_set_property(BLOCK, "owner", Some("me")).unwrap();
+        b.apply_add_tag(BLOCK, BLUE).unwrap();
+        merge(&mut a, &mut b);
+        for e in [&a, &b] {
+            assert_eq!(keys(e), ["kind", "owner", "stage"], "both devices write it");
+            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE, RED]);
+        }
+
+        a.apply_delete_property(BLOCK, "kind").unwrap();
+        a.apply_remove_tag(BLOCK, RED).unwrap();
+        merge(&mut a, &mut b);
+        for e in [&a, &b] {
+            assert_eq!(keys(e), ["owner", "stage"], "a delete reaches it");
+            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE]);
+        }
+    }
+
+    /// One device made its map before the update and the other after it,
+    /// out of contact: one of the two maps still wins whole, the same one on
+    /// both, and both devices go on writing into it.
+    #[test]
+    fn an_older_map_racing_a_new_one_converges_on_one_of_them_7838() {
+        for older_on_a in [true, false] {
+            let (mut a, mut b) = pair(|_| {});
+            let (older, newer) = if older_on_a {
+                (&mut a, &mut b)
+            } else {
+                (&mut b, &mut a)
+            };
+            older_form(older);
+            newer
+                .apply_set_property(BLOCK, "stage", Some("draft"))
+                .unwrap();
+            newer.apply_add_tag(BLOCK, BLUE).unwrap();
+            merge(&mut a, &mut b);
+            let (won, tag) = (keys(&a), a.read_tags(BLOCK).unwrap());
+            assert_eq!(won.len(), 1, "one map wins whole, got {won:?}");
+            assert_eq!(tag.len(), 1, "one map wins whole, got {tag:?}");
+            assert_eq!(keys(&b), won, "the devices converge");
+            assert_eq!(b.read_tags(BLOCK).unwrap(), tag, "the devices converge");
+
+            a.apply_set_property(BLOCK, "x", Some("1")).unwrap();
+            b.apply_set_property(BLOCK, "y", Some("2")).unwrap();
+            merge(&mut a, &mut b);
+            let both = [won[0].as_str(), "x", "y"];
+            assert_eq!(keys(&a), both, "later writes of both devices merge");
+            assert_eq!(keys(&b), both, "later writes of both devices merge");
+        }
+    }
+
+    #[test]
+    fn a_purged_block_that_returns_has_none_of_its_old_properties_or_tags_7838() {
+        let (mut a, mut b) = pair(|_| {});
+        write_first(&mut a, &mut b);
+        merge(&mut a, &mut b);
+        a.apply_purge_block(BLOCK).unwrap();
+        a.apply_create_block(BLOCK, "content", "text", None, 0)
+            .unwrap();
+        a.apply_set_property(BLOCK, "owner", Some("me")).unwrap();
+        a.apply_add_tag(BLOCK, BLUE).unwrap();
+        merge(&mut a, &mut b);
+        for e in [&a, &b] {
+            assert_eq!(keys(e), ["owner"]);
+            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE]);
+        }
+    }
+
+    #[test]
+    fn a_purge_reaches_the_maps_two_devices_first_wrote_7838() {
+        let (mut a, mut b) = pair(|_| {});
+        write_first(&mut a, &mut b);
+        merge(&mut a, &mut b);
+        for e in [&a, &b] {
+            assert_eq!(keys(e), ["kind", "stage"]);
+            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE, RED]);
+        }
+        a.apply_purge_block(BLOCK).unwrap();
+        merge(&mut a, &mut b);
+        for e in [&a, &b] {
+            assert_eq!(keys(e), Vec::<String>::new());
+            assert_eq!(e.read_tags(BLOCK).unwrap(), Vec::<String>::new());
+        }
     }
 }
