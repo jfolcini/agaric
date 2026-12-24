@@ -328,15 +328,8 @@ jobs:
           distribution: temurin
           java-version: ${{ steps.pins.outputs.temurin }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          # Do not print the accepted licence texts.
-          log-accepted-android-sdk-licenses: false
-          packages: >
-            platforms;android-36
-            build-tools;${{ steps.pins.outputs.android_build_tools }}
-            ndk;${{ steps.pins.outputs.android_ndk }}
+      - name: Install the Android platform, build-tools and NDK (sha256-checked)
+        run: bash scripts/install-android-sdk.sh
 
       - name: Install Node.js
         uses: ./.github/actions/setup-node

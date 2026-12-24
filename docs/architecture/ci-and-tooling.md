@@ -62,7 +62,7 @@ A passing step prints nothing a reader needs; the live log carries warnings, err
 - **Tauri bundle:** `tauri build -v` writes `tauri-build.log`, printed when the step fails and uploaded as the `tauri-build-log` artifact. The CLI has no quiet level, and `-v` is what makes a bundler failure name its tool.
 - **sqlx:** `sqlx migrate run` prints its `Applied` lines and its errors on stdout, so the log is printed when it fails.
 
-What stays: output of actions with no quiet input (`taiki-e/install-action`, `android-actions/setup-android`'s sdkmanager progress, `actions/cache` progress, the checkout's tag list, CodeQL's collapsed groups), and the closing line of a script that reports a result.
+What stays: output of actions with no quiet input (`taiki-e/install-action`, `actions/cache` progress, the checkout's tag list, CodeQL's collapsed groups), and the closing line of a script that reports a result.
 
 ## Supply-chain posture
 

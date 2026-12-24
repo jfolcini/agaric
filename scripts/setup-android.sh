@@ -2,9 +2,10 @@
 # Android dev-environment setup (`just setup-android`). Idempotent: whatever is
 # already present is skipped, so re-running is cheap and safe.
 #
-# Versions are NOT repeated here. The SDK packages and the Rust targets are read
-# from the `android-build` job in .github/workflows/ci.yml, so this script and CI
-# cannot disagree; the script refuses to run if it cannot parse them.
+# Versions are NOT repeated here: the SDK packages' are in pins.txt and the Rust
+# targets in the `android-build` job in .github/workflows/ci.yml, so this script
+# and CI cannot disagree. Unlike CI it installs through Google's own installer,
+# which checks each download against Google's list, not against pins.txt.
 #
 # It never edits your shell profile and never downloads Google's command-line
 # tools: with no SDK it prints how to get them. It does not run the emulator.
@@ -60,36 +61,22 @@ die() {
 ci_job="$(awk '/^  android-build:/{on=1; next} on && /^  [A-Za-z0-9_-]+:/{exit} on' "$ci_file")"
 [ -n "$ci_job" ] || die "no android-build job found in $ci_file; this script reads its versions from there"
 
-ci_packages=()
-while IFS= read -r line; do ci_packages+=("$line"); done < <(
-  printf '%s\n' "$ci_job" | awk '
-    /packages: >/ {on=1; next}
-    on && /;/ {gsub(/^[ \t]+|[ \t]+$/, ""); print; next}
-    on {exit}'
-)
 rust_targets=()
 while IFS= read -r line; do rust_targets+=("$line"); done < <(
   printf '%s\n' "$ci_job" | sed -n 's/^ *targets: *//p' | head -1 | tr ',' '\n'
 )
 
-platform_pkg=''
-ndk_pkg=''
-buildtools_pkg=''
-for p in ${ci_packages[@]+"${ci_packages[@]}"}; do
-  case "$p" in
-    platforms\;*) platform_pkg="$p" ;;
-  esac
-done
-# CI installs the build-tools and NDK that pins.txt pins.
+[ "${#rust_targets[@]}" -gt 0 ] || die "could not read the Rust targets from the android-build job in $ci_file"
+
+platform_version="$(bash scripts/pins.sh version android-platform)" # 37.0_r02
+api_level="${platform_version%%_*}"
+platform_pkg="platforms;android-$api_level"
 buildtools_pkg="build-tools;$(bash scripts/pins.sh version android-build-tools)"
 ndk_pkg="ndk;$(bash scripts/pins.sh version android-ndk)"
-{ [ -n "$platform_pkg" ] && [ "${#rust_targets[@]}" -gt 0 ]; } \
-  || die "could not read the platform and Rust targets from the android-build job in $ci_file"
 
 ndk_version="${ndk_pkg#ndk;}"
-api_level="${platform_pkg#platforms;android-}"
 image_pkg="system-images;android-${api_level};google_apis;x86_64"
-# CI does not pin these; they track the platform above or are unversioned.
+# The image tracks the platform above; platform-tools and emulator are unversioned.
 sdk_packages=("platform-tools" "$platform_pkg" "$buildtools_pkg" "$ndk_pkg" "emulator" "$image_pkg")
 
 problems=()
@@ -180,7 +167,7 @@ if [ "${#problems[@]}" -gt 0 ]; then
 fi
 
 # --- 2. SDK packages --------------------------------------------------------
-echo "== SDK packages (versions from $ci_file and pins.txt)"
+echo "== SDK packages (versions from pins.txt)"
 
 with_timeout() {
   if command -v timeout >/dev/null 2>&1; then timeout "${install_timeout}s" "$@"; else "$@"; fi

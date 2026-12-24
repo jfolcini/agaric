@@ -1,9 +1,10 @@
 # Every tool, toolchain and download the build fetches from outside the repo,
 # in one place (AGENTS.md § Supply-chain pinning). Workflows, composite
 # actions and the setup scripts read this file through scripts/pins.sh; the
-# lockfiles, Actions SHAs, the Gradle verification file and the file pins
-# (`FILE_PINS` in scripts/pins.mjs: `.nvmrc`, `rust-toolchain.toml`,
-# package.json's `packageManager`) pin the rest.
+# lockfiles, Actions SHAs and the Gradle verification file pin the rest. The
+# versions of node, rust and npm are not here but in `.nvmrc`,
+# `rust-toolchain.toml` and package.json's `packageManager` (`FILE_PINS` in
+# scripts/pins.mjs).
 #
 #   version <name> <version> <upstream>
 #   asset   <name> <platform> <sha256> <url>    `{version}` expands to the version
@@ -21,18 +22,20 @@
 #                    field into the build number; setup-java matches that form
 #   android-emulator newest stable-channel emulator build
 #   android-sdk:<pkg>;<major>   newest stable <pkg> release of that major
+#   android-archive:<package>   newest archive of that one SDK package, by the
+#                    API level and revision in its file name (`37.0_r02`)
+#   playwright:<browser>   the browser version of the Playwright package-lock.json
+#                    resolves; any difference is stale
 #   tauri-bundler:<tool>   the name tauri-bundler's prepare_tools fetches at the
 #                    Tauri CLI tag package-lock.json resolves; any difference
 #                    is stale
 #   docker:<repo>@<tag>    the digest the Docker Hub tag points to
 #   rust-nightly     today's nightly; flagged once the pin is 28 days old
 # Every pin names an upstream (scripts/pins.test.mjs). Left floating on
-# purpose: runner images, apt and brew packages; the Android platform and
-# emulator system image, which follow the app's target and test SDK levels
-# (`platforms;android-<N>`, `api-level`), not a release line; the Gradle
-# files `cargo tauri android init` generates; and the snaps publish-snap.yml's
-# build installs (snapcraft, LXD, the base and the GNOME and Mesa content
-# snaps), which the Snap Store serves by channel, with no digest to pin.
+# purpose: runner images, apt and brew packages; the Gradle files
+# `cargo tauri android init` generates; and the snaps publish-snap.yml's build
+# installs (snapcraft, LXD, the base and the GNOME and Mesa content snaps),
+# which the Snap Store serves by channel, with no digest to pin.
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
@@ -155,9 +158,42 @@ asset   type2-runtime linux-x86_64  2fca8b443c92510f1483a883f60061ad09b46b978b26
 # The image scripts/in-jammy.sh builds the Linux bundles in, for its glibc.
 version ubuntu-jammy  sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f docker:library/ubuntu@22.04
 
-# --- Toolchains whose installers take no hash (exact version is the pin) ---
-version temurin       17.0.21+100000002   temurin:17
-version android-emulator 16970787 android-emulator
-version android-ndk   27.3.13750724 android-sdk:ndk;27
-version android-build-tools 36.1.0 android-sdk:build-tools;36
+# --- Toolchains ---
+# The versions of rust, node and npm are in the files their own tools read.
+# rust's asset is the channel manifest, which has the sha256 of every component:
+# rustup installs, then `pins.sh verify-rust` compares what it installed from.
+asset   rust any  5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273 https://static.rust-lang.org/dist/channel-rust-{version}.toml
 version rust-nightly  2026-12-09  rust-nightly
+asset   rust-nightly any  cbe888c568b4c1863398a39cfafa8ea5df94e8fe4263dde3169bbc02f2bdc8fd https://static.rust-lang.org/dist/{version}/channel-rust-nightly.toml
+
+asset   node linux-x86_64    e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 https://nodejs.org/dist/v{version}/node-v{version}-linux-x64.tar.xz
+asset   node linux-aarch64   1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31 https://nodejs.org/dist/v{version}/node-v{version}-linux-arm64.tar.xz
+asset   node darwin-x86_64   9f749d88dc6e897408052afabe47634f9543b3f79a1e019324cbc8adba4c4862 https://nodejs.org/dist/v{version}/node-v{version}-darwin-x64.tar.xz
+asset   node darwin-arm64    b44dda7ea8b483f634fc68905757ce3f75f20a52467d748a12dfc364eb605960 https://nodejs.org/dist/v{version}/node-v{version}-darwin-arm64.tar.xz
+asset   node windows-x86_64  97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip
+asset   npm any  fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897 https://registry.npmjs.org/npm/-/npm-{version}.tgz
+
+# setup-java takes no hash: the exact version is the pin.
+version temurin       17.0.21+100000002   temurin:17
+
+# Unpacked by scripts/install-android-sdk.sh. Google names the NDK's and the
+# build-tools' files after another form of the version: change it before a bump.
+version android-platform     37.0_r02       android-archive:platforms;android-37.0
+asset   android-platform linux-x86_64      840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d https://dl.google.com/android/repository/platform-{version}.zip
+version android-build-tools  36.1.0         android-sdk:build-tools;36
+asset   android-build-tools linux-x86_64   a7b5889e4a79fcf3b0976bef40d401f4240fb1eed891d9d91169da1111e11d78 https://dl.google.com/android/repository/build-tools_r36.1_linux.zip
+version android-ndk          27.3.13750724  android-sdk:ndk;27
+asset   android-ndk linux-x86_64           601246087a682d1944e1e16dd85bc6e49560fe8b6d61255be2829178c8ed15d9 https://dl.google.com/android/repository/android-ndk-r27d-linux.zip
+version android-emulator     16970787       android-emulator
+asset   android-emulator linux-x86_64      a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26 https://dl.google.com/android/repository/emulator-linux_x64-{version}.zip
+version android-system-image 34_r04         android-archive:system-images;android-34;default;x86_64
+asset   android-system-image linux-x86_64  b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3 https://dl.google.com/android/repository/sys-img/android/x86_64-{version}.zip
+
+# The browsers of the Playwright in package-lock.json (scripts/install-chromium.sh):
+# a Playwright bump that moves them needs both bumped in the same commit.
+version chromium                160.0.8195.19 playwright:chromium
+asset   chromium linux-x86_64                 ba295919382ff9695960754ef033405f1143183b7e2801aeafa73371850e7e88 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-linux64.zip
+asset   chromium darwin-arm64                 37691c711e0ed456563003c0cb073508ad9785b5f79b2485c0a83c0df98e0a0b https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-mac-arm64.zip
+version chromium-headless-shell 160.0.8195.19 playwright:chromium-headless-shell
+asset   chromium-headless-shell linux-x86_64  0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-headless-shell-linux64.zip
+asset   chromium-headless-shell darwin-arm64  b3d3f679305164de15141ae6d47ee77684aeaf27df18385e0e511601e38ca3da https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-headless-shell-mac-arm64.zip

@@ -90,7 +90,7 @@ Xcode Command Line Tools (`xcode-select --install`). The rest installs via `brew
 
 ### Android
 
-**One command:** `just setup-android` (or `bash scripts/setup-android.sh`) installs everything below that is missing and skips what is present. It reads the SDK package versions and Rust targets from the `android-build` job in `.github/workflows/ci.yml`, so it cannot drift from CI. It checks Java 17 and the SDK (it never downloads Google's command-line tools; with no SDK it tells you where to get them), installs the SDK packages and the `spike_test` AVD, adds the Rust targets, and prints the `ANDROID_HOME` / `ANDROID_NDK_HOME` / `NDK_HOME` lines for your shell profile (it does not edit the profile). `--check` reports what it would do and changes nothing. `--init-project` also regenerates `src-tauri/gen/android` (`cargo tauri android init`, then `scripts/patch-android-build.sh`); it is opt-in because it wipes untracked files under that directory. The manual steps follow.
+**One command:** `just setup-android` (or `bash scripts/setup-android.sh`) installs everything below that is missing and skips what is present. It reads the SDK package versions from `pins.txt` and the Rust targets from the `android-build` job in `.github/workflows/ci.yml`, so it cannot drift from CI. It checks Java 17 and the SDK (it never downloads Google's command-line tools; with no SDK it tells you where to get them), installs the SDK packages and the `spike_test` AVD, adds the Rust targets, and prints the `ANDROID_HOME` / `ANDROID_NDK_HOME` / `NDK_HOME` lines for your shell profile (it does not edit the profile). `--check` reports what it would do and changes nothing. `--init-project` also regenerates `src-tauri/gen/android` (`cargo tauri android init`, then `scripts/patch-android-build.sh`); it is opt-in because it wipes untracked files under that directory. The manual steps follow.
 
 - Android SDK (cmdline-tools, platform-tools, build-tools).
 - Android NDK r27 (any 27.x patch; CI pins a specific build but local can float).
@@ -99,13 +99,13 @@ Xcode Command Line Tools (`xcode-select --install`). The rest installs via `brew
 
 Set `ANDROID_HOME` / `ANDROID_NDK_HOME` per Tauri's [Android setup](https://v2.tauri.app/start/prerequisites/#android).
 
-`sdkmanager` is now a deprecated wrapper around the `android` CLI, whose first run downloads it to `~/.android/bin` and hangs silently meanwhile. Package names take slashes, licenses need no separate step, and the platform is the one `.github/workflows/ci.yml` installs; the build-tools and NDK versions are the `android-build-tools` and `android-ndk` pins in `pins.txt` (`bash scripts/pins.sh version android-ndk`):
+`sdkmanager` is now a deprecated wrapper around the `android` CLI, whose first run downloads it to `~/.android/bin` and hangs silently meanwhile. Package names take slashes, licenses need no separate step, and the platform, build-tools and NDK versions are the `android-platform`, `android-build-tools` and `android-ndk` pins in `pins.txt` (`bash scripts/pins.sh version android-ndk`):
 
 ```bash
-android sdk install platform-tools platforms/android-36 "build-tools/$(bash scripts/pins.sh version android-build-tools)" \
+android sdk install platform-tools platforms/android-37.0 "build-tools/$(bash scripts/pins.sh version android-build-tools)" \
   "ndk/$(bash scripts/pins.sh version android-ndk)" \
-  emulator system-images/android-36/google_apis/x86_64
-avdmanager create avd -n spike_test -k "system-images;android-36;google_apis;x86_64"
+  emulator system-images/android-37.0/google_apis/x86_64
+avdmanager create avd -n spike_test -k "system-images;android-37.0;google_apis;x86_64"
 ```
 
 `android emulator create` can neither name the AVD nor pick its image, so the `spike_test` AVD that [AGENTS.md § Android](../AGENTS.md#android) launches comes from `avdmanager`.

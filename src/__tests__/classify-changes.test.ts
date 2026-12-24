@@ -986,6 +986,8 @@ describe('classify-changes.sh', () => {
     'src-tauri/agaric-sync/src/sync_daemon/android_multicast.rs',
     'src-tauri/agaric-sync/src/sync_daemon/android_network_block.rs',
     'scripts/patch-android-build.sh',
+    'scripts/install-android-sdk.sh',
+    'pins.txt',
     'package-lock.json',
   ])('%s is a dependency, Android-package or Android-only path: the APK builds', (path) => {
     expect(classify([path])).toMatchObject({ android: 'true' })

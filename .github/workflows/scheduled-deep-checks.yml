@@ -1649,9 +1649,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every shard's output
@@ -1963,9 +1963,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every group's reports
@@ -2100,9 +2100,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download cargo-mutants survivor list
@@ -2867,9 +2867,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download per-target fuzz status
@@ -3099,7 +3099,7 @@ jobs:
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
 
       - name: Install sqruff (sha256-checked)
-        uses: ./.github/actions/install-sqruff
+        run: bash scripts/pins.sh install sqruff
 
       - name: Install cargo plugins via prebuilt binaries
         # cargo-deny/cargo-machete are invoked by prek Rust hooks.
@@ -3271,9 +3271,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Compare every pin with its upstream
@@ -3487,9 +3487,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: File, update or close the single scheduled-failure tracking issue

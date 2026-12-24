@@ -1461,10 +1461,8 @@ jobs:
       # what it restored. zizmor's `cache-poisoning` audit flags this shape
       # (High), and it is not something to suppress on a lane that publishes.
       #
-      # The cost is release wall-clock only: a cold Rust build plus the
-      # ~5-6 min `cargo install tauri-cli` compile the step below now always
-      # takes. Correctness is unaffected (the build is simply reproducible
-      # from source), and no release is on a wall-clock critical path.
+      # The cost is release wall-clock only: a cold Rust build. Correctness is
+      # unaffected (the build is simply reproducible from source), and no release is on a wall-clock critical path.
       # `timeout-minutes` was raised 60 → 90 in the same change to pay for
       # it (see the derivation on the job). Do NOT re-add a cache step here
       # to speed the release up; if the job ever runs out of budget again,
@@ -1489,13 +1487,8 @@ jobs:
           distribution: temurin
           java-version: ${{ steps.pins.outputs.temurin }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: >
-            platforms;android-36
-            build-tools;${{ steps.pins.outputs.android_build_tools }}
-            ndk;${{ steps.pins.outputs.android_ndk }}
+      - name: Install the Android platform, build-tools and NDK (sha256-checked)
+        run: bash scripts/install-android-sdk.sh
 
       - name: Install Node.js
         # No npm cache on a publishing lane (#3542) — same rationale as the
@@ -1523,31 +1516,6 @@ jobs:
         # `build` can proceed past validation.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
-      - name: Install Tauri CLI
-        # Install `cargo-tauri` at the exact version package.json pins, and
-        # verify the version before trusting whatever is already on PATH.
-        # The `have != want` guard used to exist because `cache-bin: 'true'`
-        # on the (now removed, #3542) Rust cache step could restore a stale
-        # `cargo-tauri` from an earlier dependency pin. Nothing warms
-        # `~/.cargo/bin` on this job anymore, so in practice `have` is empty
-        # and the compile always runs (~5-6 min) — the guard is kept anyway
-        # because it is what makes the pin authoritative rather than
-        # advisory, and it must keep working if a runner image ever ships a
-        # `cargo-tauri` of its own.
-        shell: bash
-        run: |
-          set -euo pipefail
-          want="$(node -p "require('./package.json').devDependencies['@tauri-apps/cli']")"
-          if [[ ! "$want" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::@tauri-apps/cli must be an exact stable version, got '$want'"
-            exit 1
-          fi
-          have="$(cargo tauri --version 2>/dev/null | awk 'NR == 1 { print $2 }' || true)"
-          if [ "$have" != "$want" ]; then
-            cargo install tauri-cli --version "$want" --locked --force
-          fi
-          cargo tauri --version
-
       - name: Initialize Tauri Android project
         # Same scaffold-reset dance as ci.yml's android-build: stash the
         # tracked overrides under src-tauri/gen/android/, wipe the dir,
@@ -1568,7 +1536,8 @@ jobs:
             rm -rf src-tauri/gen/android
           fi
 
-          cargo tauri android init
+          # The npm CLI, as in ci.yml: package-lock.json has its digest.
+          npm run tauri -- android init
 
           if [ -n "$(find "$OVERRIDES" -mindepth 1 -print -quit)" ]; then
             cp -R "$OVERRIDES/." src-tauri/gen/android/
@@ -1597,7 +1566,7 @@ jobs:
       # Both outputs, named: the APK is the release asset people install, the
       # App Bundle is what Google Play takes (publish-play.yml).
       - name: Build Android APK and App Bundle (aarch64 release, unsigned)
-        run: cargo tauri android build --target aarch64 --apk --aab
+        run: npm run tauri -- android build --target aarch64 --apk --aab
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
 

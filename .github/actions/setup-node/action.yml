@@ -3,8 +3,7 @@ description: >-
   `actions/setup-node` plus the npm that `package.json` pins. No Node release
   bundles npm 12 yet, so every job that resolves dependencies installs the
   `packageManager` pin on top of Node's own npm. Assumes the repository is
-  already checked out. A job that only runs `node scripts/…` keeps plain
-  `actions/setup-node` with `package-manager-cache: false`.
+  already checked out.
 
 inputs:
   node-version:
@@ -22,9 +21,42 @@ inputs:
     required: false
     default: 'true'
 
+  npm:
+    description: "`false` keeps Node's own npm, for a job that only runs `node scripts/…`."
+    required: false
+    default: 'true'
+
 runs:
   using: composite
   steps:
+    - name: Fetch the pinned Node (sha256-checked)
+      # Into the tool cache, where the step below finds it and downloads nothing.
+      # An explicit `node-version` is not the pin, so that one it downloads itself.
+      if: inputs.node-version == ''
+      shell: bash
+      run: |
+        set -euo pipefail
+        platform="$(bash scripts/pins.sh platform)"
+        case "$platform" in *-x86_64) arch=x64 ;; *) arch=arm64 ;; esac
+        cache="$RUNNER_TOOL_CACHE"
+        if [ "$RUNNER_OS" = Windows ]; then cache="$(cygpath -u "$cache")"; fi
+        dir="$cache/node/$(bash scripts/pins.sh version node)/$arch"
+        # Already in the runner image.
+        [ ! -e "$dir.complete" ] || exit 0
+        tmp="$(mktemp -d)"
+        bash scripts/pins.sh fetch node "$platform" "$tmp/node"
+        mkdir "$tmp/out"
+        if [ "$RUNNER_OS" = Windows ]; then
+          7z x -y -o"$(cygpath -w "$tmp/out")" "$(cygpath -w "$tmp/node")" >/dev/null
+        else
+          tar -xf "$tmp/node" -C "$tmp/out"
+        fi
+        rm -rf "$dir"
+        mkdir -p "$(dirname "$dir")"
+        mv "$tmp"/out/node-* "$dir"
+        touch "$dir.complete"
+        rm -rf "$tmp"
+
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -35,5 +67,6 @@ runs:
         package-manager-cache: ${{ inputs.package-manager-cache }}
 
     - name: Install the pinned npm (package.json packageManager)
+      if: inputs.npm != 'false'
       shell: bash
       run: bash scripts/require-npm.sh --install

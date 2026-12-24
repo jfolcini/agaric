@@ -5,8 +5,8 @@
 //
 //   node scripts/pins.mjs bump <name> <version> [--allow-young]   rewrite the
 //       version and recompute every asset's sha256 from the new download
-//       (fetched, never run). `node` bumps .nvmrc, `rust` rust-toolchain.toml,
-//       `npm` package.json's packageManager. A version younger than
+//       (fetched, never run). `node` also bumps .nvmrc, `rust`
+//       rust-toolchain.toml, `npm` package.json's packageManager. A version younger than
 //       COOLDOWN_DAYS, or of unknown age, is refused without --allow-young.
 //   node scripts/pins.mjs stale                   list pins behind upstream;
 //       exit 1 if any is, or if an upstream could not be read (fail closed).
@@ -78,7 +78,7 @@ export function parsePins(text) {
     }
   })
   for (const a of assets) {
-    if (!versions.has(a.name))
+    if (!versions.has(a.name) && !FILE_PINS.some((p) => p.name === a.name))
       throw new Error(`pins.txt:${a.line + 1}: asset ${a.name} has no version line`)
   }
   return { versions, assets }
@@ -93,12 +93,15 @@ export const expandUrl = (url, version) => url.replaceAll('{version}', version)
  */
 export async function bumpText(text, name, version, sha256Of, checkAge) {
   const { versions, assets } = parsePins(text)
-  const pin = versions.get(name)
+  const pin = versions.get(name) ?? FILE_PINS.find((p) => p.name === name)
   if (!pin) throw new Error(`pins.txt has no version line for ${name}`)
   const lines = text.split('\n')
-  lines[pin.line] = lines[pin.line].replace(/^(\s*version\s+\S+\s+)\S+/, `$1${version}`)
+  if (pin.line !== undefined)
+    lines[pin.line] = lines[pin.line].replace(/^(\s*version\s+\S+\s+)\S+/, `$1${version}`)
   for (const a of assets.filter((x) => x.name === name)) {
     const sha = await sha256Of(expandUrl(a.url, version))
+    if (sha === a.sha256 && !a.url.includes('{version}') && version !== pin.version)
+      throw new Error(`${a.url} is still the file pinned now; put the new one's name in pins.txt`)
     lines[a.line] = lines[a.line].replace(a.sha256, sha)
   }
   await checkAge(pin)
@@ -175,6 +178,19 @@ export const UPSTREAMS = {
     const r = await http.json(`https://hub.docker.com/v2/repositories/${repo}/tags/${tag}`)
     return { version: r.digest, publishedAt: r.tag_last_pushed, exact: true }
   },
+  // The browser build the Playwright in package-lock.json drives. Exact: any
+  // other one is a build that Playwright does not look for.
+  async playwright(browser, http, ctx) {
+    const lock =
+      ctx.packageLock ?? JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'))
+    const { version: tag } = lock.packages['node_modules/playwright-core']
+    const { browsers } = await http.json(
+      `https://raw.githubusercontent.com/microsoft/playwright/v${tag}/packages/playwright-core/browsers.json`,
+    )
+    const version = browsers.find((b) => b.name === browser)?.browserVersion
+    if (!version) throw new Error(`no ${browser} in Playwright ${tag}'s browsers.json`)
+    return { version, exact: true }
+  },
   // The AppImage tools tauri-bundler's `prepare_tools` downloads, as named at
   // the tag of the Tauri CLI package-lock.json resolves. Not a version line:
   // any difference means the CLI now fetches a file pins.txt does not verify.
@@ -208,6 +224,18 @@ export const UPSTREAMS = {
       .toSorted(compareVersions)
     if (found.length === 0) throw new Error(`no stable ${line}.x in repository2-3.xml`)
     return { version: found.at(-1) }
+  },
+  // `platforms;android-37.0` is the newest archive of that one package, as the
+  // revision its file name ends with: `37.0_r02`.
+  async 'android-archive'(path, http) {
+    const list = path.startsWith('system-images;')
+      ? 'sys-img/android/sys-img2-3.xml'
+      : 'repository2-3.xml'
+    const xml = await http.text(`https://dl.google.com/android/repository/${list}`)
+    const [, body = ''] = xml.split(`<remotePackage path="${path}">`)
+    const version = body.split('</remotePackage>')[0].match(/-(\d[\d.]*_r\d+)\.zip</)?.[1]
+    if (!version) throw new Error(`no ${path} archive in ${list}`)
+    return { version }
   },
   async npm(name, http, ctx = {}) {
     const r = await http.json(`https://registry.npmjs.org/${name}`)
@@ -389,14 +417,6 @@ async function main(argv) {
       if (flag) return
       assertCooled(name, version, await publishedAt(pin, version, lastModified, httpClient()))
     }
-    const file = FILE_PINS.find((p) => p.name === name)
-    if (file) {
-      await checkAge(file, [])
-      const path = join(ROOT, file.file)
-      writeFileSync(path, file.write(readFileSync(path, 'utf8'), version))
-      console.log(`${file.file}: ${version}`)
-      return 0
-    }
     const before = readFileSync(pinsPath, 'utf8')
     const lastModified = []
     const after = await bumpText(
@@ -407,6 +427,11 @@ async function main(argv) {
       (pin) => checkAge(pin, lastModified),
     )
     writeFileSync(pinsPath, after)
+    const file = FILE_PINS.find((p) => p.name === name)
+    if (file) {
+      const path = join(ROOT, file.file)
+      writeFileSync(path, file.write(readFileSync(path, 'utf8'), version))
+    }
     console.log(`pins.txt: ${name} -> ${version}; review the sha256 diff before committing`)
     return 0
   }

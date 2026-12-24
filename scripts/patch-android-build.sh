@@ -6,11 +6,13 @@
 #
 #   - minSdk: 24 -> 30          (Android 11, Sep 2020 — our platform baseline)
 #   - targetSdk: -> 36          (fails closed; why at the sed below)
+#   - buildToolsVersion: -> the android-build-tools pin
 #   - jvmTarget: "1.8" -> "17"  (Java 17 LTS, matches JAVA_HOME in CI)
 #   - compileOptions.sourceCompatibility / targetCompatibility = VERSION_17
 #   - distributionSha256Sum in the Gradle wrapper properties, so the wrapper
 #     refuses a Gradle distribution that differs from the one we vetted, and
 #     retries for its download.
+#   - android.builder.sdkDownload=false, so Gradle installs no SDK package.
 #   - asserts gradle/verification-metadata.xml is present, so Gradle checks
 #     every dependency's sha256 (regenerate: scripts/update-gradle-verification.sh).
 #   - launcher icons: replace Tauri's generic placeholder with the agaric
@@ -82,9 +84,17 @@ if ! grep -qE '^\s*targetSdk = 36$' "$FILE"; then
   exit 1
 fi
 
+# The build-tools pins.txt pins; AGP otherwise asks for its own default.
+build_tools="$(bash "$(dirname "$0")/pins.sh" version android-build-tools)"
+sed -i.bak -E '/^\s*buildToolsVersion = /d; s/^(\s*)compileSdk = .*/&\n\1buildToolsVersion = "'"$build_tools"'"/' "$FILE"
+if ! grep -qE "^\s*buildToolsVersion = \"$build_tools\"$" "$FILE"; then
+  echo "error: no 'compileSdk = ' line in $FILE to set buildToolsVersion after; re-derive the pattern" >&2
+  exit 1
+fi
+
 rm -f "$FILE.bak"
 
-echo "patched $FILE — minSdk=30, targetSdk=36, jvmTarget=17, Java 17 compileOptions"
+echo "patched $FILE — minSdk=30, targetSdk=36, jvmTarget=17, Java 17 compileOptions, buildTools=$build_tools"
 
 # ── Gradle wrapper checksum ───────────────────────────────────────────
 # The wrapper downloads Gradle at build time; distributionSha256Sum makes it
@@ -126,6 +136,15 @@ rm -f "$WRAPPER.bak"
 } >>"$WRAPPER"
 
 echo "patched $WRAPPER — distributionSha256Sum pinned, download retried"
+
+# ── SDK packages ──────────────────────────────────────────────────────
+# Gradle would download a missing SDK package itself, unchecked. A build that
+# needs one names it and stops instead.
+PROPERTIES="src-tauri/gen/android/gradle.properties"
+if ! grep -qx 'android.builder.sdkDownload=false' "$PROPERTIES"; then
+  printf '\nandroid.builder.sdkDownload=false\n' >>"$PROPERTIES"
+fi
+echo "patched $PROPERTIES — no SDK downloads from Gradle"
 
 # ── Backup opt-out (#6538) ────────────────────────────────────────────
 # The tracked overrides keep the device identity and the vault out of Auto
