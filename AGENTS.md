@@ -50,7 +50,7 @@ just e2e-bridge e2e/<file>.spec.ts               # Playwright specs on the real 
 just e2e-related --range origin/main...HEAD      # the e2e specs a change can affect, per lane: run them before a push
 cargo tauri android build --target aarch64 --debug
 prek run --all-files                             # every pre-commit hook
-prek run --hook-stage manual --all-files         # the CI-only hooks (self-tests, baselines) the lint job also runs
+prek run --hook-stage manual --all-files         # the manual-stage hooks (self-tests, baselines): run at push and by the lint job
 scripts/push.sh                                  # push after a Rust change (runs the pre-push verify first)
 ```
 
@@ -201,7 +201,7 @@ The hook list in `prek.toml` is capped (`scripts/check-hook-budget.mjs`). Adding
 
 1. The defect has occurred; cite where.
 2. Nothing else already catches it (`rustc`, `tsc`, `oxlint`, `clippy`, `sqruff`, `typos`, `knip`, a test, another guard).
-3. It runs in under 500 ms, or is CI-only (`stages = ["manual"]`).
+3. It runs in under 500 ms, or runs only at push and in CI (`stages = ["manual"]`).
 4. It fails loudly: file, line, fix.
 5. It fails closed: an input it cannot parse, or a scan that could not look (empty selector, missing root, unreadable file), is a violation, never "found nothing".
 
