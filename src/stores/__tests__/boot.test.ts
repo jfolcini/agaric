@@ -100,16 +100,19 @@ describe('useBootStore', () => {
     },
   )
 
-  it("sends a phone's start that failed for a technical reason to the recent apps", async () => {
-    mockOutcome = { kind: 'hard-error', error: new BootFailure('Database error: malformed') }
+  it.each(['malformed', 'Snapshot error: unreadable'])(
+    "sends a phone's start that failed for a technical reason to the recent apps: %s",
+    async (cause) => {
+      mockOutcome = { kind: 'hard-error', error: new BootFailure(`Database error: ${cause}`) }
 
-    await useBootStore.getState().boot()
+      await useBootStore.getState().boot()
 
-    expect(useBootStore.getState()).toMatchObject({
-      error: 'malformed',
-      advice: t('boot.failedToStartHintPhone'),
-    })
-  })
+      expect(useBootStore.getState()).toMatchObject({
+        error: cause,
+        advice: t('boot.failedToStartHintPhone'),
+      })
+    },
+  )
 
   it('keeps the code that names the log line of a failure whose cause only the log holds', async () => {
     const message = 'an internal error occurred (err: 01ABC)'

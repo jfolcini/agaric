@@ -3,14 +3,18 @@
  * a BlockTree on screen does not fetch the dialog chunks. The stubs render
  * whenever mounted, which is what the gate controls.
  */
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 
 vi.mock('@/components/dialogs/QueryBuilderModal', () => ({
-  QueryBuilderModal: () => <div data-testid="query-builder-stub" />,
+  QueryBuilderModal: ({ onSave }: { onSave: (expression: string) => void }) => (
+    <button type="button" data-testid="query-builder-stub" onClick={() => onSave('tag:x')}>
+      save
+    </button>
+  ),
 }))
 vi.mock('@/components/EmojiPicker/EmojiPickerDialog', () => ({
   EmojiPickerDialog: () => <div data-testid="emoji-picker-stub" />,
@@ -24,6 +28,7 @@ vi.mock('@/components/attachments/MeetingDialog', () => ({
   MeetingDialog: ({ linkBlockId, open }: { linkBlockId: string; open: boolean }) => (
     <div data-testid="meeting-stub" data-open={open}>
       {linkBlockId}
+      <input aria-label="title" />
     </div>
   ),
 }))
@@ -31,13 +36,28 @@ vi.mock('@/components/block-tree/MoveToPageDialog', () => ({
   MoveToPageDialog: ({ excludedIds, open }: { excludedIds: string[]; open: boolean }) => (
     <div data-testid="move-to-page-stub" data-open={open}>
       {excludedIds}
+      <input aria-label="search" />
     </div>
   ),
 }))
 vi.mock('@/components/editor/BlockHistorySheet', () => ({
-  BlockHistorySheet: ({ blockId, open }: { blockId: string; open: boolean }) => (
+  BlockHistorySheet: ({
+    blockId,
+    open,
+    onOpenChange,
+  }: {
+    blockId: string
+    open: boolean
+    onOpenChange: (open: boolean) => void
+  }) => (
     <div data-testid="history-sheet-stub" data-open={open}>
       {blockId}
+      <button type="button" onClick={() => onOpenChange(true)}>
+        open
+      </button>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        close
+      </button>
     </div>
   ),
 }))
@@ -65,6 +85,8 @@ interface Open {
   moving?: string | null
   historyBlockId?: string | null
   propertyDrawerBlockId?: string | null
+  handleQuerySave?: (expression: string) => Promise<void>
+  setHistoryBlockId?: (id: unknown) => void
 }
 
 function dialogs(open: Open) {
@@ -72,7 +94,7 @@ function dialogs(open: Open) {
     <BlockTreeDialogs
       queryBuilderOpen={open.queryBuilderOpen ?? false}
       setQueryBuilderOpen={vi.fn()}
-      handleQuerySave={vi.fn()}
+      handleQuerySave={open.handleQuerySave ?? vi.fn()}
       emojiPickerOpen={open.emojiPickerOpen ?? false}
       setEmojiPickerOpen={vi.fn()}
       handleEmojiSelect={vi.fn()}
@@ -85,7 +107,7 @@ function dialogs(open: Open) {
           : { excludedIds: [open.moving], searchPages: vi.fn(), onPick: vi.fn(), onClose: vi.fn() }
       }
       historyBlockId={open.historyBlockId ?? null}
-      setHistoryBlockId={vi.fn()}
+      setHistoryBlockId={open.setHistoryBlockId ?? vi.fn()}
       propertyDrawerBlockId={open.propertyDrawerBlockId ?? null}
       setPropertyDrawerBlockId={vi.fn()}
     />
@@ -133,9 +155,9 @@ describe('BlockTreeDialogs', () => {
       moving: 'BLOCK_X',
       historyBlockId: 'BLOCK_H',
     })
-    await screen.findByTestId('meeting-stub')
-    await screen.findByTestId('move-to-page-stub')
-    await screen.findByTestId('history-sheet-stub')
+    for (const id of ['meeting-stub', 'move-to-page-stub', 'history-sheet-stub']) {
+      expect(await screen.findByTestId(id)).toHaveAttribute('data-open', 'true')
+    }
 
     rerender(dialogs({}))
     for (const [id, block] of [
@@ -151,6 +173,35 @@ describe('BlockTreeDialogs', () => {
     expect(screen.getByTestId('history-sheet-stub')).toHaveTextContent('BLOCK_I')
     rerender(dialogs({}))
     expect(screen.getByTestId('history-sheet-stub')).toHaveTextContent('BLOCK_I')
+  })
+
+  it.each([
+    ['meeting-stub', { meetingBlockId: 'BLOCK_M' }],
+    ['move-to-page-stub', { moving: 'BLOCK_X' }],
+  ])('starts the window empty when it opens again: %s', async (id, open) => {
+    const { rerender } = renderDialogs(open)
+    const field = within(await screen.findByTestId(id)).getByRole('textbox')
+    fireEvent.change(field, { target: { value: 'typed before' } })
+    rerender(dialogs({}))
+    expect(within(screen.getByTestId(id)).getByRole('textbox')).toHaveValue('typed before')
+    rerender(dialogs(open))
+    expect(within(screen.getByTestId(id)).getByRole('textbox')).toHaveValue('')
+  })
+
+  it('lets go of the block when its history closes, and only then', async () => {
+    const setHistoryBlockId = vi.fn()
+    renderDialogs({ historyBlockId: 'BLOCK_H', setHistoryBlockId })
+    fireEvent.click(await screen.findByRole('button', { name: 'open' }))
+    expect(setHistoryBlockId).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    expect(setHistoryBlockId).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('hands on the query that was built', async () => {
+    const handleQuerySave = vi.fn(() => Promise.resolve())
+    renderDialogs({ queryBuilderOpen: true, handleQuerySave })
+    fireEvent.click(await screen.findByRole('button', { name: 'save' }))
+    expect(handleQuerySave).toHaveBeenCalledExactlyOnceWith('tag:x')
   })
 
   it('has no a11y violations', async () => {
