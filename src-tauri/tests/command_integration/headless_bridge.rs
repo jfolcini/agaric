@@ -119,6 +119,43 @@ fn a_kept_vault_is_what_every_later_reset_opens() {
     );
 }
 
+/// A connection of the closed app can outlive its pools, and as the template's
+/// last one it folds the `-wal` in and deletes it on closing.
+#[test]
+fn a_connection_closing_on_the_template_does_not_break_a_copy() {
+    use sqlx::{ConnectOptions as _, Connection as _};
+    let root = tempfile::TempDir::new().unwrap();
+    let mut bridge = Bridge::start(root.path()).expect("start the bridge");
+    let spaces = invoke(&mut bridge, "list_spaces", json!({})).expect("list_spaces");
+    let late = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(root.path().join("template").join("notes.db"))
+        .busy_timeout(WAIT);
+    // Not joined: it ends when the vault is gone, or with the test's process.
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        runtime.block_on(async {
+            while let Ok(mut conn) = late.connect().await {
+                let _ = sqlx::query("SELECT count(*) FROM blocks")
+                    .execute(&mut conn)
+                    .await;
+                let _ = conn.close().await;
+            }
+        });
+    });
+
+    for _ in 0..20 {
+        call(&mut bridge, json!({ "op": "reset" })).expect("reset");
+        assert_eq!(
+            invoke(&mut bridge, "list_spaces", json!({})).expect("list_spaces"),
+            spaces,
+            "a copy holds what the template does"
+        );
+    }
+}
+
 /// The payloads of the frames queued for `event`, oldest first. The app emits
 /// on its own schedule too (a write's rebuild follows it with a second
 /// `block:properties-changed`), so a check reads one event's frames, not all.

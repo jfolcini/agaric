@@ -196,7 +196,7 @@ impl Bridge {
     fn open_copy(&mut self) -> Result<(), String> {
         self.copies += 1;
         self.open = self.root.join(format!("vault-{}", self.copies));
-        copy_dir(&self.template, &self.open)
+        copy_vault(&self.template, &self.open)
             .map_err(|e| format!("copy the template to {}: {e}", self.open.display()))?;
         self.app = Some(
             HeadlessApp::boot(&self.open)
@@ -222,10 +222,30 @@ async fn settled(materializer: &crate::materializer::Materializer) -> Result<(),
     Ok(())
 }
 
+/// Through SQLite for the database: a connection the closed app began to open
+/// can still fold the `-wal` in and delete it, so a copy of the files could
+/// miss one, or the commits in it.
+fn copy_vault(from: &Path, to: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    copy_dir(from, to)?;
+    tauri::async_runtime::block_on(crate::db::snapshot_vault(
+        &from.join(crate::db::VAULT_DB_FILE),
+        &to.join(crate::db::VAULT_DB_FILE),
+    ))?;
+    Ok(())
+}
+
+/// Everything under `from` but the database and its `-wal` and `-shm`.
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(crate::db::VAULT_DB_FILE)
+        {
+            continue;
+        }
         let target = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy_dir(&entry.path(), &target)?;
