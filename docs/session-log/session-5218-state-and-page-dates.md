@@ -1,4 +1,4 @@
-# Session 5215 — One name for the task state, and journal pages by their date in filters
+# Session 5218 — One name for the task state, and journal pages by their date in filters
 
 Two things seen while looking at the filter menus for #7603; the maintainer asked for both.
 
