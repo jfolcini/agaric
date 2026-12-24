@@ -454,6 +454,9 @@ if ! have cargo; then
   warn "Skipping the cargo-based tools (cargo-deny, sqlx-cli, …)."
 else
   ensure_cargo_binstall
+  # just first: every documented command goes through it, a tool below that has
+  # no prebuilt compiles for minutes, and a session works meanwhile.
+  cargo_get_pinned just "$(pin version just)"
   cargo_get_pinned cargo-deny "$(pinned_version_for cargo-deny)"
   cargo_get_pinned cargo-machete "$(pinned_version_for cargo-machete)"
   cargo_get_pinned sqruff "$(pinned_version_for sqruff)" sqruff "$SQRUFF_VERSION_AWK"
@@ -506,7 +509,6 @@ fi
 # --- Tools only the pre-push stage and the verifier need -------------------
 if have cargo; then
   install_nextest
-  cargo_get_pinned just "$(pin version just)"
   install_lychee
   install_sqlx_cli
 fi
