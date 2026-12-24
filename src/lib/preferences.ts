@@ -1043,8 +1043,10 @@ const LANGUAGE_PREFERENCE: PreferenceDefinition<LanguagePreference> = {
   serialize: identity,
 }
 
-/** The looks (`LOOKS`, `src/lib/looks.ts`). */
-export type Look = 'plain' | 'spore'
+/** The looks (`LOOKS`, `src/lib/looks.ts`), in the order Settings shows them. */
+export const LOOK_NAMES = ['plain', 'spore', 'fly-agaric', 'foxfire'] as const
+
+export type Look = (typeof LOOK_NAMES)[number]
 
 /** What is stored: `default` only before a device's first start with looks (`applyStoredTheme`). */
 export type LookPreference = 'default' | Look
@@ -1055,10 +1057,7 @@ const LOOK_PREFERENCE: PreferenceDefinition<LookPreference> = {
   scope: 'device',
   version: 1,
   defaultValue: 'default',
-  parse: (raw) => {
-    if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
-    throw new Error(`invalid look: ${raw}`)
-  },
+  parse: oneOf(['default', ...LOOK_NAMES]),
   serialize: identity,
 }
 

@@ -6,13 +6,18 @@
 import sporeAgenda from '@/assets/spore/agenda.svg?raw'
 import sporePages from '@/assets/spore/pages.svg?raw'
 import sporeTrash from '@/assets/spore/trash.svg?raw'
+import type { DayPicture } from '@/lib/day-picture'
+import { drawFlyAgaricCap } from '@/lib/fly-agaric-cap'
+import { drawFoxfire } from '@/lib/foxfire'
 import type { Look, NoteFont } from '@/lib/preferences'
-import { type DayPicture, drawSporePrint } from '@/lib/spore-print'
+import { drawSporePrint } from '@/lib/spore-print'
 
 /** The empty screens a look has a drawing for. */
 export type EmptyScreen = 'trash' | 'agenda' | 'pages'
 
 export type DrawDay = (context: CanvasRenderingContext2D, picture: DayPicture) => void
+
+const SCREENS = { trash: sporeTrash, agenda: sporeAgenda, pages: sporePages }
 
 export const LOOKS = {
   plain: {
@@ -27,7 +32,21 @@ export const LOOKS = {
     description: 'settings.lookSporeHelp',
     noteFont: 'literata',
     drawDay: drawSporePrint,
-    empty: { trash: sporeTrash, agenda: sporeAgenda, pages: sporePages },
+    empty: SCREENS,
+  },
+  'fly-agaric': {
+    label: 'settings.lookFlyAgaric',
+    description: 'settings.lookFlyAgaricHelp',
+    noteFont: 'inter',
+    drawDay: drawFlyAgaricCap,
+    empty: SCREENS,
+  },
+  foxfire: {
+    label: 'settings.lookFoxfire',
+    description: 'settings.lookFoxfireHelp',
+    noteFont: 'inter',
+    drawDay: drawFoxfire,
+    empty: SCREENS,
   },
 } as const satisfies Record<
   Look,

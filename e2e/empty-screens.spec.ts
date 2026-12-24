@@ -1,5 +1,5 @@
 /**
- * The Spore print look's drawings on empty screens (#7594): each stands over the
+ * The drawings on empty screens in every look but Plain (#7594): each stands over the
  * words the screen has anyway, in the colours of the theme that is on. A search with no
  * match has none, and Plain keeps the icon.
  */

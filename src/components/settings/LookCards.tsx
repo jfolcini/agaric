@@ -12,10 +12,8 @@ import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
 import { useLook } from '@/hooks/useLook'
 import { useTheme } from '@/hooks/useTheme'
 import { LOOKS } from '@/lib/looks'
-import type { Look } from '@/lib/preferences'
+import { LOOK_NAMES, type Look } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
-
-const LOOK_NAMES = Object.keys(LOOKS) as Look[]
 
 /** A spore print at a tile's size, where the day's own drawing would be noise. */
 const PRINT = Array.from({ length: 72 }, (_, i) => {
@@ -24,6 +22,55 @@ const PRINT = Array.from({ length: 72 }, (_, i) => {
     `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`
   return `M${at(i % 2 === 0 ? 6 : 22)}L${at(44)}`
 }).join('')
+
+const CORNER = 'absolute top-0 right-0 size-12'
+
+/** Each look's own small drawing, and how it sets a title. */
+const CARDS: Record<Look, { drawing: React.ReactNode; title: string }> = {
+  plain: { drawing: null, title: 'font-semibold' },
+  spore: {
+    drawing: (
+      <svg
+        viewBox="-46 0 46 46"
+        className={cn(CORNER, 'stroke-date-due-foreground opacity-60')}
+        strokeWidth="0.9"
+      >
+        <path d={PRINT} />
+      </svg>
+    ),
+    title: 'font-semibold',
+  },
+  'fly-agaric': {
+    drawing: (
+      <svg viewBox="-46 -46 46 46" className={cn(CORNER, 'top-auto bottom-0 fill-brand')}>
+        <circle r="42" />
+        <path
+          d="M-14-9h.01M-27-6h.01M-20-22h.01M-6-24h.01M-34-16h.01M-12-35h.01M-28-27h.01M-3-9h.01"
+          className="stroke-background dark:stroke-foreground"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+      </svg>
+    ),
+    title: 'font-bricolage font-extrabold',
+  },
+  foxfire: {
+    drawing: (
+      <svg viewBox="0 0 46 46" className={cn(CORNER, 'top-auto bottom-0 fill-brand stroke-brand')}>
+        <path
+          d="M13 46Q16 34 14 24M29 46Q25 28 29 13M39 46Q37 38 39 32"
+          fill="none"
+          strokeWidth="1.5"
+        />
+        <path
+          stroke="none"
+          d="M6 25Q7 15 14 15T22 25Q14 28 6 25ZM18 14Q19 2 29 2T40 14Q29 18 18 14ZM33 33Q34 26 39 26T45 33Q39 35 33 33Z"
+        />
+      </svg>
+    ),
+    title: 'font-normal tracking-tight',
+  },
+}
 
 export function LookCards(): React.ReactElement {
   const { t } = useTranslation()
@@ -66,16 +113,8 @@ export function LookCards(): React.ReactElement {
                 NOTE_FONT_CARDS.find(({ value }) => value === LOOKS[name].noteFont)?.face,
               )}
             >
-              {name === 'spore' && (
-                <svg
-                  viewBox="-46 0 46 46"
-                  className="absolute top-0 right-0 size-12 stroke-date-due-foreground opacity-60"
-                  strokeWidth="0.9"
-                >
-                  <path d={PRINT} />
-                </svg>
-              )}
-              <span className="text-2xl leading-none font-semibold">Aa</span>
+              {CARDS[name].drawing}
+              <span className={cn('text-2xl leading-none', CARDS[name].title)}>Aa</span>
               <span className="text-sm font-normal">{t('settings.noteFontSample')}</span>
             </span>
           </ToggleGroupCard>

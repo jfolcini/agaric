@@ -353,7 +353,7 @@ function DaySectionInner({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 coarse:gap-y-6">
             <Heading
               className={cn(
-                'font-note',
+                'font-title',
                 dayHeader
                   ? 'text-xl font-semibold tracking-tight'
                   : headingLevel === 'h2'

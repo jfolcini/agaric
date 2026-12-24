@@ -1169,7 +1169,7 @@ describe('FeaturePageHeader', () => {
 
   it('large sizes the title as a page’s own', () => {
     render(<FeaturePageHeader title="Wednesday" large />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-3xl')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-title')
   })
 
   it('names the title and puts a line under it, when given them', async () => {

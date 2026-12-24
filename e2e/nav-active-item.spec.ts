@@ -22,7 +22,16 @@ async function expectHoverDiffersFromActive(page: Page, active: Locator, other: 
   expect(hoverFill).not.toBe(activeFill)
 }
 
-for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
+for (const theme of [
+  'light',
+  'dark',
+  'spore-light',
+  'spore-dark',
+  'fly-agaric-light',
+  'fly-agaric-dark',
+  'foxfire-light',
+  'foxfire-dark',
+] as const) {
   test.describe(`active nav item vs hover (${theme}) @settings`, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 

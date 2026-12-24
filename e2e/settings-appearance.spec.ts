@@ -328,34 +328,39 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect.poll(() => bodyBackground(page)).toBe(plain)
   })
 
-  for (const [name, theme, ground, typeface] of [
-    ['a new install', null, 'oklch(0.205 0.012 60)', 'Literata Variable'],
-    ['Dracula', 'dracula', 'oklch(0.28 0.03 275)', 'Inter Variable'],
+  for (const [name, theme, look, ground, typeface] of [
+    ['a new install', null, null, 'oklch(0.205 0.012 60)', 'Literata Variable'],
+    ['Fly agaric', null, 'fly-agaric', 'oklch(0.18 0.014 30)', 'Bricolage Grotesque Variable'],
+    ['Dracula', 'dracula', null, 'oklch(0.28 0.03 275)', 'Inter Variable'],
   ] as const) {
     test(`the theme, look and typeface are on the page when its first content is drawn, ${name}`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: 'dark' })
-      await page.addInitScript((stored) => {
-        localStorage.removeItem('agaric:look')
-        if (stored === null) localStorage.removeItem('theme-preference')
-        else localStorage.setItem('theme-preference', stored)
-        // The root's first child is React's first content.
-        new MutationObserver((_, observer) => {
-          const root = document.getElementById('root')
-          if (!root?.hasChildNodes()) return
-          observer.disconnect()
-          const style = getComputedStyle(document.documentElement)
-          const face = style.getPropertyValue('--font-note')
-          Object.assign(window, {
-            __atFirstContent: {
-              background: getComputedStyle(document.body).backgroundColor,
-              face,
-              loaded: document.fonts.check(`1rem ${face}`),
-            },
-          })
-        }).observe(document, { childList: true, subtree: true })
-      }, theme)
+      await page.addInitScript(
+        ([stored, storedLook]) => {
+          if (storedLook === null) localStorage.removeItem('agaric:look')
+          else localStorage.setItem('agaric:look', storedLook)
+          if (stored === null) localStorage.removeItem('theme-preference')
+          else localStorage.setItem('theme-preference', stored)
+          // The root's first child is React's first content.
+          new MutationObserver((_, observer) => {
+            const root = document.getElementById('root')
+            if (!root?.hasChildNodes()) return
+            observer.disconnect()
+            const style = getComputedStyle(document.documentElement)
+            const face = style.getPropertyValue('--font-title')
+            Object.assign(window, {
+              __atFirstContent: {
+                background: getComputedStyle(document.body).backgroundColor,
+                face,
+                loaded: document.fonts.check(`1rem ${face}`),
+              },
+            })
+          }).observe(document, { childList: true, subtree: true })
+        },
+        [theme, look] as const,
+      )
       await page.reload()
       await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
       const first = await page.evaluate(
@@ -437,7 +442,7 @@ test.describe('Settings › Appearance @settings @search', () => {
     await openAppearance(page)
     const corners = () =>
       Promise.all(
-        ['Plain', 'Spore print'].map((name) =>
+        ['Plain', 'Spore print', 'Fly agaric', 'Foxfire'].map((name) =>
           lookCard(page, name)
             .locator('[data-look]')
             .evaluate((el) => getComputedStyle(el).borderTopLeftRadius),
@@ -445,13 +450,56 @@ test.describe('Settings › Appearance @settings @search', () => {
       )
     for (const theme of ['Light', 'Dark']) {
       await pickTheme(page, theme)
-      for (const look of ['Plain', 'Spore print']) {
+      for (const look of ['Plain', 'Spore print', 'Fly agaric', 'Foxfire']) {
         await lookCard(page, look).click()
         await expect(lookCard(page, look)).toBeChecked()
-        expect.soft(await corners(), `${theme}, ${look}`).toEqual(['6px', '4px'])
+        expect.soft(await corners(), `${theme}, ${look}`).toEqual(['6px', '4px', '10px', '8px'])
       }
     }
   })
+
+  for (const { look, ground, dark, title } of [
+    {
+      look: 'Fly agaric',
+      ground: 'oklch(0.985 0.009 86)',
+      dark: 'oklch(0.18 0.014 30)',
+      title: /^"Bricolage Grotesque Variable"/,
+    },
+    {
+      look: 'Foxfire',
+      ground: 'oklch(0.975 0.009 160)',
+      dark: 'oklch(0.185 0.017 175)',
+      title: /^"Inter Variable"/,
+    },
+  ]) {
+    test(`${look} dresses the page and its titles, and is kept after leaving Settings`, async ({
+      page,
+    }) => {
+      const shown = async () => painted(page, await bodyBackground(page))
+      await openAppearance(page)
+      await lookCard(page, look).click()
+      await expect.poll(shown).toEqual(await painted(page, ground))
+
+      await openPage(page, 'Projects')
+      const heading = page.getByRole('textbox', { name: 'Page title' })
+      await expect(heading).toHaveCSS('font-family', title)
+      const note = page.getByTestId('block-static').first()
+      await expect(note).toHaveCSS('font-family', /^"Inter Variable"/)
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await expect.poll(shown).toEqual(await painted(page, dark))
+      await navigateToView(page, 'Journal')
+      await expect(page.locator('[data-day-picture] canvas')).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', title)
+
+      // A typeface the reader picks wins over the look's, in titles too.
+      await openAppearance(page)
+      await expect(lookCard(page, look)).toBeChecked()
+      await typefaceCard(page, 'Literata').click()
+      await openPage(page, 'Projects')
+      await expect(heading).toHaveCSS('font-family', /^"Literata Variable"/)
+      await expect(note).toHaveCSS('font-family', /^"Literata Variable"/)
+    })
+  }
 
   test('a look leaves the last letter of a day’s name whole', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))

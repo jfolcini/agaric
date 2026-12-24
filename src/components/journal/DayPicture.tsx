@@ -1,7 +1,7 @@
 /**
  * DayPicture — the look's picture of a journal day, behind the Day view: at the
- * pane's right edge from the day's heading down, beside the notes, fading out behind the head of the tasks
- * column where that stands there, and small behind the day's first lines on a phone,
+ * pane's right edge from the day's heading down, beside the notes, over the head of the
+ * tasks column where that stands there, and small at the top of the day on a phone,
  * where it scrolls away with it. Decoration: no clicks, not read aloud, not printed.
  */
 
@@ -19,11 +19,32 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTheme } from '@/hooks/useTheme'
 import { type DrawDay, LOOKS } from '@/lib/looks'
 
-/** The picture's box, and the print's centre, radius and strength in light and dark. */
+/**
+ * The picture's box, and in it the print, with its strength in light and dark, the cap
+ * and the stand. A print is faint where text crosses it; the others keep clear of text.
+ */
 const PLACES = {
-  notes: { width: 240, height: 420, x: 178, y: 184, radius: 164, light: 0.95, dark: 0.86 },
-  tasks: { width: 264, height: 230, x: 176, y: 26, radius: 150, light: 0.92, dark: 0.86 },
-  phone: { width: 150, height: 104, x: 100, y: 18, radius: 76, light: 0.92, dark: 0.9 },
+  notes: {
+    width: 240,
+    height: 420,
+    print: { x: 178, y: 184, radius: 164, light: 0.95, dark: 0.86 },
+    cap: { x: 178, y: 184, radius: 164 },
+    stand: { left: 14, right: 232, ground: 335, scale: 1 },
+  },
+  tasks: {
+    width: 264,
+    height: 230,
+    print: { x: 176, y: 26, radius: 150, light: 0.92, dark: 0.86 },
+    cap: { x: 170, y: -24, radius: 138 },
+    stand: { left: 104, right: 260, ground: 104, scale: 0.4 },
+  },
+  phone: {
+    width: 150,
+    height: 104,
+    print: { x: 100, y: 18, radius: 76, light: 0.92, dark: 0.9 },
+    cap: { x: 92, y: -12, radius: 78 },
+    stand: { left: 40, right: 148, ground: 61, scale: 0.24 },
+  },
 } as const
 
 type Place = keyof typeof PLACES
@@ -39,7 +60,7 @@ const KEPT = 6
 const drawn = new Map<string, HTMLCanvasElement>()
 
 function paint(draw: DrawDay, date: string, dark: boolean, place: Place): HTMLCanvasElement {
-  const { width, height, x, y, radius, light: inLight, dark: inDark } = PLACES[place]
+  const { width, height, print, cap, stand } = PLACES[place]
   const canvas = document.createElement('canvas')
   canvas.width = width * SCALE
   canvas.height = height * SCALE
@@ -48,7 +69,8 @@ function paint(draw: DrawDay, date: string, dark: boolean, place: Place): HTMLCa
   const context = canvas.getContext('2d')
   if (context) {
     context.scale(SCALE, SCALE)
-    draw(context, { date, dark, x, y, radius, strength: dark ? inDark : inLight })
+    const strength = dark ? print.dark : print.light
+    draw(context, { date, dark, print: { ...print, strength }, cap, stand })
   }
   return canvas
 }

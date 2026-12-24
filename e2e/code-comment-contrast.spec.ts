@@ -21,6 +21,10 @@ const THEMES = [
   'dark',
   'spore-light',
   'spore-dark',
+  'fly-agaric-light',
+  'fly-agaric-dark',
+  'foxfire-light',
+  'foxfire-dark',
   'solarized-light',
   'solarized-dark',
   'dracula',
@@ -84,7 +88,15 @@ for (const theme of THEMES) {
   })
 }
 
-for (const theme of ['dark', 'spore-dark', 'solarized-dark', 'dracula', 'one-dark-pro']) {
+for (const theme of [
+  'dark',
+  'spore-dark',
+  'fly-agaric-dark',
+  'foxfire-dark',
+  'solarized-dark',
+  'dracula',
+  'one-dark-pro',
+]) {
   test(`this is painted as a keyword in the ${theme} theme @editor`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1200 })
     await page.addInitScript(storeTheme, theme)

@@ -115,7 +115,7 @@ export type SetName = `${ProfileName}-${LookName}`
 export const EVERY_SET = ['phone-light', 'phone-dark', 'desktop-light', 'desktop-dark'] as const
 /** For what the same parts already show in dark elsewhere: forms, menus, states. */
 export const LIGHT_SETS = ['phone-light', 'desktop-light'] as const
-/** The themes beside light and dark, and the Plain look in both. */
+/** The themes beside light and dark, and the other looks in both. */
 export const THEMES = [
   'solarized-light',
   'solarized-dark',
@@ -123,4 +123,8 @@ export const THEMES = [
   'one-dark-pro',
   'plain-light',
   'plain-dark',
+  'fly-agaric-light',
+  'fly-agaric-dark',
+  'foxfire-light',
+  'foxfire-dark',
 ] as const
