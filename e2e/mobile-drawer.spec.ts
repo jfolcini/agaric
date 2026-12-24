@@ -106,23 +106,34 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
 
 for (const { row, icon, moves } of [
   { row: 'Tags', icon: '.lucide-tag', moves: ['icon-swing'] },
-  // The longest: its last step starts after the walk has begun.
-  { row: 'Graph', icon: '.lucide-network', moves: ['icon-fill', 'icon-walk', 'icon-fill'] },
+  // The longest: its last step ends just before the drawer's.
+  { row: 'Graph', icon: '.lucide-network', moves: ['icon-fill', 'icon-fill', 'icon-walk'] },
 ]) {
   test(`the icon of a tapped ${row} row moves once, before the drawer has left @mobile`, async ({
     page,
   }) => {
     await waitForBoot(page)
     const drawer = await openMobileSidebar(page)
+    // The ends are milliseconds apart, so one long frame reports several at once,
+    // in any order: the icon hears its own even once the drawer is gone, and the
+    // names are read when that frame's events are all out.
     const ended = page.evaluate(
       (selector) =>
         new Promise<string[]>((resolve) => {
           const names: string[] = []
-          document.addEventListener('animationend', (e) => {
-            const target = e.target as Element
-            if (target.closest(selector)) names.push(e.animationName)
-            if (target.matches('[data-mobile="true"][data-state="closed"]')) resolve(names)
-          })
+          const svg = document.querySelector(`[data-mobile="true"] ${selector}`)
+          svg?.addEventListener('animationend', (e) =>
+            names.push((e as AnimationEvent).animationName),
+          )
+          document.addEventListener(
+            'animationend',
+            (e) => {
+              const target = e.target as Element
+              if (target.matches('[data-mobile="true"][data-state="closed"]'))
+                setTimeout(() => resolve(names.toSorted()))
+            },
+            { capture: true },
+          )
         }),
       icon,
     )

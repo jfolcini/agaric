@@ -3,7 +3,7 @@
  * Android's Back. What it hides, and Escape's order, need a browser: `e2e/focus-mode.spec.ts`.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
@@ -270,6 +270,33 @@ describe('FocusModeProvider', () => {
       toggle()
       expect(scrollIntoView).toHaveBeenCalledTimes(isFocused ? 1 : 0)
     })
+  })
+
+  it('shows the caret again once a top row it passed is drawn and the place restored', async () => {
+    render(
+      <FocusModeProvider>
+        <main id="main-content">
+          <ul>
+            <li data-block-id="TOP" data-placeholder="" />
+          </ul>
+        </main>
+      </FocusModeProvider>,
+    )
+    const box = screen.getByRole('main')
+    const row = screen.getByRole('listitem')
+    row.getBoundingClientRect = () => new DOMRect(0, 10, 300, 40)
+    box.scrollTop = 100
+    const scrollIntoView = vi.fn(() => {
+      box.scrollTop = 130
+    })
+    setActiveEditor({ isFocused: true, commands: { scrollIntoView } } as unknown as Editor)
+    onTestFinished(() => setActiveEditor(null))
+    toggle()
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+    row.append(document.createElement('div'))
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    expect(box.scrollTop).toBe(130)
   })
 
   describe('the Back of Android', () => {

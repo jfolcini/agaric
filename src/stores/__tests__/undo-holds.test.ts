@@ -7,7 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -25,8 +25,11 @@ import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/c
 import { CanvasStore } from '@/components/canvas/engine/store'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
+import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
+import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow } from '@/lib/bindings'
+import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -36,6 +39,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
@@ -73,13 +77,18 @@ beforeEach(async () => {
   __resetBlockCommandBus()
 })
 
-/** Make `command` answer only when the returned function is called. */
-function holdBack(command: string): () => void {
+/** Make `command`, or its calls that `picks` names, answer only when the returned function is called. */
+function holdBack(command: string, picks = (_: InvokeArgs) => true): () => void {
   const answer = mockedInvoke.getMockImplementation() as typeof invoke
   const gate = deferred<void>()
   mockedInvoke.mockImplementation(
     mockInvokeCommands(
-      { [command]: (args: InvokeArgs) => gate.promise.then(() => answer(command, args)) },
+      {
+        [command]: async (args: InvokeArgs) => {
+          if (picks(args)) await gate.promise
+          return answer(command, args)
+        },
+      },
       { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
     ),
   )
@@ -102,6 +111,15 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
 })
 
 const translate = ((key: string) => key) as unknown as TFunction
+
+const entries = () => useUndoStore.getState().pages.get(PAGE)?.undoStack ?? []
+
+/** `text` typed in `FIRST`, and not saved yet. */
+function typeInFirst(page: PageStore, text: string): void {
+  page.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === FIRST ? { ...b, content: text } : b)),
+  }))
+}
 
 /** The roving editor on `FIRST`, which holds it as stored. */
 function editorOnFirst(page: PageStore) {
@@ -243,12 +261,13 @@ it('an undo pressed before an alias change answered is sent after its entry is p
 })
 
 /** The handler a slash menu item runs, as `useBlockSlashCommands` picks it. */
-function slashCommand(id: string): (page: PageStore) => void {
-  return (pageStore) => {
+function slashCommand(id: string): (page: PageStore, typed?: string) => void {
+  return (pageStore, typed) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { exact, prefix } = result.current
     const handler = exact[id] ?? prefix.find(([start]) => id.startsWith(start))?.[1]
     const rovingEditor = editorOnFirst(pageStore)
+    if (typed !== undefined) typeInFirst(pageStore, typed)
     const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore, rovingEditor, t: translate }
     void handler?.(ctx as unknown as SlashCommandContext, { id, label: id })
   }
@@ -256,8 +275,8 @@ function slashCommand(id: string): (page: PageStore) => void {
 
 function busCommand(
   ...command: Parameters<typeof dispatchBlockCommand>
-): (page: PageStore) => void {
-  return (pageStore) => {
+): (page: PageStore, typed?: string) => void {
+  return (pageStore, typed) => {
     const options = {
       focusedBlockId: FIRST,
       rootParentId: PAGE,
@@ -265,12 +284,21 @@ function busCommand(
       rovingEditor: editorOnFirst(pageStore),
       t: translate,
     }
+    if (typed !== undefined) typeInFirst(pageStore, typed)
     renderHook(() =>
       useBlockTreeEventListeners(options as unknown as UseBlockTreeEventListenersOptions),
     )
     useBlockStore.setState({ focusedBlockId: FIRST })
     dispatchBlockCommand(...command)
   }
+}
+
+/** `answer` later than writes join one undo entry by their time, as on a slow device. */
+function answerAfterTheWindow(answer: () => void): void {
+  const late = Date.now() + UNDO_GROUP_WINDOW_MS + 1
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(late)
+  onTestFinished(() => clock.mockRestore())
+  answer()
 }
 
 const KIND_CHANGES: Array<[string, (page: PageStore) => void]> = [
@@ -298,11 +326,106 @@ it.each(KIND_CHANGES)(
     )
     expect(await storedRows()).not.toEqual(before)
     const undone = useUndoStore.getState().undo(PAGE)
-    answer()
+    answerAfterTheWindow(answer)
     await undone
 
     expect(await storedRows()).toEqual(before)
     const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
     expect(listStyleFromRows(properties)).toBe('bullet')
+  },
+)
+
+it.each([
+  ['/h2', '## typed', slashCommand('h2')],
+  ['/divider', '---', slashCommand('divider')],
+  ['the toolbar’s divider', '---', busCommand('INSERT_DIVIDER')],
+])(
+  'one undo takes back %s and the typing it saved, however late the answer',
+  async (_, written, command) => {
+    const page = await loadedPage()
+    const before = await storedRows()
+    const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
+    command(page, 'typed')
+    // The typing is stored; the command's own write, sent after it, is not answered yet.
+    await vi.waitFor(() => expect(entries()).toHaveLength(1))
+    answerAfterTheWindow(answer)
+    await Promise.all(undoHolds(PAGE))
+    expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
+
+    await useUndoStore.getState().undo(PAGE)
+    expect(await storedRows()).toEqual(before)
+  },
+)
+
+it('one undo takes back the text and the list style the editor’s undo gave back, however late the answer', async () => {
+  // Saved as a heading, which took its style off.
+  dispatch('edit_block', { blockId: FIRST, toText: '## a heading' })
+  const page = await loadedPage()
+  const before = await storedRows()
+  onTestFinished(
+    registerActiveDraftFlush(FIRST, async () => {
+      await page.getState().edit(FIRST, 'given back')
+    }),
+  )
+  const answer = holdBack('set_property')
+  busCommand('RESTORE_LIST_STYLE', { style: 'bullet' })(page)
+  await vi.waitFor(() =>
+    expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything()),
+  )
+  answerAfterTheWindow(answer)
+  await Promise.all(undoHolds(PAGE))
+  expect(await storedRows()).not.toEqual(before)
+
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+  const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
+  expect(listStyleFromRows(properties)).toBe('none')
+})
+
+it('a paste made while a command runs stays an entry of its own', async () => {
+  const clock = vi.spyOn(Date, 'now')
+  onTestFinished(() => clock.mockRestore())
+  const write = (seq: number, merge = true) => {
+    clock.mockReturnValue(seq * (UNDO_GROUP_WINDOW_MS + 1))
+    useUndoStore.getState().onNewAction(PAGE, [{ device_id: 'D', seq }], undefined, { merge })
+  }
+  await holdUndoWhile(PAGE, async () => {
+    write(1)
+    write(2, false)
+    write(3)
+    write(4)
+  })
+  expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[3, 4], [2], [1]])
+})
+
+/** Types `- ` at the start of `FIRST`, as the editor hands it over. */
+function typedBullet(pageStore: PageStore): void {
+  const { result } = renderHook(() =>
+    useListStyleSyntax({ focusedBlockId: FIRST, t: translate, pageStore }),
+  )
+  result.current('bullet')
+}
+
+it.each([
+  ['/bullet-list', slashCommand('bullet-list')],
+  ['a typed list marker', typedBullet],
+])(
+  'one undo gives back the task that %s took off, however late the answer',
+  async (_, makeList) => {
+    dispatch('set_todo_state', { blockId: FIRST, state: 'TODO' })
+    const page = await loadedPage()
+    const answer = holdBack('set_todo_state_batch')
+    makeList(page)
+    await vi.waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', expect.anything()),
+    )
+    const undone = useUndoStore.getState().undo(PAGE)
+    answerAfterTheWindow(answer)
+    await undone
+
+    const { blocksById } = (await loadedPage()).getState()
+    expect(blocksById.get(FIRST)?.todo_state).toBe('TODO')
+    const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
+    expect(listStyleFromRows(properties)).toBe('none')
   },
 )

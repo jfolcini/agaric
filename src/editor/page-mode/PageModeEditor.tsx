@@ -179,6 +179,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
@@ -1124,25 +1125,26 @@ function PageModeDocument({
         const seq = lists.want(id, style)
         // Refused, or not run as the block was not saved: it shows the style last read.
         let written: ListStyle | null = null
-        void afterSave(id, async () => {
-          try {
-            // In the undo entry of the save just before, which made the kind
-            // change, if one did.
-            notifyUndoNewAction(pageId, await setListStyle(id, style))
-            written = style
-            // A task is a list kind: a typed `- ` or `1. ` takes the task state off.
-            if (style !== 'none') await clearTaskStates(pageStore, [id])
-          } catch (err) {
-            logger.error('PageModeEditor', 'Failed to write a list style', { id, style }, err)
-            notify.error(
-              t(
-                style === 'none'
-                  ? 'blockTree.clearListStyleFailed'
-                  : 'blockTree.setListStyleFailed',
-              ),
-            )
-          }
-        }).then(() => lists.settle(id, seq, written))
+        // One undo entry with the save just before, which made the kind change, if one did.
+        void holdUndoWhile(pageId, () =>
+          afterSave(id, async () => {
+            try {
+              notifyUndoNewAction(pageId, await setListStyle(id, style))
+              written = style
+              // A task is a list kind: a typed `- ` or `1. ` takes the task state off.
+              if (style !== 'none') await clearTaskStates(pageStore, [id])
+            } catch (err) {
+              logger.error('PageModeEditor', 'Failed to write a list style', { id, style }, err)
+              notify.error(
+                t(
+                  style === 'none'
+                    ? 'blockTree.clearListStyleFailed'
+                    : 'blockTree.setListStyleFailed',
+                ),
+              )
+            }
+          }),
+        ).then(() => lists.settle(id, seq, written))
       },
       // A failure is logged and told, and resolves the refs of the clears made before it.
       clearLists: async (ids) => {

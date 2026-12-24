@@ -2313,6 +2313,8 @@ export async function seedFacetPage(page: Page): Promise<void> {
 /**
  * Resolve once every write so far has had its `blocks:changed` sent, so a view
  * opened next is not refetched behind the test's back by a seed's late event.
+ * A save the app holds back until an earlier one answers counts as a write, so a
+ * test that holds an answer back itself must not wait here.
  * On the real backend that event waits for the writes' cache rebuilds,
  * debounced ones included.
  */

@@ -75,8 +75,10 @@ describe('restoreScrollPlace', () => {
   it('restores the place again once a placeholder draws its heading, rows above it grown too', async () => {
     const box = scroller('<li data-block-id="H" data-placeholder data-box="200 240"></li>')
     box.scrollTop = 100
-    restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks')
+    const again = vi.fn(() => expect(box.scrollTop).toBe(278))
+    restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks', again)
     expect(box.scrollTop).toBe(238)
+    expect(again).not.toHaveBeenCalled()
 
     // Scrolled, the row started 12 below the top, at 62: the rows above it grew by 16.
     const row = document.querySelector('li') as HTMLElement
@@ -86,6 +88,7 @@ describe('restoreScrollPlace', () => {
     drawn.getBoundingClientRect = () => new DOMRect(0, 78 + 24, 300, 40)
     row.append(drawn)
     await vi.waitFor(() => expect(box.scrollTop).toBe(238 + 16 + 24))
+    expect(again).toHaveReturnedTimes(1)
 
     await redraw(row)
     expect(box.scrollTop).toBe(278)
