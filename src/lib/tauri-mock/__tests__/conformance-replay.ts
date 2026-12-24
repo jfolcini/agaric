@@ -527,7 +527,7 @@ export function expandOpArgs(
       }))
     }
   }
-  for (const key of ['blockIds', 'spaceIds']) {
+  for (const key of ['blockIds', 'spaceIds', 'readOnlySpaceIds']) {
     if (Array.isArray(out[key])) {
       out[key] = out[key].map((label) =>
         typeof label === 'string' ? resolveOpArgId(label, createdIds) : label,

@@ -335,7 +335,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   create_mcp_agent: {
     idKey: HEADED_ID_KEY,
     attrs: ['name', 'mode', 'last_used_ms'],
-    lists: ['space_ids'],
+    lists: ['space_ids', 'read_only_space_ids'],
   },
   revoke_mcp_agent: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
 }

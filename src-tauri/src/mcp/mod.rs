@@ -54,10 +54,15 @@ macro_rules! ids_and_tokens_primer {
         "Ids are 26-character ULIDs in uppercase Crockford base32 \
          (e.g. 01HZY3V9Q8K2M4N6P7R8S9T0VW). Take them from tool results; never \
          invent one.\n\
-         Block content refers to things by id:\n\
-         - `[[ULID]]` links a page\n\
-         - `#[ULID]` applies a tag\n\
-         - `((ULID))` references a block\n"
+         Block content you read names what it refers to; text read this way can be \
+         written back as it is in the same space (in another, a name links that \
+         space's page or tag, made new when it has none):\n\
+         - `[[Title]]` links a page\n\
+         - `#name` or `#[[a name]]` applies a tag\n\
+         - `[[Title#^ULID]]` or `[[Title#Heading]]` references a block\n\
+         Where a name would not read back as the same one, as a page in another \
+         space, the text keeps the ids: `[[ULID]]`, `#[ULID]`, `((ULID))`. Written \
+         content may use either.\n"
     };
 }
 
@@ -123,7 +128,8 @@ impl agents::McpAgentMode {
                  user-visible activity feed and is reversible from the app.\n",
                 ids_and_tokens_primer!(),
                 read_tools_primer!(),
-                "Writes: a write that creates blocks returns them with their ids. `capture` \
+                "Writes: `list_spaces` gives your `access` to each space; a write in a \
+                 space you may only read is refused. A write that creates blocks returns them with their ids. `capture` \
                  also takes `today` or `yesterday` as its date.\n\
                  Undo: a write that changed something returns `op_refs`; pass them to \
                  `undo` to revert it. `delete_block` is a soft delete that `restore_block` \
@@ -1063,7 +1069,7 @@ pub(crate) mod test_support {
         let pool = crate::db::init_pool(&dir.path().join("mcp.db"))
             .await
             .unwrap();
-        let agent = insert_agent(&pool, name, mode, space_ids)
+        let agent = insert_agent(&pool, name, mode, space_ids, vec![])
             .await
             .unwrap()
             .expect("the name is free");
@@ -1451,7 +1457,7 @@ mod tests {
         let (pool, agent, dir) =
             test_support::vault_with_agent("Smoke", agents::McpAgentMode::ReadOnly, None).await;
         // A live agent a lookup could wrongly fall back to.
-        agents::insert_agent(&pool, "Live", agents::McpAgentMode::ReadOnly, None)
+        agents::insert_agent(&pool, "Live", agents::McpAgentMode::ReadOnly, None, vec![])
             .await
             .unwrap()
             .unwrap();

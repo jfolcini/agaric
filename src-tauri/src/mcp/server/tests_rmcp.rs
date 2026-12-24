@@ -541,7 +541,7 @@ async fn unknown_token_is_refused_5667() {
 async fn revoked_token_is_refused_5667() {
     let (pool, agent, _dir) =
         test_support::vault_with_agent("revoked", McpAgentMode::ReadWrite, None).await;
-    insert_agent(&pool, "present", McpAgentMode::ReadWrite, None)
+    insert_agent(&pool, "present", McpAgentMode::ReadWrite, None, vec![])
         .await
         .unwrap()
         .unwrap();
@@ -656,7 +656,7 @@ async fn call_error(client: &Client, name: &str) -> Option<rmcp::model::ErrorDat
 async fn read_only_agent_lists_no_write_tools_5667() {
     let (pool, reader_agent, _dir) =
         test_support::vault_with_agent("Reader", McpAgentMode::ReadOnly, None).await;
-    let writer_agent = insert_agent(&pool, "Writer", McpAgentMode::ReadWrite, None)
+    let writer_agent = insert_agent(&pool, "Writer", McpAgentMode::ReadWrite, None, vec![])
         .await
         .unwrap()
         .unwrap();
@@ -711,7 +711,7 @@ async fn each_write_tool_refuses_a_read_only_agent_5667() {
 async fn each_read_tool_serves_both_modes_5667() {
     let (pool, reader_agent, _dir) =
         test_support::vault_with_agent("Reader", McpAgentMode::ReadOnly, None).await;
-    let writer_agent = insert_agent(&pool, "Writer", McpAgentMode::ReadWrite, None)
+    let writer_agent = insert_agent(&pool, "Writer", McpAgentMode::ReadWrite, None, vec![])
         .await
         .unwrap()
         .unwrap();

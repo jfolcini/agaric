@@ -358,7 +358,12 @@ export const syncHandlers = {
   // Checks in the backend's order: the name, the spaces, then the clash the
   // insert's `ON CONFLICT(name)` finds. `SpaceId` uppercases on the wire.
   create_mcp_agent: (args) => {
-    const a = args as { name: string; mode: McpAgentMode; spaceIds: string[] | null }
+    const a = args as {
+      name: string
+      mode: McpAgentMode
+      spaceIds: string[] | null
+      readOnlySpaceIds: string[]
+    }
     const name = validAgentName(a.name)
     const spaceIds = a.spaceIds?.map((id) => id.toUpperCase()) ?? null
     if (spaceIds?.length === 0) {
@@ -367,6 +372,16 @@ export const syncHandlers = {
     const dead = spaceIds?.find((id) => !isLiveSpace(id))
     if (dead !== undefined) {
       throw validationRejection(`space ${dead} does not exist`)
+    }
+    const readOnlyIds = a.readOnlySpaceIds.map((id) => id.toUpperCase())
+    const splits =
+      a.mode === 'read_write' &&
+      readOnlyIds.every((id) => spaceIds?.includes(id)) &&
+      spaceIds?.some((id) => !readOnlyIds.includes(id))
+    if (readOnlyIds.length > 0 && splits !== true) {
+      throw validationRejection(
+        "the spaces an agent only reads are some, not all, of a read-write agent's",
+      )
     }
     const folded = foldAsciiUppercase(name)
     if ([...mcpAgents.values()].some((agent) => foldAsciiUppercase(agent.name) === folded)) {
@@ -378,6 +393,7 @@ export const syncHandlers = {
       name,
       mode: a.mode,
       space_ids: spaceIds,
+      read_only_space_ids: readOnlyIds,
       token: `agt_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`,
       created_at_ms: Date.now(),
       last_used_ms: null,

@@ -6249,3 +6249,155 @@ async fn add_meeting_makes_what_add_meeting_inner_makes_5364() {
         ]
     );
 }
+
+// -------------------------------------------------------------------
+// Names in what the read tools return (#7792)
+// -------------------------------------------------------------------
+
+/// Every `content`, `before` and `after` string in `value` that holds `needle`.
+fn texts_with<'a>(value: &'a Value, needle: &str, out: &mut Vec<&'a str>) {
+    match value {
+        Value::Object(fields) => {
+            for (key, field) in fields {
+                match field {
+                    Value::String(text)
+                        if ["content", "before", "after"].contains(&key.as_str())
+                            && text.contains(needle) =>
+                    {
+                        out.push(text);
+                    }
+                    _ => texts_with(field, needle, out),
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                texts_with(item, needle, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Every read tool that returns block text writes its links, tags and block
+/// refs by name, and that text goes back through `update_block_content` as
+/// the ids it stands for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn read_tools_name_what_a_block_links_and_the_text_writes_back_7792() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let call = |tool: &'static str, args: Value| {
+        let tools = &tools;
+        async move {
+            tools
+                .call_tool(tool, args, &test_ctx_agent())
+                .await
+                .unwrap_or_else(|err| panic!("{tool}: {err:?}"))
+        }
+    };
+    let id_of = |value: &Value| value["id"].as_str().expect("an id").to_owned();
+    let mut pages = Vec::new();
+    for title in ["Marta", "Journal"] {
+        pages.push(id_of(
+            &call("create_page", json!({ "title": title, "space_id": space })).await,
+        ));
+    }
+    let (marta, journal) = (&pages[0], &pages[1]);
+    let tag = id_of(&call("create_tag", json!({ "name": "travel", "space_id": space })).await);
+    let flights = id_of(
+        &call(
+            "append_block",
+            json!({ "parent_id": journal, "content": "Flights found", "space_id": space }),
+        )
+        .await,
+    );
+    let stored = format!("[[{marta}|She]] called, see (({flights})) and [[{marta}]] #[{tag}]");
+    let named = format!("[[Marta|She]] called, see [[Journal#^{flights}]] and [[Marta]] #travel");
+    let block = id_of(
+        &call(
+            "append_block",
+            json!({ "parent_id": journal, "content": stored, "space_id": space }),
+        )
+        .await,
+    );
+    call(
+        "set_property",
+        json!({ "block_id": block, "key": "due_date", "value_date": "2026-12-24", "space_id": space }),
+    )
+    .await;
+    settle(&mat).await;
+
+    let leaf = json!({ "type": "Leaf", "primitive": { "type": "LinksTo", "target": marta } });
+    for (tool, args) in [
+        ("search", json!({ "query": "called", "space_id": space })),
+        ("query", json!({ "where": leaf, "space_id": space })),
+        ("get_block", json!({ "block_id": block, "space_id": space })),
+        ("get_page", json!({ "page_id": journal, "space_id": space })),
+        (
+            "list_backlinks",
+            json!({ "block_id": marta, "space_id": space }),
+        ),
+        (
+            "get_agenda",
+            json!({ "start_date": "2026-12-24", "end_date": "2026-12-24", "space_id": space }),
+        ),
+        (
+            "block_history",
+            json!({ "block_id": block, "space_id": space }),
+        ),
+        (
+            "page_history",
+            json!({ "page_id": journal, "space_id": space }),
+        ),
+    ] {
+        let result = call(tool, args).await;
+        let mut texts = Vec::new();
+        texts_with(&result, "called", &mut texts);
+        // A history row clips its text.
+        let expected = if tool.ends_with("history") {
+            format!("{}…", named.chars().take(80).collect::<String>())
+        } else {
+            named.clone()
+        };
+        assert_eq!(texts, [expected.as_str()], "{tool}: {result}");
+    }
+
+    // `match_offsets` point into the stored text, so a search that asks for
+    // them keeps it.
+    let offsets = call(
+        "search",
+        json!({
+            "query": "called",
+            "filter": { "case_sensitive": true },
+            "include_match_offsets": true,
+            "space_id": space,
+        }),
+    )
+    .await;
+    let row = &offsets["items"][0];
+    let start = usize::try_from(row["match_offsets"][0]["start"].as_u64().unwrap()).unwrap();
+    assert_eq!(row["content"], stored, "{offsets}");
+    assert_eq!(stored.find("called"), Some(start), "{offsets}");
+
+    call(
+        "update_block_content",
+        json!({ "block_id": block, "content": named.replace("called", "rang"), "space_id": space }),
+    )
+    .await;
+    let content: String = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+        .bind(&block)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(content, stored.replace("called", "rang"));
+
+    call(
+        "delete_block",
+        json!({ "block_id": block, "space_id": space }),
+    )
+    .await;
+    let trash = call("list_trash", json!({ "space_id": space })).await;
+    assert_eq!(
+        trash["items"][0]["content"],
+        named.replace("called", "rang")
+    );
+}

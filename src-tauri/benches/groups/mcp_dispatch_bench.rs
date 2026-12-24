@@ -125,6 +125,7 @@ fn bench_mcp_dispatch(c: &mut Criterion) {
             "Bench",
             McpAgentMode::ReadWrite,
             Some(vec![SPACE_ID.to_owned(), OTHER_SPACE_ID.to_owned()]),
+            vec![],
         ))
         .unwrap()
         .unwrap();
@@ -160,7 +161,8 @@ fn bench_mcp_dispatch(c: &mut Criterion) {
         Some(50),
         "a full page of pages"
     );
-    rt.block_on(connected.authorize(&calls[0].1)).unwrap();
+    rt.block_on(connected.authorize(calls[0].0, &calls[0].1))
+        .unwrap();
 
     let mut group = c.benchmark_group("mcp_dispatch");
     for (tool, args) in &calls {
@@ -170,7 +172,7 @@ fn bench_mcp_dispatch(c: &mut Criterion) {
         });
         group.bench_function(format!("{tool}/with_gate"), |b| {
             b.to_async(&rt).iter(|| async {
-                connected.authorize(args).await.unwrap();
+                connected.authorize(tool, args).await.unwrap();
                 tools.call_tool(tool, args.clone(), &ctx).await.unwrap()
             });
         });

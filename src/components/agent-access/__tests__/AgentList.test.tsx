@@ -37,6 +37,7 @@ function makeAgent(overrides: Partial<McpAgent> = {}): McpAgent {
     name: 'Planner',
     mode: 'read_only',
     space_ids: null,
+    read_only_space_ids: [],
     token: TOKEN,
     created_at_ms: 1_700_000_000_000,
     last_used_ms: null,
@@ -50,10 +51,11 @@ function installAgentBackend(): void {
     mockInvokeCommands({
       list_mcp_agents: () => structuredClone(agents),
       create_mcp_agent: (args) => {
-        const { name, mode, spaceIds } = args as {
+        const { name, mode, spaceIds, readOnlySpaceIds } = args as {
           name: string
           mode: McpAgentMode
           spaceIds: string[] | null
+          readOnlySpaceIds: string[]
         }
         const trimmed = name.trim()
         if (agents.some((a) => a.name.toLowerCase() === trimmed.toLowerCase())) {
@@ -68,6 +70,7 @@ function installAgentBackend(): void {
           name: trimmed,
           mode,
           space_ids: spaceIds,
+          read_only_space_ids: readOnlySpaceIds,
           token: `agt_${String(agents.length).padStart(32, '0')}`,
         })
         agents.push(agent)
@@ -135,6 +138,58 @@ describe('AgentList — create', () => {
     expect(row).toHaveTextContent('Read and write')
     expect(row).toHaveTextContent('Work · Never used')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('creates an agent that writes in one space and only reads another', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Drafter')
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Personal' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Work' }))
+    expect(
+      within(dialog).queryByRole('radiogroup', { name: 'Access Personal' }),
+      'a read-only agent has no access to pick per space',
+    ).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: 'Read and write' }))
+    const personal = within(dialog).getByRole('radiogroup', { name: 'Access Personal' })
+    expect(within(personal).getByRole('radio', { name: 'Read and write' })).toBeChecked()
+    await user.click(within(personal).getByRole('radio', { name: 'Read only' }))
+    await auditClean(document.body)
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    const row = await screen.findByTestId('mcp-agent-row')
+    expect(row).toHaveTextContent('Personal (Read only), Work · Never used')
+    expect(agents[0]).toMatchObject({
+      mode: 'read_write',
+      space_ids: ['SPACE_PERSONAL', 'SPACE_WORK'],
+      read_only_space_ids: ['SPACE_PERSONAL'],
+    })
+  })
+
+  it('adds a read-only agent when every ticked space is only read', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Reader')
+    await user.click(within(dialog).getByRole('radio', { name: 'Read and write' }))
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Work' }))
+    const work = within(dialog).getByRole('radiogroup', { name: 'Access Work' })
+    await user.click(within(work).getByRole('radio', { name: 'Read only' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByTestId('mcp-agent-row')).toHaveTextContent(/Read only.*Work · Never/)
+    expect(agents[0]).toMatchObject({ mode: 'read_only', read_only_space_ids: [] })
   })
 
   it('defaults to read-only in every space, and Enter in the name submits', async () => {

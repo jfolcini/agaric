@@ -1960,7 +1960,9 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 rows: v.as_array().map_or_else(Vec::new, |a| {
                     a.iter()
                         .map(|r| {
-                            list_segments(row_token(r, "name", MCP_AGENT_ATTRS), r, "space_ids")
+                            let token = row_token(r, "name", MCP_AGENT_ATTRS);
+                            let token = list_segments(token, r, "space_ids");
+                            list_segments(token, r, "read_only_space_ids")
                         })
                         .collect()
                 }),

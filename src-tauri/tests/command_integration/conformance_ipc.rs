@@ -220,7 +220,7 @@ async fn expand_op_args(
         }
     }
     // Lists of labels. `blocks` is `link_import_anchors`'s.
-    for key in ["blockIds", "spaceIds", "blocks"] {
+    for key in ["blockIds", "spaceIds", "readOnlySpaceIds", "blocks"] {
         for id in out
             .get_mut(key)
             .and_then(Value::as_array_mut)

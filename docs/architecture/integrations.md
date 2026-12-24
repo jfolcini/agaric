@@ -20,7 +20,7 @@ The `agaric-mcp` binary is a stdio↔socket bridge bundled with the app. Agents 
 
 ### Agents and tokens
 
-Agents are device-local rows of `mcp_agents` (migration 0125): a name, a mode, the spaces (`NULL`: every space) and a plain-text `agt_` token. No op type: a token only works against this device's socket. `handle_connection` (`src-tauri/src/mcp/server.rs`) reads the token line, refuses a connection without a live agent's token with one JSON-RPC `-32001` naming Settings → Agent access, and serves the rest through the registry the agent's mode picks. Every `tools/call` re-reads the agent (`ConnectedAgent::authorize`), so a revoke refuses the next call, and refuses a `space_id` or `target_space_id` outside its spaces. The token guards against an agent's mistakes, not an attacker.
+Agents are device-local rows of `mcp_agents` (migration 0125): a name, a mode, the spaces (`NULL`: every space; a space a read-write agent may only read is stored as `{"read_only": id}` among them) and a plain-text `agt_` token. No op type: a token only works against this device's socket. `handle_connection` (`src-tauri/src/mcp/server.rs`) reads the token line, refuses a connection without a live agent's token with one JSON-RPC `-32001` naming Settings → Agent access, and serves the rest through the registry the agent's mode picks. Every `tools/call` re-reads the agent (`ConnectedAgent::authorize`), so a revoke refuses the next call, and refuses a `space_id` or `target_space_id` outside its spaces, or, for a write tool, one it may only read. The token guards against an agent's mistakes, not an attacker.
 
 ### Registries
 
@@ -29,7 +29,7 @@ One socket, one marker file (`mcp-enabled`):
 - **Read-only agents**: list pages, get page, read a page as Markdown, search, get block, list backlinks, list tags, list property definitions, get agenda, fetch journal page by date, list spaces, list attachments.
 - **Read-write agents**: append block, update block content, set property, add tag, create page, delete block, …, attach file, then every read-only tool.
 
-`list_spaces` returns `{ id, name, is_default }` for every space the agent may use; it is the discovery surface for the `space_id` every tool but `list_spaces` requires. Wire names live as `TOOL_*` constants in `src-tauri/src/mcp/registry.rs`; the authoritative advertised and dispatched sets are `list_tool_descriptions()` and the `call_tool()` match arms in `tools_ro.rs` / `tools_rw.rs`.
+`list_spaces` returns `{ id, name, is_default, access }` for every space the agent may use; it is the discovery surface for the `space_id` every tool but `list_spaces` requires. Wire names live as `TOOL_*` constants in `src-tauri/src/mcp/registry.rs`; the authoritative advertised and dispatched sets are `list_tool_descriptions()` and the `call_tool()` match arms in `tools_ro.rs` / `tools_rw.rs`.
 
 `ReadOnlyTools::new` and `ReadWriteTools::new` take the app data directory, which `spawn_mcp_task` passes from the same `app_paths` seam attachment writes use: `list_attachments` returns each attachment's `fs_path` joined to it, an absolute path the agent reads the file from. `attach_file` reads a file by absolute path and stores it there through `add_attachment_with_bytes_inner`, the app's own attachment write, so the cap, the type allow-list, dedup, undo and sync are the app's. `add_meeting` reads its paths the same way and hands the bytes to `add_meeting_inner`, which the app's *New meeting* dialog calls too, so a meeting an agent makes is the app's: one transaction, one undo.
 
@@ -58,6 +58,8 @@ against mistakes and is not isolation. See [Agent Access → Space scoping](../f
 the full contract and the gaps it accepts.
 
 The MCP `search` tool takes `parent_id`, `tag_ids`, and `space_id` as **top-level** arguments (alongside `query`, `cursor`, `limit`) — `space_id` is required, the other two are optional. Everything else is carried by an optional structured `filter` arg that mirrors the user-facing `SearchFilter` minus those three already-top-level slots: `include_page_globs`, `exclude_page_globs`, `state_filter`, `priority_filter`, `excluded_state_filter`, `excluded_priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`, `block_type_filter`, `case_sensitive`, `whole_word`, `is_regex`, `last_edited`. (`SearchFilterArgs` in `src-tauri/src/mcp/tools_ro.rs` is `deny_unknown_fields`, so passing `parent_id`/`tag_ids`/`space_id` *inside* `filter` is rejected.) Inline filter syntax (`tag:` / `state:` / `prop:`…) is **not** re-parsed from `query` at the MCP boundary — agents pass structured arguments. Its `tag_ids` also match inline `#tag` references and inherited tags (`SearchFilter::tags_match_inline_and_inherited`), which the app's search does only for an `under:#tag` query.
+
+The read tools write what a content block links by name (`name_block_refs` in `handler_utils.rs`, over the agent page read's own naming), and only where the name reads back as the same id, so the text can go back through a write tool. `search` with `include_match_offsets` keeps the stored text, which the offsets point into.
 
 Block rows in every tool result leave out their null fields (`to_tool_result` in `handler_utils.rs`); other objects keep theirs, because some tools document a null.
 
