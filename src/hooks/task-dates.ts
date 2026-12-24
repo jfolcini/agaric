@@ -43,15 +43,6 @@ export function fieldsToMove({ task, fields }: PlacedTask, to: string | null): R
   return moved.filter((field) => task[field] !== to)
 }
 
-/** `movedFields` of a task, moved to `date`; `null` takes them away. */
-export function movedDates(
-  task: { [F in RescheduleField]?: BlockRow[F] | undefined },
-  date: string | null,
-  fields?: readonly RescheduleField[],
-): TaskDates {
-  return Object.fromEntries(movedFields(task, fields).map((field) => [field, date]))
-}
-
 // Date chips read the native date column from the page store, and no
 // `block:properties-changed` target writes native columns back into it.
 function patchOwningPageStores(blockIds: string[], dates: TaskDates): void {

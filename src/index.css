@@ -245,7 +245,6 @@
    * that tone drawn at 0.6–0.75 opacity, so they recede; the current page is
    * red like the capture button. */
   --graph-node: oklch(0.6 0.01 70);
-  --graph-edge: var(--graph-node);
   --graph-accent: var(--brand);
   /* Journal pages, a kind of their own (#7040): a hue apart from the accent
    * red and the focus ring, 3:1 or more on --background; each theme sets it. */
@@ -3625,7 +3624,8 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   transition-duration: var(--duration-moderate);
 }
 /* A placeholder shows once its content has taken a while, so a view that has it
- * at hand flashes none. `animate-pulse` keeps the wait. */
+ * at hand flashes none. `animate-pulse` keeps the wait: its `pulse` here repeats
+ * Tailwind's own `--animate-pulse`, so the two are kept in step. */
 @utility appear-late {
   --animate-pulse:
     appear-late 1ms var(--duration-normal) backwards, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;

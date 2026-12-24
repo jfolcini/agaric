@@ -377,6 +377,12 @@ function findControl(nodes, label) {
   return nodes.find((n) => (n.desc || n.text).trim() === label && area(n.bounds) > 0) ?? null
 }
 
+function requireControl(nodes, label) {
+  const control = findControl(nodes, label)
+  if (control === null) fail(`no '${label}' button is on the screen`)
+  return control
+}
+
 function drawerIsOpen(nodes) {
   return nodes.some((n) => area(n.bounds) > 0 && DRAWER_MARKERS.includes((n.text || n.desc).trim()))
 }
@@ -666,9 +672,9 @@ async function main() {
   assertFillsSafeRect('the webview', webview.bounds, safe)
 
   // 2. …and so must the controls the user is trying to hit, at the top and at the foot.
-  const menu = findControl(nodes, MENU_LABEL)
+  const menu = requireControl(nodes, MENU_LABEL)
   assertInsideSafeRect(`the '${MENU_LABEL}' button`, menu.bounds, safe)
-  const capture = findControl(nodes, CAPTURE_LABEL)
+  const capture = requireControl(nodes, CAPTURE_LABEL)
   assertInsideSafeRect(`the bottom bar's '${CAPTURE_LABEL}' button`, capture.bounds, safe)
 
   // 3. The geometry can be right while the tap still goes nowhere. Prove it.

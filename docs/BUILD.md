@@ -113,6 +113,8 @@ avdmanager create avd -n spike_test -k "system-images;android-36;google_apis;x86
 
 **Gradle dependency verification.** The tracked `src-tauri/gen/android/gradle/verification-metadata.xml` holds the sha256 of every Gradle dependency, and Gradle refuses an artifact that does not match. After a Tauri, Tauri-plugin or Android toolchain bump, CI's Android build fails with `Dependency verification failed`. On a pull request from this repository CI then regenerates the file itself and the `gradle-verification-commit` workflow commits it to the branch with a PR comment; review the hash diff, then reopen the PR or push to run CI against it. To regenerate by hand: build once (`npm run tauri -- android build --target x86_64 --debug`, which may stop at that same failure), then run `just update-gradle-verification` and commit the file with `git add -f`.
 
+**Do not commit the build's change to `AndroidManifest.xml`.** An Android build has `tauri-plugin-deep-link` write a `DEEP LINK PLUGIN` block into the tracked manifest. Agaric declares no deep link for Android, so the block is empty: `git restore src-tauri/gen/android/app/src/main/AndroidManifest.xml` drops it.
+
 ### Developer tools (prek hook host-binaries)
 
 The [`prek`](https://github.com/j178/prek) hooks shell out to host-installed binaries, so a fresh contributor who runs them without the toolchain hits hook-by-hook `command not found`. `bash scripts/setup-hooks.sh` installs the whole set — see [Hook toolchain](#hook-toolchain) above for what it covers and how to fill gaps by hand. `prek.toml` is the source of truth: each hook's exact `entry` and any install hint live there.

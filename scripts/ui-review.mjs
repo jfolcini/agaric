@@ -161,14 +161,22 @@ async function tour(dist, shots, playwrightArgs, env = {}) {
   // Arguments pick some scenes; each clears its own folder, and the rest stay.
   if (playwrightArgs.length === 0) rmSync(shots, { recursive: true, force: true })
   const port = await freePort()
+  // Vite itself, in this script's process group: a Ctrl+C here reaches it too.
   const server = spawn(
-    'npx',
-    ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'],
+    process.execPath,
+    [
+      join(ROOT, 'node_modules/vite/bin/vite.js'),
+      'preview',
+      '--outDir',
+      dist,
+      '--port',
+      String(port),
+      '--strictPort',
+    ],
     {
       cwd: ROOT,
       env: { ...process.env, VITE_E2E: '1' },
       stdio: ['ignore', 'ignore', 'inherit'],
-      detached: true,
     },
   )
   try {
@@ -179,16 +187,7 @@ async function tour(dist, shots, playwrightArgs, env = {}) {
       env: { ...process.env, UI_REVIEW_URL: url, UI_REVIEW_OUT: shots, ...env },
     })
   } finally {
-    stop(server)
-  }
-}
-
-/** Stop `child` and its group: npx's own child is the server. */
-function stop(child) {
-  try {
-    process.kill(-child.pid, 'SIGTERM')
-  } catch (err) {
-    if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'ESRCH') throw err
+    server.kill()
   }
 }
 

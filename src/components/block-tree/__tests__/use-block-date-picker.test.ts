@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
-import { stubInvoke, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { deferred, stubInvoke, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import { announce } from '@/lib/announcer'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { undoHolds } from '@/stores/undo-holds'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
@@ -651,6 +652,46 @@ describe('useBlockDatePicker handleDatePick — legacy date title', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('create_page_in_space', expect.anything())
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.insertDateLinkFailed')
   })
+})
+
+describe('useBlockDatePicker right after Enter', () => {
+  it.each([
+    ['due', 'set_due_date'],
+    ['schedule', 'set_scheduled_date'],
+    ['repeat-until', 'set_property'],
+  ] as const)(
+    '%s waits for the create of its block, and an undo pressed meanwhile for it',
+    async (mode, command) => {
+      const created = deferred<void>()
+      stubDatePickerInvoke({
+        create_block: async () => {
+          await created.promise
+          return { ...makeBlockRow({ id: 'NEW_1', parent_id: 'PAGE_1' }), op_refs: [] }
+        },
+      })
+      const sent = () => mockedInvoke.mock.calls.map(([cmd]) => cmd)
+      const create = pageStore.getState().createBelow('BLOCK_1', '', 'NEW_1')
+      const { result } = renderHook(
+        () => useBlockDatePicker(makeDefaultParams({ focusedBlockId: 'NEW_1' })),
+        { wrapper },
+      )
+      act(() => result.current.setDatePickerMode(mode))
+
+      let picked: Promise<void> | undefined
+      act(() => {
+        picked = result.current.handleDatePick(new Date(2025, 0, 15))
+      })
+      expect(sent()).toEqual(['create_block'])
+      expect(undoHolds('PAGE_1')).toHaveLength(2)
+
+      created.resolve()
+      await act(async () => {
+        await Promise.all([create, picked])
+      })
+      expect(sent()).toEqual(['create_block', command])
+      expect(undoHolds('PAGE_1')).toHaveLength(0)
+    },
+  )
 })
 
 describe('useBlockDatePicker undo notifications', () => {

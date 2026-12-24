@@ -282,6 +282,9 @@ export function getCalendarMonthRange(date: Date): { startDate: string; endDate:
   return { startDate: formatDate(start), endDate: formatDate(end) }
 }
 
+/** A chip without a colour of its own: a wash of the text's, so it shows on a hovered row too. */
+export const NEUTRAL_CHIP = 'bg-chip text-chip-foreground'
+
 /**
  * Color classes for a YYYY-MM-DD due-date string.
  *
@@ -295,7 +298,7 @@ export function dueDateColor(dateStr: string): string {
   const todayStr = getTodayString()
   if (dateStr < todayStr) return 'bg-alert-error text-alert-error-foreground'
   if (dateStr === todayStr) return 'bg-date-due text-date-due-foreground'
-  return 'bg-chip text-chip-foreground'
+  return NEUTRAL_CHIP
 }
 
 /** Check if a string is a YYYY-MM-DD date page title. */

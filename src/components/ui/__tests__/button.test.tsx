@@ -320,6 +320,16 @@ describe('Button', () => {
     },
   )
 
+  it('takes no `loading` with `asChild` (type guard)', () => {
+    const bad = (
+      // @ts-expect-error — the spinner would take the child's place as the button.
+      <Button asChild loading>
+        <a href="/x">Nope</a>
+      </Button>
+    )
+    expect(bad).toBeTruthy()
+  })
+
   it('has no a11y violations while loading', async () => {
     const { container } = render(
       <>

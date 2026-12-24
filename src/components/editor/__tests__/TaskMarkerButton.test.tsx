@@ -95,6 +95,15 @@ describe('the drawing of a tick', () => {
     expect(marker()).not.toHaveClass('task-ticked')
   })
 
+  it('does not run again on a Redo when an Undo came before its end', async () => {
+    const { rerender } = render(view('TODO'))
+    await userEvent.setup().click(marker())
+    rerender(view('DONE'))
+    rerender(view('TODO'))
+    rerender(view('DONE'))
+    expect(marker()).not.toHaveClass('task-ticked')
+  })
+
   it('does not run with Animations off', async () => {
     localStorage.setItem('agaric-motion', 'off')
     render(view('TODO'))

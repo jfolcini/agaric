@@ -22,6 +22,7 @@ import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { useBlockStore } from '@/stores/blocks'
 import {
   PageBlockStoreProvider,
   usePageBlockStore,
@@ -93,6 +94,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
   useUndoStore.setState({ pages: new Map() })
+  useBlockStore.setState({ selectionFocusId: null })
   await answerInvokeFromMock(vi.mocked(invoke))
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   await useResolveStore.getState().preload(SEED_IDS.SPACE_PERSONAL, true)
@@ -252,6 +254,35 @@ describe('a tag chip on a block’s row', () => {
       expect(tagsOf(ONE)).toEqual([WORK])
     },
   )
+
+  it('hands the focus to the next chip, and the last one to the block’s row', async () => {
+    attach(ONE, WORK)
+    attach(ONE, PERSONAL)
+    renderPage()
+    await waitFor(() => expect(chipsOf(ONE)).toHaveLength(2))
+    const [first = '', second = ''] = chipsOf(ONE)
+    const remove = (name: string) =>
+      screen.getByRole('button', { name: t('pageHeader.removeTag', { name }) })
+    remove(first).focus()
+
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(chipsOf(ONE)).toEqual([second]))
+    expect(remove(second)).toHaveFocus()
+    expect(useBlockStore.getState().selectionFocusId).toBeNull()
+
+    await userEvent.keyboard('{Delete}')
+    await waitFor(() => expect(chipsOf(ONE)).toEqual([]))
+    expect(useBlockStore.getState().selectionFocusId).toBe(ONE)
+  })
+
+  it('leaves the cursor alone when the page closes with the focus on its ×', async () => {
+    attach(ONE, WORK)
+    const { unmount } = renderPage()
+    const name = t('pageHeader.removeTag', { name: 'work' })
+    ;(await screen.findByRole('button', { name })).focus()
+    unmount()
+    expect(useBlockStore.getState().selectionFocusId).toBeNull()
+  })
 
   it('stays, with a toast, when the write is refused', async () => {
     attach(ONE, WORK)

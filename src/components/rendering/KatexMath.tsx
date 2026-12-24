@@ -70,7 +70,9 @@ export function KatexMath({
     return (
       <span
         data-testid="katex-inline"
-        className="katex-inline-wrapper"
+        // KaTeX's larger type makes a line taller than one of text; a tall formula still
+        // gets its height from KaTeX's struts. `!`, as its stylesheet is in no layer.
+        className="katex-inline-wrapper [&_.katex]:leading-0!"
         // katex.renderToString from LaTeX source (no HTML passthrough); it is the
         // library's own sanitized markup, mirroring MermaidDiagram's SVG injection.
         dangerouslySetInnerHTML={{ __html: html }}

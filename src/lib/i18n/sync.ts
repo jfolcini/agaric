@@ -369,9 +369,9 @@ export const sync: Record<string, string> = {
   // One kept page is named ({{title}} = a page title); several are counted ({{count}} = number of
   // pages, 2 or more).
   'sync.localTextKept_one':
-    'Another device deleted or moved “{{title}}”. The blocks you added under it here that had not synced yet are in the Trash.',
+    'Another device deleted or moved “{{title}}”. The blocks you added or changed under it here that had not synced yet are in the Trash.',
   'sync.localTextKept_other':
-    'Another device deleted or moved {{count}} pages. The blocks you added under them here that had not synced yet are in the Trash.',
+    'Another device deleted or moved {{count}} pages. The blocks you added or changed under them here that had not synced yet are in the Trash.',
 
   // Translators: Sync errors: shown after "Sync failed: " in a toast, and alone in the sync status
   // card of Settings › Sync & devices. {{peer}} = the other device's name; the "Unnamed" variants

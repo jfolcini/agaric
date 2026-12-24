@@ -215,6 +215,12 @@ export function TaskMarkerButton({
   // Set by the tick itself, not by the state: a row that scrolls into view or a
   // change from elsewhere draws a ticked box with nothing moving.
   const [ticked, setTicked] = useState(false)
+  const [lastState, setLastState] = useState(todoState)
+  if (todoState !== lastState) {
+    setLastState(todoState)
+    // An Undo while the check is drawn ends the drawing, so a Redo does not start it again.
+    if (todoState !== 'DONE') setTicked(false)
+  }
   const setTodo = (state: TodoState) => {
     setTicked(state === 'DONE' && !shouldReduceMotion())
     void onSetTodo?.(blockId, state)

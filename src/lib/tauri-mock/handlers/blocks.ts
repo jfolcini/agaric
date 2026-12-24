@@ -11,7 +11,7 @@
 
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
-import type { AppError, PasteInput, PasteSplice } from '@/lib/bindings'
+import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -1226,7 +1226,7 @@ function createdPageId(
 
 /**
  * `validate_move_in_tx` (`move_ops.rs`), in its order: self-parent, block
- * liveness, parent liveness and kind, cycle, depth cap. Both walks stop at the
+ * liveness, parent liveness and kind, space, cycle, depth cap. Both walks stop at the
  * backend's `depth < 100` bound.
  */
 function validateMove(blockId: string, newParentId: string | null): void {
@@ -1247,6 +1247,16 @@ function validateMove(blockId: string, newParentId: string | null): void {
     throw validationRejection(
       `cannot move a block under tag '${newParentId}': the tag view is read-only`,
     )
+  }
+  // A reorder under the parent it already has changes no space.
+  if (b['parent_id'] !== newParentId) {
+    const space = definitionSpaceOf(blockId)
+    const parentSpace = definitionSpaceOf(newParentId)
+    if (space !== null && parentSpace !== null && space !== parentSpace) {
+      throw validationRejection(
+        `cannot move block '${blockId}' under '${newParentId}': it is in another space`,
+      )
+    }
   }
   // The new parent, then its ancestors: the last one's index is the parent's depth.
   const ancestors = [newParentId]
@@ -2208,16 +2218,13 @@ export const blocksHandlers = {
     }
   },
 
-  // Batched multi-select drag reparent/reorder. Contiguous-run semantics:
-  // the ordered `blockIds` land as ONE contiguous run
-  // among `newParentId`'s NON-selected children, at base position `newIndex`
-  // (0-based, counted over the non-selected siblings) — a remove-then-splice,
-  // matching the Rust backend's engine ground truth. Emits one `move_block` op
-  // per block (wire format unchanged) and returns one MoveResponse per moved root
-  // in input order plus one op ref per op. Throws (rolling the whole
-  // batch back, mock-side) on an empty list or a missing block. Semantic parity with `move_blocks_batch_inner`
-  // — keep this splice in lockstep with the backend loop.
-  move_blocks_batch: (args) => {
+  // Batched multi-select drag reparent/reorder: the ordered `blockIds` land as ONE
+  // contiguous run among `newParentId`'s NON-selected children, at base position
+  // `newIndex` (0-based, counted over those). As in `move_blocks_batch_in_tx`,
+  // every move is validated before the first, and each is then a `move_block` to
+  // the slot before the child the run lands before, so each op records the place
+  // its block left once those before it had moved, which the undo restores.
+  move_blocks_batch: (args): WithOps<MovedBlocks> => {
     const a = args as Record<string, unknown>
     const blockIds = (a['blockIds'] as string[]) ?? []
     const newParentId = (a['newParentId'] as string | null) ?? null
@@ -2225,89 +2232,23 @@ export const blocksHandlers = {
     if (blockIds.length === 0) {
       throw validationRejection('block_ids list cannot be empty')
     }
-    const movedSet = new Set(blockIds)
-    const cmp = (x: Record<string, unknown>, y: Record<string, unknown>) => {
-      const px = (x['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-      const py = (y['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-      if (px !== py) return px - py
-      return (x['id'] as string).localeCompare(y['id'] as string)
-    }
-    /** Live children of `parent` in (position, id) order, excluding the moved run. */
-    const remainingChildren = (parent: string | null) =>
-      [...blocks.values()]
-        .filter(
-          (s) =>
-            ((s['parent_id'] as string | null) ?? null) === parent &&
-            !s['deleted_at'] &&
-            !movedSet.has(s['id'] as string),
-        )
-        .toSorted(cmp)
-        .map((s) => s['id'] as string)
-    // Every move is validated before the first mutation (all-or-nothing).
     for (const blockId of blockIds) validateMove(blockId, newParentId)
-    // Pre-mutation capture of each moved block's old parent + 1-based slot (for
-    // the op breadcrumb).
-    const oldParentOf = new Map<string, string | null>()
-    const oldPositionOf = new Map<string, number>()
-    for (const blockId of blockIds) {
-      const b = blocks.get(blockId) as Record<string, unknown>
-      const oldParentId = (b['parent_id'] as string | null) ?? null
-      oldParentOf.set(blockId, oldParentId)
-      const oldSiblings = [...blocks.values()]
-        .filter(
-          (s) => ((s['parent_id'] as string | null) ?? null) === oldParentId && !s['deleted_at'],
-        )
-        .toSorted(cmp)
-      oldPositionOf.set(blockId, oldSiblings.findIndex((s) => s['id'] === blockId) + 1)
-    }
-
-    // Remove-then-splice: build the destination group and dense-renumber it.
-    const base = remainingChildren(newParentId)
-    const p = Math.max(0, Math.min(newIndex, base.length))
-    const destOrder = [...base.slice(0, p), ...blockIds, ...base.slice(p)]
-    for (const blockId of blockIds) {
-      const b = blocks.get(blockId) as Record<string, unknown>
-      b['parent_id'] = newParentId
-      if (newParentId) {
-        const newParent = blocks.get(newParentId)
-        if (newParent) {
-          b['page_id'] =
-            newParent['block_type'] === 'page'
-              ? (newParent['id'] as string)
-              : (newParent['page_id'] as string | null)
-        }
-      } else {
-        b['page_id'] = null
-      }
-      refreshDescendantPageIds(blockId)
-    }
-    destOrder.forEach((id, i) => {
-      ;(blocks.get(id) as Record<string, unknown>)['position'] = i + 1
+    const childrenWithout = (moved: readonly string[]) =>
+      [...blocks.values()]
+        .filter((s) => (s['parent_id'] ?? null) === newParentId && !s['deleted_at'])
+        .filter((s) => !moved.includes(s['id'] as string))
+        .toSorted(comparePositionThenId)
+        .map((s) => s['id'] as string)
+    const anchor = childrenWithout(blockIds)[Math.max(0, newIndex)]
+    const moved = blockIds.map((blockId) => {
+      const others = childrenWithout([blockId])
+      const slot = anchor === undefined ? others.length : others.indexOf(anchor)
+      return blocksHandlers.move_block({ blockId, newParentId, newIndex: slot })
     })
-    // Dense-renumber every vacated source group (a parent a moved id left, other
-    // than the destination — already renumbered above).
-    const sourceParents = new Set<string | null>()
-    for (const blockId of blockIds) {
-      const from = oldParentOf.get(blockId) ?? null
-      if (from !== newParentId) sourceParents.add(from)
+    return {
+      moves: moved.map(({ op_refs: _, ...move }) => move),
+      op_refs: moved.flatMap((move) => move.op_refs),
     }
-    for (const sp of sourceParents) renumberSiblings(sp)
-
-    const out: Array<{ block_id: string; new_parent_id: string | null; new_position: number }> = []
-    const opRefs: Array<{ device_id: string; seq: number }> = []
-    for (const blockId of blockIds) {
-      const newPosition = (blocks.get(blockId) as Record<string, unknown>)['position'] as number
-      const op = pushOp('move_block', {
-        block_id: blockId,
-        new_parent_id: newParentId,
-        new_position: newPosition,
-        old_parent_id: oldParentOf.get(blockId) ?? null,
-        old_position: oldPositionOf.get(blockId) ?? 0,
-      })
-      opRefs.push({ device_id: op.device_id, seq: op.seq })
-      out.push({ block_id: blockId, new_parent_id: newParentId, new_position: newPosition })
-    }
-    return { moves: out, op_refs: opRefs }
   },
 
   // ---------------------------------------------------------------------------
@@ -2501,7 +2442,7 @@ export const blocksHandlers = {
 
   quick_capture_block: (args) => {
     const a = args as Record<string, unknown>
-    const typed = (a['content'] as string) ?? ''
+    const typed = a['content'] as string
     const checkbox = /^(?:[-*] )?\[([ xX/-])\](?: |$)/.exec(typed)
     const content = checkbox === null ? typed : typed.slice(checkbox[0].length)
     const todoState = checkbox === null ? null : taskStateFromMarker(checkbox[1] as string)

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -186,6 +187,31 @@ describe('PageAliasSection interaction', () => {
 
     await user.click(screen.getByRole('button', { name: /remove alias alias-a/i }))
     expect(onRemoveAlias).toHaveBeenCalledWith('alias-a')
+  })
+})
+
+describe('PageAliasSection focus', () => {
+  it('passes from a removed alias to the next one, and from the last to the field', async () => {
+    const user = userEvent.setup()
+    function Aliases() {
+      const [aliases, setAliases] = useState(['alias-a', 'alias-b'])
+      const remove = (alias: string) => setAliases((all) => all.filter((a) => a !== alias))
+      return (
+        <PageAliasSection
+          {...defaultProps}
+          aliases={aliases}
+          editingAliases
+          onRemoveAlias={remove}
+        />
+      )
+    }
+    render(<Aliases />)
+
+    screen.getByRole('button', { name: 'Remove alias alias-a' }).focus()
+    await user.keyboard('{Delete}')
+    expect(screen.getByRole('button', { name: 'Remove alias alias-b' })).toHaveFocus()
+    await user.keyboard('{Delete}')
+    expect(screen.getByRole('textbox')).toHaveFocus()
   })
 })
 

@@ -236,8 +236,11 @@ async function pageLoads(page: Page, pageId: string): Promise<number> {
 async function beforeAnySave(page: Page, steps: () => Promise<void>): Promise<void> {
   await page.clock.install()
   await page.clock.pauseAt(new Date(Date.now() + 60_000))
-  await steps()
-  await page.clock.resume()
+  try {
+    await steps()
+  } finally {
+    await page.clock.resume()
+  }
 }
 
 function selectionOf(editor: Locator): Promise<{ from: number; to: number }> {

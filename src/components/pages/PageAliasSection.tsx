@@ -52,6 +52,7 @@ export function PageAliasSection({
             tone="property"
             label={alias}
             onRemove={() => onRemoveAlias(alias)}
+            onFocusLost={() => inputRef.current?.focus()}
             removeAriaLabel={t('pageHeader.removeAlias', { alias })}
           />
         ) : (
