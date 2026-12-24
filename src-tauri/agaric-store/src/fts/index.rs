@@ -2,7 +2,7 @@
 //!
 //! ## Single-row-per-`block_id` invariant (#345 / C6)
 //!
-//! `fts_blocks` is an FTS5 virtual table (migration `0006_fts5_trigram.sql`).
+//! `fts_blocks` is an FTS5 virtual table (migration `0143_fts_ignore_accents.sql`).
 //! FTS5 tables **cannot carry a `UNIQUE` constraint** (nor any other
 //! constraint), so the database does NOT enforce "exactly one row per
 //! `block_id`". That invariant holds ONLY by convention: **every write path
@@ -27,10 +27,10 @@
 //! FTS5 can't reject the duplicate, nothing fails at write time — the bug is
 //! latent until a search returns the same block twice.
 //!
-//! Migrations are append-only and `0006` can't be edited, so we cannot add a
-//! schema-level guard. Instead [`debug_assert_single_fts_row`] (debug builds)
-//! and [`assert_no_duplicate_fts_rows`] (tests) provide a cheap runtime check;
-//! see the regression test `reindex_fts_references_multi_row_insert_no_duplicates`
+//! An FTS5 table takes no constraint, so there is no schema-level guard.
+//! Instead [`debug_assert_single_fts_row`] (debug builds) and
+//! [`assert_no_duplicate_fts_rows`] (tests) provide a cheap runtime check; see
+//! the regression test `reindex_fts_references_multi_row_insert_no_duplicates`
 //! in `fts/tests.rs`, which asserts `COUNT(*) == 1` per block on the riskiest
 //! (reindex) write path.
 //!

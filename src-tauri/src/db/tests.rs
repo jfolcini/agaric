@@ -5702,6 +5702,69 @@ async fn op_log_0130_drops_redundant_indexes_and_keeps_rows_6522() {
     );
 }
 
+/// 0143 makes the search index again with accents ignored: it comes out empty,
+/// with 0131's index, and with the strip's record gone so the next boot fills
+/// it from the notes, which are not touched. What is indexed then is found
+/// with and without its accents.
+#[tokio::test]
+async fn fts_blocks_0143_is_empty_and_ignores_accents() {
+    const BLOCK: &str = "B0000000000000000000000001";
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 142).await;
+    for sql in [
+        "INSERT INTO blocks (id, block_type, content) \
+         VALUES ('B0000000000000000000000001', 'content', 'un café solo')",
+        "INSERT INTO fts_blocks (block_id, stripped) \
+         VALUES ('B0000000000000000000000001', 'un café solo')",
+        "INSERT INTO app_settings (key, value, updated_at) VALUES ('derivation.fts_strip', '1', 0)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    let hits = |word: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>(
+                "SELECT block_id FROM fts_blocks WHERE stripped MATCH ?",
+            )
+            .bind(word)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert!(
+        hits("cafe").await.is_empty(),
+        "the old index tells accents apart"
+    );
+
+    apply_migrations_through(&pool, 142, 143).await;
+
+    assert!(hits("café").await.is_empty(), "the new index starts empty");
+    let content: String = sqlx::query_scalar("SELECT content FROM blocks")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(content, "un café solo");
+    assert!(
+        agaric_store::derivations::stale(&pool)
+            .await
+            .unwrap()
+            .contains(&agaric_store::derivations::Derivation::FtsStrip),
+        "the next boot rebuilds the index"
+    );
+    let indexed_columns: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_index_info('idx_fts_blocks_content_block')")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(indexed_columns, ["c0"]);
+
+    agaric_store::fts::rebuild_fts_index(&pool).await.unwrap();
+    for word in ["cafe", "café", "CAFÉ"] {
+        assert_eq!(hits(word).await, [BLOCK], "{word}");
+    }
+}
+
 /// 0131 indexes the block-id column of the search index's shadow
 /// table in place: an upgrading vault keeps every row, a duplicate included
 /// (nothing in the schema forbids one, so the index cannot be unique), and

@@ -10,6 +10,7 @@ Agaric has three search surfaces:
 
 Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and results appear grouped by page.
 Matches are highlighted in each snippet, and a page header opens that page.
+Case and accents are ignored: `cafe` finds *Café*, and `café` finds *cafe* ([Accents](#accents)).
 A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
@@ -48,6 +49,7 @@ The field's grey text says what the mode looks for.
 `Ctrl+F` (`Cmd+F` on macOS) opens a find bar: in the header on desktop, floating below it on a phone.
 On a touch device the search sheet holds it ([Mobile](#mobile)).
 It highlights every match in the open page (a page, the journal, …) as you type; the current match is stronger and kept in view.
+Unlike the Search view it tells accents apart: `cafe` does not find *café*.
 
 Find searches every block of the page, including rows scrolled away and the children of collapsed blocks, but not buttons or the References sections.
 Moving to a match expands and scrolls to it.
@@ -263,15 +265,16 @@ Three toggles sit to the right of the search box, and your choices are remembere
 
 | Toggle | Icon | Effect |
 |---|---|---|
-| **Case-sensitive** | `Aa` | Keeps only matches with the same case. Searches get a little slower. |
-| **Whole word** | `Ab\|` | Keeps only matches not flanked by a letter of any script, a digit or `_`, as find in page does: `caf` does not match inside *café*. |
-| **Regex** | `.*` | The free text is a regular expression ([Regex syntax](#regex-syntax)); filters still apply. |
+| **Case-sensitive** | `Aa` | Keeps only matches with the same case; accents are still ignored, so `cafe` finds *café* but not *Café*. Searches get a little slower. |
+| **Whole word** | `Ab\|` | Keeps only matches not flanked by a letter of any script, a digit or `_`, as find in page does: `caf` does not match inside *café*, while `cafe` matches the whole word *café*. |
+| **Regex** | `.*` | The free text is a regular expression ([Regex syntax](#regex-syntax)), which tells accents apart; filters still apply. |
 
 ## Replace across pages
 
 The replace toggle beside the search toggles, or `Ctrl+H` in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
 While it is open, the search text is the literal text to find, with the case and whole-word toggles: operators and quotes in it are plain characters, except that one quoted phrase is found without its quotes.
 Filter chips still narrow where to look, and the search stays in the active space.
+It tells accents apart, so replacing *cafe* leaves *café* alone.
 Regex mode cannot replace.
 A text of one or two characters is found as a [short term](#short-terms), so it can match many blocks.
 
@@ -315,6 +318,7 @@ The regex runs on the block's text as stored, before the cleanup the full-text i
 - **Tag and page names**: a block that links a tag or page stores its id, not its name, so a regex on the name does not find it. Use `tag:` instead.
 - **Markup**: link syntax and formatting markers are there for a regex to match.
 - **Unicode forms**: text pasted in decomposed form (common from macOS) may not match a pattern typed in composed form, though full-text search would.
+- **Accents**: `cafe` does not match *café*. Write `caf[eé]` for both; to tell them apart is what regex mode is for.
 
 ## Boolean operators
 
@@ -325,6 +329,16 @@ Outside regex mode, three operators work (in any case):
 - `NOT`: excludes the next word, as in `meeting NOT cancelled`.
 
 A quoted phrase is matched as written, its short words included: `"sprint plan 2x"`.
+
+### Accents
+
+Outside regex mode a letter matches with or without its accent, in the text and in what you type: *naïve* and *naive*, *Ñandú* and *nandu*.
+The accented letters are highlighted like any other match.
+
+- This holds for the letters `A` to `Z`. A letter that is one of its own, such as `ø`, `ł`, `đ` or `ß`, is found only as itself, and so are accented Greek and Cyrillic letters.
+- [Find in page](#in-page-find), [replace](#replace-across-pages), regex mode and the `path:` filter tell accents apart.
+
+After the update that brought this, the first start indexes every block again in the background; until it is done, a search may miss blocks.
 
 ### Short terms
 

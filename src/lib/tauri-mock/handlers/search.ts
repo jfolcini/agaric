@@ -3,11 +3,12 @@
  *
  * The specs that test what search and the query engine return run on the real
  * backend (the bridge), so the mock answers only what the UI needs to work:
- * search is a case-insensitive substring match on a block's text, and the
+ * search is a substring match on a block's text in the index's fold, and the
  * query commands evaluate tag and property filters. Results come in id order;
  * there is no ranking, sorting, search toggle, search filter or grouping.
  */
 
+import { matchesFtsIndex } from '@/lib/tauri-mock/fts-text'
 import {
   buildPageMetaRow,
   assertQueryFilterLeaves,
@@ -34,9 +35,9 @@ function liveBlocks(): Row[] {
     .toSorted((x, y) => (x['id'] as string).localeCompare(y['id'] as string))
 }
 
-/** Does the block's text (a page's title is its content) hold `query`, in any case? */
+/** Does the block's text (a page's title is its content) hold `query`, in any case, accents ignored? */
 function holdsText(b: Row, query: string): boolean {
-  return ((b['content'] as string | null) ?? '').toLowerCase().includes(query.toLowerCase())
+  return matchesFtsIndex((b['content'] as string | null) ?? '', query)
 }
 
 /**

@@ -3,7 +3,7 @@
  * backlink filters and unlinked references match against. The backend matches
  * a trigram index over `fts_blocks.stripped` — `strip_for_fts_with_maps`'s
  * output (`src-tauri/agaric-store/src/fts/strip.rs`) — and its tokenizer
- * (`tokenize = 'trigram case_sensitive 0'`, migration `0006`) folds CASE ONLY.
+ * (migration `0143`) folds case and the accents of ASCII letters.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -148,20 +148,28 @@ describe('stripForFts — models strip_for_fts_with_maps', () => {
   })
 })
 
-describe('foldForFtsIndex — case only, NEVER diacritics (#3938)', () => {
+describe('foldForFtsIndex — case and the accents of ASCII letters (#3938)', () => {
   it('folds case', () => {
     expect(matchesFtsIndex('Widget Assembly', 'widget')).toBe(true)
     expect(matchesFtsIndex('widget assembly', 'WIDGET')).toBe(true)
   })
 
-  // The headline #3938 divergence. `matchesSearchFolded` returns TRUE for
-  // every pair below (NFKD + combining-mark stripping + `ß`⇒`ss`); the trigram
-  // index returns false, so this must too.
   it.each([
     ['naïve', 'naive'],
-    ['Straße', 'strasse'],
+    ['naive', 'naïve'],
     ['İstanbul', 'istanbul'],
-  ])('does NOT match %j against %j — the index does not fold diacritics', (content, query) => {
+    ['Tiếng Việt', 'tieng viet'],
+  ])('matches %j against %j', (content, query) => {
+    expect(matchesFtsIndex(content, query)).toBe(true)
+  })
+
+  // The #3938 divergence that is left: `matchesSearchFolded` returns TRUE for
+  // the first two, the trigram index false, so this must too.
+  it.each([
+    ['Straße', 'strasse'],
+    ['ά', 'α'],
+    ['smørrebrød', 'smorrebrod'],
+  ])('does NOT match %j against %j', (content, query) => {
     expect(matchesFtsIndex(content, query)).toBe(false)
   })
 
@@ -179,6 +187,6 @@ describe('foldForFtsIndex — case only, NEVER diacritics (#3938)', () => {
   // `sanitize_fts_query`'s.
   it('matches an NFC query against NFD-typed text once stripped', () => {
     expect(matchesFtsIndex(stripForFts('café au lait'), 'café')).toBe(true)
-    expect(foldForFtsIndex('CAFÉ')).toBe('café')
+    expect(foldForFtsIndex('CAFÉ')).toBe('cafe')
   })
 })

@@ -17,10 +17,8 @@ import { blocks } from '@/lib/tauri-mock/seed'
 // `matchesSearchFolded` (`@/lib/fold-for-search`) over the RAW content would
 // be wrong in both directions at once:
 //
-//  - it FOLDS DIACRITICS (NFKD-decompose, strip `U+0300..U+036F`, `ß`→`ss`),
-//    which the trigram index does not do at all — migration `0006`'s
-//    `tokenize = 'trigram case_sensitive 0'` folds CASE and nothing else. So
-//    `naive` would match `naïve` here and nothing on the backend;
+//  - it folds more than the index does (`ß`→`ss`, `ά`→`α`), so `strasse` would
+//    match `Straße` here and nothing on the backend ({@link foldForFtsIndex});
 //  - it reads text the index never sees: markup delimiters are still present
 //    in raw content (a query containing `**` would match here, never there),
 //    while the tag / page NAMES that `#[ULID]` / `[[ULID]]` resolve to are
@@ -265,41 +263,33 @@ export function stripForFts(content: string | null | undefined): string {
   return capIndexedText(result.normalize('NFC'))
 }
 
+/** The combining marks the tokenizer skips (`without_accent`, `agaric-core/src/text_utils.rs`). */
+const SKIPPED_MARK_RE =
+  /[\u0300-\u0304\u0306-\u030C\u030F\u0311\u031B\u0323-\u0328\u032D\u032E\u0330\u0331]/g
+
+/** An ASCII letter with nothing but combining marks after it. */
+const ACCENTED_ASCII_RE = /^[a-z]\p{M}+$/iu
+
 /**
- * The trigram tokenizer's fold — `tokenize = 'trigram case_sensitive 0'`
- * (migration `0006_fts5_trigram.sql`), i.e. CASE only.
+ * The trigram tokenizer's fold (migration `0143_fts_ignore_accents.sql`):
+ * case, and the accents of the ASCII letters. `naive` matches `naïve`;
+ * `strasse` does not match `Straße`, nor `α` `ά`, where `foldForSearch`
+ * (`@/lib/fold-for-search`), the fold of the client-side list filters, does.
  *
- * Emphatically NOT `foldForSearch` (`@/lib/fold-for-search`), which is the
- * interactive-filter fold: NFKD + combining-mark stripping + `ß`⇒`ss`. That
- * one is right for a client-side list filter and wrong for anything claiming
- * to stand in for the index, which does not fold diacritics — `naive` does not
- * match `naïve` in `fts_blocks`.
+ * NFC first because the indexed text is NFC (`strip_for_fts`'s last step).
  *
- * NFC on both sides because the indexed text is NFC (`strip_for_fts`'s last
- * step) and the query is NFC (`sanitize_fts_query`, the pair to it —
- * `agaric-store/src/fts/search/sanitizer.rs`).
- *
- * `toLowerCase()` is CLOSE TO, not equal to, the tokenizer's fold. FTS5 folds
- * with `sqlite3Fts5UnicodeFold`, a SIMPLE 1:1 codepoint map with no context
- * rule; `toLowerCase()` is the Unicode DEFAULT case conversion, which can
- * change length and reads context. Two counterexamples, both measured against
- * a real `tokenize = 'trigram case_sensitive 0'` table rather than reasoned:
- *
- *  - content `İstanbul`, query `i` + U+0307 + `stanbul` — matches here
- *    (`'İ'.toLowerCase()` EXPANDS to `i` + combining dot) and not in the index
- *    (`U+0130` folds to itself there). An over-match;
- *  - content `ΣΟΦΟΣ`, query `σοφοσ` — matches in the index (every `Σ` folds
- *    to `σ`) and not here (the Final_Sigma context rule lowercases the
- *    trailing `Σ` to `ς`). An under-match.
- *
- * Both need a Turkish dotted capital or a word-final Greek sigma to reach, so
- * they are left as named divergences rather than paid for with a fold table.
- * The DIACRITIC claim above is exact, and was measured the same way: `naive`
- * / `naïve`, `strasse` / `Straße` and `istanbul` / `İstanbul` are all misses
- * in the real index, as they are here.
+ * `toLowerCase()` reads context where the tokenizer's one-to-one map does not:
+ * content `ΣΟΦΟΣ` and query `σοφοσ` match in the index and not here (the
+ * trailing `Σ` lowercases to `ς`). It takes a word-final Greek sigma to reach,
+ * so it stays a named divergence.
  */
 export function foldForFtsIndex(s: string): string {
-  return s.normalize('NFC').toLowerCase()
+  return Array.from(s.normalize('NFC').replace(SKIPPED_MARK_RE, ''), (c) => {
+    const parts = c.normalize('NFD')
+    return ACCENTED_ASCII_RE.test(parts) ? parts.charAt(0) : c
+  })
+    .join('')
+    .toLowerCase()
 }
 
 /**

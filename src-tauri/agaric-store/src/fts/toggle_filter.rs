@@ -669,13 +669,11 @@ const WORD_END: &str = r"\b{end-half}";
 /// path never interprets metacharacters; only the regex-mode path
 /// accepts metacharacters verbatim.
 ///
-/// The input is NFC-normalised before escaping so a
-/// pasted NFD literal matches the same way the FTS path's NFC query
-/// would (the post-filter still runs against the raw FTS row content;
-/// see the contract note in [`regex_mode_query`]).
+/// The pattern is for a text without accents, as [`post_filter_row`] makes the
+/// row's: the toggles narrow what the plain search finds by case and by word
+/// edge, and the plain search reads `é` as `e`.
 fn compose_literal_pattern(query: &str, toggles: SearchToggles) -> String {
-    let normalised = super::strip::nfc_normalise(query);
-    let escaped = regex::escape(&normalised);
+    let escaped = regex::escape(&super::strip::without_accents(query));
     let prefix = if toggles.case_sensitive {
         "(?-i)"
     } else {
@@ -751,7 +749,8 @@ async fn highlight_short_term_rows(
         let Some(content) = row.content.as_deref() else {
             continue;
         };
-        let shown = super::strip::shown_text(content, &tag_names, &page_titles, &block_titles);
+        let shown = super::strip::shown_text(content, &tag_names, &page_titles, &block_titles)
+            .without_accents();
         let byte_matches = shown_matches(&shown, &re);
         if !byte_matches.is_empty() {
             row.match_offsets = byte_to_utf16_offsets(content, &byte_matches);
@@ -781,7 +780,8 @@ fn shown_matches(shown: &super::strip::Shown, re: &Regex) -> Vec<(usize, usize)>
     ranges
 }
 
-/// Per-row post-filter predicate, extracted
+/// Per-row post-filter predicate over the row's content without its accents,
+/// for a [`compose_literal_pattern`] regex. Extracted
 /// from [`apply_post_filter`] so the filter-aware cursor pagination loop
 /// ([`super::search::fts_fetch_post_filtered_page`]) can apply the same
 /// logic one row at a time while tracking each survivor's rank.
@@ -794,14 +794,10 @@ fn post_filter_row(row: &mut SearchBlockRow, re: &Regex) -> bool {
         // No content → cannot match a post-filter regex. Drop.
         return false;
     };
-    let byte_matches: Vec<(usize, usize)> = re
-        .find_iter(content)
-        // Drop zero-width matches — they don't produce a
-        // meaningful highlight (locked in by the plan).
-        .filter(|m| m.end() > m.start())
-        .take(MAX_OFFSETS_PER_BLOCK)
-        .map(|m| (m.start(), m.end()))
-        .collect();
+    let byte_matches = shown_matches(
+        &super::strip::Shown::verbatim(content).without_accents(),
+        re,
+    );
     if byte_matches.is_empty() {
         return false;
     }
@@ -1725,7 +1721,13 @@ mod unit_tests {
             assert!(re("cat").find("concat").is_none());
             assert!(re("cat").find("a cat.").is_some());
             assert!(re("caf").find("un café").is_none(), "é is a letter");
-            assert!(re("café").find("un café noir").is_some());
+            // A literal search runs over the text without its accents.
+            let noir = if regex_mode {
+                "un café noir"
+            } else {
+                "un cafe noir"
+            };
+            assert!(re("café").find(noir).is_some());
             assert!(re("会議").find("会議に行く").is_none(), "に is a letter");
             assert!(re("会議").find("会議。行く").is_some());
             assert!(
