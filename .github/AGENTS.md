@@ -32,9 +32,9 @@
 
 ## Pins
 
-- The Rust toolchain is `rust-toolchain.toml`'s exact channel (#640), which every workflow except the nightly `fuzz` lane reads as `steps.pins.outputs.rust`; the `engines.node` floor lane reads package.json's floor as `steps.pins.outputs.node_floor`. Never type either version into a workflow. The crates' `rust-version` is not a copy of it (`src-tauri/Cargo.toml` says why).
+- The Rust toolchain is `rust-toolchain.toml`'s exact channel (#640), which every workflow except the nightly `fuzz` lane reads as `steps.pins.outputs.rust`; the `engines.node` floor lane installs the `node-floor` pin. Never type either version into a workflow. The crates' `rust-version` is not a copy of it (`src-tauri/Cargo.toml` says why).
 - Tool versions and download digests live in `pins.txt`, which Dependabot cannot track: workflows read it through a `Read pins.txt` step (`steps.pins.outputs.<name>`), scripts and composite actions through `scripts/pins.sh`. Never write a version or sha256 into a workflow; bump with `just pin-bump`. actionlint is pinned by SHA in `prek.toml`.
-- A job that runs `npm ci` uses the `./.github/actions/setup-node` composite, which installs the npm `package.json` pins (`engine-strict` refuses an older one); a job that only runs `node scripts/…` keeps the upstream `actions/setup-node` with `package-manager-cache: false`.
+- Every job gets Node from the `./.github/actions/setup-node` composite, which checks its sha256 and installs the npm `package.json` pins (`engine-strict` refuses an older one); a job that only runs `node scripts/…` passes `npm: false` and `package-manager-cache: false`.
 - apt installs go through `actions/prepare-apt` and `actions/apt-install`. Exit 75 with `AGARIC_APT_INFRA` means the mirror failed after a retry and an index refresh, or the runner's apt holds no index for the release pocket (`playwright-setup`'s `install-deps` emits it too); it is infra, not the diff: rerun the job.
 - `workflow-watchdog.yml` watches every workflow with a cron, plus `ci.yml`'s post-merge run on `main` and the store workflows' runs after a release. `WATCHED` in `scripts/check-workflow-liveness.mjs` lists them keyed by filename, so adding a cron or renaming a workflow means updating it.
 

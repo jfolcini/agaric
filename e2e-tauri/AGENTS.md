@@ -11,7 +11,7 @@ gh run list --workflow e2e-tauri-weekly.yml --branch <branch> --limit 3
 
 `publish-release` requires its release-tag run. A PR to `main` runs it when its diff touches what only the binary shows (the `real_backend` output of `scripts/classify-changes.sh`) or UI under `src/` or `public/`; unless a path needs every spec, it runs just the changed specs and those tagged with a UI path's areas (`real_backend_specs`), and a UI path with no area runs none. The `e2e-tauri-gate` job reports on every PR either way. `e2e-tauri-gate` is a required check (#4671); a new spec has shown nothing until its control case has run there.
 
-Locally you need Linux with `webkit2gtk-driver`, `xvfb`, `dbus-daemon`, `openbox`, `xdotool`, and tauri-driver at its pin (`cargo install tauri-driver --version "$(bash scripts/pins.sh version tauri-driver)" --locked`). A cloud container installs them in minutes: a missing driver is a reason to install it, not to leave a spec unrun. Run one spec with:
+Locally you need Linux with `webkit2gtk-driver`, `xvfb`, `dbus-daemon`, `openbox`, `xdotool`, and tauri-driver at its pin (`bash scripts/pins.sh install tauri-driver`). A cloud container installs them in minutes: a missing driver is a reason to install it, not to leave a spec unrun. Run one spec with:
 
 ```sh
 just e2e-real e2e-tauri/<file>.e2e.ts
