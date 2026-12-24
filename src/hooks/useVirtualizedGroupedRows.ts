@@ -27,7 +27,7 @@ import {
   defaultRangeExtractor,
   useVirtualizer,
 } from '@tanstack/react-virtual'
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 export type VirtualGroupedRow<TGroup, TItem> =
   | { kind: 'group-header'; key: string; group: TGroup }
@@ -175,6 +175,15 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     rangeExtractor,
     getItemKey: (index) => virtualRows[index]?.key ?? index,
   })
+
+  // It keeps the offset of the scroller it leaves and scrolls the next one to it. Forgotten
+  // first, as a cleanup runs before the virtualizer attaches, it starts from `initialOffset`.
+  useLayoutEffect(
+    () => () => {
+      virtualizer.scrollOffset = null
+    },
+    [scroller, virtualizer],
+  )
 
   // Scroll the keyboard-focused item into view via the virtualizer.
   // `focusedIndex` indexes the items-only flat array; map it to the
