@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FocusModeExit } from '@/components/layout/FocusModeExit'
+import { SidebarProvider } from '@/components/ui/sidebar'
 import { setActiveEditor } from '@/editor/active-editor'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
 import {
@@ -96,6 +97,34 @@ describe('FocusModeProvider', () => {
     toggle()
     await userEvent.click(screen.getByRole('button', { name: t('focusMode.exit') }))
     expect(exitButton()).toBeNull()
+  })
+
+  it('marks the shell, whose parts the stylesheet hides by it', () => {
+    render(
+      <FocusModeProvider>
+        <SidebarProvider data-testid="shell" />
+      </FocusModeProvider>,
+    )
+    const shell = screen.getByTestId('shell')
+    expect(shell).not.toHaveAttribute('data-focus-mode')
+    toggle()
+    expect(shell).toHaveAttribute('data-focus-mode', 'true')
+    toggle()
+    expect(shell).not.toHaveAttribute('data-focus-mode')
+  })
+
+  it('keeps the caret in what is typed in when its button is pressed', async () => {
+    render(
+      <FocusModeProvider>
+        <textarea aria-label="Notes" />
+        <FocusModeExit />
+      </FocusModeProvider>,
+    )
+    toggle()
+    await userEvent.click(screen.getByRole('textbox', { name: 'Notes' }))
+    await userEvent.click(screen.getByRole('button', { name: t('focusMode.exit') }))
+    expect(exitButton()).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveFocus()
   })
 
   it.each([

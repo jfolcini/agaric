@@ -343,4 +343,25 @@ mod tests {
             assert!(outcome.is_ok(), "{cmd} answered {outcome:?}");
         }
     }
+
+    /// The read behind the tag chips on a page's rows.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_tags_on_a_pages_blocks_cross_the_wire_7603() {
+        let (pool, dir) = test_pool().await;
+        let mat = test_materializer(&pool);
+        insert_block(&pool, "PAGE", "page", "Trip", None, Some(1)).await;
+        insert_block(&pool, "NOTE", "content", "pack", Some("PAGE"), Some(1)).await;
+        insert_block(&pool, "TAG", "tag", "urgent", None, None).await;
+        add_tag_inner(&pool, DEV, &mat, "NOTE".into(), "TAG".into())
+            .await
+            .unwrap();
+        let ipc = IpcTransport::new(&pool, &mat, dir.path());
+
+        let rows = ipc
+            .app
+            .invoke("list_block_tags_in_page", json!({ "pageId": "PAGE" }))
+            .await;
+
+        assert_eq!(rows, Ok(json!([{ "block_id": "NOTE", "tag_id": "TAG" }])));
+    }
 }

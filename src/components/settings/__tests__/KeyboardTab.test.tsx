@@ -283,6 +283,7 @@ describe('KeyboardTab', () => {
 
     await user.type(search, ` ${t('keyboard.indentBlock').toUpperCase()} `)
     expect(shown()).toEqual(['indentBlock'])
+    expect(screen.queryByText(t('keyboard.filterEmpty'))).toBeNull()
 
     await user.clear(search)
     await user.type(search, ' arrow up ')

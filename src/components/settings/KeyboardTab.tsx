@@ -269,7 +269,7 @@ export function KeyboardTab(): React.ReactElement {
                             </span>
                           )}
 
-                          {conflictNames && conflictNames.length > 0 && (
+                          {conflictNames && (
                             <div
                               id={`kbd-conflict-${shortcut.id}`}
                               className="text-xs text-alert-warning-foreground mt-1"

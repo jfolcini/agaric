@@ -230,6 +230,91 @@ describe('AgentList — create', () => {
     expect(screen.getAllByTestId('mcp-agent-row')).toHaveLength(1)
   })
 
+  it('writes in every space when read and write is all that was picked', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Writer')
+    await user.click(within(dialog).getByRole('radio', { name: 'Read and write' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByTestId('mcp-agent-row')).toHaveTextContent(
+      /Read and write.*All spaces · Never used/,
+    )
+    expect(agents[0]).toMatchObject({ space_ids: null, read_only_space_ids: [] })
+  })
+
+  it('takes no agent with a blank name or with no space ticked', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+    const dialog = await screen.findByRole('dialog')
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    const name = within(dialog).getByLabelText('Name')
+
+    expect(add).toBeDisabled()
+    await user.type(name, '  ')
+    expect(add).toBeDisabled()
+    await user.type(name, 'Planner')
+    expect(add).toBeEnabled()
+
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    expect(add).toBeDisabled()
+    const work = within(dialog).getByRole('checkbox', { name: 'Work' })
+    await user.click(work)
+    expect(add).toBeEnabled()
+    await user.click(work)
+    expect(work).not.toBeChecked()
+    expect(add).toBeDisabled()
+  })
+
+  it('keeps an access that is pressed again', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+    const dialog = await screen.findByRole('dialog')
+    const access = within(dialog).getByRole('radiogroup', { name: 'Access' })
+    await user.click(within(access).getByRole('radio', { name: 'Read only' }))
+    expect(within(access).getByRole('radio', { name: 'Read only' })).toBeChecked()
+
+    await user.click(within(access).getByRole('radio', { name: 'Read and write' }))
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    expect(
+      within(dialog).queryByRole('radiogroup', { name: 'Access Work' }),
+      'a space the agent does not get has no access to pick',
+    ).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Work' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'Work' })).toBeChecked()
+    const work = within(dialog).getByRole('radiogroup', { name: 'Access Work' })
+    await user.click(within(work).getByRole('radio', { name: 'Read and write' }))
+    expect(within(work).getByRole('radio', { name: 'Read and write' })).toBeChecked()
+  })
+
+  it('opens blank after a cancelled try', async () => {
+    const user = userEvent.setup()
+    render(<AgentList bridge={BRIDGE} />)
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Work' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Add agent' }))
+    const again = await screen.findByRole('dialog')
+    await user.click(
+      within(again).getByRole('checkbox', { name: 'All spaces, including new ones' }),
+    )
+    expect(within(again).getByRole('checkbox', { name: 'Work' })).not.toBeChecked()
+  })
+
   it('has no axe violations with the dialog open and the spaces revealed', async () => {
     const user = userEvent.setup()
     render(<AgentList bridge={BRIDGE} />)

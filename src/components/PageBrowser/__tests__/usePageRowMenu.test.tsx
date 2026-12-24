@@ -110,7 +110,7 @@ describe('usePageRowMenu', () => {
 
   it('offers no move of a space’s own page, nor with one space', () => {
     const { unmount } = renderMenu({ id: 'S2' })
-    expect(labels()).not.toContain('Move to space…')
+    expect(labels()).toEqual(['Bookmark', 'Copy link', 'Rename', 'Delete'])
     unmount()
     useSpaceStore.setState({
       availableSpaces: [{ id: 'S1', name: 'Personal', accent_color: null }],

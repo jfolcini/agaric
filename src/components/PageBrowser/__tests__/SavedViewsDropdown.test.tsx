@@ -18,10 +18,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { playExitAnimations } from '@/__tests__/helpers/exit-animation'
 import {
   SavedViewsDropdown,
   type SavedViewsDropdownProps,
 } from '@/components/PageBrowser/SavedViewsDropdown'
+import { t } from '@/lib/i18n'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
 
 function makeView(overrides: Partial<SavedPagesView> = {}): SavedPagesView {
@@ -137,6 +139,36 @@ describe('SavedViewsDropdown', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     expect(onSaveCurrentView).toHaveBeenCalledWith('New view')
+  })
+
+  describe('a view’s own menu', () => {
+    const views = [makeView({ id: 'a', name: 'Alpha' }), makeView({ id: 'b', name: 'Beta' })]
+    const openActionsOfAlpha = async () => {
+      const user = userEvent.setup()
+      const renderViewActions = (view: SavedPagesView) => <p>Rows of {view.name}</p>
+      render(<SavedViewsDropdown {...makeProps({ views, renderViewActions })} />)
+      await user.click(screen.getByTestId('saved-views-trigger'))
+      await user.click(await screen.findByRole('button', { name: 'Actions for Alpha' }))
+      expect(screen.getByText('Rows of Alpha')).toBeInTheDocument()
+      return user
+    }
+
+    it('goes back to the ⋯ that opened it', async () => {
+      const user = await openActionsOfAlpha()
+      await user.click(screen.getByRole('button', { name: t('pageBrowser.savedViews.back') }))
+      expect(screen.getByRole('button', { name: 'Actions for Alpha' })).toHaveFocus()
+    })
+
+    it('stays while the menu fades out, and is gone when it opens again', async () => {
+      playExitAnimations()
+      const user = await openActionsOfAlpha()
+      await user.keyboard('{Escape}')
+      expect(screen.getByTestId('saved-views-menu')).toHaveAttribute('data-state', 'closed')
+      expect(screen.getByText('Rows of Alpha')).toBeInTheDocument()
+      await user.click(screen.getByTestId('saved-views-trigger'))
+      expect(screen.queryByText('Rows of Alpha')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Actions for Alpha' })).toBeInTheDocument()
+    })
   })
 
   it('has no a11y violations at rest (closed popover)', async () => {

@@ -145,12 +145,11 @@ function spelling(s: string): string {
  * token.
  */
 function firstMentionOutsideLinks(content: string, term: string): Mention | null {
-  const links = [...content.matchAll(STORED_LINK_RE)].map(
-    (m) => [m.index, m.index + m[0].length] as const,
-  )
-  const mentions = [...plainLetters(content).matchAll(buildBoundaryRegex(term))]
-    .filter((m) => !links.some(([start, end]) => m.index >= start && m.index < end))
-    .map((m) => ({ words: content.slice(m.index, m.index + m[0].length), index: m.index }))
+  const outsideLinks = content.replace(STORED_LINK_RE, (link) => ' '.repeat(link.length))
+  const mentions = [...plainLetters(outsideLinks).matchAll(buildBoundaryRegex(term))].map((m) => ({
+    words: content.slice(m.index, m.index + m[0].length),
+    index: m.index,
+  }))
   return mentions.find((m) => spelling(m.words) === spelling(term)) ?? mentions[0] ?? null
 }
 

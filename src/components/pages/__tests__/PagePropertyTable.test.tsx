@@ -24,6 +24,7 @@ import {
   mockInvokeCommands,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import type { AppError } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import {
@@ -582,6 +583,18 @@ describe('PagePropertyTable add property flow', () => {
       expect(screen.getByText('Status')).toBeInTheDocument()
       expect(screen.getByText('Weight')).toBeInTheDocument()
     })
+  })
+
+  it('Enter on the name of a property the page has adds nothing', async () => {
+    const errors = uncaughtErrors()
+    const user = userEvent.setup()
+    setupMock([makeProp('status', { value_text: 'x' })], [makeDef('status_note', 'text')])
+    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.type(await screen.findByLabelText(t('pageProperty.searchLabel')), 'status{Enter}')
+    await act(async () => {})
+    expect(screen.getByLabelText(t('pageProperty.searchLabel'))).toHaveValue('status')
+    expect(errors).toEqual([])
   })
 
   it('search filters definitions', async () => {

@@ -2,7 +2,7 @@
 
 import { DndContext } from '@dnd-kit/core'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -109,6 +109,54 @@ describe('a task dragged to a day', () => {
     expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
   })
 
+  /** The box of the card, which dnd-kit places. */
+  const cardBox = () => screen.getByTestId('task-drag-card').parentElement as HTMLElement
+
+  it('is a card beside the pointer, which stops at the window’s right edge', async () => {
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === row()) return new DOMRect(0, 0, 200, 80)
+      if (this.matches('[data-testid="task-drag-card"]')) return new DOMRect(0, 0, 240, 30)
+      return new DOMRect()
+    })
+    onTestFinished(() => rects.mockRestore())
+    window.innerWidth = 1024
+    renderDays()
+    await carry(screen.getByText('Saturday'))
+    // The row was pressed at 100, 40.
+    expect(cardBox()).toHaveStyle({ left: '112px', top: '48px' })
+    const carriedTo = async (clientX: number) => {
+      await act(async () =>
+        fireEvent.pointerMove(document, { isPrimary: true, clientX, clientY: 40 }),
+      )
+      return cardBox().style.transform
+    }
+    expect(await carriedTo(300)).toContain('translate3d(200px, 0px, 0)')
+    // 1024 less the gap of 8, the card's 240 and where it started.
+    expect(await carriedTo(1000)).toContain('translate3d(664px, 0px, 0)')
+    await letGo()
+  })
+
+  it('goes to a day from a list that is in none', async () => {
+    render(
+      <RescheduleDragSourceProvider>
+        <DayTaskList
+          label="Overdue"
+          titles={new Map()}
+          tasks={[TASK]}
+          onNavigateToPage={onNavigateToPage}
+        />
+        <RescheduleDropZone dateStr={NEXT}>
+          <p>Saturday</p>
+        </RescheduleDropZone>
+      </RescheduleDragSourceProvider>,
+    )
+    await carry(screen.getByText('Saturday'))
+    await letGo()
+    expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
+  })
+
   it('goes to No date', async () => {
     renderDays()
     await carry(screen.getByText('No date'))
@@ -165,6 +213,8 @@ describe('a task dragged to a day', () => {
     renderDays()
     await carry(screen.getByText('Saturday'))
     await escapeAndLetGo()
+    // As a control does that keeps its press to itself (`BlockGutterControls`).
+    row().addEventListener('pointerdown', (e) => e.stopPropagation())
     fireEvent.pointerDown(row())
     fireEvent.click(row(), { detail: 1 })
     expect(onNavigateToPage).toHaveBeenCalledOnce()
@@ -252,7 +302,8 @@ describe('a task dragged to a day', () => {
     it('goes to the day it is let go on', async () => {
       renderDays()
       await holdAndCarry(row())
-      expect(screen.getByTestId('task-drag-card')).toBeInTheDocument()
+      // Above the finger, which holds at 10, 20.
+      expect(cardBox()).toHaveStyle({ left: '22px', top: '-44px' })
       expect(zone(NEXT)).toHaveAttribute('data-drop-over')
       await act(async () => fireEvent.touchEnd(row()))
       expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)

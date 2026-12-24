@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ReactElement, useState } from 'react'
+import { createRef, type ReactElement, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -272,6 +272,36 @@ describe('PageTagSection interaction', () => {
     expect(screen.getByRole('button', { name: 'Remove tag review' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('button', { name: 'Add tag' })).toHaveFocus()
+  })
+
+  it.each([
+    ['Add tag, where the page’s properties keep the row', [TAG_1], 1, 'Add tag'],
+    ['Add tag, where an inherited tag keeps the row', [TAG_1, TAG_INHERITED], 0, 'Add tag'],
+    ['the page actions, where the row goes with it', [TAG_1], 0, 'Page actions'],
+  ])('hands the focus of the last chip to %s', async (_where, applied, propertyCount, name) => {
+    const user = userEvent.setup()
+    const actions = createRef<HTMLButtonElement>()
+    function Tags() {
+      const [tags, setTags] = useState(applied)
+      return (
+        <>
+          <button type="button" ref={actions}>
+            Page actions
+          </button>
+          <PageTagSection
+            {...defaultProps}
+            appliedTags={tags}
+            onRemoveTag={(id) => setTags((all) => all.filter((tag) => tag.id !== id))}
+            propertyCount={propertyCount}
+            returnFocusRef={actions}
+          />
+        </>
+      )
+    }
+    render(<Tags />)
+    screen.getByRole('button', { name: 'Remove tag urgent' }).focus()
+    await user.keyboard('{Delete}')
+    expect(screen.getByRole('button', { name })).toHaveFocus()
   })
 
   it('calls onRemoveTag when remove button clicked', async () => {

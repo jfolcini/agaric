@@ -466,6 +466,26 @@ describe('DuePanel', () => {
       expect(navContainer.getAttribute('tabindex')).toBeNull()
     })
 
+    it('stands the first row at the top of a list the page scrolls', async () => {
+      mockedListBlocks.mockResolvedValue({
+        ...emptyResponse,
+        items: [makeBlock({ id: 'B1', todo_state: 'TODO', content: 'row one' })],
+      })
+      const rect = vi
+        .spyOn(HTMLUListElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, 100, 300, 40))
+      render(
+        <div data-slot="scroll-area-viewport">
+          <DuePanel date="2025-06-15" />
+        </div>,
+      )
+
+      await screen.findByText('row one')
+      const list = screen.getByRole('list')
+      expect(list.firstElementChild).toHaveStyle({ top: '0px' })
+      rect.mockRestore()
+    })
+
     it('ArrowDown moves the single tab stop to the next row (roving follows focus)', async () => {
       const user = userEvent.setup()
       mockedListBlocks.mockResolvedValue({
@@ -810,6 +830,38 @@ describe('DuePanel', () => {
       await waitFor(() => {
         expect(screen.queryByText('Projected')).not.toBeInTheDocument()
       })
+    })
+
+    it('ArrowDown goes from one projected entry to the next', async () => {
+      const user = userEvent.setup()
+      mockedListBlocks.mockResolvedValue({
+        ...emptyResponse,
+        items: [makeBlock({ id: 'R1', content: 'Real task', todo_state: 'TODO' })],
+      })
+      mockedListProjectedAgenda.mockResolvedValue({
+        ...emptyResponse,
+        items: ['First projected', 'Second projected'].map((content) => ({
+          block: makeBlock({ id: content, content, todo_state: 'TODO', due_date: '2026-04-13' }),
+          projected_date: '2026-04-13',
+          source: 'due_date',
+        })),
+      })
+      render(<DuePanel date="2026-04-13" />)
+      await screen.findByText(/Second projected/)
+
+      act(() => screen.getByTestId('due-panel-item').focus())
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+
+      const [first, second] = screen.getAllByTestId('projected-entry')
+      await waitFor(() => expect(second).toHaveFocus())
+      expect(first).toHaveAttribute('tabindex', '-1')
+
+      // Pressed on a link in the row, the key goes on from that row, wherever the cursor was.
+      act(() => screen.getByTestId('due-panel-item').focus())
+      fireEvent.keyDown(within(second as HTMLElement).getByText(/Second projected/), {
+        key: 'ArrowUp',
+      })
+      await waitFor(() => expect(first).toHaveFocus())
     })
 
     // Per-entry "Projected" badge so users don't misread projected

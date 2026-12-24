@@ -12,7 +12,7 @@ What was dead and went:
 - `useAppDialogs`: the setter that emptied Quick Capture's prefill on close. The dialog stays mounted and takes a prefill once, as it changes, so an old one is not added again.
 - One-line guards for the type's sake in `block-value-write`, `useUndoShortcuts`, `agenda-filters`, `open-page-folder`, `SelectionToolbar`, `useDebouncedContentCommit`, `useLeftOutNotices`, `usePageBrowserFolders`, `BlockTreeDialogs` and `PageModeEditor`.
 
-No product bug came out of the mutants. The review met `focus-mode.spec.ts`, "the bars that come back do not push the caret out of view", failing now and then on `main` too; its cause and fix went to the flakes session.
+One product bug came out of the mutants, the Agenda above; CI showed it, not the run. The review met `focus-mode.spec.ts`, "the bars that come back do not push the caret out of view", failing now and then on `main` too; its cause and fix went to the flakes session.
 
 Traps for the next run:
 

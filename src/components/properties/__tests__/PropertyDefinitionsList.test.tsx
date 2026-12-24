@@ -678,6 +678,26 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.queryByTestId('properties-builtin-toggle')).not.toBeInTheDocument()
   })
 
+  it('lists built-in ones alone under their heading, which says whether they show', async () => {
+    const user = userEvent.setup()
+    stubDefs(pageOf([makeBuiltinDef('priority', 'select', '["1"]')]))
+    render(<PropertyDefinitionsList />)
+    const heading = await screen.findByTestId('properties-builtin-toggle')
+    expect(heading).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryAllByRole('list')).toHaveLength(0)
+    await user.click(heading)
+    expect(heading).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('list')).toHaveLength(1)
+  })
+
+  it('has no line for what a property is for where nothing says it', async () => {
+    stubDefs(pageOf([makePropDef('status')]))
+    render(<PropertyDefinitionsList />)
+    const name = t('propertiesView.editLabel', { key: 'status' })
+    expect(await screen.findByRole('button', { name })).not.toHaveAttribute('aria-describedby')
+    expect(within(screen.getByRole('listitem')).queryByRole('paragraph')).toBeNull()
+  })
+
   it('has no a11y violations with built-ins locked', async () => {
     stubDefs(
       pageOf([

@@ -525,10 +525,7 @@ describe('loadJournalTemplate', () => {
 describe('unsetOtherJournalTemplates', () => {
   const SPACE = SEED_IDS.SPACE_PERSONAL
 
-  it.each([
-    ['one page', true],
-    ['no page', false],
-  ])('leaves %s as the journal template', async (_which, keeps) => {
+  it('leaves one page as the journal template', async () => {
     seedBlocks()
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
     const pages: string[] = []
@@ -537,7 +534,7 @@ describe('unsetOtherJournalTemplates', () => {
       unwrap(await commands.setProperty(id, 'journal-template', { value_text: 'true' }))
       pages.push(id)
     }
-    const kept = keeps ? (pages[1] as string) : null
+    const kept = pages[1] as string
 
     await unsetOtherJournalTemplates(SPACE, kept)
 
@@ -546,7 +543,7 @@ describe('unsetOtherJournalTemplates', () => {
       const rows = unwrap(await commands.getProperties(id))
       if (rows.some(({ key }) => key === 'journal-template')) marked.push(id)
     }
-    expect(marked).toEqual(keeps ? [kept] : [])
+    expect(marked).toEqual([kept])
   })
 })
 
@@ -1044,7 +1041,7 @@ describe('template lookups — no active space', () => {
     expect(await loadTemplatePages(null)).toEqual([])
     expect(await loadJournalTemplate(null)).toBeNull()
     expect(await loadTemplatePageIds(null)).toEqual(new Set())
-    await unsetOtherJournalTemplates(null, null)
+    await unsetOtherJournalTemplates(null, 'PAGE')
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 })

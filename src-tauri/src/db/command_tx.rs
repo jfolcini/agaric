@@ -1009,6 +1009,39 @@ mod tests {
         );
     }
 
+    /// Only a move to another space makes a declined link resolvable, so no
+    /// other property edit pays for the scan or reindexes a block.
+    #[tokio::test]
+    async fn only_a_space_move_names_the_declined_links_to_read_again() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let pool = crate::db::init_pool(&dir.path().join("test.db"))
+            .await
+            .unwrap();
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content) VALUES ('SPACE', 'page', 'Work')",
+            "INSERT INTO spaces (id) VALUES ('SPACE')",
+            "INSERT INTO blocks (id, block_type, content, space_id) \
+             VALUES ('NOTE', 'content', 'see', 'SPACE'), ('TARGET', 'page', 'T', 'SPACE')",
+            "INSERT INTO block_links_unresolved (source_id, target_id) VALUES ('NOTE', 'TARGET')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let named_after_setting = async |key: &str| {
+            let mut tx = CommandTx::begin_immediate(&pool, "test_relinked")
+                .await
+                .unwrap();
+            tx.enqueue_background(OpRecord {
+                op_type: OpType::SetProperty.as_str().to_owned(),
+                payload: serde_json::json!({ "key": key }).to_string(),
+                ..fake_op_record()
+            });
+            tx.links_a_space_move_made_resolvable().await.unwrap()
+        };
+
+        assert_eq!(named_after_setting("space").await, ["NOTE"]);
+        assert!(named_after_setting("due_date").await.is_empty());
+    }
+
     /// The LEGITIMATE rollback-with-pending path. A `CommandTx` that
     /// enqueues a dispatch and is then dropped WITHOUT committing (the
     /// enqueue-then-`await?`-then-commit `Err` shape) must drop cleanly —

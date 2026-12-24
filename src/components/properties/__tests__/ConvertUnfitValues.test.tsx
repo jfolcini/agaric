@@ -261,6 +261,11 @@ describe('ConvertUnfitValues', () => {
     render(<PropertyDefinitionsList />)
     const dialog = await openConvert('when')
     await findRow(dialog, 'soon')
+    // There is no date to take back yet.
+    await user.click(replacement(dialog, 'soon'))
+    await screen.findByRole('grid')
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
+    await user.keyboard('{Escape}')
     await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
     expect(convertButton(dialog, 2)).toBeEnabled()
 

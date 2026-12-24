@@ -15,10 +15,10 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, addMonths, endOfWeek, format, startOfWeek, subDays } from 'date-fns'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makeBlockRow, makeDailyPage, withOps } from '@/__tests__/fixtures'
@@ -148,10 +148,12 @@ import {
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
+import { FocusModeProvider } from '@/hooks/useFocusMode'
 import type { BlockRow } from '@/lib/bindings'
 import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import { getCalendarMonthRange } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
+import { TOGGLE_FOCUS_MODE_EVENT } from '@/lib/overlay-events'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -619,6 +621,60 @@ describe('JournalPage', () => {
   })
 
   // ── Mode Switcher ───────────────────────────────────────────────────
+
+  describe('what a wide pane has beside the narrow layout', () => {
+    /** The journal in a pane `width` px wide, in Focus mode or not. */
+    async function inPane(width: number, mode: 'daily' | 'weekly') {
+      useJournalStore.setState({ mode })
+      useNavigationStore.setState({ currentView: 'journal' })
+      mockEmptyResponses()
+      const pane = document.createElement('div')
+      pane.dataset['slot'] = 'main-content'
+      Object.defineProperty(pane, 'clientWidth', { value: width })
+      document.body.append(pane)
+      onTestFinished(() => pane.remove())
+      const { container } = render(
+        <FocusModeProvider>
+          <JournalPage />
+        </FocusModeProvider>,
+        { container: pane },
+      )
+      await waitFor(() => {
+        expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
+      })
+      return {
+        tasksBeside: () => container.querySelector('[data-tasks-beside]') !== null,
+        weekColumns: () => container.querySelector('[data-week-columns]') !== null,
+      }
+    }
+    const toggleFocusMode = () =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
+      })
+
+    it('puts the day’s tasks beside its notes, but not in Focus mode', async () => {
+      const shown = await inPane(1200, 'daily')
+      expect(shown.tasksBeside()).toBe(true)
+      toggleFocusMode()
+      expect(shown.tasksBeside()).toBe(false)
+      toggleFocusMode()
+      expect(shown.tasksBeside()).toBe(true)
+    })
+
+    it('gives the week a column a day, but not in Focus mode', async () => {
+      const shown = await inPane(1328, 'weekly')
+      expect(shown.weekColumns()).toBe(true)
+      expect(shown.tasksBeside()).toBe(false)
+      toggleFocusMode()
+      expect(shown.weekColumns()).toBe(false)
+    })
+
+    it('has neither in a pane one pixel narrower', async () => {
+      expect((await inPane(1199, 'daily')).tasksBeside()).toBe(false)
+      cleanup()
+      expect((await inPane(1327, 'weekly')).weekColumns()).toBe(false)
+    })
+  })
 
   describe('mode switcher', () => {
     it('renders Day/Week/Month tabs', async () => {

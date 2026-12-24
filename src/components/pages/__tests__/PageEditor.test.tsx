@@ -16,6 +16,7 @@ import type { Ref } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import type { HeldZoom } from '@/components/block-tree/use-block-zoom'
 
 // ── Mock BlockTree ──────────────────────────────────────────────────
@@ -35,6 +36,7 @@ let capturedRevealNonce: number | undefined
 // The zoom PageEditor keeps on the tab and hands BlockTree; the same
 // value retargets the linked-references panel.
 let capturedHeldZoom: HeldZoom | undefined
+let capturedZoomOnMount: string | null | undefined
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
     parentId?: string
@@ -42,12 +44,14 @@ vi.mock('@/components/editor/BlockTree', () => ({
     onRevealSettled?: (blockId: string, found: boolean) => void
     revealNonce?: number
     heldZoom?: HeldZoom
+    zoomOnMount?: string | null
   }) => {
     capturedParentId = props.parentId
     capturedAutoCreateFirstBlock = props.autoCreateFirstBlock
     capturedOnRevealSettled = props.onRevealSettled
     capturedRevealNonce = props.revealNonce
     capturedHeldZoom = props.heldZoom
+    capturedZoomOnMount = props.zoomOnMount
     return (
       <div
         data-testid="block-tree"
@@ -96,10 +100,16 @@ vi.mock('@/components/pages/PageSourceEditor', () => ({
 
 // ── Mock page mode's slot: the editor itself is tested on its own ──
 const pageModeFlush = vi.fn(() => Promise.resolve(true))
+const pageModeWriteAtEnd = vi.fn()
 const pageModeCursor = vi.fn((): { blockId: string; pos: number } | null => null)
 vi.mock('@/editor/page-mode/PageModeSlot', async () => {
   const { useImperativeHandle } = await import('react')
   const { PAGE_MODE_BLOCK_CAP } = await import('@/editor/page-mode/page-mode-fit')
+  interface Handle {
+    flush: () => Promise<boolean>
+    cursor: () => { blockId: string; pos: number } | null
+    writeAtEnd: () => void
+  }
   interface Blocker {
     kind: 'overCap'
     count: number
@@ -109,16 +119,18 @@ vi.mock('@/editor/page-mode/PageModeSlot', async () => {
       pageId: string
       ready: boolean
       onBlocked: (blocker: Blocker) => void
-      editorRef: Ref<{
-        flush: () => Promise<boolean>
-        cursor: () => { blockId: string; pos: number } | null
-      }>
+      editorRef: Ref<Handle>
+      onOpenReferences: (blockId: string) => void
       opening: { cursor: { blockId: string; pos: number } | null } | null
     }) => {
-      useImperativeHandle(
+      useImperativeHandle<Handle | null, Handle | null>(
         props.editorRef,
-        () => ({ flush: pageModeFlush, cursor: pageModeCursor }),
-        [],
+        // No editor before the page is ready.
+        () =>
+          props.ready
+            ? { flush: pageModeFlush, cursor: pageModeCursor, writeAtEnd: pageModeWriteAtEnd }
+            : null,
+        [props.ready],
       )
       return (
         <div
@@ -132,6 +144,9 @@ vi.mock('@/editor/page-mode/PageModeSlot', async () => {
             onClick={() => props.onBlocked({ kind: 'overCap', count: PAGE_MODE_BLOCK_CAP + 1 })}
           >
             over the cap
+          </button>
+          <button type="button" onClick={() => props.onOpenReferences('BLOCK_9')}>
+            references of a block
           </button>
         </div>
       )
@@ -1574,6 +1589,78 @@ describe('PageEditor page mode (#5691)', () => {
     expect(capturedPageHeaderProps?.editModeBlocked).toBeNull()
     expect(screen.getByTestId('block-tree')).toBeInTheDocument()
     expect(screen.queryByTestId('page-mode')).not.toBeInTheDocument()
+  })
+
+  it('opens page mode only once it knows the page is no tag', async () => {
+    writePreference(PREFERENCES.editMode, 'page')
+    render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    expect(screen.getByTestId('page-mode')).toHaveAttribute('data-ready', 'false')
+    await waitFor(() =>
+      expect(screen.getByTestId('page-mode')).toHaveAttribute('data-ready', 'true'),
+    )
+  })
+
+  it('shows a block’s references from page mode in Blocks, zoomed into it', async () => {
+    stubInvoke({ load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }) })
+    writePreference(PREFERENCES.editMode, 'page')
+    render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await modeSwitch()
+    fireEvent.click(screen.getByRole('button', { name: 'references of a block' }))
+    expect(await screen.findByTestId('block-tree')).toBeInTheDocument()
+    expect(capturedZoomOnMount).toBe('BLOCK_9')
+  })
+
+  describe('a click on the empty part of the view below the notes', () => {
+    /** `mode`, in the app's scroller; every box is at the top of it, so all of it is below. */
+    const renderInView = (mode: 'blocks' | 'page') => {
+      writePreference(PREFERENCES.editMode, mode)
+      return render(
+        <main id="main-content" data-testid="view">
+          <PageEditor pageId="PAGE_1" title="My Page" />
+        </main>,
+      )
+    }
+    const clickBelow = () => {
+      fireEvent.pointerDown(screen.getByTestId('view'), { button: 0 })
+      fireEvent.click(screen.getByTestId('view'))
+    }
+
+    it('writes at the end of a page in page mode, once its editor is there', async () => {
+      const errors = uncaughtErrors()
+      renderInView('page')
+      clickBelow()
+      expect(errors).toEqual([])
+      expect(pageModeWriteAtEnd).not.toHaveBeenCalled()
+      await waitFor(() =>
+        expect(screen.getByTestId('page-mode')).toHaveAttribute('data-ready', 'true'),
+      )
+      clickBelow()
+      expect(pageModeWriteAtEnd).toHaveBeenCalledTimes(1)
+    })
+
+    it('adds a block in Blocks, but not while the end of the page is zoomed away', async () => {
+      stubInvoke({
+        create_block: () =>
+          withOps(makeBlockRow({ id: 'NEW', content: '', parent_id: 'PAGE_1', position: 0 })),
+      })
+      renderInView('blocks')
+      await markerRead()
+      const ids = () =>
+        getPageStore('PAGE_1')
+          ?.getState()
+          .blocks.map((b) => b.id)
+      act(() => {
+        getPageStore('PAGE_1')?.setState({
+          blocks: [makeBlock({ id: 'B9', content: 'last', parent_id: 'PAGE_1' })],
+        })
+      })
+      act(() => capturedHeldZoom?.setZoomedBlockId('B9'))
+      clickBelow()
+      expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+      act(() => capturedHeldZoom?.setZoomedBlockId(null))
+      clickBelow()
+      await waitFor(() => expect(ids()).toHaveLength(2))
+    })
   })
 
   it('with the setting on Page, opens the page in page mode', async () => {

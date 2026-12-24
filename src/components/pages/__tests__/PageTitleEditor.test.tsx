@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, type RefObject } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
@@ -135,6 +135,29 @@ describe('PageTitleEditor interaction', () => {
     await user.tab()
 
     expect(onBlur).toHaveBeenCalled()
+  })
+
+  it('goes on being edited while its own menu or picker has the focus', () => {
+    const picker = document.createElement('div')
+    picker.dataset['editorPortal'] = ''
+    const search = document.createElement('input')
+    picker.append(search)
+    document.body.append(picker)
+    onTestFinished(() => picker.remove())
+    const onBlur = vi.fn()
+    render(<PageTitleEditor {...defaultProps} onBlur={onBlur} />)
+    fireEvent.blur(screen.getByRole('textbox', { name: /page title/i }), { relatedTarget: search })
+    expect(onBlur).not.toHaveBeenCalled()
+  })
+
+  it('shows its links as chips again once it is left', async () => {
+    const user = userEvent.setup()
+    render(<PageTitleEditor {...defaultProps} title="Hello [[01HXXXXXXX]] world" />)
+    const field = () => screen.getByRole('textbox', { name: /page title/i })
+    await user.click(field())
+    expect(field()).toHaveAttribute('contenteditable', 'true')
+    fireEvent.blur(field())
+    expect(field()).not.toHaveAttribute('contenteditable')
   })
 
   it('calls onKeyDown when Enter is pressed', async () => {

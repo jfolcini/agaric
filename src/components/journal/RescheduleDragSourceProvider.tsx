@@ -46,12 +46,10 @@ const EDGE_GAP = 8
 function skipReleaseClick() {
   // A click from the keyboard has no `detail`.
   const stop = (e: MouseEvent) => e.detail > 0 && e.stopPropagation()
-  document.addEventListener('click', stop, { capture: true, once: true })
-  document.addEventListener(
-    'pointerdown',
-    () => document.removeEventListener('click', stop, true),
-    { capture: true, once: true },
-  )
+  const untilNextPress = new AbortController()
+  const options = { capture: true, signal: untilNextPress.signal }
+  document.addEventListener('click', stop, options)
+  document.addEventListener('pointerdown', () => untilNextPress.abort(), options)
 }
 
 export function RescheduleDragSourceProvider({ children }: { children: ReactNode }): ReactElement {

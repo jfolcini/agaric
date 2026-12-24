@@ -3,7 +3,7 @@
  * What it writes is pinned through its callers (`ListEditor`, `PropertyRowEditor`).
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -60,4 +60,39 @@ it('a value changed elsewhere shows in both fields', () => {
   rerender(<DatetimeInput {...props} value={at('2026-11-14', '09:30')} />)
   expect(timeField()).toHaveValue('09:30')
   expect(dateField()).toHaveTextContent(formatCompactDate('2026-11-14'))
+})
+
+it.each([
+  ['empties both fields for the next one once it is written', true, ''],
+  ['keeps what was typed when it was not written', false, '09:30'],
+])('%s', async (_what, written, left) => {
+  const user = userEvent.setup()
+  render(
+    <DatetimeInput
+      ariaLabel="standup"
+      value={null}
+      onCommit={vi.fn(() => Promise.resolve(written))}
+    />,
+  )
+  await typeDate(user, dateField(), '2026-11-14')
+  fireEvent.change(timeField(), { target: { value: '09:30' } })
+  fireEvent.keyDown(timeField(), { key: 'Enter' })
+  await act(async () => {})
+  expect(timeField()).toHaveValue(left)
+  expect(dateField()).toHaveTextContent(
+    written ? t('taskRow.menuPickDate') : formatCompactDate('2026-11-14'),
+  )
+})
+
+it('writes the time on Enter alone, and submits no form it is in', () => {
+  const onCommit = vi.fn()
+  render(
+    <DatetimeInput ariaLabel="standup" value={at('2026-11-10', '17:54')} onCommit={onCommit} />,
+  )
+  fireEvent.change(timeField(), { target: { value: '09:30' } })
+  fireEvent.keyDown(timeField(), { key: 'ArrowUp' })
+  expect(onCommit).not.toHaveBeenCalled()
+  // False: the browser is told to leave the key alone.
+  expect(fireEvent.keyDown(timeField(), { key: 'Enter' })).toBe(false)
+  expect(onCommit).toHaveBeenCalledExactlyOnceWith(at('2026-11-10', '09:30'))
 })

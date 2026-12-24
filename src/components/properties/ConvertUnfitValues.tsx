@@ -319,7 +319,7 @@ function ReplacementInput({
   onDraft,
 }: ReplacementInputProps): React.ReactElement {
   const { t } = useTranslation()
-  if (choices === null && type === 'datetime') {
+  if (type === 'datetime') {
     return (
       <DatetimeInput
         value={isCanonicalDatetime(draft) ? draft : null}
@@ -328,7 +328,7 @@ function ReplacementInput({
       />
     )
   }
-  if (choices === null && type === 'date') {
+  if (type === 'date') {
     return (
       <DateField
         value={draft}

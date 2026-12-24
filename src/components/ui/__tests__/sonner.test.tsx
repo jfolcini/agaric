@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { Toaster } from '@/components/ui/sonner'
 
 vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
@@ -39,6 +40,16 @@ describe('Toaster', () => {
     const { container } = render(<Toaster />)
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+
+  it('takes a click on a toast’s text', async () => {
+    const errors = uncaughtErrors()
+    render(<Toaster />)
+    act(() => {
+      toast('Saved')
+    })
+    await userEvent.click(await screen.findByText('Saved'))
+    expect(errors).toEqual([])
   })
 
   it('gives the focus back when Undo is pressed, and leaves it alone when the toast has gone', async () => {

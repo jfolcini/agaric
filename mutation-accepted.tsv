@@ -772,3 +772,123 @@ frontend	src/lib/page-icons.ts	ConditionalExpression	5	1	if (row.value_text !== 
 frontend	src/lib/overlay-events.ts	StringLiteral	40	1	export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
 # WriteBelow: the listener is on the page only while the row is; the check is for the type
 frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	19	1	e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
+# QueryBoard: for the type: a page title is shown only for a block that has a page.
+frontend	src/components/AdvancedQuery/QueryBoard.tsx	StringLiteral	36	1	<PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+# SavedViews: with no space the save itself is refused, and the same message says so. Only the `false` arm: the other mutants that share its key are killed.
+frontend	src/components/AdvancedQuery/SavedViews.tsx	ConditionalExpression	5	1	if (spaceId == null) {
+frontend	src/components/AdvancedQuery/SavedViews.tsx	BlockStatement	22	1	if (spaceId == null) {
+# view-query-block: for the type: `serialize` reads only the root's content.
+frontend	src/components/AdvancedQuery/view-query-block.ts	StringLiteral	19	1	serialize({ type: 'doc', content: [{ type: 'paragraph', content }] })
+# AgendaResults: no page has either id; a group is made from its first block, so it is never empty.
+frontend	src/components/agenda/AgendaResults.tsx	OptionalChaining	9	1	pageId={row.group.blocks[0]?.page_id ?? ''}
+frontend	src/components/agenda/AgendaResults.tsx	StringLiteral	41	1	pageId={row.group.blocks[0]?.page_id ?? ''}
+# DuePanel: no page has either id, so no icon shows.
+frontend	src/components/agenda/DuePanel.tsx	StringLiteral	29	1	<PageIcon pageId={pageId ?? ''} className="me-1 align-[-1px]" />
+# CreateAgentDialog: the extra id has no mode, so the filter drops it.
+frontend	src/components/agent-access/CreateAgentDialog.tsx	ArrayDeclaration	34	1	const readOnlyIds = (spaceIds ?? []).filter((id) => spaceModes.get(id) === 'read_only')
+# DateEditor: for the type: neither text is a date, so both give no day.
+frontend	src/components/common/DateEditor.tsx	StringLiteral	40	1	const selected = parseISODate(value ?? '') ?? undefined
+# DateEditor: for the type: the calendar takes an undefined month as none. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/common/DateEditor.tsx	ConditionalExpression	6	1	{...(selected !== undefined && { defaultMonth: selected })}
+# LazyOverlay: only a number that is new each time and never 0 is needed, and counting down gives one too.
+frontend	src/components/common/LazyOverlay.tsx	ArithmeticOperator	23	1	if (open) setOpenings(openings + 1)
+# NewTabTarget: for the type: a hold starts with the touch that sets the element.
+frontend	src/components/common/NewTabTarget.tsx	OptionalChaining	1	1	el.current?.dispatchEvent(
+# PdfViewerDialog: opening the document sets it, and Save is not there before.
+frontend	src/components/dialogs/PdfViewerDialog.tsx	BooleanLiteral	50	1	const [typedComment, setTypedComment] = useState(false)
+# QueryBuilderModal: the title is read only when there is a target.
+frontend	src/components/dialogs/QueryBuilderModal.tsx	StringLiteral	69	1	backlinkTarget ? displayPageTitle(s.resolveTitle(backlinkTarget)) : '',
+# PropertyForm: an input of no type is a text input.
+frontend	src/components/filters/forms/PropertyForm.tsx	StringLiteral	35	1	type={kind === 'Num' ? 'number' : 'text'}
+# HistoryListView: for the type: no name is held for `null`, so the look-up answers the same. Only the `false` arm: the other mutants that share its key are killed.
+frontend	src/components/history/HistoryListView.tsx	ConditionalExpression	14	1	deletedName={deletedId === null ? undefined : deletedNames.get(deletedId)}
+# RescheduleDragSourceProvider: for the type: the drag starts only from a mouse or a touch, whose events have coordinates. Only the `false` arm: the other mutants that share its key are killed.
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ConditionalExpression	5	1	if (!press) return
+# PageBar: for the type: the browser calls with at least one entry.
+frontend	src/components/layout/PageBar.tsx	BooleanLiteral	49	1	setTitleShown(entries.at(-1)?.isIntersecting ?? true)
+frontend	src/components/layout/PageBar.tsx	LogicalOperator	15	1	setTitleShown(entries.at(-1)?.isIntersecting ?? true)
+frontend	src/components/layout/PageBar.tsx	OptionalChaining	15	1	setTitleShown(entries.at(-1)?.isIntersecting ?? true)
+# PageBar: for the type: the bar is drawn only in the app's shell, which has it.
+frontend	src/components/layout/PageBar.tsx	OptionalChaining	1	1	document.getElementById('main-content')?.focus({ preventScroll: true })
+# PageBar: a second gesture sets what is set, one after the bar is gone sets nothing, and a passive listener only spares the browser a wait.
+frontend	src/components/layout/PageBar.tsx	ObjectLiteral	17	1	const options = { passive: true, once: true, signal: gone.signal }
+frontend	src/components/layout/PageBar.tsx	BooleanLiteral	40	1	const options = { passive: true, once: true, signal: gone.signal }
+frontend	src/components/layout/PageBar.tsx	BooleanLiteral	28	1	const options = { passive: true, once: true, signal: gone.signal }
+# PageBar: releases listeners which, once the bar is gone, set nothing.
+frontend	src/components/layout/PageBar.tsx	ArrowFunction	8	1	return () => gone.abort()
+# PageBar: any other mode but `full` has the same label.
+frontend	src/components/layout/PageBar.tsx	StringLiteral	64	1	<PageTitleText text={onPhone ? name : getPageDisplayName(name, 'leaf').label} />
+# PageBrowser: for the type: the list calls back only with an index below `itemCount`, which has a row.
+frontend	src/components/PageBrowser.tsx	UnaryOperator	53	1	const row = groupedRows[pageIndexToRowIndex[idx] ?? -1]
+# PageBrowser: for the type: the list calls back only with an index below `itemCount`, which has a row.
+frontend	src/components/PageBrowser.tsx	OptionalChaining	5	1	if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
+# PageBrowser: for the type: a focusable row is a page or a folder, and the branch above took the page. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/PageBrowser.tsx	ConditionalExpression	10	1	else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
+frontend	src/components/PageBrowser.tsx	OptionalChaining	10	1	else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
+# MoveToSpaceDialog: the first render with a page sets the title before anything is painted.
+frontend	src/components/PageBrowser/MoveToSpaceDialog.tsx	StringLiteral	46	1	const [shownTitle, setShownTitle] = useState('')
+# SavedViewsDropdown: for the type: only the ⋯, which needs `renderViewActions`, sets a view.
+frontend	src/components/PageBrowser/SavedViewsDropdown.tsx	ConditionalExpression	44	1	const actionsMenu = actionsView != null && renderViewActions != null && (
+# SavedViewsDropdown: an absent id matches no view, as `null` does.
+frontend	src/components/PageBrowser/SavedViewsDropdown.tsx	ObjectLiteral	14	1	const LIST = { view: null, from: null }
+# usePageRowMenu: for the type: the dialog confirms only while it is open, which is while there is a page. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/PageBrowser/usePageRowMenu.tsx	ConditionalExpression	5	1	if (renaming) void rename(renaming, name)
+# usePageRowMenu: for the type: the dialog picks only while it is open, which is while there is a page. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/PageBrowser/usePageRowMenu.tsx	ConditionalExpression	5	1	if (moving) move(moving, space)
+# usePageRowMenu: the dialog takes the name it starts from as it opens, and it opens only with a page.
+frontend	src/components/PageBrowser/usePageRowMenu.tsx	StringLiteral	33	1	currentName={renaming?.title ?? ''}
+# PageAliasSection: for the type: the input is there while the aliases are edited.
+frontend	src/components/pages/PageAliasSection.tsx	OptionalChaining	20	1	onFocusLost={() => inputRef.current?.focus()}
+# PageEditor: any mode but `page` switches to blocks.
+frontend	src/components/pages/PageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
+# PageEditor: for the type: only a canvas has none, and it is not shown with this. The other `?.` of the line is killed by 'writes at the end of a page in page mode, once its editor is there'. Only the `pageMode.editorRef.current?.writeAtEnd()` arm: the other mutants that share its key are killed.
+frontend	src/components/pages/PageEditor.tsx	OptionalChaining	28	1	<WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+# PageHeader: a state setter never changes.
+frontend	src/components/pages/PageHeader.tsx	ArrayDeclaration	1	1	[holdActions],
+# PageHeader: a listener left behind finds nothing unsaved.
+frontend	src/components/pages/PageHeader.tsx	StringLiteral	28	1	window.removeEventListener('pagehide', save)
+# PageSourceEditor: the editor is one page's: another page in its place closes it.
+frontend	src/components/pages/PageSourceEditor.tsx	ArrayDeclaration	4	2	}, [pageId])
+# PageTitleMenu: for the type: the title is there as long as its menu.
+frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	86	1	await writeText(titleRef.current?.textContent.slice(selected.start, selected.end) ?? '')
+frontend	src/components/pages/PageTitleMenu.tsx	OptionalChaining	17	1	await writeText(titleRef.current?.textContent.slice(selected.start, selected.end) ?? '')
+# PageTitleMenu: for the type: only a document that is not shown has no selection.
+frontend	src/components/pages/PageTitleMenu.tsx	OptionalChaining	6	1	if (!selection?.rangeCount || !el.contains(selection.anchorNode)) {
+# PageTitleMenu: the end of one text and the start of the next are one place in the title. Only the `left >= node.length` arm: the other mutants that share its key are killed.
+frontend	src/components/pages/PageTitleMenu.tsx	EqualityOperator	25	1	while (node !== null && left > node.length) {
+# PageTitleMenu: for the type: only a document that is not shown has no selection.
+frontend	src/components/pages/PageTitleMenu.tsx	OptionalChaining	1	1	getSelection()?.setBaseAndExtent(...pointAt(el, start), ...pointAt(el, selected.end))
+# PageTitleMenu: opening the menu sets it, and nothing shows it before.
+frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	52	1	const [selected, setSelected] = useState<Selected>({ start: 0, end: 0 })
+# WelcomeModal: a listener left behind sets the state of a modal that is gone.
+frontend	src/components/pages/WelcomeModal.tsx	ArrowFunction	8	1	return () => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeForNow)
+# DeviceManagement: for the type: a files update has no state. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/peers/DeviceManagement.tsx	ConditionalExpression	5	1	if (update.kind === 'sync' && update.state === 'not_found') notifyPeerNotFound(peerId)
+frontend	src/components/peers/DeviceManagement.tsx	ConditionalExpression	5	1	if (update.kind === 'sync' && update.state === 'in_progress') onBusy?.()
+# PropertyDefinitionsList: for the type: without a space there are no definitions.
+frontend	src/components/properties/PropertyDefinitionsList.tsx	ConditionalExpression	34	1	const editable = !def.builtin && spaceId !== null
+# PropertyDefinitionsList: for the type: without a space there are no definitions. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/properties/PropertyDefinitionsList.tsx	ConditionalExpression	2	1	{spaceId !== null && (
+# QueryResultList: for the type: a block under a parent has a page.
+frontend	src/components/query/QueryResultList.tsx	StringLiteral	36	1	<PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+# QueryTableCell: the popover a date is picked in hands the focus back to its button by itself.
+frontend	src/components/query/QueryTableCell.tsx	BooleanLiteral	9	2	onClose(true)
+frontend	src/components/query/QueryTableCell.tsx	BooleanLiteral	9	3	onClose(true)
+# AgentAccessTab: for the type: the switch is there once the status is. Only the `false` arm: the other mutants that share its key are killed.
+frontend	src/components/settings/AgentAccessTab.tsx	ConditionalExpression	19	1	setStatus((s) => (s === null ? s : { ...s, enabled, listening: enabled }))
+# TagList: for the type: the rows found all hold a tag.
+frontend	src/components/TagList.tsx	OptionalChaining	39	1	const uses = (row: TagRow): number => row.tag?.usage_count ?? 0
+# TagList: a text typed in no space reads as empty, as this one is.
+frontend	src/components/TagList.tsx	ObjectLiteral	36	1	const [typed, setTyped] = useState({ spaceId: currentSpaceId, text: '' })
+# TagList: for the type: the field is there as long as the list.
+frontend	src/components/TagList.tsx	OptionalChaining	1	1	fieldRef.current?.focus()
+# TagRowMenu: for the type: the menu always has rows.
+frontend	src/components/TagList/TagRowMenu.tsx	OptionalChaining	1	1	rows.at(e.key === 'ArrowDown' ? (at + 1) % rows.length : Math.max(at, 0) - 1)?.focus()
+# TagRowMenu: only `'colors'` and `null` are told apart from the menu.
+frontend	src/components/TagList/TagRowMenu.tsx	StringLiteral	41	1	onOpenChange={(open) => setShown(open ? 'menu' : null)}
+# filter-pill: for the type: the button is there by the effect. Only the `true` arm: the other mutants that share its key are killed.
+frontend	src/components/ui/filter-pill.tsx	ConditionalExpression	5	1	if (button) passFocusOn(button)
+# sidebar: the stylesheet reads only that the attribute is there.
+frontend	src/components/ui/sidebar.tsx	StringLiteral	51	1	if (isMobile) e.currentTarget.dataset['tapped'] = ''
+# use-sidebar-keyboard: a constant never changes, so it runs the effect as often as an empty list.
+frontend	src/components/ui/sidebar/use-sidebar-keyboard.ts	ArrayDeclaration	4	1	}, [])

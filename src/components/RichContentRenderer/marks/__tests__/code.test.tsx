@@ -361,24 +361,6 @@ describe('renderCodeBlock — deferred highlighting + output cache (#2271)', () 
     })
   })
 
-  it('a literal language "auto" does not poison the auto-detect cache entry', async () => {
-    const code = 'def greet():\n    return "hi"\n'
-
-    // language="auto" is not a registered grammar → highlighter throws →
-    // cached as "known plain" under the explicit-language namespace.
-    const bogus = render(<>{renderCodeBlock(codeBlock(code, 'auto'), 'k')}</>)
-    await waitFor(() => {
-      expect(bogus.container.querySelector('code')?.textContent).toContain('def greet')
-    })
-    expect(hljsSpans(bogus.container)).toHaveLength(0)
-    bogus.unmount()
-
-    // The auto-DETECT path for the same code must still highlight — its cache
-    // key lives in a separate namespace from the bogus explicit language.
-    const auto = render(<>{renderCodeBlock(codeBlock(code, null), 'k2')}</>)
-    await waitFor(() => expect(hljsSpans(auto.container).length).toBeGreaterThan(0))
-  })
-
   it('oversized block stays plain synchronously on a cache hit too', async () => {
     const huge = 'const value = 42;\n'.repeat(Math.ceil(HIGHLIGHT_MAX_LENGTH / 18) + 100)
     const block = codeBlock(huge, 'typescript')

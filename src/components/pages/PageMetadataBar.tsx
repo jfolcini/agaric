@@ -16,7 +16,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 export function countWords(blocks: FlatBlock[]): number {
   let total = 0
   for (const { content } of blocks) {
-    total += (content ?? '').split(/\s+/).filter((word) => /[\p{L}\p{M}\p{N}]/u.test(word)).length
+    total += (content ?? '').split(/\s/).filter((word) => /[\p{L}\p{M}\p{N}]/u.test(word)).length
   }
   return total
 }

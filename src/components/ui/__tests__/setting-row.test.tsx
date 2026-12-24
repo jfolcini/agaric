@@ -51,7 +51,8 @@ describe('SettingRow', () => {
     expect(container.querySelector('label')).toBeNull()
     expect(screen.getByText('Reset onboarding').tagName).toBe('P')
     expect(screen.getByText('Show the tips again.')).not.toHaveAttribute('id')
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
+    // No ⓘ either, with nothing more to say.
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Reset'])
   })
 
   it('omits the description paragraph when none is given', () => {

@@ -37,6 +37,7 @@ const TABS = [
   {
     id: '0',
     pageStack: [
+      { pageId: 'FIRST', title: 'First' },
       { pageId: 'OTHER', title: 'Other' },
       { pageId: 'P1', title: TITLE },
     ],
