@@ -15731,6 +15731,25 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
         "the round must dial the unpaired pairing candidate, and that dial must time out"
     );
 
+    // The next dial is answered, so it gets production's budget: a loaded machine
+    // takes longer than `UNANSWERED_DIAL_BUDGET` over a handshake.
+    let host_sched = Arc::new(
+        Arc::into_inner(host_sched)
+            .expect("the round is over")
+            .with_connect_timeout(crate::sync_constants::CONNECT_TIMEOUT),
+    );
+    let ctx = SyncSessionContext {
+        pool: &host_pool,
+        device_id: HOST,
+        materializer: &host_apply,
+        scheduler: &host_sched,
+        event_sink: &host_sink,
+        cancel: &host_cancel,
+        endpoint: &dialler.client_endpoint,
+        bind_prefix_len: None,
+        relay_url: None,
+    };
+
     // The joiner confirms and starts listening, at the address and key announced.
     let (joiner_pool, _joiner_dir) = test_pool().await;
     let joiner_mat = Materializer::new(joiner_pool.clone());

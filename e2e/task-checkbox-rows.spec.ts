@@ -89,21 +89,21 @@ test('in a narrow window only a tag row with a date takes two lines @pages', asy
   await navigateToView(page, 'Tags')
   await page.getByTestId('tag-item-idea').click()
   await page.setViewportSize({ width: 412, height: 900 })
-  const middle = async (part: Locator) => {
-    const box = await part.boundingBox()
-    if (!box) throw new Error('no box')
-    return box.y + box.height / 2
-  }
   const row = (text: string) =>
     page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: text })
-  const plain = row('Ask about the boiler')
-  const chevron = plain.getByRole('button').first()
-  const text = plain.locator('.linked-reference-item-text')
-  expect(Math.abs((await middle(text)) - (await middle(chevron)))).toBeLessThan(1)
-  const task = row(TASK)
-  expect(await middle(task.getByRole('button', { name: /Today/ }))).toBeGreaterThan(
-    (await middle(task.locator('.linked-reference-item-text'))) + 10,
-  )
+  // How far the middle of `part` is under the text's, both in one read: a tag's blocks move up when
+  // its pages turn out to be none.
+  const underText = (item: Locator, part: string) =>
+    item.evaluate((li, selector) => {
+      const middle = (target: string) => {
+        const box = li.querySelector(target)?.getBoundingClientRect()
+        if (!box) throw new Error(`no ${target}`)
+        return box.y + box.height / 2
+      }
+      return middle(selector) - middle('.linked-reference-item-text')
+    }, part)
+  expect(Math.abs(await underText(row('Ask about the boiler'), 'button'))).toBeLessThan(1)
+  expect(await underText(row(TASK), '.due-date-chip')).toBeGreaterThan(10)
 })
 
 test('beside the side pane a task keeps its text: its dates go under it @pages @search @sidepane', async ({

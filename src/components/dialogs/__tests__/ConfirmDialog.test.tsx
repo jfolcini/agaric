@@ -1060,6 +1060,20 @@ describe('ConfirmDialog focus return', () => {
     await waitFor(() => expect(opener).toHaveFocus())
   })
 
+  it('an editor it opened from takes the focus back itself, with its caret', async () => {
+    const user = userEvent.setup()
+    render(<Opener />)
+    const opener = screen.getByRole('button', { name: 'Open' })
+    // As TipTap marks its element.
+    const focus = vi.fn()
+    Object.assign(opener, { editor: { view: { focus } } })
+
+    await user.click(opener)
+    await user.click(await screen.findByRole('button', { name: /Cancel/ }))
+
+    await waitFor(() => expect(focus).toHaveBeenCalledOnce())
+  })
+
   it('a returnFocusRef holding an element takes focus on close instead of the opener', async () => {
     function Elsewhere() {
       const [open, setOpen] = useState(false)

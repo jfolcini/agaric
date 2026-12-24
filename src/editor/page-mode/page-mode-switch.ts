@@ -62,9 +62,13 @@ export function scrollPlace(): ScrollPlace | null {
  *
  * Block mode draws a row it has not shown yet as a bare box, a few frames before its block, which
  * tells the room a heading keeps above itself: the place is restored again once it is there,
- * whole, as rows above it drawn in the same frames can have grown too.
+ * whole, as rows above it drawn in the same frames can have grown too. `again` runs after that.
  */
-export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS): void {
+export function restoreScrollPlace(
+  place: ScrollPlace,
+  mode?: keyof typeof ROWS,
+  again?: () => void,
+): void {
   const box = scroller()
   const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
   const row = [...rows].find((el) => rowId(el) === place.blockId)
@@ -77,5 +81,6 @@ export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS)
   new MutationObserver((_, observer) => {
     observer.disconnect()
     restore()
+    again?.()
   }).observe(row, { childList: true })
 }

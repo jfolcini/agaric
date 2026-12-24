@@ -33,7 +33,7 @@ import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
-import { undoHolds } from '@/stores/undo-holds'
+import { openAction, undoHolds } from '@/stores/undo-holds'
 
 export type { OpRef, UndoResult }
 
@@ -161,9 +161,10 @@ interface UndoStore {
    * Record a user mutation on a page: push or coalesce an undo entry and clear
    * redo. `opRefs` are the refs the IPC reported; omit them for a command that
    * reports none (positional-fallback entry). An empty array is an idempotent
-   * no-op and is ignored. `coalesceKey` groups same-key actions regardless of
-   * time; `merge: false` never joins the top entry, so a paste's toast Undo
-   * does not take the typing flushed just before it.
+   * no-op and is ignored. `coalesceKey` groups same-key actions, and
+   * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
+   * never joins the top entry, so a paste's toast Undo does not take the typing
+   * flushed just before it.
    */
   onNewAction: (
     pageId: string,
@@ -734,6 +735,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
+      const action = merge ? openAction(pageId) : undefined
       set((state) => ({
         pages: setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
@@ -751,6 +753,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             top !== undefined &&
             now - top.at <= UNDO_GROUP_WINDOW_MS &&
             now >= top.at
+          const sameAction = !topIsInFlightUndo && action?.entry === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
             top === undefined ||
@@ -758,7 +761,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             opRefs === undefined ||
             top.refs.length + opRefs.length <= MAX_COALESCED_UNDO_REFS
           let undoStack: UndoStackEntry[]
-          if (merge && top !== undefined && (sameKeyGroup || withinWindow) && withinCoalesceCap) {
+          if (
+            merge &&
+            top !== undefined &&
+            (sameKeyGroup || sameAction || withinWindow) &&
+            withinCoalesceCap
+          ) {
             // The merged entry stays ref-addressed only if both sides carry
             // refs; otherwise the positional fallback reverts the burst, which
             // the backend groups over the same window.
@@ -773,6 +781,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
               MAX_UNDO_STACK,
             )
           }
+          if (action) action.entry = undoStack[0]
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
         }),
       }))

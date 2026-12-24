@@ -370,6 +370,10 @@ test.describe('a broken chip is removed (#5736) @editor @pages', () => {
     await expect(chip).toHaveAccessibleName(brokenName(MOVED_LABEL))
     expect(await qn1Content(page)).toBe(QN_1_TEXT)
 
+    // The first removal's toast reads the same, and is in front until the second is saved.
+    await expect(
+      page.locator('[data-sonner-toast]', { hasText: 'Broken link removed' }),
+    ).toHaveCount(0)
     await removeVia()
     await expect(chip).toHaveCount(0)
     await removedToast(page).getByRole('button', { name: 'Undo', exact: true }).click()

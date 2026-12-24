@@ -46,6 +46,7 @@ import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/compone
 import { Button } from '@/components/ui/button'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { giveFocusTo } from '@/hooks/useFocusOnClose'
 import { cn } from '@/lib/utils'
 
 type ConfirmHandler = () => Promise<void> | void
@@ -321,7 +322,7 @@ export function ConfirmDialog({
           event.preventDefault()
           const moved = returnFocusRef?.current
           if (moved) moved.focus({ focusVisible: true })
-          else openedFrom?.focus()
+          else if (openedFrom) giveFocusTo(openedFrom)
         }}
       >
         <Header>

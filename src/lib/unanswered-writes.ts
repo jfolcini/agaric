@@ -17,7 +17,7 @@ export function trackWrite<T>(write: Promise<T>): Promise<T> {
 }
 
 /** Resolves once no write is unanswered; one that is answered may start another. */
-async function writesSettled(): Promise<void> {
+export async function writesSettled(): Promise<void> {
   while (unanswered.size > 0) await Promise.allSettled(unanswered)
 }
 

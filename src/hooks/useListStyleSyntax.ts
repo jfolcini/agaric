@@ -19,6 +19,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 export interface UseListStyleSyntaxParams {
   focusedBlockId: string | null
@@ -42,9 +43,12 @@ export function useListStyleSyntax({
           logger.error('useListStyleSyntax', 'setListStyle failed', { focusedBlockId, style }, err)
           notify.error(t('blockTree.setListStyleFailed'))
         },
-        commit: async (opRefs: OpRef[]) => {
-          notifyUndoNewAction(pageStore.getState().rootParentId, opRefs)
-          await clearTaskStates(pageStore, [focusedBlockId])
+        commit: (opRefs: OpRef[]) => {
+          const { rootParentId } = pageStore.getState()
+          return holdUndoWhile(rootParentId, async () => {
+            notifyUndoNewAction(rootParentId, opRefs)
+            await clearTaskStates(pageStore, [focusedBlockId])
+          })
         },
       }))
     },
