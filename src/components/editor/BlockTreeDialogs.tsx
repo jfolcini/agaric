@@ -152,9 +152,7 @@ export function BlockTreeDialogs({
         <BlockHistorySheet
           blockId={lastHistoryBlockId}
           open={historyBlockId !== null}
-          onOpenChange={(open) => {
-            if (!open) setHistoryBlockId(null)
-          }}
+          onOpenChange={() => setHistoryBlockId(null)}
         />
       </LazyOverlay>
 

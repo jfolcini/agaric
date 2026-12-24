@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { App } from '@/App'
 import { t } from '@/lib/i18n'
 import { openNewMeetingDialog } from '@/lib/overlay-events'
@@ -51,19 +52,21 @@ vi.mock('@/hooks/useSyncTrigger', () => ({
 
 const SPACE = { id: 'SPACE', name: 'Personal', accent_color: 'accent-emerald' }
 
+const BOOT = { list_spaces: () => [SPACE], list_all_tags_in_space: () => [] }
+const emptyPage = async () => ({
+  items: [],
+  next_cursor: null,
+  has_more: false,
+  total_count: null,
+})
+
 beforeEach(() => {
   localStorage.setItem('agaric-onboarding-done', 'true')
   useBootStore.setState({ state: 'ready', error: null })
   // Not the journal, whose tabs name the panel of the view this file leaves out.
   useNavigationStore.setState({ currentView: 'pages' })
   useSpaceStore.setState({ currentSpaceId: SPACE.id, availableSpaces: [SPACE], isReady: true })
-  vi.mocked(invoke).mockImplementation(async (cmd: string) =>
-    cmd === 'list_spaces'
-      ? [SPACE]
-      : cmd === 'list_all_tags_in_space'
-        ? []
-        : { items: [], next_cursor: null, has_more: false, total_count: null },
-  )
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands(BOOT, { fallback: emptyPage }))
 })
 
 afterEach(() => {
@@ -97,20 +100,27 @@ it('says which value of a template a new day was made without', async () => {
 })
 
 it('a meeting made from New meeting shows on the journal day it is linked from', async () => {
-  const empty = vi.mocked(invoke).getMockImplementation() as typeof invoke
   let made = false
   const link = makeBlockRow({ id: 'LINK', page_id: 'DAY', parent_id: 'DAY', content: 'Standup' })
   const meeting = { page_id: 'MEETING', recording_block_id: 'R', link_block_id: 'LINK' }
-  vi.mocked(invoke).mockImplementation(async (cmd, args) => {
-    if (cmd === 'add_meeting') {
-      made = true
-      return { ...meeting, attachments: [], op_refs: [] }
-    }
-    if (cmd === 'get_block') return link
-    if (cmd === 'load_page_subtree')
-      return { blocks: made ? [link] : [], truncated: false, total: made ? 1 : 0 }
-    return empty(cmd, args)
-  })
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands(
+      {
+        ...BOOT,
+        add_meeting: () => {
+          made = true
+          return { ...meeting, attachments: [], op_refs: [] }
+        },
+        get_block: () => link,
+        load_page_subtree: () => ({
+          blocks: made ? [link] : [],
+          truncated: false,
+          total: made ? 1 : 0,
+        }),
+      },
+      { fallback: emptyPage },
+    ),
+  )
   render(
     <>
       <PageBlockStoreProvider pageId="DAY">{null}</PageBlockStoreProvider>

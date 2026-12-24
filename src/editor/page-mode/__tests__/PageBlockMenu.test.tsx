@@ -40,6 +40,12 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 
+const loaded = vi.hoisted((): string[] => [])
+vi.mock('@/components/editor/BlockHistorySheet', (original) => {
+  loaded.push('history')
+  return original()
+})
+
 vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn().mockResolvedValue(undefined) }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
@@ -657,7 +663,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(backendBlock(view.ids[0] as string).priority).toBe('1'))
   })
 
-  it('Properties opens the drawer on the block, and History its history', async () => {
+  it('Properties opens the drawer on the block, and History its history, loaded only then', async () => {
     const view = await open([[0, 'a']])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.properties')))
@@ -666,6 +672,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    expect(loaded).toEqual([])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.history')))
     await settled(view)

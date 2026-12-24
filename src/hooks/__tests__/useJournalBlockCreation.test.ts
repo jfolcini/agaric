@@ -27,12 +27,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
-import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
+import { templateCaretBlock, useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { unwrap } from '@/lib/app-error'
 import type { WithOps } from '@/lib/bindings'
 import type { BlockRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { createBlock } from '@/lib/ipc-helpers'
+import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import {
@@ -627,6 +628,16 @@ describe('useJournalBlockCreation — the caret in a templated day', () => {
       await result.current.handleAddBlock('2025-06-15')
     })
     expect(useBlockStore.getState().focusedBlockId).toBe('D1')
+  })
+
+  it('a space without a template reports no fault', async () => {
+    const warned = vi.spyOn(logger, 'warn')
+    stubInvoke({ query_by_property: () => NO_TEMPLATE })
+    await expect(
+      templateCaretBlock('PNEW', '2025-06-15', row('D1', '', 'PNEW', 1), 'SPACE_TEST'),
+    ).resolves.toBe('D1')
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
   })
 
   it('goes to the first block when the template marks none', async () => {

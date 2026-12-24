@@ -77,9 +77,12 @@ function backZoomsOut(): boolean {
 
 /** What the text and the keyboard were at before the shell around them changed. */
 function keepPlace(place: ScrollPlace | null): void {
-  if (place !== null) restoreScrollPlace(place)
-  const editor = getActiveEditor()
-  if (editor?.isFocused) editor.commands.scrollIntoView()
+  const showCaret = (): void => {
+    const editor = getActiveEditor()
+    if (editor?.isFocused) editor.commands.scrollIntoView()
+  }
+  if (place === null) showCaret()
+  else restoreScrollPlace(place, undefined, showCaret)
 }
 
 /** Focus on something now hidden, or dropped with it, goes to the notes' scroller. */

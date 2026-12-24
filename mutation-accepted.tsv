@@ -629,7 +629,7 @@ frontend	src/components/editor/BlockZoomBar.tsx	StringLiteral	45	1	icon: hasIcon
 # TaskRowMarks: a displayName is read by React's developer tools only
 frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	27	1	RowDateChip.displayName = 'RowDateChip'
 frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	28	1	TaskRowMarks.displayName = 'TaskRowMarks'
-# TaskMarkerButton: every place that draws the checkbox passes a handler; the prop is optional only because the row's actions type has it so
+# TaskMarkerButton: every place in the app that draws the checkbox passes a handler; the prop is optional only because the row's actions type has it so
 frontend	src/components/editor/TaskMarkerButton.tsx	OptionalChaining	6	1	void onSetTodo?.(blockId, state)
 # BlockContextMenu: the builder's caller keeps only the rows with an action or a mark, so an entry that is no row is dropped
 frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	3	6	: []),
@@ -681,9 +681,6 @@ frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if
 frontend	src/components/block-tree/BlockBatchActionMenu.tsx	ConditionalExpression	5	1	if (day) void onBatchSetDate(formatDate(day))
 # use-block-auto-create-first-block: the layout effect clears it before any answer
 frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	32	1	const titlePressedRef = useRef(false)
-# use-block-auto-create-first-block: a listener left behind only sets a ref that the next page clears and nothing reads once the tree is gone
-frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	60	1	document.removeEventListener('pointerdown', onPointerDown, true)
-frontend	src/components/block-tree/use-block-auto-create-first-block.ts	StringLiteral	30	1	document.removeEventListener('pointerdown', onPointerDown, true)
 # block-link: watching the same page anew shows the same icon; the `false` arm shares this key and is killed
 frontend	src/editor/extensions/block-link.ts	ConditionalExpression	5	1	if (blockId !== currentId) {
 # held-caret: both are null only for equal documents, which the line above has answered; the check is for the type
@@ -695,9 +692,6 @@ frontend	src/editor/insert-emoji.ts	OptionalChaining	2	1	!parse(content).content
 # useCanvasGestures: a card drawn on the canvas is in the page's store; a card without content has no text to point into
 frontend	src/components/canvas/engine/useCanvasGestures.ts	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
 frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	69	1	const content = pageStore.getState().blocksById.get(id)?.content ?? ''
-# useAppKeyboardShortcuts: once F11 is dealt with, only the New page key is still tried, which another press is bound to
-frontend	src/hooks/useAppKeyboardShortcuts.ts	BooleanLiteral	8	11	return true
-frontend	src/hooks/useAppKeyboardShortcuts.ts	ConditionalExpression	5	1	if (tryFocusMode(e)) return
 # useCheckboxSyntax: a block with the caret is on a page, so the page is never null here; the check is for the type
 frontend	src/hooks/useCheckboxSyntax.ts	ConditionalExpression	5	1	if (rootParentId) {
 # PageModeEditor: a block drawn on the page is in its store with its content; a document always has a last block; 0 is the depth's default
@@ -726,8 +720,6 @@ frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIcons
 # filter: both the keys and the typed text go through it, so either case compares the same
 frontend	src/lib/keyboard-config/filter.ts	MethodExpression	49	1	const withoutSpaces = (text: string): string => text.toLowerCase().replaceAll(' ', '')
 # PageModeEditor: the sheet takes its own open; the wrapper's only says when its chunk loads, and the closed sheet keeps nothing to start afresh from
-frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
-frontend	src/editor/page-mode/PageModeEditor.tsx	EqualityOperator	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
 # onboarding: the event's name is read from this constant at both ends
 frontend	src/lib/onboarding.ts	StringLiteral	37	1	export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'
 # page-tree: a page without a title is in no folder, and any text without a slash is in none either
@@ -757,15 +749,14 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (f
 frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
 # #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
 frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	5	1	if (box === null || row === undefined) return
-# useJournalBlockCreation: without a space, a template or the block the read fails, and the catch answers the same first block; the checks are for the type
+# useJournalBlockCreation: without a space or the block the read fails, and the catch answers the same first block; the checks are for the type
 frontend	src/hooks/useJournalBlockCreation.ts	ConditionalExpression	28	1	if (first === undefined || spaceId == null) return first?.id
-frontend	src/hooks/useJournalBlockCreation.ts	OptionalChaining	15	1	const caret = template?.findIndex((block) => block.caret) ?? -1
 frontend	src/hooks/useJournalBlockCreation.ts	OptionalChaining	8	1	return buildFlatTree(blocks, pageId)[caret]?.id ?? first.id
 # useFocusMode: the page always has an active element, the body at least; the check is for the type
 frontend	src/hooks/useFocusMode.tsx	ConditionalExpression	5	1	if (focused !== null && focused !== document.body && focused.getClientRects().length > 0) return
 # useFocusMode: a rescue too many finds the focus in place and leaves it
 frontend	src/hooks/useFocusMode.tsx	ArrowFunction	8	1	return () => clearTimeout(timer)
-# useFocusOnClose: what can have the focus can lose it; the check is for the type
+# useFocusOnClose: what an overlay holds the focus with is an HTML element; the check is for the type
 frontend	src/hooks/useFocusOnClose.ts	ConditionalExpression	5	1	if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 # usePageBrowserFolders: with no space the list holds no page, so nothing is folded or read; the fallback is for the type
 frontend	src/hooks/usePageBrowserFolders.ts	StringLiteral	89	1	const [foldedPaths, setFoldedPaths] = usePreference(PREFERENCES.pagesFolded, spaceId ?? '')

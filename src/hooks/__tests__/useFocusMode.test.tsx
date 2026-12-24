@@ -227,6 +227,37 @@ describe('FocusModeProvider', () => {
       expect(box.scrollTop).toBe(140)
     })
 
+    it('show the caret again once a block at their top is drawn late and has its place back', async () => {
+      const box = renderNotes(100)
+      const row = box.firstElementChild as HTMLElement
+      row.setAttribute('data-placeholder', '')
+      // The caret is 30 below the edge wherever the block at the top has its place.
+      const scrollIntoView = vi.fn(() => {
+        if (box.scrollTop === 140) box.scrollTop = 170
+      })
+      setActiveEditor({ isFocused: true, commands: { scrollIntoView } } as unknown as Editor)
+      onTestFinished(() => setActiveEditor(null))
+      toggle()
+      expect(box.scrollTop).toBe(170)
+
+      row.getBoundingClientRect = () => new DOMRect(0, -20, 300, 20)
+      row.append(document.createElement('div'))
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+      expect(box.scrollTop).toBe(170)
+    })
+
+    it('show the caret even when the block at their top went with the bars', () => {
+      const scrollIntoView = vi.fn()
+      setActiveEditor({ isFocused: true, commands: { scrollIntoView } } as unknown as Editor)
+      onTestFinished(() => setActiveEditor(null))
+      const box = renderNotes(100)
+      act(() => {
+        window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
+        box.replaceChildren()
+      })
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    })
+
     it('stay at their top, where the title shows', () => {
       const box = renderNotes(0)
       toggle()

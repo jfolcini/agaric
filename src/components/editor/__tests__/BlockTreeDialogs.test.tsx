@@ -52,9 +52,6 @@ vi.mock('@/components/editor/BlockHistorySheet', () => ({
   }) => (
     <div data-testid="history-sheet-stub" data-open={open}>
       {blockId}
-      <button type="button" onClick={() => onOpenChange(true)}>
-        open
-      </button>
       <button type="button" onClick={() => onOpenChange(false)}>
         close
       </button>
@@ -188,12 +185,10 @@ describe('BlockTreeDialogs', () => {
     expect(within(screen.getByTestId(id)).getByRole('textbox')).toHaveValue('')
   })
 
-  it('lets go of the block when its history closes, and only then', async () => {
+  it('lets go of the block when its history closes', async () => {
     const setHistoryBlockId = vi.fn()
     renderDialogs({ historyBlockId: 'BLOCK_H', setHistoryBlockId })
-    fireEvent.click(await screen.findByRole('button', { name: 'open' }))
-    expect(setHistoryBlockId).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'close' }))
     expect(setHistoryBlockId).toHaveBeenCalledExactlyOnceWith(null)
   })
 

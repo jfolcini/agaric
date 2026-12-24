@@ -2,13 +2,14 @@
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { FocusModeExit } from '@/components/layout/FocusModeExit'
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { t } from '@/lib/i18n'
-import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
+import { setCustomShortcut } from '@/lib/keyboard-config'
+import { CLOSE_ALL_OVERLAYS_EVENT, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { useNavigationStore } from '@/stores/navigation'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -49,6 +50,16 @@ it('F11 turns it on and off, while typing too, in place of the browser’s full 
   expect(focusModeOn()).toBe(true)
   press('F11')
   expect(focusModeOn()).toBe(false)
+})
+
+it('only turns it on when New page is on the same key', () => {
+  setCustomShortcut('createNewPage', 'F11')
+  const newPage = vi.fn()
+  window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, newPage)
+  onTestFinished(() => window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, newPage))
+  press('F11')
+  expect(focusModeOn()).toBe(true)
+  expect(newPage).not.toHaveBeenCalled()
 })
 
 describe('Escape', () => {

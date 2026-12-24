@@ -20,6 +20,7 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
@@ -108,6 +109,13 @@ describe('useBlockAutoCreateFirstBlock', () => {
       'create_block',
       expect.objectContaining({ scope: { kind: 'active', space_id: 'SPACE_1' } }),
     )
+  })
+
+  it('stops listening for presses once the page is gone', () => {
+    const left = listenersLeftBy(document, () =>
+      renderHook(() => useBlockAutoCreateFirstBlock(makeParams({ enabled: false }))).unmount(),
+    )
+    expect(left).not.toContain('pointerdown')
   })
 
   it.each([

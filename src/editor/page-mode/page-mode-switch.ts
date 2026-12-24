@@ -62,15 +62,24 @@ export function scrollPlace(): ScrollPlace | null {
  *
  * Block mode draws a row it has not shown yet as a bare box, a few frames before its block, which
  * tells the room a heading keeps above itself: the place is restored again once it is there,
- * whole, as rows above it drawn in the same frames can have grown too.
+ * whole, as rows above it drawn in the same frames can have grown too. `placed` runs after each,
+ * or at once without the block: what a caller scrolls to from there would be undone by the second.
  */
-export function restoreScrollPlace(place: ScrollPlace, mode?: keyof typeof ROWS): void {
+export function restoreScrollPlace(
+  place: ScrollPlace,
+  mode?: keyof typeof ROWS,
+  placed?: () => void,
+): void {
   const box = scroller()
   const rows = document.querySelectorAll(mode ? ROWS[mode] : `${ROWS.page}, ${ROWS.blocks}`)
   const row = [...rows].find((el) => rowId(el) === place.blockId)
-  if (box === null || row === undefined) return
+  if (box === null || row === undefined) {
+    placed?.()
+    return
+  }
   const restore = (): void => {
     box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
+    placed?.()
   }
   restore()
   if (!row.hasAttribute('data-placeholder')) return
