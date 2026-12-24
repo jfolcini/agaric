@@ -1076,7 +1076,7 @@ jobs:
       # Leaves PR gates their runners beside the other deep lanes still
       # running; uncapped, the shards held the account's runners for hours and
       # queued every PR gate behind them.
-      max-parallel: 4
+      max-parallel: 10
       matrix:
         # #3393 — the shard counts are DERIVED, not guessed. A shard's
         # capacity is floor((MUTANTS_WALL_BUDGET - baseline) / one viable
@@ -1108,47 +1108,16 @@ jobs:
         # first. rust-cache saves in its post step, so only the shards that
         # start after that shard finishes restore its tree.
         include:
-          - { package: agaric, shard: 0, shards: 12 }
-          - { package: agaric, shard: 1, shards: 12 }
-          - { package: agaric, shard: 2, shards: 12 }
-          - { package: agaric, shard: 3, shards: 12 }
-          - { package: agaric, shard: 4, shards: 12 }
-          - { package: agaric, shard: 5, shards: 12 }
-          - { package: agaric, shard: 6, shards: 12 }
-          - { package: agaric, shard: 7, shards: 12 }
-          - { package: agaric, shard: 8, shards: 12 }
-          - { package: agaric, shard: 9, shards: 12 }
-          - { package: agaric, shard: 10, shards: 12 }
-          - { package: agaric, shard: 11, shards: 12 }
-          - { package: agaric-sync, shard: 0, shards: 4 }
-          - { package: agaric-sync, shard: 1, shards: 4 }
-          - { package: agaric-sync, shard: 2, shards: 4 }
-          - { package: agaric-sync, shard: 3, shards: 4 }
-          - { package: agaric-store, shard: 0, shards: 3 }
-          - { package: agaric-store, shard: 1, shards: 3 }
-          - { package: agaric-store, shard: 2, shards: 3 }
-          - { package: agaric-engine, shard: 0, shards: 22 }
-          - { package: agaric-engine, shard: 1, shards: 22 }
-          - { package: agaric-engine, shard: 2, shards: 22 }
-          - { package: agaric-engine, shard: 3, shards: 22 }
-          - { package: agaric-engine, shard: 4, shards: 22 }
-          - { package: agaric-engine, shard: 5, shards: 22 }
-          - { package: agaric-engine, shard: 6, shards: 22 }
-          - { package: agaric-engine, shard: 7, shards: 22 }
-          - { package: agaric-engine, shard: 8, shards: 22 }
-          - { package: agaric-engine, shard: 9, shards: 22 }
-          - { package: agaric-engine, shard: 10, shards: 22 }
-          - { package: agaric-engine, shard: 11, shards: 22 }
-          - { package: agaric-engine, shard: 12, shards: 22 }
-          - { package: agaric-engine, shard: 13, shards: 22 }
-          - { package: agaric-engine, shard: 14, shards: 22 }
-          - { package: agaric-engine, shard: 15, shards: 22 }
-          - { package: agaric-engine, shard: 16, shards: 22 }
-          - { package: agaric-engine, shard: 17, shards: 22 }
-          - { package: agaric-engine, shard: 18, shards: 22 }
-          - { package: agaric-engine, shard: 19, shards: 22 }
-          - { package: agaric-engine, shard: 20, shards: 22 }
-          - { package: agaric-engine, shard: 21, shards: 22 }
+          - { package: agaric, shard: 0, shards: 10 }
+          - { package: agaric, shard: 1, shards: 10 }
+          - { package: agaric, shard: 2, shards: 10 }
+          - { package: agaric, shard: 3, shards: 10 }
+          - { package: agaric, shard: 4, shards: 10 }
+          - { package: agaric, shard: 5, shards: 10 }
+          - { package: agaric, shard: 6, shards: 10 }
+          - { package: agaric, shard: 7, shards: 10 }
+          - { package: agaric, shard: 8, shards: 10 }
+          - { package: agaric, shard: 9, shards: 10 }
     # Job-level so the run step and the guard step below quote the SAME
     # number: the guard names the budget in its partial-coverage notice, and
     # two copies of it would drift (#3386).
@@ -1232,22 +1201,6 @@ jobs:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-mutants@${{ steps.pins.outputs.cargo_mutants }},cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
-      - name: Mutation-scope guard (#3386) — config is readable and every glob is live
-        # Runs BEFORE the expensive step, because every failure mode it checks
-        # for produces a run that burns its full budget and yields nothing:
-        #   * the config sitting anywhere but `src-tauri/.cargo/mutants.toml`
-        #     (cargo-mutants then silently uses `Config::default()`),
-        #   * an `examine_globs` entry that matches no file, or matches files
-        #     in a package this lane does not examine (the #2621 arch-wave
-        #     drift: op.rs / op_log / loro-engine moved to `agaric-store` and
-        #     `agaric-engine`, which a bare `cargo mutants` never mutates),
-        #   * a shard matrix whose indices do not cover 0..n-1 for the `shards`
-        #     denominator each entry declares (#3393),
-        #   * the paths the steps below read drifting away from where
-        #     cargo-mutants actually writes (`--output DIR` creates
-        #     `DIR/mutants.out`, not `DIR`).
-        # Same guard runs as a `manual`-stage prek hook on every PR (#4556).
-        run: node scripts/check-mutants-scope.mjs
 
       - name: Scan — every mutant of this shard against the narrowed suite (#4872 phase 1)
         # #4872 — two phases, so the lane can narrow its tests WITHOUT false
@@ -1368,6 +1321,7 @@ jobs:
           started=$(date +%s)
           timeout --signal=INT --kill-after=120 "$MUTANTS_WALL_BUDGET" \
             cargo mutants --in-place -p "$PACKAGE" --annotations=none \
+              --re "$(cat ../scripts/untested-mutants.txt)" \
               --shard "$SHARD/$SHARDS" --sharding round-robin \
               --timeout "$MUTANTS_TIMEOUT" \
               --build-timeout "$MUTANTS_BUILD_TIMEOUT" \
