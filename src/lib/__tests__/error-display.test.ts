@@ -85,6 +85,13 @@ describe('formatErrorForDisplay', () => {
       )
     })
 
+    it('shows an internal message that only quotes such a code before its end', () => {
+      const message = 'Internal error: step (err: 7F3A2) could not be undone'
+      expect(formatErrorForDisplay({ kind: 'internal', message })).toBe(
+        'step (err: 7F3A2) could not be undone',
+      )
+    })
+
     it('leaves the (err: <id>) correlation code to debug mode', () => {
       // Sanitized internal failures arrive with wire `kind:"internal"`
       // and the Rust `Internal error: ` Display prefix.

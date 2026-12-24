@@ -63,4 +63,11 @@ describe('openPageFolder', () => {
     expect(useNavigationStore.getState().currentView).toBe('pages')
     expect(folderShown()).toEqual(['Work/*'])
   })
+
+  it('goes nowhere while no space is open', async () => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    await openPageFolder('Work')
+    expect(useNavigationStore.getState().currentView).toBe('page-editor')
+  })
 })

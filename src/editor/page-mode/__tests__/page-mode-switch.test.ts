@@ -63,6 +63,15 @@ describe('restoreScrollPlace', () => {
     expect(box.scrollTop).toBe(238)
   })
 
+  it('with no mode named, scrolls to the block in the mode on screen', () => {
+    const box = scroller(`
+      <li data-block-id="A" data-box="60 100"></li>
+      <li data-block-id="B" data-box="200 240"></li>`)
+    box.scrollTop = 100
+    restoreScrollPlace({ blockId: 'B', top: 12 })
+    expect(box.scrollTop).toBe(238)
+  })
+
   it('restores the place again once a placeholder draws its heading, rows above it grown too', async () => {
     const box = scroller('<li data-block-id="H" data-placeholder data-box="200 240"></li>')
     box.scrollTop = 100

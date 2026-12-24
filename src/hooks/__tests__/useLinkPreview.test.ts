@@ -16,7 +16,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import type { LinkMetadata } from '@/lib/bindings'
+import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
@@ -511,6 +513,25 @@ describe('useLinkPreview', () => {
     expect(result.current.isLoading).toBe(false)
     // The view under it leaves the press alone.
     expect(press.defaultPrevented).toBe(true)
+  })
+
+  it('closes with the app’s other overlays, and leaves nothing listening for that behind', () => {
+    const dom = makeContainer()
+    const link = createExternalLink()
+    dom.append(link)
+    const left = listenersLeftBy(window, () => {
+      const { result, unmount } = renderHook(() => useLinkPreview(dom))
+      act(() => {
+        link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      })
+      expect(result.current.url).toBe('https://example.com')
+      act(() => {
+        window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
+      })
+      expect(result.current.url).toBeNull()
+      unmount()
+    })
+    expect(left).toEqual([])
   })
 
   it('Escape with defaultPrevented=true does NOT dismiss the preview (additive behavior)', () => {

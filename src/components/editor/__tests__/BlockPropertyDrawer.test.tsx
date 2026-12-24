@@ -987,6 +987,24 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
+  it('edits a date property with the date editor, and a text one as text', async () => {
+    setupMock(
+      [
+        makeProp('started', { value_date: '2026-06-15' }),
+        makeProp('note', { value_text: '2026-06-15' }),
+      ],
+      [makeDef('started', 'date'), makeDef('note')],
+    )
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+
+    expect(
+      await screen.findByRole('button', { name: t('property.valueLabel', { key: 'started' }) }),
+    ).toHaveTextContent(formatCompactDate('2026-06-15'))
+    expect(
+      screen.getByRole('textbox', { name: t('property.valueLabel', { key: 'note' }) }),
+    ).toHaveValue('2026-06-15')
+  })
+
   it('shows error toast when adding a property from definition fails', async () => {
     const user = userEvent.setup()
     // A number def persists immediately on add (buildInitParams gives a

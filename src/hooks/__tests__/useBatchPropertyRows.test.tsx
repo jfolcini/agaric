@@ -801,6 +801,18 @@ describe('useBatchPropertyRows', () => {
       expect(peek('B1')).toEqual([effort, styled('bullet')])
     })
 
+    it('a written one stays', async () => {
+      stubInvoke({ get_batch_properties: () => ({ B1: [styled('ordered')] }) })
+      const { styleOf, renderedStyleOf } = renderPeeked(['B1'])
+      await waitFor(() => expect(styleOf('B1')).toBe('ordered'))
+
+      act(() => {
+        showListStyle('B1', 'bullet')(true)
+      })
+      expect(styleOf('B1')).toBe('bullet')
+      expect(renderedStyleOf('B1')).toBe('bullet')
+    })
+
     it('a refused write puts back the style shown before', async () => {
       stubInvoke({ get_batch_properties: () => ({ B1: [styled('ordered')] }) })
       const { styleOf, renderedStyleOf } = renderPeeked(['B1'])

@@ -3,6 +3,7 @@
  * folder when no page has it.
  */
 
+import type { PageHeading } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { pageIndexQuery } from '@/lib/page-index'
 import { descendantGlob } from '@/lib/page-tree'
@@ -15,15 +16,16 @@ import { useTabsStore } from '@/stores/tabs'
 export async function openPageFolder(path: string): Promise<void> {
   const { currentSpaceId } = useSpaceStore.getState()
   if (currentSpaceId == null) return
+  let page: PageHeading | undefined
   try {
     const pages = await queryClient.query(pageIndexQuery(currentSpaceId))
-    const page = pages.find((p) => p.content === path)
-    if (page) {
-      useTabsStore.getState().navigateToPage(page.id, path)
-      return
-    }
+    page = pages.find((p) => p.content === path)
   } catch (err) {
     logger.warn('openPageFolder', 'page list unread, showing the folder', { path }, err)
+  }
+  if (page) {
+    useTabsStore.getState().navigateToPage(page.id, path)
+    return
   }
   usePageBrowserFiltersStore.getState().showFolder(currentSpaceId, descendantGlob(path))
   const { setPendingPageBrowserFilter, setView } = useNavigationStore.getState()

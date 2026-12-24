@@ -198,6 +198,7 @@ describe('moveToPage', () => {
 
   it.each([true, false])('takes the move back from its toast, link left: %s', async (leaveLink) => {
     await move(['two'], leaveLink)
+    expect(movedToast().action?.label).toBe(t('action.undo'))
     movedToast().action?.onClick()
     await waitFor(() => expect(shown(source)).toEqual(BEFORE))
     expect(toast.error).not.toHaveBeenCalled()

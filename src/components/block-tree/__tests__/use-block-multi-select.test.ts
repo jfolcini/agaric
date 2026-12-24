@@ -400,6 +400,19 @@ describe('useBlockMultiSelect after the selection changed', () => {
       ['add_tags_by_ids', ['BLOCK_3']],
     ])
   })
+
+  it('deletes the blocks selected now', async () => {
+    const params = makeDefaultParams()
+    const { result, rerender } = renderHook((p) => useBlockMultiSelect(p), {
+      initialProps: params,
+      wrapper,
+    })
+    rerender({ ...params, selectedBlockIds: ['BLOCK_3'] })
+
+    await act(() => result.current.handleBatchDelete())
+
+    expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(['BLOCK_1', 'BLOCK_2'])
+  })
 })
 
 describe('useBlockMultiSelect click elsewhere', () => {
@@ -1263,6 +1276,30 @@ describe('useBlockMultiSelect one batch at a time', () => {
       await result.current.handleBatchDelete()
     })
     expect(mockedInvoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('is in progress for a second change as for the first', async () => {
+    const answer = deferred<undefined>()
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+    await act(() => result.current.handleBatchSetTodo('TODO'))
+    expect(result.current.batchInProgress).toBe(false)
+
+    stubMultiSelectInvoke({
+      set_todo_state_batch: async (args) => {
+        await answer.promise
+        return { updated: batchIds(args).length, op_refs: [BATCH_REF] }
+      },
+    })
+    let second: Promise<void> | undefined
+    act(() => {
+      second = result.current.handleBatchSetTodo('DONE')
+    })
+    expect(result.current.batchInProgress).toBe(true)
+
+    answer.resolve(undefined)
+    await act(() => second as Promise<void>)
+    expect(result.current.batchInProgress).toBe(false)
   })
 
   it('allows a fresh call after the previous one finishes', async () => {

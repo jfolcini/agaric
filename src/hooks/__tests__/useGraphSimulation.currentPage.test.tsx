@@ -5,13 +5,16 @@
  * so the test can see that moving the accent does not re-run the layout.
  */
 
-import { render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { useGraphSimulation } from '@/hooks/useGraphSimulation'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
+import { pageIconsQueryKey } from '@/lib/page-icons'
+import { queryClient } from '@/lib/query-client'
+import { useSpaceStore } from '@/stores/space'
 
 class RecordingWorker {
   static posted: Array<{ type: string }> = []
@@ -111,6 +114,20 @@ describe('useGraphSimulation — the current-page accent (#5429)', () => {
 
     expect(paint(container)).toEqual([NEUTRAL, NEUTRAL, ACCENT])
     expect(RecordingWorker.posted.map((m) => m.type)).toEqual(['start', 'update', 'update'])
+  })
+
+  it('names a page with its icon in the tooltip, one given while the graph is open too', async () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE' })
+    queryClient.setQueryData(pageIconsQueryKey('SPACE'), new Map([['a', '🌱']]))
+    onTestFinished(() => queryClient.clear())
+    const { container } = render(<Graph currentPageId={null} />)
+    const titles = () => [...container.querySelectorAll('g.node title')].map((el) => el.textContent)
+    expect(titles()).toEqual(['🌱 Alpha', 'Beta', 'Gamma'])
+
+    act(() => {
+      queryClient.setQueryData(pageIconsQueryKey('SPACE'), new Map([['b', '🎺']]))
+    })
+    await waitFor(() => expect(titles()).toEqual(['Alpha', '🎺 Beta', 'Gamma']))
   })
 
   it('has no axe violations with the accented node rendered', async () => {

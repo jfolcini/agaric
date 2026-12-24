@@ -13,6 +13,7 @@ import {
   type CommandReturns,
   deferred,
   deleteResp,
+  moveResp,
   strictInvokeFallback,
   stubInvoke,
 } from '@/__tests__/helpers/invoke'
@@ -1242,6 +1243,34 @@ describe('PageBlockStore', () => {
       await Promise.all([created, removed])
       expect(commandsSent()).toEqual(['create_block', 'delete_block'])
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['A'])
+    })
+
+    it('moves a block only once the create it came from has answered', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1', position: 0 })] })
+      const createAnswer = deferred<void>()
+      stubInvoke(mockedInvoke, {
+        create_block: async () => {
+          await createAnswer.promise
+          return withOps(makeBlockRow({ id: 'NEW', parent_id: 'PAGE_1', position: 1 }))
+        },
+        move_block: () => moveResp('NEW', 'A', 0),
+        load_page_subtree: () =>
+          subtreeResp([
+            makeBlockRow({ id: 'A', parent_id: 'PAGE_1', position: 0 }),
+            makeBlockRow({ id: 'NEW', parent_id: 'A', position: 0 }),
+          ]),
+      })
+      const commandsSent = () => mockedInvoke.mock.calls.map(([cmd]) => cmd)
+
+      const created = store.getState().createBelow('A', '', 'NEW')
+      const moved = store.getState().indent('NEW')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(commandsSent()).toEqual(['create_block'])
+
+      createAnswer.resolve()
+      await Promise.all([created, moved])
+      expect(commandsSent().slice(0, 2)).toEqual(['create_block', 'move_block'])
+      expect(store.getState().blocksById.get('NEW')?.parent_id).toBe('A')
     })
 
     it('holds a load until the creates in flight answer, so it keeps the focused new block', async () => {

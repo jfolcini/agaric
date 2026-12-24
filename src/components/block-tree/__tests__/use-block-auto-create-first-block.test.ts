@@ -20,6 +20,7 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
@@ -110,18 +111,30 @@ describe('useBlockAutoCreateFirstBlock', () => {
     )
   })
 
+  it('stops listening for presses once the page is gone', () => {
+    const left = listenersLeftBy(document, () =>
+      renderHook(() => useBlockAutoCreateFirstBlock(makeParams({ enabled: false }))).unmount(),
+    )
+    expect(left).not.toContain('pointerdown')
+  })
+
   it.each([
-    ['pressed since the page came up keeps the caret', true, null],
-    ['given the focus by a closing dialog does not', false, 'NEW_1'],
+    ['pressed since the page came up keeps the caret', ['title'], null],
+    ['given the focus by a closing dialog does not', [], 'NEW_1'],
+    ['pressed before another place does not', ['title', 'elsewhere'], 'NEW_1'],
   ])('a title %s', async (_name, pressed, focused) => {
     const answer = deferred<CommandReturns['create_block']>()
     stubInvoke(mockedInvoke, { create_block: () => answer.promise })
     const title = document.createElement('h1')
     const field = document.createElement('input')
+    // The title may keep the press to itself.
+    field.addEventListener('pointerdown', (e) => e.stopPropagation())
     title.append(field)
     document.body.append(title)
     renderHook(() => useBlockAutoCreateFirstBlock(makeParams()))
-    if (pressed) fireEvent.pointerDown(field)
+    for (const place of pressed) {
+      fireEvent.pointerDown(place === 'title' ? field : document.body)
+    }
     field.focus()
 
     answer.resolve(created('NEW_1'))

@@ -166,9 +166,8 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     count: virtualRows.length,
     getScrollElement: () => scroller,
     // On attaching, the virtualizer scrolls its element to this offset, 0 by default: a list
-    // that comes in late threw the page back to its top. Off until then, or it keeps a 0.
+    // that comes in late threw the page back to its top.
     initialOffset: () => scroller?.scrollTop ?? 0,
-    enabled: scroller !== null,
     estimateSize,
     overscan: 5,
     scrollMargin,

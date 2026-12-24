@@ -28,34 +28,19 @@ describe('useAgendaPreferences', () => {
   })
 
   describe('read from localStorage', () => {
-    it('reads stored groupBy value', () => {
-      localStorage.setItem('agaric:agenda:groupBy', 'priority')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('priority')
-    })
+    it.each(['date', 'priority', 'state', 'page', 'none'] as const)(
+      'keeps groupBy=%s',
+      (groupBy) => {
+        localStorage.setItem('agaric:agenda:groupBy', groupBy)
+        const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
+        expect(result.current.groupBy).toBe(groupBy)
+      },
+    )
 
-    it('reads stored sortBy value', () => {
-      localStorage.setItem('agaric:agenda:sortBy', 'state')
+    it.each(['date', 'priority', 'state', 'page'] as const)('keeps sortBy=%s', (sortBy) => {
+      localStorage.setItem('agaric:agenda:sortBy', sortBy)
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('state')
-    })
-
-    it('reads groupBy=state', () => {
-      localStorage.setItem('agaric:agenda:groupBy', 'state')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('state')
-    })
-
-    it('reads groupBy=none', () => {
-      localStorage.setItem('agaric:agenda:groupBy', 'none')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('none')
-    })
-
-    it('reads sortBy=priority', () => {
-      localStorage.setItem('agaric:agenda:sortBy', 'priority')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('priority')
+      expect(result.current.sortBy).toBe(sortBy)
     })
   })
 
@@ -200,20 +185,6 @@ describe('useAgendaPreferences', () => {
       })
       view.unmount()
       expect(shown(open())).toEqual(['page', 'state'])
-    })
-  })
-
-  describe('page validation', () => {
-    it("validates 'page' as a valid groupBy value", () => {
-      localStorage.setItem('agaric:agenda:groupBy', 'page')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('page')
-    })
-
-    it("validates 'page' as a valid sortBy value", () => {
-      localStorage.setItem('agaric:agenda:sortBy', 'page')
-      const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('page')
     })
   })
 

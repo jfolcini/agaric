@@ -27,12 +27,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
-import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
+import { templateCaretBlock, useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { unwrap } from '@/lib/app-error'
 import type { WithOps } from '@/lib/bindings'
 import type { BlockRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { createBlock } from '@/lib/ipc-helpers'
+import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import {
@@ -573,8 +574,8 @@ describe('useJournalBlockCreation — the caret in a templated day', () => {
   const row = (id: string, content: string, parent: string, position: number) =>
     makeBlockRow({ id, content, parent_id: parent, position })
 
-  /** A template whose third line, nested and after a blank one, is `line`; and the day made of it. */
-  async function createDay(line: string): Promise<void> {
+  /** A template whose third line, nested and after a blank one, is `line`, and whose second `heading`; and the day made of it. */
+  async function createDay(line: string, heading = '## Notes'): Promise<void> {
     const subtree = (blocks: BlockRow[]) => ({ blocks, truncated: false, total: blocks.length })
     stubInvoke({
       create_page_in_space: () => 'PNEW',
@@ -587,7 +588,7 @@ describe('useJournalBlockCreation — the caret in a templated day', () => {
         args['rootBlockId'] === 'TPL'
           ? subtree([
               row('T1', '', 'TPL', 1),
-              row('T2', '## Notes', 'TPL', 2),
+              row('T2', heading, 'TPL', 2),
               row('T3', line, 'T2', 1),
             ])
           : subtree([
@@ -605,6 +606,38 @@ describe('useJournalBlockCreation — the caret in a templated day', () => {
   it('goes to the block the template marks with {{cursor}}', async () => {
     await createDay('{{cursor}}')
     expect(useBlockStore.getState().focusedBlockId).toBe('D3')
+  })
+
+  it('goes to the second block when the template marks that', async () => {
+    await createDay('', '## Notes {{cursor}}')
+    expect(useBlockStore.getState().focusedBlockId).toBe('D2')
+  })
+
+  it('goes to the first block when the template cannot be read', async () => {
+    stubInvoke({
+      create_page_in_space: () => 'PNEW',
+      first_child_for_blocks: () => ({ PNEW: row('D1', '', 'PNEW', 1) }),
+      query_by_property: () => ({
+        ...NO_TEMPLATE,
+        items: [makeBlockRow({ id: 'TPL', block_type: 'page', content: 'Daily note' })],
+      }),
+      load_page_subtree: () => Promise.reject(new Error('backend down')),
+    })
+    const { result } = setup()
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15')
+    })
+    expect(useBlockStore.getState().focusedBlockId).toBe('D1')
+  })
+
+  it('a space without a template reports no fault', async () => {
+    const warned = vi.spyOn(logger, 'warn')
+    stubInvoke({ query_by_property: () => NO_TEMPLATE })
+    await expect(
+      templateCaretBlock('PNEW', '2025-06-15', row('D1', '', 'PNEW', 1), 'SPACE_TEST'),
+    ).resolves.toBe('D1')
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
   })
 
   it('goes to the first block when the template marks none', async () => {

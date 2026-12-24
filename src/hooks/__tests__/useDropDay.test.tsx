@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
-import { dropDayAt, useDropDay, useDropHold } from '@/hooks/useDropDay'
+import { dropDayAt, onceDragEnds, useDropDay, useDropHold } from '@/hooks/useDropDay'
 
 const POINT = { x: 1, y: 1 }
 
@@ -157,4 +157,15 @@ describe('a task held on what useDropHold marks', () => {
     pass(2000)
     expect(onHold).not.toHaveBeenCalled()
   })
+})
+
+it('onceDragEnds acts at the end of the drag under way, and of no later one', () => {
+  const ended = vi.fn()
+  const { rerender } = renderHook(({ lifted }) => useDropDay(lifted, null), {
+    initialProps: { lifted: true },
+  })
+  onceDragEnds(ended)
+  expect(ended).not.toHaveBeenCalled()
+  for (const lifted of [false, true, false]) rerender({ lifted })
+  expect(ended).toHaveBeenCalledTimes(1)
 })

@@ -7,6 +7,7 @@ import {
   capitalized,
   dateFormatter,
   displayPageTitle,
+  matchesPageTitle,
   dueDateColor,
   formatCompactDate,
   formatDate,
@@ -754,6 +755,18 @@ describe('formatJournalTitle (#1448 — display-only journal date format)', () =
     })
     // Reverting i18n.language back to 'en' must revert the rendering too.
     expect(formatJournalTitle(ISO, 'MMMM d, yyyy')).toBe('June 17, 2026')
+  })
+})
+
+describe('matchesPageTitle', () => {
+  it.each([
+    ['2026-06-17', 'jun 17', true],
+    ['2026-06-17', '06-17', true],
+    ['2026-06-17', 'jul', false],
+    ['Work/Plans', 'plan', true],
+    ['Work/Plans', 'jun', false],
+  ])('finds %s by %j: %s', (title, typed, found) => {
+    expect(matchesPageTitle(title, typed)).toBe(found)
   })
 })
 

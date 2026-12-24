@@ -1,4 +1,4 @@
-import { expect, scrollerOf, test, waitForBoot } from './helpers'
+import { expect, navigateToView, scrollerOf, test, waitForBoot } from './helpers'
 
 /**
  * `AgendaResults` virtualizes its list with `@tanstack/react-virtual`.
@@ -84,5 +84,27 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
     const after = await renderedItemIndices(page)
     expect(Math.min(...after)).toBeGreaterThan(minBefore)
     expect(after).not.toContain(minBefore)
+  })
+
+  test('comes back where it was scrolled to, not at its top', async ({ page }) => {
+    await openAgendaWithItems(page)
+    const rows = page.getByTestId('agenda-results-item')
+    await page.locator('#main-content').evaluate((el) => {
+      el.scrollTop = 600
+    })
+    const inMiddle = () =>
+      rows.evaluateAll(
+        (all) =>
+          all.find((row) => row.getBoundingClientRect().bottom > window.innerHeight / 2)
+            ?.textContent,
+      )
+    await expect(rows.first()).not.toHaveAttribute('data-row-index', '0')
+    const text = await inMiddle()
+
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+
+    await expect(rows.filter({ hasText: text ?? '' })).toBeInViewport()
   })
 })

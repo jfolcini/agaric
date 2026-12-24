@@ -40,6 +40,12 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 
+const loaded = vi.hoisted((): string[] => [])
+vi.mock('@/components/editor/BlockHistorySheet', (original) => {
+  loaded.push('history')
+  return original()
+})
+
 vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn().mockResolvedValue(undefined) }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
@@ -359,6 +365,7 @@ describe('PageBlockMenu: opening', () => {
     const view = await open([
       [0, 'First'],
       [0, 'Second'],
+      [0, 'Third'],
     ])
     const cursor = () => {
       const { $head } = view.editor.state.selection
@@ -374,10 +381,33 @@ describe('PageBlockMenu: opening', () => {
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    // From the grip of the block it is in, the cursor stays too.
+    act(() => void view.editor.commands.setTextSelection(4))
+    fireEvent.click(await gripOn(view, view.ids[0] as string))
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    expect(cursor()).toBe(at)
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
     act(() => void view.editor.commands.setTextSelection(4))
     fireEvent.keyDown(view.editor.view.dom, { key: 'F10', shiftKey: true })
     fireEvent.click(row(t('contextMenu.insertEmoji')))
     expect(cursor()).toBe(at)
+  })
+
+  it('Insert emoji from a right-click puts the cursor under the pointer', async () => {
+    const view = await open([
+      [0, 'First'],
+      [0, 'Second'],
+    ])
+    act(() => void view.editor.commands.setTextSelection(4))
+    // Three letters into "Second"; the test DOM has no layout to find it by.
+    const inside = view.editor.state.doc.child(0).nodeSize + 2 + 3
+    vi.spyOn(view.editor.view, 'posAtCoords').mockReturnValue({ pos: inside, inside })
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('contextMenu.insertEmoji')))
+    const { $head } = view.editor.state.selection
+    expect(`${$head.parent.textContent}@${$head.parentOffset}`).toBe('Second@3')
   })
 
   it('does not offer an emoji in a query', async () => {
@@ -633,7 +663,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(backendBlock(view.ids[0] as string).priority).toBe('1'))
   })
 
-  it('Properties opens the drawer on the block, and History its history', async () => {
+  it('Properties opens the drawer on the block, and History its history, loaded only then', async () => {
     const view = await open([[0, 'a']])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.properties')))
@@ -642,10 +672,32 @@ describe('PageBlockMenu: the commands’ rows', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    expect(loaded).toEqual([])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.history')))
     await settled(view)
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: t('history.title') })).toBeInTheDocument()
+
+    // Closed, it gives the caret back to the page, which shows what a restore there wrote.
+    dispatch('edit_block', { blockId: view.ids[0] as string, toText: 'restored' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(view.editor.getText().trim()).toBe('restored'))
+    await waitFor(() => expect(view.editor.view.dom).toHaveFocus())
+  })
+
+  it('Set due date… opens the date picker, whose date is the block’s', async () => {
+    const view = await open([
+      [0, 'a'],
+      [0, 'b'],
+    ])
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('contextMenu.dueDate')))
+    await settled(view)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).not.toBeNull())
+    expect(backendBlock(view.ids[0] as string).due_date).toBeNull()
   })
 
   it('copies the block’s reference, its content and its subtree’s', async () => {

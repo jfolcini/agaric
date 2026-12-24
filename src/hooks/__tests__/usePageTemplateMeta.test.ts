@@ -13,6 +13,7 @@
  *  6. A failed toggle still flips `onAfterToggle` and posts an error.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -60,11 +61,13 @@ vi.mock('sonner', () => ({
   }),
 }))
 
+import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import type { UiCopy } from '@/lib/i18n'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { useSpaceStore } from '@/stores/space'
 
 const mockedGet = mockGetProperties
 const mockedDelete = mockDeleteProperty
@@ -198,6 +201,52 @@ describe('usePageTemplateMeta — toggle handlers', () => {
       expect(result.current.isJournalTemplate).toBe(true)
     })
   })
+
+  it.each([
+    ['journal', { [SEED_IDS.PAGE_PROJECTS]: false, [SEED_IDS.PAGE_QUICK_NOTES]: true }],
+    ['page', { [SEED_IDS.PAGE_PROJECTS]: true, [SEED_IDS.PAGE_QUICK_NOTES]: false }],
+  ] as const)(
+    'a page made the %s template: who is the journal template of the space',
+    async (kind, isJournalTemplate) => {
+      await answerInvokeFromMock(vi.mocked(invoke))
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+      const ok = (data: unknown) => ({ status: 'ok' as const, data })
+      const set = (blockId: string, key: string, value: object) =>
+        dispatch('set_property', { blockId, key, value })
+      const stored = (blockId: string) =>
+        (dispatch('get_properties', { blockId }) as Prop[]).some(
+          (p) => p.key === 'journal-template',
+        )
+      mockedGet.mockImplementation(async (blockId: string) =>
+        ok(dispatch('get_properties', { blockId })),
+      )
+      mockedSet.mockImplementation(async (id: string, key: string, value: object) =>
+        ok(set(id, key, value)),
+      )
+      mockedDelete.mockImplementation(async (blockId: string, key: string) =>
+        ok(dispatch('delete_property', { blockId, key })),
+      )
+      set(SEED_IDS.PAGE_PROJECTS, 'journal-template', {
+        value_text: 'true',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      })
+
+      const { result } = renderHook(() =>
+        usePageTemplateMeta(SEED_IDS.PAGE_QUICK_NOTES, t, vi.fn()),
+      )
+      await act(async () => {
+        await (kind === 'journal'
+          ? result.current.handleToggleJournalTemplate()
+          : result.current.handleToggleTemplate())
+      })
+
+      const pages = [SEED_IDS.PAGE_PROJECTS, SEED_IDS.PAGE_QUICK_NOTES]
+      expect(Object.fromEntries(pages.map((id) => [id, stored(id)]))).toEqual(isJournalTemplate)
+    },
+  )
 
   it('still invokes `onAfterToggle` when the IPC fails', async () => {
     mockedSet.mockRejectedValueOnce(new Error('IPC down'))

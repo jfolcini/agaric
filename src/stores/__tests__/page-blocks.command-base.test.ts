@@ -128,6 +128,28 @@ describe('applyContentEdit', () => {
     expect(shown()).toBe('Buy oat milk today')
   })
 
+  it('shows the command’s text while the write is on its way', async () => {
+    const { held } = holdInvoke(mockedInvoke, (command) => command === 'edit_block')
+    const editor = editorOn(BLOCK, TEXT)
+
+    const running = run(editor, `# ${TEXT}`)
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    expect(editor.live).toBe(`# ${TEXT}`)
+    held[0]?.()
+    await running
+  })
+
+  it('a refused command with nothing typed puts the text back and writes no more', async () => {
+    refuse('edit_block')
+    const { sent } = holdInvoke(mockedInvoke, () => false)
+    const editor = editorOn(BLOCK, TEXT)
+
+    expect(await run(editor, `# ${TEXT}`)).toBe(false)
+
+    expect([editor.live, shown()]).toEqual([TEXT, TEXT])
+    expect(sent).toEqual(['edit_block'])
+  })
+
   it('takes what it shows as the start when the editor is on another block', async () => {
     const { sent } = holdInvoke(mockedInvoke, () => false)
 

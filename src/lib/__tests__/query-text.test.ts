@@ -751,6 +751,11 @@ describe('filterToQueryText: the text the builder saves', () => {
       `state:TODO #[${TAG_WORK}] OR #[${TAG_HOME}]`,
     ],
     ['a nested group of one', { type: 'And', children: [built(todo)] }, 'state:TODO'],
+    [
+      'an Or inside an Or',
+      { type: 'Or', children: [asLeaf(todo), { type: 'Or', children: [work, home] }] },
+      `state:TODO OR #[${TAG_WORK}] OR #[${TAG_HOME}]`,
+    ],
   ])('%s is written as text, and reads back as the same tree', (_name, filter, expected) => {
     expect(filterToQueryText(filter)).toBe(expected)
     const read = compileQueryTextWithTags(expected, [])
@@ -824,6 +829,7 @@ describe('filterToQueryText: the text the builder saves', () => {
     ['a phrase', '"annual  budget" plan', built(todo), '"annual  budget" plan state:TODO'],
     ['an OR of words alone', 'budget OR plan', built(), 'budget OR plan'],
     ['an OR of words', 'budget OR plan', built(todo), '(budget OR plan) state:TODO'],
+    ['a phrase holding OR, in parentheses', '("a OR b")', built(todo), '("a OR b") state:TODO'],
     ['an OR of conditions', 'budget', either, `budget (state:TODO OR #[${TAG_WORK}])`],
     ['an OR of each', 'budget OR plan', either, `(budget OR plan) (state:TODO OR #[${TAG_WORK}])`],
     [
