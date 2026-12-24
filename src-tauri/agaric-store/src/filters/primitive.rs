@@ -1328,13 +1328,18 @@ pub(crate) const TAG_AND_NESTED_IDS_SQL: &str = "SELECT n.id FROM blocks p JOIN 
 /// nested under it, attached or written inline. A tag in the text of a query
 /// block is what the query looks for: without the `GLOB` it would list itself.
 fn compile_tag_and_nested(tag: &str, alias: &str) -> WhereClause {
+    compile_tag_holders(tag, alias, "")
+}
+
+/// [`compile_tag_and_nested`], with `more` holders joined to the union.
+fn compile_tag_holders(tag: &str, alias: &str, more: &str) -> WhereClause {
     // MATERIALIZED: the names are scanned once, not once per arm.
     WhereClause::new(
         format!(
             "{alias}.id IN (WITH wanted(id) AS MATERIALIZED ({TAG_AND_NESTED_IDS_SQL}) \
              SELECT block_id FROM block_tags WHERE tag_id IN wanted \
              UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id \
-             WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{{{query *}}}}')"
+             WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{{{query *}}}}'{more})"
         ),
         vec![Bind::Text(tag.to_string())],
     )
@@ -1639,15 +1644,11 @@ impl Projection for SearchProjection {
         compile_tag_and_nested(tag, alias)
     }
     fn compile_tag_under(&self, tag: &str, alias: &str) -> WhereClause {
-        // `under:`: the tag or one nested under it, attached, inline or inherited.
-        WhereClause::new(
-            format!(
-                "{alias}.id IN (SELECT block_id FROM block_tags WHERE tag_id IN ({n}) \
-                 UNION SELECT source_id FROM block_tag_refs WHERE tag_id IN ({n}) \
-                 UNION SELECT block_id FROM block_tag_inherited WHERE tag_id IN ({n}))",
-                n = TAG_AND_NESTED_IDS_SQL
-            ),
-            vec![Bind::Text(tag.to_string()); 3],
+        // `under:`: what `tag:` finds, and what inherits such a tag.
+        compile_tag_holders(
+            tag,
+            alias,
+            " UNION SELECT block_id FROM block_tag_inherited WHERE tag_id IN wanted",
         )
     }
     fn compile_tag_or_ref(&self, tag: &str, alias: &str) -> WhereClause {

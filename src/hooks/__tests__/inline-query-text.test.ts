@@ -118,6 +118,12 @@ describe('a query block in the search syntax', () => {
     expect(await ids('#work #workshop')).toEqual([])
   })
 
+  it('leaves out the query blocks that look for the tag', async () => {
+    childBlock(id('B9'), { content: `{{query #[${TAG_WORK}]}}` })
+    expect(await ids(`#[${TAG_WORK}]`)).toEqual([B1, B3, B7])
+    expect(await ids('under:#work')).toEqual([B1, B3, B7])
+  })
+
   it('runs states, priorities and properties as the search box does', async () => {
     expect(await ids('not-state:none not-state:DONE')).toEqual([B1, B7])
     expect(await ids('priority:1')).toEqual([B1])

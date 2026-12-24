@@ -116,7 +116,7 @@ The case, whole-word and regex toggles belong to the search box alone.
 
 | Token | Meaning | Notes |
 |---|---|---|
-| `tag:#name` | The block carries the tag `name`, or a tag nested under it (`name/sub`), attached or written in its text as `#name`. | Repeats AND-combine. `name` need not be a tag itself when tags are nested under it. There is no way to ask for the tag without its nested tags. |
+| `tag:#name` | The block carries the tag `name`, or a tag nested under it (`name/sub`), attached or written in its text as `#name`. A query block does not carry the tag it looks for. | Repeats AND-combine. `name` need not be a tag itself when tags are nested under it. There is no way to ask for the tag without its nested tags. |
 | `#name` | Short for `tag:#name`. | |
 | `under:#name` | What `tag:#name` finds, and also the blocks that inherit such a tag from their page or a parent block. | What a tag's *Search everything under #tag* link opens. Repeats AND-combine. Cannot sit beside `tag:#` or a bare `#name`: those chips turn invalid. |
 | `not-tag:#name` | The block carries neither the tag nor a tag nested under it, attached or written in its text. | Repeats drop a block carrying any of them. Inherited tags do not count. |

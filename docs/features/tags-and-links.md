@@ -93,6 +93,7 @@ Blocks are filtered by tag in **Search** (and in a `{{query …}}` block, which 
 - `tag:#a OR tag:#b` — blocks carrying either; parentheses group (`state:TODO (tag:#a OR tag:#b)`)
 - `not-tag:#a` — blocks without that tag; `tag:#a not-tag:#b` keeps the blocks tagged `a` and not `b`
 - Each matches the tag or a tag nested under it, attached to the block or typed in its text: `not-tag:#projects` also drops a block tagged `projects/website`.
+  A query block does not carry the tag it looks for, though the tag's page and its count include the block.
 
 Where a tag is picked from a filter's list (*Add filter* in Search and Pages, the agenda, the graph, a page's backlinks, the query builder) or suggested after `tag:`, `under:#` or `not-tag:` in the search box, typing finds it by any part of its name: `web` finds `projects/website`, after the tags that start with `web`.
 A picker shows 50 tags and says when there are more; the search box suggests 20.

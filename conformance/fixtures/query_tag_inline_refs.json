@@ -214,6 +214,14 @@
       "cursor": null,
       "error": null,
       "has_more": false,
+      "name": "advanced_tag_under_leaves_out_the_query_block_naming_it",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
       "name": "advanced_tag_or_ref_finds_the_query_block_naming_it",
       "rows": ["B8"],
       "total_count": 1
@@ -391,6 +399,25 @@
       "comment": "S8 is a query block whose text names the tag S9: it looks for the tag and does not carry it, so it never lists itself.",
       "expect_empty": true,
       "name": "advanced_tag_leaves_out_the_query_block_naming_it"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "S9",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`under:` adds only inheritance to that: S8 stays out.",
+      "expect_empty": true,
+      "name": "advanced_tag_under_leaves_out_the_query_block_naming_it"
     },
     {
       "args": {
