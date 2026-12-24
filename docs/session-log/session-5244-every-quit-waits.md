@@ -23,4 +23,4 @@ What session 5135 (#7767) left: `Cmd+Q`, the updater on Windows, `SIGTERM`, and 
 - Same spec, on the build that already waited at `SIGTERM`: *SIGTERM to all its processes…* waited past 8 s.
 - `npx vitest run src/hooks/__tests__/useUpdateCheck.test.tsx`: the install order.
 
-**Existing assertions edited.** `useUpdateCheck.test.tsx` mocked `downloadAndInstall`; it mocks `download` and `install`, and the expected order has a save before each.
+**Existing assertions edited.** `useUpdateCheck.test.tsx` mocked `downloadAndInstall`; it mocks `download` and `install`, and the expected order has a save before each. `e2e/settings-help.spec.ts` answered the updater's `download_and_install`; it answers `download` and `install`.

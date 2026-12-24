@@ -403,14 +403,8 @@ mod tests {
         assert!(!keep_running(&pool).await.unwrap());
     }
 
-    /// Close the window of an app whose page has `said` those events, and return
-    /// what happened, in order.
-    #[cfg(desktop)]
-    fn close_after(said: &'static [(&'static str, bool)]) -> Vec<String> {
-        close_times(1, said)
-    }
-
-    /// [`close_after`], with the window closed `times` times.
+    /// Close the window, `times` times, of an app whose page has `said` those events,
+    /// and return what happened, in order.
     #[cfg(desktop)]
     fn close_times(times: usize, said: &'static [(&'static str, bool)]) -> Vec<String> {
         use std::time::Duration;
@@ -452,7 +446,7 @@ mod tests {
     #[cfg(desktop)]
     #[test]
     fn closing_without_an_icon_lets_the_page_save_first() {
-        assert_eq!(close_after(&[("tray-listening", true)]), ["\"quit\""]);
+        assert_eq!(close_times(1, &[("tray-listening", true)]), ["\"quit\""]);
     }
 
     #[cfg(desktop)]
@@ -467,9 +461,9 @@ mod tests {
     #[cfg(desktop)]
     #[test]
     fn closing_ends_the_app_at_once_while_no_page_listens() {
-        assert_eq!(close_after(&[]), ["ended"]);
+        assert_eq!(close_times(1, &[]), ["ended"]);
         assert_eq!(
-            close_after(&[("tray-listening", true), ("tray-listening", false)]),
+            close_times(1, &[("tray-listening", true), ("tray-listening", false)]),
             ["ended"]
         );
     }
@@ -477,7 +471,7 @@ mod tests {
     #[cfg(desktop)]
     #[test]
     fn the_app_ends_when_the_page_has_saved() {
-        let happened = close_after(&[("tray-listening", true), ("tray-saved", true)]);
+        let happened = close_times(1, &[("tray-listening", true), ("tray-saved", true)]);
         assert_eq!(happened.last().map(String::as_str), Some("ended"));
     }
 }
