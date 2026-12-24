@@ -75,8 +75,13 @@ async function reopenAdvancedQuery(page: Page): Promise<void> {
   await openQueryForm(page)
 }
 
-/** The tag `work` leaf keeps exactly the three seeded blocks tagged `work`. */
-const WORK_ROWS = [/Weekly standup notes/, /Fix login bug/, /Ship v2\.0 release/]
+/** The tag `work` leaf keeps the seeded blocks tagged `work`, and the one that types `#work`. */
+const WORK_ROWS = [
+  /Weekly standup notes/,
+  /Fix login bug/,
+  /Ship v2\.0 release/,
+  /Try tagging blocks/,
+]
 
 test('a saved view is listed after leaving, loads, renames, deletes to the Trash, and stays in its space @search @spaces @pages @editor', async ({
   page,

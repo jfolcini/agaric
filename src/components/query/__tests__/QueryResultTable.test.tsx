@@ -10,6 +10,7 @@ import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { toast } from '@/__tests__/mocks/sonner'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
+import type { BlockRow } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { i18n } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
@@ -817,5 +818,32 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
 
     const axeResults = await axe(container)
     expect(axeResults).toHaveNoViolations()
+  })
+
+  it('when a ticked task leaves the table from under the focus, the row in its place takes it', () => {
+    const [a, b, page] = [
+      makeBlock({ id: 'A', content: 'Task A', todo_state: 'TODO' }),
+      makeBlock({ id: 'B', content: 'Task B', todo_state: 'TODO' }),
+      makeBlock({ id: 'C', content: 'Plain C' }),
+    ] as const
+    const table = (results: BlockRow[]) => (
+      <QueryResultTable
+        results={results}
+        columns={defaultColumns}
+        pageTitles={new Map()}
+        sortKey={null}
+        sortDir="asc"
+        onColumnSort={vi.fn()}
+      />
+    )
+    const { rerender } = render(table([a, b, page]))
+    screen.getAllByTestId('task-marker')[0]?.focus()
+
+    rerender(table([b, page]))
+    expect(screen.getByTestId('task-marker')).toHaveFocus()
+
+    // A row with no checkbox takes it on its title; the last row's place is the one before it.
+    rerender(table([page]))
+    expect(screen.getByRole('button', { name: 'Plain C' })).toHaveFocus()
   })
 })

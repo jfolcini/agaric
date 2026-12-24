@@ -552,7 +552,7 @@
         }
       },
       "command": "run_advanced_query",
-      "comment": "`under:#urgent` in a query block. A `Tag` leaf returns S2 alone, a `TagOrRef` leaf drops S3.",
+      "comment": "`under:#urgent` in a query block. A `Tag` leaf drops S3.",
       "name": "block_under"
     },
     {

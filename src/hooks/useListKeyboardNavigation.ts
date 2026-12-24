@@ -357,10 +357,13 @@ export function useRovingRowFocus<T extends HTMLElement>(
   return rowRef
 }
 
+const TABLE_ROW = 'tr[data-query-result]'
+
 /**
  * Keeps the keyboard in a list whose focused row leaves it, as a ticked task
  * leaves a list of open ones: the browser drops the focus on `<body>`, and the
- * row now in its place takes it. Rows are the list's `<li tabindex>`. A heading
+ * row now in its place takes it. Rows are the list's `<li tabindex>`, or a query
+ * table's `<tr>`, which takes it on its first control. A heading
  * with a button goes too, an `<li>` without one or with the `<section>` it heads,
  * and the row after it, else the last one, takes its focus. A note's block in the
  * list keeps its focus out of this: the block tree moves it itself.
@@ -369,7 +372,7 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
   const held = useRef<{ row: Element; index: number } | null>(null)
   useEffect(() => {
     const remember = (e: FocusEvent) => {
-      const row = (e.target as Element).closest('li, section')
+      const row = (e.target as Element).closest(`${TABLE_ROW}, li, section`)
       // The list can sit in a block itself, as a query's results do.
       const note = row?.closest('.block-tree') ?? null
       if (!row || !listRef.current?.contains(row) || listRef.current.contains(note)) {
@@ -397,7 +400,9 @@ export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!held.current || held.current.row.isConnected) return
     const rows = listRows(listRef.current)
-    rows[Math.min(held.current.index, rows.length - 1)]?.focus({ preventScroll: true })
+    const row = rows[Math.min(held.current.index, rows.length - 1)]
+    const target = row?.matches(TABLE_ROW) ? row.querySelector('button') : row
+    target?.focus({ preventScroll: true })
   })
 }
 
@@ -406,5 +411,5 @@ function isBefore(a: Element, b: Element): boolean {
 }
 
 function listRows(list: HTMLElement | null): HTMLElement[] {
-  return [...(list?.querySelectorAll<HTMLElement>('li[tabindex]') ?? [])]
+  return [...(list?.querySelectorAll<HTMLElement>(`li[tabindex], ${TABLE_ROW}`) ?? [])]
 }

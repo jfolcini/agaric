@@ -233,11 +233,11 @@ describe('QueryBuilderModal', () => {
     await pickTag(user, 'work')
 
     const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:tag expr:work')
+    expect(preview).toHaveTextContent('#[TAG_work]')
   })
 
-  // The text ends a name at its first space, and `expr:deep` is every tag that starts so.
-  it('names a tag with a space by its id', async () => {
+  // By name, `expr:art` would list what is tagged `article` too.
+  it('names the picked tag by its id', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
     render(<QueryBuilderModal {...defaultProps} onSave={onSave} />)
@@ -288,7 +288,7 @@ describe('QueryBuilderModal', () => {
     await user.click(screen.getByLabelText(/show results as table/i))
 
     const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:tag expr:work table:true')
+    expect(preview).toHaveTextContent('#[TAG_work] table:true')
   })
 
   // The "show as table" toggle is the shared Radix Checkbox primitive,
@@ -351,7 +351,7 @@ describe('QueryBuilderModal', () => {
     await user.click(screen.getByRole('button', { name: /insert query/i }))
 
     expect(onSave).toHaveBeenCalledTimes(1)
-    expect(onSave).toHaveBeenCalledWith('type:tag expr:project')
+    expect(onSave).toHaveBeenCalledWith('#[TAG_project]')
   })
 
   it('marks the tag of the block it opens', async () => {
@@ -398,7 +398,7 @@ describe('QueryBuilderModal', () => {
     // Preview should appear once a tag is picked
     const preview = screen.getByTestId('expression-preview')
     expect(preview).toBeInTheDocument()
-    expect(preview).toHaveTextContent('type:tag expr:project')
+    expect(preview).toHaveTextContent('#[TAG_project]')
   })
 
   it('parses initialExpression to populate form (backlinks, shown by title)', () => {

@@ -320,13 +320,20 @@ export function QueryResult({
   // empty store whose writes are inert). Selecting the action itself (not a
   // value) keeps this reference stable across renders.
   const editPageBlock = usePageBlockStoreOptional((s) => s.edit)
+  const held = usePageBlockStoreOptional((s) =>
+    blockId ? s.blocksById.get(blockId)?.content : undefined,
+  )
 
   const writeExpression = useCallback(
     (next: string): Promise<boolean> =>
       blockId
-        ? (onSave?.(next) ?? editPageBlock(blockId, `{{query ${next}}}`, { revertOnFailure: true }))
+        ? (onSave?.(next) ??
+          editPageBlock(blockId, `{{query ${next}}}`, {
+            baseText: held ?? undefined,
+            revertOnFailure: true,
+          }))
         : Promise.resolve(false),
-    [blockId, editPageBlock, onSave],
+    [blockId, editPageBlock, held, onSave],
   )
 
   const { columns, picker } = useQueryTableColumns({

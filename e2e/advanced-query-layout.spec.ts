@@ -60,13 +60,13 @@ async function loadWorkView(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   const menu = await openSavedViews(page)
   await menu.getByRole('button', { name: 'Apply view Work blocks', exact: true }).click()
-  await expect(resultList(page).getByRole('listitem')).toHaveCount(3)
+  await expect(resultList(page).getByRole('listitem')).toHaveCount(4)
 }
 
-/** The view's three results sit on screen below the folded form's summary. */
+/** The view's four results sit on screen below the folded form's summary. */
 async function expectResultsFirst(page: Page): Promise<void> {
   const rows = resultList(page).getByRole('listitem')
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(4)
   for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 })
   await expect(editQuery(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(rootGroup(page)).toBeHidden()

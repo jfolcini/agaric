@@ -383,7 +383,9 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
         )
         .await
         .expect("apply_op_projected (engine apply + staged SQL projection)");
-        drop(tx); // ← crash: roll back the SQL projection + cursor advance
+        // ← crash: roll back the SQL projection + cursor advance. Awaited: a dropped tx
+        // rolls back later, and the write below would find its lock still held.
+        tx.rollback().await.expect("roll back the crash tx");
         drop(revert); // ← #2604: abort → rewind the engine to its checkpoint
     }
 
