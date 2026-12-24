@@ -11,6 +11,7 @@ import { axe } from 'vitest-axe'
 
 import { App } from '@/App'
 import { useBootStore } from '@/stores/boot'
+import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 
 const { loaded, listeners } = vi.hoisted(() => ({
@@ -49,6 +50,8 @@ const SPACE = { id: 'SPACE', name: 'Personal', accent_color: 'accent-emerald' }
 beforeEach(() => {
   localStorage.setItem('agaric-onboarding-done', 'true')
   useBootStore.setState({ state: 'ready', error: null })
+  // Not the journal, whose tabs name the panel of the view this file leaves out.
+  useNavigationStore.setState({ currentView: 'pages' })
   useSpaceStore.setState({ currentSpaceId: SPACE.id, availableSpaces: [SPACE], isReady: true })
   vi.mocked(invoke).mockImplementation(async (cmd: string) =>
     cmd === 'list_spaces'
