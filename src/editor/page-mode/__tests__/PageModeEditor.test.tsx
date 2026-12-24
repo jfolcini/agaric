@@ -1415,6 +1415,17 @@ describe('PageModeEditor', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(ids[2])
   })
 
+  it('leaves alone a block focused once the page has left the screen', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const { container, unmount } = renderPageMode(pageId)
+    await editorIn(container)
+    unmount()
+
+    act(() => useBlockStore.getState().setFocused(ids[1] as string))
+
+    expect(useBlockStore.getState().focusedBlockId).toBe(ids[1])
+  })
+
   it('a new or empty page takes typing at once; a page with text leaves the focus alone', async () => {
     for (const [texts, focused] of [
       [[], true],

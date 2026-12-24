@@ -2165,6 +2165,8 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await page.keyboard.press('Control+Shift+M')
     const inPage = page.locator(`${EDITOR} [data-page-block-id="${heading}"]`)
     await inPage.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    // A little into the heading, where block mode's rows above it grow as they are drawn.
+    await page.locator('#main-content').evaluate((el) => el.scrollBy(0, 10))
     const top = async (el: Locator) => (await el.boundingBox())?.y ?? Infinity
     const before = await top(inPage.locator('.page-block-content'))
 
