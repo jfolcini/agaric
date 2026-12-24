@@ -1243,8 +1243,9 @@ function PageModeDocument({
         const maps = [transaction, ...appendedTransactions].flatMap((tr) => tr.mapping.maps)
         for (const id of changedBlocks(editor.state.doc, maps)) {
           if (undone) {
-            // An undo types nothing, so a marker it brings back stays text. Back to what the
-            // block was before it was edited, nothing typed is left to commit.
+            // An undo types nothing, so a marker it brings back stays text, also one typed and
+            // taken out before it was committed. Back to what the block was before it was
+            // edited, nothing typed is left to commit.
             const loaded = typedIn.get(id)
             if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
           } else if (!typedIn.has(id)) {
