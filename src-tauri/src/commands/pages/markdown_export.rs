@@ -1279,11 +1279,11 @@ struct PageReferences {
     block_ref_titles: HashMap<String, String>,
 }
 
-/// The `#[…]` / `[[…]]` targets and the `((…))` targets a page's descendants
-/// mention, deduped. Two sets because they resolve against different things:
+/// The `#[…]` / `[[…]]` targets and the `((…))` targets `contents` mention,
+/// deduped. Two sets because they resolve against different things:
 /// a tag/page link names its own block, a block reference names its block's
 /// PAGE.
-fn collect_reference_ulids(descendants: &[BlockRow]) -> (HashSet<String>, HashSet<String>) {
+fn collect_reference_ulids(contents: &[&str]) -> (HashSet<String>, HashSet<String>) {
     // Canonical path (`agaric_store::cache` defines these; `agaric_store::fts::strip`
     // imports them for its own use).
     use agaric_store::cache::{BLOCK_REF_RE, PAGE_LINK_RE, TAG_REF_RE};
@@ -1307,22 +1307,20 @@ fn collect_reference_ulids(descendants: &[BlockRow]) -> (HashSet<String>, HashSe
     //    used for tags/pages — so they need their own query below.
     let mut ulid_set: HashSet<String> = HashSet::new();
     let mut block_ref_ulids: HashSet<String> = HashSet::new();
-    for block in descendants {
-        if let Some(content) = block.content.as_deref() {
-            for cap in TAG_REF_RE.captures_iter(content) {
-                ulid_set.insert(cap[1].to_string());
-            }
-            for cap in PAGE_LINK_RE.captures_iter(content) {
-                ulid_set.insert(cap[1].to_string());
-            }
-            for cap in BLOCK_REF_RE.captures_iter(content) {
-                block_ref_ulids.insert(cap[1].to_string());
-            }
-            // Also load the tag/page ULIDs embedded inside a structured
-            // `{{query v2:…}}` payload (invisible to the plaintext-token regexes
-            // above) so they resolve to names in the readable export below.
-            super::inline_query_md::collect_export_ref_ulids(content, &mut ulid_set);
+    for content in contents {
+        for cap in TAG_REF_RE.captures_iter(content) {
+            ulid_set.insert(cap[1].to_string());
         }
+        for cap in PAGE_LINK_RE.captures_iter(content) {
+            ulid_set.insert(cap[1].to_string());
+        }
+        for cap in BLOCK_REF_RE.captures_iter(content) {
+            block_ref_ulids.insert(cap[1].to_string());
+        }
+        // Also load the tag/page ULIDs embedded inside a structured
+        // `{{query v2:…}}` payload (invisible to the plaintext-token regexes
+        // above) so they resolve to names in the readable export below.
+        super::inline_query_md::collect_export_ref_ulids(content, &mut ulid_set);
     }
     (ulid_set, block_ref_ulids)
 }
@@ -1449,13 +1447,13 @@ async fn resolve_block_refs(
     Ok(())
 }
 
-/// Steps 3 and 3b: one batched lookup per token flavour over the whole subtree.
+/// Steps 3 and 3b: one batched lookup per token flavour over all `contents`.
 async fn resolve_references(
     conn: &mut sqlx::SqliteConnection,
     page_id: &str,
-    descendants: &[BlockRow],
+    contents: &[&str],
 ) -> Result<PageReferences, AppError> {
-    let (ulid_set, block_ref_ulids) = collect_reference_ulids(descendants);
+    let (ulid_set, block_ref_ulids) = collect_reference_ulids(contents);
     let (tag_names, page_titles) = resolve_tag_and_page_names(conn, ulid_set).await?;
     let mut refs = PageReferences {
         tag_names,
@@ -1879,7 +1877,11 @@ pub(super) async fn load_page_export_data(
     } else {
         HashMap::new()
     };
-    let mut refs = resolve_references(conn, page_id, &descendants).await?;
+    let contents: Vec<&str> = descendants
+        .iter()
+        .filter_map(|b| b.content.as_deref())
+        .collect();
+    let mut refs = resolve_references(conn, page_id, &contents).await?;
     // A duplicate writes every id raw, so it names no heading.
     let headings = if read == PageRead::Duplicate {
         HashMap::new()
@@ -1919,7 +1921,7 @@ pub(super) async fn load_page_export_data(
         (Vec::new(), Vec::new())
     };
     let name_snapshot = if matches!(read, PageRead::Buffer | PageRead::File) {
-        load_name_snapshot(conn, &page.id, &descendants, &refs, &ref_titles, headings).await?
+        load_page_name_snapshot(conn, &page.id, &contents, &refs, &ref_titles, headings).await?
     } else {
         NameSnapshot::default()
     };
@@ -2023,16 +2025,43 @@ fn drop_named_heading_anchors(
     addressed.retain(|id| !named.contains_key(id));
 }
 
-/// What the importer would resolve the page's referenced names against: its
-/// space's pages the link bodies the render writes may name, the titles of
-/// ref-typed values among them, the blocks its block links may name
-/// ([`read_ref_blocks`]) and the `headings` they may name by text, and its
-/// space's tags. A page in no space gets the empty snapshot, so every name
-/// stays raw.
-async fn load_name_snapshot(
+/// Write what each of `texts`, the contents of blocks of `space_id`, links by
+/// name instead of by id. A text whose names would not all read back as the
+/// same ids stays as it is ([`humanise_refs_for_source`]).
+pub(crate) async fn name_refs(
+    pool: &SqlitePool,
+    space_id: &str,
+    texts: Vec<&mut String>,
+) -> Result<(), AppError> {
+    let mut tx = pool.begin().await?;
+    let contents: Vec<&str> = texts.iter().map(|text| text.as_str()).collect();
+    // The texts are of many pages, so no block ref is to "this page".
+    let mut refs = resolve_references(&mut tx, "", &contents).await?;
+    if refs.tag_names.is_empty() && refs.page_titles.is_empty() && refs.block_ref_titles.is_empty()
+    {
+        return Ok(());
+    }
+    let replacement = &mut refs.block_ref_replacement;
+    let headings = resolve_heading_refs(&mut tx, replacement, &refs.block_ref_titles).await?;
+    let page = (space_id, "");
+    let names =
+        load_name_snapshot(&mut tx, page, &contents, &refs, &HashMap::new(), headings).await?;
+    for text in texts {
+        let is_code = import::verbatim_block(text.clone(), 0).is_code;
+        let (tags, pages) = (&refs.tag_names, &refs.page_titles);
+        if let Some(named) = humanise_refs_for_source(text, is_code, tags, pages, &names, false) {
+            *text = named;
+        }
+    }
+    Ok(())
+}
+
+/// [`load_name_snapshot`] for the page `page_id` in its own space. A page in no
+/// space gets the empty snapshot, so every name stays raw.
+async fn load_page_name_snapshot(
     conn: &mut sqlx::SqliteConnection,
     page_id: &BlockId,
-    descendants: &[BlockRow],
+    contents: &[&str],
     refs: &PageReferences,
     ref_titles: &HashMap<String, String>,
     headings: HashMap<String, String>,
@@ -2040,7 +2069,24 @@ async fn load_name_snapshot(
     let Some(space) = agaric_store::space::resolve_block_space(&mut *conn, page_id).await? else {
         return Ok(NameSnapshot::default());
     };
-    let mut bodies = rendered_link_bodies(descendants, &refs.page_titles);
+    let page = (space.as_str(), page_id.as_str());
+    load_name_snapshot(conn, page, contents, refs, ref_titles, headings).await
+}
+
+/// What the importer would resolve the names `contents` reference against:
+/// `space`'s pages the link bodies the render writes may name, the titles of
+/// ref-typed values among them, the blocks its block links may name
+/// ([`read_ref_blocks`]) and the `headings` they may name by text, and
+/// `space`'s tags.
+async fn load_name_snapshot(
+    conn: &mut sqlx::SqliteConnection,
+    (space, page_id): (&str, &str),
+    contents: &[&str],
+    refs: &PageReferences,
+    ref_titles: &HashMap<String, String>,
+    headings: HashMap<String, String>,
+) -> Result<NameSnapshot, AppError> {
+    let mut bodies = rendered_link_bodies(contents, &refs.page_titles);
     bodies.extend(ref_titles.values().cloned());
     let block_links = refs.block_ref_titles.iter();
     bodies.extend(block_links.map(|(id, title)| format!("{title}#^{id}")));
@@ -2050,12 +2096,12 @@ async fn load_name_snapshot(
             .iter()
             .map(|(id, text)| format!("{}#{text}", titles[id])),
     );
-    let mut pages = snapshot_page_link_matches(conn, space.as_str(), &bodies).await?;
-    read_ref_blocks(conn, &mut pages, page_id.as_str(), &refs.block_ref_titles).await?;
+    let mut pages = snapshot_page_link_matches(conn, space, &bodies).await?;
+    read_ref_blocks(conn, &mut pages, page_id, &refs.block_ref_titles).await?;
     pages.headings = headings;
     Ok(NameSnapshot {
         pages,
-        tag_id_by_norm: snapshot_tags_by_norm(conn, space.as_str()).await?,
+        tag_id_by_norm: snapshot_tags_by_norm(conn, space).await?,
     })
 }
 
@@ -2084,15 +2130,12 @@ async fn read_ref_blocks(
     Ok(())
 }
 
-/// The link bodies the render writes for `descendants`: each linked page's
+/// The link bodies the render writes for `contents`: each linked page's
 /// title, with the link's label.
-fn rendered_link_bodies(
-    descendants: &[BlockRow],
-    page_titles: &HashMap<String, String>,
-) -> Vec<String> {
+fn rendered_link_bodies(contents: &[&str], page_titles: &HashMap<String, String>) -> Vec<String> {
     use agaric_store::cache::{PAGE_LINK_RE, page_link_label};
-    let contents = descendants.iter().filter_map(|b| b.content.as_deref());
     contents
+        .iter()
         .flat_map(|content| PAGE_LINK_RE.captures_iter(content))
         .filter_map(|caps| {
             let title = page_titles.get(&caps[1])?;

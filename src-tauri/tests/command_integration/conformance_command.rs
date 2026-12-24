@@ -409,7 +409,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         "create_mcp_agent",
         HEADED_ID_KEY,
         &["name", "mode", "last_used_ms"],
-        &["space_ids"],
+        &["space_ids", "read_only_space_ids"],
     ),
     ("revoke_mcp_agent", HEADED_ID_KEY, &[], &[]),
     // The two imports, whose blocks the snapshot pins. `warnings` stay

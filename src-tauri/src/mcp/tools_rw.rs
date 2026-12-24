@@ -444,6 +444,13 @@ pub(crate) fn write_tool_descriptions() -> Vec<ToolDescription> {
     ]
 }
 
+/// Whether the tool `name` is one of the write tools.
+pub(crate) fn is_write_tool(name: &str) -> bool {
+    write_tool_descriptions()
+        .iter()
+        .any(|tool| tool.name == name)
+}
+
 /// Static tool-description list for the read-write MCP surface.
 ///
 /// Lifted out of [`ToolRegistry::list_tools`] so callers that need the

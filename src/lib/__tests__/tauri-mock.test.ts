@@ -3875,8 +3875,14 @@ describe('MCP agents', () => {
       name: ' Planner ',
       mode: 'read_write',
       spaceIds: [SEED_IDS.SPACE_PERSONAL.toLowerCase()],
+      readOnlySpaceIds: [],
     }) as McpAgent
-    invoke('create_mcp_agent', { name: 'agenda', mode: 'read_only', spaceIds: null })
+    invoke('create_mcp_agent', {
+      name: 'agenda',
+      mode: 'read_only',
+      spaceIds: null,
+      readOnlySpaceIds: [],
+    })
 
     expect(planner).toMatchObject({
       name: 'Planner',
@@ -3895,7 +3901,12 @@ describe('MCP agents', () => {
   })
 
   it('refuses what the backend refuses, with its codes', () => {
-    invoke('create_mcp_agent', { name: 'Planner', mode: 'read_only', spaceIds: null })
+    invoke('create_mcp_agent', {
+      name: 'Planner',
+      mode: 'read_only',
+      spaceIds: null,
+      readOnlySpaceIds: [],
+    })
     const refused: [string, string[] | null, string | undefined][] = [
       ['   ', null, 'InvalidAgentName'],
       ['Plan\u0007ner', null, 'InvalidAgentName'],
@@ -3907,7 +3918,7 @@ describe('MCP agents', () => {
     for (const [name, spaceIds, code] of refused) {
       let thrown: unknown
       try {
-        invoke('create_mcp_agent', { name, mode: 'read_only', spaceIds })
+        invoke('create_mcp_agent', { name, mode: 'read_only', spaceIds, readOnlySpaceIds: [] })
       } catch (err) {
         thrown = err
       }
@@ -3915,7 +3926,12 @@ describe('MCP agents', () => {
       expect((thrown as { code?: string }).code, name).toBe(code)
     }
     // The cap counts chars, not UTF-16 code units.
-    invoke('create_mcp_agent', { name: '\u{1D11E}'.repeat(128), mode: 'read_only', spaceIds: null })
+    invoke('create_mcp_agent', {
+      name: '\u{1D11E}'.repeat(128),
+      mode: 'read_only',
+      spaceIds: null,
+      readOnlySpaceIds: [],
+    })
     expect(names()).toHaveLength(2)
   })
 })

@@ -67,6 +67,36 @@ test.describe('Agents card @mcp', () => {
     await expect(page.getByRole('button', { name: 'Add agent' })).toBeFocused()
   })
 
+  test('adds an agent that writes in one space and only reads another', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add agent' }).click()
+    const dialog = activeDialog(page)
+    await dialog.getByLabel('Name').fill('Drafter')
+    await dialog.getByRole('radio', { name: 'Read and write' }).click()
+    await dialog.getByRole('checkbox', { name: 'All spaces, including new ones' }).click()
+    await dialog.getByRole('checkbox', { name: 'Personal' }).click()
+    await dialog.getByRole('checkbox', { name: 'Work' }).click()
+    await dialog
+      .getByRole('radiogroup', { name: 'Access Personal' })
+      .getByRole('radio', { name: 'Read only' })
+      .click()
+    expect(await structuralViolations(page, '[data-slot="dialog-content"]')).toEqual([])
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+
+    await page.getByRole('tab', { name: 'General' }).click()
+    await page.getByRole('tab', { name: 'Agent access' }).click()
+    const row = page.getByTestId('mcp-agent-row')
+    await expect(row).toContainText('Read and write')
+    await expect(row).toContainText('Personal (Read only), Work · Never used')
+    const { SPACE_PERSONAL, SPACE_WORK } = SEED_IDS
+    expect(await ipc(page, 'list_mcp_agents', {})).toMatchObject([
+      {
+        mode: 'read_write',
+        space_ids: [SPACE_PERSONAL, SPACE_WORK],
+        read_only_space_ids: [SPACE_PERSONAL],
+      },
+    ])
+  })
+
   test("copies the agent's config with its token and the socket", async ({ page }) => {
     await page.getByRole('button', { name: 'Add agent' }).click()
     const dialog = activeDialog(page)

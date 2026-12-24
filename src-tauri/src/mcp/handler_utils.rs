@@ -247,6 +247,36 @@ fn omit_null_block_fields(value: &mut Value) {
     }
 }
 
+/// Write what the content blocks in `value`, rows of `space_id`, link by name,
+/// as `get_page_markdown` does ([`name_refs`]).
+///
+/// [`name_refs`]: crate::commands::pages::markdown::name_refs
+pub(crate) async fn name_block_refs(
+    pool: &SqlitePool,
+    space_id: &SpaceId,
+    value: &mut Value,
+) -> Result<(), AppError> {
+    fn collect<'v>(value: &'v mut Value, texts: &mut Vec<&'v mut String>) {
+        match value {
+            Value::Object(fields) => {
+                let is_content = fields.get("block_type").is_some_and(|t| t == "content");
+                for (key, field) in fields {
+                    if !is_content || key != "content" {
+                        collect(field, texts);
+                    } else if let Value::String(text) = field {
+                        texts.push(text);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(|item| collect(item, texts)),
+            _ => {}
+        }
+    }
+    let mut texts = Vec::new();
+    collect(value, &mut texts);
+    crate::commands::pages::markdown::name_refs(pool, space_id.as_str(), texts).await
+}
+
 /// A journal tool's `date`: `"today"` (also when omitted),
 /// `"yesterday"` or `YYYY-MM-DD`, read against `today`, the device's local
 /// date, which the caller passes so a test can fix it.

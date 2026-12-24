@@ -9,7 +9,7 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
 
 - **Let agents connect** (Settings → Agent access): one switch turns the MCP server on or off for every agent.
   Phones and tablets have no Agent access tab for now: no other app there can reach the socket, so agents are set up on a computer and what they write arrives by sync.
-- **Give each client its own agent** (Settings → Agent access → Agents): a name, read-only or read-write, the spaces it may use, and a token.
+- **Give each client its own agent** (Settings → Agent access → Agents): a name, read-only or read-write (for all its spaces or space by space), the spaces it may use, and a token.
   Copy its Claude Desktop config or Claude Code command from its row; revoke it there too.
 - **Watch agent activity and undo it** in *Recent activity* (Settings → Agent access): undo one call, or revert a whole session.
 - **Run one tool from a script** with `agaric-mcp call` (see [From a script](#from-a-script)).
@@ -52,12 +52,13 @@ Each agent has:
   What the client calls itself is not used.
 - **Read-only or read-write.**
   A read-only agent gets only the read tools; a write tool is an unknown tool to it.
+  With *Read and write* and a list of spaces, each ticked space has its own choice, so an agent can write in one and only read another.
 - **Spaces**: every space, including ones created later, or a list.
   The agent sees and uses only those (see [Space scoping](#space-scoping)).
 - **A token** (`agt_` and 32 hex digits) that works only against this device's socket.
   Agents are not synced.
 
-An agent's row shows its access, its spaces (*No spaces left* once they were all deleted) and when it was last used.
+An agent's row shows its access, its spaces (*No spaces left* once they were all deleted; a space a read-write agent only reads is marked *Read only*) and when it was last used.
 
 A connection without a token, or with one no agent holds, is refused with an error naming Settings → Agent access, and closed.
 Revoking an agent refuses its next call, even on a connection that is still open.
@@ -95,6 +96,8 @@ Agents can:
 - name pages and tags instead of ids (`resolve`, or a name wherever a page or tag id is taken).
 
 Each tool's arguments are described to the agent by the server.
+Block text comes back with the names of the pages and tags it links (`[[Marta]]`, `#travel`, and `[[Journal#^ULID]]` for a block), in every tool that returns it, and the agent can write that text back as it is.
+Where a name would not read back as the same page, tag or block, that block's text keeps the ids (`[[ULID]]`, `#[ULID]`, `((ULID))`), as it does in a `search` that asks for match offsets.
 Large reads come back in parts: the agent passes `next_cursor` back to continue, and no block is skipped.
 
 Behaviours worth knowing:
@@ -117,14 +120,18 @@ Every tool call:
 
 Every tool except `list_spaces` takes a required `space_id` and works inside that space: listings and searches return only its rows, a block or page in another space is refused, and new pages, tags and captures are created there.
 A call without it is refused with an error naming the field.
-`list_spaces` lists the spaces the agent may use.
+`list_spaces` lists the spaces the agent may use, each with its `access`: `read_only` or `read_write`.
 
 An agent limited to some spaces is refused, before the tool runs, any call that names another space; the refusal reaches the activity feed.
+So is a write tool called with a space the agent may only read.
+Moving a page to another space needs write access to both.
+The `journal_for_date` exception [above](#what-agents-can-do) holds in a space it only reads too.
 
 ### What a limited agent can still see
 
 The limit guards against an agent's mistakes; it is not isolation.
 Through a link or a move you made, an agent can still see a title, a block's first line or an id from a space it may not use (in rendered Markdown, history, backlinks, or an error message).
+A linked page of another space is shown by its id, not its title, and so is everything else that block links.
 A link it writes to another space's block is written as plain text instead.
 If a space's contents must not reach an agent, don't give it the space, and don't link or move pages between that space and the agent's.
 

@@ -1,5 +1,6 @@
 /**
- * CreateAgentDialog — names a new MCP agent and picks its mode and spaces.
+ * CreateAgentDialog — names a new MCP agent and picks its access and spaces.
+ * A read-write agent given a list of spaces can have some it only reads.
  * A bottom sheet on phones. A rejected create keeps the dialog open
  * with an inline alert, so the user can fix the name and retry.
  */
@@ -33,6 +34,10 @@ export interface CreateAgentDialogProps {
   returnFocusTo: React.RefObject<HTMLButtonElement | null>
 }
 
+function isAgentMode(value: string): value is McpAgentMode {
+  return value === 'read_only' || value === 'read_write'
+}
+
 export function CreateAgentDialog({
   open,
   onOpenChange,
@@ -44,7 +49,8 @@ export function CreateAgentDialog({
   const [name, setName] = useState('')
   const [mode, setMode] = useState<McpAgentMode>('read_only')
   const [allSpaces, setAllSpaces] = useState(true)
-  const [spaceIds, setSpaceIds] = useState<ReadonlySet<string>>(() => new Set())
+  // The ticked spaces, each with the access a read-write agent has there.
+  const [spaceModes, setSpaceModes] = useState<ReadonlyMap<string, McpAgentMode>>(() => new Map())
   const [error, setError] = useState<UiCopy | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const inFlight = useRef(false)
@@ -62,20 +68,29 @@ export function CreateAgentDialog({
       setName('')
       setMode('read_only')
       setAllSpaces(true)
-      setSpaceIds(new Set())
+      setSpaceModes(new Map())
       setError(null)
     }
   }
 
-  const canSubmit = name.trim() !== '' && (allSpaces || spaceIds.size > 0) && !submitting
+  const canSubmit = name.trim() !== '' && (allSpaces || spaceModes.size > 0) && !submitting
 
   const handleSubmit = async () => {
     if (!canSubmit || inFlight.current) return
     inFlight.current = true
     setSubmitting(true)
+    const spaceIds = allSpaces ? null : [...spaceModes.keys()]
+    const readOnlyIds = (spaceIds ?? []).filter((id) => spaceModes.get(id) === 'read_only')
+    // Read and write nowhere is a read-only agent.
+    const writes = mode === 'read_write' && readOnlyIds.length !== spaceIds?.length
     try {
       const agent = unwrap(
-        await commands.createMcpAgent(name, mode, allSpaces ? null : [...spaceIds]),
+        await commands.createMcpAgent(
+          name,
+          writes ? 'read_write' : 'read_only',
+          spaceIds,
+          writes ? readOnlyIds : [],
+        ),
       )
       await onCreated(agent)
       notify.success(t('agentAccess.agents.created'))
@@ -98,13 +113,20 @@ export function CreateAgentDialog({
   }
 
   const toggleSpace = (id: string, checked: boolean) => {
-    setSpaceIds((prev) => {
-      const next = new Set(prev)
-      if (checked) next.add(id)
+    setSpaceModes((prev) => {
+      const next = new Map(prev)
+      if (checked) next.set(id, 'read_write')
       else next.delete(id)
       return next
     })
   }
+
+  const modeItems = (
+    <>
+      <ToggleGroupItem value="read_only">{t('agentAccess.agents.modeReadOnly')}</ToggleGroupItem>
+      <ToggleGroupItem value="read_write">{t('agentAccess.agents.modeReadWrite')}</ToggleGroupItem>
+    </>
+  )
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description, Footer } = parts
@@ -142,17 +164,12 @@ export function CreateAgentDialog({
           type="single"
           value={mode}
           onValueChange={(value) => {
-            if (value === 'read_only' || value === 'read_write') setMode(value)
+            if (isAgentMode(value)) setMode(value)
           }}
           aria-labelledby={modeLabelId}
           aria-describedby={modeNoteId}
         >
-          <ToggleGroupItem value="read_only">
-            {t('agentAccess.agents.modeReadOnly')}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="read_write">
-            {t('agentAccess.agents.modeReadWrite')}
-          </ToggleGroupItem>
+          {modeItems}
         </ToggleGroup>
         <p id={modeNoteId} className="text-xs text-muted-foreground">
           {t('agentAccess.agents.readOnlyNote')}
@@ -177,16 +194,34 @@ export function CreateAgentDialog({
             </legend>
             {spaces.map((space) => {
               const id = `${allSpacesId}-${space.id}`
+              const labelId = `${id}-label`
+              const spaceMode = spaceModes.get(space.id)
               return (
-                <div key={space.id} className="flex items-center gap-2">
+                <div key={space.id} className="flex flex-wrap items-center gap-2">
                   <Checkbox
                     id={id}
-                    checked={spaceIds.has(space.id)}
+                    checked={spaceMode !== undefined}
                     onCheckedChange={(checked) => toggleSpace(space.id, checked === true)}
                   />
-                  <Label htmlFor={id} muted={false}>
+                  <Label id={labelId} htmlFor={id} muted={false}>
                     {space.name}
                   </Label>
+                  {mode === 'read_write' && spaceMode !== undefined && (
+                    <ToggleGroup
+                      type="single"
+                      size="sm"
+                      className="ml-auto"
+                      value={spaceMode}
+                      onValueChange={(value) => {
+                        if (isAgentMode(value)) {
+                          setSpaceModes((prev) => new Map(prev).set(space.id, value))
+                        }
+                      }}
+                      aria-labelledby={`${modeLabelId} ${labelId}`}
+                    >
+                      {modeItems}
+                    </ToggleGroup>
+                  )}
                 </div>
               )
             })}
