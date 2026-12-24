@@ -4,7 +4,7 @@
  * Ordered-list / Divider toolbar buttons with one structural menu.
  *
  * Two parts:
- *  1. Turn-into list — every block-type transform (paragraph, headings 1–6,
+ *  1. Turn-into list — every block-type transform (paragraph, headings 1–3,
  *     bullet / numbered list, quote, code, callout) iterated from the canonical
  *     `TURN_INTO_OPTIONS` so labels/icons never drift from the slash `/turn`
  *     family and the context-menu Turn-into group. Most rows dispatch

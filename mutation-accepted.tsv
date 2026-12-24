@@ -173,6 +173,16 @@ frontend	src/lib/spore-print.ts	StringLiteral	86	1	const color = COLORS[dark ? '
 frontend	src/lib/spore-print.ts	EqualityOperator	5	1	if (random() < 0.92) gills.push([angle + gap * 0.5, 0.68 + random() * 0.1, 0.62])
 frontend	src/lib/spore-print.ts	EqualityOperator	5	1	if (random() < 0.92) gills.push([angle + gap * 1.5, 0.68 + random() * 0.1, 0.62])
 frontend	src/lib/spore-print.ts	EqualityOperator	2	1	(along > 0.93 ? 1 - ((along - 0.93) / 0.07) ** 2 * 0.86 : 1)
+# fly-agaric-cap: two distances between warts are never equal; a wart has nine corners, so each `??` is for the indexed type
+frontend	src/lib/fly-agaric-cap.ts	EqualityOperator	12	1	(other) => Math.hypot(other.x - x, other.y - y) > (other.size + size) * 1.28 + radius * 0.016,
+frontend	src/lib/fly-agaric-cap.ts	ArrayDeclaration	55	1	const [bx, by] = corners[(i + 1) % corners.length] ?? [ax, ay]
+frontend	src/lib/fly-agaric-cap.ts	ArrayDeclaration	38	1	context.moveTo(...(middles.at(-1) ?? [x, y]))
+frontend	src/lib/fly-agaric-cap.ts	ArrayDeclaration	60	1	context.quadraticCurveTo(x + cx, y + cy, ...(middles[i] ?? [x, y]))
+# foxfire: `seeded` gives whole multiples of 2^-32: 0.22 is none, and 0.5 comes once in 2^32 draws; no two mushrooms are the same height, and the ribs lie the same from either side
+frontend	src/lib/foxfire.ts	EqualityOperator	19	1	if (branch < 3 && random() < 0.22) {
+frontend	src/lib/foxfire.ts	EqualityOperator	14	1	const side = random() < 0.5 ? -1 : 1
+frontend	src/lib/foxfire.ts	EqualityOperator	45	1	const tallest = mushrooms.reduce((a, b) => (a.height > b.height ? a : b))
+frontend	src/lib/foxfire.ts	ArithmeticOperator	23	1	const rib = Math.sin((-1 + (2 * i) / 15) * (Math.PI / 2)) * cap
 # query-text: `filterToQueryText` keeps a text only when it reads back as the same filter, which neither arm's words for another window do
 frontend	src/lib/query-text.ts	ConditionalExpression	8	1	return spec.type === 'Rolling' ? [`edited:${spec.days}d`] : []
 frontend	src/lib/query-text.ts	ArrayDeclaration	61	1	return spec.type === 'Rolling' ? [`edited:${spec.days}d`] : []
@@ -190,10 +200,8 @@ frontend	src/lib/overlay-events.ts	StringLiteral	31	1	export const SYNC_NOW_EVEN
 # settings-index: `t` of no key is `''`, so such an entry would match by its name alone, and is in `named` then
 frontend	src/lib/settings-index.ts	ConditionalExpression	1	1	entry.keywordsKey !== undefined &&
 # preferences: a stored value that `parse` refuses reads as the default, so refusing the default itself changes nothing (its other arms are killed), and no one reads the error's text
-frontend	src/lib/preferences.ts	ConditionalExpression	5	1	if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
-frontend	src/lib/preferences.ts	StringLiteral	13	1	if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
 frontend	src/lib/preferences.ts	StringLiteral	59	1	const AGENDA_SORT_BYS: readonly AgendaSortBy[] = ['date', 'priority', 'state', 'page']
-frontend	src/lib/preferences.ts	StringLiteral	17	1	throw new Error(`invalid look: ${raw}`)
+frontend	src/lib/preferences.ts	StringLiteral	15	1	parse: oneOf(['default', ...LOOK_NAMES]),
 frontend	src/lib/preferences.ts	StringLiteral	41	1	if (font === undefined) throw new Error(`invalid note font: ${raw}`)
 frontend	src/lib/preferences.ts	StringLiteral	43	1	if (accent === undefined) throw new Error(`invalid accent: ${raw}`)
 frontend	src/lib/preferences.ts	StringLiteral	42	1	if (value === undefined) throw new Error(`not one of ${values.join(', ')}: ${raw}`)

@@ -129,9 +129,9 @@ const FeaturePageHeader = ({
           data-slot="feature-page-header-title"
           aria-label={titleLabel}
           className={cn(
-            'flex-1 truncate font-semibold tracking-tight max-md:sr-only',
+            'flex-1 truncate max-md:sr-only',
             // The padding holds a deeper descender than Inter's, which `truncate` would cut.
-            large ? '-mb-1 pb-1 text-3xl' : 'text-2xl',
+            large ? '-mb-1 pb-1 text-title' : 'text-2xl font-semibold tracking-tight',
             inBar && 'sr-only',
           )}
         >

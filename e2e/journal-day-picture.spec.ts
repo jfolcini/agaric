@@ -1,13 +1,21 @@
 /**
- * The Spore print look's picture of a journal day (#7594): where it stands at each
- * width, that nothing can be hidden or caught by it, and that the palest note text
- * keeps 4.5:1 over it on every weekday. The contrast is measured on the pixels, as
- * the print's strength there is a mask's.
+ * The look's picture of a journal day (#7594, #7791): where it stands at each width and
+ * that nothing can be hidden or caught by it. The palest note text keeps 4.5:1 over a
+ * spore print on every weekday, measured on the pixels, as the print's strength there
+ * is a mask's; the cap and the mushrooms stand clear of text and controls.
  */
 
 import { devices, type Page } from '@playwright/test'
 
-import { expect, navigateToView, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  openMobileSidebar,
+  openPage,
+  openPageInNewTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 // A Monday.
 const NOW = new Date('2026-11-23T10:00:00')
@@ -21,10 +29,10 @@ async function boxOf(page: Page, selector: string) {
   return box
 }
 
-async function openDay(page: Page) {
+async function openDay(page: Page, look = 'spore') {
   await page.clock.setFixedTime(NOW)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))
+  await page.addInitScript((name) => localStorage.setItem('agaric:look', name), look)
   await waitForBoot(page)
   await expect(canvas(page)).toBeVisible()
 }
@@ -157,6 +165,107 @@ test.describe('the day’s picture on a phone @journal @settings', () => {
       })
     })
   }
+})
+
+/** The text and controls of the view that stand on more than a trace of the picture. */
+function onThePicture(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const drawing = document.querySelector<HTMLCanvasElement>('[data-day-picture] canvas')
+    const view = document.querySelector('[data-slot="sidebar-inset"]')
+    if (!drawing || !view) throw new Error('no picture')
+    const box = drawing.getBoundingClientRect()
+    const scale = drawing.width / box.width
+    const context = drawing.getContext('2d') as CanvasRenderingContext2D
+    const met = (rect: DOMRect) => {
+      const left = Math.max(rect.left, box.left)
+      const top = Math.max(rect.top, box.top)
+      const width = Math.min(rect.right, box.right, innerWidth) - left
+      const height = Math.min(rect.bottom, box.bottom) - top
+      if (width <= 0 || height <= 0) return false
+      const { data } = context.getImageData(
+        (left - box.left) * scale,
+        (top - box.top) * scale,
+        Math.ceil(width * scale),
+        Math.ceil(height * scale),
+      )
+      let seen = 0
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 64) seen++
+      return seen / (data.length / 4) > 0.01
+    }
+    const found: string[] = []
+    const texts = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
+    let looked = 0
+    while (texts.nextNode()) {
+      const text = texts.currentNode
+      if (!text.nodeValue?.trim() || !text.parentElement?.checkVisibility()) continue
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      looked++
+      if ([...range.getClientRects()].some(met)) found.push(text.nodeValue)
+    }
+    // A note's whole box: its next words fill it.
+    const boxes = '[data-testid="block-static"], button, input, [role="checkbox"]'
+    for (const el of view.querySelectorAll(boxes)) {
+      if (el.checkVisibility() && met(el.getBoundingClientRect())) {
+        found.push(el.getAttribute('aria-label') ?? el.textContent)
+      }
+    }
+    if (looked < 10) throw new Error('the day is not there')
+    return found
+  })
+}
+
+const { defaultBrowserType: _side, ...ON_ITS_SIDE } = devices['Pixel 7 landscape']
+
+for (const look of ['fly-agaric', 'foxfire']) {
+  for (const [where, { place, use }] of Object.entries({
+    'the notes': { place: 'notes', use: { viewport: { width: 1240, height: 800 } } },
+    'the tasks': { place: 'tasks', use: { viewport: { width: 1440, height: 900 } } },
+    'a phone': { place: 'phone', use: PIXEL_7 },
+    'a phone on its side': { place: 'phone', use: ON_ITS_SIDE },
+  })) {
+    test.describe(`the ${look} picture beside ${where} @journal @settings`, () => {
+      test.use(use)
+
+      test('no text or control stands on it', async ({ page }) => {
+        await openDay(page, look)
+        await expect(picture(page)).toHaveAttribute('data-day-picture', place)
+        expect(await onThePicture(page)).toEqual([])
+      })
+
+      if (use === ON_ITS_SIDE) {
+        test('it takes no height from the day', async ({ page }) => {
+          await openDay(page, look)
+          const heading = page.getByRole('main').getByRole('heading').first()
+          const top = await heading.evaluate((el) => el.getBoundingClientRect().top)
+          const middle = await picture(page).evaluate((el) => {
+            const box = el.getBoundingClientRect()
+            return box.top + box.height / 2
+          })
+          expect(top).toBeLessThan(middle)
+        })
+      }
+    })
+  }
+}
+
+test.describe('the phone’s drawer @journal @settings', () => {
+  test.use(PIXEL_7)
+
+  test('is the red of the cap in Fly agaric', async ({ page }) => {
+    await openDay(page, 'fly-agaric')
+    const drawer = await openMobileSidebar(page)
+    const [ground, red] = await drawer.evaluate((el) =>
+      [getComputedStyle(el).backgroundColor, 'oklch(0.33 0.115 27.5)'].map((color) => {
+        const context = document.createElement('canvas').getContext('2d')
+        if (!context) throw new Error('no canvas')
+        context.fillStyle = color
+        context.fillRect(0, 0, 1, 1)
+        return context.getImageData(0, 0, 1, 1).data.join()
+      }),
+    )
+    expect(ground).toBe(red)
+  })
 })
 
 test.describe('the day’s picture @journal @settings', () => {

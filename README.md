@@ -24,17 +24,17 @@ Agaric is a note-taking app for one person and their own devices. Notes are bloc
 It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-journal-light.png" alt="The daily journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with dates and priorities, and the tasks from other pages beside them" width="49%">
-  <img src="docs/screenshots/desktop-page-dark.png" alt="A page on desktop, Dark theme in the Spore print look: headings, nested blocks, tagged tasks and a quote" width="49%">
-  <img src="docs/screenshots/desktop-agenda-solarized-light.png" alt="The agenda on desktop, Solarized Light theme: open tasks grouped by page" width="49%">
-  <img src="docs/screenshots/desktop-search-dracula.png" alt="Full-text search on desktop, Dracula theme: matches grouped by page" width="49%">
+  <img src="docs/screenshots/desktop-day.png" alt="A day in the journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with priorities, and the tasks from other pages beside them" width="49%">
+  <img src="docs/screenshots/desktop-page.png" alt="A page on desktop, Dark theme in the Spore print look: an icon and a tag, headings, nested blocks, tasks with dates, a tip and a table" width="49%">
+  <img src="docs/screenshots/desktop-week.png" alt="The week on desktop, Light theme in the Spore print look: seven columns, each with the first words of the day and its tasks" width="49%">
+  <img src="docs/screenshots/desktop-looks.png" alt="Two more looks in one picture of the day: Fly agaric in light on the left, with a deep red sidebar, and Foxfire in dark on the right, with glowing mushrooms above the tasks" width="49%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-journal-one-dark-pro.png" alt="The daily journal on a phone, One Dark Pro theme" width="24%">
-  <img src="docs/screenshots/phone-page-solarized-light.png" alt="A page on a phone, Solarized Light theme" width="24%">
-  <img src="docs/screenshots/phone-agenda-light.png" alt="The agenda on a phone, Light theme in the Spore print look" width="24%">
-  <img src="docs/screenshots/phone-page-solarized-dark.png" alt="A page on a phone, Solarized Dark theme" width="24%">
+  <img src="docs/screenshots/phone-day.png" alt="A day in the journal on a phone, Light theme in the Spore print look" width="24%">
+  <img src="docs/screenshots/phone-agenda.png" alt="The agenda on a phone, Dark theme in the Spore print look: overdue tasks first, then day by day" width="24%">
+  <img src="docs/screenshots/phone-page.png" alt="A page on a phone, Solarized Light theme" width="24%">
+  <img src="docs/screenshots/phone-search.png" alt="Search on a phone, Dracula theme: matches grouped by page" width="24%">
 </p>
 
 ## Who it is for
@@ -45,7 +45,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 - **No cloud.** Devices pair on one local network, or by QR code or pairing code through the relay below. After that they can sync from anywhere while both apps are open, through an off-by-default relay run by a third party (n0, iroh's maintainers); it is not a hosted service.
 - **No iOS build**, and none is planned for now.
-- **No plugins or scripting.** What you can change is the keyboard shortcuts, the theme, a custom stylesheet, and what an agent does through MCP.
+- **No plugins or scripting.** What you can change is the keyboard shortcuts, the theme, its look and accent colour, the typeface of your notes, a custom stylesheet, and what an agent does through MCP.
 - **No collaboration, sharing or publishing.** One user, their devices.
 - **Your notes are not Markdown files.** They are rows in a SQLite database. A Markdown export, an import and an optional desktop mirror folder are the routes to and from files; the mirror can keep an existing Obsidian vault in place, but the database stays the source of truth.
 - **No encryption at rest.** The database is a plain file; use your operating system's disk encryption (LUKS, FileVault, BitLocker).
@@ -78,13 +78,13 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Files and media.** Attach files to blocks. Images show inline; audio plays inline, and `/voice` records a voice note. A PDF opens in a reader whose highlights and pinned comments become blocks under the PDF's block when you save. Where the operating system has a voice (macOS, Windows, Android), Agaric reads a block or a page aloud.
 
-**Capture.** A system-wide Quick Capture hotkey on desktop (`Ctrl+Alt+N`), and `agaric://` links that open a page, a block, or Quick Capture with text (desktop only).
+**Capture.** A system-wide Quick Capture hotkey on desktop (`Ctrl+Alt+N`), and `agaric://` links that open a page, a block, or Quick Capture with text (desktop only). On Android, a button in the bottom bar, a Quick Settings tile, the app icon's *New note*, the share sheet and the text selection menu open the same Quick Capture. On desktop, Agaric can keep running in the tray with its window closed.
 
-**History and undo.** Every change is an operation in a log. Undo works per page, the History view shows who changed what and can restore a page to an earlier point, and deleted blocks wait in the Trash before they are purged.
+**History and undo.** Every change is an operation in a log. Undo works per page, for what changed since you opened it; the History view shows who changed what, reverts older changes and can restore a page to an earlier point, and deleted blocks wait in the Trash before they are purged.
 
 **Fast on a large vault.** Interactive commands are held to latency budgets on a vault of `FIXTURE_SIZE` blocks, checked weekly by [`src-tauri/benches/interactive_slo.rs`](src-tauri/benches/interactive_slo.rs): reading a block within a millisecond, saving an edit or creating a block within a few, loading a page within tens, and the heaviest reads within the product target of 200 ms. The budgets are the `BUDGET_MS` constants in that file; [docs/architecture/operations.md](docs/architecture/operations.md#product-slo) says what the gate measures and which commands it leaves out.
 
-**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) indexes the full inventory in `docs/features/`.
+**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes with several looks, an accent colour and a note typeface, page icons, Focus mode, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) indexes the full inventory in `docs/features/`.
 
 ## Getting notes in and out
 

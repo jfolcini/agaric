@@ -9,6 +9,8 @@ import {
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
 import { __resetThemeStoreForTests } from '@/hooks/useTheme'
+import { drawFlyAgaricCap } from '@/lib/fly-agaric-cap'
+import { drawFoxfire } from '@/lib/foxfire'
 import { drawSporePrint } from '@/lib/spore-print'
 
 const window_ = vi.hoisted(() => ({ touch: false, phone: false, paneWidth: 1100 }))
@@ -25,6 +27,8 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
   },
 }))
 vi.mock('@/lib/spore-print', () => ({ drawSporePrint: vi.fn() }))
+vi.mock('@/lib/fly-agaric-cap', () => ({ drawFlyAgaricCap: vi.fn() }))
+vi.mock('@/lib/foxfire', () => ({ drawFoxfire: vi.fn() }))
 
 const drawn = vi.mocked(drawSporePrint)
 const box = () => document.querySelector<HTMLElement>('[data-day-picture]')
@@ -84,7 +88,11 @@ describe('DayPicture (#7594)', () => {
     const canvas = box()?.querySelector('canvas')
     expect([canvas?.width, canvas?.style.width]).toEqual([480, '240px'])
     expect(drawn).toHaveBeenCalledTimes(1)
-    expect(drawn.mock.calls[0]?.[1]).toMatchObject({ date: '2026-11-01', dark: false })
+    expect(drawn.mock.calls[0]?.[1]).toMatchObject({
+      date: '2026-11-01',
+      dark: false,
+      print: { radius: 164, strength: 0.95 },
+    })
     vi.useRealTimers()
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -146,6 +154,22 @@ describe('DayPicture (#7594)', () => {
     __resetThemeStoreForTests()
     show('2026-11-07')
     expect(drawn).toHaveBeenCalledTimes(9)
-    expect(drawn.mock.calls[8]?.[1]).toMatchObject({ dark: true })
+    expect(drawn.mock.calls[8]?.[1]).toMatchObject({ dark: true, print: { strength: 0.86 } })
+  })
+
+  it.each([
+    { look: 'fly-agaric', draw: drawFlyAgaricCap },
+    { look: 'foxfire', draw: drawFoxfire },
+  ])('is the cap or the stand in $look, in the place it has there', ({ look, draw }) => {
+    localStorage.setItem('agaric:look', look)
+    __resetThemeStoreForTests()
+    show('2026-11-13', {}, true)
+    expect(drawn).not.toHaveBeenCalled()
+    expect(draw).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(draw).mock.calls[0]?.[1]).toMatchObject({
+      date: '2026-11-13',
+      cap: { radius: 138 },
+      stand: { left: 104, right: 260 },
+    })
   })
 })

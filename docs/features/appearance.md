@@ -14,20 +14,22 @@ Both are drawn on the Plain look.
 
 - **Spore print** (the default): cream paper by day and dark brown by night, notes in Literata, squarer corners, and no shadow under a resting card.
 - **Plain**: ink on white paper, notes in Inter.
+- **Fly agaric**: warm white paper or near-black red-brown, a deep red sidebar, and large bold titles in Bricolage Grotesque over notes in Inter.
+- **Foxfire**: the palest green by day and dark forest green by night, the capture button and switches in mint, notes and light titles in Inter.
 
 Light and dark follow the theme.
-With Solarized, Dracula or One Dark Pro the two cards are off, and your pick comes back with Light, Dark or System.
+With Solarized, Dracula or One Dark Pro the cards are off, and your pick comes back with Light, Dark or System.
 They are off as well while the system asks for more contrast or its own colours.
-A typeface you pick yourself wins over the look's.
+A typeface you pick yourself wins over the look's, in titles too.
 
 On a device that had Agaric before looks came, the first start decides once: somebody who had picked a theme other than System keeps it in Plain, and everybody else gets Spore print.
 
-In Spore print every journal day has a picture, the print a mushroom leaves on paper.
-The date draws it, so a day has the same one on every device, and each weekday has its colour.
-It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one behind the day's first lines.
-It is faint wherever text crosses it, and it is not printed, read aloud or in the way of a click.
+In every look but Plain each journal day has a picture: in Spore print the print a mushroom leaves on paper, in a colour for each weekday, in Fly agaric the red cap with its warts, and in Foxfire a stand of thin mushrooms, which glow in dark.
+The date draws it, so a day has the same one on every device.
+It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one at the top.
+A spore print is faint wherever text crosses it, the other two stand clear of text, and none is printed, read aloud or in the way of a click.
 
-An empty Trash, Agenda or Pages view shows a drawing over its words there: a basket, a mushroom under the moon, a young one with its roots.
+In the same looks an empty Trash, Agenda or Pages view shows a drawing over its words there: a basket, a mushroom under the moon, a young one with its roots.
 
 ## Accent
 
@@ -41,10 +43,10 @@ When the system asks for more contrast, or a Windows contrast theme is on, the t
 
 *Make it yours* › *Note typeface* sets the face of your notes: note text, headings in notes, and page and day titles, wherever note text shows.
 It offers Inter, Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
-Until you pick one, the look decides: Inter in Plain, Literata in Spore print.
+Until you pick one, the look decides: Literata in Spore print and Inter in the others, with titles and headings in Bricolage Grotesque in Fly agaric.
 Buttons, menus, chips and code keep theirs.
 The faces ship inside the app, so nothing is downloaded.
-Literata covers Latin, Greek and Cyrillic, Hyperlegible Latin only; a letter a face lacks shows in Inter, then in your device's font.
+Literata covers Latin, Greek and Cyrillic, Hyperlegible and Bricolage Grotesque Latin only; a letter a face lacks shows in Inter, then in your device's font.
 
 ## Note text size and headings
 
@@ -94,11 +96,11 @@ Override a token on `:root`, which beats every theme and look:
 ```
 
 To change one theme only, scope the rule to its class on `<html>`: `.dark` (also set with Solarized Dark, Dracula and One Dark Pro), `.theme-solarized-light`, `.theme-solarized-dark`, `.theme-dracula`, `.theme-one-dark-pro`; the light theme has no class.
-A look is an attribute on `<html>`: `.dark[data-look='spore']` is Dark in Spore print alone, and `.dark` is Dark in either.
+A look is an attribute on `<html>` (`plain`, `spore`, `fly-agaric`, `foxfire`): `.dark[data-look='spore']` is Dark in Spore print alone, and `.dark` is Dark in every look.
 
 ### What is a promise
 
-The tokens listed below are the compatibility promise: each is defined in every one of the six themes and in both looks, and none is renamed or removed without a new version of this list and a note in the release.
+The tokens listed below are the compatibility promise: each is defined in every one of the six themes and in every look, and none is renamed or removed without a new version of this list and a note in the release.
 Five follow another token until you set them: `--card-foreground`, `--popover-foreground` and `--sidebar-foreground` follow `--foreground`, `--secondary` follows `--muted`, and `--sidebar-accent-foreground` follows `--accent-foreground`.
 So a sheet that sets `--foreground` for a ground of its own sets `--card`, `--popover` and `--sidebar` too, or their text loses its contrast.
 Everything else can change in any release: selectors, class names, `data-*` attributes, the DOM structure, and any token not on the list.
@@ -116,7 +118,7 @@ Colour:
 - `--muted`, `--muted-foreground`: quiet surfaces and secondary text
 - `--accent`, `--accent-foreground`: hovered and selected rows
 - `--destructive`, `--destructive-foreground`: delete and error
-- `--brand`, `--brand-foreground`: the logo red on the capture button, a switch that is on, and the graph's current page
+- `--brand`, `--brand-foreground`: the logo red, or Foxfire's mint, on the capture button, a switch that is on, and the graph's current page
 - `--border`, `--input`, `--ring`: borders, input borders, focus rings
 - `--sidebar`, `--sidebar-foreground`, `--sidebar-border`, `--sidebar-accent`, `--sidebar-accent-foreground`: the sidebar
 

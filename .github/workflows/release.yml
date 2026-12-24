@@ -1341,14 +1341,10 @@ jobs:
             "${{ runner.temp }}/agaric-${{ matrix.target }}.openvex.json" \
             --clobber
 
-      # Windows code signing is intentionally NOT wired. The maintainer
-      # has opted out of paid OV/EV certificates and SignPath OSS
-      # sponsorship for this open-source project. tauri-action's output
-      # (`.msi` and `.exe`) is uploaded unsigned to the draft release.
-      # SmartScreen will warn on first install ("Windows protected your
-      # PC"); users bypass via "More info" → "Run anyway". See
-      # BUILD.md → "Windows unsigned bundles" for user-facing install
-      # instructions.
+      # Windows code signing is not wired yet: the application to SignPath
+      # Foundation is pending (README § Code signing policy), and paid
+      # certificates were declined. Until it is approved, tauri-action's
+      # output (`.msi` and `.exe`) is uploaded unsigned to the draft release.
 
   # ---------------------------------------------------------------------------
   # Android — separate job because tauri-action@v0 has no Android support.

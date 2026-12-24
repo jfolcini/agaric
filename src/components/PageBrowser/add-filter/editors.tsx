@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { FilterForm } from '@/components/filters/forms/FilterForm'
 import { DATE_OPS, type DateOpKind } from '@/components/PageBrowser/add-filter/vocab'
+import { DateField } from '@/components/properties/DateField'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -65,23 +66,21 @@ export function DatePredicateForm({
         </SelectContent>
       </Select>
       {op !== 'IsNull' && (
-        <Input
-          size="sm"
-          type="date"
+        <DateField
+          inSheet
           value={date}
-          onChange={(e) => setDate(e.target.value)}
-          aria-label={t(
+          onPick={setDate}
+          ariaLabel={t(
             op === 'Between' ? 'pageBrowser.filter.dateFromLabel' : 'pageBrowser.filter.dateLabel',
           )}
         />
       )}
       {op === 'Between' && (
-        <Input
-          size="sm"
-          type="date"
+        <DateField
+          inSheet
           value={to}
-          onChange={(e) => setTo(e.target.value)}
-          aria-label={t('pageBrowser.filter.dateToLabel')}
+          onPick={setTo}
+          ariaLabel={t('pageBrowser.filter.dateToLabel')}
         />
       )}
     </FilterForm>

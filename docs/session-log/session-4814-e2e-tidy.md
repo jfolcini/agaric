@@ -1,8 +1,0 @@
-# Session 4814 — Touch specs re-query, shared e2e helpers, the page-mode picker flake
-
-Items 9, 12 and 14 of plan #7458. Only `e2e/` changed.
-
-- **Re-query, not call counts.** Touch Indent asserts the block's new parent, auto-delete past 200 px asserts the page's children lost the block, touch Enter asserts the new block sits right after the first under the same parent. Each shown red with `just falsify` on the code it covers; the Enter mutation (null parent) still fires `create_block`, so the old count would have stayed green.
-- **Helpers.** Deleted 9 `pasteText` and 6 `ipc` copies and 8 `openInPageMode` / `openViaPalette` / `modeSwitch` copies for the shared ones; the shared `openPageByTitle` now waits for the editor to lose focus after Escape and for the view transition, as the copies did. 245 literal seed IDs in 118 files now use `SEED_IDS`; literals inside `page.evaluate` / `addInitScript` callbacks stay, since `SEED_IDS` does not exist in the browser. The banned `.catch(() => {})` in `spaces-coverage` ran on about:blank, where localStorage always throws, so it is deleted; `waitForTimeout(600)` is `outlastUndoGroup()`.
-- **Flake (`page-mode.spec.ts`, open picker keeps its arrows).** Cause, seen on the bridge: the tag pass 1 creates on leaving block 0 lands asynchronously, the picker refetches after the test read the highlighted row, and ArrowUp lands on the old text. Unmodified it passed 30/30 on the bridge under load; with a 1.5 s gap widened after the read it failed 2/20. The spec now settles the backend and waits for the full query's rows before reading the highlight: 30/30, and 20/20 with the gap.
-- Ran every touched spec: on the mock (289 passed) and the REAL_BACKEND_SPECS ones on a locally built bridge (all passed).

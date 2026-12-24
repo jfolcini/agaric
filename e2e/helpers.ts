@@ -1085,12 +1085,13 @@ export async function openPage(page: Page, title: string) {
 }
 
 /**
- * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look;
- * `spore-light` and `spore-dark` are Light and Dark in the Spore print look.
+ * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look, or
+ * Light or Dark in another look, as `spore-light` or `fly-agaric-dark`.
  */
 export function storeTheme(theme: string) {
-  localStorage.setItem('agaric:look', theme.startsWith('spore-') ? 'spore' : 'plain')
-  localStorage.setItem('theme-preference', theme.replace('spore-', ''))
+  const [, look = 'plain', shade = theme] = /^(spore|fly-agaric|foxfire)-(.*)$/.exec(theme) ?? []
+  localStorage.setItem('agaric:look', look)
+  localStorage.setItem('theme-preference', shade)
 }
 
 /** `Ctrl+T`: pick `title` in the page search it opens, which brings the page up in a new tab. */
@@ -2164,6 +2165,14 @@ export async function chooseSelectOption(
   await expect(page.locator('[role="option"]:focus')).toHaveCount(1)
   await page.getByRole('option', { name: option, exact: true }).press('Enter')
   await expect(trigger).toHaveText(option)
+}
+
+/** Open the date editor of `field`, a `DateField`, type `text` and press Enter. */
+export async function typeDate(page: Page, field: Locator, text: string): Promise<void> {
+  await field.click()
+  await page.getByRole('textbox', { name: 'Type a date' }).fill(text)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('date-editor')).toHaveCount(0)
 }
 
 /** Dispatch a native paste of `text` as `text/plain` onto `editor`. */

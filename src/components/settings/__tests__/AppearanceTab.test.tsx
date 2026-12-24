@@ -164,15 +164,23 @@ describe('AppearanceTab — look cards (#7594)', () => {
   const typeface = (name: string) => cardIn(t('settings.noteFontLabel'), name)
   const group = () => screen.getByRole('radiogroup', { name: t('settings.lookLabel') })
 
-  it('offers Plain and Spore print, each with a line about it, Spore print unpicked', () => {
+  it('offers four looks, each with a line about it and its own title face, Spore print unpicked', () => {
     render(<AppearanceTab />)
-    expectCards(t('settings.lookLabel'), ['Plain', 'Spore print'])
+    expectCards(t('settings.lookLabel'), ['Plain', 'Spore print', 'Fly agaric', 'Foxfire'])
     const face = (name: string) => card(name).querySelector('[data-look]')
     expect(face('Plain')).toHaveClass('font-sans')
     expect(face('Spore print')).toHaveClass('font-literata')
+    const title = (name: string) => within(card(name)).getByText('Aa')
+    expect(title('Plain')).toHaveClass('font-semibold')
+    expect(title('Spore print')).toHaveClass('font-semibold')
+    expect(title('Fly agaric')).toHaveClass('font-bricolage', 'font-extrabold')
+    expect(title('Foxfire')).toHaveClass('font-normal')
+    expect(face('Foxfire')).toHaveClass('font-sans')
     expect(group()).toHaveAccessibleDescription(t('settings.lookHelp'))
     expect(card('Plain')).toHaveAccessibleDescription('Ink on paper')
     expect(card('Spore print')).toHaveAccessibleDescription('Cream, a book face')
+    expect(card('Fly agaric')).toHaveAccessibleDescription('The red cap, big titles')
+    expect(card('Foxfire')).toHaveAccessibleDescription('Forest green, soft light')
     expect(card('Spore print')).toBeChecked()
   })
 

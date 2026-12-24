@@ -306,7 +306,6 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateBucketLabel': 'Benannter Datumszeitraum',
   'search.filterHelper.dateOpLabel': 'Vergleichsoperator',
   'search.filterHelper.dateValueLabel': 'Datum',
-  'search.filterHelper.dateInvalid': 'Gib ein gültiges Datum ein (YYYY-MM-DD)',
   'search.filterHelper.daysValueLabel': 'Anzahl der Tage',
   'search.filterHelper.daysInvalid': 'Gib eine ganze Zahl von Tagen ein, mindestens 1',
   'search.filterHelper.propKeyLabel': 'Eigenschaftsschlüssel',

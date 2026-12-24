@@ -41,7 +41,7 @@ Type, paste, or use the toolbar:
 | Strikethrough | `Ctrl+Shift+S` |
 | Highlight | `Ctrl+Shift+H` |
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
-| Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, the toolbar's *Turn into*, or `/h1` … `/h6` |
+| Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, `/h1` … `/h6`, or the toolbar's *Turn into* for the first three |
 | Blockquote | Toolbar, or `/quote` |
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, or `/code` |
 | Divider | `/divider` |
@@ -299,7 +299,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
-- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
+- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
   It is not offered in page mode.
   *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal.

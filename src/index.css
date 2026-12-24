@@ -193,8 +193,11 @@
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', 'Noto Color Emoji';
-  /* Note text, headings in notes, and page and day titles. */
+  --font-bricolage: 'Bricolage Grotesque Variable', var(--font-sans);
+  /* Note text. */
   --font-note: var(--font-sans);
+  /* Page and day titles, and headings in notes. */
+  --font-title: var(--font-note);
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     monospace;
@@ -251,6 +254,10 @@
    * brand red, and 3:1 or more on each theme's --background. */
   --tab-indicator: var(--primary);
   --radius: 0.5rem;
+  /* Page and day titles (`text-title`). */
+  --title-size: var(--text-3xl);
+  --title-weight: 600;
+  --title-tracking: -0.025em;
   --sidebar: oklch(0.975 0.005 70);
   /* Active nav fill; hover uses half of it, so the two stay apart. */
   --sidebar-accent: oklch(0.93 0.008 70);
@@ -996,9 +1003,183 @@
   --block-ref-foreground: oklch(0.79 0.085 250);
 }
 
+/* ── Look: Fly agaric ──────────────────────────────────────────────── */
+/* The red stays in the sidebar, the picture and small marks, so that overdue is the
+ * red of the page. */
+:root:where([data-look='fly-agaric']) {
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 40);
+  --font-title: var(--font-bricolage);
+  --title-size: calc(var(--text-3xl) * 1.35);
+  --title-weight: 760;
+  --title-tracking: -0.032em;
+}
+:is(:root, .theme-light, .dark):where([data-look='fly-agaric']) {
+  --radius: 0.75rem;
+}
+:is(:root, .theme-light):where([data-look='fly-agaric']:not(.dark)) {
+  --background: oklch(0.985 0.009 86);
+  --foreground: oklch(0.21 0.022 30);
+  --card: oklch(0.985 0.009 86);
+  --popover: oklch(0.985 0.009 86);
+  --primary: oklch(0.24 0.03 30);
+  --primary-foreground: oklch(0.985 0.009 86);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.95 0.02 84);
+  --muted-foreground: oklch(0.49 0.03 40);
+  --accent: oklch(0.92 0.03 84);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.55 0.188 28.7);
+  --brand-foreground: oklch(0.985 0.009 86);
+  --border: oklch(0.86 0.03 80);
+  --input: oklch(0.86 0.03 80);
+  --icon: oklch(0.4 0.04 35);
+  --sidebar: oklch(0.33 0.115 27.5);
+  --sidebar-foreground: oklch(0.94 0.03 84);
+  --sidebar-accent: oklch(0.43 0.14 28);
+  --sidebar-accent-foreground: var(--sidebar-foreground);
+  --sidebar-border: oklch(0.43 0.14 28);
+  --priority-high: oklch(0.875 0.036 80);
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.935 0.055 82);
+  --date-due-foreground: oklch(0.44 0.09 60);
+  --alert-error: oklch(0.935 0.036 28);
+  --alert-error-foreground: oklch(0.47 0.18 28);
+  --alert-error-border: oklch(0.86 0.08 28);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --task-done: oklch(0.5 0.1 145);
+  --task-doing: oklch(0.5 0.13 300);
+  --block-ref: oklch(0.91 0.045 300);
+  --block-ref-foreground: oklch(0.43 0.13 300);
+}
+.dark:where([data-look='fly-agaric']) {
+  --background: oklch(0.18 0.014 30);
+  --foreground: oklch(0.94 0.02 84);
+  --card: oklch(0.225 0.018 30);
+  --popover: oklch(0.26 0.02 30);
+  --primary: oklch(0.87 0.03 84);
+  --primary-foreground: oklch(0.2 0.02 30);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.29 0.02 32);
+  --muted-foreground: oklch(0.73 0.026 60);
+  --accent: oklch(0.32 0.026 32);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.66 0.195 28.7);
+  --border: oklch(0.29 0.022 32);
+  --input: oklch(0.29 0.022 32);
+  --icon: oklch(0.8 0.035 70);
+  --sidebar: oklch(0.255 0.085 27);
+  --sidebar-foreground: oklch(0.94 0.03 84);
+  --sidebar-accent: oklch(0.36 0.115 28);
+  --sidebar-accent-foreground: var(--sidebar-foreground);
+  --sidebar-border: oklch(0.36 0.115 28);
+  --priority-high: oklch(0.4 0.03 40);
+  --task-done: oklch(0.72 0.11 145);
+  --task-doing: oklch(0.74 0.11 300);
+  --block-ref: oklch(0.32 0.06 300);
+  --block-ref-foreground: oklch(0.8 0.095 300);
+}
+/* What stands on the red: the page's own tokens would be ink on it. */
+:where([data-look='fly-agaric']) [data-sidebar='sidebar'] {
+  --background: color-mix(in oklab, var(--sidebar-accent) 60%, var(--sidebar));
+  --foreground: var(--sidebar-foreground);
+  --muted-foreground: color-mix(in oklab, var(--sidebar-foreground) 80%, var(--sidebar));
+  --accent: var(--sidebar-accent);
+  --accent-foreground: var(--sidebar-foreground);
+  --border: var(--sidebar-border);
+  --input: color-mix(in oklab, var(--sidebar-foreground) 20%, var(--sidebar-accent));
+  --ring: var(--sidebar-foreground);
+  --icon: color-mix(in oklab, var(--sidebar-foreground) 90%, var(--sidebar));
+  --destructive: oklch(0.86 0.11 75);
+  --sync-idle: oklch(0.7 0.17 162);
+  --sync-active: oklch(0.77 0.19 70);
+}
+
+/* ── Look: Foxfire ─────────────────────────────────────────────────── */
+/* Mint is what is on or done; the capture button and a switch wear it for the red. */
+:root:where([data-look='foxfire']) {
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 165);
+  --title-size: calc(var(--text-3xl) * 1.25);
+  --title-weight: 420;
+  --title-tracking: -0.034em;
+}
+:is(:root, .theme-light, .dark):where([data-look='foxfire']) {
+  --radius: 0.625rem;
+}
+:is(:root, .theme-light):where([data-look='foxfire']:not(.dark)) {
+  --background: oklch(0.975 0.009 160);
+  --foreground: oklch(0.25 0.022 170);
+  --card: oklch(0.99 0.005 160);
+  --popover: oklch(0.99 0.005 160);
+  --primary: oklch(0.34 0.055 165);
+  --primary-foreground: oklch(0.985 0.009 160);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.945 0.015 160);
+  --muted-foreground: oklch(0.475 0.03 165);
+  --accent: oklch(0.915 0.022 160);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.52 0.095 165);
+  --brand-foreground: oklch(0.985 0.009 160);
+  --border: oklch(0.885 0.018 160);
+  --input: oklch(0.885 0.018 160);
+  --icon: oklch(0.42 0.05 165);
+  --tab-indicator: oklch(0.5 0.092 165);
+  --sidebar: oklch(0.948 0.017 158);
+  --sidebar-accent: oklch(0.9 0.03 160);
+  --sidebar-border: oklch(0.885 0.018 160);
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.93 0.05 78);
+  --priority-high: oklch(0.865 0.03 160);
+  --alert-error: oklch(0.94 0.032 22);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --task-custom: oklch(0.65 0.17 53);
+  --star: oklch(0.63 0.15 80);
+  --block-ref: oklch(0.905 0.04 190);
+  --block-ref-foreground: oklch(0.43 0.07 195);
+}
+.dark:where([data-look='foxfire']) {
+  --background: oklch(0.185 0.017 175);
+  --foreground: oklch(0.93 0.012 155);
+  --card: oklch(0.225 0.019 173);
+  --popover: oklch(0.262 0.021 172);
+  --primary: oklch(0.855 0.12 165);
+  --primary-foreground: oklch(0.2 0.03 170);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.29 0.02 170);
+  --muted-foreground: oklch(0.72 0.026 162);
+  --accent: oklch(0.318 0.026 168);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.855 0.12 165);
+  --brand-foreground: oklch(0.2 0.03 170);
+  --border: oklch(0.285 0.02 170);
+  --input: oklch(0.285 0.02 170);
+  --icon: oklch(0.8 0.05 165);
+  --sidebar: oklch(0.158 0.018 178);
+  --sidebar-accent: oklch(0.275 0.03 170);
+  --sidebar-border: oklch(0.285 0.02 170);
+  --priority-high: oklch(0.39 0.03 168);
+  --date-due: oklch(0.3 0.04 90);
+  --date-due-foreground: oklch(0.88 0.1 92);
+  --alert-error: oklch(0.31 0.055 22);
+  --alert-error-foreground: oklch(0.83 0.1 24);
+  --alert-error-border: oklch(0.5 0.1 24);
+  --task-done: oklch(0.76 0.13 163);
+  --task-done-foreground: oklch(0.2 0.03 170);
+  --task-doing: oklch(0.8 0.1 215);
+  --block-ref: oklch(0.31 0.05 185);
+  --block-ref-foreground: oklch(0.82 0.1 185);
+}
+
 /* ── Note typeface ─────────────────────────────────────────────────── */
 /* `useNoteFont` sets the attribute. `:where()` keeps these level with a custom
  * stylesheet's `:root`, which comes later and wins. */
+/* A picked typeface is the titles' too, whatever face the look has for them. */
+:root:where([data-note-font]) {
+  --font-title: var(--font-note);
+}
 :root:where([data-note-font='inter']) {
   --font-note: var(--font-sans);
 }
@@ -1226,7 +1407,7 @@
 }
 
 /* The look's picture of a journal day (`DayPicture`), under everything in the pane:
- * the pane gives up its own ground, which is the page's, or it would hide it. The
+ * the pane gives up its own ground, which is the page's, or it would hide it. A spore
  * print is full only where no text can stand; `--under-text` is as strong as it may
  * be under the palest text of any weekday (`journal-day-picture.spec.ts`). */
 [data-slot='sidebar-inset']:has([data-day-picture]) {
@@ -1251,6 +1432,26 @@
     var(--under-text) var(--column-end),
     #000 calc(var(--column-end) + 2rem)
   );
+}
+/* The other looks' pictures are solid, so none lies under text: beside the notes the
+ * window's edge cuts off what the column leaves no room for, over the tasks and on a
+ * phone the picture ends above them, on an upright phone in room of its own. Only the
+ * last trace of Foxfire's threads may reach further. */
+:root:where([data-look='fly-agaric'], [data-look='foxfire']) {
+  & [data-day-picture] {
+    mask-image: none;
+  }
+  & [data-day-picture='notes'] {
+    overflow: hidden;
+  }
+  & [data-day-picture='notes'] > canvas {
+    margin-right: min(0px, calc(50% - var(--container-reading) / 2 - 240px));
+  }
+  @media (width < 48rem) {
+    & :has(> [data-day-picture='phone']) {
+      padding-top: 3.5rem;
+    }
+  }
 }
 /* The strip of the formatting toolbar hides the notes that scroll under it, and the
  * print's faint part with them; past them it lets the print through, or it would cut
@@ -1513,27 +1714,40 @@
     --heading-4-leading: var(--text-base--line-height);
   }
 }
+@utility text-title {
+  font-family: var(--font-title);
+  font-size: var(--title-size);
+  line-height: var(--text-3xl--line-height);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+}
 @utility text-heading-1 {
+  font-family: var(--font-title);
   font-size: var(--heading-1-size);
   line-height: var(--heading-1-leading);
 }
 @utility text-heading-2 {
+  font-family: var(--font-title);
   font-size: var(--heading-2-size);
   line-height: var(--heading-2-leading);
 }
 @utility text-heading-3 {
+  font-family: var(--font-title);
   font-size: var(--heading-3-size);
   line-height: var(--heading-3-leading);
 }
 @utility text-heading-4 {
+  font-family: var(--font-title);
   font-size: var(--heading-4-size);
   line-height: var(--heading-4-leading);
 }
 @utility text-heading-5 {
+  font-family: var(--font-title);
   font-size: var(--heading-5-size);
   line-height: var(--heading-5-leading);
 }
 @utility text-heading-6 {
+  font-family: var(--font-title);
   font-size: var(--heading-6-size);
   line-height: var(--heading-6-leading);
 }

@@ -190,6 +190,8 @@ On a phone the search sheet has no suggestions.
 - **A date**: `due:2026-05-17`.
 - **A comparison**: `<`, `<=`, `=`, `>=` or `>` before a date, as in `due:>=2026-01-01`.
 
+In an **Add filter** form the date opens the app's [date editor](features/journal-and-agenda.md#inline-date-editing), which also reads words such as `tom`, `3d` or `eow` and puts the day they name into the token; the search box itself takes dates as `YYYY-MM-DD` only.
+
 ### Last edited
 
 `edited:` accepts:

@@ -259,7 +259,7 @@ The `prek.toml` file is the single source of truth for hooks. CI invokes the sam
 
 ### Pre-commit vs pre-push split
 
-Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
+Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, the pre-push verifier runs it when the push touches its files, and `prek run --hook-stage manual --all-files` runs them all.
 
 **`cargo-clippy`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
 
@@ -267,7 +267,7 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 
 | Phase | What runs | Scope |
 | --- | --- | --- |
-| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
+| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP`, then the same with `--hook-stage manual` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
 | A2 | the same over the pre-push stage (clippy, rustdoc links, knip, lychee, npm-audit) | Push range; skipped inside `git push`'s own hook, where prek has already run them |
 | — | `check-migrations-immutable.sh --range` backstop | Push range |
 | B | externalBin placeholder | Only if Rust changed |
@@ -445,7 +445,7 @@ The `gh release delete` line deletes a leftover draft only: a failed run that go
 3. Writes the manifest from [`packaging/msstore/AppxManifest.xml`](../packaging/msstore/AppxManifest.xml) and the logos from `src-tauri/icons/icon.png` (`scripts/msstore-stage.sh`), indexes the logos with MakePri and packs with MakeAppx, which validates the manifest and the files it names. Both come with the Windows SDK on the runner image. The package version is the tag's `x.y.z.0`.
 4. Submits with the [Microsoft Store Developer CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview), pinned in `pins.txt`. `msstore publish` deletes any draft submission, copies a new one from the last published submission (listing, screenshots, age rating), puts the package in it and commits it to certification.
 
-So edit the listing between releases and submit it from Partner Center, or the next release's run discards the draft. A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *submit*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
+So edit the listing between releases and submit it from Partner Center, once the last release's submission is through certification, or the next release's run discards the draft. Its text is kept in [`packaging/msstore/listing.md`](../packaging/msstore/listing.md), and `just pictures stores` takes its screenshots. A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *submit*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
 
 **One-time setup:**
 
@@ -467,7 +467,7 @@ So edit the listing between releases and submit it from Partner Center, or the n
    - *Properties*: the category, and the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`.
    - *Age ratings*: the IARC questionnaire.
    - *Packages*: the `.msix`.
-   - *Store listings*, English (United States): a description and at least one screenshot. Each language the manifest's `Resources` lists needs its own listing.
+   - *Store listings*, English (United States): the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
    - *Submission options*: why the package declares the restricted capability `runFullTrust`: Agaric is a desktop app that runs as an ordinary Win32 process, with a local database and a LAN sync server.
 
    Submit it and wait until it is published. From the next release on, the workflow submits by itself.
@@ -505,7 +505,7 @@ One-time setup:
 
 The snap declares no interface the store reviews by hand: a second launch reaches the running window through the app's own lock file and socket (`src-tauri/src/snap_single_instance.rs`), not a `dbus` slot. snapd leaves `camera` (scanning a pairing QR code) and `audio-record` (voice notes) unconnected, so a user connects them once: `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
 
-**The listing.** The summary, description, links and licence come from `snapcraft.yaml`, and the dashboard's Listing page (`snapcraft.io/agaric/listing`) holds a copy of them that a change to the yaml should repeat. The category, screenshots, banner and video exist only on that page. The dashboard's Builds tab, Canonical's build service, stays unlinked: it would build the repository on Launchpad, where the yaml finds no `agaric.deb`. The store page's Security tab takes Build, Commit and the SBOM from Canonical's build records, so they show as unavailable here; the release's SBOMs and provenance are on GitHub, which the description links.
+**The listing.** The summary, description, links and licence come from `snapcraft.yaml`, and the dashboard's Listing page (`snapcraft.io/agaric/listing`) holds a copy of them that a change to the yaml should repeat. The category, screenshots, banner and video exist only on that page; `just pictures stores` takes the screenshots, the banner and the animated demo. The dashboard's Builds tab, Canonical's build service, stays unlinked: it would build the repository on Launchpad, where the yaml finds no `agaric.deb`. The store page's Security tab takes Build, Commit and the SBOM from Canonical's build records, so they show as unavailable here; the release's SBOMs and provenance are on GitHub, which the description links.
 
 From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 4, then re-run the failed job.
 

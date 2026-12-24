@@ -400,6 +400,8 @@ describe('useTheme', () => {
       { theme: 'dark', look: 'default', gets: 'plain' },
       { theme: null, look: 'plain', gets: 'plain' },
       { theme: 'dark', look: 'spore', gets: 'spore' },
+      { theme: 'dark', look: 'fly-agaric', gets: 'fly-agaric' },
+      { theme: null, look: 'foxfire', gets: 'foxfire' },
     ])(
       'a device with theme $theme and look $look gets $gets, for good',
       ({ theme, look, gets }) => {

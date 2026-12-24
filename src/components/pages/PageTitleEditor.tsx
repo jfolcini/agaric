@@ -33,7 +33,7 @@ export function PageTitleText({ text }: { text: string }): React.ReactNode {
 // `-ml-1` hangs the hover plate's padding in the margin, so the title text
 // sits on the column edge with the tags and the block checkboxes below.
 const TITLE_CLASS = cn(
-  '-ml-1 font-note text-3xl font-semibold leading-tight tracking-tight outline-hidden rounded-md px-1 cursor-text',
+  '-ml-1 text-title leading-tight outline-hidden rounded-md px-1 cursor-text',
   'focus-ring-visible',
   'hover:bg-accent/5 focus-within:bg-accent/5 transition-colors',
 )

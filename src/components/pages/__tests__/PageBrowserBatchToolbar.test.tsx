@@ -15,15 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +23,7 @@ import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import {
   type CommandReturns,
   mockInvokeCommands,
@@ -560,7 +553,7 @@ describe('PageBrowserBatchToolbar', () => {
     await user.selectOptions(propertySelect, 'due_date')
 
     const dateInput = await screen.findByTestId('page-batch-property-date')
-    fireEvent.change(dateInput, { target: { value: '2026-07-10' } })
+    await typeDate(user, dateInput, '2026-07-10')
 
     await user.click(screen.getByTestId('page-batch-property-confirm'))
 

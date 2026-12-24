@@ -204,7 +204,7 @@ The full inventory lives in [`docs/UI-MAP.md`](../UI-MAP.md). The architecture-r
 - `src/components/` — domain components.
 - `src/components/<Feature>/` — per-feature sub-component directories (FormattingToolbar, settings/SpacesTab, properties/PropertyRowEditor, …).
 
-Four of these layering rules are mechanically enforced: `store-layering` (`scripts/check-store-layering.mjs`, page-block stores → global focus only) as a prek hook at commit, `import-cycles` (`scripts/check-import-cycles.mjs`) and `lib-layering` (`scripts/check-lib-layering.mjs`, below) as prek hooks in CI's `manual` stage, and the ban on `src/components/ui/` primitives importing stores as oxlint's `no-restricted-imports` (`.oxlintrc.json`). The rest are conventions upheld in review.
+Four of these layering rules are mechanically enforced: `store-layering` (`scripts/check-store-layering.mjs`, page-block stores → global focus only) as a prek hook at commit, `import-cycles` (`scripts/check-import-cycles.mjs`) and `lib-layering` (`scripts/check-lib-layering.mjs`, below) as `manual`-stage prek hooks, at push and in CI, and the ban on `src/components/ui/` primitives importing stores as oxlint's `no-restricted-imports` (`.oxlintrc.json`). The rest are conventions upheld in review.
 
 ### `lib-layering` — the frontend tier guard
 
