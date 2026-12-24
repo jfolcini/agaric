@@ -9,7 +9,10 @@
 //!
 //! Without the icon, closing ends the app as *Quit* does: the window hides at
 //! once, and the app ends when the frontend says that every save is answered,
-//! because a save can wait in the page behind another one.
+//! because a save can wait in the page behind another one. `SIGTERM` does the
+//! same. What sends macOS's `terminate:` past the app menu (the Dock's *Quit*,
+//! logging out) and Windows' end of session do not: `tao` hears of both only
+//! once the process is ending.
 //!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
@@ -84,13 +87,21 @@ async fn store(pool: &SqlitePool, enabled: bool) -> Result<(), AppError> {
 #[cfg(desktop)]
 pub use desktop::{plugin, set_icon, show_window};
 
+#[cfg(target_os = "macos")]
+pub use desktop::app_menu;
+
 #[cfg(desktop)]
 mod desktop {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
     use tauri::menu::MenuBuilder;
+    #[cfg(target_os = "macos")]
+    use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::webview::PageLoadEvent;
+    #[cfg(target_os = "linux")]
+    use tauri::webview::Webview;
     use tauri::{AppHandle, Listener, Manager, RunEvent, Runtime, WindowEvent};
     use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -110,8 +121,9 @@ mod desktop {
     const LISTENING_EVENT: &str = "tray-listening";
     const SAVED_EVENT: &str = "tray-saved";
 
-    /// Off until the page is up, and again on the crash screen: nobody would
-    /// answer *Quit* there, so the app ends at once.
+    /// Off until the page is up, and again while it reloads, on the crash screen
+    /// and once the page was asked: nobody would answer *Quit* there, or a second
+    /// one is meant, so the app ends at once.
     struct PageListens(AtomicBool);
 
     /// When the app ends although the frontend has not said so: it hangs, or a
@@ -152,6 +164,26 @@ mod desktop {
         Ok(())
     }
 
+    /// Tauri's own menu, whose *Quit* (and `Cmd+Q`) calls `terminate:`, which ends
+    /// the process without a `RunEvent` that could be held back.
+    #[cfg(target_os = "macos")]
+    pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+        let menu = Menu::default(app)?;
+        if let Some(agaric) = menu.items()?.first().and_then(|item| item.as_submenu())
+            && let Some(terminate) = agaric.items()?.last()
+        {
+            agaric.remove(terminate)?;
+            agaric.append(&MenuItem::with_id(
+                app,
+                QUIT,
+                "Quit Agaric",
+                true,
+                Some("Cmd+Q"),
+            )?)?;
+        }
+        Ok(menu)
+    }
+
     /// Bring the window back from hidden or minimized.
     pub fn show_window<R: Runtime>(app: &AppHandle<R>) {
         let Some(window) = app.get_webview_window("main") else {
@@ -185,9 +217,9 @@ mod desktop {
         }
     }
 
-    /// Closing, the menu, a click on the icon and the macOS dock icon. The menu
-    /// and the icon are answered here and not on the builder, whose listeners
-    /// outlive the icon they came with.
+    /// Closing, `SIGTERM`, the menus, a click on the icon and the macOS dock icon.
+    /// The menus and the icon are answered here and not on the builder, whose
+    /// listeners outlive the icon they came with.
     pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         // Not "tray": Tauri's own plugin of that name would replace this one.
         tauri::plugin::Builder::new("keep-running")
@@ -201,7 +233,23 @@ mod desktop {
                 });
                 let page = app.clone();
                 app.listen(SAVED_EVENT, move |_| end(&page));
+                #[cfg(unix)]
+                tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
                 Ok(())
+            })
+            .on_webview_ready(|webview| {
+                #[cfg(target_os = "linux")]
+                watch_page_process(&webview);
+                #[cfg(not(target_os = "linux"))]
+                let _ = webview;
+            })
+            .on_page_load(|webview, payload| {
+                if payload.event() == PageLoadEvent::Started {
+                    webview
+                        .state::<PageListens>()
+                        .0
+                        .store(false, Ordering::Relaxed);
+                }
             })
             .on_event(|app, event| match event {
                 RunEvent::WindowEvent {
@@ -245,9 +293,41 @@ mod desktop {
         }
     }
 
-    /// End the app once `useTray` says that everything typed is saved.
+    /// At the end of a Linux session WebKit's processes get the `SIGTERM` too, and
+    /// the page that was asked is gone: end at once, or the logout waits for
+    /// [`QUIT_LIMIT`].
+    #[cfg(target_os = "linux")]
+    fn watch_page_process<R: Runtime>(webview: &Webview<R>) {
+        use webkit2gtk::WebViewExt as _;
+        let app = webview.app_handle().clone();
+        if let Err(e) = webview.with_webview(move |page| {
+            page.inner().connect_web_process_terminated(move |_, _| {
+                if !app.state::<PageListens>().0.swap(false, Ordering::Relaxed) {
+                    end(&app);
+                }
+            });
+        }) {
+            tracing::warn!(error = %e, "could not watch the page's process");
+        }
+    }
+
+    #[cfg(unix)]
+    async fn quit_on_sigterm<R: Runtime>(app: AppHandle<R>) {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut asked = match signal(SignalKind::terminate()) {
+            Ok(asked) => asked,
+            Err(e) => return tracing::warn!(error = %e, "SIGTERM ends the app without saving"),
+        };
+        while asked.recv().await.is_some() {
+            let quitting = app.clone();
+            main_thread::run(&app, move || quit(&quitting));
+        }
+    }
+
+    /// End the app once `useTray` says that everything typed is saved, or at once
+    /// when asked again.
     fn quit<R: Runtime>(app: &AppHandle<R>) {
-        if !app.state::<PageListens>().0.load(Ordering::Relaxed) {
+        if !app.state::<PageListens>().0.swap(false, Ordering::Relaxed) {
             return end(app);
         }
         main_thread::emit(app, TRAY_EVENT, "quit");
@@ -328,6 +408,12 @@ mod tests {
     /// what happened, in order.
     #[cfg(desktop)]
     fn close_after(said: &'static [(&'static str, bool)]) -> Vec<String> {
+        close_times(1, said)
+    }
+
+    /// [`close_after`], with the window closed `times` times.
+    #[cfg(desktop)]
+    fn close_times(times: usize, said: &'static [(&'static str, bool)]) -> Vec<String> {
         use std::time::Duration;
         use tauri::Listener as _;
         let app = tauri::test::mock_builder()
@@ -349,14 +435,18 @@ mod tests {
                     for (event, payload) in said {
                         crate::main_thread::emit(app, event, payload);
                     }
-                    window.close().unwrap();
+                    for _ in 0..times {
+                        window.close().unwrap();
+                    }
                 }
                 RunEvent::ExitRequested { .. } => tx.send("ended".to_owned()).unwrap(),
                 _ => {}
             });
         });
         let first = happened.recv_timeout(Duration::from_secs(10)).unwrap();
-        let rest = std::iter::from_fn(|| happened.recv_timeout(Duration::from_millis(200)).ok());
+        // The mock runtime handles one message a second: the second close, then the
+        // end it asks for.
+        let rest = std::iter::from_fn(|| happened.recv_timeout(Duration::from_secs(3)).ok());
         std::iter::once(first).chain(rest).collect()
     }
 
@@ -364,6 +454,15 @@ mod tests {
     #[test]
     fn closing_without_an_icon_lets_the_page_save_first() {
         assert_eq!(close_after(&[("tray-listening", true)]), ["\"quit\""]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn quitting_a_second_time_does_not_wait_for_the_page() {
+        assert_eq!(
+            close_times(2, &[("tray-listening", true)]),
+            ["\"quit\"", "ended"]
+        );
     }
 
     #[cfg(desktop)]

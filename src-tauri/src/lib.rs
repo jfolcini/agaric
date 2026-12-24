@@ -3080,6 +3080,10 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     {
         tauri_builder = tauri_builder.plugin(tray::plugin());
     }
+    #[cfg(target_os = "macos")]
+    {
+        tauri_builder = tauri_builder.menu(tray::app_menu);
+    }
 
     // Register `tauri-plugin-global-shortcut` so the JS API can
     // bind / unbind the user-configured "quick capture" hotkey at runtime.
