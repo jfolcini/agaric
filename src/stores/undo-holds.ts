@@ -27,7 +27,11 @@ export function holdUndo(pageId: string | null): () => void {
 interface OpenAction {
   /** How many `holdUndoWhile` calls on the page are running. */
   running: number
-  /** The page's newest undo entry pushed since it opened, which its next write joins. */
+  /**
+   * The undo entry its next write joins: the newest pushed on the page since it opened, but for a
+   * `merge: false` one. Nothing tells whose write that was, so another edit made on the page
+   * meanwhile joins it too.
+   */
   entry?: object | undefined
 }
 

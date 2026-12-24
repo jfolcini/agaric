@@ -41,7 +41,7 @@ import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { giveFocusTo, useFocusOnClose } from '@/hooks/useFocusOnClose'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
 import { usePageCreation } from '@/hooks/usePageCreation'
 import { unwrap } from '@/lib/app-error'
@@ -183,7 +183,7 @@ export function NewPageDialog({
   const [returnFocusTo] = useState(() => document.activeElement)
   const openedPageRef = useRef(false)
   useFocusOnClose(open, () => {
-    if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) giveFocusTo(returnFocusTo)
+    if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
   })
 
   // This dialog's own matcher cache, filled once on open the way `[[` fills

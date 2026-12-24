@@ -27,6 +27,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
+import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
@@ -38,6 +39,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
@@ -109,6 +111,15 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
 })
 
 const translate = ((key: string) => key) as unknown as TFunction
+
+const entries = () => useUndoStore.getState().pages.get(PAGE)?.undoStack ?? []
+
+/** `text` typed in `FIRST`, and not saved yet. */
+function typeInFirst(page: PageStore, text: string): void {
+  page.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === FIRST ? { ...b, content: text } : b)),
+  }))
+}
 
 /** The roving editor on `FIRST`, which holds it as stored. */
 function editorOnFirst(page: PageStore) {
@@ -250,12 +261,13 @@ it('an undo pressed before an alias change answered is sent after its entry is p
 })
 
 /** The handler a slash menu item runs, as `useBlockSlashCommands` picks it. */
-function slashCommand(id: string): (page: PageStore) => void {
-  return (pageStore) => {
+function slashCommand(id: string): (page: PageStore, typed?: string) => void {
+  return (pageStore, typed) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { exact, prefix } = result.current
     const handler = exact[id] ?? prefix.find(([start]) => id.startsWith(start))?.[1]
     const rovingEditor = editorOnFirst(pageStore)
+    if (typed !== undefined) typeInFirst(pageStore, typed)
     const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore, rovingEditor, t: translate }
     void handler?.(ctx as unknown as SlashCommandContext, { id, label: id })
   }
@@ -263,8 +275,8 @@ function slashCommand(id: string): (page: PageStore) => void {
 
 function busCommand(
   ...command: Parameters<typeof dispatchBlockCommand>
-): (page: PageStore) => void {
-  return (pageStore) => {
+): (page: PageStore, typed?: string) => void {
+  return (pageStore, typed) => {
     const options = {
       focusedBlockId: FIRST,
       rootParentId: PAGE,
@@ -272,6 +284,7 @@ function busCommand(
       rovingEditor: editorOnFirst(pageStore),
       t: translate,
     }
+    if (typed !== undefined) typeInFirst(pageStore, typed)
     renderHook(() =>
       useBlockTreeEventListeners(options as unknown as UseBlockTreeEventListenersOptions),
     )
@@ -322,28 +335,67 @@ it.each(KIND_CHANGES)(
   },
 )
 
-it('one undo takes back a command and the typing it saved, however late the answer', async () => {
+it.each([
+  ['/h2', '## typed', slashCommand('h2')],
+  ['/divider', '---', slashCommand('divider')],
+  ['the toolbar’s divider', '---', busCommand('INSERT_DIVIDER')],
+])(
+  'one undo takes back %s and the typing it saved, however late the answer',
+  async (_, written, command) => {
+    const page = await loadedPage()
+    const before = await storedRows()
+    const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
+    command(page, 'typed')
+    // The typing is stored; the command's own write, sent after it, is not answered yet.
+    await vi.waitFor(() => expect(entries()).toHaveLength(1))
+    answerAfterTheWindow(answer)
+    await Promise.all(undoHolds(PAGE))
+    expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
+
+    await useUndoStore.getState().undo(PAGE)
+    expect(await storedRows()).toEqual(before)
+  },
+)
+
+it('one undo takes back the text and the list style the editor’s undo gave back, however late the answer', async () => {
+  // Saved as a heading, which took its style off.
+  dispatch('edit_block', { blockId: FIRST, toText: '## a heading' })
   const page = await loadedPage()
   const before = await storedRows()
-  const rovingEditor = editorOnFirst(page)
-  page.setState((s) => ({
-    blocks: s.blocks.map((b) => (b.id === FIRST ? { ...b, content: 'typed' } : b)),
-  }))
-  const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore: page, rovingEditor, t: translate }
-  const answer = holdBack(
-    'edit_block',
-    (args) => (args as { toText: string }).toText === '## typed',
+  onTestFinished(
+    registerActiveDraftFlush(FIRST, async () => {
+      await page.getState().edit(FIRST, 'given back')
+    }),
   )
-  const { exact } = renderHook(() => useSlashCommandStructural()).result.current
-  const written = exact['h2']?.(ctx as unknown as SlashCommandContext, { id: 'h2', label: 'h2' })
-  // The typing is stored; the command's own write, sent after it, is not answered yet.
-  await vi.waitFor(() => expect(useUndoStore.getState().pages.get(PAGE)?.undoStack).toHaveLength(1))
+  const answer = holdBack('set_property')
+  busCommand('RESTORE_LIST_STYLE', { style: 'bullet' })(page)
+  await vi.waitFor(() =>
+    expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything()),
+  )
   answerAfterTheWindow(answer)
-  await written
-  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe('## typed')
+  await Promise.all(undoHolds(PAGE))
+  expect(await storedRows()).not.toEqual(before)
 
   await useUndoStore.getState().undo(PAGE)
   expect(await storedRows()).toEqual(before)
+  const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
+  expect(listStyleFromRows(properties)).toBe('none')
+})
+
+it('a paste made while a command runs stays an entry of its own', async () => {
+  const clock = vi.spyOn(Date, 'now')
+  onTestFinished(() => clock.mockRestore())
+  const write = (seq: number, merge = true) => {
+    clock.mockReturnValue(seq * (UNDO_GROUP_WINDOW_MS + 1))
+    useUndoStore.getState().onNewAction(PAGE, [{ device_id: 'D', seq }], undefined, { merge })
+  }
+  await holdUndoWhile(PAGE, async () => {
+    write(1)
+    write(2, false)
+    write(3)
+    write(4)
+  })
+  expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[3, 4], [2], [1]])
 })
 
 /** Types `- ` at the start of `FIRST`, as the editor hands it over. */

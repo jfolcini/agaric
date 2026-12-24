@@ -87,7 +87,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
-import { giveFocusTo, useFocusOnClose } from '@/hooks/useFocusOnClose'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
@@ -147,7 +147,7 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
   useFocusOnClose(open, () => {
     const editor = reopenHeldCaret?.()
     if (editor) editor.commands.focus()
-    else if (opener) giveFocusTo(opener)
+    else opener?.focus()
   })
 
   return (

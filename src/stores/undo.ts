@@ -735,7 +735,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
-      const action = openAction(pageId)
+      const action = merge ? openAction(pageId) : undefined
       set((state) => ({
         pages: setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()

@@ -274,6 +274,21 @@ test.describe('Closing a window opened from a note @editor @pages', () => {
     })
   }
 
+  test('the caret is back in its place at once as the emoji picker closes', async ({ page }) => {
+    await runSlashCommand(page, 'emoji', 'EMOJI')
+    await expect(activeDialog(page).locator(':focus')).toHaveCount(1)
+    // A plain `focus()` leaves the caret at the start until ProseMirror corrects it.
+    const caret = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const read = () => queueMicrotask(() => resolve(document.getSelection()?.focusOffset))
+          document.addEventListener('focusin', read, { once: true })
+        }),
+    )
+    await page.keyboard.press('Escape')
+    expect(await caret).toBe('Water the '.length)
+  })
+
   test('a double click in the emoji picker inserts one emoji', async ({ page }) => {
     await runSlashCommand(page, 'emoji', 'EMOJI')
     const picker = activeDialog(page)

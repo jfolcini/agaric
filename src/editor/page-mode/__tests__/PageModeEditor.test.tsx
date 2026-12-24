@@ -4193,6 +4193,40 @@ describe('PageModeEditor lists (#5743)', () => {
     ])
   })
 
+  it('one undo takes back a typed `- `, the text saved with it and the task it cleared, however late the answers', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const blockId = ids[0] as string
+    dispatch('set_todo_state', { blockId, state: 'TODO' })
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (['edit_block', 'set_property', 'set_todo_state_batch'].includes(cmd)) {
+        vi.setSystemTime(Date.now() + 5_000)
+      }
+      return dispatch(cmd, args)
+    })
+    caretTo(editor, 0)
+    typeKeys(editor, '- a')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    const stored = () => {
+      const { content, todo_state } = dispatch('get_block', { blockId }) as BlockRow
+      return [content, todo_state, backendStyle(blockId)]
+    }
+    expect(stored()).toEqual(['afirst', null, 'bullet'])
+
+    await act(async () => {
+      await useUndoStore.getState().undo(pageId)
+    })
+    expect(stored()).toEqual(['first', 'TODO', null])
+  })
+
   it('`- [` waits: a typed task marker stays one, as block mode’s rule leaves it', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container, handle } = renderPageMode(pageId)
