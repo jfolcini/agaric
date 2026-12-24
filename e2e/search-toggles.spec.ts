@@ -125,6 +125,37 @@ test.describe('Search toggles @search', () => {
     await expect.poll(() => searchResultIds(page)).toEqual([capitalised, lowerTodo].toSorted())
   })
 
+  // `@real-only`: the mock's search knows neither toggles nor highlights.
+  test(
+    'accents are ignored, except by a regex, and the accented letters are highlighted',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const [composed, plain, decomposed] = (await seedSearchBlocks(page, [
+        { content: 'un Café noir' },
+        { content: 'a cafe there' },
+        { content: 'le cafe\u0301 du coin' },
+      ])) as [string, string, string]
+      const all = [composed, plain, decomposed].toSorted()
+
+      for (const query of ['cafe', 'café']) {
+        await submitSearch(page, query)
+        await expect.poll(() => searchResultIds(page)).toEqual(all)
+      }
+      await expect(page.locator('mark').filter({ hasText: /^Café$/ })).toHaveCount(1)
+
+      await page.getByTestId('search-toggle-case-sensitive').click()
+      await expect.poll(() => searchResultIds(page)).toEqual([plain, decomposed].toSorted())
+      await expect(page.locator('mark').filter({ hasText: /^cafe\u0301$/ })).toHaveCount(1)
+
+      await page.getByTestId('search-toggle-case-sensitive').click()
+      await page.getByTestId('search-toggle-regex').click()
+      await submitSearch(page, 'cafe there')
+      await expect.poll(() => searchResultIds(page)).toEqual([plain])
+      await submitSearch(page, 'café')
+      await expect.poll(() => searchResultIds(page)).toEqual([composed])
+    },
+  )
+
   test('regex mode parses structured filters out of the pattern (symmetric with normal mode)', async ({
     page,
   }) => {

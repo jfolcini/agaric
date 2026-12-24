@@ -200,7 +200,7 @@ function matchesBacklinkFilter(
       // `BacklinkFilter::Contains` reads the SAME trigram index
       // `search_blocks` does, and splits the query the same way
       // (`resolve_contains`, `agaric-store/src/backlink/filters.rs`): each
-      // longer term in `stripForFts`'s text through the index's case-only
+      // longer term in `stripForFts`'s text through the index's
       // fold, each term under three characters as a substring of that text.
       //
       // One query-SIDE divergence is left standing, and is named rather than
@@ -467,8 +467,8 @@ function unlinkedSources(pageId: string, spaceId: string): Record<string, unknow
   //
   // `eval_unlinked_references` runs `WHERE fts_blocks MATCH ?1` over the
   // sanitized title, so the haystack is `fts_blocks.stripped`
-  // ({@link stripForFts}) and the fold is the trigram tokenizer's case-only
-  // one ({@link matchesFtsIndex}) — the index `search_blocks` reads, not a
+  // ({@link stripForFts}) and the fold is the trigram tokenizer's
+  // ({@link matchesFtsIndex}) — the index `search_blocks` reads, not a
   // `LIKE` scan over `blocks.content`.
   return [...blocks.values()].filter((b) => {
     if (b['deleted_at']) return false

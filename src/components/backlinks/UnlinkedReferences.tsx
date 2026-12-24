@@ -73,6 +73,24 @@ function escapeRegExp(s: string): string {
 }
 
 /**
+ * `s` with the accents taken off its composed ASCII letters, as the search
+ * index reads them. Every character keeps its length, so a match's place holds
+ * in `s` too; a combining mark of its own stays.
+ */
+function plainLetters(s: string): string {
+  return s.replace(/[\u00C0-\u1EFF]/g, (c) => {
+    const base = c.normalize('NFD').charAt(0)
+    return /[a-z]/i.test(base) ? base : c
+  })
+}
+
+/** `term` as a pattern for {@link plainLetters} text, accents ignored. */
+function termPattern(term: string): string {
+  const plain = plainLetters(term.normalize('NFC')).replace(/([a-z])[\u0300-\u036F]+/gi, '$1')
+  return escapeRegExp(plain).replace(/[a-z]/gi, '$&[\\u0300-\\u036F]*')
+}
+
+/**
  * Build a case-insensitive, Unicode-aware "whole word/run" matcher for `term`.
  *
  * The unanchored `new RegExp(escapeRegExp(term), 'i')` this replaces
@@ -84,11 +102,8 @@ function escapeRegExp(s: string): string {
  * `.`, `(`, `)`, `'` are not in `\p{L}\p{N}\p{M}_`.
  *
  * `\p{M}` (combining marks) is included in the boundary class alongside
- * `\p{L}\p{N}_` — without it, a term like `cafe` would over-match inside
- * NFD-decomposed content such as `caf` + `e` + U+0301 (visually "café"),
- * because the trailing combining acute accent is not itself a letter/digit,
- * so a naive lookahead would treat the accented cluster's base letter as a
- * legitimate right boundary and splice mid-grapheme.
+ * `\p{L}\p{N}_`, or a term could end between a letter and the mark on it and
+ * splice mid-grapheme.
  *
  * Deliberate consequence: script-based word boundaries do not exist for
  * CJK, so a CJK title that is a substring of a longer CJK run will no
@@ -98,7 +113,7 @@ function escapeRegExp(s: string): string {
  */
 function buildBoundaryRegex(term: string): RegExp {
   return new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}_])${escapeRegExp(term)}(?![\\p{L}\\p{N}\\p{M}_])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])${termPattern(term)}(?![\\p{L}\\p{N}\\p{M}_])`,
     'giu',
   )
 }
@@ -112,29 +127,36 @@ const STORED_LINK_RE = /\[\[[0-9A-Z]{26}(?:\\?\|[^\]\n]*)?\]\]/g
 /** A table row starts with `|`, after a quote's marks or a list item's indent. */
 const TABLE_ROW_START_RE = /^[\s>]*\|/
 
+interface Mention {
+  words: string
+  index: number
+}
+
 /**
  * The first whole-word mention of `term` in `content` that is not inside a
  * stored link: a title inside another link's label is FTS text, so
  * the block surfaces here, but splicing `[[id]]` into that label breaks the
  * token.
  */
-function firstMentionOutsideLinks(content: string, term: string): RegExpExecArray | null {
+function firstMentionOutsideLinks(content: string, term: string): Mention | null {
   const links = [...content.matchAll(STORED_LINK_RE)].map(
     (m) => [m.index, m.index + m[0].length] as const,
   )
-  for (const m of content.matchAll(buildBoundaryRegex(term))) {
-    if (!links.some(([start, end]) => m.index >= start && m.index < end)) return m
+  for (const m of plainLetters(content).matchAll(buildBoundaryRegex(term))) {
+    if (!links.some(([start, end]) => m.index >= start && m.index < end)) {
+      return { words: content.slice(m.index, m.index + m[0].length), index: m.index }
+    }
   }
   return null
 }
 
 /**
  * `content` with `mention` a link to page `id`. Words that differ from the
- * page's title (its case, an alias) stay as the link's text; a table cell
+ * page's title (its case, its accents, an alias) stay as the link's text; a table cell
  * takes that link's `|` escaped, or it would end the cell.
  */
-function linkMention(content: string, mention: RegExpExecArray, id: string, title: string): string {
-  const words = mention[0]
+function linkMention(content: string, mention: Mention, id: string, title: string): string {
+  const { words } = mention
   const link = blockLinkToken(id, words === title ? undefined : storableLinkLabel(words))
   const before = content.slice(0, mention.index)
   const line = before.slice(before.lastIndexOf('\n') + 1)

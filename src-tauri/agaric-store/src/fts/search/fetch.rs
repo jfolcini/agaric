@@ -148,7 +148,7 @@ pub(super) fn build_fts_fetch(
     // and the space scope.
     // `snippet()` carries PUA sentinel boundaries (U+E000 open / U+E001 close,
     // see SNIPPET_SQL_PROJECTION) around each match span. Column index 1 = the
-    // `stripped` column of `fts_blocks` (migration `0006_fts5_trigram.sql`).
+    // `stripped` column of `fts_blocks` (migration `0143_fts_ignore_accents.sql`).
     // The window is 32 trigrams (≈ a few words); the leading / trailing `…`
     // flag truncation. The frontend renders the result as React nodes, NEVER
     // `dangerouslySetInnerHTML`.

@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use agaric_core::error::AppError;
+use agaric_core::text_utils::{is_combining_mark, without_accent};
 
 // ---------------------------------------------------------------------------
 // Regex patterns for stripping
@@ -90,6 +91,13 @@ enum Replacement<'a> {
 }
 
 impl Shown {
+    /// `content` as it is stored.
+    pub(crate) fn verbatim(content: &str) -> Shown {
+        let mut shown = Shown::default();
+        shown.push_verbatim(content, 0);
+        shown
+    }
+
     /// `text`, a resolved name that shows the raw range `span`.
     fn resolved(text: &str, span: (usize, usize)) -> Shown {
         let mut shown = Shown::default();
@@ -127,6 +135,35 @@ impl Shown {
             (Some(first), Some(last)) => (first.0, last.1),
             _ => (0, 0),
         }
+    }
+
+    /// This text as the index compares it, accents taken off
+    /// ([`without_accent`]). A letter keeps the raw range of its base and of
+    /// the combining marks after it, so a match on it covers both, and
+    /// decomposed text folds as its composed form does.
+    pub(crate) fn without_accents(&self) -> Shown {
+        let mut out = Shown::default();
+        let mut chars = self.text.char_indices().peekable();
+        while let Some((start, base)) = chars.next() {
+            let mut end = start + base.len_utf8();
+            if !chars.peek().is_some_and(|&(_, c)| is_combining_mark(c)) {
+                if let Some(folded) = without_accent(base) {
+                    out.push_str(folded.encode_utf8(&mut [0; 4]), self.raw_range(start..end));
+                }
+                continue;
+            }
+            let mut letter = String::from(base);
+            while let Some((at, mark)) = chars.next_if(|&(_, c)| is_combining_mark(c)) {
+                letter.push(mark);
+                end = at + mark.len_utf8();
+            }
+            let folded: String = nfc_normalise(&letter)
+                .chars()
+                .filter_map(without_accent)
+                .collect();
+            out.push_str(&folded, self.raw_range(start..end));
+        }
+        out
     }
 
     /// `regex::Regex::replace_all` that carries the origin along; `None`
@@ -230,7 +267,7 @@ pub fn strip_for_fts_with_maps(
     // query-time NFC normalisation in `sanitize_fts_query`.
     //
     // Cap the per-block indexed text. `fts_blocks` is a STANDALONE
-    // trigram FTS5 table (migration `0006`): it stores `stripped` in a shadow
+    // trigram FTS5 table (migration `0143`): it stores `stripped` in a shadow
     // content table AND a trigram index (~3x), so each block's indexed text is
     // duplicated and expanded. Normal blocks are a few KB; a pathological
     // pasted multi-MB block would otherwise be fully trigram-indexed and bloat
@@ -456,6 +493,11 @@ fn cap_indexed_text(block_id: &str, mut s: String) -> String {
 // NFC normalisation helper, shared via `agaric-core`; re-exported for this
 // module, `fts::search::sanitizer` and `fts::toggle_filter`.
 pub(crate) use agaric_core::text_utils::nfc_normalise;
+
+/// A search term as the index compares it, in its own case.
+pub(crate) fn without_accents(term: &str) -> String {
+    Shown::verbatim(term).without_accents().text
+}
 
 // ---------------------------------------------------------------------------
 // Shared helpers

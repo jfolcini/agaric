@@ -11,10 +11,8 @@
  *  - `eval_unlinked_references` is `WHERE fts_blocks MATCH ?1` over the same
  *    index (`src-tauri/agaric-store/src/backlink/grouped.rs:682-697`).
  *
- * So both carried the two #3938 divergences — a diacritic fold the trigram
- * tokenizer does not do (`tokenize = 'trigram case_sensitive 0'`, migration
- * `0006`, measured against a real fts5 table: `naive`/`naïve`,
- * `strasse`/`Straße`, `istanbul`/`İstanbul` are all MISSES there), and a
+ * So both carried the two #3938 divergences: a fold the trigram tokenizer does
+ * not do (`strasse`/`Straße` is a MISS there, migration `0143`), and a
  * haystack that still has markup delimiters in it and lacks the tag / page
  * names `#[ULID]` / `[[ULID]]` resolve to.
  *
@@ -85,7 +83,7 @@ describe('list_backlinks_grouped — Contains matches fts_blocks.stripped (#4022
     // says.
     put(MARKUP, 'content', `Sprocket **gad**get inventory [[${TARGET}]]`, HOST)
     put(PLAIN, 'content', `plain gadget inventory [[${TARGET}]]`, HOST)
-    put(ACCENT, 'content', `the naïve approach [[${TARGET}]]`, HOST)
+    put(ACCENT, 'content', `the naïve approach, Straße [[${TARGET}]]`, HOST)
     put(LINKER, 'content', `see [[${OTHER}]] for context [[${TARGET}]]`, HOST)
   })
 
@@ -98,13 +96,12 @@ describe('list_backlinks_grouped — Contains matches fts_blocks.stripped (#4022
     expect(containsIds(TARGET, 'gadget')).toEqual([MARKUP, PLAIN].toSorted())
   })
 
-  // Case 2 — the diacritic arm. `matchesSearchFolded` answers TRUE here
-  // (NFKD + combining-mark stripping); the trigram index answers false, so
-  // reinstating it cannot pass this.
-  it('does NOT match a diacritic-folded Contains query', () => {
-    expect(containsIds(TARGET, 'naive')).toEqual([])
-    // Not vacuous: the accented query finds the row.
-    expect(containsIds(TARGET, 'naïve')).toEqual([ACCENT])
+  // Case 2 — the fold is the index's: accents yes, `ß` = `ss` no, which is
+  // where `matchesSearchFolded` answers true and the trigram index false.
+  it('folds a Contains query as the index does', () => {
+    expect(containsIds(TARGET, 'naive')).toEqual([ACCENT])
+    expect(containsIds(TARGET, 'strasse')).toEqual([])
+    expect(containsIds(TARGET, 'straße')).toEqual([ACCENT])
   })
 
   // Case 3 — text supplied by a resolved `[[ULID]]`. LINKER's raw content
@@ -176,20 +173,20 @@ describe('list_unlinked_references — matches fts_blocks.stripped (#4022)', () 
   // a caller-supplied string.
   describe('the page title is matched by the index fold, not the search fold', () => {
     const ACCPAGE = id('UACCP')
+    const ESZETTPAGE = id('UESZP')
     const BARE = id('UBARE')
     const ACCENTED = id('UACCB')
 
     beforeEach(() => {
       put(ACCPAGE, 'page', 'naïve', null)
-      put(BARE, 'content', 'the naive approach', HOST)
+      put(ESZETTPAGE, 'page', 'Straße', null)
+      put(BARE, 'content', 'the naive approach, strasse', HOST)
       put(ACCENTED, 'content', 'the naïve approach', HOST)
     })
 
-    it('does NOT surface a mention that differs from the title by a diacritic', () => {
-      // BARE is the row `matchesSearchFolded` admits and the trigram index
-      // does not; ACCENTED is the control that keeps the assertion from
-      // passing on a handler that returns nothing.
-      expect(unlinkedIds(ACCPAGE)).toEqual([ACCENTED])
+    it('surfaces a mention that differs by an accent, not one that spells ß as ss', () => {
+      expect(unlinkedIds(ACCPAGE)).toEqual([BARE, ACCENTED].toSorted())
+      expect(unlinkedIds(ESZETTPAGE)).toEqual([])
     })
   })
 

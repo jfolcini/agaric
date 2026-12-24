@@ -6,6 +6,7 @@ use agaric_core::error::AppError;
 
 use super::constants::MAX_QUERY_LEN;
 use super::tokenizer::{QueryToken, tokenize_query};
+use crate::fts::strip::without_accents;
 
 /// Sanitize a raw user query for safe use in an FTS5 MATCH expression.
 ///
@@ -26,8 +27,8 @@ use super::tokenizer::{QueryToken, tokenize_query};
 ///    between two other tokens.
 /// 4. **Trigram length filter** — non-operator word tokens
 ///    shorter than 3 characters are left out of the expression. The FTS5
-///    table uses the trigram tokenizer (migration `0006_fts5_trigram.sql`,
-///    `tokenize = 'trigram case_sensitive 0'`); tokens with fewer than 3
+///    table uses the trigram tokenizer (migration
+///    `0143_fts_ignore_accents.sql`); tokens with fewer than 3
 ///    characters cannot match anything in the index, so retaining them
 ///    would only AND-collapse the whole query to zero hits. The search
 ///    paths match them by substring instead (`parse_query`). The
@@ -60,8 +61,7 @@ pub fn sanitize_fts_query(query: &str) -> String {
     parse_query(query).match_expr
 }
 
-/// Trigram tokenizer minimum match length — see migration
-/// `0006_fts5_trigram.sql` (`tokenize = 'trigram case_sensitive 0'`).
+/// Trigram tokenizer minimum match length.
 const TRIGRAM_MIN_LEN: usize = 3;
 
 /// A search query split by what can answer it.
@@ -72,7 +72,7 @@ pub(crate) struct ParsedQuery {
     /// The terms under [`TRIGRAM_MIN_LEN`] characters, which the index cannot
     /// hold: each is a required substring of the block's indexed text.
     pub(crate) short_terms: Vec<String>,
-    /// Every term as typed, for highlighting.
+    /// Every term, for highlighting.
     pub(in crate::fts) terms: Vec<String>,
 }
 
@@ -102,6 +102,9 @@ fn push_short_term(short_terms: &mut Vec<String>, terms: &mut Vec<String>, term:
 
 /// Split a raw query into its trigram MATCH expression and its short terms.
 /// [`sanitize_fts_query`] documents the expression's rules.
+///
+/// Every term comes out without its accents, as the index holds it. The
+/// operator test reads the word as typed, so the Danish `ånd` stays a word.
 pub(crate) fn parse_query(query: &str) -> ParsedQuery {
     // NFC-normalise the query before tokenisation so an
     // NFC query reaches the NFC-normalised FTS index emitted by
@@ -123,6 +126,7 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
                 // Skip empty or whitespace-only phrases: `""` would pass
                 // the post-loop `sanitized.is_empty()` guard unchanged but
                 // is a syntax error in FTS5 MATCH.
+                let phrase = without_accents(phrase);
                 let trimmed = phrase.trim();
                 if trimmed.is_empty() {
                     continue;
@@ -137,8 +141,8 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
                     }
                     continue;
                 }
-                terms.push(phrase.clone());
                 let escaped = phrase.replace('"', "\"\"");
+                terms.push(phrase);
                 output_parts.push(format!("\"{escaped}\""));
             }
             QueryToken::Word(word) => {
@@ -155,18 +159,19 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
                     // Whitelisted operator — bypass the trigram length filter.
                     output_parts.push(upper);
                 } else {
+                    let word = without_accents(word);
                     // `chars().count()` counts unicode scalars
                     // (so a 2-character CJK token is measured as 2, not by
                     // byte length). A bare `or` outside an operator position
                     // stays dropped; quote it to search for it.
                     if word.chars().count() < TRIGRAM_MIN_LEN {
                         if upper != "OR" && short_term_stands_alone(&tokens, i) {
-                            push_short_term(&mut short_terms, &mut terms, word);
+                            push_short_term(&mut short_terms, &mut terms, &word);
                         }
                         continue;
                     }
-                    terms.push(word.clone());
                     let escaped = word.replace('"', "\"\"");
+                    terms.push(word);
                     output_parts.push(format!("\"{escaped}\""));
                 }
             }

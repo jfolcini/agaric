@@ -1586,7 +1586,8 @@ fn surface_recovery_status<R: tauri::Runtime>(
 }
 
 /// [`boot_cache_gating`]'s FTS check. An empty index with rows to index
-/// is the post-migration-0006 state, not a fresh install.
+/// is a damaged vault (a migration that empties it also drops its derivation
+/// record), not a fresh install.
 async fn schedule_fts_rebuild_if_empty(
     read_pool: &sqlx::SqlitePool,
     materializer_handle: &materializer::Materializer,
@@ -1627,12 +1628,12 @@ async fn schedule_fts_rebuild_if_empty(
 /// rule's version is not the one its last vault-wide rebuild recorded
 /// (`agaric_store::derivations`). The queued rebuilds record it themselves;
 /// the two passes with no task run here, on the writer, each in one
-/// transaction that records it.
+/// transaction that records it. Answers the stale ones.
 async fn rebuild_stale_derivations(
     write_pool: &sqlx::SqlitePool,
     read_pool: &sqlx::SqlitePool,
     materializer_handle: &materializer::Materializer,
-) {
+) -> Vec<agaric_store::derivations::Derivation> {
     use agaric_store::derivations::Derivation;
     use materializer::MaterializeTask;
 
@@ -1640,10 +1641,10 @@ async fn rebuild_stale_derivations(
         Ok(stale) => stale,
         Err(e) => {
             tracing::warn!(error = %e, "could not read the derivation versions at boot");
-            return;
+            return Vec::new();
         }
     };
-    for derivation in stale {
+    for &derivation in &stale {
         tracing::info!(
             ?derivation,
             "rebuilding a cache its rule's version left behind"
@@ -1683,6 +1684,7 @@ async fn rebuild_stale_derivations(
             }
         }
     }
+    stale
 }
 
 /// [`boot_cache_gating`]'s `block_tag_refs` check. An empty table while live
@@ -1789,8 +1791,12 @@ async fn boot_cache_gating(
         }
     }
 
-    rebuild_stale_derivations(&write_pool, &read_pool, &materializer_handle).await;
-    schedule_fts_rebuild_if_empty(&read_pool, &materializer_handle).await;
+    let stale = rebuild_stale_derivations(&write_pool, &read_pool, &materializer_handle).await;
+    // A migration that makes the index again leaves it both stale and empty:
+    // one rebuild, not a second one emptying what the first just filled.
+    if !stale.contains(&agaric_store::derivations::Derivation::FtsStrip) {
+        schedule_fts_rebuild_if_empty(&read_pool, &materializer_handle).await;
+    }
     schedule_block_tag_refs_rebuild_if_empty(&read_pool, &materializer_handle).await;
     schedule_pages_cache_rebuild_if_stale(&read_pool, &materializer_handle).await;
 }
@@ -5139,6 +5145,39 @@ mod boot_cache_gating_tests {
             load() - before,
             1,
             "the marker retires the re-strip: only the flush barrier runs"
+        );
+        mat.shutdown();
+    }
+
+    /// A migration that makes the search index again leaves it empty and its
+    /// record gone. Boot fills it with one rebuild: a second one would empty
+    /// what the first had just filled.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_index_a_migration_emptied_is_rebuilt_once() {
+        use agaric_store::derivations::{Derivation, record};
+        use std::sync::atomic::Ordering::Relaxed;
+        let dir = tempfile::TempDir::new().unwrap();
+        let pools = db::init_pools(&dir.path().join("test.db")).await.unwrap();
+        seed_tag_and_source(&pools.write, "a note".to_owned()).await;
+        for derivation in Derivation::ALL {
+            if derivation != Derivation::FtsStrip {
+                record(&pools.write, derivation).await.unwrap();
+            }
+        }
+
+        let mat =
+            materializer::Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background().await.expect("drain the boot");
+        assert_eq!(
+            count(&pools.read, "SELECT COUNT(*) FROM fts_blocks").await,
+            2
+        );
+        let metrics = mat.metrics();
+        assert_eq!(
+            metrics.bg_processed.load(Relaxed) + metrics.bg_deduped.load(Relaxed),
+            2,
+            "one rebuild, and the flush barrier"
         );
         mat.shutdown();
     }
