@@ -23,7 +23,11 @@ import type { BlockRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { loadJournalTemplate, loadTemplatePages } from '@/lib/template-utils'
+import {
+  loadJournalTemplate,
+  loadTemplatePages,
+  unsetOtherJournalTemplates,
+} from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -57,7 +61,7 @@ export function JournalTemplateRow(): React.ReactElement {
 
   const load = useCallback(async () => {
     try {
-      const [{ template }, pages] = await Promise.all([
+      const [template, pages] = await Promise.all([
         loadJournalTemplate(spaceId),
         loadTemplatePages(spaceId),
       ])
@@ -78,9 +82,7 @@ export function JournalTemplateRow(): React.ReactElement {
   async function pick(value: string): Promise<void> {
     try {
       if (value !== NONE) await setFlag(value, 'journal-template')
-      if (template && template.id !== value) {
-        unwrap(await commands.deleteProperty(template.id, 'journal-template'))
-      }
+      await unsetOtherJournalTemplates(spaceId, value === NONE ? null : value)
     } catch (err) {
       reportIpcError(LOG_MODULE, 'pageHeader.journalTemplateFailed', err, t, { pageId: value })
     }
@@ -97,9 +99,7 @@ export function JournalTemplateRow(): React.ReactElement {
       notifyPageAdded(pageId, title, spaceId)
       await setFlag(pageId, 'template')
       await setFlag(pageId, 'journal-template')
-      if (template && template.id !== pageId) {
-        unwrap(await commands.deleteProperty(template.id, 'journal-template'))
-      }
+      await unsetOtherJournalTemplates(spaceId, pageId)
       useTabsStore.getState().navigateToPage(pageId, title)
     } catch (err) {
       reportIpcError(LOG_MODULE, 'templates.createFailed', err, t)

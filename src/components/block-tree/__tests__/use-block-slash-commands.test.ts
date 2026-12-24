@@ -27,6 +27,7 @@ import {
   searchSlashCommands,
 } from '@/lib/slash-commands'
 import { insertTemplateBlocks } from '@/lib/template-utils'
+import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { addRecentCommand, getRecentCommands, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
 import { useUndoStore } from '@/stores/undo'
@@ -84,7 +85,6 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockSlashCo
     datePickerCursorPos: { current: undefined as number | undefined },
     setDatePickerMode: vi.fn(),
     setDatePickerOpen: vi.fn(),
-    blocks: [makeBlock({ id: 'BLOCK_1', content: 'hello', parent_id: 'PAGE_1' })],
     load: vi.fn(async () => {}),
     t: vi.fn((key: string) => key) as unknown as TFunction,
     openQueryBuilder: vi.fn(),
@@ -659,6 +659,31 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
     expect(params.load).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a blank block gives the caret to the first inserted line', '', 'NEW_1'],
+    ['a block with text keeps it', 'hello', 'BLOCK_1'],
+  ])('inserts right after the current block; %s', async (_name, content, caret) => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'BLOCK_0', parent_id: 'PAGE_1' }),
+        makeBlock({ id: 'BLOCK_1', content, parent_id: 'PAGE_1' }),
+        makeBlock({ id: 'CHILD', parent_id: 'BLOCK_1', depth: 1 }),
+        makeBlock({ id: 'BLOCK_2', parent_id: 'PAGE_1' }),
+      ],
+    })
+    useBlockStore.setState({ focusedBlockId: 'BLOCK_1' })
+    const { result } = renderHook(() => useBlockSlashCommands(makeDefaultParams()), { wrapper })
+
+    await act(async () => {
+      await result.current.handleTemplateSelect('TEMPLATE_1')
+    })
+
+    expect(vi.mocked(insertTemplateBlocks).mock.lastCall?.[1]).toBe('PAGE_1')
+    // After BLOCK_0 and BLOCK_1, before BLOCK_2.
+    expect(vi.mocked(insertTemplateBlocks).mock.lastCall?.[3]).toMatchObject({ slot: 2 })
+    expect(useBlockStore.getState().focusedBlockId).toBe(caret)
+  })
+
   // The insert is one transaction: a failure leaves nothing to show.
   it('reports a failed insert without reloading the page', async () => {
     vi.mocked(insertTemplateBlocks).mockRejectedValueOnce(new Error('insert refused'))
@@ -852,7 +877,7 @@ describe('useBlockSlashCommands dispatcher coverage', () => {
         const template = useSlashCommandTemplate({
           focusedBlockId: 'BLOCK_1',
           rootParentId: 'PAGE_1',
-          blocks: [],
+          pageStore,
           load: async () => {},
           t: ((k: string) => k) as unknown as TFunction,
         })
@@ -900,7 +925,7 @@ describe('useBlockSlashCommands dispatcher coverage', () => {
         template: useSlashCommandTemplate({
           focusedBlockId: 'BLOCK_1',
           rootParentId: 'PAGE_1',
-          blocks: [],
+          pageStore,
           load: async () => {},
           t: ((k: string) => k) as unknown as TFunction,
         }).tables,

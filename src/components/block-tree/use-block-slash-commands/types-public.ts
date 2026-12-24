@@ -22,7 +22,6 @@ export interface UseBlockSlashCommandsParams {
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerMode: (mode: DatePickerMode) => void
   setDatePickerOpen: (open: boolean) => void
-  blocks: Array<{ id: string; parent_id: string | null; content: string | null }>
   load: () => Promise<void>
   t: TFn
   /** Open the visual query builder for the focused block (#215). */

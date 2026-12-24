@@ -90,7 +90,7 @@ describe('JournalTemplateRow', () => {
     await choose(user, MEETING_TEMPLATE)
 
     await waitFor(async () => {
-      expect((await loadJournalTemplate(SPACE)).template?.id).toBe(SEED_IDS.PAGE_TMPL_MEETING)
+      expect((await loadJournalTemplate(SPACE))?.id).toBe(SEED_IDS.PAGE_TMPL_MEETING)
     })
     await waitFor(() => expect(select()).toHaveDisplayValue(MEETING_TEMPLATE))
   })
@@ -104,8 +104,32 @@ describe('JournalTemplateRow', () => {
     await choose(user, t('settings.journalTemplateNone'))
 
     await waitFor(async () => {
-      expect((await loadJournalTemplate(SPACE)).template).toBeNull()
+      expect(await loadJournalTemplate(SPACE)).toBeNull()
     })
+  })
+
+  // Two devices can each mark a page; the backend reads the smallest id.
+  it('a pick, and None, unmark every other page marked', async () => {
+    const user = userEvent.setup()
+    await markJournalTemplate(SEED_IDS.PAGE_GETTING_STARTED)
+    await markJournalTemplate(SEED_IDS.PAGE_QUICK_NOTES)
+    render(<JournalTemplateRow />)
+    const marked = async () =>
+      (
+        (await dispatch('query_by_property', {
+          request: { key: 'journal-template', valueText: 'true', limit: 100 },
+          scope: { kind: 'active', space_id: SPACE },
+        })) as { items: Array<{ id: string }> }
+      ).items.map((page) => page.id)
+    expect(await marked()).toHaveLength(2)
+
+    await choose(user, MEETING_TEMPLATE)
+    await waitFor(async () => expect(await marked()).toEqual([SEED_IDS.PAGE_TMPL_MEETING]))
+
+    await markJournalTemplate(SEED_IDS.PAGE_GETTING_STARTED)
+    await waitFor(() => expect(select()).toHaveDisplayValue(MEETING_TEMPLATE))
+    await choose(user, t('settings.journalTemplateNone'))
+    await waitFor(async () => expect(await marked()).toEqual([]))
   })
 
   it('Open opens the journal template', async () => {
@@ -128,9 +152,8 @@ describe('JournalTemplateRow', () => {
     await user.click(screen.getByRole('button', { name: t('journal.newTemplate') }))
 
     await waitFor(() => expect(navigateToPage).toHaveBeenCalledTimes(1))
-    const { template, duplicateWarning } = await loadJournalTemplate(SPACE)
+    const template = await loadJournalTemplate(SPACE)
     expect(template?.content).toBe(t('journal.templatePageTitle'))
-    expect(duplicateWarning).toBeNull()
     expect(navigateToPage).toHaveBeenCalledWith(template?.id, t('journal.templatePageTitle'))
     expect((await loadTemplatePages(SPACE)).map((p) => p.id)).toContain(template?.id)
   })
@@ -147,7 +170,7 @@ describe('JournalTemplateRow', () => {
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('pageHeader.journalTemplateFailed'))
     })
-    expect((await loadJournalTemplate(SPACE)).template).toBeNull()
+    expect(await loadJournalTemplate(SPACE)).toBeNull()
     await waitFor(() => expect(select()).toHaveDisplayValue(t('settings.journalTemplateNone')))
   })
 })

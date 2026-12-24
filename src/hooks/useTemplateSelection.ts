@@ -9,11 +9,15 @@
 
 import type { TFunction } from 'i18next'
 import { useCallback, useState } from 'react'
+import type { StoreApi } from 'zustand'
 
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { insertTemplateBlocks, loadTemplatePagesWithPreview } from '@/lib/template-utils'
 import { useBlockStore } from '@/stores/blocks'
+import type { PageBlockState } from '@/stores/page-blocks'
+import { siblingSlot } from '@/stores/page-blocks-reducers'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -27,7 +31,7 @@ export interface TemplatePagePreview {
 export interface UseTemplateSelectionParams {
   focusedBlockId: string | null
   rootParentId: string | null
-  blocks: Array<{ id: string; parent_id: string | null; content: string | null }>
+  pageStore: StoreApi<PageBlockState>
   load: () => Promise<void>
   t: TFunction
 }
@@ -45,7 +49,7 @@ export interface UseTemplateSelectionReturn {
 export function useTemplateSelection({
   focusedBlockId,
   rootParentId,
-  blocks,
+  pageStore,
   load,
   t,
 }: UseTemplateSelectionParams): UseTemplateSelectionReturn {
@@ -71,9 +75,12 @@ export function useTemplateSelection({
     async (templatePageId: string) => {
       setTemplatePickerOpen(false)
       if (!focusedBlockId) return
-      const block = blocks.find((b) => b.id === focusedBlockId)
-      if (!block) return
       try {
+        // What was typed before the command, saved: the reload below reads it back.
+        await flushActiveDraft()
+        const { blocks, blocksById } = pageStore.getState()
+        const block = blocksById.get(focusedBlockId)
+        if (!block) return
         const parentId = block.parent_id ?? rootParentId
         if (!parentId) return
         // Cache is composite-keyed (`${spaceId}::${ulid}`).
@@ -85,6 +92,7 @@ export function useTemplateSelection({
         let cursorBlockId: string | null = null
         const ids = await insertTemplateBlocks(templatePageId, parentId, tplSpaceId, {
           pageTitle,
+          slot: siblingSlot(blocks, block) + 1,
           onCursorBlock: (blockId) => {
             cursorBlockId = blockId
           },
@@ -97,7 +105,11 @@ export function useTemplateSelection({
         })
         if (ids.length > 0) {
           await load()
-          if (cursorBlockId) useBlockStore.getState().setFocused(cursorBlockId)
+          // A line that held only the command goes away as the caret leaves it (BlockTree's
+          // empty-block cleanup), so the template stands in its place.
+          const blank = (block.content ?? '').trim() === ''
+          const caretBlockId = cursorBlockId ?? (blank ? ids[0] : null)
+          if (caretBlockId) useBlockStore.getState().setFocused(caretBlockId)
           notify.success(t('slash.templateInserted'))
         }
       } catch (err) {
@@ -105,7 +117,7 @@ export function useTemplateSelection({
         notify.error(t('slash.templateInsertFailed'))
       }
     },
-    [focusedBlockId, blocks, rootParentId, load, t],
+    [focusedBlockId, pageStore, rootParentId, load, t],
   )
 
   return {

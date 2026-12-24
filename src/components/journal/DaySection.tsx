@@ -23,9 +23,9 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { RestingDayContext } from '@/components/editor/resting-day'
+import { WriteBelow } from '@/components/editor/WriteBelow'
 import { DayMenu } from '@/components/journal/DayMenu'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
-import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -309,11 +309,6 @@ function DaySectionInner({
     }
   }, [isWindowControlled, hasEntered])
 
-  // In daily mode (heading hidden) the day page's bookmark sits on its title
-  // row; the delete is in that row's *Page actions* menu.
-  const dailyActions =
-    hideHeading && entry.pageId ? <PageBookmarkButton pageId={entry.pageId} /> : null
-
   return (
     <section
       // The day is the peek's delegation container. `PageEditor`'s
@@ -483,7 +478,6 @@ function DaySectionInner({
                       <DayPageEditor
                         pageId={entry.pageId}
                         date={entry.date}
-                        actions={dailyActions}
                         onDeleteRequest={
                           dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
                         }
@@ -506,23 +500,25 @@ function DaySectionInner({
           {/* Daily mode's empty state sits right under the day's block tree, ahead of the agenda
           panels, so the CTA stays next to what it adds to. */}
           {!entry.pageId && !compact && templatePreview != null && (
-            <button
-              type="button"
-              data-testid="journal-template-preview"
-              className="flex w-full cursor-text flex-col gap-1 rounded-md text-left text-muted-foreground focus-ring-visible"
-              onClick={handleAddFirstBlock}
-            >
-              {templatePreview.map((block) => (
-                <span
-                  key={block.id}
-                  className="block min-h-6 font-note text-sm"
-                  style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
-                >
-                  {renderRichContent(block.content, { inline: true })}
-                </span>
-              ))}
-              <span className="mt-2 block text-xs">{t('journal.templatePreviewHint')}</span>
-            </button>
+            <WriteBelow onWrite={handleAddFirstBlock}>
+              <button
+                type="button"
+                data-testid="journal-template-preview"
+                className="flex w-full cursor-text flex-col gap-1 rounded-md text-left text-muted-foreground focus-ring-visible"
+                onClick={handleAddFirstBlock}
+              >
+                {templatePreview.map((block) => (
+                  <span
+                    key={block.id}
+                    className="block min-h-6 font-note text-sm"
+                    style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
+                  >
+                    {renderRichContent(block.content, { inline: true })}
+                  </span>
+                ))}
+                <span className="mt-2 block text-xs">{t('journal.templatePreviewHint')}</span>
+              </button>
+            </WriteBelow>
           )}
           {!entry.pageId && !compact && templatePreview == null && (
             <EmptyState

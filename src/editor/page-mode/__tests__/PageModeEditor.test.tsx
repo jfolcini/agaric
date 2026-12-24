@@ -271,6 +271,19 @@ describe('PageModeEditor', () => {
     expect(line).toHaveAttribute('data-placeholder', t(key))
   })
 
+  it('writeAtEnd puts the caret in one empty line after the last, however often', async () => {
+    const { pageId } = seedPage(['first', 'second'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => handle.current?.writeAtEnd?.())
+    act(() => handle.current?.writeAtEnd?.())
+
+    const { doc, selection } = editor.state
+    expect(doc.content.content.map((node) => node.textContent)).toEqual(['first', 'second', ''])
+    expect(selection.$from.index(0)).toBe(2)
+  })
+
   it('saves typing through the block commands, one undo entry per block as block mode', async () => {
     const { pageId, ids } = seedPage(['first', 'second'])
     const { container, handle } = renderPageMode(pageId)

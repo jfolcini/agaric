@@ -12,7 +12,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,6 +108,27 @@ describe('useBlockAutoCreateFirstBlock', () => {
       'create_block',
       expect.objectContaining({ scope: { kind: 'active', space_id: 'SPACE_1' } }),
     )
+  })
+
+  it.each([
+    ['pressed since the page came up keeps the caret', true, null],
+    ['given the focus by a closing dialog does not', false, 'NEW_1'],
+  ])('a title %s', async (_name, pressed, focused) => {
+    const answer = deferred<CommandReturns['create_block']>()
+    stubInvoke(mockedInvoke, { create_block: () => answer.promise })
+    const title = document.createElement('h1')
+    const field = document.createElement('input')
+    title.append(field)
+    document.body.append(title)
+    renderHook(() => useBlockAutoCreateFirstBlock(makeParams()))
+    if (pressed) fireEvent.pointerDown(field)
+    field.focus()
+
+    answer.resolve(created('NEW_1'))
+
+    await waitFor(() => expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(['NEW_1']))
+    expect(useBlockStore.getState().focusedBlockId).toBe(focused)
+    title.remove()
   })
 
   it('creates the first block, stores it (blocks + blocksById) and focuses it', async () => {

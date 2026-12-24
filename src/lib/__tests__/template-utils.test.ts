@@ -476,11 +476,10 @@ describe('loadJournalTemplate', () => {
         ]),
     })
 
-    const { template, duplicateWarning } = await loadJournalTemplate('SPACE_1')
+    const template = await loadJournalTemplate('SPACE_1')
 
     expect(template).not.toBeNull()
     expect(template?.id).toBe('JT1')
-    expect(duplicateWarning).toBeNull()
     // `blockType: 'page'` keeps a content block carrying the property from
     // being taken for the journal template.
     expect(mockedInvoke).toHaveBeenCalledWith('query_by_property', {
@@ -490,7 +489,7 @@ describe('loadJournalTemplate', () => {
         valueDate: null,
         operator: null,
         cursor: null,
-        limit: 10,
+        limit: 100,
         excludeParentId: null,
         contentNonEmpty: null,
         blockType: 'page',
@@ -505,12 +504,11 @@ describe('loadJournalTemplate', () => {
   it('returns null when no journal template exists', async () => {
     stubTemplates({ query_by_property: () => propertyPage([]) })
 
-    const { template, duplicateWarning } = await loadJournalTemplate('SPACE_1')
+    const template = await loadJournalTemplate('SPACE_1')
     expect(template).toBeNull()
-    expect(duplicateWarning).toBeNull()
   })
 
-  it('returns duplicateWarning when multiple journal templates exist', async () => {
+  it('returns the first of several', async () => {
     stubTemplates({
       query_by_property: () =>
         propertyPage([
@@ -519,24 +517,7 @@ describe('loadJournalTemplate', () => {
         ]),
     })
 
-    const { template, duplicateWarning } = await loadJournalTemplate('SPACE_1')
-
-    expect(template).not.toBeNull()
-    expect(template?.id).toBe('JT1')
-    expect(duplicateWarning).toBe(
-      'Multiple journal templates found (2). Using "Daily Journal". ' +
-        'Remove the journal-template property from extra pages to avoid ambiguity.',
-    )
-  })
-
-  it('returns null duplicateWarning when exactly one template exists', async () => {
-    stubTemplates({
-      query_by_property: () =>
-        propertyPage([makeBlockRow({ id: 'JT1', block_type: 'page', content: 'Only Journal' })]),
-    })
-
-    const { duplicateWarning } = await loadJournalTemplate('SPACE_1')
-    expect(duplicateWarning).toBeNull()
+    expect((await loadJournalTemplate('SPACE_1'))?.id).toBe('JT1')
   })
 })
 
@@ -1032,7 +1013,7 @@ describe('template lookups — no active space', () => {
     stubTemplates({})
 
     expect(await loadTemplatePages(null)).toEqual([])
-    expect(await loadJournalTemplate(null)).toEqual({ template: null, duplicateWarning: null })
+    expect(await loadJournalTemplate(null)).toBeNull()
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 })
@@ -1197,6 +1178,26 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     const reads = new Set(['load_page_subtree', 'get_batch_properties'])
     return mockedInvoke.mock.calls.map(([cmd]) => cmd).filter((cmd) => !reads.has(cmd))
   }
+
+  it('puts its lines, in order, at the slot it is given', async () => {
+    const tpl = unwrap(await commands.createPageInSpace(null, 'Two lines', SPACE))
+    const first = await block('one', tpl)
+    await block('under one', first)
+    await block('two', tpl)
+    const dest = unwrap(await commands.createPageInSpace(null, 'Monday', SPACE))
+    await block('before', dest)
+    await block('after', dest)
+
+    await insertTemplateBlocks(tpl, dest, SPACE, { slot: 1 })
+
+    const { blocks } = unwrap(
+      await commands.loadPageSubtree(dest, { kind: 'active', space_id: SPACE }),
+    )
+    const top = blocks
+      .filter((row) => row.parent_id === dest)
+      .toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    expect(top.map((row) => row.content)).toEqual(['before', 'one', 'two', 'after'])
+  })
 
   it('inserts a nested template with every property type in one write', async () => {
     const tpl = await meetingTemplate()

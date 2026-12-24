@@ -89,7 +89,9 @@ const DATE = new Date(2026, 10, 25)
 const DATE_TITLE = 'Wednesday, November 25, 2026'
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
-  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ ...handlers }))
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({ ...bookmarkInvokeHandlers(new Map()), ...handlers }),
+  )
 }
 
 function renderDay(onAddBlock = vi.fn()) {
@@ -185,16 +187,11 @@ describe('DayPageEditor', () => {
     writePreference(PREFERENCES.editMode, mode)
     const { container } = render(
       <PageBlockStoreProvider pageId={DAY}>
-        <DayPageEditor
-          pageId={DAY}
-          date={DATE}
-          actions={<button type="button">Open</button>}
-          onAddBlock={vi.fn()}
-        />
+        <DayPageEditor pageId={DAY} date={DATE} onAddBlock={vi.fn()} />
       </PageBlockStoreProvider>,
     )
 
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('pageHeader.addBookmark') })).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -242,15 +239,10 @@ describe('DayPageEditor', () => {
   })
 
   describe('its title row (#7155 R6)', () => {
-    it('holds the date, then the switch, the day’s actions and the Page actions menu', () => {
+    it('holds the date, then the switch, the bookmark and the Page actions menu', () => {
       render(
         <PageBlockStoreProvider pageId={DAY}>
-          <DayPageEditor
-            pageId={DAY}
-            date={DATE}
-            actions={<button type="button">Bookmark</button>}
-            onAddBlock={vi.fn()}
-          />
+          <DayPageEditor pageId={DAY} date={DATE} onAddBlock={vi.fn()} />
         </PageBlockStoreProvider>,
       )
 
@@ -260,7 +252,7 @@ describe('DayPageEditor', () => {
       const order = [
         row.getByRole('heading', { level: 1 }),
         row.getByRole('radiogroup', { name: t('pageMode.switchLabel') }),
-        row.getByRole('button', { name: 'Bookmark' }),
+        row.getByRole('button', { name: t('pageHeader.addBookmark') }),
         row.getByRole('button', { name: t('pageHeader.pageActions') }),
       ]
       for (let i = 1; i < order.length; i++) {

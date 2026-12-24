@@ -720,7 +720,6 @@ export function BlockTree({
     datePickerCursorPos,
     setDatePickerMode,
     setDatePickerOpen,
-    blocks,
     load,
     t,
     openQueryBuilder,

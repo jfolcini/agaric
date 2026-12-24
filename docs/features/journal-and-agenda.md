@@ -43,7 +43,7 @@ In the list, after the seven days come *Overdue* (tasks from before the week and
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
-A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date link or picker, or an agent ([spaces.md](spaces.md)).
+A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
 With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
@@ -56,7 +56,7 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | --- | --- |
 | Previous day / week / month | `Alt+←` |
 | Next day / week / month | `Alt+→` |
-| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today) |
+| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today), or *Journal* in the sidebar or the phone's bottom bar, pressed again |
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 

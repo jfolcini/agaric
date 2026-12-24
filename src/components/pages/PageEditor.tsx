@@ -21,6 +21,7 @@ import { useCanvasToggle } from '@/components/canvas/useCanvasToggle'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
+import { WriteBelow } from '@/components/editor/WriteBelow'
 import { LinkPreviewTooltip } from '@/components/LinkPreviewTooltip'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { PageMetadataBar } from '@/components/pages/PageMetadataBar'
@@ -474,19 +475,22 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
             pageId={pageId}
             pageMode={pageMode.wanted}
             page={
-              <PageModeSlot
-                pageId={pageId}
-                ready={isTagPage === false}
-                onBlocked={pageMode.onBlocked}
-                editorRef={pageMode.editorRef}
-                opening={pageMode.opening}
-                onNavigateToPage={onNavigateToPage}
-                onEditSource={handleEditSource}
-                onOpenReferences={(blockId) => {
-                  setZoomOnMount(blockId)
-                  pageMode.changeMode('blocks')
-                }}
-              />
+              <>
+                <PageModeSlot
+                  pageId={pageId}
+                  ready={isTagPage === false}
+                  onBlocked={pageMode.onBlocked}
+                  editorRef={pageMode.editorRef}
+                  opening={pageMode.opening}
+                  onNavigateToPage={onNavigateToPage}
+                  onEditSource={handleEditSource}
+                  onOpenReferences={(blockId) => {
+                    setZoomOnMount(blockId)
+                    pageMode.changeMode('blocks')
+                  }}
+                />
+                <WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+              </>
             }
             blocks={
               // The page's own gap between the tree's parts and the Add block button.
@@ -505,9 +509,9 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
                 />
 
                 {/* Add block button — directly beneath the last block */}
-                <div>
+                <WriteBelow onWrite={zoomedBlockId === null ? () => void handleAddBlock() : null}>
                   <AddBlockButton onClick={() => void handleAddBlock()} />
-                </div>
+                </WriteBelow>
               </div>
             }
           />

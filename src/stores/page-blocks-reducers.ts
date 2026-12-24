@@ -111,7 +111,7 @@ function announceCreatedNames(rows: readonly BlockRow[], spaceId: string | null)
  * Movers send slots and the backend assigns the dense rank, so the
  * frontend does no `position` arithmetic.
  */
-function siblingSlot(blocks: FlatBlock[], block: FlatBlock): number {
+export function siblingSlot(blocks: FlatBlock[], block: FlatBlock): number {
   const parentId = block.parent_id ?? null
   const siblings = blocks.filter(
     (b) => (b.parent_id ?? null) === parentId && b.depth === block.depth,

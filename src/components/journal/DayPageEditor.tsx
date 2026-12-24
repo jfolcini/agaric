@@ -20,10 +20,12 @@ import { useTranslation } from 'react-i18next'
 
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
+import { WriteBelow } from '@/components/editor/WriteBelow'
 import { JournalHeader } from '@/components/journal/JournalHeader'
 import { HeaderBar } from '@/components/layout/ViewHeaderOutlet'
 import { EditModeItem } from '@/components/pages/EditModeItem'
 import { EditModeSwitch } from '@/components/pages/EditModeSwitch'
+import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -194,8 +196,6 @@ interface DayPageEditorProps {
   pageId: string
   /** The day, its view's heading. */
   date: Date
-  /** The day's own actions (the bookmark), on the title row. */
-  actions?: React.ReactNode
   /** The menu's Delete page row; the host confirms. */
   onDeleteRequest?: (() => void) | undefined
   onNavigateToPage?: NavigateToPageFn | undefined
@@ -207,7 +207,6 @@ interface DayPageEditorProps {
 export function DayPageEditor({
   pageId,
   date,
-  actions,
   onDeleteRequest,
   onNavigateToPage,
   onAddBlock,
@@ -240,9 +239,11 @@ export function DayPageEditor({
   useEditModeShortcut(pageMode.mode, pageMode.changeMode)
   // Page mode's reference count opens block mode zoomed on its block.
   const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
+  const [zoomed, setZoomed] = useState(false)
   const handleZoomChange = useCallback(
     (blockId: string | null) => {
       setZoomOnMount(null)
+      setZoomed(blockId !== null)
       onZoomChange?.(blockId)
     },
     [onZoomChange],
@@ -273,7 +274,7 @@ export function DayPageEditor({
                 onChange={pageMode.changeMode}
                 blocked={pageMode.blocked}
               />
-              {actions}
+              <PageBookmarkButton pageId={pageId} />
             </>
           )
         }
@@ -290,7 +291,9 @@ export function DayPageEditor({
       {onPhone && (
         <HeaderBar>
           {/* Under 400 px the day's own controls leave it no room: it is the menu's first row. */}
-          <div className="flex max-[400px]:hidden">{actions}</div>
+          <div className="flex max-[400px]:hidden">
+            <PageBookmarkButton pageId={pageId} />
+          </div>
           <MenuSheet
             open={menuOpen}
             onOpenChange={setMenuOpen}
@@ -370,18 +373,21 @@ export function DayPageEditor({
         pageId={pageId}
         pageMode={pageMode.wanted}
         page={
-          <PageModeSlot
-            pageId={pageId}
-            ready
-            onBlocked={pageMode.onBlocked}
-            editorRef={pageMode.editorRef}
-            opening={pageMode.opening}
-            onNavigateToPage={onNavigateToPage}
-            onOpenReferences={(blockId) => {
-              setZoomOnMount(blockId)
-              pageMode.changeMode('blocks')
-            }}
-          />
+          <>
+            <PageModeSlot
+              pageId={pageId}
+              ready
+              onBlocked={pageMode.onBlocked}
+              editorRef={pageMode.editorRef}
+              opening={pageMode.opening}
+              onNavigateToPage={onNavigateToPage}
+              onOpenReferences={(blockId) => {
+                setZoomOnMount(blockId)
+                pageMode.changeMode('blocks')
+              }}
+            />
+            <WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
+          </>
         }
         blocks={
           <>
@@ -392,9 +398,9 @@ export function DayPageEditor({
               zoomOnMount={zoomOnMount}
               onZoomChange={handleZoomChange}
             />
-            <div className="mt-1">
+            <WriteBelow className="mt-1" onWrite={zoomed ? null : onAddBlock}>
               <AddBlockButton onClick={onAddBlock} />
-            </div>
+            </WriteBelow>
           </>
         }
       />

@@ -43,3 +43,47 @@ test('Add block focuses the empty seed block of a fresh day @editor @journal', a
   )
   await expect(page.locator('[data-testid="block-static"]')).toHaveText('typed into the seed')
 })
+
+test('a click on the empty part below a day starts a line, or takes its empty last one @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  const rows = page.locator('[data-testid="sortable-block"]')
+  const editor = page.locator('[data-testid="block-editor"]')
+  await expect(editor).toBeVisible()
+  await page.keyboard.type('first')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+
+  const main = (await page.locator('#main-content').boundingBox()) as {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  const clickBelow = () => page.mouse.click(main.x + main.width / 2, main.y + main.height - 40)
+  await clickBelow()
+  await expect(editor).toBeVisible()
+  await expect(rows).toHaveCount(2)
+  // The line it is on already is the one to write in.
+  await clickBelow()
+  await expect(rows).toHaveCount(2)
+  await page.keyboard.type('second')
+  await expect(editor).toHaveText('second')
+  // Out of a line with text, to a new one.
+  await clickBelow()
+  await expect(rows).toHaveCount(3)
+  await page.keyboard.type('third')
+  await page.keyboard.press('Escape')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.locator('[data-testid="block-static"]')).toHaveText([
+    'first',
+    'second',
+    'third',
+  ])
+})

@@ -256,7 +256,9 @@ test.describe('Closing a window opened from a note @editor @pages', () => {
       await expect(editor).toHaveText('Water the beds')
     })
 
-    test(`a click on empty space while ${name} is leaving ends the edit`, async ({ page }) => {
+    test(`a click on empty space while ${name} is leaving goes on to a new line`, async ({
+      page,
+    }) => {
       await runSlashCommand(page, query, option)
       await expect(activeDialog(page).locator(':focus')).toHaveCount(1)
 
@@ -266,7 +268,9 @@ test.describe('Closing a window opened from a note @editor @pages', () => {
       const main = await page.locator('#main-content').boundingBox()
       if (!main) throw new Error('no main content')
       await page.mouse.click(main.x + main.width / 2, main.y + main.height - 10)
-      await expect(page.locator('.ProseMirror')).toHaveCount(0)
+      await expect(page.getByTestId('block-static').first()).toHaveText('Water the')
+      await expect(page.locator('.ProseMirror')).toBeFocused()
+      await expect(page.locator('.ProseMirror')).toHaveText('')
     })
   }
 

@@ -8,7 +8,7 @@ On desktop, drag the sidebar's edge to resize it, down to the width the views' n
 **Focus mode** hides it, with everything else around the notes ([Focus mode](#focus-mode)).
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
-Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today; on an open page a second tap on *Pages* opens the list.
+Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today, as a second click on *Journal* in the sidebar does; on an open page a second tap on *Pages* opens the list.
 The bar hides while you type, gives its place to the actions of a selection, and on a phone on its side slides away as you scroll down.
 On a touch tablet *Quick capture* is a row beside *New page* in the sidebar.
 Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
@@ -181,12 +181,13 @@ Pages marked as templates.
   The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
   One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
 - **Insert a template**: in any block, type `/template` and pick one; the picker's last row, *Manage templates…*, opens this view.
-  The template's blocks, with their task states, priorities, dates and properties, are added after the current block's siblings; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
+  The template's blocks, with their task states, priorities, dates and properties, go right after the current block, or in its place when it is empty; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.
   In a journal day the dates are that day's, not today's, and day and month names are in English.
   A journal day or a meeting is made without a value its property no longer takes, such as text under a property that holds a link now, and a message names it.
 - **Journal template**: the template page new daily pages in the space copy, nesting included.
+  A space has one: setting another page takes the place of the last.
   Set it from the page menu (*Set as journal template*) or Settings › General › *Journal template* — see [spaces.md](spaces.md).
 
 ## Graph
