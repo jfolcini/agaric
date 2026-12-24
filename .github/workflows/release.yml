@@ -1462,7 +1462,8 @@ jobs:
       # (High), and it is not something to suppress on a lane that publishes.
       #
       # The cost is release wall-clock only: a cold Rust build. Correctness is
-      # unaffected (the build is simply reproducible from source), and no release is on a wall-clock critical path.
+      # unaffected (the build is simply reproducible from source), and no
+      # release is on a wall-clock critical path.
       # `timeout-minutes` was raised 60 → 90 in the same change to pay for
       # it (see the derivation on the job). Do NOT re-add a cache step here
       # to speed the release up; if the job ever runs out of budget again,
@@ -1482,10 +1483,7 @@ jobs:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
       - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: ${{ steps.pins.outputs.temurin }}
+        uses: ./.github/actions/openjdk
 
       - name: Install the Android platform, build-tools and NDK (sha256-checked)
         run: bash scripts/install-android-sdk.sh
@@ -1664,6 +1662,9 @@ jobs:
 
       - name: Install the Android build-tools (sha256-checked)
         run: bash scripts/install-android-sdk.sh build-tools
+
+      - name: Set up JDK 17 (jarsigner, and the Java apksigner runs on)
+        uses: ./.github/actions/openjdk
 
       - name: Fetch the unsigned Android files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

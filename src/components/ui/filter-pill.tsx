@@ -21,8 +21,11 @@ import { cn } from '@/lib/utils'
 interface FilterPillOwnProps {
   /** The label to display in the pill. */
   label: string
-  /** Called when the remove button is clicked or Delete/Backspace is pressed. */
-  onRemove: () => void
+  /**
+   * Called when the remove button is clicked or Delete/Backspace is pressed. A
+   * removal that can be refused resolves to `false` when it was: the pill stays.
+   */
+  onRemove: () => void | Promise<boolean>
   /** Accessible label for the remove button (e.g., "Remove filter status = TODO"). */
   removeAriaLabel: string
   /**
@@ -62,9 +65,9 @@ export function FilterPill({
   const removeRef = useRef<HTMLButtonElement>(null)
   // Set by the × itself: a pill that leaves with its whole view hands on no focus.
   const removed = useRef(false)
-  const remove = () => {
+  const remove = async () => {
     removed.current = true
-    onRemove()
+    if ((await onRemove()) === false) removed.current = false
   }
   const passFocusOn = useEffectEvent((button: HTMLButtonElement) => {
     const pill = button.parentElement
@@ -120,11 +123,11 @@ export function FilterPill({
         // target is invisible.
         className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted-foreground/20 active:bg-muted-foreground/20 active:scale-95 focus-ring-visible touch-hit-area"
         onMouseDown={rest.onMouseDown}
-        onClick={remove}
+        onClick={() => void remove()}
         onKeyDown={(e: React.KeyboardEvent) => {
           if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault()
-            remove()
+            void remove()
           }
         }}
         aria-label={removeAriaLabel}

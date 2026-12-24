@@ -111,6 +111,16 @@ async fn list_tools_advertises_the_rw_tools() {
 }
 
 #[test]
+fn is_write_tool_knows_each_write_tool_and_no_read_tool() {
+    for tool in list_tool_descriptions() {
+        let writes = write_tool_descriptions()
+            .iter()
+            .any(|write| write.name == tool.name);
+        assert_eq!(is_write_tool(&tool.name), writes, "{}", tool.name);
+    }
+}
+
+#[test]
 fn snapshot_tool_descriptions() {
     // The read tools' descriptions are `tools_ro`'s snapshot.
     let descs = write_tool_descriptions();

@@ -166,7 +166,7 @@ Each item below names the file or tool that enforces it. If you change one, upda
 - **SBOM and OpenVEX** — each release artifact ships SPDX and CycloneDX SBOMs and an OpenVEX document, written and attested in the job that builds it (`.github/actions/syft-sbom`); the `sign` job puts the signed APK's name and digest into the Android SPDX file and attests it again. syft lists the installer and the bundled OS libraries; the Rust crates come from the binaries themselves: release builds run under `cargo auditable`, which embeds each binary's exact crate list, syft reads it back from the shipped binaries, and `scripts/sbom.mjs` adds their `Cargo.lock` sha256s and the frontend's npm runtime packages (with lockfile integrity hashes), which the bundle hides from a scanner. `sbom.mjs check` fails the release if an SBOM lacks either half; `ci.yml`'s Linux and Android builds run the same step, so a change that would empty it reds on the pull request. `scripts/generate-vex.mjs` turns every waiver in `deny.toml` and `.nsprc` into a `not_affected` statement on that SBOM's product purl (`pkg:github/jfolcini/agaric@<version>`), listing as subcomponents the affected versions the platform ships (from the advisory's OSV ranges), or `component_not_present` when it ships none; the waiver's `reason` is the impact statement, and a `[vex:<justification>]` tag in it overrides the default justification. Both scripts are covered by `scripts/sbom.test.mjs`.
 - **Gradle wrapper checksum and dependency verification** — `scripts/patch-android-build.sh` sets `distributionSha256Sum` on the generated wrapper from Gradle's published checksum and fails if the Gradle version changes without a matching one. It also fails if the tracked `src-tauri/gen/android/gradle/verification-metadata.xml` is missing; with it, Gradle refuses any dependency whose sha256 differs (regenerate: `scripts/update-gradle-verification.sh`).
 - **`better-npm-audit` against `.nsprc`** — `npm-audit` prek hook (`prek.toml`) fails on any advisory not listed in `.nsprc`. The 90-day `expiry` ensures waivers do not become permanent.
-- **`gitleaks` + `detect-private-key`** — hooks in `prek.toml`. At commit time they stop a secret or a stray PEM block, on a machine where the hooks are wired. CI runs `gitleaks` again over a PR's own commits, and over the whole history on `main`, on release tags and in the weekly deep checks (`scripts/gitleaks-hook.sh`). CI sees a secret only once it is pushed, so what it finds is already public: revoke it.
+- **`gitleaks` + `detect-private-key`** — hooks in `prek.toml`. At commit time they stop a secret or a stray PEM block, on a machine where the hooks are wired. CI runs `gitleaks` again over a PR's own commits, and over the whole history on `main`, on release tags and in the weekly deep checks (`scripts/gitleaks-hook.sh`). CI sees a secret only once it is pushed, so what it finds is already public: end it ([If a secret leaks](#if-a-secret-leaks)).
 - **`unsafe_code = "deny"`** — crate-wide lint in `src-tauri/Cargo.toml`. New `unsafe { … }` blocks fail CI.
 - **`zizmor`** — workflow-security linter; baseline in `.github/zizmor.yml`, see Accepted risks above.
 - **CodeQL** — weekly JS/TS, Rust and Actions analysis (`.github/workflows/codeql.yml`); advisory, not a merge gate.
@@ -184,6 +184,27 @@ The following are explicitly outside this threat model. Reports that fit these c
 - DoS / rate-limiting on local-only listeners (sync daemon, MCP socket).
 
 **If a future change shifts any of these into scope** — for example a server-mode build, a multi-user feature, or a public deployment — this document must be revisited *before* the change lands. The trust anchors, untrusted-input list, and mitigation set above all assume the local-first, single-user framing.
+
+## If a secret leaks
+
+Deleting or overwriting a secret on GitHub does not end what it opens. End it where it was issued first, then store the new one in the same environment (repo Settings → Environments).
+
+| Secret | End it | Replace it |
+| --- | --- | --- |
+| Updater key (`release`) | It cannot be withdrawn from installed copies. | [Updater signing-key rotation](#updater-signing-key-rotation), at once. |
+| Android keystore (`release`) | It cannot be withdrawn: whoever holds it can sign an APK that installs over Agaric. | [Generate a new keystore](docs/BUILD.md#generate-the-keystore-one-time) and set the four secrets. Android 13 and later take the new key as an update only if the APK carries a lineage made with [`apksigner rotate`](https://developer.android.com/tools/apksigner), which the `sign` job does not add yet. Without one, and on older phones, Agaric has to be uninstalled first, which deletes the notes on that phone: the release notes and a Security Advisory say to sync first. |
+| `SNAPCRAFT_STORE_CREDENTIALS` (`snap-store`) | Change the Ubuntu One password. Exported credentials then [stop within a day](https://forum.snapcraft.io/t/revoking-exported-credentials/19031), according to the Snapcraft forum; exporting new ones does not end the old ones. | Step 4 of [Snap Store](docs/BUILD.md#snap-store). They can only upload and release this snap, so look in its dashboard for a revision that is not ours. |
+| `CLAUDE_CODE_OAUTH_TOKEN` (`review`) | Revoke it on claude.ai under *Settings › Claude Code › Authorization tokens*, then check that it is refused: some people report that a revoked one kept working. If it does, write to Anthropic's support. | `claude setup-token`. |
+| `REVIEWER_APP_PRIVATE_KEY` (`review`) | Delete the old key in the [app's settings](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps), after making the new one: GitHub refuses to delete an app's only key. | *Generate a private key* on the same page. |
+| Microsoft Store, Google Play | Nothing is stored: the jobs log in with a short-lived GitHub token. To shut them out, delete the federated credential in Microsoft Entra, or the provider in Google Cloud's workload identity pool. | The *Submission API* and *Upload API* steps in [docs/BUILD.md](docs/BUILD.md). |
+
+**The maintainer's GitHub account or computer.** Work from a device that is not suspect.
+
+1. Follow [GitHub's list](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/preventing-unauthorized-access): change the password, check the two-factor methods and email addresses, and remove every session, token, app, SSH key and GPG key you do not know. If the computer is suspect, remove its own `gh` login, SSH key and GPG key too.
+2. Read the [security log](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/reviewing-your-security-log), which goes back 90 days, and look at the repository's recent commits, tags, releases, workflow runs, collaborators, deploy keys, webhooks, rulesets and environment reviewers.
+3. Treat every secret in the table as leaked.
+
+**If a file that is not ours reached users**, delete that release, publish a [Security Advisory](https://github.com/jfolcini/agaric/security/advisories) that says how to recognise it, and cut a new release.
 
 ## Updater signing-key rotation
 
