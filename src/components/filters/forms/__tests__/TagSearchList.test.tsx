@@ -55,7 +55,9 @@ describe('TagSearchList', () => {
   it("lists the active space's tags, read once however much is typed", async () => {
     render(<TagSearchList onSelect={vi.fn()} />)
     expect(screen.getByRole('combobox', { name: t('search.searchTags') })).toHaveFocus()
+    expect(screen.getByPlaceholderText(t('search.searchTags'))).toHaveFocus()
     expect(document.querySelector('.animate-spin')).toBeInTheDocument()
+    expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
 
     await waitFor(() => expect(optionNames()).toEqual(['wiki', 'work', 'workout']))
     expect(document.querySelector('.animate-spin')).not.toBeInTheDocument()
@@ -146,6 +148,8 @@ describe('TagSearchList', () => {
       'true',
     )
     expect(screen.getByRole('option', { name: 'wiki' })).toHaveAttribute('aria-checked', 'false')
+    const ticked = screen.getAllByRole('option').filter((row) => row.querySelector('svg'))
+    expect(ticked.map((row) => row.textContent)).toEqual(['work'])
   })
 
   it('shows the tags of the space it is now in', async () => {

@@ -22,7 +22,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { searchTags, useSpaceTags } from '@/hooks/useSpaceTags'
 import type { TagCacheRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 export function TagSearchList({
@@ -46,7 +45,6 @@ export function TagSearchList({
         value={query}
         onValueChange={setQuery}
         placeholder={t('search.searchTags')}
-        aria-label={t('search.searchTags')}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list mounts only once the user opened a tag filter, so the search box is where they are about to type
         autoFocus={autoFocus}
       />
@@ -56,23 +54,18 @@ export function TagSearchList({
             <Spinner className="mx-auto text-muted-foreground" />
           </div>
         )}
-        {matching.length === 0 && !loading && (
-          <CommandEmpty>{t('search.noTagsFound')}</CommandEmpty>
-        )}
+        {!loading && <CommandEmpty>{t('search.noTagsFound')}</CommandEmpty>}
         {matching.slice(0, PAGINATION_LIMIT).map((tag) => {
-          const selected = isSelected?.(tag) ?? false
+          const selected = isSelected?.(tag)
           return (
             <CommandItem
               key={tag.tag_id}
               value={tag.tag_id}
-              aria-checked={isSelected ? selected : undefined}
+              aria-checked={selected}
               onSelect={() => onSelect(tag)}
             >
               <span className="truncate">{tag.name}</span>
-              <Check
-                aria-hidden="true"
-                className={cn('ml-auto h-4 w-4 shrink-0', !selected && 'invisible')}
-              />
+              {selected && <Check aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />}
             </CommandItem>
           )
         })}

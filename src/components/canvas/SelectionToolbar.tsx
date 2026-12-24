@@ -499,7 +499,7 @@ function CardMenu({
               </li>
               {takesEmoji(pageStore.getState().blocksById.get(only)?.content ?? '') && (
                 <li>
-                  <PopoverMenuItem onClick={choose(() => insertEmoji(only), true)}>
+                  <PopoverMenuItem onClick={choose(() => insertEmoji(only))}>
                     {t('contextMenu.insertEmoji')}
                   </PopoverMenuItem>
                 </li>

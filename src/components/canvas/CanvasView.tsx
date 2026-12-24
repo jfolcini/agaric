@@ -302,7 +302,11 @@ function CanvasSurface({
       {pickingEmoji && (
         <EmojiPickerDialog
           open
-          onOpenChange={setPickingEmoji}
+          onOpenChange={(open) => {
+            setPickingEmoji(open)
+            // It cannot itself: it was opened from a menu row that is gone.
+            if (!open) cardEditor.rovingEditor.editor?.commands.focus()
+          }}
           onSelect={insertEmojiIntoActiveEditor}
         />
       )}

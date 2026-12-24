@@ -21,6 +21,7 @@ import type { PlacedTask } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
+import { t } from '@/lib/i18n'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 
 vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
@@ -136,6 +137,50 @@ describe('a task dragged to a day', () => {
     // 1024 less the gap of 8, the card's 240 and where it started.
     expect(await carriedTo(1000)).toContain('translate3d(664px, 0px, 0)')
     await letGo()
+  })
+
+  it('scrolls the area at whose end it is held, only while it is held, and no box inside', async () => {
+    const reach = (el: HTMLElement) => {
+      el.getBoundingClientRect = () => new DOMRect(0, 0, 800, 500)
+      Object.defineProperties(el, { clientHeight: { value: 500 }, scrollHeight: { value: 5000 } })
+    }
+    render(
+      <div data-slot="scroll-area-viewport" data-testid="area">
+        <div data-testid="box" style={{ overflowY: 'auto' }}>
+          <RescheduleDragSourceProvider>
+            <DayTaskList
+              label="Overdue"
+              titles={new Map()}
+              tasks={[TASK]}
+              onNavigateToPage={onNavigateToPage}
+            />
+          </RescheduleDragSourceProvider>
+        </div>
+      </div>,
+    )
+    const [area, box] = [screen.getByTestId('area'), screen.getByTestId('box')]
+    reach(area)
+    reach(box)
+    const atTheEnd = async () => {
+      await act(async () =>
+        fireEvent.pointerMove(document, { isPrimary: true, clientX: 100, clientY: 499 }),
+      )
+      // Some frames, for either scrolling to show.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    }
+    putUnderPointer(box)
+    await atTheEnd()
+    expect(area.scrollTop).toBe(0)
+
+    await carry(box)
+    await atTheEnd()
+    const reached = area.scrollTop
+    expect(reached).toBeGreaterThan(0)
+    expect(box.scrollTop).toBe(0)
+
+    await letGo()
+    await atTheEnd()
+    expect(area.scrollTop).toBe(reached)
   })
 
   it('goes to a day from a list that is in none', async () => {
@@ -328,6 +373,25 @@ describe('a task dragged to a day', () => {
       await act(async () => fireEvent.touchEnd(checkbox))
       expect(moveTasks).not.toHaveBeenCalled()
     })
+  })
+
+  it('is a block by name when it has no text', async () => {
+    render(
+      <RescheduleDragSourceProvider>
+        <DayTaskList
+          label="Overdue"
+          titles={new Map()}
+          tasks={[{ ...TASK, task: { ...TASK.task, content: null } }]}
+          onNavigateToPage={onNavigateToPage}
+        />
+        <p>Saturday</p>
+      </RescheduleDragSourceProvider>,
+    )
+    await carry(screen.getByText('Saturday'))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('dnd.pickedUp', { block: t('dnd.genericBlock') }),
+    )
+    await letGo()
   })
 
   it('says what is lifted by its shown text, and that a cancelled one went nowhere', async () => {

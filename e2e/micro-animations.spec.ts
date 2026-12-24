@@ -18,6 +18,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  pageTitle,
   test,
   waitForBoot,
 } from './helpers'
@@ -69,6 +70,18 @@ async function openDeleteRow(page: Page): Promise<Locator> {
 test.describe('micro-animations @editor @graph @journal @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('a new view fades in, and so does each page after another', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    const view = page.getByTestId('view-transition-wrapper')
+    await recordAnimations(page)
+    await view.locator('[data-type="block-link"]', { hasText: 'Quick Notes' }).first().click()
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
+    await expect.poll(() => started(view)).toEqual(['view-appear'])
+    await page.keyboard.press('Control+Alt+ArrowLeft')
+    await expect(pageTitle(page)).toHaveText('Getting Started')
+    await expect.poll(() => started(view)).toEqual(['view-appear', 'view-appear'])
   })
 
   test("the bin's lid lifts while Delete is pointed at, and rests again after @pages", async ({

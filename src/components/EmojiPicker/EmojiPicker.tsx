@@ -189,11 +189,9 @@ export interface EmojiPickerProps {
   onSelect: (char: string) => void
   /** Optional class for the outer container. */
   className?: string
-  /** Autofocus the search input on mount (default true). */
-  autoFocusSearch?: boolean
 }
 
-export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: EmojiPickerProps) {
+export function EmojiPicker({ onSelect, className }: EmojiPickerProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const { frequent, push } = useEmojiRecents()
@@ -425,8 +423,6 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t('emojiPicker.search')}
         aria-label={t('emojiPicker.search')}
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- intentional focus-on-open: the picker is an explicitly-invoked dialog and search-first is the primary interaction; mirrors SearchHeader. Caller can opt out via autoFocusSearch={false}.
-        autoFocus={autoFocusSearch}
         onKeyDown={(e) => {
           // ArrowDown from the search box drops into the grid.
           if (e.key === 'ArrowDown' && focusedRowIndex !== undefined) {

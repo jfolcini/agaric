@@ -115,8 +115,6 @@ frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invali
 # autocomplete: a caret at a token's start sits after whitespace, where no anchor exists; at its end the trim loop stops at once, which returns the caret as the fallthrough does
 frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	5	1	if (caret < start || caret >= end) continue
 frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	22	1	if (caret < start || caret >= end) continue
-# TagSearchList: `true` arm: cmdk renders its empty message only while the list holds no item, whatever this check says
-frontend	src/components/filters/forms/TagSearchList.tsx	ConditionalExpression	2	1	{matching.length === 0 && !loading && (
 # usePageBrowserAutoLoad: `true` arm: `undefined >= n` is false, so the null check only satisfies the type
 frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
 # held-caret: both texts compared are built by this function, so a constant prefix leaves their equality as it was
@@ -809,7 +807,7 @@ frontend	src/components/layout/PageBar.tsx	BooleanLiteral	49	1	setTitleShown(ent
 frontend	src/components/layout/PageBar.tsx	LogicalOperator	15	1	setTitleShown(entries.at(-1)?.isIntersecting ?? true)
 frontend	src/components/layout/PageBar.tsx	OptionalChaining	15	1	setTitleShown(entries.at(-1)?.isIntersecting ?? true)
 # PageBar: for the type: the bar is drawn only in the app's shell, which has it.
-frontend	src/components/layout/PageBar.tsx	OptionalChaining	1	1	document.getElementById('main-content')?.focus({ preventScroll: true })
+frontend	src/components/layout/PageBar.tsx	OptionalChaining	1	1	document.getElementById('main-content')?.focus()
 # PageBar: a second gesture sets what is set, one after the bar is gone sets nothing, and a passive listener only spares the browser a wait.
 frontend	src/components/layout/PageBar.tsx	ObjectLiteral	17	1	const options = { passive: true, once: true, signal: gone.signal }
 frontend	src/components/layout/PageBar.tsx	BooleanLiteral	40	1	const options = { passive: true, once: true, signal: gone.signal }
@@ -892,3 +890,13 @@ frontend	src/components/ui/filter-pill.tsx	ConditionalExpression	5	1	if (button)
 frontend	src/components/ui/sidebar.tsx	StringLiteral	51	1	if (isMobile) e.currentTarget.dataset['tapped'] = ''
 # use-sidebar-keyboard: a constant never changes, so it runs the effect as often as an empty list.
 frontend	src/components/ui/sidebar/use-sidebar-keyboard.ts	ArrayDeclaration	4	1	}, [])
+# RescheduleDragSourceProvider: for the type: a drag that is announced has a lifted task.
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	OptionalChaining	11	1	shownText(placed?.task.content ?? '') || t('dnd.genericBlock')
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	OptionalChaining	56	1	onDragCancel: () => t('dnd.cancelled', { block: nameOf(lifted?.placed) }),
+# RescheduleDragSourceProvider: either only takes away the size dnd-kit sets: an empty one is left out, which is `auto`.
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	StringLiteral	17	1	style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	StringLiteral	33	1	style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
+# PageTitleMenu: what the log says, which nobody in the app reads.
+frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)

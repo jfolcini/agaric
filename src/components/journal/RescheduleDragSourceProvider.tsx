@@ -82,7 +82,7 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
       <DndContext
         sensors={sensors}
         autoScroll={false}
-        accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
+        accessibility={{ announcements }}
         onDragStart={({ active, activatorEvent }: DragStartEvent) => {
           const press = getEventCoordinates(activatorEvent)
           if (!press) return

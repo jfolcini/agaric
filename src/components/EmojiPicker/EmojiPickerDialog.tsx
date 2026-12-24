@@ -12,6 +12,10 @@
  * Both shells carry `data-editor-portal`: opened from a block (`/emoji`, the
  * toolbar button), the pick inserts at the roving editor's caret, so taking
  * focus must not unmount that editor (`useEditorBlur`).
+ *
+ * The search box takes the focus as the first control in the shell. With an `autoFocus` of its own
+ * it had it before the shell's focus trap listened, which then could not give it back when an
+ * editor opened together with the picker took it a frame later.
  */
 
 import { useCallback } from 'react'

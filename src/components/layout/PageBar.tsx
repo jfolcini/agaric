@@ -137,7 +137,7 @@ function PageBarName({
   const toTop = () => {
     scrollViewToTop()
     // The name goes once the title is back, and would drop the focus.
-    document.getElementById('main-content')?.focus({ preventScroll: true })
+    document.getElementById('main-content')?.focus()
   }
 
   return (

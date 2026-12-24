@@ -10,12 +10,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
 import { writeText } from '@/lib/clipboard'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { loadSavedViews, saveView } from '@/lib/saved-views'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -310,6 +310,27 @@ describe('SavedViews', () => {
       expect(mockedToastSuccess).toHaveBeenLastCalledWith(
         t('pageBrowser.savedViews.restored', { name: 'My view' }),
       ),
+    )
+  })
+
+  it('says a view is deleted in the language the app has by then', async () => {
+    const before = i18n.language
+    i18n.addResourceBundle('qa', 'translation', {
+      'action.delete': 'QA-DELETE',
+      'pageBrowser.savedViews.deleted': 'QA-DELETED {{name}}',
+    })
+    onTestFinished(async () => {
+      await act(() => i18n.changeLanguage(before))
+      i18n.removeResourceBundle('qa', 'translation')
+    })
+    renderPicker()
+    const user = userEvent.setup()
+    const menu = await openActions(user, 'My view')
+    await act(() => i18n.changeLanguage('qa'))
+    await user.click(within(menu).getByRole('button', { name: 'QA-DELETE' }))
+
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenCalledWith('QA-DELETED My view', expect.anything()),
     )
   })
 
