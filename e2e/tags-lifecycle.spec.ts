@@ -133,6 +133,24 @@ test.describe('Page-header tags (#5236, #5244) @pages @spaces @editor', () => {
     await waitForBoot(page)
   })
 
+  test('the last tag taken off with the keyboard leaves the focus in the header', async ({
+    page,
+  }) => {
+    for (const tagId of [SEED_IDS.TAG_WORK, SEED_IDS.TAG_PERSONAL])
+      await ipc(page, 'add_tag', { blockId: GETTING_STARTED, tagId })
+    await openPage(page, 'Getting Started')
+    const removes = page.getByRole('button', { name: /^Remove tag / })
+    await expect(removes).toHaveCount(2)
+    await removes.first().focus()
+    await page.keyboard.press('Delete')
+    await expect(removes).toHaveCount(1)
+    await expect(removes).toBeFocused()
+    // The page has no properties, so the row and its *Add tag* leave with the last tag.
+    await page.keyboard.press('Delete')
+    await expect(removes).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Page actions', exact: true })).toBeFocused()
+  })
+
   test('a tag created in the header is the one a typed #name applies', async ({ page }) => {
     await ipc(page, 'edit_block', { blockId: GS1, toText: 'Plan' })
     await openPage(page, 'Getting Started')

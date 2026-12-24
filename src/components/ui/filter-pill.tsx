@@ -26,8 +26,8 @@ interface FilterPillOwnProps {
   /** Accessible label for the remove button (e.g., "Remove filter status = TODO"). */
   removeAriaLabel: string
   /**
-   * The pill left with the focus on its ×, and no pill follows to take it.
-   * With it, the focus goes to the next pill's ×; without it, nowhere.
+   * The pill was removed with the focus on its ×, which goes to the next pill's;
+   * this one has no next pill to take it.
    */
   onFocusLost?: (pill: HTMLElement) => void
   tone?: BadgeProps['tone']
@@ -68,10 +68,10 @@ export function FilterPill({
   }
   const passFocusOn = useEffectEvent((button: HTMLButtonElement) => {
     const pill = button.parentElement
-    if (!onFocusLost || !pill || !removed.current || document.activeElement !== button) return
+    if (!pill || !removed.current || document.activeElement !== button) return
     const next = nextRemoveButton(pill)
     if (next) next.focus()
-    else onFocusLost(pill)
+    else onFocusLost?.(pill)
   })
   // A layout cleanup runs before the node is removed.
   useLayoutEffect(() => {

@@ -51,6 +51,7 @@ const defaultProps = {
   onCreateTag: vi.fn(),
   propertyCount: 0,
   onOpenProperties: vi.fn(),
+  returnFocusRef: { current: null },
 }
 
 beforeEach(() => {
@@ -255,7 +256,14 @@ describe('PageTagSection interaction', () => {
     function Tags() {
       const [tags, setTags] = useState([TAG_1, TAG_INHERITED, TAG_2])
       const remove = (id: string) => setTags((all) => all.filter((tag) => tag.id !== id))
-      return <PageTagSection {...defaultProps} appliedTags={tags} onRemoveTag={remove} />
+      return (
+        <PageTagSection
+          {...defaultProps}
+          appliedTags={tags}
+          onRemoveTag={remove}
+          propertyCount={1}
+        />
+      )
     }
     render(<Tags />)
 

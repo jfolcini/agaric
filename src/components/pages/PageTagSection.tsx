@@ -58,6 +58,8 @@ export interface PageTagSectionProps {
   /** The page's property count; with none, the row shows no Properties chip. */
   propertyCount: number
   onOpenProperties: () => void
+  /** Takes the focus of the last chip when the row leaves with it. */
+  returnFocusRef: React.RefObject<HTMLElement | null>
 }
 
 export function PageTagSection({
@@ -73,6 +75,7 @@ export function PageTagSection({
   onCreateTag,
   propertyCount,
   onOpenProperties,
+  returnFocusRef,
 }: PageTagSectionProps) {
   const { t } = useTranslation()
   const addTagRef = useRef<HTMLButtonElement>(null)
@@ -134,7 +137,10 @@ export function PageTagSection({
             key={tag.id}
             tag={tag}
             onRemoveTag={onRemoveTag}
-            onFocusLost={() => addTagRef.current?.focus()}
+            onFocusLost={() => {
+              const rowStays = appliedTags.length > 1 || propertyCount > 0
+              ;(rowStays ? addTagRef : returnFocusRef).current?.focus()
+            }}
           />
         ),
       )}
