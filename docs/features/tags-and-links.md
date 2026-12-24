@@ -215,7 +215,7 @@ It shows from six references up, with the sort and the link kind, or while one o
 | State / Priority | A task state, a priority, or none |
 | Contains | Text in the block |
 | Property | A property from the space's list, compared to a value of its type (a page property has no comparison), or whether the block has it |
-| Created date | Created between two dates |
+| Created date | Created after one date, before another, or between the two ([typed words](journal-and-agenda.md#inline-date-editing) work, as in every date filter) |
 | Has tag / Tag prefix | One tag, or the tags whose names start with some text |
 
 The filter pills combine; *Clear all* removes them.

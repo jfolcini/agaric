@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { FilterGroup } from '@/components/AdvancedQuery/FilterGroup'
@@ -554,7 +555,7 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('Due date'))
       // Default op is OnOrBefore; supply the single date.
-      await user.type(screen.getByLabelText('Date'), '2026-04-01')
+      await typeDate(user, screen.getByLabelText('Date'), '2026-04-01')
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
@@ -588,8 +589,8 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('Scheduled'))
       await user.selectOptions(screen.getByLabelText('Condition'), 'Between')
-      await user.type(screen.getByLabelText('From date'), '2026-01-01')
-      await user.type(screen.getByLabelText('To date'), '2026-03-31')
+      await typeDate(user, screen.getByLabelText('From date'), '2026-01-01')
+      await typeDate(user, screen.getByLabelText('To date'), '2026-03-31')
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
@@ -606,7 +607,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Due date'))
       const apply = screen.getByRole('button', { name: 'Add' })
       expect(apply).toBeDisabled()
-      await user.type(screen.getByLabelText('Date'), '2026-04-01')
+      await typeDate(user, screen.getByLabelText('Date'), '2026-04-01')
       expect(apply).toBeEnabled()
     })
 
@@ -617,7 +618,7 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Created'))
-      await user.type(screen.getByLabelText('Created after'), '2026-01-01')
+      await typeDate(user, screen.getByLabelText('Created after'), '2026-01-01')
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
@@ -634,8 +635,8 @@ describe('AddFilterPopover', () => {
       await openPopover(user)
 
       await user.click(screen.getByText('Created'))
-      await user.type(screen.getByLabelText('Created after'), '2026-01-01')
-      await user.type(screen.getByLabelText('Created before'), '2026-06-01')
+      await typeDate(user, screen.getByLabelText('Created after'), '2026-01-01')
+      await typeDate(user, screen.getByLabelText('Created before'), '2026-06-01')
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
@@ -653,7 +654,7 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByText('Created'))
       const apply = screen.getByRole('button', { name: 'Add' })
       expect(apply).toBeDisabled()
-      await user.type(screen.getByLabelText('Created before'), '2026-06-01')
+      await typeDate(user, screen.getByLabelText('Created before'), '2026-06-01')
       expect(apply).toBeEnabled()
     })
 
@@ -753,9 +754,7 @@ describe('AddFilterPopover', () => {
       await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toContain('Lte'))
       await user.selectOptions(select, 'Lte')
 
-      const valueInput = screen.getByLabelText('Value') as HTMLInputElement
-      expect(valueInput).toHaveAttribute('type', 'date')
-      await user.type(valueInput, '2026-03-01')
+      await typeDate(user, screen.getByRole('button', { name: 'Value' }), '2026-03-01')
       await user.click(screen.getByRole('button', { name: 'Add' }))
 
       expect(onAddFilter).toHaveBeenCalledWith({
@@ -877,19 +876,8 @@ describe('AddFilterPopover', () => {
     // The OPERAND is reconciled alongside the operator. The
     // operator reconciliation above landed in #4553; the value box was left
     // alone, so `3` typed against a `number`-declared key survived into a
-    // `date`-declared one. `<input type="date">` renders a value it cannot
-    // parse as BLANK, so the user saw an empty date field while the state
-    // behind it was still `"3"` — Apply stayed enabled and emitted
-    // `Date("3")`, a comparison against a date nobody typed.
-    //
-    // Both assertions below redden on the unfixed derivation, but only one of
-    // them does so in EVERY environment. `<input type="date">` value
-    // sanitization is what makes the bug invisible in a real browser, and
-    // happy-dom does not implement it (it hands back the raw `"3"`), so the
-    // value assertion is a happy-dom-specific bonus — verified red, not
-    // assumed. The disabled Apply button is the environment-independent half:
-    // it distinguishes "the operand is gone" from "the operand is merely
-    // unrenderable", which is exactly the distinction the browser hides.
+    // `date`-declared one, and Apply emitted `Date("3")`, a comparison against
+    // a date nobody typed.
     it('clears the operand when the key changes tier (#4571)', async () => {
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
@@ -913,11 +901,10 @@ describe('AddFilterPopover', () => {
       // Retype it as a DECLARED date key — another tier, another control.
       await pickKey(user, 'deadline')
       await waitFor(() => {
-        expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'date')
+        expect(screen.getByRole('button', { name: 'Value' })).toHaveTextContent(
+          t('taskRow.menuPickDate'),
+        )
       })
-      expect(screen.getByLabelText('Value')).toHaveValue('')
-      // The operand really is gone, not merely unrenderable: Apply is gated on
-      // a non-blank value for a value-bearing operator.
       expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
     })
 

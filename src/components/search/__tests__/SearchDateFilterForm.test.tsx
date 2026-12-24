@@ -25,6 +25,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { typeDate } from '@/__tests__/helpers/date-field'
 import {
   SearchDateFilterForm,
   type SearchDateFilterFormProps,
@@ -102,7 +103,7 @@ describe('SearchDateFilterForm — op shape', () => {
     const { onAddFilter } = setup('scheduled')
     await user.selectOptions(shapeSelect(), 'op')
     await user.selectOptions(opSelect(), '>=')
-    await user.type(dateInput(), '2026-01-01')
+    await typeDate(user, dateInput(), '2026-01-01')
     expect(addButton()).toBeEnabled()
     await user.click(addButton())
     expect(onAddFilter).toHaveBeenCalledWith({
@@ -173,7 +174,7 @@ describe('SearchDateFilterForm — edited', () => {
     await user.selectOptions(shapeSelect(), 'op')
     expect(addButton()).toBeDisabled()
     await user.selectOptions(opSelect(), '<')
-    await user.type(dateInput(), '2026-01-01')
+    await typeDate(user, dateInput(), '2026-01-01')
     await user.click(addButton())
     expect(onAddFilter).toHaveBeenCalledWith(parse('edited:<2026-01-01', [0, 0]))
   })

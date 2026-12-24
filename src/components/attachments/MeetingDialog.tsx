@@ -14,6 +14,7 @@ import type React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -199,15 +200,16 @@ export function MeetingDialog({
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor={field('date')}>{t('meeting.dateLabel')}</Label>
-                <Input
+                <DateField
                   id={field('date')}
-                  type="date"
-                  required
+                  inSheet
+                  className="h-9 text-sm"
                   value={date}
-                  onChange={(e) => {
+                  onPick={(day) => {
                     dateTouched.current = true
-                    setDate(e.target.value)
+                    setDate(day)
                   }}
+                  ariaLabel={t('meeting.dateLabel')}
                 />
               </div>
               <div className="flex flex-col gap-1">
