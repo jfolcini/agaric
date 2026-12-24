@@ -218,6 +218,13 @@ test.describe(() => {
     ])
   }
 
+  /** Its notes stay where they are only once Monday, above them, lists its task. */
+  async function openWednesday(page: Page): Promise<void> {
+    await openNextWeek(page)
+    await expect(row(day(page, MONDAY), 'Second task')).toBeVisible()
+    await day(page, WEDNESDAY).scrollIntoViewIfNeeded()
+  }
+
   test('in Day a task in the notes goes to the tabs that are a day, and to no other place @journal @editor', async ({
     page,
   }) => {
@@ -264,8 +271,7 @@ test.describe(() => {
   }) => {
     await waitForBoot(page)
     const [first, second, , line] = (await writeWednesday(page)) as [string, string, string, string]
-    await openNextWeek(page)
-    await day(page, WEDNESDAY).scrollIntoViewIfNeeded()
+    await openWednesday(page)
     const order = () =>
       day(page, WEDNESDAY)
         .getByTestId('sortable-block')
@@ -308,8 +314,7 @@ test.describe(() => {
       string,
       string,
     ]
-    await openNextWeek(page)
-    await day(page, WEDNESDAY).scrollIntoViewIfNeeded()
+    await openWednesday(page)
     for (const id of [first, second, third, line]) {
       await block(page, id)
         .getByTestId('block-static')
@@ -831,6 +836,8 @@ test.describe('With a finger @journal @mobile', () => {
     const noDate = page.getByTestId('due-panel-tab-noDate')
     // The panel from its tabs on, its rows clear of the toasts.
     const showPanel = () => page.getByTestId('due-panel').evaluate((el) => el.scrollIntoView())
+    // The day's own rows are drawn first; the other open tasks come in above them.
+    await expect(noDate).toHaveText('No date 1')
     await showPanel()
     const from = await centerOf(task, 'the task')
     await withTouch(page, async (touch) => {

@@ -813,7 +813,7 @@ fn tool_desc_get_page() -> ToolDescription {
             "additionalProperties": false,
             "required": ["page_id", "space_id"],
             "properties": {
-                "page_id": { "type": "string", "description": "ULID of the page block." },
+                "page_id": { "type": "string", "description": "ULID of the page block, or its title or alias." },
                 "space_id": {
                     "type": "string",
                     "description": "ULID of the space the page belongs to. A page in another space is rejected with a Validation error.",
@@ -992,7 +992,7 @@ fn tool_desc_list_backlinks() -> ToolDescription {
             "additionalProperties": false,
             "required": ["block_id", "space_id"],
             "properties": {
-                "block_id": { "type": "string", "description": "ULID of the target block/page." },
+                "block_id": { "type": "string", "description": "ULID of the target block, or a page's ULID, title or alias." },
                 "cursor": { "type": "string", "description": "Opaque pagination cursor from a prior response." },
                 "limit": {
                     "type": "integer",
@@ -1077,7 +1077,8 @@ fn tool_desc_get_agenda() -> ToolDescription {
              in the range (done and cancelled tasks excluded), plus each later occurrence of a repeating \
              task in the range. One row per (date, block, source): `source` names the date \
              field (`due_date` or `scheduled_date`); `projected` is false for the block's own \
-             date and true for a later occurrence of a repeating task."
+             date and true for a later occurrence of a repeating task. `page_title` names the \
+             page the block is on."
                 .to_string(),
         input_schema: json!({
             "type": "object",
@@ -1182,7 +1183,7 @@ fn tool_desc_get_page_markdown() -> ToolDescription {
             "additionalProperties": false,
             "required": ["page_id", "space_id"],
             "properties": {
-                "page_id": { "type": "string", "description": "ULID of the page block." },
+                "page_id": { "type": "string", "description": "ULID of the page block, or its title or alias." },
                 "space_id": {
                     "type": "string",
                     "description": "ULID of the space the page belongs to. A page in another space is rejected with a Validation error.",
@@ -1512,9 +1513,16 @@ impl From<PageWithMetadataRow> for PageListRow {
 async fn handle_get_page(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
     let args: GetPageArgs = parse_args(TOOL_GET_PAGE, args)?;
     let limit = validate_limit(TOOL_GET_PAGE, args.limit, LIST_RESULT_CAP)?;
-    // Normalise ULID-shaped IDs to uppercase at the MCP boundary.
-    let page_id = normalize_ulid_arg(&args.page_id);
     let space_id = SpaceId::from_string(args.space_id)?;
+    let page_id = resolve_id_arg(
+        pool,
+        TOOL_GET_PAGE,
+        "page_id",
+        &args.page_id,
+        Named::Page,
+        space_id.as_str(),
+    )
+    .await?;
     // `get_page_inner` rejects a page outside `space_id` (Validation).
     let mut resp = get_page_inner(pool, &page_id, space_id.as_str(), args.cursor, limit).await?;
     let cut_at = cap_children_bytes(&mut resp.children)?;
@@ -1644,8 +1652,16 @@ async fn with_metadata(
 
 async fn handle_get_page_markdown(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
     let args: GetPageMarkdownArgs = parse_args(TOOL_GET_PAGE_MARKDOWN, args)?;
-    let page_id = normalize_ulid_arg(&args.page_id);
     let space_id = SpaceId::from_string(args.space_id)?;
+    let page_id = resolve_id_arg(
+        pool,
+        TOOL_GET_PAGE_MARKDOWN,
+        "page_id",
+        &args.page_id,
+        Named::Page,
+        space_id.as_str(),
+    )
+    .await?;
     validate_block_in_space(pool, &page_id, space_id.as_str()).await?;
     let page = get_page_for_agent_inner(pool, &page_id, args.cursor.as_deref(), RESPONSE_BYTES_CAP)
         .await?;
@@ -1937,12 +1953,21 @@ async fn handle_get_block(pool: &SqlitePool, args: Value) -> Result<Value, AppEr
 async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
     let args: ListBacklinksArgs = parse_args(TOOL_LIST_BACKLINKS, args)?;
     let limit = validate_limit(TOOL_LIST_BACKLINKS, args.limit, LIST_RESULT_CAP)?;
-    // Parse, don't wave through. `list_backlinks_grouped_inner`
-    // rejects only an EMPTY `block_id`; a malformed one binds a string that
-    // matches nothing and comes back as an empty grouped response, which an
-    // agent reads as "this block has no backlinks" and does not retry.
-    let block_id = BlockId::from_string(args.block_id)?;
-    let scope = SpaceScope::Active(SpaceId::from_string(args.space_id)?);
+    let space_id = SpaceId::from_string(args.space_id)?;
+    // Refuses a string that is neither an id nor a page's name.
+    // `list_backlinks_grouped_inner` rejects only an EMPTY id, and answers any other
+    // with no groups, which an agent reads as "this block has no backlinks".
+    let block_id = resolve_id_arg(
+        pool,
+        TOOL_LIST_BACKLINKS,
+        "block_id",
+        &args.block_id,
+        Named::Page,
+        space_id.as_str(),
+    )
+    .await?;
+    let block_id = BlockId::from_trusted(&block_id);
+    let scope = SpaceScope::Active(space_id);
     let mut resp =
         list_backlinks_grouped_inner(pool, block_id, None, None, args.cursor, limit, &scope, None)
             .await?;
@@ -1988,7 +2013,8 @@ async fn handle_list_property_defs(pool: &SqlitePool, args: Value) -> Result<Val
 async fn handle_get_agenda(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
     let args: GetAgendaArgs = parse_args(TOOL_GET_AGENDA, args)?;
     let limit = validate_limit(TOOL_GET_AGENDA, args.limit, AGENDA_RESULT_CAP)?;
-    let scope = SpaceScope::Active(SpaceId::from_string(args.space_id)?);
+    let space_id = SpaceId::from_string(args.space_id)?;
+    let scope = SpaceScope::Active(space_id.clone());
     let resp = agenda_range_inner(
         pool,
         args.start_date,
@@ -1998,7 +2024,20 @@ async fn handle_get_agenda(pool: &SqlitePool, args: Value) -> Result<Value, AppE
         &scope,
     )
     .await?;
-    to_tool_result(&resp)
+    let page_ids = resp
+        .items
+        .iter()
+        .filter_map(|entry| entry.block.page_id.as_ref().map(BlockId::as_str));
+    let titles = page_titles(pool, page_ids, &space_id).await?;
+    let mut result = to_tool_result(&resp)?;
+    let rows = result["items"].as_array_mut().into_iter().flatten();
+    for (row, entry) in rows.zip(&resp.items) {
+        let page_id = entry.block.page_id.as_ref();
+        if let Some(Some(title)) = page_id.and_then(|id| titles.get(id.as_str())) {
+            row["page_title"] = json!(title);
+        }
+    }
+    Ok(result)
 }
 
 /// Handle the `journal_for_date` MCP tool call.

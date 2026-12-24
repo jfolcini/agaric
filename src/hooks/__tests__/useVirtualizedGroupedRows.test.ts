@@ -82,7 +82,6 @@ function renderGroupedRows(
   initial: HookProps,
   listRef: { current: HTMLElement | null } = { current: null },
 ) {
-  const scrollParentRef = { current: null }
   return renderHook(
     (props: HookProps) =>
       useVirtualizedGroupedRows({
@@ -94,7 +93,7 @@ function renderGroupedRows(
         itemHeight: 44,
         focusedIndex: props.focusedIndex,
         listRef,
-        scrollParentRef,
+        scroller: null,
       }),
     { initialProps: initial },
   )
@@ -273,7 +272,7 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
 describe('useVirtualizedGroupedRows — memo stability', () => {
   it('keeps virtualRows identity across re-renders with fresh inline accessors', () => {
     const groups = makeGroups(['A', 2])
-    const scrollParentRef = { current: null }
+    const listRef = { current: null }
     const { result, rerender } = renderHook(
       ({ focusedIndex }: { focusedIndex: number }) =>
         useVirtualizedGroupedRows({
@@ -285,8 +284,8 @@ describe('useVirtualizedGroupedRows — memo stability', () => {
           headerHeight: 32,
           itemHeight: 44,
           focusedIndex,
-          listRef: scrollParentRef,
-          scrollParentRef,
+          listRef,
+          scroller: null,
         }),
       { initialProps: { focusedIndex: -1 } },
     )
@@ -322,7 +321,7 @@ describe('useVirtualizedGroupedRows — focused row stays mounted (#5302)', () =
         focusedIndex: -1,
         listRef: { current: list },
         // The page, which holds every list.
-        scrollParentRef: { current: document.body as HTMLDivElement },
+        scroller: document.body as HTMLDivElement,
       }),
     )
     const rangeExtractor = rangeExtractors.at(-1)

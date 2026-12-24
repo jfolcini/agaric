@@ -15,7 +15,7 @@ import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
 import { ActivityFeed } from '@/components/agent-access/ActivityFeed'
-import type { ActivityEntry } from '@/hooks/useMcpActivityFeed'
+import { type ActivityEntry, opsRevertedFromFeed } from '@/hooks/useMcpActivityFeed'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
@@ -73,6 +73,7 @@ const UNDOABLE: ActivityEntry = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  opsRevertedFromFeed.clear()
 })
 
 afterEach(() => {
@@ -133,6 +134,21 @@ describe('ActivityFeed', () => {
       expect(mockRevert).toHaveBeenCalledWith([UNDOABLE.opRef])
       expect(mockNotify.success).toHaveBeenCalled()
     })
+  })
+
+  it('keeps an undone action undone after the tab is left and opened again', async () => {
+    const user = userEvent.setup()
+    mockRevert.mockResolvedValue(ok([]))
+    const { unmount } = render(<ActivityFeed entries={[UNDOABLE]} />)
+    await user.click(screen.getByTestId('mcp-activity-undo'))
+    await waitFor(() => {
+      expect(screen.queryByTestId('mcp-activity-undo')).toBeNull()
+    })
+    unmount()
+
+    render(<ActivityFeed entries={[UNDOABLE]} />)
+    expect(screen.getByTestId('mcp-activity-row')).toBeInTheDocument()
+    expect(screen.queryByTestId('mcp-activity-undo')).toBeNull()
   })
 
   // #1270 error-path: a rejected revertOps must surface a failure

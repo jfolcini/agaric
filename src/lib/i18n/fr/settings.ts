@@ -292,7 +292,7 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.add': 'Ajouter un agent',
   'agentAccess.agents.empty': 'Aucun agent pour l’instant',
   'agentAccess.agents.emptyDescription':
-    'Ajoutez un agent par client, puis remplacez les entrées agaric-ro et agaric-rw de ce client par la configuration de l’agent.',
+    'Ajoutez un agent par client, puis copiez sa configuration dans ce client. Si le client a encore les entrées agaric-ro et agaric-rw, supprimez-les.',
   'agentAccess.agents.modeReadOnly': 'Lecture seule',
   'agentAccess.agents.modeReadWrite': 'Lecture et écriture',
   'agentAccess.agents.allSpaces': 'Tous les espaces',

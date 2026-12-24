@@ -479,7 +479,7 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.add': 'Add agent',
   'agentAccess.agents.empty': 'No agents yet',
   'agentAccess.agents.emptyDescription':
-    "Add one agent per client, then replace that client's agaric-ro and agaric-rw entries with the agent's config.",
+    'Add one agent per client, then copy its config into that client. If the client still has agaric-ro and agaric-rw entries, remove them.',
 
   // Translators: Agent row details: access badge (also the options of the Access toggle in the
   // Add agent dialog), which spaces it may use, and when it was last used ({{when}} = a
