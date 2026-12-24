@@ -730,3 +730,8 @@ frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	20	1	<Laz
 frontend	src/editor/page-mode/PageModeEditor.tsx	EqualityOperator	20	1	<LazyOverlay open={historyBlockId !== null} name="Block history" nameKey="history.title">
 # onboarding.ts: the event's name is read from this constant at both ends.
 frontend	src/lib/onboarding.ts	StringLiteral	37	1	export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'
+# page-tree.ts: a page without a title is in no folder, and any text without a slash is in none either.
+frontend	src/lib/page-tree.ts	StringLiteral	26	1	const title = content ?? ''
+# preferences.ts: a stored value that is not on the list falls back to the default, which is this value.
+frontend	src/lib/preferences.ts	StringLiteral	40	1	const TAG_SORTS: readonly TagSort[] = ['name', 'use']
+frontend	src/lib/preferences.ts	StringLiteral	53	1	const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
