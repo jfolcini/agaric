@@ -1076,7 +1076,7 @@ jobs:
       # Leaves PR gates their runners beside the other deep lanes still
       # running; uncapped, the shards held the account's runners for hours and
       # queued every PR gate behind them.
-      max-parallel: 4
+      max-parallel: 14
       matrix:
         # #3393 — the shard counts are DERIVED, not guessed. A shard's
         # capacity is floor((MUTANTS_WALL_BUDGET - baseline) / one viable
