@@ -270,6 +270,7 @@ export const editor: Record<string, string> = {
   'suggestion.noResults.blockRef':
     'Nenhum resultado — referências de bloco só podem apontar para blocos existentes',
   'suggestion.noResults.emoji': 'Nenhum emoji correspondente',
+  'suggestion.hint.headings': 'Digite # após o nome de uma página para ver os títulos dela',
   'suggestion.hint.minChars': 'Digite pelo menos 2 caracteres para pesquisar',
   'suggestion.results.count_one': 'Resultados disponíveis: {{count}}',
   'suggestion.results.count_other': '{{count}} resultados disponíveis',

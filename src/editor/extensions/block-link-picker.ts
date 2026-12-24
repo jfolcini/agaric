@@ -22,6 +22,9 @@
  * `[[Page#^ULID]]` store the block ref `((ULID))`, or the embed
  * `{{embed ((ULID))}}`, and so does `[[#Heading]]` for the editor's own page.
  * An anchor that names no block links the page, and `[[#Heading]]` stays text.
+ *
+ * A `#` after a page's name in the popup lists that page's headings
+ * (`searchHeadings`), and a pick refs the heading's block.
  */
 
 import { type Content, type Editor, Extension, InputRule, type Range } from '@tiptap/core'
@@ -59,7 +62,11 @@ export interface BlockLinkPickerOptions {
   findAnchor?:
     | ((pageId: string | undefined, anchor: string) => Promise<string | undefined>)
     | undefined
+  /** The headings holding `text` on page `pageId`, or on the editor's own page when undefined. */
+  searchHeadings?: SearchHeadings | undefined
 }
+
+export type SearchHeadings = (pageId: string | undefined, text: string) => Promise<PickerItem[]>
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -118,6 +125,37 @@ export async function itemsWithTypedDay(
     dayItem,
     ...others.filter((item) => item !== named),
   ]
+}
+
+/**
+ * The popup's rows for `query`. Up to a `#` they are the pages. After it, they
+ * are the headings of the page before it (the one of that name, else the first
+ * found) or, with nothing before it, of the editor's own page, whose pages show
+ * when it has none; the page itself
+ * follows until a heading's text is typed, and stands alone when none holds it.
+ * A page whose title holds the `#` comes first.
+ */
+export async function linkItems(
+  { items, searchHeadings }: Pick<BlockLinkPickerOptions, 'items' | 'searchHeadings'>,
+  query: string,
+): Promise<PickerItem[]> {
+  const base = parseTypedLink(query)?.base
+  const name = (query.split('|', 1)[0] ?? '').trim()
+  const hash = name.indexOf('#')
+  if (hash < 0 || searchHeadings === undefined) return itemsWithTypedDay(items, base ?? query)
+  const text = name.slice(hash + 1).trim()
+  if (base === undefined) {
+    const own = await searchHeadings(undefined, text)
+    return own.length > 0 ? own : itemsWithTypedDay(items, query)
+  }
+  const pages = await itemsWithTypedDay(items, base)
+  const page = matchBlockLinkItem(pages, base) ?? pages.find((item) => !item.isCreate)
+  if (page === undefined) return pages
+  const titled = pages.filter((item) => nameKey(item.title ?? item.label).includes(nameKey(name)))
+  const headings = await searchHeadings(page.id, text)
+  for (const item of headings) item.breadcrumb = page.label
+  const withPage = (text === '' || headings.length === 0) && !titled.includes(page)
+  return [...titled, ...headings, ...(withPage ? [page] : [])]
 }
 
 /** What a typed `[[…]]` body means (#5160 D9, D10). */
@@ -304,6 +342,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
       items: () => [],
       onCreate: undefined,
       findAnchor: undefined,
+      searchHeadings: undefined,
     }
   },
 
@@ -429,10 +468,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
         // `#[[` starts a tag, not a page link.
         allow: ({ state, range }) => state.doc.textBetween(range.from - 1, range.from) !== '#',
         editor: this.editor,
-        // The popup searches the base name: a `|label` or `#anchor` typed after
-        // it is not part of any title.
-        items: (query) =>
-          itemsWithTypedDay(extensionOptions.items, parseTypedLink(query)?.base ?? query),
+        items: (query) => linkItems(extensionOptions, query),
         command: ({ editor, range, props }) => {
           const item = props as PickerItem
           const body = typedBodyAt(editor, range)
@@ -442,7 +478,14 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
           const replaced = embed ? { from: range.from - 1, to: range.to } : range
           const anchor = body === null ? undefined : pickedLinkAnchor(item, body)
           const { findAnchor } = extensionOptions
-          if (item.isCreate && extensionOptions.onCreate) {
+          if (item.isBlock) {
+            editor
+              .chain()
+              .focus()
+              .deleteRange(replaced)
+              .insertContent(blockRefContent(item.id, embed))
+              .run()
+          } else if (item.isCreate && extensionOptions.onCreate) {
             const label = item.title ?? typed?.base ?? item.label
             resolveRangeToPickerToken({
               editor,

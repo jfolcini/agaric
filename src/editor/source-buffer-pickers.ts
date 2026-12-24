@@ -12,9 +12,9 @@ import { type EditorState, PluginKey } from '@tiptap/pm/state'
 
 import { completedTag } from '@/editor/extensions/at-tag-picker'
 import {
-  itemsWithTypedDay,
-  parseTypedLink,
+  linkItems,
   pickedLinkLabel,
+  type SearchHeadings,
 } from '@/editor/extensions/block-link-picker'
 import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import { fenceBefore } from '@/editor/source-buffer-blocks'
@@ -29,6 +29,8 @@ export interface SourceBufferPickersOptions {
   searchPages: Search
   searchTags: Search
   searchBlockRefs: Search
+  /** The headings `[[Page#` lists; none lists the pages alone. */
+  searchHeadings?: SearchHeadings
 }
 
 const pagePickerKey = new PluginKey('sourcePagePicker')
@@ -125,10 +127,12 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
           !insideUlidToken(state.doc, range.to),
         editor,
         items: (query) =>
-          itemsWithTypedDay(options.searchPages, parseTypedLink(query)?.base ?? query),
+          linkItems({ items: options.searchPages, searchHeadings: options.searchHeadings }, query),
         command: ({ editor: ed, range, props }) => {
           const typed = ed.state.doc.textBetween(range.from + 2, range.to)
-          insertText(ed, pagePickerKey, range, pageLinkText(props as PickerItem, typed))
+          const item = props as PickerItem
+          const text = item.isBlock ? `((${item.id}))` : pageLinkText(item, typed)
+          insertText(ed, pagePickerKey, range, text)
         },
       }),
       createPickerPlugin({

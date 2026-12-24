@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { PageSourceToolbar } from '@/components/pages/PageSourceToolbar'
+import { searchHeadings } from '@/editor/anchor-block'
 import {
   linesContent,
   readLines,
@@ -76,7 +77,12 @@ export function PageSourceBuffer({
   const [options] = useState(() => ({
     extensions: [
       ...sourceBufferExtensions(pageIds),
-      SourceBufferPickers.configure({ searchPages, searchTags, searchBlockRefs }),
+      SourceBufferPickers.configure({
+        searchPages,
+        searchTags,
+        searchBlockRefs,
+        searchHeadings: (ofPage, text) => searchHeadings(ofPage ?? pageId, text),
+      }),
     ],
     content: linesContent(initial),
     autofocus: 'start' as const,
