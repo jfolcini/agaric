@@ -52,8 +52,8 @@
 #   its own reporter is scheduled is still reported.
 # * No `concurrency:` group, deliberately. Any concurrency control is a way for
 #   this run to be CANCELLED by a later trigger, and a cancelled watchdog is a
-#   silent watchdog. The job is one Node process and two `gh` calls per watched
-#   workflow; there is nothing to save by collapsing runs.
+#   silent watchdog. The job takes seconds; there is nothing to save by
+#   collapsing runs.
 # * The watchdog watches ITSELF, judged against its PREVIOUS scheduled run
 #   (`--exclude-run-id` drops the in-flight one — without that it would grade
 #   its own currently-running run and could never fail). A skipped day reads as
