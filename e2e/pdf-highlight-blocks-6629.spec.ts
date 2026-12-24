@@ -272,6 +272,25 @@ test.describe('A PDF highlight or comment becomes a block that links back to its
     )
   })
 
+  test('a reader opened again highlights as the first one did', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Open file report.pdf' }).click()
+    const reader = activeDialog(page)
+    await expect(reader.getByTestId('pdf-page-indicator')).toContainText('1 / 2', {
+      timeout: 15000,
+    })
+    await reader.getByTestId('pdf-tool-highlight').click()
+    await highlightTextOfPage(page, 1, 'Page one')
+    // The delete button's icon is in the button, not under it.
+    const remove = reader.locator('.editToolbar .deleteButton')
+    await expect(remove).toBeVisible()
+    expect(await remove.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+    await reader.getByRole('button', { name: 'Close' }).click()
+    await expect(reader).toBeHidden()
+
+    expectPageTwoHighlight(await highlightBlocksOf(page, await highlightPageTwoAndSave(page)))
+  })
+
   test('undo takes the block back and leaves the PDF', async ({ page }) => {
     await openPage(page, 'Getting Started')
     const first = await highlightPageTwoAndSave(page)
