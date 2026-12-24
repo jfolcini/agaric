@@ -684,3 +684,11 @@ frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanL
 # use-block-auto-create-first-block: a listener left behind only sets a ref that the next page clears and nothing reads once the tree is gone
 frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	60	1	document.removeEventListener('pointerdown', onPointerDown, true)
 frontend	src/components/block-tree/use-block-auto-create-first-block.ts	StringLiteral	30	1	document.removeEventListener('pointerdown', onPointerDown, true)
+# block-link: watching the same page anew shows the same icon; the `false` arm shares this key and is killed
+frontend	src/editor/extensions/block-link.ts	ConditionalExpression	5	1	if (blockId !== currentId) {
+# held-caret: both are null only for equal documents, which the line above has answered; the check is for the type
+frontend	src/editor/held-caret.ts	ConditionalExpression	23	1	if (start === null || end === null || pos <= start) return pos
+frontend	src/editor/held-caret.ts	ConditionalExpression	5	1	if (start === null || end === null || pos <= start) return pos
+frontend	src/editor/held-caret.ts	LogicalOperator	5	1	if (start === null || end === null || pos <= start) return pos
+# insert-emoji: a parsed text always has a block, an empty one an empty paragraph; the `?.` is for the type
+frontend	src/editor/insert-emoji.ts	OptionalChaining	2	1	!parse(content).content?.every(({ type }) => type === 'math_block' || type === 'horizontalRule')
