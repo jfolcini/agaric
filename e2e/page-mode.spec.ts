@@ -622,6 +622,56 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
     await expect(page.locator(`${EDITOR} [data-testid="block-ref-chip"]`)).toHaveText('beta')
   })
 
+  test('blocks starting with a literal marker keep it, and a task its state, when a cut is undone or pasted', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedRows(page, 'Literal markers', [
+      [0, 'alpha'],
+      [0, '[x] means unknown'],
+      [0, 'key:: value'],
+      [0, 'a real task'],
+      [0, 'omega'],
+    ])
+    await ipc(page, 'set_todo_state', { blockId: ids[3], state: 'DOING' })
+    const states = () =>
+      Promise.all(
+        ids.map(
+          async (blockId) =>
+            (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state,
+        ),
+      )
+    const stored = async () =>
+      (await backend(page, pageId)).map((b) => [b.id, b.text.replaceAll('\\', '')])
+    // Leaving the page commits what was typed, and coming back waits for that save.
+    const reopen = async () => {
+      await openPageByTitle(page, 'Getting Started')
+      await openInPageMode(page, 'Literal markers', 5)
+    }
+    const before = await stored()
+    const [alpha, literal, line, task, omega] = before
+    await openInPageMode(page, 'Literal markers', 5)
+
+    await selectBlocks(page, 1, 4)
+    await page.keyboard.press('Control+x')
+    await expect.poll(stored).toEqual([alpha, omega])
+    await page.keyboard.press('Control+z')
+    await expect.poll(stored).toEqual(before)
+    await reopen()
+    expect(await stored()).toEqual(before)
+    expect(await states()).toEqual([null, null, null, 'DOING', null])
+
+    await selectBlocks(page, 1, 4)
+    await page.keyboard.press('Control+x')
+    await expect.poll(stored).toEqual([alpha, omega])
+    await caret(page, 0, 0)
+    await page.keyboard.press('Control+v')
+    await expect.poll(stored).toEqual([literal, line, task, alpha, omega])
+
+    await reopen()
+    expect(await stored()).toEqual([literal, line, task, alpha, omega])
+    expect(await states()).toEqual([null, null, null, 'DOING', null])
+  })
+
   test('paragraphs pasted from outside become blocks, at the depth pasted into', async ({
     page,
   }) => {
