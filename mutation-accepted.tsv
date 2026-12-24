@@ -897,7 +897,7 @@ frontend	src/components/journal/RescheduleDragSourceProvider.tsx	OptionalChainin
 frontend	src/components/journal/RescheduleDragSourceProvider.tsx	StringLiteral	17	1	style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
 frontend	src/components/journal/RescheduleDragSourceProvider.tsx	StringLiteral	33	1	style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
 # RescheduleDragSourceProvider: without the text dnd-kit hides an absent one where the code hides an empty one: the same page.
-frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	58	1	accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
+frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	59	1	accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
 # PageTitleMenu: what the log says, which nobody in the app reads.
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
