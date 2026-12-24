@@ -1,4 +1,4 @@
-# Session 5224 — One date field everywhere
+# Session 5241 — One date field everywhere
 
 The date line of #7603, finished: Search's and the References panel's date filters, a property filter's date value, the query builder's *Add filter*, *New meeting* and the Pages selection's *Set property* used the browser's own date field, which reads none of `tom`, `3d` or `eow`. They all use `DateField` now, as does the gallery's date row.
 
