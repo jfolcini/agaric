@@ -2,7 +2,7 @@
 //!
 //! ## Single-row-per-`block_id` invariant (#345 / C6)
 //!
-//! `fts_blocks` is an FTS5 virtual table (migration `0006_fts5_trigram.sql`).
+//! `fts_blocks` is an FTS5 virtual table (migration `0143_fts_ignore_accents.sql`).
 //! FTS5 tables **cannot carry a `UNIQUE` constraint** (nor any other
 //! constraint), so the database does NOT enforce "exactly one row per
 //! `block_id`". That invariant holds ONLY by convention: **every write path

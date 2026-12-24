@@ -86,7 +86,7 @@ function plainLetters(s: string): string {
 
 /** `term` as a pattern for {@link plainLetters} text, accents ignored. */
 function termPattern(term: string): string {
-  const plain = plainLetters(term.normalize('NFC')).replace(/([a-z])[\u0300-\u036F]+/gi, '$1')
+  const plain = plainLetters(term).replace(/([a-z])[\u0300-\u036F]+/gi, '$1')
   return escapeRegExp(plain).replace(/[a-z]/gi, '$&[\\u0300-\\u036F]*')
 }
 
@@ -132,9 +132,15 @@ interface Mention {
   index: number
 }
 
+/** `s` to compare by its letters and their accents. */
+function spelling(s: string): string {
+  return s.normalize('NFC').toLowerCase()
+}
+
 /**
  * The first whole-word mention of `term` in `content` that is not inside a
- * stored link: a title inside another link's label is FTS text, so
+ * stored link, one with the term's own accents before any other (*papa* and
+ * *papá* are two words): a title inside another link's label is FTS text, so
  * the block surfaces here, but splicing `[[id]]` into that label breaks the
  * token.
  */
@@ -142,12 +148,10 @@ function firstMentionOutsideLinks(content: string, term: string): Mention | null
   const links = [...content.matchAll(STORED_LINK_RE)].map(
     (m) => [m.index, m.index + m[0].length] as const,
   )
-  for (const m of plainLetters(content).matchAll(buildBoundaryRegex(term))) {
-    if (!links.some(([start, end]) => m.index >= start && m.index < end)) {
-      return { words: content.slice(m.index, m.index + m[0].length), index: m.index }
-    }
-  }
-  return null
+  const mentions = [...plainLetters(content).matchAll(buildBoundaryRegex(term))]
+    .filter((m) => !links.some(([start, end]) => m.index >= start && m.index < end))
+    .map((m) => ({ words: content.slice(m.index, m.index + m[0].length), index: m.index }))
+  return mentions.find((m) => spelling(m.words) === spelling(term)) ?? mentions[0] ?? null
 }
 
 /**
