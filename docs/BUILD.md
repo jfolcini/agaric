@@ -259,7 +259,7 @@ The `prek.toml` file is the single source of truth for hooks. CI invokes the sam
 
 ### Pre-commit vs pre-push split
 
-Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
+Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, the pre-push verifier runs it when the push touches its files, and `prek run --hook-stage manual --all-files` runs them all.
 
 **`cargo-clippy`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
 
@@ -267,7 +267,7 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 
 | Phase | What runs | Scope |
 | --- | --- | --- |
-| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
+| A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP`, then the same with `--hook-stage manual` | Push range, and only the categories (frontend/backend/CI/docs) present in it, as `scripts/classify-changes.sh` gives them to CI's `lint`; whole-tree ratchets run whole tree when triggered |
 | A2 | the same over the pre-push stage (clippy, rustdoc links, knip, lychee, npm-audit) | Push range; skipped inside `git push`'s own hook, where prek has already run them |
 | — | `check-migrations-immutable.sh --range` backstop | Push range |
 | B | externalBin placeholder | Only if Rust changed |

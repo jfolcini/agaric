@@ -541,6 +541,9 @@ if ! have cargo; then
   warn "Skipping the cargo-based tools (prek, cargo-deny, sqlx-cli, …)."
 else
   ensure_cargo_binstall
+  # just first: every documented command goes through it, a tool below that has
+  # no prebuilt compiles for minutes, and a session works meanwhile.
+  cargo_get_pinned just "$(pin version just)"
   # prek/taplo-cli/typos-cli pinned (#3742), same shape as sqruff: CI pins
   # these in its `tool:` lists, so an unpinned local install can silently
   # run a different version than CI — as it did live, when a newer prek
@@ -601,7 +604,6 @@ fi
 # --- Tools only the pre-push stage and the verifier need -------------------
 if have cargo; then
   install_nextest
-  cargo_get_pinned just "$(pin version just)"
   install_lychee
   install_sqlx_cli
 fi

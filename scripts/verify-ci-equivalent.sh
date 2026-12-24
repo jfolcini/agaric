@@ -14,6 +14,9 @@
 #             tree when triggered. CI runs the same hooks over the whole tree
 #             in `lint`, which is the gate; this is the fast local pass.
 #
+#             Then the manual stage over the same range: the whole-tree guards
+#             too slow for a commit, which CI's `lint` job runs.
+#
 #   Phase A2 — the same over the pre-push stage (clippy,
 #             rustdoc links, knip, lychee, npm-audit, no-commit-to-branch),
 #             before any test runs, so `scripts/push.sh` can push with
@@ -2212,7 +2215,7 @@ if [ "$HAS_RS" = "1" ]; then
   fi
 fi
 
-# ── Phase A: prek run over the push range (pre-commit hooks) ────────
+# ── Phase A: prek run over the push range (pre-commit, then manual hooks) ─
 # `--from-ref/--to-ref` hands prek the files this push changes, exactly as a
 # commit hands it the staged set, so a docs or tooling push does not pay tsc
 # or the whole-tree lints. Hooks with `pass_filenames = false` still run
@@ -2272,6 +2275,16 @@ if ! SKIP="$PHASE_A_SKIP" prek run --from-ref "$RANGE_BASE" --to-ref HEAD --hook
   exit 1
 fi
 echo "  ✓ prek over the push range"
+
+echo ""
+echo "→ Phase A: prek run over '$RANGE_BASE..HEAD' (manual stage: the guards CI's lint job runs)"
+if ! SKIP="$PHASE_A_SKIP" prek run --from-ref "$RANGE_BASE" --to-ref HEAD --hook-stage manual; then
+  echo ""
+  echo "✗ Pre-push verification FAILED at Phase A (manual-stage hooks over the push range)."
+  echo "  Skip one failing hook: SKIP=<hook-id> scripts/push.sh (use sparingly)"
+  exit 1
+fi
+echo "  ✓ manual-stage hooks over the push range"
 
 # ── Phase A2: prek run over the push range (pre-push hooks) ─────────
 # Clippy is the most common Rust rejection; running it here fails a push in

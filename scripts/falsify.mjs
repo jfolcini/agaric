@@ -8,14 +8,47 @@
 //   when it failed (the mutation was caught), 1 when it passed (the mutation
 //   survived), 2 on a usage error or a command that cannot start.
 //
-// The backup goes to a directory of its own and its path is printed first, so a
-// run killed before it can restore leaves the way back on screen.
+// The backup goes to a directory named after the file, and its path is printed
+// first, so a run killed before it can restore leaves the way back on screen.
+// The directory is also the lock: two runs on one file would each restore the
+// other's mutation. A commit made meanwhile (`git commit -a`) takes the mutation
+// with it, so the run ends by checking HEAD.
 
-import { spawn } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
+
+/** The committed text of `path`, or null outside a repository or when HEAD lacks it. */
+function committed(path) {
+  const r = spawnSync('git', ['show', `HEAD:./${basename(path)}`], {
+    cwd: dirname(path),
+    encoding: 'utf8',
+    maxBuffer: Infinity,
+  })
+  return r.status === 0 ? r.stdout : null
+}
+
+/** Makes the backup directory of `path`, which no other run may hold. */
+function lock(path) {
+  const dir = join(
+    tmpdir(),
+    `falsify-${createHash('sha256').update(path).digest('hex').slice(0, 16)}`,
+  )
+  try {
+    mkdirSync(dir)
+  } catch (err) {
+    if (!(err instanceof Error && 'code' in err && err.code === 'EEXIST')) throw err
+    const backup = join(dir, basename(path))
+    throw new Error(
+      `another run holds ${path}: wait for it. If it was killed, put the file back with: cp ${backup} ${path} && rm -r ${dir}`,
+      { cause: err },
+    )
+  }
+  return dir
+}
 
 /**
  * Mutates `file`, runs `command`, restores `file`; resolves to the command's exit status.
@@ -24,19 +57,26 @@ import process from 'node:process'
  */
 export async function falsify(file, oldText, newText, command, { log = console.log } = {}) {
   const path = resolve(file)
-  const original = readFileSync(path, 'utf8')
-  const count = original.split(oldText).length - 1
-  if (count !== 1) throw new Error(`${file}: the text to replace occurs ${count} times, not once`)
-  const mutated = original.replace(oldText, () => newText)
-  if (mutated === original) throw new Error(`${file}: the replacement leaves the file unchanged`)
+  const dir = lock(path)
+  const release = () => rmSync(dir, { recursive: true, force: true })
+  let mutated
+  try {
+    const original = readFileSync(path, 'utf8')
+    const count = original.split(oldText).length - 1
+    if (count !== 1) throw new Error(`${file}: the text to replace occurs ${count} times, not once`)
+    mutated = original.replace(oldText, () => newText)
+    if (mutated === original) throw new Error(`${file}: the replacement leaves the file unchanged`)
+  } catch (err) {
+    release()
+    throw err
+  }
 
-  const dir = mkdtempSync(join(tmpdir(), 'falsify-'))
   const backup = join(dir, basename(path))
   copyFileSync(path, backup)
   log(`falsify: backup of ${path} at ${backup}`)
   const restore = () => {
     copyFileSync(backup, path)
-    rmSync(dir, { recursive: true, force: true })
+    release()
   }
   let child
   const onSignal = (signal) => {
@@ -52,10 +92,16 @@ export async function falsify(file, oldText, newText, command, { log = console.l
     const [program = '', ...args] = command
     child = spawn(program, args, { stdio: 'inherit' })
     const proc = child
-    return await new Promise((done, fail) => {
+    const status = await new Promise((done, fail) => {
       proc.once('error', fail)
       proc.once('close', (code) => done(code ?? 1))
     })
+    if (committed(path) === mutated) {
+      throw new Error(
+        `a commit made during the run holds the mutation of ${file}. The file is restored: commit it again.`,
+      )
+    }
+    return status
   } finally {
     restore()
     process.off('SIGINT', onSignal)
