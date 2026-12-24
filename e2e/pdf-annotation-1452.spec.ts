@@ -126,7 +126,7 @@ async function annotateAndSave(
   await expect(reader.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
   await reader.getByTestId('pdf-tool-comment').click()
   await pinPdfComment(page, 1, 'Note')
-  // Leaving the comment commits it, which enables Save.
+  // Leaving the comment commits it.
   await reader.getByTestId('pdf-tool-comment').click()
   await expect(reader.getByTestId('pdf-save')).toBeEnabled()
   await save(reader)

@@ -5900,10 +5900,13 @@ async fn agenda_leaves_out_the_journal_templates_tasks() {
         range_rows(&page)
     };
     assert_eq!(range().await, expected, "computed on the fly");
-    // Rows the older rule left behind stay hidden until the next rebuild.
+    // A row the older rule left behind stays hidden until the next rebuild.
+    agaric_store::cache::rebuild_projected_agenda_cache(&pool)
+        .await
+        .unwrap();
     sqlx::query(
-        "INSERT INTO projected_agenda_cache (block_id, projected_date, source) VALUES \
-         ('AR_OWN_TASK', ?1, 'due_date'), ('AR_JT_TASK', ?1, 'due_date')",
+        "INSERT INTO projected_agenda_cache (block_id, projected_date, source) \
+         VALUES ('AR_JT_TASK', ?1, 'due_date')",
     )
     .bind(day(7))
     .execute(&pool)
