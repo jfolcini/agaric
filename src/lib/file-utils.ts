@@ -1,3 +1,5 @@
+import { logger } from '@/lib/logger'
+
 /** Simple extension-based MIME type guesser for attachment uploads. */
 export function guessMimeType(filename: string): string {
   const ext = filename.split('.').pop()?.toLowerCase() || ''
@@ -41,8 +43,14 @@ const WEBM_HEAD_BYTES = 65_536
  * by the extension and call every `.webm` a video. A track names its codec `A_…` or `V_…`.
  */
 async function webmMimeType(file: File): Promise<string> {
-  const head = await file.slice(0, WEBM_HEAD_BYTES).text()
-  return /A_(OPUS|VORBIS)/.test(head) && !/V_(VP|AV1)/.test(head) ? 'audio/webm' : 'video/webm'
+  try {
+    const head = await file.slice(0, WEBM_HEAD_BYTES).text()
+    const soundAlone = /A_(OPUS|VORBIS)/.test(head) && !/V_(VP|AV1|MPEG)/.test(head)
+    return soundAlone ? 'audio/webm' : 'video/webm'
+  } catch (err) {
+    logger.warn('file-utils', 'reading a .webm failed', undefined, err)
+    return 'video/webm'
+  }
 }
 
 /**

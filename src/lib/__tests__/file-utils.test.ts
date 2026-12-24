@@ -119,12 +119,21 @@ describe('extractFileInfo', () => {
     ['VP9 and Opus', ['V_VP9', 'A_OPUS'], 'video/webm'],
     ['Opus, then AV1', ['A_OPUS', 'V_AV1'], 'video/webm'],
     ['VP8 alone', ['V_VP8'], 'video/webm'],
+    ['H.264 and Opus', ['V_MPEG4/ISO/AVC', 'A_OPUS'], 'video/webm'],
     ['no track it knows', [], 'video/webm'],
   ])('reads what a .webm holds: %s', async (_label, codecs, mimeType) => {
     const labelled = new File([webm(...codecs)], 'note.webm', { type: 'video/webm' })
     expect((await extractFileInfo(labelled)).mimeType).toBe(mimeType)
     const unlabelled = new File([webm(...codecs)], 'note.webm', { type: '' })
     expect((await extractFileInfo(unlabelled)).mimeType).toBe(mimeType)
+  })
+
+  it('calls a .webm it cannot read a video, so the caller refuses it with a message', async () => {
+    const file = new File([webm('A_OPUS')], 'note.webm', { type: 'video/webm' })
+    vi.spyOn(file, 'slice').mockReturnValue({
+      text: () => Promise.reject(new DOMException('moved', 'NotReadableError')),
+    } as unknown as Blob)
+    expect((await extractFileInfo(file)).mimeType).toBe('video/webm')
   })
 
   it('reads the start of a .webm only', async () => {
