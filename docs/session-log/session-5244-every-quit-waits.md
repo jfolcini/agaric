@@ -1,4 +1,4 @@
-# Session 5224 — Every way of quitting waits for the saves on their way
+# Session 5244 — Every way of quitting waits for the saves on their way
 
 What session 5135 (#7767) left: `Cmd+Q`, the updater on Windows, `SIGTERM`, and a window closed while the page reloads. No issue; the brief named it.
 
