@@ -187,14 +187,17 @@ function main(root = REPO_ROOT) {
     console.error(
       `\n${missing.length} problem(s) in stryker.modules.mjs. A dangling \`src\` silently drops the module from the mutation lane; a dangling/missing \`tests\` entry makes the scoped run keep re-reporting already-killed mutants as survivors (#3330, and the #3142 tree-utils incident); an unknown key fails open, so a misspelled \`setup\` reads as "no setup file" and only shows up as next week's lane-liveness failure (#3350). Update stryker.modules.mjs to match the files on disk.`,
     )
-    process.exit(1)
+    // `exitCode`, not `exit()`, which drops the lines a slow reader has not taken yet.
+    process.exitCode = 1
+    return
   }
   const coverage = analyzeWorkflowPathCoverage({ root, modules: MODULES })
   if (coverage.patterns === null) {
     console.error(
       `✗ ${PR_WORKFLOW}: ${coverage.reason} — the diff-scoped mutation lane's path filter could not be read, so it cannot be checked against stryker.modules.mjs (#3350).`,
     )
-    process.exit(1)
+    process.exitCode = 1
+    return
   }
   if (coverage.uncovered.length > 0) {
     for (const u of coverage.uncovered) {
@@ -205,7 +208,8 @@ function main(root = REPO_ROOT) {
     console.error(
       `\nAdd a matching pattern to ${PR_WORKFLOW}'s \`on.pull_request.paths\`. Current patterns: ${coverage.patterns.join(', ')}`,
     )
-    process.exit(1)
+    process.exitCode = 1
+    return
   }
 
   console.log(
