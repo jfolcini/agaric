@@ -387,7 +387,7 @@ pub(super) async fn write_whole_or_nothing(
 /// The source connection is read-only and short-lived: the snapshot is a read
 /// transaction, so the vault is untouched and no connection outlives the
 /// migration that follows.
-pub(super) async fn snapshot_vault(db_path: &Path, backup: &Path) -> Result<(), sqlx::Error> {
+pub(crate) async fn snapshot_vault(db_path: &Path, backup: &Path) -> Result<(), sqlx::Error> {
     use sqlx::sqlite::SqliteConnectOptions;
     use sqlx::{ConnectOptions, Connection};
 

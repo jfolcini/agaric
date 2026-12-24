@@ -121,8 +121,9 @@ impl HeadlessApp {
         Ok(headless)
     }
 
-    /// Close the vault, so its files can be copied or removed. Call it from
-    /// outside an async runtime.
+    /// Close the vault. A connection it began to open can still close after
+    /// this, so copy the database with `db::snapshot_vault`, not as files. Call
+    /// it from outside an async runtime.
     pub fn shutdown(self) {
         // What the app runs when the OS suspends it.
         tauri::async_runtime::block_on(agaric_engine::loro::snapshot::compact_when_due(
