@@ -770,3 +770,5 @@ frontend	src/lib/preferences.ts	StringLiteral	8	4	scope: 'space',
 frontend	src/lib/page-icons.ts	ConditionalExpression	5	1	if (row.value_text !== null && isOneEmoji(row.value_text)) icons.set(id, row.value_text)
 # overlay-events: the event's name is this constant for what sends it and for Focus mode, which listens
 frontend	src/lib/overlay-events.ts	StringLiteral	40	1	export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
+# WriteBelow: the listener is on the page only while the row is; the check is for the type
+frontend	src/components/editor/WriteBelow.tsx	ConditionalExpression	19	1	e.button === 0 && row !== null && !isPopupOpen() && takesPress() && onEmptyBelow(e, row)
