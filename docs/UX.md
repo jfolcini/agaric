@@ -59,7 +59,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Typography.**
   A page's and a day's title use `text-title`, which takes face, size and weight from the look; other headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
-  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface* and, until one is picked, the look.
+  The interface relies on `font-sans`, code on `font-mono`, and note text on `font-note` (`text-block-sm` includes it), which follows *Note typeface* and, until one is picked, the look.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.
 - **Radius.**
   `rounded-sm / rounded-md / rounded-lg / rounded-xl` — match the surrounding context, don't introduce new radii; bare `rounded` is the same 4 px as `rounded-sm`, so use `rounded-sm`.
@@ -355,7 +355,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
-  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, a warm ink in the Spore print look, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
+  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, an ink of the look's own in Spore print, Fly agaric and Foxfire, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.

@@ -87,8 +87,8 @@ function ThemePreview({
     >
       <span className="flex w-1/4 flex-col gap-1 border-e border-sidebar-border bg-sidebar p-1.5">
         <span className="h-1.5 rounded-full bg-sidebar-accent" />
-        <span className="h-1 w-3/4 rounded-full bg-muted-foreground/40" />
-        <span className="h-1 w-3/4 rounded-full bg-muted-foreground/40" />
+        <span className="h-1 w-3/4 rounded-full bg-sidebar-foreground/40" />
+        <span className="h-1 w-3/4 rounded-full bg-sidebar-foreground/40" />
       </span>
       <span className="flex flex-1 flex-col gap-2 p-2">
         <span className="h-1.5 w-1/2 rounded-full bg-foreground" />

@@ -6,8 +6,8 @@
  *    `text-foreground font-medium` over a 2 px `tab-indicator` bar that covers
  *    the hairline beneath it. The bar is the tab's only border, so its corners
  *    stay square.
- *  - `vertical`: the Settings rail. Its states are the app sidebar's: the
- *    selected tab is the neutral `sidebar-accent` pill in `font-medium`, a
+ *  - `vertical`: the Settings rail. It stands on the page, so its fill is the
+ *    page's: the selected tab is the `accent` pill in `font-medium`, a
  *    hovered one half that fill at the regular weight; arrow keys are Up/Down.
  *
  * Radix gives each tablist one tab stop, arrow keys, Home and End; the tab

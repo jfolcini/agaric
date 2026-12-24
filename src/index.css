@@ -1084,13 +1084,13 @@
 :where([data-look='fly-agaric']) [data-sidebar='sidebar'] {
   --background: color-mix(in oklab, var(--sidebar-accent) 60%, var(--sidebar));
   --foreground: var(--sidebar-foreground);
-  --muted-foreground: oklch(0.84 0.05 60);
+  --muted-foreground: color-mix(in oklab, var(--sidebar-foreground) 80%, var(--sidebar));
   --accent: var(--sidebar-accent);
   --accent-foreground: var(--sidebar-foreground);
   --border: var(--sidebar-border);
-  --input: oklch(0.5 0.13 28);
+  --input: color-mix(in oklab, var(--sidebar-foreground) 20%, var(--sidebar-accent));
   --ring: var(--sidebar-foreground);
-  --icon: oklch(0.9 0.045 80);
+  --icon: color-mix(in oklab, var(--sidebar-foreground) 90%, var(--sidebar));
   --destructive: oklch(0.86 0.11 75);
   --sync-idle: oklch(0.7 0.17 162);
   --sync-active: oklch(0.77 0.19 70);
@@ -1435,7 +1435,8 @@
 }
 /* The other looks' pictures are solid, so none lies under text: beside the notes the
  * window's edge cuts off what the column leaves no room for, over the tasks and on a
- * phone the picture ends above them, on a phone in room of its own. */
+ * phone the picture ends above them, on an upright phone in room of its own. Only the
+ * last trace of Foxfire's threads may reach further. */
 :root:where([data-look='fly-agaric'], [data-look='foxfire']) {
   & [data-day-picture] {
     mask-image: none;
@@ -1446,8 +1447,10 @@
   & [data-day-picture='notes'] > canvas {
     margin-right: min(0px, calc(50% - var(--container-reading) / 2 - 240px));
   }
-  & :has(> [data-day-picture='phone']) {
-    padding-top: 3.5rem;
+  @media (width < 48rem) {
+    & :has(> [data-day-picture='phone']) {
+      padding-top: 3.5rem;
+    }
   }
 }
 /* The strip of the formatting toolbar hides the notes that scroll under it, and the

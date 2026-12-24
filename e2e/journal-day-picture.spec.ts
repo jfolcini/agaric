@@ -232,6 +232,19 @@ for (const look of ['fly-agaric', 'foxfire']) {
         await expect(picture(page)).toHaveAttribute('data-day-picture', place)
         expect(await onThePicture(page)).toEqual([])
       })
+
+      if (use === ON_ITS_SIDE) {
+        test('it takes no height from the day', async ({ page }) => {
+          await openDay(page, look)
+          const heading = page.getByRole('main').getByRole('heading').first()
+          const top = await heading.evaluate((el) => el.getBoundingClientRect().top)
+          const middle = await picture(page).evaluate((el) => {
+            const box = el.getBoundingClientRect()
+            return box.top + box.height / 2
+          })
+          expect(top).toBeLessThan(middle)
+        })
+      }
     })
   }
 }

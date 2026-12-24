@@ -26,7 +26,7 @@ On a device that had Agaric before looks came, the first start decides once: som
 
 In every look but Plain each journal day has a picture: in Spore print the print a mushroom leaves on paper, in a colour for each weekday, in Fly agaric the red cap with its warts, and in Foxfire a stand of thin mushrooms, which glow in dark.
 The date draws it, so a day has the same one on every device.
-It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one behind the day's first lines.
+It stands at the top right of the Day view, beside the notes where at least 140 px are free there, and behind the head of the tasks where they have a column; a phone shows a small one at the top.
 A spore print is faint wherever text crosses it, the other two stand clear of text, and none is printed, read aloud or in the way of a click.
 
 In the same looks an empty Trash, Agenda or Pages view shows a drawing over its words there: a basket, a mushroom under the moon, a young one with its roots.
