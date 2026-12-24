@@ -5625,13 +5625,19 @@ mod page_ids_backstop_tests {
 #[cfg(all(test, desktop))]
 mod sync_daemon_lifecycle_tests {
     /// Closing the window with *Keep running* on, or minimising it, marks the
-    /// app backgrounded.
+    /// app backgrounded. Showing it again wakes the daemon for a round at once.
     #[test]
     fn sync_daemon_goes_on_while_a_computers_window_is_hidden() {
         let app = agaric_sync::foreground::LifecycleHooks::new();
         let daemon = super::sync_daemon_lifecycle(app.clone());
+        let mut woken = std::pin::pin!(daemon.wake.notified());
+        assert!(!woken.as_mut().enable());
+
         app.mark_backgrounded();
         assert!(!daemon.is_backgrounded());
+
+        app.mark_foreground();
+        assert!(woken.as_mut().enable(), "the shown window wakes the daemon");
     }
 }
 

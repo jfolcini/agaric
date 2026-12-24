@@ -19,6 +19,9 @@
 // ---------------------------------------------------------------------------
 
 import { execFileSync, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -426,18 +429,33 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
   })
 
   it('closing ends the process at once while a page that is loading does not listen yet', async () => {
-    // What a reload shows until the new page listens, held there.
-    await browser.execute(() => {
-      window.location.href = 'about:blank'
-    })
-    await browser.waitUntil(async () => (await browser.getUrl()) === 'about:blank', {
-      timeout: ACTION_TIMEOUT,
-      timeoutMsg: 'the blank page never loaded',
-    })
+    // A page like the one a reload shows until it listens, held there: its image
+    // is never answered. That the image is asked for says the page is up.
+    let imageAsked = false
+    const server = createServer((request, response) => {
+      if (request.url === '/') {
+        response.setHeader('content-type', 'text/html')
+        response.end('<img src="/image">')
+      } else if (request.url === '/image') imageAsked = true
+    }).listen(0, '127.0.0.1')
+    try {
+      await once(server, 'listening')
+      const { port } = server.address() as AddressInfo
+      await browser.execute((url: string) => {
+        window.location.href = url
+      }, `http://127.0.0.1:${port}/`)
+      await browser.waitUntil(() => Promise.resolve(imageAsked), {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'the held page never came up',
+      })
 
-    pressChord('alt+F4')
+      pressChord('alt+F4')
 
-    await waitForNoAppBeforeLimit()
+      await waitForNoAppBeforeLimit()
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
     await browser.reloadSession()
     await waitForAppReady()
   })
