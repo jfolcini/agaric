@@ -1,5 +1,5 @@
 /**
- * HelpTab — the app and its version, the reference, Report a bug, Debug mode, the welcome tour, and Updates.
+ * HelpTab — the app and its version, the reference, the guides, Report a bug, Debug mode, the welcome tour, and Updates.
  *
  * Debug mode sits under Report a bug because its own copy says to turn it on
  * when reporting a problem.
@@ -39,7 +39,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { SettingRow } from '@/components/ui/setting-row'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { checkForUpdatesNow, useSelfUpdateDisabled, useUpdateStatus } from '@/hooks/useUpdateCheck'
-import { RELEASES_URL } from '@/lib/config'
+import { GUIDES_URL, RELEASES_URL } from '@/lib/config'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { openUrl } from '@/lib/open-url'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
@@ -125,6 +125,16 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
               size="sm"
               aria-label={t('help.referenceButtonLabel', { name: reference })}
               onClick={() => window.dispatchEvent(new CustomEvent(SHOW_SHORTCUTS_EVENT))}
+            >
+              {t('help.referenceButton')}
+            </Button>
+          </SettingRow>
+          <SettingRow label={t('help.howToTitle')} description={t('help.howToDescription')}>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('help.referenceButtonLabel', { name: t('help.howToTitle') })}
+              onClick={() => void openUrl(GUIDES_URL)}
             >
               {t('help.referenceButton')}
             </Button>

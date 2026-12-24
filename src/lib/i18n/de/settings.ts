@@ -433,6 +433,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
   'settings.search.reference':
     'Hilfe Tasten Tastatur Markdown Formatierung Anleitung Handbuch Spickzettel',
+  'settings.search.howTo': 'Hilfe Tutorial lernen Handbuch Dokumentation Beispiele Guides',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
   'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',

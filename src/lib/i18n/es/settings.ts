@@ -427,6 +427,7 @@ export const settings: Record<string, string> = {
     'espejo markdown archivos leer cambios externos preguntar copiar adjuntos',
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.reference': 'ayuda teclas teclado markdown formato guía manual chuleta',
+  'settings.search.howTo': 'ayuda cómo tutorial aprender manual documentación ejemplos',
   'settings.search.reportBug': 'comentarios problema error fallo',
   'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',
   'settings.search.updates': 'versión nueva',

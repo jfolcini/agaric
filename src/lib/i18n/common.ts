@@ -1246,6 +1246,10 @@ export const common: Record<string, string> = {
   'help.referenceButton': 'Open',
   'help.referenceButtonLabel': 'Open {{name}}',
 
+  // Translators: Settings › About, "Guides" row: label and description; its button is "Open".
+  'help.howToTitle': 'Guides',
+  'help.howToDescription':
+    'How to keep a journal, link your notes or plan your tasks, step by step. They open in your browser, in English.',
   // Translators: Settings › About, "Report a bug" row: label, description, and the button that
   // opens the bug report dialog.
   'help.reportBugTitle': 'Report a bug',

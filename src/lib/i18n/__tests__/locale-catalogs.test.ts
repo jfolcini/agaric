@@ -155,6 +155,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'editor.suggestion.fallback',
     'errorBoundary.section.notifications',
     'filter.summary.type',
+    'help.howToTitle',
     'help.version',
     'integrity.table.agenda',
     'journal.agendaTab',

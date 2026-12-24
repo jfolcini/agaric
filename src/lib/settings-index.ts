@@ -232,6 +232,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     keywordsKey: 'settings.search.reference',
     keyboardHints: false,
   },
+  { tab: 'help', labelKey: 'help.howToTitle', keywordsKey: 'settings.search.howTo' },
   { tab: 'help', labelKey: 'help.reportBugTitle', keywordsKey: 'settings.search.reportBug' },
   { tab: 'help', labelKey: 'settings.debugMode.label' },
   {
