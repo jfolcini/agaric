@@ -302,7 +302,7 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
         <div
           aria-hidden
           data-testid="table-drop-line"
-          className="pointer-events-none fixed z-40 border-2 border-primary"
+          className="pointer-events-none fixed z-40 border-2 border-(--accent-blue)"
           style={drop.line}
         />
       )}

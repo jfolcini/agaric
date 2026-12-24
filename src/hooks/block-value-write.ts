@@ -395,13 +395,13 @@ export async function tagBlocks(
   )
 }
 
-/** Take an attached tag off a block. */
+/** Take an attached tag off a block. Whether it was written. */
 export async function untagBlock(
   block: Pick<BlockRow, 'id' | 'page_id'>,
   tagId: string,
   name: string,
-): Promise<void> {
-  await undoableWrite(
+): Promise<boolean> {
+  return undoableWrite(
     block,
     async () => ({ refs: unwrap(await commands.removeTag(block.id, tagId)).op_refs }),
     {

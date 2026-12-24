@@ -679,7 +679,7 @@ describe('untagBlock', () => {
   })
 
   it('takes the tag off, says so, and its Undo puts it back', async () => {
-    await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')
+    expect(await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')).toBe(true)
     expect(tagsOf()).toEqual([])
     const said = shown()
     expect(said.message).toBe(t('blockContext.untagged', { tag: 'work' }))
@@ -691,7 +691,7 @@ describe('untagBlock', () => {
 
   it('says a refused write failed', async () => {
     refuseInvoke(vi.mocked(invoke), ['remove_tag'])
-    await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')
+    expect(await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')).toBe(false)
     expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockContext.untagFailed'))
     expect(tagsOf()).toEqual([SEED_IDS.TAG_WORK])
   })

@@ -120,7 +120,6 @@ void describe('bumpText', () => {
 void describe('compareVersions', () => {
   void it('orders numerically across separators', () => {
     assert.equal(compareVersions('0.10.0', '0.9.2'), 1)
-    assert.equal(compareVersions('17.0.21+9', '17.0.21+10'), -1)
     assert.equal(compareVersions('2026-11-10', '2026-11-10'), 0)
     assert.equal(compareVersions('16863232', '16740729'), 1)
   })
@@ -187,18 +186,12 @@ void describe('upstream readers', () => {
     await assert.rejects(UPSTREAMS.github('o/r@v', http), /lacks prefix/)
   })
 
-  void it('crate, temurin, node, rust-stable and the emulator parse their payloads', async () => {
+  void it('crate, node, rust-stable and the emulator parse their payloads', async () => {
     const http = fakeHttp({
       'crates.io/api/v1/crates/just': {
         crate: { max_stable_version: '1.60.0' },
         versions: [{ num: '1.60.0', created_at: '2026-10-01T00:00:00Z' }],
       },
-      'feature_releases/17': [
-        {
-          version_data: { semver: '17.0.22+7' },
-          binaries: [{ updated_at: '2026-11-01T00:00:00Z' }],
-        },
-      ],
       'nodejs.org': [
         { version: 'v25.0.0', date: '2026-10-01' },
         { version: 'v24.23.0', date: '2026-11-01' },
@@ -210,7 +203,6 @@ void describe('upstream readers', () => {
         '<remotePackage path="emulator"><channelRef ref="channel-0"/><url>emulator-linux_x64-123.zip</url></remotePackage>',
     })
     assert.equal((await UPSTREAMS.crate('just', http)).version, '1.60.0')
-    assert.equal((await UPSTREAMS.temurin('17', http)).version, '17.0.22+7')
     assert.equal((await UPSTREAMS.node('24', http)).version, '24.23.0')
     assert.equal((await UPSTREAMS['rust-stable']('', http)).version, '1.100.0')
     assert.equal((await UPSTREAMS['android-emulator']('', http)).version, '123')
@@ -243,6 +235,24 @@ void describe('upstream readers', () => {
       publishedAt: '2026-12-16T13:04:12Z',
       exact: true,
     })
+  })
+
+  void it('ubuntu reads the version in the -updates pocket and its publish time', async () => {
+    const entry = {
+      binary_package_version: '17.0.22+7-1~24.04.1',
+      date_published: '2027-01-20T02:02:27.863775+00:00',
+    }
+    const http = fakeHttp({
+      'binary_name=openjdk-17-jdk-headless&exact_match=true&status=Published&pocket=Updates&distro_arch_series=https://api.launchpad.net/1.0/ubuntu/noble/amd64':
+        { entries: [entry] },
+      'binary_name=gone&': { entries: [] },
+    })
+    assert.deepEqual(await UPSTREAMS.ubuntu('noble/openjdk-17-jdk-headless', http), {
+      version: '17.0.22+7-1~24.04.1',
+      publishedAt: '2027-01-20T02:02:27.863775+00:00',
+      exact: true,
+    })
+    await assert.rejects(UPSTREAMS.ubuntu('noble/gone', http), /want one gone in noble-updates/)
   })
 
   void it('android-sdk takes the newest stable release of the package line, skipping release candidates', async () => {
@@ -651,7 +661,7 @@ void describe('workflows read versions from pins.txt', () => {
       }
     }
   })
-  void it('hard-codes no version of a pinned tool in a `tool:` list, java-version, emulator-build, toolchain, node-version or Android SDK package', () => {
+  void it('hard-codes no version of a pinned tool in a `tool:` list, emulator-build, toolchain, node-version or Android SDK package', () => {
     for (const f of files) {
       for (const line of readFileSync(join(ROOT, f), 'utf8').split('\n')) {
         const tool = line.match(/^\s*tool:\s*(.*)$/)?.[1]
@@ -661,7 +671,7 @@ void describe('workflows read versions from pins.txt', () => {
             assert.match(version ?? '', /steps\.pins\.outputs/, `${f}: ${entry.trim()}`)
         }
         if (
-          /^\s*(java-version|emulator-build):|^\s*(toolchain|node-version):\s*\d|\b(ndk|build-tools)[;/]\d/.test(
+          /^\s*emulator-build:|^\s*(toolchain|node-version):\s*\d|\b(ndk|build-tools)[;/]\d/.test(
             line,
           )
         )

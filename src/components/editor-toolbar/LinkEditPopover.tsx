@@ -229,7 +229,7 @@ export function LinkEditPopover({
         {isEditing && (
           <Button
             size="xs"
-            variant="destructive"
+            variant="ghost"
             onPointerDown={(e) => e.preventDefault()}
             onClick={handleRemove}
           >

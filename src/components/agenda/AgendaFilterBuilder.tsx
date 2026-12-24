@@ -252,7 +252,7 @@ function EditFilterPopover({
           <p className="text-xs font-medium">{dimensionLabel(filter.dimension)}</p>
           <ValuePicker dimension={filter.dimension} selected={filter.values} onChange={onUpdate} />
           <Button
-            variant="destructive"
+            variant="ghost"
             size="xs"
             onClick={() => {
               onRemove()
