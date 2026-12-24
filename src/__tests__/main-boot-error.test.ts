@@ -172,7 +172,7 @@ describe('main.tsx — the integrations list loads at boot', () => {
 })
 
 describe('main.tsx — theme, look and note typeface before the first render (#7594)', () => {
-  const boot = (load: () => Promise<unknown>) => {
+  const boot = (load: (font: string) => Promise<unknown>) => {
     document.body.innerHTML = '<div id="root"></div>'
     localStorage.setItem('theme-preference', 'dark')
     localStorage.setItem('agaric:look', 'spore')
@@ -206,6 +206,16 @@ describe('main.tsx — theme, look and note typeface before the first render (#7
       loaded = true
     })
     expect(atRender).toEqual(['dark', 'spore', 'hyperlegible', true])
+  })
+
+  it('loads the typefaces of the titles and of the notes', async () => {
+    const root = document.documentElement
+    root.style.setProperty('--font-title', 'Bricolage')
+    root.style.setProperty('--font-note', 'Hyperlegible')
+    const load = vi.fn(async (_font: string): Promise<unknown> => [])
+    await boot(load)
+    root.removeAttribute('style')
+    expect(load).toHaveBeenCalledExactlyOnceWith('1rem Bricolage, Hyperlegible')
   })
 
   it('mounts the app all the same when the typeface does not load', async () => {

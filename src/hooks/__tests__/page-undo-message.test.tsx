@@ -373,6 +373,10 @@ describe('the message of a page undo or redo (#7599)', () => {
     unmountPage()
     expect(await undo()).toBe(false)
     await expectMessage('Nothing left to undo from this visit.')
+    // It stands through a change elsewhere: the page holds no history at all.
+    act(() => useUndoStore.setState({ pages: new Map() }))
+    await drawn()
+    expect(messages()).toHaveLength(1)
   })
 
   it('goes away when the page is left', async () => {

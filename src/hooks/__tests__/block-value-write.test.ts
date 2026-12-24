@@ -25,6 +25,8 @@ import {
   setRowTaskDates,
   setRowTaskState,
   tagBlocks,
+  untagBlock,
+  writeBlockValue,
 } from '@/hooks/block-value-write'
 import type { PlacedTask, RescheduleField, TaskDates } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
@@ -354,6 +356,11 @@ describe('moveTasks', () => {
     },
   )
 
+  it('a task losing its one date has no date, whichever it was', async () => {
+    await moveTasks([{ task: dated(BLOCK, DUE, null), fields: ['due_date'] }], NO_DATE)
+    expect(shown().message).toMatch(/has no date$/)
+  })
+
   it.each([
     [DAY, [DAY, null], [null, DAY], `2 tasks moved to ${said}`],
     [NO_DATE, [null, null], [null, null], '2 tasks have no date'],
@@ -662,6 +669,56 @@ describe('tagBlocks', () => {
     await tagBlocks([], WORK)
     expect(vi.mocked(invoke)).not.toHaveBeenCalled()
   })
+})
+
+describe('untagBlock', () => {
+  const tagsOf = () => dispatch('list_tags_for_block', { blockId: BLOCK }) as string[]
+
+  beforeEach(() => {
+    dispatch('add_tag', { blockId: BLOCK, tagId: SEED_IDS.TAG_WORK })
+  })
+
+  it('takes the tag off, says so, and its Undo puts it back', async () => {
+    await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')
+    expect(tagsOf()).toEqual([])
+    const said = shown()
+    expect(said.message).toBe(t('blockContext.untagged', { tag: 'work' }))
+    expect(said.message).toContain('#work')
+
+    said.undo()
+    await vi.waitFor(() => expect(tagsOf()).toEqual([SEED_IDS.TAG_WORK]))
+  })
+
+  it('says a refused write failed', async () => {
+    refuseInvoke(vi.mocked(invoke), ['remove_tag'])
+    await untagBlock(read(), SEED_IDS.TAG_WORK, 'work')
+    expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockContext.untagFailed'))
+    expect(tagsOf()).toEqual([SEED_IDS.TAG_WORK])
+  })
+})
+
+it('writeBlockValue sets and clears a property and the task state, each with an Undo', async () => {
+  const saying = { done: t('common.empty'), failed: t('common.empty') }
+  const effort = () =>
+    (dispatch('get_properties', { blockId: BLOCK }) as { key: string; value_text: string }[])
+      .filter(({ key }) => key === 'effort')
+      .map(({ value_text }) => value_text)
+  const block = task('TODO')
+
+  await writeBlockValue(block, { propertyKey: 'effort', value: '2h' }, saying)
+  expect(effort()).toEqual(['2h'])
+  await writeBlockValue(block, { propertyKey: 'effort' }, saying)
+  expect(effort()).toEqual([])
+  expect(read().todo_state).toBe('TODO')
+
+  await writeBlockValue(block, { value: 'DOING' }, saying)
+  expect(read().todo_state).toBe('DOING')
+  vi.mocked(toast).mockClear()
+  await writeBlockValue(block, {}, saying)
+  expect(read().todo_state).toBeNull()
+
+  shown().undo()
+  await vi.waitFor(() => expect(read().todo_state).toBe('DOING'))
 })
 
 /** The mounted pages of `pageIds`, as spies on what reads each again. */

@@ -2081,6 +2081,22 @@ describe('SortableBlock long-press and context menu', () => {
     expect(screen.queryByText('Insert emoji') !== null).toBe(offered)
   })
 
+  it('its menu offers no emoji where nothing inserts one', () => {
+    const { container } = render(
+      <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content="plain text"
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>,
+    )
+    fireEvent.contextMenu(container.querySelector('.sortable-block') as HTMLElement)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText('Insert emoji')).toBeNull()
+  })
+
   describe('where its menu puts an emoji', () => {
     const openMenu = (content: string, onInsertEmoji: BlockActions['onInsertEmoji']) => (
       <TestBlockActionsOverride actions={{ onInsertEmoji }}>

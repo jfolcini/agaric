@@ -78,10 +78,9 @@ interface UseBlockDnDParams {
   /**
    * Global multi-selection. When the dragged block is one of these and
    * the selection has >1 root, the drag moves the WHOLE selection (see
-   * `handleDragEnd`). Optional/omittable: when absent or single, drag falls back
-   * to the single-block behaviour.
+   * `handleDragEnd`).
    */
-  selectedBlockIds?: string[]
+  selectedBlockIds: string[]
   handleFlush: () => string | null
   setFocused: (id: string | null) => void
   /** Resolves `false` when the move failed, as `moveToParent` and `moveBlocks` do. */
@@ -111,16 +110,13 @@ interface UseBlockDnDParams {
  * The JS `INDENT_WIDTH` constant is 24, but the CSS var drops to 16px on coarse
  * pointers and 12px on ≤640px viewports (see index.css). Reading the constant
  * made the drag disagree with the guides on those viewports. Falls back to
- * `INDENT_WIDTH` when unset / unparseable / SSR (no `window`/`document`).
+ * `INDENT_WIDTH` when unset or unparseable.
  * Page mode's drag reads it too.
  */
 export function resolveIndentWidth(): number {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return INDENT_WIDTH
-  }
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--indent-width').trim()
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--indent-width')
   const parsed = Number.parseFloat(raw)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : INDENT_WIDTH
+  return parsed > 0 ? parsed : INDENT_WIDTH
 }
 
 /** A touch hold released within the drift the long-press hook tolerates. */
@@ -148,14 +144,10 @@ export function slotAmongAll(
   if (last === undefined) return slot
   const all = blocks.filter(isSibling).map((b) => b.id)
   const before = visible[slot]
-  if (before !== undefined) {
-    const at = all.indexOf(before.id)
-    return at === -1 ? slot : at
-  }
+  if (before !== undefined) return all.indexOf(before.id)
   // After the last shown sibling: past it and the siblings its fold hides.
   const hidden = (foldedSiblings?.(last.id) ?? []).filter((id) => !moving.has(id))
-  const at = all.indexOf(last.id)
-  return at === -1 ? slot : at + 1 + hidden.length
+  return all.indexOf(last.id) + 1 + hidden.length
 }
 
 /** Whether a drag that began in a day's `notes` has its pointer off them, where a drop reorders nothing. */
@@ -228,7 +220,7 @@ export function useBlockDnD({
   // The rendered `--indent-width` resolved at drag start, so the
   // projection's pointer-distance-per-level matches the visible indent guides
   // on coarse/narrow viewports (where the CSS var differs from INDENT_WIDTH).
-  const [indentWidth, setIndentWidth] = useState<number>(() => resolveIndentWidth())
+  const [indentWidth, setIndentWidth] = useState<number>(INDENT_WIDTH)
 
   // Set while the pointer drags in a view whose days take tasks: the notes of the day it began in.
   const takesTasks = useRescheduleDragSourceEnabled()
@@ -253,7 +245,7 @@ export function useBlockDnD({
 
   const liftedTasks = useMemo((): PlacedTask[] => {
     if (!activeId || !dayDrag) return []
-    const ids = selectedBlockIds?.includes(activeId) ? selectedBlockIds : [activeId]
+    const ids = selectedBlockIds.includes(activeId) ? selectedBlockIds : [activeId]
     const tasks = blocks.filter((b) => b.todo_state !== null && ids.includes(b.id))
     if (!tasks.some((task) => task.id === activeId)) return []
     return tasks.map((task) => ({
@@ -299,18 +291,15 @@ export function useBlockDnD({
   // drag is a multi-drag of the heading and those siblings.
   const dragRoots = useMemo(() => {
     if (!activeId) return []
-    let roots = [activeId]
-    if (selectedBlockIds && selectedBlockIds.length > 1 && selectedBlockIds.includes(activeId)) {
-      const selectionRoots = computeSelectionRoots(blocks, selectedBlockIds)
-      if (selectionRoots.length > 1 && selectionRoots.includes(activeId)) roots = selectionRoots
-    }
+    const selectionRoots = computeSelectionRoots(blocks, selectedBlockIds)
+    let roots = selectionRoots.includes(activeId) ? selectionRoots : [activeId]
     if (foldedSiblings) {
       roots = [...new Set(roots.flatMap((id) => [id, ...foldedSiblings(id)]))]
     }
     return roots.length > 1 ? roots : []
   }, [activeId, selectedBlockIds, blocks, foldedSiblings])
 
-  const isMultiDrag = dragRoots.length > 1
+  const isMultiDrag = dragRoots.length > 0
 
   // Items visible during drag: exclude descendants of the active item
   const activeDescendants = useMemo(
@@ -327,7 +316,6 @@ export function useBlockDnD({
   // own descendants. Empty unless the drag is a multi-drag.
   const otherMovingSubtrees = useMemo(() => {
     const excluded = new Set<string>()
-    if (!activeId || dragRoots.length <= 1) return excluded
     for (const rootId of dragRoots) {
       if (rootId === activeId) continue
       excluded.add(rootId)
@@ -366,11 +354,8 @@ export function useBlockDnD({
     const depthById = new Map(collapsedVisible.map((b) => [b.id, b.depth] as const))
     let h = 0
     for (const rootId of roots) {
-      const rootDepth = depthById.get(rootId)
-      if (rootDepth === undefined) continue
       for (const id of getDragDescendants(collapsedVisible, rootId)) {
-        const d = depthById.get(id)
-        if (d !== undefined) h = Math.max(h, d - rootDepth)
+        h = Math.max(h, (depthById.get(id) as number) - (depthById.get(rootId) as number))
       }
     }
     return h
@@ -398,14 +383,10 @@ export function useBlockDnD({
   // document order (dragging downward). Derived from indices in `visibleItems`
   // (descendants of the active block are already excluded, so the comparison is
   // purely between the head and the over-row). False when over the active row
-  // itself, the sentinel, or either id is absent — the indicator then renders
-  // above, matching the prior always-top behaviour.
+  // itself, the sentinel, or nothing: the indicator then renders above.
   const dropAfter = useMemo(() => {
-    if (!activeId || !overId || activeId === overId) return false
-    const activeIndex = visibleItems.findIndex((b) => b.id === activeId)
-    const overIndex = visibleItems.findIndex((b) => b.id === overId)
-    if (activeIndex < 0 || overIndex < 0) return false
-    return activeIndex < overIndex
+    const indexOf = (id: string | null) => visibleItems.findIndex((b) => b.id === id)
+    return indexOf(activeId) < indexOf(overId)
   }, [activeId, overId, visibleItems])
 
   // ── DnD sensors ────────────────────────────────────────────────────
@@ -483,7 +464,6 @@ export function useBlockDnD({
       // Reset DnD state
       setActiveId(null)
       setOverId(null)
-      setOffsetLeft(0)
       setDayDrag(null)
 
       if (day !== null) {
@@ -623,7 +603,6 @@ export function useBlockDnD({
   const handleDragCancel = useCallback(() => {
     setActiveId(null)
     setOverId(null)
-    setOffsetLeft(0)
     setDayDrag(null)
     // Esc-cancel returns the user to the block they were editing.
     if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)

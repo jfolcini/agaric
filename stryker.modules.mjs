@@ -489,8 +489,12 @@ export const MODULES = {
     tests: ['src/components/agenda/__tests__/task-buckets.test.ts'],
   },
   'use-block-dnd': {
+    setup: true,
     src: 'src/components/block-tree/use-block-dnd.ts',
-    tests: ['src/components/block-tree/__tests__/use-block-dnd.test.ts'],
+    tests: [
+      'src/components/block-tree/__tests__/use-block-dnd.test.ts',
+      'src/components/block-tree/__tests__/use-block-dnd.tree.test.ts',
+    ],
   },
   'undo-shortcuts': {
     setup: true,

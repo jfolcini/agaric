@@ -7,6 +7,7 @@ import {
   isOverdue,
   placedInAgenda,
   placedInPanel,
+  placedOn,
   taskDate,
   tasksByDay,
   weekTasks,
@@ -39,6 +40,14 @@ describe('taskDate', () => {
     expect(taskDate(makeBlock({ due_date: '2026-11-26', scheduled_date: null }))).toBe('2026-11-26')
     expect(taskDate(makeBlock({ due_date: null, scheduled_date: null }))).toBeNull()
   })
+})
+
+it('placedOn names the dates of a task that are the day’s, which a drag moves', () => {
+  const fieldsOn = (day: string) => placedOn(task('T', '2026-11-26', '2026-12-02'), day).fields
+  expect(fieldsOn('2026-11-26')).toEqual(['scheduled_date'])
+  expect(fieldsOn('2026-12-02')).toEqual(['due_date'])
+  const both = task('T', TODAY, TODAY)
+  expect(placedOn(both, TODAY)).toEqual({ task: both, fields: ['due_date', 'scheduled_date'] })
 })
 
 describe('bucketTasks', () => {

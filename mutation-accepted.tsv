@@ -631,3 +631,40 @@ frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	27	1	RowDateChip.d
 frontend	src/components/editor/TaskRowMarks.tsx	StringLiteral	28	1	TaskRowMarks.displayName = 'TaskRowMarks'
 # TaskMarkerButton: every place that draws the checkbox passes a handler; the prop is optional only because the row's actions type has it so
 frontend	src/components/editor/TaskMarkerButton.tsx	OptionalChaining	6	1	void onSetTodo?.(blockId, state)
+# BlockContextMenu: the builder's caller keeps only the rows with an action or a mark, so an entry that is no row is dropped
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	3	6	: []),
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	37	1	if (!canSelect || !onSelect) return []
+frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	38	1	if (isBulk || !onInsertEmoji) return []
+# block-value-write: the text of a log entry; what the user is told is the toast beside it, which has its tests
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+# move-to-page: the text of a log entry; what the user is told is the toast beside it, which has its tests
+frontend	src/components/block-tree/move-to-page.ts	ObjectLiteral	55	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	ObjectLiteral	69	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	14	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	30	1	logger.error('move-to-page', 'moved, but the link was not written', { target: target.id }, err)
+# useUndoShortcuts: a failed title read is only logged
+frontend	src/hooks/useUndoShortcuts.ts	BlockStatement	15	1	} catch (err) {
+frontend	src/hooks/useUndoShortcuts.ts	ObjectLiteral	81	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	13	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	33	1	logger.warn('useUndoShortcuts', 'Failed to refresh page title after undo/redo', { pageId }, err)
+# useUndoShortcuts: a constant in the dependency list never changes, as an empty list does not
+frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	4	1	}, [])
+# use-block-dnd: a constant in the dependency list never changes, as an empty list does not
+frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	1	}, [])
+frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	4	2	}, [])
+# agenda-filters: the set holds page ids, so neither text is in it
+frontend	src/lib/agenda-filters.ts	StringLiteral	44	1	(block) => !templates.has(block.page_id ?? ''),
+frontend	src/lib/agenda-filters.ts	StringLiteral	65	1	const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+# task-buckets: with no due date `null < scheduled` is false, which answers the scheduled one all the same; two equal dates are one answer; the first key's other mutants are killed by the taskDate tests
+frontend	src/components/agenda/task-buckets.ts	ConditionalExpression	5	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled
+frontend	src/components/agenda/task-buckets.ts	EqualityOperator	46	1	if (due != null && scheduled != null) return due < scheduled ? due : scheduled

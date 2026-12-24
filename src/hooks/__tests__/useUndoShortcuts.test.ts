@@ -5,8 +5,14 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { performActivePageUndo, performPageUndo, useUndoShortcuts } from '@/hooks/useUndoShortcuts'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import {
+  performActivePageUndo,
+  performPageRedo,
+  performPageUndo,
+  runBlockPageHistory,
+  useUndoShortcuts,
+} from '@/hooks/useUndoShortcuts'
 
 // -- Hoisted mocks (vi.mock factories are hoisted above module scope) ---------
 
@@ -107,7 +113,8 @@ vi.mock('@/stores/undo', () => ({
 vi.mock('@/stores/page-blocks', () => ({
   getPageStore: mockGetPageStore,
   forEachLivePageStoreGroup: (fn: (pageId: string, stores: unknown[]) => void) => {
-    for (const [pageId, store] of mockPageBlockRegistry) fn(pageId, [store])
+    // A day's page has a second tree where its embed is open beside it.
+    for (const [pageId, store] of mockPageBlockRegistry) fn(pageId, [{ ...store }, store])
   },
 }))
 
@@ -274,6 +281,46 @@ describe('useUndoShortcuts', () => {
 
     expect(mockUndo).not.toHaveBeenCalled()
     expect(mockRedo).not.toHaveBeenCalled()
+
+    unmount()
+  })
+
+  it('does nothing in a view of neither a page nor a journal, though a tab holds a page', async () => {
+    mockedNavGetState.mockReturnValue({
+      currentView: 'pages',
+    } as unknown as ReturnType<typeof useNavigationStore.getState>)
+    const { unmount } = renderHook(() => useUndoShortcuts())
+
+    // The key is left to the browser.
+    expect(fireEvent.keyDown(document, { key: 'z', ctrlKey: true })).toBe(true)
+    expect(await performActivePageUndo()).toBe(false)
+
+    expect(mockUndo).not.toHaveBeenCalled()
+    expect(mockedToast).not.toHaveBeenCalled()
+
+    unmount()
+  })
+
+  it('leaves a press alone while a block’s own undo runs, and drops a second of those', async () => {
+    const { unmount } = renderHook(() => useUndoShortcuts())
+    const first = deferred<void>()
+    const second = vi.fn(async () => {})
+
+    runBlockPageHistory(() => first.promise)
+    runBlockPageHistory(second)
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+    expect(second).not.toHaveBeenCalled()
+    expect(mockUndo).not.toHaveBeenCalled()
+
+    first.resolve()
+    await vi.waitFor(() => {
+      runBlockPageHistory(second)
+      expect(second).toHaveBeenCalledOnce()
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+    expect(mockUndo).toHaveBeenCalledOnce()
 
     unmount()
   })
@@ -589,6 +636,17 @@ describe('nothing left to undo from this visit', () => {
     },
   )
 
+  it('a message that makes way for the next no longer watches the store', async () => {
+    mockUndo.mockResolvedValue(NOTHING_LEFT)
+    const stopWatching = vi.fn()
+    mockedUndoSubscribe.mockReturnValueOnce(stopWatching)
+
+    await performPageUndo('PAGE_1')
+    await performPageUndo('PAGE_1')
+
+    expect(stopWatching).toHaveBeenCalledOnce()
+  })
+
   it('is not said after an undo that failed, which the store has told', async () => {
     mockUndo.mockResolvedValue(null)
 
@@ -756,6 +814,13 @@ describe('journal view undo/redo', () => {
 })
 
 describe('error handling', () => {
+  it('reports a rejected undo and redo as having reversed nothing', async () => {
+    mockUndo.mockRejectedValueOnce(new Error('undo failed'))
+    mockRedo.mockRejectedValueOnce(new Error('redo failed'))
+    expect(await performPageUndo('PAGE_1')).toBe(false)
+    expect(await performPageRedo('PAGE_1')).toBe(false)
+  })
+
   it('shows error toast when undo rejects', async () => {
     mockUndo.mockRejectedValueOnce(new Error('undo failed'))
 
@@ -1015,6 +1080,14 @@ describe('refresh after undo/redo', () => {
     })
 
     unmount()
+  })
+
+  it('leaves the titles alone when the page has no text', async () => {
+    mockUndo.mockResolvedValueOnce({ changeType: 'edit_block', changeCount: 1, blockIds: [] })
+    mockGetBlock.mockResolvedValueOnce({ id: 'PAGE_1', content: '' })
+
+    expect(await performPageUndo('PAGE_1')).toBe(true)
+    expect(mockRenamePage).not.toHaveBeenCalled()
   })
 
   // The straddle case. `renamePage`'s fan-out runs THREE awaits after

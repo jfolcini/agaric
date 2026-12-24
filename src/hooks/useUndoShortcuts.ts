@@ -83,7 +83,7 @@ export async function refreshAfterUndoRedo(pageId: string, spaceId: string | nul
   invalidateDerivedCaches()
   try {
     const pageBlock = unwrap(await commands.getBlock(pageId))
-    if (pageBlock?.content) {
+    if (pageBlock.content) {
       // One fan-out to every store that holds a title copy (tabs +
       // recents + resolve); see `@/stores/page-rename`.
       renamePage(pageId, pageBlock.content, spaceId)
@@ -96,11 +96,9 @@ export async function refreshAfterUndoRedo(pageId: string, spaceId: string | nul
 /**
  * Convert a backend op_type string (snake_case, e.g. `create_block`) into the
  * camelCase form used in i18n keys (e.g. `createBlock`). Required because the
- * i18n key schema allows only `namespace.name` alphanumerics. Returns empty
- * string for nullish input so the caller falls back to the generic message.
+ * i18n key schema allows only `namespace.name` alphanumerics.
  */
-function snakeToCamel(s: string | null | undefined): string {
-  if (typeof s !== 'string') return ''
+function snakeToCamel(s: string): string {
   return s.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase())
 }
 

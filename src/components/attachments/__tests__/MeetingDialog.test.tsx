@@ -150,6 +150,13 @@ describe('MeetingDialog', () => {
     await waitFor(() => expect(field).toHaveTextContent(formatCompactDate('2030-01-02')))
   })
 
+  it('opens the date’s calendar from its label', async () => {
+    render(<Harness blockId={SEED_IDS.BLOCK_GS_1} />)
+    await dateField()
+    await userEvent.setup().click(screen.getByText(t('meeting.dateLabel')))
+    expect(await screen.findByRole('dialog', { name: t('meeting.dateLabel') })).toBeInTheDocument()
+  })
+
   it('keeps a date picked before the block’s day arrives', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
