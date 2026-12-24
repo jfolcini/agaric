@@ -15679,10 +15679,10 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     const JOINER: &str = "JOIN6451";
     const PROOF: &str = "proof-6451";
 
-    // Where the joiner will listen, and as whom. Nothing holds the port yet.
-    let addr = std::net::UdpSocket::bind("127.0.0.1:0")
-        .and_then(|s| s.local_addr())
-        .expect("a free loopback port");
+    // Where the joiner will listen, and as whom. A silent socket keeps the port from
+    // the tests that run beside this one until the joiner takes it.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").expect("a free loopback port");
+    let addr = silent.local_addr().expect("the port it got");
     let joiner_secret = SecretKey::generate();
     let joiner_key = joiner_secret.public();
 
@@ -15737,6 +15737,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     peer_refs::set_pending_pairing(&joiner_pool, PROOF)
         .await
         .unwrap();
+    drop(silent);
     let joiner = ServiceHarness::at(addr, joiner_secret).await;
     let joiner_task = spawn_responder(
         &joiner,
