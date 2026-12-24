@@ -14,6 +14,6 @@ The weekly lane's `agaric` shards left one that `mutation-accepted.tsv` does not
 
 ## How it was run
 
-`scripts/mutants-diff.sh --range 89da68ae5...HEAD`, with the app crate and the weekly files excluded by `-e`, one lane for sync and one for the rest. A sync mutant that breaks the file exchange makes 70 tests wait out their timeout, twelve minutes each: `-- --fail-fast` cut that to one or two. The failing test of each kill was read: none is a build failure, and none is a test failing from load.
+`scripts/mutants-diff.sh --range 89da68ae5...HEAD`, with the app crate and the weekly files excluded by `-e`, one lane for sync and one for the rest. A sync mutant that breaks the file exchange makes every test of it wait out its timeout: `-- --fail-fast` stops at the first. The failing test of each kill was read: none is a build failure, and none is a test failing from load.
 
 `cargo mutants` changes no SQL, so it lists nothing in `cache/agenda.rs`, `cache/tags.rs`, `spaces.rs` or `block_ops.rs`, whose changes since the base are SQL or tests.
