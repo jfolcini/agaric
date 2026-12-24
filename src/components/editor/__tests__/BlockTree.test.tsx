@@ -6638,9 +6638,7 @@ describe('BlockTree zoom-in', () => {
     await user.click(await screen.findByTestId('zoom-in-A'))
     act(() => pageStore.setState({ blocks: [parent] }))
 
-    expect(await screen.findByTestId('empty-state-message')).toHaveTextContent(
-      t('blockTree.emptyZoom'),
-    )
+    expect(await screen.findByText(t('blockTree.emptyZoom'))).toBeInTheDocument()
   })
 
   it('expands and persists a collapsed zoom target before showing its descendants', async () => {
