@@ -228,7 +228,7 @@ A test that cannot fail covers nothing. Before calling a test done, break the co
 
 ```bash
 node scripts/run-mutation.mjs <module>       # frontend
-cd src-tauri && cargo mutants --workspace --in-place   # Rust, in a throwaway worktree; src-tauri/tests/AGENTS.md § Mutants
+just mutants-diff                            # the Rust your branch changed; src-tauri/tests/AGENTS.md § Mutants
 ```
 
 Three test shapes that look like coverage and are not: the vacuous assertion (restates a precondition the test set up), the unreachable condition (a branch that cannot be taken; delete the code), and the half-covered pair (one arm of a symmetric property pinned, the other open, including a guard body tested without its call site). Ask of every test: *what production change would redden this?*
