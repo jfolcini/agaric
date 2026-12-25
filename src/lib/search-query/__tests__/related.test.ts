@@ -138,7 +138,7 @@ describe('a filter on another block, typed', () => {
       expect.objectContaining({
         kind: 'invalid',
         source: 'on-page:(tag:#client)',
-        error: expect.stringContaining('query block'),
+        error: expect.stringContaining('on-page:(…) works in a query block'),
       }),
     ])
   })
