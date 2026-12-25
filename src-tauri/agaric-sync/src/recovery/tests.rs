@@ -235,15 +235,11 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     assert!(drafts.is_empty());
 }
 
-/// The recovered draft's synthetic op must be dispatched through the
-/// materializer as a foreground `ApplyOp` — not just written to SQL. The
-/// observable contract: the apply cursor advances over the synthetic seq
-/// (only `apply_op`'s in-tx `advance_apply_cursor` moves it), so the next
-/// boot's `seq > cursor` walk treats the op as materialized BECAUSE it was,
-/// rather than skipping an unapplied op. Before the fix the cursor stayed
-/// behind and the engine never saw the recovered content.
+/// The recovered draft's op is applied as it is written, and the apply cursor
+/// stays behind it until a save pass, as after a command: a boot that is killed
+/// before it refreshes the derived views leaves that to the next one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovered_draft_is_dispatched_as_foreground_apply_op_620() {
+async fn recovered_draft_is_applied_and_the_cursor_waits_for_a_save_620() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-620";
     let block_id = "block-620";
@@ -266,21 +262,18 @@ async fn recovered_draft_is_dispatched_as_foreground_apply_op_620() {
     .unwrap();
     assert!(synthetic_seq >= 1, "synthetic edit_block op must exist");
 
-    // …and it was APPLIED through the materializer: the cursor covers it.
     let cursor: i64 = sqlx::query_scalar!(
         r#"SELECT materialized_through_seq as "seq!: i64" FROM materializer_apply_cursor WHERE id = 1"#,
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(
-        cursor, synthetic_seq,
-        "the apply cursor must advance over the synthetic op — proof the \
-         ApplyOp was dispatched and applied (#620)"
+    assert!(
+        cursor < synthetic_seq,
+        "the next boot refreshes what is derived from the op"
     );
 
-    // SQL content reflects the recovered draft (written in the recovery tx
-    // and idempotently re-projected by the apply).
+    // SQL content reflects the recovered draft.
     let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
         .bind(block_id)
         .fetch_one(&pool)
@@ -289,87 +282,10 @@ async fn recovered_draft_is_dispatched_as_foreground_apply_op_620() {
     assert_eq!(content.as_deref(), Some("recovered content"));
 }
 
-/// When the synthetic edit op is committed to `op_log` but the
-/// foreground `enqueue_foreground` fails, `recover_single_draft` must NOT
-/// report a phantom success (`Ok(true)`) — it must return `Err` so the boot
-/// loop funnels it into `draft_errors` instead of `drafts_recovered`.
-///
-/// The enqueue failure is forced by `shutdown()`-ing the materializer before
-/// the call: a shut-down materializer's `fg_sender()` short-circuits on its
-/// `shutdown_flag` and `enqueue_foreground` returns `AppError::Channel(..)`.
-/// No materializer internals are touched — only its public `shutdown()`.
-///
-/// The committed `op_log` row must still be present (the SQL recovery is
-/// intact; only the success-claim is withheld), so a later boot replay can
-/// apply it — data is not lost, only the report is honest.
-#[tokio::test]
-async fn recover_single_draft_returns_err_when_enqueue_fails_1322() {
-    use std::collections::HashSet;
-
-    let (pool, _dir) = test_pool().await;
-    let device_id = "dev-1322";
-    let block_id = "BLOCK000000000000000000322";
-
-    insert_test_block(&pool, block_id, "old content").await;
-    // Far-future timestamp so the draft is classified as unflushed and the
-    // recovery path (synthetic op + enqueue) is taken.
-    sqlx::query("INSERT INTO block_drafts (block_id, content, updated_at) VALUES (?, ?, ?)")
-        .bind(block_id)
-        .bind("recovered content")
-        .bind(FAR_FUTURE)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    // Pull the inserted draft as a `Draft` so we can drive
-    // `recover_single_draft` directly.
-    let drafts = agaric_engine::draft::get_all_drafts(&pool).await.unwrap();
-    let draft = drafts.into_iter().next().expect("one draft");
-
-    // Build a materializer and immediately shut it down so the foreground
-    // queue is closed — `enqueue_foreground` will return `Channel(..)`.
-    let materializer = Materializer::new(pool.clone());
-    materializer.shutdown();
-
-    let mut existing_block_ids = HashSet::new();
-    existing_block_ids.insert(block_id.to_string());
-
-    let result = super::draft_recovery::recover_single_draft(
-        &pool,
-        device_id,
-        &materializer,
-        &draft,
-        &existing_block_ids,
-    )
-    .await;
-
-    // The enqueue failed, so recovery must report Err — not a phantom Ok(true).
-    assert!(
-        matches!(result, Err(AppError::Channel(_))),
-        "enqueue failure must surface as Err(Channel), got: {result:?}"
-    );
-
-    // …but the synthetic op WAS committed to op_log (SQL recovery intact),
-    // so a later boot replay can still apply it. Data is not lost.
-    let synthetic_ops: i64 = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) as "n!: i64" FROM op_log WHERE device_id = ? AND op_type = 'edit_block'"#,
-        device_id,
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(
-        synthetic_ops, 1,
-        "the synthetic edit op must remain committed in op_log despite the \
-         enqueue failure (only the success report is withheld)"
-    );
-}
-
 /// The row recovery writes in its own transaction holds the replayed text,
-/// not the draft's: with the enqueue failed, nothing else writes it before
-/// the next boot.
+/// not the draft's.
 #[tokio::test]
-async fn recovery_writes_the_replayed_text_to_the_block_when_the_enqueue_fails() {
+async fn recovery_writes_the_replayed_text_to_the_block() {
     let (pool, _dir) = test_pool().await;
     let block_id = "BLOCK000000000000000000141";
     // The block holds a peer's edit of the text the draft started from.
@@ -393,10 +309,7 @@ async fn recovery_writes_the_replayed_text_to_the_block_when_the_enqueue_fails()
     )
     .await;
 
-    assert!(
-        matches!(result, Err(AppError::Channel(_))),
-        "the fixture: the enqueue failed, got {result:?}"
-    );
+    assert!(matches!(result, Ok(true)), "got {result:?}");
     let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
         .bind(block_id)
         .fetch_one(&pool)
@@ -5450,8 +5363,7 @@ async fn recover_at_boot_includes_replay_step() {
     }
 
     // Add a draft for a block that exists in `blocks` (we must insert
-    // it manually because replay applies via the materializer queue,
-    // and the draft path requires the row to exist before flushing).
+    // it manually because the draft path requires the row to exist).
     // The id must be alphanumeric per the draft-recovery shape check.
     let draft_block_id = "BOOTDRAFTBLK";
     insert_test_block(&pool, draft_block_id, "old draft target").await;
@@ -5485,14 +5397,12 @@ async fn recover_at_boot_includes_replay_step() {
             .unwrap();
         assert!(exists.is_some(), "replayed block {bid} must exist");
     }
-    // The recovered draft's synthetic edit op (seq 6) is now also
-    // dispatched as a foreground ApplyOp, so the cursor covers it too —
-    // before the fix it stopped at the last replayed op (5) and the
-    // synthetic op was never engine-applied.
+    // The draft's op (seq 6) stays past the cursor, as a command's does until
+    // a save pass: the next boot refreshes the views of what is past it.
     assert_eq!(
         read_cursor(&pool).await,
-        6,
-        "cursor must advance over the replayed ops AND the synthetic draft op (#620)",
+        5,
+        "cursor must advance over the replayed ops and no further",
     );
 }
 
@@ -6942,12 +6852,12 @@ async fn a_parked_op_leaves_the_next_boot_on_the_replay_6521() {
     mat.shutdown();
 }
 
-/// A draft's op commits before its engine apply. Between the two the
-/// saved rows do not hold every op, so the marker is gone before the op
-/// commits (a kill there boots through the replay, which applies it) and back
-/// once the apply has run.
+/// Boot writes a draft back in one transaction with the engine's delta. When
+/// the delta cannot be saved the draft waits for the next boot, and what a
+/// peer wrote is still there: a boot that fell back to replaying the op log
+/// would build the engines from the snapshots, which do not hold it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
+async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
     const PAGE_ID: &str = "01HZ0000000000000006521PG3";
     let device_id = "dev-6521-draft";
@@ -6956,54 +6866,69 @@ async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
     let (first, _) = boot_6521(&pool, device_id).await;
     seed_space_and_page(&pool, first.loro_state(), device_id, SPACE, PAGE_ID).await;
     agaric_engine::loro::snapshot::save_all_engines(&pool, &first.loro_state().registry).await;
-    let child = (block.as_str(), PAGE_ID, "typed and saved");
+    let child = (block.as_str(), PAGE_ID, "from the peer");
     create_child_6521(&pool, &first, device_id, child, true).await;
     save_draft(
         &pool,
         device_id,
         block.as_str(),
-        "typed and not saved",
-        None,
+        "from the peer, and typed here",
+        Some("from the peer"),
     )
     .await
     .unwrap();
     first.shutdown();
     drop(first);
-    assert!(boots_from_saved_rows(&pool).await, "the fixture");
-    // dynamic-sql: static SQL, test-only probe of the marker at each op commit.
-    sqlx::query("CREATE TABLE marker_at_op_6521 (present INTEGER NOT NULL)")
-        .execute(&pool)
+    // dynamic-sql: static SQL, test-only: the page was last edited long ago.
+    sqlx::query(
+        "INSERT OR REPLACE INTO pages_cache (page_id, title, last_edited_ms, updated_at) \
+         VALUES (?, 'a page', 1, 1)",
+    )
+    .bind(PAGE_ID)
+    .execute(&pool)
+    .await
+    .unwrap();
+    // dynamic-sql: static SQL, test-only: a peer's block is in a saved row and
+    // its op, a copy for the history, is applied by no boot.
+    let mut tx = pool.begin().await.unwrap();
+    agaric_store::op_log::enable_op_log_mutation_bypass(&mut tx)
         .await
         .unwrap();
+    sqlx::query("UPDATE op_log SET is_replicated = 1 WHERE block_id = ?")
+        .bind(block.as_str())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    agaric_store::op_log::disable_op_log_mutation_bypass(&mut tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    // dynamic-sql: static SQL, test-only: this boot can save no delta.
     sqlx::query(
-        "CREATE TRIGGER probe_marker_6521 AFTER INSERT ON op_log BEGIN \
-           INSERT INTO marker_at_op_6521 \
-           SELECT EXISTS(SELECT 1 FROM app_settings WHERE key = 'loro.boots_from_saved_rows'); \
-         END",
+        "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
+         BEGIN SELECT RAISE(ABORT, 'no room'); END",
     )
     .execute(&pool)
     .await
     .unwrap();
 
-    let (second, report) = boot_6521(&pool, device_id).await;
-
-    assert_eq!(report.drafts_recovered, [block.as_str().to_owned()]);
+    let (second, refused) = boot_6521(&pool, device_id).await;
+    second.shutdown();
+    drop(second);
     // dynamic-sql: static SQL, test-only read-back.
-    let marker_at_op: Vec<i64> = sqlx::query_scalar("SELECT present FROM marker_at_op_6521")
-        .fetch_all(&pool)
+    let edits: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM op_log WHERE op_type = 'edit_block'")
+        .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        marker_at_op,
-        [0],
-        "the draft's op committed with the marker cleared"
-    );
-    assert!(
-        boots_from_saved_rows(&pool).await,
-        "and the marker is back once the op is in the engine"
-    );
+    // dynamic-sql: static SQL, test-only.
+    sqlx::query("DROP TRIGGER refuse_deltas")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (third, report) = boot_6521(&pool, device_id).await;
     let space = agaric_store::space::SpaceId::from_trusted(SPACE);
-    let in_engine = second
+    let in_engine = third
         .loro_state()
         .registry
         .with_engine(&space, device_id, |engine| {
@@ -7011,15 +6936,43 @@ async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
         })
         .unwrap()
         .unwrap();
-    assert_eq!(in_engine.as_deref(), Some("typed and not saved"));
-    second.shutdown();
+    assert_eq!(in_engine.as_deref(), Some("from the peer, and typed here"));
+    assert_eq!(edits, 0, "no op without its delta");
+    assert_eq!(refused.draft_errors.len(), 1, "{:?}", refused.draft_errors);
+    assert_eq!(report.drafts_recovered, [block.as_str().to_owned()]);
+    third.shutdown();
+    drop(third);
+
+    // That boot was killed before it refreshed the search index.
+    let (fourth, _) = boot_6521(&pool, device_id).await;
+    fourth.flush_background().await.unwrap();
+    let indexed: Option<String> =
+        sqlx::query_scalar("SELECT stripped FROM fts_blocks WHERE block_id = ?")
+            .bind(block.as_str())
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert_eq!(indexed.as_deref(), Some("from the peer, and typed here"));
+    let (last_edited, written): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT last_edited_ms FROM pages_cache WHERE page_id = ?), \
+                (SELECT MAX(created_at) FROM op_log WHERE op_type = 'edit_block')",
+    )
+    .bind(PAGE_ID)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        last_edited, written,
+        "the page was last edited by the draft"
+    );
+    fourth.shutdown();
 }
-/// A draft that fails before its op commits leaves no op behind, so
-/// it does not keep the vault on the replay boot: an over-long draft fails
-/// that way at every boot, for as long as its row stays. One whose op
-/// committed and whose engine apply could not be enqueued does.
+
+/// A draft that fails leaves no op behind, so it does not keep the vault on
+/// the replay boot: an over-long draft fails that way at every boot, for as
+/// long as its row stays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn only_a_draft_whose_op_committed_unapplied_keeps_boot_on_the_replay_6521() {
+async fn an_over_long_draft_does_not_keep_boot_on_the_replay_6521() {
     let device_id = "dev-6521-draft-errors";
     let block = BlockId::test_id("DRAFTERR6521");
     let (pool, _dir) = test_pool().await;
@@ -7044,36 +6997,6 @@ async fn only_a_draft_whose_op_committed_unapplied_keeps_boot_on_the_replay_6521
     assert!(
         boots_from_saved_rows(&pool).await,
         "no op was committed, so the saved rows still hold every op"
-    );
-
-    save_draft(
-        &pool,
-        device_id,
-        block.as_str(),
-        "typed and not saved",
-        None,
-    )
-    .await
-    .unwrap();
-    let killed_queue = Materializer::new(pool.clone());
-    let registry = &killed_queue.loro_state().registry;
-    agaric_engine::loro::snapshot::rehydrate_registry(&pool, registry, device_id)
-        .await
-        .expect("rehydrate");
-    killed_queue.shutdown();
-    super::boot::reset_recovery_guard();
-    let report = recover_at_boot(&pool, device_id, &killed_queue, registry)
-        .await
-        .expect("recover");
-
-    assert_eq!(
-        report.draft_errors.len(),
-        1,
-        "the fixture: the apply was not enqueued"
-    );
-    assert!(
-        !boots_from_saved_rows(&pool).await,
-        "the draft's op is in the log and in no engine"
     );
 }
 
