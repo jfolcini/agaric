@@ -48,6 +48,7 @@ function useTagRows() {
 }
 
 beforeEach(() => {
+  run.mockReset()
   queryClient.clear()
   useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
 })
@@ -74,9 +75,13 @@ it.each([
   })
   act(() => void queryClient.invalidateQueries())
   await waitFor(() => expect(queryClient.isFetching()).toBe(1))
-  act(() => result.current.loadMore())
+  act(() => {
+    result.current.loadMore()
+    result.current.loadMore()
+  })
   await act(async () => done())
 
   await waitFor(() => expect(result.current.rows).toHaveLength(2))
   expect(result.current.rows.map((row) => row.todo_state)).toEqual(['DONE', 'DONE'])
+  expect(run.mock.calls.filter(([{ cursor }]) => cursor === 'SECOND')).toHaveLength(1)
 })
