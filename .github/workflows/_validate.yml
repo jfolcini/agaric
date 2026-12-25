@@ -511,6 +511,12 @@ jobs:
           rust: ${{ needs.detect-changes.outputs.backend }}
           rust-shared-key: rust-lint
 
+      - name: Every crate version new in a Cargo.lock is at least 7 days old
+        # HEAD is GitHub's merge of the pull request, so HEAD^1 is `main`.
+        if: github.event_name == 'pull_request' && needs.detect-changes.outputs.backend == 'true'
+        run: node scripts/pins.mjs crates HEAD^1
+
+
       - name: Script unit tests (node:test)
         # Lives in `lint`, not `vitest` (#4544). `lint` is gated on
         # `docs_only != 'true'`, needs no frontend build to run a node:test
