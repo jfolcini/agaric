@@ -28,6 +28,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getActiveRoving } from '@/editor/active-editor'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
 import { createBlock } from '@/lib/ipc-helpers'
@@ -55,7 +56,7 @@ export interface UseJournalBlockCreationResult {
   createdPages: Map<string, string>
   /**
    * Add a new block under `dateStr`'s page, creating the page if needed. False when it added
-   * nothing: it failed, or another call for that day is still out.
+   * nothing: it failed, or the block another call is adding to that day is still blank.
    */
   handleAddBlock: (dateStr: string) => Promise<boolean>
   /** Forget `dateStr`'s locally-created page once it has been deleted. */
@@ -94,6 +95,18 @@ export async function templateCaretBlock(
 /** The pages map of a space this journal has created no page in. */
 const NO_CREATED_PAGES = new Map<string, string>()
 
+/**
+ * The block being added takes text before its create answers. With text in it, another press asks
+ * for the next one. A tap leaves its editor open, which then holds text the store does not.
+ */
+function lastBlockHasText(pageId: string | null): boolean {
+  const last = pageId === null ? undefined : getPageStore(pageId)?.getState().blocks.at(-1)
+  if (last === undefined) return false
+  const roving = getActiveRoving()
+  const text = roving?.activeBlockId === last.id ? roving.getMarkdown() : last.content
+  return Boolean(text?.trim())
+}
+
 export function useJournalBlockCreation({
   pageMap,
   onPageCreated,
@@ -112,17 +125,18 @@ export function useJournalBlockCreation({
   // the same dateStr fired before the first resolves (double-click on
   // "Add block") both see no pageId and both create a page (or, on the
   // existing-page branch, both create an empty block). Bail on the second
-  // call while the first is still in flight for that space's date.
+  // call while the first is still in flight for that space's date and its
+  // block is blank.
   const inFlightRef = useRef<Set<string>>(new Set())
 
   const handleAddBlock = useCallback(
     async (dateStr: string) => {
       const currentSpaceId = useSpaceStore.getState().currentSpaceId
       const day = `${currentSpaceId}|${dateStr}`
-      if (inFlightRef.current.has(day)) return false
+      let pageId = createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null
+      if (inFlightRef.current.has(day) && !lastBlockHasText(pageId)) return false
       inFlightRef.current.add(day)
       try {
-        let pageId = createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null
         const isNewPage = !pageId
 
         if (!pageId) {
