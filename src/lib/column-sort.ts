@@ -12,7 +12,7 @@ const DESC = ':desc'
 
 /** The columns that are no custom property, by the engine's name for each. */
 const FIELD_COLUMNS: ReadonlyMap<string, SortColumn> = new Map([
-  ['content', 'title'],
+  ['content', 'content'],
   ['todo_state', 'taskState'],
   ['priority', 'priority'],
   ['due_date', 'dueDate'],
