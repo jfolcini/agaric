@@ -4,7 +4,9 @@
 //! One pool serves both devices: it is B's, and A is a registry alone, whose
 //! two docs each hold the page as two devices' moves left it.
 
-use super::loro_sync::{apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges_if_last};
+use super::loro_sync::{
+    ApplyOutcome, apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges_if_last,
+};
 use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
@@ -19,16 +21,25 @@ const KID: &str = "01HZ0000000000000000M0VEK1";
 /// A page both docs held until its old doc's purge landed.
 const SETTLED: &str = "01HZ0000000000000000M0VEQ2";
 
-async fn pull(pool: &SqlitePool, b: &LoroEngineRegistry, a: &LoroEngineRegistry, space: &str) {
+async fn pull(
+    pool: &SqlitePool,
+    b: &LoroEngineRegistry,
+    a: &LoroEngineRegistry,
+    space: &str,
+) -> Vec<agaric_engine::loro::engine::KeptLocalText> {
     let space = SpaceId::from_trusted(space);
     let vv = b.loro_vv(&space);
     let msg = prepare_outgoing_for_pool(pool, a, &space, "device-A", vv.as_deref())
         .await
         .expect("prepare")
         .expect("a consistent space exports");
-    apply_remote(pool, b, "device-B", msg)
+    match apply_remote(pool, b, "device-B", msg)
         .await
-        .expect("B applies it");
+        .expect("B applies it")
+    {
+        ApplyOutcome::Imported { kept, .. } => kept,
+        ApplyOutcome::SnapshotFallbackRequested { .. } => panic!("the doc imports"),
+    }
 }
 
 async fn deferred(pool: &SqlitePool) -> Vec<String> {
@@ -104,7 +115,7 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
         Vec::<String>::new(),
         "one doc holds each block: nothing waits"
     );
-    // The losing doc lands last, so its rows are the ones SQL holds.
+    // The losing doc lands last, and the rows stay those of the copy kept.
     pull(&pool, &b, &a, EARLIER).await;
     assert_eq!(
         deferred(&pool).await,
@@ -113,8 +124,8 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
     );
     assert_eq!(
         row(&pool, KID).await,
-        ("moved first".to_owned(), Some(EARLIER.to_owned())),
-        "precondition: the last import wrote the row"
+        ("moved last".to_owned(), Some(LATER.to_owned())),
+        "the user sees the copy the end of the pull keeps"
     );
     // The old doc of the third page lands before the pull ends.
     a.for_space(&SpaceId::from_trusted(EARLIER), "device-A")
@@ -267,11 +278,14 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
             .expect("create");
         engine.stamp_moved_at(PAGE, 10).expect("stamp");
     }
-    a.for_space(&from, "device-A")
-        .expect("for_space")
-        .engine_mut()
-        .apply_purge_block(PAGE)
-        .expect("A's move took the page out of its old doc");
+    {
+        let mut guard = a.for_space(&from, "device-A").expect("for_space");
+        let engine = guard.engine_mut();
+        engine.mark_left_at(PAGE, 10, None).expect("mark");
+        engine
+            .apply_purge_block(PAGE)
+            .expect("A's move took the page out of its old doc");
+    }
 
     pull(&pool, &b, &a, LATER).await;
     pull(&pool, &b, &a, EARLIER).await;
@@ -313,17 +327,12 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
         Vec::new(),
         "nothing is left in the Trash to tell of"
     );
-    assert_eq!(
-        swept.purged.len(),
-        1,
-        "the Trash page the new block waited in"
-    );
-    assert_eq!(holders(&b, swept.purged[0].as_str()), Vec::<String>::new());
+    assert!(swept.purged.is_empty(), "nor was anything made to purge");
     assert_eq!(deferred(&pool).await, Vec::<String>::new(), "nothing waits");
 }
 
 /// A purged the page for good while B wrote a block under it. The block
-/// stays in the Trash, and the end of the pull is what names its page.
+/// stays in the Trash, and the import that put it there names its page.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_block_written_under_a_page_purged_for_good_stays_in_the_trash_7586() {
     let dir = TempDir::new().expect("tempdir");
@@ -349,17 +358,18 @@ async fn a_block_written_under_a_page_purged_for_good_stays_in_the_trash_7586() 
         .apply_purge_block(PAGE)
         .expect("purge");
 
-    pull(&pool, &b, &a, EARLIER).await;
+    let kept = pull(&pool, &b, &a, EARLIER).await;
     let swept = sweep_deferred_purges_if_last(&pool, &b, "device-B", None)
         .await
         .expect("the sweep");
 
-    let titles: Vec<&str> = swept.kept.iter().map(|page| page.title.as_str()).collect();
-    assert_eq!(titles, vec!["Plan"], "the page its block waits under");
+    let titles: Vec<&str> = kept.iter().map(|page| page.title.as_str()).collect();
+    assert_eq!(titles, vec!["Plan"], "the page its block is under");
+    assert_eq!(swept.kept, Vec::new(), "told of once");
     assert_eq!(holders(&b, ADDED), vec![EARLIER], "where it was kept");
     assert_eq!(
         parent(&pool, ADDED).await.as_deref(),
-        Some(swept.kept[0].page_id.as_str())
+        Some(kept[0].page_id.as_str())
     );
     assert_eq!(deferred(&pool).await, Vec::<String>::new(), "nothing waits");
 }

@@ -103,13 +103,14 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   What the other device had received before it deleted the page goes with the page.
   A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.
   A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, tag or attach a file to, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
-- **A page another device moved to another space** takes with it what you did to it here before the two synced: the text you edited, the blocks you added and the blocks you dragged onto it are on the page in its new space, on both devices, with no toast.
-  Where both devices edited one block, the text from the device that did not move the page is the one kept.
-  A property, a tag or a task state you set on the page in that time, and a new order of its blocks, are not carried (#7586).
-  Neither is what you write on the page between a sync that was cut off after it brought the move and the next one that completes.
-  A block you dragged under a block you had just added to the page is lost, as it was before (#7586).
-  Your edit to a block the page already had is carried over one move: when the other device moved the page twice before the two synced, the edit is dropped.
-  A page the other device moved away and back before the two synced counts as a page that never moved: your edit to a block it already had is dropped, and a block you added goes to the Trash under a page with the same title, with the toast.
+- **A page another device moved to another space** takes with it what you did on it here before the two synced, on both devices, with no toast: text, properties, task states, tags, attachments and aliases you changed, blocks you added or dragged onto it, a new order, and blocks you deleted, which are in the Trash of the new space.
+  It makes no difference how often the other device moved the page, or that it moved it away and back; and what you write on the page between a sync that was cut off and the next one that completes follows it too.
+  Where both devices changed the same thing (the text of one block, one property), what the device that did not move the page has is kept; changes to different things are both kept.
+  A property the two spaces define differently stays behind, as when you move the page yourself: its value is in the page's history.
+  A new order applies to the blocks both devices have; a block only one of them has stays behind the neighbour it had.
+  A block you deleted goes to the Trash even when the other device edited it.
+  A block you deleted and then emptied from the Trash comes back with the page, because the other device's copy of it is a new one.
+  After a sync that was cut off, the page can show the other device's copy until the next sync completes; what you had done is back then.
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.

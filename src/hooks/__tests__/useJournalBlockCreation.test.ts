@@ -730,6 +730,32 @@ describe('useJournalBlockCreation — blank last block', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(addedBlockId('BLANK'))
   })
 
+  it('adds the next block while the create of one written in is out', async () => {
+    stubInvoke({ create_block: () => new Promise(() => undefined) })
+    mountDay([{ ...blank, content: 'words' }])
+    const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
+    const blocks = () => getPageStore('PEXIST')?.getState().blocks ?? []
+
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    const added = addedBlockId('BLANK')
+    // Still blank, it is the one a second press asks for.
+    await act(async () => {
+      expect(await result.current.handleAddBlock('2025-06-15')).toBe(false)
+    })
+    expect(blocks()).toHaveLength(2)
+
+    await act(async () => {
+      getPageStore('PEXIST')?.setState({
+        blocks: [blocks()[0] as FlatBlock, { ...blank, id: added as string, content: 'second' }],
+      })
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    expect(blocks()).toHaveLength(3)
+    expect(useBlockStore.getState().focusedBlockId).toBe(blocks().at(-1)?.id)
+  })
+
   it('returns focus to the block being edited when the create fails', async () => {
     stubInvoke({
       create_block: () => Promise.reject(new Error('backend error')),

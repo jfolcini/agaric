@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT block_id, edited AS \"edited: bool\" FROM sync_deferred_purges ORDER BY block_id",
+  "query": "SELECT block_id, edited AS \"edited: bool\", writes\n           FROM sync_deferred_purges ORDER BY block_id",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "edited"
           }
         }
+      },
+      {
+        "name": "writes",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "writes"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "f3aecde1658f07c4299639e10c1c0fffad2b6728ff673dfb52d1d994d830ecf2"
+  "hash": "bd136f2724a538b200ea0abd549215aa6a2d2a1442ad00957a2f2647ae9dfe18"
 }

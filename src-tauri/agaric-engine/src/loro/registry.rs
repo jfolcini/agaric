@@ -77,7 +77,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
-use loro::{ExportMode, LoroDoc};
+use loro::{ExportMode, LoroDoc, TreeID};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
@@ -247,6 +247,21 @@ pub fn latest_move(copies: &[(SpaceId, Option<i64>)]) -> Option<&SpaceId> {
         .iter()
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
         .map(|(space_id, _)| space_id)
+}
+
+/// What became of a block no engine holds ([`LoroEngineRegistry::fates_of`]).
+/// Ordered by what is left of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Fate {
+    /// Purged for good.
+    Purged,
+    /// Its page moved without it: the move had not seen the block there.
+    LeftBehind {
+        /// Some engine still holds that page.
+        page_held: bool,
+    },
+    /// Its page moved to a space whose doc has not landed here yet.
+    OnItsWay,
 }
 
 impl LoroEngineRegistry {
@@ -787,43 +802,101 @@ impl LoroEngineRegistry {
         found.into_iter().map(|(_, at)| at).max()
     }
 
-    /// What each registered engine answers to
-    /// [`LoroEngine::moves_a_purge_never_saw`]. The caller must hold no
-    /// engine guard.
-    pub fn moves_a_purge_never_saw(
-        &self,
-        block_ids: &std::collections::HashSet<&str>,
-    ) -> Vec<(String, String)> {
-        self.probe_engines(|engine| Some(engine.moves_a_purge_never_saw(block_ids)))
-            .into_iter()
-            .flat_map(|(_, moved)| moved)
-            .collect()
+    /// The docs `block_id` is or was in, with how much of each this device has.
+    /// The caller must hold no engine guard.
+    pub fn docs_that_had(&self, block_id: &str) -> Vec<(SpaceId, Vec<u8>)> {
+        let asked = [block_id].into_iter().collect();
+        self.probe_engines(|engine| {
+            (!engine.node_traces(&asked).is_empty()).then(|| engine.version_vector())
+        })
     }
 
-    /// The text this device wrote in each of `block_ids` that the purge of
-    /// the block never saw ([`LoroEngine::unseen_local_edits`]), as
-    /// `(block id, text)`. Of the docs that purged a block, the one a move
-    /// had brought it to last answers: text an earlier doc still holds was
-    /// carried when that doc purged the block. The caller must hold no engine
-    /// guard.
-    pub fn unseen_local_edits(
+    /// The docs a move took `block_id` out of that do not hold it now, each
+    /// with the last time one did. The caller must hold no engine guard.
+    pub fn docs_left_by(&self, block_id: &str) -> Vec<(SpaceId, i64)> {
+        let asked = [block_id].into_iter().collect();
+        self.probe_engines(|engine| {
+            let traces = engine.node_traces(&asked);
+            let left = |trace: &crate::loro::engine::NodeTrace| trace.purged.as_ref()?.1;
+            let at = traces.iter().filter_map(left).max();
+            at.filter(|_| !engine.contains_block(block_id))
+        })
+    }
+
+    /// The last time a move took `block_id` out of a doc or put it in one.
+    /// The caller must hold no engine guard.
+    pub fn last_moved_at(&self, block_id: &str) -> Option<i64> {
+        let asked = [block_id].into_iter().collect();
+        self.probe_engines(|engine| {
+            let traces = engine.node_traces(&asked).into_iter();
+            traces
+                .flat_map(|trace| [trace.moved_at, trace.purged.and_then(|(_, at)| at)])
+                .flatten()
+                .max()
+        })
+        .into_iter()
+        .map(|(_, at)| at)
+        .max()
+    }
+
+    /// What became of each of `block_ids`, which no engine holds. A block no
+    /// engine ever held has no entry. The caller must hold no engine guard.
+    pub fn fates_of(
         &self,
         block_ids: &std::collections::HashSet<&str>,
-    ) -> Vec<(String, String)> {
-        let mut purged: Vec<_> = self
-            .probe_engines(|engine| Some(engine.unseen_local_edits(block_ids)))
-            .into_iter()
-            .flat_map(|(_, purged)| purged)
-            .map(|(block_id, moved_at, text)| (moved_at, block_id, text))
+    ) -> std::collections::HashMap<String, Fate> {
+        if block_ids.is_empty() {
+            return std::collections::HashMap::new();
+        }
+        let traces_of = |ids: &std::collections::HashSet<&str>| -> Vec<_> {
+            self.probe_engines(|engine| Some(engine.node_traces(ids)))
+                .into_iter()
+                .flat_map(|(space, traces)| traces.into_iter().map(move |t| (space.clone(), t)))
+                .collect()
+        };
+        let traces = traces_of(block_ids);
+        let landed_at: std::collections::HashSet<(&str, i64)> = traces
+            .iter()
+            .filter_map(|(_, trace)| Some((trace.block_id.as_str(), trace.moved_at?)))
             .collect();
-        purged.sort_unstable();
-        let last: std::collections::BTreeMap<String, Option<String>> = purged
-            .into_iter()
-            .map(|(_, block_id, text)| (block_id, text))
+        // A block goes from doc to doc as its pages do. Where the trail ends:
+        // the block whose purge took it last, and when that one left, if it
+        // did.
+        let ends: Vec<_> = traces
+            .iter()
+            .filter_map(|(space, trace)| {
+                let (top, at) = trace.purged.as_ref()?;
+                let id = trace.block_id.as_str();
+                let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
+                (!went_on).then_some(((space, trace.node), id, top.as_str(), *at))
+            })
             .collect();
-        last.into_iter()
-            .filter_map(|(block_id, text)| Some((block_id, text?)))
-            .collect()
+        let tops = ends.iter().map(|(_, _, top, _)| *top);
+        let landed: std::collections::HashSet<(String, i64)> = traces_of(&tops.collect())
+            .into_iter()
+            .filter_map(|(_, trace)| Some((trace.block_id, trace.moved_at?)))
+            .collect();
+        let mut fates: std::collections::HashMap<String, Fate> = std::collections::HashMap::new();
+        let purged_for_good = |(space, node): (&SpaceId, TreeID)| {
+            let engine = self.inner.lock().get(space).map(Arc::clone);
+            engine.is_some_and(|engine| engine.lock().purged_for_good(node))
+        };
+        for (end, id, top, left_at) in ends {
+            let page_held = !self.spaces_containing(top).is_empty();
+            let fate = match left_at {
+                Some(at) if !landed.contains(&(top.to_owned(), at)) => Fate::OnItsWay,
+                // Unmarked, as a build before the mark moved it: a page that
+                // is held has moved all the same.
+                None if !page_held => Fate::Purged,
+                _ if page_held && purged_for_good(end) => Fate::Purged,
+                _ => Fate::LeftBehind { page_held },
+            };
+            // Two devices can have moved it at once; one that may still come
+            // counts.
+            let known = fates.entry(id.to_owned()).or_insert(fate);
+            *known = (*known).max(fate);
+        }
+        fates
     }
 
     /// The registered space and block whose engine holds an entry for
@@ -1355,70 +1428,64 @@ mod tests {
         );
     }
 
-    /// A purged a page while B, which had not heard, edited a block of it and
-    /// dragged another under it. B's registry names both from its engines.
-    #[test]
-    fn what_a_purge_never_saw_is_read_from_the_engines_7586() {
-        let space = SpaceId::from_trusted(SPACE_A);
-        let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
-        a.with_engine(&space, "device-A", |engine| {
-            for (id, kind, text, parent) in [
-                ("P", "page", "Plan", None),
-                ("EDITED", "content", "as synced", Some("P")),
-                ("Q", "page", "Other", None),
-                ("MOVED", "content", "dragged", Some("Q")),
-            ] {
+    fn land(r: &LoroEngineRegistry, space: &str, ids: &[&str], at: i64) {
+        r.with_engine(&SpaceId::from_trusted(space), "device-A", |engine| {
+            for id in ids {
+                let parent = (*id != "P").then_some("P");
                 engine
-                    .apply_create_block(id, kind, text, parent, 0)
+                    .apply_create_block(id, "content", id, parent, 0)
                     .unwrap();
+                engine.stamp_moved_at(id, at).unwrap();
             }
         })
         .unwrap();
-        let pull = |from: &LoroEngineRegistry, from_id: &str, to: &LoroEngineRegistry, to_id| {
-            let seen = to
-                .with_engine(&space, to_id, |e| e.version_vector())
-                .unwrap();
-            let update = from
-                .with_engine(&space, from_id, |e| e.export_update_since(&seen).unwrap())
-                .unwrap();
-            to.with_engine(&space, to_id, |e| {
-                e.import_with_changed_purged_tagscope(&update).unwrap();
-            })
-            .unwrap();
-        };
-        pull(&a, "device-A", &b, "device-B");
-        b.with_engine(&space, "device-B", |engine| {
-            engine
-                .apply_edit_via_diff_splice("EDITED", "written on B")
-                .unwrap();
-            engine.apply_move_block("MOVED", Some("P"), 1).unwrap();
+    }
+
+    #[test]
+    fn a_block_no_engine_holds_is_purged_on_its_way_or_left_behind_7775() {
+        let r = LoroEngineRegistry::new();
+        let fate = |id: &str| r.fates_of(&[id].into_iter().collect()).remove(id);
+        land(&r, SPACE_A, &["P", "OLD", "ALONE", "ALONG"], 1);
+        assert_eq!(fate("NOWHERE"), None);
+
+        r.with_engine(&SpaceId::from_trusted(SPACE_A), "device-A", |engine| {
+            engine.apply_purge_block("ALONE").unwrap();
+            engine.mark_left_at("P", 5, None).unwrap();
+            engine.apply_purge_block("P").unwrap();
         })
         .unwrap();
-        a.with_engine(&space, "device-A", |e| e.apply_purge_block("P").unwrap())
-            .unwrap();
-        pull(&a, "device-A", &b, "device-B");
+        assert_eq!(fate("ALONE"), Some(Fate::Purged));
+        assert_eq!(fate("OLD"), Some(Fate::OnItsWay));
+        assert_eq!(fate("P"), Some(Fate::OnItsWay));
 
-        let asked = ["EDITED", "MOVED"].into_iter().collect();
-        assert_eq!(
-            b.unseen_local_edits(&asked),
-            [("EDITED".to_owned(), "written on B".to_owned())]
-        );
-        assert_eq!(
-            b.moves_a_purge_never_saw(&asked),
-            [("MOVED".to_owned(), "P".to_owned())]
-        );
+        // The new doc lands without the block.
+        land(&r, SPACE_B, &["P", "ALONG"], 5);
+        let left_behind = |page_held| Some(Fate::LeftBehind { page_held });
+        assert_eq!(fate("OLD"), left_behind(true));
 
-        // A later doc held the block and purged it having seen every text:
-        // the earlier doc's text was carried then, and is not named again.
-        b.with_engine(&SpaceId::from_trusted(SPACE_B), "device-B", |engine| {
-            engine
-                .apply_create_block("EDITED", "content", "carried", None, 0)
-                .unwrap();
-            engine.stamp_moved_at("EDITED", 7).unwrap();
-            engine.apply_purge_block("EDITED").unwrap();
+        r.with_engine(&SpaceId::from_trusted(SPACE_B), "device-A", |engine| {
+            engine.apply_purge_block("P").unwrap();
         })
         .unwrap();
-        assert_eq!(b.unseen_local_edits(&asked), []);
+        assert_eq!(fate("OLD"), left_behind(false));
+
+        // It came along, and went with the page.
+        assert_eq!(fate("ALONG"), Some(Fate::Purged));
+    }
+
+    /// The doc a page left has the only trace of a move whose new doc has not
+    /// landed: a move made here with the clock behind goes after it.
+    #[test]
+    fn a_move_of_a_page_on_its_way_is_later_than_the_one_that_took_it_7775() {
+        let r = LoroEngineRegistry::new();
+        land(&r, SPACE_A, &["P"], 1);
+        r.with_engine(&SpaceId::from_trusted(SPACE_A), "device-A", |engine| {
+            engine.mark_left_at("P", 50, None).unwrap();
+            engine.apply_purge_block("P").unwrap();
+        })
+        .unwrap();
+        let at = |now| crate::apply::loro_apply::move_time_after(&r, "P", now).unwrap();
+        assert_eq!((at(9), at(90)), (51, 90));
     }
 
     /// The doc and the block of an attachment whose SQL row is gone, which is
