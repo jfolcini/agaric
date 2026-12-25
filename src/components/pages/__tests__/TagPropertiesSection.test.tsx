@@ -6,7 +6,7 @@
  */
 
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -235,6 +235,164 @@ describe('TagPropertiesSection', () => {
       t('tagProperties.setDone', { n: 3, key: 'context' }),
       expect.objectContaining({ action: expect.anything() }),
     )
+  })
+
+  describe('defaults', () => {
+    const defaults = (): unknown => {
+      const text = properties.get(WORK)?.get('tag_defaults')?.['value_text']
+      return typeof text === 'string' ? JSON.parse(text) : null
+    }
+    const editor = (key: string) =>
+      screen.findByRole('group', { name: t('tagProperties.defaultLabel', { key }) })
+
+    /** The tag lists `defs`' keys, each with its definition. */
+    async function list(
+      defs: ReadonlyArray<{ key: string; type: string; options?: string[]; multiple?: boolean }>,
+    ): Promise<void> {
+      for (const { key, type, options, multiple } of defs) {
+        await dispatch('create_property_def', {
+          spaceId: useSpaceStore.getState().currentSpaceId,
+          key,
+          valueType: type,
+          options: options ? JSON.stringify(options) : null,
+          multiple: multiple ?? null,
+        })
+      }
+      await dispatch('set_property', {
+        blockId: WORK,
+        key: 'tag_properties',
+        value: { value_list: defs.map(({ key }) => key) },
+      })
+      invalidatePropertyCaches()
+    }
+
+    it('writes a default beside its key, takes it back by Undo and away by its ×', async () => {
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      const field = within(await editor('context')).getByRole('textbox')
+      await user.type(field, '@home')
+      await user.tab()
+      await waitFor(() => expect(defaults()).toEqual({ context: '@home' }))
+      await dispatch('add_tag', { blockId: SEED_IDS.BLOCK_GS_1, tagId: WORK })
+      expect(properties.get(SEED_IDS.BLOCK_GS_1)?.get('context')?.['value_text']).toBe('@home')
+
+      const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
+      expect(message).toBe(t('tagProperties.defaultSaved', { key: 'context' }))
+      // One toast per tag: an older one's Undo would take back the later defaults too.
+      expect(options).toMatchObject({ id: `tag_defaults:${WORK}` })
+      const action = (options as { action: { onClick: (e: unknown) => void } }).action
+      await act(async () => action.onClick({ preventDefault: () => {} }))
+      await waitFor(() => expect(defaults()).toBeNull())
+      await waitFor(() => expect(field).toHaveValue(''))
+
+      await user.type(field, '@work')
+      await user.tab()
+      await user.click(
+        await screen.findByRole('button', {
+          name: t('tagProperties.removeDefault', { key: 'context' }),
+        }),
+      )
+      await waitFor(() => expect(defaults()).toBeNull())
+      expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(
+        t('tagProperties.defaultRemoved', { key: 'context' }),
+        expect.objectContaining({ action: expect.anything() }),
+      )
+    })
+
+    it('an emptied field takes the default away, an untouched one writes nothing', async () => {
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      const field = within(await editor('context')).getByRole('textbox')
+      await user.type(field, '   ')
+      await user.tab()
+      expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
+      await user.clear(field)
+      await user.type(field, 'a')
+      await user.tab()
+      await waitFor(() => expect(defaults()).toEqual({ context: 'a' }))
+      await user.clear(field)
+      await user.tab()
+      await waitFor(() => expect(defaults()).toBeNull())
+    })
+
+    it('takes each type in its own editor, and a date as the day a block is tagged', async () => {
+      await list([
+        { key: 'copies', type: 'number' },
+        { key: 'begun', type: 'date' },
+        { key: 'owned', type: 'boolean' },
+        { key: 'phase', type: 'select', options: ['draft', 'final'] },
+      ])
+      const user = userEvent.setup()
+      const { container } = render(<TagPropertiesSection tagId={WORK} />)
+      const today = t('tagProperties.defaultToday')
+      await user.type(within(await editor('copies')).getByRole('spinbutton'), '3')
+      await user.tab()
+      await user.click(within(await editor('begun')).getByRole('button', { name: today }))
+      await user.click(within(await editor('owned')).getByRole('checkbox'))
+      await user.selectOptions(within(await editor('phase')).getByRole('combobox'), 'final')
+      await waitFor(() =>
+        expect(defaults()).toEqual({ copies: '3', begun: 'today', owned: 'true', phase: 'final' }),
+      )
+      // The date's button reads it, and there is nothing left to pick it with.
+      const begun = within(await editor('begun'))
+      expect(
+        begun.getByRole('button', { name: t('tagProperties.defaultLabel', { key: 'begun' }) }),
+      ).toHaveTextContent(today)
+      expect(begun.queryByRole('button', { name: today })).not.toBeInTheDocument()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    // The press on the second field's button leaves the first, which writes then.
+    it('keeps both of two defaults written at once', async () => {
+      await list([
+        { key: 'copies', type: 'number' },
+        { key: 'begun', type: 'date' },
+      ])
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      const today = within(await editor('begun')).getByRole('button', {
+        name: t('tagProperties.defaultToday'),
+      })
+      const copies = within(await editor('copies')).getByRole('spinbutton')
+      await user.type(copies, '3')
+      fireEvent.blur(copies)
+      fireEvent.click(today)
+      await waitFor(() => expect(defaults()).toEqual({ copies: '3', begun: 'today' }))
+    })
+
+    it('offers no default for a key that holds pages or a list, and drops one no longer listed', async () => {
+      await list([
+        { key: 'writer', type: 'ref' },
+        { key: 'genres', type: 'text', multiple: true },
+        { key: 'note', type: 'text' },
+      ])
+      await dispatch('set_property', {
+        blockId: WORK,
+        key: 'tag_defaults',
+        value: { value_text: '{"gone":"x"}' },
+      })
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      await waitFor(() => expect(screen.getAllByText(t('tagProperties.noDefault'))).toHaveLength(2))
+      await user.type(within(await editor('note')).getByRole('textbox'), 'n')
+      await user.tab()
+      await waitFor(() => expect(defaults()).toEqual({ note: 'n' }))
+    })
+
+    it('says so when a default is not saved', async () => {
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      const field = within(await editor('context')).getByRole('textbox')
+      refuseInvoke(mockedInvoke, ['set_property'])
+      await user.type(field, 'a')
+      await user.tab()
+      await waitFor(() =>
+        expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+          expect.stringContaining(t('tagProperties.saveFailed')),
+        ),
+      )
+      expect(defaults()).toBeNull()
+    })
   })
 
   it("shows the backend's reason when the preview is refused", async () => {

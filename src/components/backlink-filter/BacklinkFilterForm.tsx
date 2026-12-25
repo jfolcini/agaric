@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CreatedForm } from '@/components/filters/forms/CreatedForm'
 import { ChoiceRows } from '@/components/filters/forms/FilterForm'
-import { PropertyForm } from '@/components/filters/forms/PropertyForm'
+import { type FormPredicate, PropertyForm } from '@/components/filters/forms/PropertyForm'
 import { useStateFilterOptions } from '@/components/filters/forms/stateVocabulary'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { TextForm } from '@/components/filters/forms/TextForm'
@@ -23,7 +23,7 @@ import { IncludeExcludeToggle } from '@/components/search/filter-forms/IncludeEx
 import { Input } from '@/components/ui/input'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import type { BacklinkFilter, PropertyPredicate } from '@/lib/bindings'
+import type { BacklinkFilter } from '@/lib/bindings'
 import { displayPageTitle, matchesPageTitle } from '@/lib/date-utils'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
@@ -71,7 +71,7 @@ function priorityFilter(value: string): BacklinkFilter {
     : { type: 'Priority', level: value }
 }
 
-function propertyFilter(key: string, predicate: PropertyPredicate): BacklinkFilter {
+function propertyFilter(key: string, predicate: FormPredicate): BacklinkFilter {
   if (predicate.type === 'Exists') return { type: 'PropertyIsSet', key }
   if (predicate.type === 'NotExists') return { type: 'PropertyIsEmpty', key }
   const op = predicate.type === 'Ne' ? 'Neq' : predicate.type

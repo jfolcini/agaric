@@ -3,7 +3,7 @@
 Tests only, for the code merged after 8da454e40, so that the whole mutation run on the release commit finds nothing new.
 
 - Stryker had no module for the changed frontend files. It ran over their changed lines alone, in three groups, with the tests of each group.
-- The Rust mutants were compiled into one build, each behind an environment variable, so a mutant cost a test run and no build. A mutant only runs its own package's tests: the rows an op leaves for a deferred purge were tested in `agaric-sync` alone, so the kernel's half of it survived in `agaric-engine`.
+- The Rust ones were compiled into one build, each behind an environment variable, so a mutant cost a test run and no build. The kernel's restore with its `!replay` inverted passed the tests of every package: none restored, through the kernel, a block with writes on record for a deferred purge.
 - Changed SQL and match arms were broken by hand, as cargo-mutants leaves both alone.
 - Kept from the `claude/query-mutants` branch: its tests of dates and names of properties in a filter.
 

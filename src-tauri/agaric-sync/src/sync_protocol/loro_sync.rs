@@ -1599,7 +1599,7 @@ pub(super) async fn keep_latest_moves(
     let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();
-    let mut moved_at = std::collections::HashMap::new();
+    // Where the kept copy of each is, and when it was moved there.
     let mut winners = std::collections::HashMap::new();
     for id in deferred {
         let copies = registry.copies_of(id);
@@ -1611,8 +1611,7 @@ pub(super) async fn keep_latest_moves(
         };
         for (space_id, at) in copies {
             if space_id == winner {
-                moved_at.insert(*id, at);
-                winners.insert(*id, winner.clone());
+                winners.insert(*id, (winner.clone(), at));
             } else {
                 losing.push((id, space_id));
             }
@@ -1624,7 +1623,7 @@ pub(super) async fn keep_latest_moves(
     let stale_copies: std::collections::HashSet<(&str, &SpaceId)> =
         losing.iter().map(|(id, stale)| (*id, stale)).collect();
     for (id, stale) in &losing {
-        let winner = &winners[id];
+        let (winner, _) = &winners[id];
         // The block above it answers for the ones under it.
         let parent = registry.with_engine(stale, device_id, |engine| engine.read_parent(id))??;
         if !parent.is_some_and(|parent| stale_copies.contains(&(parent.as_str(), stale))) {
@@ -1642,8 +1641,9 @@ pub(super) async fn keep_latest_moves(
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
-            let saw = what_put_it_there(registry, device_id, id, &winners[id])?;
-            let left_at = moved_at[id].map(|at| (at, saw.map(|(_, saw)| saw)));
+            let (winner, moved_at) = &winners[id];
+            let saw = what_put_it_there(registry, device_id, id, winner)?;
+            let left_at = moved_at.map(|at| (at, saw.map(|(_, saw)| saw)));
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
                 .await?;
         }
@@ -1765,19 +1765,19 @@ async fn project_pass_dropped(
     Ok((healed, tags))
 }
 
-/// `changed_blocks` plus each block it lacks that a definition `retyped` or the
-/// dropped-row pass `healed`: those owe the cache fan-out the caller runs over
-/// the changed set.
+/// `changed_blocks` plus each block it lacks that a definition `retyped` or
+/// whose rows a later pass `rewrote`: those owe the cache fan-out the caller
+/// runs over the changed set.
 fn with_reprojected(
     mut changed_blocks: Vec<agaric_core::ulid::BlockId>,
     retyped: Vec<agaric_core::ulid::BlockId>,
-    healed: Vec<agaric_core::ulid::BlockId>,
+    rewrote: Vec<agaric_core::ulid::BlockId>,
 ) -> Vec<agaric_core::ulid::BlockId> {
     let mut projected: std::collections::HashSet<_> = changed_blocks.iter().cloned().collect();
     changed_blocks.extend(
         retyped
             .into_iter()
-            .chain(healed)
+            .chain(rewrote)
             .filter(|b| projected.insert(b.clone())),
     );
     changed_blocks
@@ -3117,6 +3117,12 @@ async fn import_and_project_saving(
     written.extend(healed);
 
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved_delta.as_deref()).await?;
+
+    // A block trashed with a block above it: its own state in the doc did not change.
+    let trashed = swept_tombstones
+        .iter()
+        .chain(swept_elsewhere.iter().flat_map(|(_, swept)| swept));
+    written.extend(trashed.map(|id| agaric_core::ulid::BlockId::from_trusted(id)));
 
     let changed_blocks = with_reprojected(changed_blocks, retyped, written);
     commit_projection(tx, pool, space_id, &block_states, &changed_blocks).await?;

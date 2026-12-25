@@ -59,7 +59,19 @@ pub(super) async fn record_unseen_writes(
     for copy in &dropped {
         record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
     }
-    let unseen = unseen?;
+    let mut unseen = unseen?;
+    // Deleted for good, and kept in the Trash by another device: what this one
+    // wrote goes there too, where it had the block does not.
+    for block in unseen.iter_mut().filter(|block| block.left_at.is_none()) {
+        if registry
+            .spaces_containing(&block.block_id)
+            .contains(space_id)
+        {
+            block.writes.retain(|write| {
+                !matches!(write, BlockWrite::Place { .. } | BlockWrite::Deleted(_))
+            });
+        }
+    }
     // A purge wins over a move onto the purged page. Whether an unmarked one
     // is that, the sweep can tell (`fates_of`).
     let placed: HashSet<&str> = unseen

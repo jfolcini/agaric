@@ -30,6 +30,7 @@ import { makeBlock, makeHistoryEntry } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
 import { t } from '@/lib/i18n'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
+import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -713,7 +714,7 @@ describe('HistoryPanel', () => {
   // preserves this contract — the in-panel flow is the new primary path.
   // ===========================================================================
   describe(' restore Undo round-trip (in-panel flow)', () => {
-    it('attaches an Undo action to the success toast that re-applies the snapshot', async () => {
+    it('attaches an Undo action to the success toast that takes back the text and the defaults', async () => {
       const user = userEvent.setup()
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'Old content' })],
@@ -721,7 +722,6 @@ describe('HistoryPanel', () => {
         has_more: false,
         total_count: null,
       }
-      let editBlockCallCount = 0
       setupInvokeRouter({
         get_block_history: () => page,
         get_block: () => ({
@@ -729,10 +729,17 @@ describe('HistoryPanel', () => {
           block_type: 'content',
           content: 'CURRENT TEXT',
         }),
-        edit_block: () => {
-          editBlockCallCount++
-          return { id: 'BLOCK001', block_type: 'content', content: 'whatever' }
-        },
+        // The text, and the default a tag in it brought.
+        edit_block: (args) => ({
+          id: 'BLOCK001',
+          block_type: 'content',
+          content: 'whatever',
+          op_refs: (args['baseText'] === null ? [7, 8] : [9, 10]).map((seq) => ({
+            device_id: 'D',
+            seq,
+          })),
+        }),
+        undo_ops: () => [],
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })
@@ -754,7 +761,9 @@ describe('HistoryPanel', () => {
         undoOnClick = opts?.action?.onClick
       })
 
-      // Fire the Undo action — the previously-captured snapshot is re-applied.
+      // The default the undo takes back leaves the open page's chips too.
+      const heard = vi.fn()
+      const unregister = registerPropertyChangeTarget(heard)
       undoOnClick?.()
 
       await waitFor(() => {
@@ -763,14 +772,20 @@ describe('HistoryPanel', () => {
           toText: 'CURRENT TEXT',
           baseText: 'Old content',
         })
+        // The defaults of both writes, and neither text.
+        expect(mockedInvoke).toHaveBeenCalledWith('undo_ops', {
+          ops: [
+            { device_id: 'D', seq: 10 },
+            { device_id: 'D', seq: 8 },
+          ],
+        })
       })
-
-      // Expect at least 2 edit_block calls — original restore + undo.
-      expect(editBlockCallCount).toBeGreaterThanOrEqual(2)
 
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith('Restore undone')
       })
+      unregister()
+      expect(heard).toHaveBeenCalledExactlyOnceWith({ block_id: 'BLOCK001', changed_keys: [] })
     })
 
     it('omits the Undo action when the pre-restore snapshot fails to load', async () => {
@@ -794,6 +809,7 @@ describe('HistoryPanel', () => {
           // these refs into the undo store (ref-addressed undo entry).
           op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
         }),
+        undo_ops: () => [],
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })
@@ -823,7 +839,7 @@ describe('HistoryPanel', () => {
   // ===========================================================================
   describe('restore updates the mounted page store and undo anchors', () => {
     /** `joined` is what another write put after the text a save with a base lands on. */
-    function setupRestoreFixture(joined = '') {
+    function setupRestoreFixture(joined = '', seqs = [77]) {
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'Old content' })],
         next_cursor: null,
@@ -839,8 +855,9 @@ describe('HistoryPanel', () => {
           content: `${String(args['toText'])}${args['baseText'] === null ? '' : joined}`,
           // EditBlock resolves WithOps<BlockRow>; the restore threads
           // these refs into the undo store (ref-addressed undo entry).
-          op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
+          op_refs: seqs.map((seq) => ({ device_id: 'DEVICE01', seq })),
         }),
+        undo_ops: () => [],
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })
@@ -961,51 +978,61 @@ describe('HistoryPanel', () => {
       expect(names, 'the block is no page to rename').not.toHaveBeenCalled()
     })
 
-    it('toast Undo re-applies the snapshot to the store and resets undo anchors', async () => {
-      setupRestoreFixture()
-      const store = renderWithPageStore()
+    it.each([
+      // See above: the toast-Undo edit is itself ref-addressed.
+      {
+        seqs: [77],
+        undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
+      },
+      // Defaults it took back are no step to undo again.
+      { seqs: [77, 78], undoStack: [] },
+    ])(
+      'toast Undo re-applies the snapshot to the store: ops $seqs',
+      async ({ seqs, undoStack }) => {
+        setupRestoreFixture('', seqs)
+        const store = renderWithPageStore()
 
-      await clickRestore()
+        await clickRestore()
 
-      let undoOnClick: (() => void) | undefined
-      await waitFor(() => {
-        const calls = vi.mocked(toast.success).mock.calls
-        const lastCall = calls.find((c) => c[0] === 'Reverted successfully')
-        expect(lastCall).toBeDefined()
-        const opts = lastCall?.[1] as { action?: { label: string; onClick: () => void } }
-        undoOnClick = opts?.action?.onClick
-        expect(undoOnClick).toBeDefined()
-      })
-
-      // Re-seed stale undo state between restore and its toast-Undo so the
-      // second raw editBlock is verified to reset it too.
-      useUndoStore.setState({
-        pages: new Map([
-          [
-            'PAGE_1',
-            {
-              undoStack: [],
-              redoStack: [{ device_id: 'DEVICE01', seq: 9 }],
-              redoGroupSizes: [1],
-            },
-          ],
-        ]),
-      })
-
-      undoOnClick?.()
-
-      await waitFor(() => {
-        expect(store.getState().blocksById.get('BLOCK001')?.content).toBe('Current text')
-      })
-      await waitFor(() => {
-        expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
-          // See above: the toast-Undo edit is itself ref-addressed.
-          undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
-          redoStack: [],
-          redoGroupSizes: [],
+        let undoOnClick: (() => void) | undefined
+        await waitFor(() => {
+          const calls = vi.mocked(toast.success).mock.calls
+          const lastCall = calls.find((c) => c[0] === 'Reverted successfully')
+          expect(lastCall).toBeDefined()
+          const opts = lastCall?.[1] as { action?: { label: string; onClick: () => void } }
+          undoOnClick = opts?.action?.onClick
+          expect(undoOnClick).toBeDefined()
         })
-      })
-    })
+
+        // Re-seed stale undo state between restore and its toast-Undo so the
+        // second raw editBlock is verified to reset it too.
+        useUndoStore.setState({
+          pages: new Map([
+            [
+              'PAGE_1',
+              {
+                undoStack: [],
+                redoStack: [{ device_id: 'DEVICE01', seq: 9 }],
+                redoGroupSizes: [1],
+              },
+            ],
+          ]),
+        })
+
+        undoOnClick?.()
+
+        await waitFor(() => {
+          expect(store.getState().blocksById.get('BLOCK001')?.content).toBe('Current text')
+        })
+        await waitFor(() => {
+          expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
+            undoStack,
+            redoStack: [],
+            redoGroupSizes: [],
+          })
+        })
+      },
+    )
   })
 
   // ===========================================================================

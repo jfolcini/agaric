@@ -20,6 +20,7 @@ export const properties: Record<string, string> = {
   'query.failed': 'A consulta falhou',
   'query.text.problem': '{{token}} (coluna {{column}}): {{message}}',
   'query.text.unknownTag': "nenhuma etiqueta chamada '{{name}}' neste espaço",
+  'query.text.unknownPage': "nenhuma página com o título '{{name}}' neste espaço",
   'query.resultCount_one': '{{count}} resultado',
   'query.resultCount_other': '{{count}} resultados',
   'query.resultCountPartial_one': '{{count}} carregado até agora',
@@ -527,8 +528,17 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Campos e edição em massa',
   'tagProperties.title': 'Propriedades para blocos etiquetados',
   'tagProperties.description':
-    'Os blocos com esta etiqueta recebem estas propriedades como linhas vazias.',
+    'Os blocos com esta etiqueta recebem estas propriedades como linhas vazias. Um valor predefinido é escrito quando um bloco recebe a etiqueta e não tem valor; os blocos já etiquetados ficam como estão.',
   'tagProperties.removeKey': 'Remover {{key}}',
+  'tagProperties.default': 'Predefinido',
+  'tagProperties.defaultLabel': 'Valor predefinido de {{key}}',
+  'tagProperties.defaultToday': 'Dia em que é etiquetado',
+  'tagProperties.noDefault': 'Sem valor predefinido: as páginas e as listas não o aceitam',
+  'tagProperties.removeDefault': 'Remover o valor predefinido de {{key}}',
+  'tagProperties.defaultSaved':
+    'Os blocos que receberem esta etiqueta terão o valor predefinido de {{key}}',
+  'tagProperties.defaultRemoved':
+    'Os blocos que receberem esta etiqueta deixam de ter um valor predefinido de {{key}}',
   'tagProperties.keyAdded': 'Os blocos com esta etiqueta agora recebem {{key}}',
   'tagProperties.keyRemoved': 'Os blocos com esta etiqueta já não recebem {{key}}',
   'tagProperties.loadFailed': 'Falha ao carregar as propriedades para blocos etiquetados',

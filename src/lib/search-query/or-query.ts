@@ -1,10 +1,13 @@
 /**
- * The grammar of a query holding the word `OR`: `OR` between filters,
- * and parentheses to group them. `parse` comes here only for such a query, so
- * every other query keeps the flat reading of `classify`.
+ * The grammar of a query holding the word `OR`, or a `NOT` before a filter:
+ * `OR` between filters, `NOT` before one, and parentheses to group them.
+ * `parse` comes here only for such a query, so every other query keeps the
+ * flat reading of `classify`.
  *
  * - The implicit AND binds tighter than OR, as in FTS5:
  *   `state:TODO tag:#a OR tag:#b` is `(TODO AND a) OR b`.
+ * - `NOT` before a filter, or before a group holding one, negates it and binds
+ *   tighter still. Before a word it is FTS5's own.
  * - A parenthesis is a `(` that starts a word, a `)` that ends one, or a word
  *   of its own.
  * - Words are one full-text expression with FTS5's own `OR`, AND-ed with the
@@ -12,11 +15,11 @@
  *   inside an OR of filters, or inside a group of them, is an invalid token.
  *   Words in parentheses are the full-text expression when the parentheses
  *   hold every word of the query (`(cats OR dogs) tag:#a`).
- * - `NOT` before a filter or group, an unbalanced parenthesis, an `OR` with
+ * - `NOT` before a group of words, an unbalanced parenthesis, an `OR` with
  *   nothing on one side and empty parentheses are invalid tokens.
  *
  * The result keeps `filters` flat, in source order, and adds `expr` when an
- * OR between filters remains.
+ * OR between filters or a NOT remains.
  */
 
 import { t } from '@/lib/i18n'
@@ -26,6 +29,7 @@ import {
   flagShadowedDates,
   flagTagBesideUnder,
 } from '@/lib/search-query/classify-word'
+import { needsTree } from '@/lib/search-query/serialize'
 import { type RawToken, tokenize } from '@/lib/search-query/tokenize'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
@@ -39,12 +43,19 @@ type Sym =
 
 type Item =
   | { t: 'word'; tok: RawToken }
-  | { t: 'filter'; token: FilterToken }
+  /** `stray`: a parenthesis with no partner and no filter in it, which a `NOT` before it leaves as text. */
+  | { t: 'filter'; token: FilterToken; stray?: boolean }
   | { t: 'or'; span: Span }
   | { t: 'group'; open: Span; close: Span; items: Item[] }
+  | { t: 'not'; span: Span; item: Operand }
+
+type Operand = Exclude<Item, { t: 'or' }>
 
 /** A tree over the token objects, indexed once every token is known. */
-type Node = { kind: 'token'; token: FilterToken } | { kind: 'and' | 'or'; children: Node[] }
+type Node =
+  | { kind: 'token'; token: FilterToken }
+  | { kind: 'not'; child: Node }
+  | { kind: 'and' | 'or'; children: Node[] }
 
 interface Ctx {
   input: string
@@ -113,13 +124,18 @@ function parseItems(
         items.push({
           t: 'filter',
           token: invalid(input, sym.span, t('searchQuery.unbalancedParen')),
+          stray: !inner.items.some(holdsFilter),
         })
         items.push(...inner.items)
       }
       pos = inner.next
     } else if (sym.t === 'close') {
-      if (depth > 0) return { items, next: pos + 1, close: sym.span }
-      items.push({ t: 'filter', token: invalid(input, sym.span, t('searchQuery.unbalancedParen')) })
+      if (depth > 0) return { items: withNots(items), next: pos + 1, close: sym.span }
+      items.push({
+        t: 'filter',
+        token: invalid(input, sym.span, t('searchQuery.unbalancedParen')),
+        stray: true,
+      })
       pos++
     } else if (sym.t === 'or') {
       items.push({ t: 'or', span: sym.span })
@@ -130,11 +146,40 @@ function parseItems(
       pos++
     }
   }
-  return { items, next: pos, close: null }
+  return { items: withNots(items), next: pos, close: null }
+}
+
+const isNotWord = (item: Item): item is Extract<Item, { t: 'word' }> =>
+  item.t === 'word' && item.tok.text.toUpperCase() === 'NOT'
+
+const holdsFilter = (item: Item): item is Operand =>
+  (item.t === 'filter' && item.stray !== true) ||
+  item.t === 'not' ||
+  (item.t === 'group' && item.items.some(holdsFilter))
+
+/** `items` with each `NOT` and the filter, group or negation after it as one item. */
+function withNots(items: Item[]): Item[] {
+  const out: Item[] = []
+  for (const item of items.toReversed()) {
+    const next = out[0]
+    if (next !== undefined && isNotWord(item) && holdsFilter(next)) {
+      out[0] = { t: 'not', span: item.tok.span, item: next }
+    } else {
+      out.unshift(item)
+    }
+  }
+  return out
+}
+
+/** Whether a `NOT` in the query negates a filter or a group of them. */
+export function negatesFilters(tokens: RawToken[], input: string): boolean {
+  const holdsNot = (item: Item): boolean =>
+    item.t === 'not' || (item.t === 'group' && item.items.some(holdsNot))
+  return parseItems(symbols(tokens), 0, 0, input).items.some(holdsNot)
 }
 
 const hasFilterOrGroup = (items: Item[]): boolean =>
-  items.some((item) => item.t === 'filter' || item.t === 'group')
+  items.some((item) => item.t === 'filter' || item.t === 'group' || item.t === 'not')
 
 const isWordGroup = (item: Item): boolean =>
   item.t === 'group' &&
@@ -184,7 +229,31 @@ function groupNode(ctx: Ctx, group: Extract<Item, { t: 'group' }>, atTop = false
   return filterLevel(ctx, group.items)
 }
 
-/** A level whose `OR`s join filters: the AND runs between them. A word there is invalid. */
+function notNode(ctx: Ctx, not: Extract<Item, { t: 'not' }>): Node | null {
+  ctx.consumed.push(not.span)
+  const child = operandNode(ctx, not.item)
+  return child && { kind: 'not', child }
+}
+
+/** The node of an item in a level of filters. A word there is invalid. */
+function operandNode(ctx: Ctx, item: Operand): Node | null {
+  switch (item.t) {
+    case 'group': {
+      return groupNode(ctx, item)
+    }
+    case 'not': {
+      return notNode(ctx, item)
+    }
+    case 'filter': {
+      return tokenNode(ctx, item.token)
+    }
+    case 'word': {
+      return tokenNode(ctx, invalid(ctx.input, item.tok.span, t('searchQuery.textBesideFilterOr')))
+    }
+  }
+}
+
+/** A level whose `OR`s join filters: the AND runs between them. */
 function filterLevel(ctx: Ctx, items: Item[]): Node | null {
   const runs: Node[][] = [[]]
   items.forEach((item, i) => {
@@ -198,12 +267,7 @@ function filterLevel(ctx: Ctx, items: Item[]): Node | null {
       }
       return
     }
-    const node =
-      item.t === 'group'
-        ? groupNode(ctx, item)
-        : item.t === 'filter'
-          ? tokenNode(ctx, item.token)
-          : tokenNode(ctx, invalid(ctx.input, item.tok.span, t('searchQuery.textBesideFilterOr')))
+    const node = operandNode(ctx, item)
     if (node) run.push(node)
   })
   const conjunctions = runs.map((children): Node => ({ kind: 'and', children }))
@@ -212,15 +276,9 @@ function filterLevel(ctx: Ctx, items: Item[]): Node | null {
     : { kind: 'or', children: conjunctions }
 }
 
-/** A `NOT` right before a filter or group, which it cannot negate. */
-function negatesFilter(item: Item, next: Item | undefined): boolean {
-  return (
-    item.t === 'word' &&
-    item.tok.kind === 'word' &&
-    item.tok.text.toUpperCase() === 'NOT' &&
-    (next?.t === 'filter' || next?.t === 'group')
-  )
-}
+/** A `NOT` right before a group of words, which the text search cannot negate. */
+const negatesWords = (item: Item, next: Item | undefined): boolean =>
+  isNotWord(item) && next?.t === 'group'
 
 /** The top level: free text beside filters, unless an `OR` there joins filters. */
 function topLevel(ctx: Ctx, items: Item[]): Node | null {
@@ -232,7 +290,7 @@ function topLevel(ctx: Ctx, items: Item[]): Node | null {
   if (items.some((item) => item.t === 'or')) return filterLevel(ctx, items)
   const wordGroups = items.filter(isWordGroup)
   const freeWords = items.filter(
-    (item, i) => item.t === 'word' && !negatesFilter(item, items[i + 1]),
+    (item, i) => item.t === 'word' && !negatesWords(item, items[i + 1]),
   )
   const textGroup = wordGroups.length === 1 && freeWords.length === 0 ? wordGroups[0] : null
   const children: Node[] = []
@@ -247,10 +305,13 @@ function topLevel(ctx: Ctx, items: Item[]): Node | null {
       if (node) children.push(node)
     } else if (item.t === 'filter') {
       children.push(tokenNode(ctx, item.token))
+    } else if (item.t === 'not') {
+      const node = notNode(ctx, item)
+      if (node) children.push(node)
     } else if (item.t === 'word') {
-      if (negatesFilter(item, items[i + 1])) {
+      if (negatesWords(item, items[i + 1])) {
         children.push(
-          tokenNode(ctx, invalid(ctx.input, item.tok.span, t('searchQuery.notBeforeFilter'))),
+          tokenNode(ctx, invalid(ctx.input, item.tok.span, t('searchQuery.notBeforeWords'))),
         )
       } else {
         freeWord(ctx, item)
@@ -263,6 +324,10 @@ function topLevel(ctx: Ctx, items: Item[]): Node | null {
 /** Flatten nested nodes of one kind, drop empty ones, and unwrap a single child. */
 function normalise(node: FilterNode): FilterNode | null {
   if (node.kind === 'token') return node
+  if (node.kind === 'not') {
+    const child = normalise(node.child)
+    return child && { kind: 'not', child }
+  }
   const children: FilterNode[] = []
   for (const child of node.children) {
     const c = normalise(child)
@@ -275,13 +340,10 @@ function normalise(node: FilterNode): FilterNode | null {
   return { kind: node.kind, children }
 }
 
-function hasOr(node: FilterNode): boolean {
-  return node.kind === 'or' || (node.kind === 'and' && node.children.some(hasOr))
-}
-
 /** Each AND run's direct filters, as one list of indices per run. */
 function andRuns(node: FilterNode, out: number[][]): number[][] {
   if (node.kind === 'token') return out
+  if (node.kind === 'not') return andRuns(node.child, out)
   if (node.kind === 'and') {
     out.push(node.children.flatMap((c) => (c.kind === 'token' ? [c.index] : [])))
   }
@@ -289,7 +351,7 @@ function andRuns(node: FilterNode, out: number[][]): number[][] {
   return out
 }
 
-/** Classify the tokens of a query holding `OR` (tokenised with `parenClose`). */
+/** Classify the tokens of a query holding `OR` or a negated filter (tokenised with `parenClose`). */
 export function classifyOr(tokens: RawToken[], input: string): SearchQueryAST {
   const ctx: Ctx = { input, tokens: [], consumed: [], quoted: [] }
   const { items } = parseItems(symbols(tokens), 0, 0, input)
@@ -300,15 +362,17 @@ export function classifyOr(tokens: RawToken[], input: string): SearchQueryAST {
   const toFilterNode = (node: Node): FilterNode =>
     node.kind === 'token'
       ? { kind: 'token', index: indexOf.get(node.token) as number }
-      : { kind: node.kind, children: node.children.map(toFilterNode) }
+      : node.kind === 'not'
+        ? { kind: 'not', child: toFilterNode(node.child) }
+        : { kind: node.kind, children: node.children.map(toFilterNode) }
   const expr = root ? normalise(toFilterNode(root)) : null
 
   const freeText = buildFreeText(input, ctx.consumed, ctx.quoted)
-  if (expr && hasOr(expr)) {
+  if (expr && needsTree(expr)) {
     for (const run of andRuns(expr, [])) flagShadowedDates(filters, input, run)
     return { filters, freeText, expr }
   }
-  // No OR between filters: the filters AND, read as a flat query reads them.
+  // No OR or NOT over filters: they AND, read as a flat query reads them.
   flagShadowedDates(filters, input, filters.keys())
   flagTagBesideUnder(filters, input)
   return { filters, freeText }

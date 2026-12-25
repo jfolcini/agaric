@@ -22,6 +22,7 @@ use super::attachments::{
     validate_new_attachment, write_attachment_bytes,
 };
 use super::blocks::crud::{TagInSpace, create_tag_in_space_in_tx};
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::CommandTx;
 use crate::materializer::Materializer;
 
@@ -404,7 +405,7 @@ async fn add_meeting_in_tx(
         attachments.push(row);
     }
     crate::commands::ensure_batch_within_cap("ops", tx.pending_len())?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(MeetingResult {
         page_id,
         recording_block_id: recording.id,

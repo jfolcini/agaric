@@ -77,6 +77,7 @@ pub mod release_check;
 pub mod spaces;
 pub mod speech;
 pub mod sync_cmds;
+pub(crate) mod tag_defaults;
 pub mod tag_pages;
 pub mod tag_properties;
 pub mod tags;

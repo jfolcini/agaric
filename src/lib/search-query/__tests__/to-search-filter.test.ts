@@ -137,6 +137,10 @@ describe('astToFilterProjection —  (metadata)', () => {
     expect(p.dueFilter).toEqual({ kind: 'op', op: '>=', date: '2026-01-01' })
   })
 
+  it('leaves what no flat field holds to the tree', () => {
+    expect(project('due:2026-01-01..2026-01-31 linked-from:[[Roadmap]]')).toEqual(project(''))
+  })
+
   it('projects scheduled: separately from due:', () => {
     const p = project('due:today scheduled:>=2026-01-01')
     expect(p.dueFilter).toEqual({ kind: 'named', name: 'today' })

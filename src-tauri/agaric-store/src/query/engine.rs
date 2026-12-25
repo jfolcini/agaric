@@ -355,6 +355,20 @@ fn resolve_sort(
             desc: key.desc,
             is_rank: false,
         });
+        if matches!(
+            key.source,
+            SortSource::Column {
+                name: SortColumn::Title
+            }
+        ) {
+            // Titles that differ only in case or accents share a key: each
+            // page keeps its blocks together, whatever the next term is.
+            resolved.terms.push(SortTerm {
+                expr: "b.page_id".to_string(),
+                desc: true,
+                is_rank: false,
+            });
+        }
     }
     if resolved.terms.is_empty() && has_fulltext {
         resolved.terms.push(relevance(false));
@@ -448,16 +462,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
-            match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate()?,
-                FilterPrimitive::DueDate { predicate }
-                | FilterPrimitive::Scheduled { predicate } => predicate.validate()?,
-                FilterPrimitive::Created { after, before } => {
-                    crate::backlink::filters::resolve_range_bound(after.as_ref())?;
-                    crate::backlink::filters::resolve_range_bound(before.as_ref())?;
-                }
-                _ => {}
-            }
+            primitive.validate_dates()?;
             // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.
