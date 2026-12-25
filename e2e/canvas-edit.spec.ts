@@ -481,9 +481,9 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
     // Alpha's rect is a margin and more inside the viewport, its last lines below the edge.
     const alpha = card(page, 'line 1')
+    await expect.poll(async () => (await boxOf(alpha)).height).toBeGreaterThan(200)
     await panTopTo(alpha, within.bottom - 150)
     const drawn = await boxOf(alpha)
-    expect(drawn.height).toBeGreaterThan(200)
     await page.mouse.click(drawn.x + 20, drawn.y + 20)
     await page.keyboard.press('F2')
     await editing(page)
