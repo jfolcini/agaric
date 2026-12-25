@@ -35,9 +35,9 @@ const LINK_TARGET = 'Getting Started'
  * ("alpha"), a DONE scheduled 2030-02-01 ("beta"), a block linking to
  * the seeded {@link LINK_TARGET} page ("gamma"), a child of the TODO ("delta"),
  * and a block created in 2020 ("epsilon"), whose `client` is {@link LINK_TARGET}.
- * A block of {@link LINK_TARGET} without the word links to the page.
+ * Returns the page's id.
  */
-async function seed(page: Page): Promise<void> {
+async function seed(page: Page): Promise<string> {
   const space = SEED_IDS.SPACE_PERSONAL
   const notebook = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
@@ -63,9 +63,6 @@ async function seed(page: Page): Promise<void> {
     key: 'client',
     value: { value_ref: SEED_IDS.PAGE_GETTING_STARTED },
   })
-  await seedSearchBlocks(page, [
-    { content: `see [[${notebook}]]`, parentId: SEED_IDS.PAGE_GETTING_STARTED },
-  ])
   const [alpha] = await seedSearchBlocks(page, [
     { content: `${WORD} alpha`, todo: 'TODO', due: '2030-01-10' },
     { content: `${WORD} beta`, todo: 'DONE', scheduled: '2030-02-01' },
@@ -73,6 +70,7 @@ async function seed(page: Page): Promise<void> {
   ])
   if (alpha === undefined) throw new Error('the TODO block was not created')
   await seedSearchBlocks(page, [{ content: `${WORD} delta`, parentId: alpha }])
+  return notebook
 }
 
 function resultRows(page: Page): Locator {
@@ -102,9 +100,11 @@ async function removeLeaf(page: Page, label: string): Promise<void> {
   await expectRows(page, ALL)
 }
 
+let notebook: string
+
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
-  await seed(page)
+  notebook = await seed(page)
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill(WORD)
   await expectRows(page, ALL)
@@ -228,6 +228,9 @@ test.describe('Advanced query block facets @search', () => {
     },
   ]) {
     test(`${row} holds a name keeps what that page is tied to`, async ({ page }) => {
+      await seedSearchBlocks(page, [
+        { content: `see [[${notebook}]]`, parentId: SEED_IDS.PAGE_GETTING_STARTED },
+      ])
       const pop = await pickFilterRow(page, row, root(page))
       if (property) await chooseSelectOption(page, 'Property key', property)
       const matcher = pop.getByTestId('matcher-editor')
@@ -238,7 +241,6 @@ test.describe('Advanced query block facets @search', () => {
 
       await expect(leaf(page, `${chip}: path: ${LINK_TARGET}`)).toBeVisible()
       await expectRows(page, [found])
-      await removeLeaf(page, `${chip}: path: ${LINK_TARGET}`)
     })
   }
 
