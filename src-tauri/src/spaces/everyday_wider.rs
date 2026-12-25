@@ -98,12 +98,14 @@ enum Kind {
     Import, Append,
     // late
     TypeLate, SplitLate, JoinLate,
+    // rest
+    Draft, DraftLate, Revert, OnTagged, MoveUnfit, ConvertUnfit, DropUnfit, Canvas, Card, Connect,
 }
 use Kind as K;
 
 /// The steps each word of the mode adds.
 #[rustfmt::skip]
-const GROUPS: [(&str, &[Kind]); 13] = [
+const GROUPS: [(&str, &[Kind]); 14] = [
     ("nest", &[K::Indent, K::Outdent, K::DragUnder, K::Reorder, K::Split, K::Join]),
     ("batch", &[K::EditMany, K::TrashMany, K::MoveMany, K::TodoMany, K::TagMany, K::SetMany, K::Paste, K::PasteInto, K::Duplicate, K::AddMany, K::AddTree]),
     ("files", &[K::Attach, K::Attach, K::RenameFile, K::DropFile, K::CollectFiles]),
@@ -117,6 +119,7 @@ const GROUPS: [(&str, &[Kind]); 13] = [
     ("history", &[K::Redo, K::Redo, K::RestoreTo, K::RestoreAll, K::EmptyTrash, K::RestoreMany, K::PurgeMany]),
     ("import", &[K::Import, K::Append]),
     ("late", &[K::TypeLate, K::TypeLate, K::SplitLate, K::JoinLate]),
+    ("rest", &[K::Draft, K::DraftLate, K::Revert, K::Revert, K::OnTagged, K::MoveUnfit, K::ConvertUnfit, K::DropUnfit, K::Canvas, K::Card, K::Connect]),
 ];
 
 /// One step, by index, so that a history can be replayed with steps left out.
@@ -740,7 +743,13 @@ impl World {
                 }
                 if !matches!(
                     k,
-                    K::Erase | K::TypeLate | K::SourceLate | K::SourceDrop | K::RestoreTo
+                    K::Erase
+                        | K::Revert
+                        | K::TypeLate
+                        | K::DraftLate
+                        | K::SourceLate
+                        | K::SourceDrop
+                        | K::RestoreTo
                 ) && !matches!(k, K::Purge | K::EmptyTrash | K::PurgeMany)
                 {
                     self.keeps(*k, &before, &after);
@@ -749,10 +758,16 @@ impl World {
                 self.restated(*d, &after).await;
                 let last = self.last_op(*d).await;
                 if last > self.done_to[*d] {
-                    // Undo does not take back a new space or a restore to an earlier point.
+                    // Undo does not take back a new space, a restore to an earlier point or a
+                    // revert from History.
                     if !matches!(
                         k,
-                        K::Purge | K::EmptyTrash | K::PurgeMany | K::NewSpace | K::RestoreTo
+                        K::Purge
+                            | K::EmptyTrash
+                            | K::PurgeMany
+                            | K::NewSpace
+                            | K::RestoreTo
+                            | K::Revert
                     ) {
                         self.did[*d].push(Done {
                             ops: (self.done_to[*d] + 1, last),
@@ -1969,6 +1984,147 @@ impl World {
                 c::edit_block_inner_with_base(&pool, me, mat, id, to, Some(base))
                     .await
                     .map(drop)
+            }
+            // The editor keeps what is typed as a draft and writes it on blur.
+            K::Draft | K::DraftLate => {
+                let id = block?;
+                let base = if k == K::Draft {
+                    text(&id)
+                } else {
+                    self.stale[d].get(id.as_str())?.text.clone()
+                };
+                let to = insert(&base, &tok.to_string());
+                agaric_engine::draft::save_draft(&pool, me, id.as_str(), &to, Some(&base))
+                    .await
+                    .unwrap();
+                c::flush_draft_inner(&pool, me, id, mat).await
+            }
+            // An op picked in History, this device's or another's.
+            K::Revert => {
+                // dynamic-sql: a test read, not on the app's path
+                let ops: Vec<(String, i64)> = sqlx::query_as(
+                    "SELECT device_id, seq FROM op_log WHERE origin = 'user' \
+                     AND created_at > (SELECT MAX(created_at) - 60000 FROM op_log) \
+                     ORDER BY created_at DESC, seq DESC LIMIT 12",
+                )
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+                let (device_id, seq) = ops.get(n % ops.len().max(1))?.clone();
+                c::revert_ops_inner(&pool, me, mat, vec![OpRef { device_id, seq }])
+                    .await
+                    .map(drop)
+            }
+            K::OnTagged => {
+                let tag = live_tags.get(n % live_tags.len().max(1))?.clone();
+                let write = c::TaggedBlocksWrite {
+                    tag_id: tag,
+                    key: KEYS[n % 3].into(),
+                    value: c::SetPropertyArgs {
+                        value_text: Some(tok.to_string()),
+                        ..Default::default()
+                    },
+                    include_nested: false,
+                    overwrite: n % 2 == 0,
+                };
+                let counts = match c::preview_set_property_on_tagged_blocks_inner(
+                    &pool,
+                    write.clone(),
+                )
+                .await
+                {
+                    Ok(x) => x,
+                    Err(e) => return Some(Err(e)),
+                };
+                c::set_property_on_tagged_blocks_inner(&pool, me, mat, write, counts)
+                    .await
+                    .map(drop)
+            }
+            K::MoveUnfit => {
+                let (from, into) = (KEYS[n % 3].to_owned(), KEYS[(n + 1) % 3].to_owned());
+                let counts = match c::preview_unfit_property_move_inner(
+                    &pool,
+                    personal,
+                    from.clone(),
+                    into.clone(),
+                )
+                .await
+                {
+                    Ok(x) => x,
+                    Err(e) => return Some(Err(e)),
+                };
+                c::move_unfit_property_values_inner(&pool, me, mat, personal, from, into, counts)
+                    .await
+                    .map(drop)
+            }
+            K::ConvertUnfit | K::DropUnfit => {
+                let key = KEYS[n % 3].to_owned();
+                let unfit = match c::list_distinct_unfit_property_values_inner(
+                    &pool,
+                    personal,
+                    key.clone(),
+                    None,
+                    None,
+                )
+                .await
+                {
+                    Ok(x) => x.items,
+                    Err(e) => return Some(Err(e)),
+                };
+                if unfit.is_empty() {
+                    return None;
+                }
+                if k == K::DropUnfit {
+                    let counts = c::PropertyUnfitCounts {
+                        unfit: unfit.iter().map(|u| u.counts.unfit).sum(),
+                        unfit_in_trash: unfit.iter().map(|u| u.counts.unfit_in_trash).sum(),
+                    };
+                    c::remove_unfit_property_values_inner(&pool, me, mat, personal, key, counts)
+                        .await
+                        .map(drop)
+                } else {
+                    let to = ["7", "one", "2027-03-01", "true"][(n / 3) % 4];
+                    let replacements = vec![c::UnfitValueReplacement {
+                        value: unfit[0].value.clone(),
+                        replacement: to.into(),
+                        acknowledged: unfit[0].counts,
+                    }];
+                    c::convert_unfit_property_values_inner(
+                        &pool,
+                        me,
+                        mat,
+                        personal,
+                        key,
+                        replacements,
+                    )
+                    .await
+                    .map(drop)
+                }
+            }
+            K::Canvas | K::Card | K::Connect => {
+                let (block_id, key, value) = match k {
+                    K::Canvas => (page?, "canvas".to_owned(), "true".to_owned()),
+                    K::Card => (
+                        block?,
+                        "canvas_rect".to_owned(),
+                        format!("[{},{},{},{}]", n * 10, n * 5, 200 + n, 100 + n),
+                    ),
+                    _ => {
+                        let to = other?;
+                        (
+                            block?,
+                            format!("canvas_edge_{}", to.as_str()),
+                            "arrow".to_owned(),
+                        )
+                    }
+                };
+                let value = (n % 4 != 0).then_some(value);
+                let writes = vec![c::CanvasWrite {
+                    block_id,
+                    key,
+                    value,
+                }];
+                c::set_canvas_properties_inner(&pool, me, mat, writes).await
             }
         };
         let _ = new;
