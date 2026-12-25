@@ -26,7 +26,13 @@ import { buildCustomPropsMap } from '@/lib/query-result-columns'
 import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { type FilterNode, type FilterToken, tokenKey, tokenSource } from '@/lib/search-query'
+import {
+  type FilterNode,
+  type FilterToken,
+  type SearchQueryAST,
+  tokenKey,
+  tokenSource,
+} from '@/lib/search-query'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -53,6 +59,14 @@ function TagChipPill({ id }: { id: string }): React.ReactElement {
 }
 
 function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
+  if (token.kind === 'related') {
+    return (
+      <>
+        <span className="text-xs text-muted-foreground">{token.by}:</span>({queryPills(token.query)}
+        )
+      </>
+    )
+  }
   const chip = token.kind === 'tag' ? chipTagId(token.value) : null
   if (chip !== null) return <TagChipPill id={chip} />
   return (
@@ -100,14 +114,18 @@ function treePills(filters: FilterToken[], node: FilterNode, nested = false): Re
   return [<Fragment key={`group-${firstIndex(node)}`}>({parts})</Fragment>]
 }
 
+/** The pills of a query's filters. */
+const queryPills = ({ filters, expr }: SearchQueryAST): React.ReactNode[] =>
+  expr
+    ? treePills(filters, expr)
+    : filters.map((token) => <QueryTokenPill key={tokenKey(token)} token={token} />)
+
 /** A search-syntax query as the search box's chips: one per token, then the free text. */
 function QueryTextPills({ expression }: { expression: string }): React.ReactElement {
   const { ast } = readQueryText(expression)
   return (
     <span className="flex flex-1 flex-wrap items-center gap-1">
-      {ast.expr
-        ? treePills(ast.filters, ast.expr)
-        : ast.filters.map((token) => <QueryTokenPill key={tokenKey(token)} token={token} />)}
+      {queryPills(ast)}
       {ast.freeText !== '' && <Badge tone="secondary">{ast.freeText}</Badge>}
     </span>
   )

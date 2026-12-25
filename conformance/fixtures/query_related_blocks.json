@@ -1,0 +1,406 @@
+{
+  "name": "query_related_blocks",
+  "description": "Filters that hold a query for another block, as the text of a query block compiles them (`query-text-conformance.test.ts` pins text to request). S1 is a page with a `city`, S2 one without; a page is on itself. The trashed page S7 holds the city too and lends it to no block.",
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Acme",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Umbrella",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "call Acme",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "send the offer",
+        "id": "S4",
+        "parent_id": "S3",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "call Umbrella",
+        "id": "S5",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "notes",
+        "id": "S6",
+        "parent_id": "S2",
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Gone",
+        "id": "S7",
+        "parent_id": null,
+        "position": 3
+      }
+    ],
+    "properties": [],
+    "tags": []
+  },
+  "ops": [
+    {
+      "via": "command",
+      "command": "create_property_def",
+      "name": "declare_city",
+      "args": {
+        "key": "city",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S1",
+        "key": "city",
+        "value": {
+          "value_text": "Porto"
+        }
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S7",
+        "key": "city",
+        "value": {
+          "value_text": "Porto"
+        }
+      }
+    },
+    {
+      "command": "set_todo_state",
+      "args": {
+        "blockId": "S3",
+        "state": "TODO"
+      }
+    },
+    {
+      "command": "set_todo_state",
+      "args": {
+        "blockId": "S5",
+        "state": "TODO"
+      }
+    },
+    {
+      "command": "delete_block",
+      "args": {
+        "blockId": "S7"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "name": "on_page",
+      "comment": "`on-page:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Page"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "on_page_and",
+      "comment": "`state:TODO on-page:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "State",
+                  "values": ["TODO"],
+                  "is_null": false,
+                  "exclude": false
+                }
+              },
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Page"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "on_page_not",
+      "comment": "`NOT on-page:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "Not",
+            "child": {
+              "type": "Leaf",
+              "primitive": {
+                "type": "Related",
+                "by": {
+                  "type": "Page"
+                },
+                "matcher": {
+                  "type": "And",
+                  "children": [
+                    {
+                      "type": "Leaf",
+                      "primitive": {
+                        "type": "HasProperty",
+                        "key": "city",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": "Porto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "on_page_or",
+      "comment": "`on-page:(prop:city=Porto OR path:umb)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Page"
+                  },
+                  "matcher": {
+                    "type": "Or",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "PathGlob",
+                          "pattern": "*umb*",
+                          "exclude": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "parent",
+      "comment": "`parent:(state:TODO)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "HasParentMatching",
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "State",
+                          "values": ["TODO"],
+                          "is_null": false,
+                          "exclude": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "parent_on_page",
+      "comment": "`parent:(on-page:(prop:city=Porto) state:TODO)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "HasParentMatching",
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "State",
+                          "values": ["TODO"],
+                          "is_null": false,
+                          "exclude": false
+                        }
+                      },
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "Related",
+                          "by": {
+                            "type": "Page"
+                          },
+                          "matcher": {
+                            "type": "And",
+                            "children": [
+                              {
+                                "type": "Leaf",
+                                "primitive": {
+                                  "type": "HasProperty",
+                                  "key": "city",
+                                  "predicate": {
+                                    "type": "Eq",
+                                    "value": {
+                                      "type": "Text",
+                                      "value": "Porto"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    }
+  ]
+}

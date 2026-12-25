@@ -14,6 +14,7 @@
  * stable across input edits in the middle of the query.
  */
 
+import { t } from '@/lib/i18n'
 import {
   buildFreeText,
   classifyWord,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/search-query/classify-word'
 import { classifyOr, negatesFilters } from '@/lib/search-query/or-query'
 import { ensureRegistered } from '@/lib/search-query/register'
+import { tokenSource } from '@/lib/search-query/serialize'
 import { type RawToken, tokenize } from '@/lib/search-query/tokenize'
 import type { FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
@@ -33,13 +35,33 @@ import type { FilterToken, SearchQueryAST } from '@/lib/search-query/types'
  * every keystroke.
  */
 export function parse(input: string): SearchQueryAST {
+  const ast = parseQuery(input)
+  // A nested query would run on every key typed in the search box.
+  const filters = ast.filters.map((f): FilterToken =>
+    f.kind === 'related'
+      ? {
+          kind: 'invalid',
+          source: tokenSource(f),
+          error: t('searchQuery.relatedNotInSearch', { word: f.by }),
+          span: f.span,
+        }
+      : f,
+  )
+  return { ...ast, filters }
+}
+
+/** {@link parse} for a query block, which also takes the filters that hold a query, as `on-page:(…)`. */
+export function parseQuery(input: string): SearchQueryAST {
   ensureRegistered()
   // `OR`, `NOT` and parentheses are grammar only in a query holding the word
   // `OR` or a `NOT` before a filter (any case, as FTS5 reads them); every other
   // query parses as it always has.
   const grouped = tokenize(input, true)
-  if (grouped.some(isOrWord) || (/\bnot\b/i.test(input) && negatesFilters(grouped, input))) {
-    return classifyOr(grouped, input)
+  if (
+    grouped.some(isOrWord) ||
+    (/\bnot\b/i.test(input) && negatesFilters(grouped, input, parseQuery))
+  ) {
+    return classifyOr(grouped, input, parseQuery)
   }
   return classify(tokenize(input), input)
 }
@@ -74,7 +96,7 @@ export function classify(tokens: RawToken[], input: string): SearchQueryAST {
       quotedSpans.push(tok.span)
       continue
     }
-    const matched = classifyWord(tok)
+    const matched = classifyWord(tok, parseQuery)
     if (matched) {
       filters.push(matched)
       consumedSpans.push(tok.span)

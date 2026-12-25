@@ -162,7 +162,7 @@ fn note_primitives(filter: &FilterExpr, drawn: &mut BTreeSet<&'static str>) {
                 FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
                 other => other.allowed_key(),
             });
-            if let FilterPrimitive::HasParentMatching { matcher } = primitive {
+            if let Some(matcher) = primitive.matcher() {
                 note_primitives(matcher, drawn);
             }
         }

@@ -358,13 +358,8 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
             primitive.validate_dates()?;
-            // `has-parent-matching` carries a nested FilterExpr (the
-            // parent matcher); its leaves must be gated too, or an unsupported
-            // key could slip in via the sub-expression.
-            if let FilterPrimitive::HasParentMatching { matcher } = primitive {
-                gate_leaves(matcher)?;
-            }
-            Ok(())
+            // An unsupported key could slip in by a nested filter.
+            primitive.matcher().map_or(Ok(()), gate_leaves)
         }
         FilterExpr::And { children } | FilterExpr::Or { children } => {
             for child in children {
@@ -584,10 +579,9 @@ fn prepare_path_globs(expr: &mut FilterExpr) -> Result<(), AppError> {
             };
             Ok(())
         }
-        FilterExpr::Leaf {
-            primitive: FilterPrimitive::HasParentMatching { matcher },
-        } => prepare_path_globs(matcher),
-        FilterExpr::Leaf { .. } => Ok(()),
+        FilterExpr::Leaf { primitive } => {
+            primitive.matcher_mut().map_or(Ok(()), prepare_path_globs)
+        }
         FilterExpr::And { children } | FilterExpr::Or { children } => {
             children.iter_mut().try_for_each(prepare_path_globs)
         }
@@ -797,10 +791,9 @@ fn names_template_property(expr: &FilterExpr, positive: bool) -> bool {
             );
             matches!(key.as_str(), "template" | "journal-template") && positive != absent
         }
-        FilterExpr::Leaf {
-            primitive: FilterPrimitive::HasParentMatching { matcher },
-        } => names_template_property(matcher, positive),
-        FilterExpr::Leaf { .. } => false,
+        FilterExpr::Leaf { primitive } => primitive
+            .matcher()
+            .is_some_and(|matcher| names_template_property(matcher, positive)),
         FilterExpr::And { children } | FilterExpr::Or { children } => children
             .iter()
             .any(|child| names_template_property(child, positive)),

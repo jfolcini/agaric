@@ -18,7 +18,7 @@ use super::model::{
 };
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const STATES: [&str; 4] = ["TODO", "DOING", "DONE", "CANCELLED"];
@@ -490,6 +490,10 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     ]
 }
 
+fn relation() -> impl Strategy<Value = Relation> {
+    Just(Relation::Page)
+}
+
 /// A tree of up to four levels over every primitive.
 pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
     primitive()
@@ -504,6 +508,9 @@ pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
                     FilterExpr::leaf(FilterPrimitive::HasParentMatching {
                         matcher: Box::new(matcher),
                     })
+                }),
+                1 => (relation(), inner.clone()).prop_map(|(by, matcher)| {
+                    FilterExpr::leaf(FilterPrimitive::Related { by, matcher: Box::new(matcher) })
                 }),
             ]
         })

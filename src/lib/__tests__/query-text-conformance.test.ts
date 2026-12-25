@@ -42,6 +42,8 @@ const read = (name: string): Fixture =>
 const TOKENS = read('query_text_tokens_match_search')
 const CONDITIONS = read('query_text_conditions_match_search')
 
+const RELATED = read('query_related_blocks')
+
 const SPACE = '0000000000000000000000SPACE'
 const TAGS = [{ tag_id: 'S8', name: 'urgent' }]
 const PAGES = new Map([['Ursula K. Le Guin', '000000000000000000000000S1']])
@@ -167,4 +169,21 @@ describe('a query block and the search box, text by text', () => {
     ['NOT state:TODO prop:stars>=4', 'not', ['B3']],
     ['prop:stars>=4 NOT (state:TODO prop:read=true)', 'not_group', ['B3', 'B4']],
   ])('%s', (text, name, expected) => expectSameRows(CONDITIONS, text, name, expected))
+})
+
+describe('a query block with a filter on another block', () => {
+  it.each([
+    ['on-page:(prop:city=Porto)', 'on_page', ['B1', 'B3', 'B4']],
+    ['state:TODO on-page:(prop:city=Porto)', 'on_page_and', ['B3']],
+    ['NOT on-page:(prop:city=Porto)', 'on_page_not', ['B2', 'B5', 'B6']],
+    ['on-page:(prop:city=Porto OR path:umb)', 'on_page_or', ['B1', 'B2', 'B3', 'B4', 'B5', 'B6']],
+    ['parent:(state:TODO)', 'parent', ['B4']],
+    ['parent:(on-page:(prop:city=Porto) state:TODO)', 'parent_on_page', ['B4']],
+  ])('%s', (text, name, expected) => {
+    const compiled = compileQueryTextWithTags(text, TAGS, TODAY, PAGES)
+    if (!compiled.ok) throw new Error(`"${text}" did not compile`)
+    const { filter } = step(RELATED, name).args['request'] as { filter: unknown }
+    expect(compiled.filter).toEqual(filter)
+    expect(rows(RELATED, name)).toEqual(expected)
+  })
 })

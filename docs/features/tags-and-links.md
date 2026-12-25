@@ -242,9 +242,10 @@ Results load more on demand, stay in the active space, and a table sorts by a co
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
-A filter the search syntax cannot express (a condition on the parent block, a value that holds a `"`) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
+A filter the search syntax cannot express (a value that holds a `"`, or two *State* conditions under *All*) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
+A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*.
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
 A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.

@@ -30,7 +30,7 @@
 
 use std::collections::HashSet;
 
-use crate::filters::primitive::{Bind, DatePredicate, FilterPrimitive};
+use crate::filters::primitive::{Bind, DatePredicate, FilterPrimitive, Relation};
 use crate::filters::{
     FilterExpr, LastEditedSpec, PagesProjection, Projection, PropertyPredicate, SearchProjection,
     WhereClause,
@@ -71,6 +71,7 @@ pub static QUERY_ALLOWED_KEYS: std::sync::LazyLock<HashSet<&'static str>> =
             "links-to",
             "linked-from",
             "has-parent-matching",
+            "related",
             // Direct-children structural leaf (`b.parent_id = ?`).
             "child-of",
         ])
@@ -181,6 +182,9 @@ impl Projection for QueryProjection {
         // the first parent level.
         compile_parent_matching(matcher, alias, 1)
     }
+    fn compile_related(&self, by: &Relation, matcher: &FilterExpr, alias: &str) -> WhereClause {
+        compile_related_at(by, matcher, alias, 1)
+    }
 
     // Pages-only physical leaves (orphan / stub / has-no-inbound-links) and
     // Search-only leaves keep the trait's `unsupported()` default — the
@@ -216,18 +220,45 @@ fn compile_parent_matching(matcher: &FilterExpr, outer: &str, level: usize) -> W
     )
 }
 
+/// `related` at nesting `level`, which names the tested row as in
+/// [`compile_parent_matching`]. The subquery does not read the outer row, so
+/// SQLite runs it once for the whole query and not once per block.
+fn compile_related_at(
+    by: &Relation,
+    matcher: &FilterExpr,
+    outer: &str,
+    level: usize,
+) -> WhereClause {
+    let row = format!("p{level}");
+    let inner = compile_expr_on_alias(matcher, &row, level);
+    if inner.is_unsupported() {
+        return WhereClause::unsupported();
+    }
+    let matching = format!("{row}.deleted_at IS NULL AND ({})", inner.sql);
+    let sql = match by {
+        Relation::Page => format!(
+            "{outer}.page_id IN (SELECT {row}.id FROM blocks {row} \
+             WHERE {row}.block_type = 'page' AND {matching})"
+        ),
+    };
+    WhereClause::new(sql, inner.binds)
+}
+
 /// Compile a [`FilterExpr`] so every leaf references `alias.` directly.
 /// Mirrors [`CompileExpr::compile_expr`](crate::filters::CompileExpr::compile_expr)'s
 /// AND/OR/NOT folding (including the 3-valued `NOT COALESCE((…), 0)`
 /// complement) but compiles each leaf onto `alias` AT COMPILE TIME (#2320 —
 /// via [`Projection::compile_on_alias`], no post-hoc SQL rewrite) and, for a
-/// nested `has-parent-matching` leaf, descends via [`compile_parent_matching`]
-/// at `level + 1` with `alias` as the outer row.
+/// nested `has-parent-matching` or `related` leaf, descends at `level + 1`
+/// with `alias` as the outer row.
 fn compile_expr_on_alias(expr: &FilterExpr, alias: &str, level: usize) -> WhereClause {
     match expr {
         FilterExpr::Leaf {
             primitive: FilterPrimitive::HasParentMatching { matcher },
         } => compile_parent_matching(matcher, alias, level + 1),
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::Related { by, matcher },
+        } => compile_related_at(by, matcher, alias, level + 1),
         FilterExpr::Leaf { primitive } => QueryProjection.compile_on_alias(primitive, alias),
         FilterExpr::And { children } => combine_on_alias(children, alias, level, " AND ", "1=1"),
         FilterExpr::Or { children } => combine_on_alias(children, alias, level, " OR ", "1=0"),

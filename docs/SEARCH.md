@@ -163,6 +163,19 @@ This applies only to a query that holds the word `OR` or has a `NOT` before a fi
 
 A query block reads the same grammar; the query builder's *Advanced* tab writes it for a group set to *Any*.
 
+### Filters on another block
+
+A query block also takes filters that hold a query of their own, which another block has to pass:
+
+| Token | Meaning |
+|---|---|
+| `on-page:(…)` | The page the block is on passes the query: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client`. A page is on itself. |
+| `parent:(…)` | The block right above it passes the query. |
+
+Between the parentheses goes any filter, with `OR`, `NOT` and further such filters, but no free text.
+`NOT on-page:(tag:#client)` keeps the blocks on every other page.
+The search box takes none of these, since they would run on each key you type: the chip turns invalid and says so.
+
 ### Values with spaces
 
 A value that contains spaces is wrapped in `"..."`:

@@ -693,17 +693,20 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetLinksToDesc': 'Blocs avec un lien sortant vers une page.',
   'pageBrowser.filter.facetLinkedFrom': 'Lié depuis',
   'pageBrowser.filter.facetLinkedFromDesc': 'Blocs avec un lien entrant depuis une page.',
+  'pageBrowser.filter.facetOnPage': 'Sur une page qui…',
+  'pageBrowser.filter.facetOnPageDesc':
+    'Blocs d’une page qui satisfait un filtre\u00A0: toutes les tâches des pages portant le tag client.',
   'pageBrowser.filter.facetHasParentMatching': 'Parent correspondant',
   'pageBrowser.filter.facetHasParentMatchingDesc':
     'Blocs dont le parent satisfait un filtre imbriqué.',
   'pageBrowser.filter.linkPickPage': 'Choisir une page…',
   'pageBrowser.filter.linkSearchPages': 'Rechercher des pages',
   'pageBrowser.filter.linkNoPages': 'Aucune page correspondante',
-  'pageBrowser.filter.hasParentMatchingEmpty':
-    'Ajoutez au moins une condition pour le critère du parent.',
+  'pageBrowser.filter.matcherEmpty': 'Ajoutez au moins une condition.',
   'pageBrowser.filter.summaryLinksTo': 'lien vers {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'lié depuis {{source}}',
-  'pageBrowser.filter.summaryHasParentMatching': 'parent correspondant (…)',
+  'pageBrowser.filter.summaryHasParentMatching': 'parent\u00A0: {{matcher}}',
+  'pageBrowser.filter.summaryOnPage': 'sur une page avec\u00A0: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'États',
   'pageBrowser.filter.stateIsNullLabel': 'Aucun état (non défini)',
   'pageBrowser.filter.excludeLabel': 'Exclure les blocs correspondants',

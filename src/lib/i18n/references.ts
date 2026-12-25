@@ -578,6 +578,10 @@ export const references: Record<string, string> = {
     'free text cannot be part of an OR of filters or a group of them; put the filters, or all the words, in parentheses of their own',
   'searchQuery.wordGroupNotAlone': 'words in parentheses must be every word of the query',
   'searchQuery.notBeforeWords': 'NOT cannot negate words in parentheses',
+  'searchQuery.relatedNeedsQuery':
+    "write a filter in parentheses after '{{word}}:', as in {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' is not a filter, and {{word}}:(…) takes filters only",
+  'searchQuery.relatedNotInSearch': '{{word}}:(…) works in a query block, not in the search box',
   'searchQuery.unknownBlockType': "unknown block type '{{value}}': use content, page, tag or todo",
   'searchQuery.pageExpected': "expected a page in [[double brackets]] after '{{prefix}}'",
   'searchQuery.orderedValueExpected':
