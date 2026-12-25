@@ -448,16 +448,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
-            match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate()?,
-                FilterPrimitive::DueDate { predicate }
-                | FilterPrimitive::Scheduled { predicate } => predicate.validate()?,
-                FilterPrimitive::Created { after, before } => {
-                    crate::backlink::filters::resolve_range_bound(after.as_ref())?;
-                    crate::backlink::filters::resolve_range_bound(before.as_ref())?;
-                }
-                _ => {}
-            }
+            primitive.validate_dates()?;
             // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.

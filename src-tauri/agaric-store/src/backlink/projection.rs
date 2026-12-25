@@ -174,6 +174,8 @@ impl Projection for BacklinkProjection {
             PropertyPredicate::StartsWith { value } => {
                 prop_cmp(key, value, PropCmp::Like { contains: false })
             }
+            // No backlink filter is a range.
+            PropertyPredicate::Between { .. } => WhereClause::unsupported(),
         }
     }
 

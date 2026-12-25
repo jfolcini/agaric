@@ -151,7 +151,7 @@ fn walk_primitive<F: FnMut(RefKind, &mut String)>(p: &mut FilterPrimitive, f: &m
 }
 
 /// The mutable `PropertyValue` operand of a comparison predicate, or `None` for
-/// the value-less `Exists` / `NotExists`.
+/// the value-less `Exists` / `NotExists` and a range, which holds no reference.
 fn predicate_value_mut(p: &mut PropertyPredicate) -> Option<&mut PropertyValue> {
     match p {
         PropertyPredicate::Eq { value }
@@ -162,7 +162,9 @@ fn predicate_value_mut(p: &mut PropertyPredicate) -> Option<&mut PropertyValue> 
         | PropertyPredicate::Gte { value }
         | PropertyPredicate::Contains { value }
         | PropertyPredicate::StartsWith { value } => Some(value),
-        PropertyPredicate::Exists | PropertyPredicate::NotExists => None,
+        PropertyPredicate::Exists
+        | PropertyPredicate::NotExists
+        | PropertyPredicate::Between { .. } => None,
     }
 }
 
@@ -324,6 +326,11 @@ fn describe_property(key: &str, predicate: &PropertyPredicate) -> String {
     match predicate {
         PropertyPredicate::Exists => format!("has-property:{key}"),
         PropertyPredicate::NotExists => format!("not-has-property:{key}"),
+        PropertyPredicate::Between { from, to } => format!(
+            "{key}={}..{}",
+            property_value_str(from),
+            property_value_str(to)
+        ),
         _ => match predicate_value(predicate) {
             Some(v) => format!("{key}={}", property_value_str(v)),
             None => format!("has-property:{key}"),
@@ -341,7 +348,9 @@ fn predicate_value(p: &PropertyPredicate) -> Option<&PropertyValue> {
         | PropertyPredicate::Gte { value }
         | PropertyPredicate::Contains { value }
         | PropertyPredicate::StartsWith { value } => Some(value),
-        PropertyPredicate::Exists | PropertyPredicate::NotExists => None,
+        PropertyPredicate::Exists
+        | PropertyPredicate::NotExists
+        | PropertyPredicate::Between { .. } => None,
     }
 }
 
