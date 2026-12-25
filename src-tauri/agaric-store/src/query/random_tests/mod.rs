@@ -14,6 +14,9 @@
 //! **Adding a sort:** the same with `Vault::sort_value` and
 //! `generate::SORT_COLUMNS`. **A group key or a summary:** `Vault::labels` or
 //! `Vault::number`, and `generate::group_key` or `generate::summaries`.
+//!
+//! A day asked of a datetime key is the device's day. On a machine in UTC, as
+//! CI's are, that is the stored day: `TZ=America/New_York` tells them apart.
 
 mod evaluate;
 mod generate;
