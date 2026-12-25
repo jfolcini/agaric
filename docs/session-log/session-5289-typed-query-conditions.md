@@ -19,3 +19,5 @@ Step 1 of #7858. The search box and query blocks read, through the one parser: c
 Red first: `typed-conditions.test.ts` on the parser before it knew the words; `QueryResult.text.test.tsx` *runs a NOT*; the *says NOT on the chips* case. `conformance/fixtures/query_text_conditions_match_search.json` holds 19 texts to the same rows in the search box, a query block, the backend and the mock; `query-typed-conditions.spec.ts` runs on the real backend.
 
 Edited assertions, each pinning what this changes: `or-query.test.ts` (a `NOT` before a filter was invalid), the `query-text`, `view-query-block`, `SavedViews` and `QueryBuilderModal` cases that used a `NOT`, a range or a link as their example of a filter with no text, *a view with a NOT is pasted* in `advanced-query-saved-views.spec.ts`, and `property_excluded_via_projection_is_not_exists_and_ne`, whose sample value `true` is now a checkbox too.
+
+The search box's list of property values writes a picked value with spaces, a range or `[[…]]` in quotes, so it is searched as the text it was listed as.
