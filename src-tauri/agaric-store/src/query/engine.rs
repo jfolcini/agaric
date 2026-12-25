@@ -355,6 +355,20 @@ fn resolve_sort(
             desc: key.desc,
             is_rank: false,
         });
+        if matches!(
+            key.source,
+            SortSource::Column {
+                name: SortColumn::Title
+            }
+        ) {
+            // Titles that differ only in case or accents share a key: each
+            // page keeps its blocks together, whatever the next term is.
+            resolved.terms.push(SortTerm {
+                expr: "b.page_id".to_string(),
+                desc: true,
+                is_rank: false,
+            });
+        }
     }
     if resolved.terms.is_empty() && has_fulltext {
         resolved.terms.push(relevance(false));

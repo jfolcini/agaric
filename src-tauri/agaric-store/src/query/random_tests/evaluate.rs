@@ -244,12 +244,19 @@ impl SortValue {
 
 impl Vault {
     /// `slots` in the order of `sort`: key by key, a row without a key's value
-    /// after those with one whichever way the key runs, and rows still tied
-    /// newest first.
+    /// after those with one whichever way the key runs, pages whose titles sort
+    /// the same newest first, and rows still tied newest first.
     pub(super) fn sorted(&self, mut slots: Vec<usize>, sort: &[SortKey]) -> Vec<usize> {
         slots.sort_by(|a, b| {
             sort.iter()
-                .map(|key| self.compare_by(key, *a, *b))
+                .map(|key| match key.source {
+                    SortSource::Column {
+                        name: SortColumn::Title,
+                    } => self
+                        .compare_by(key, *a, *b)
+                        .then_with(|| self.page_of(*b).map(id).cmp(&self.page_of(*a).map(id))),
+                    _ => self.compare_by(key, *a, *b),
+                })
                 .find(|order| order.is_ne())
                 .unwrap_or_else(|| id(*b).cmp(&id(*a)))
         });
