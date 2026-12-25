@@ -672,14 +672,8 @@ pub async fn apply_op_tx_with_mode(
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
-    if let Some(waiting) = waiting {
-        Box::pin(waiting.record(conn, &state.registry)).await?;
-    }
     if !replay {
-        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
-        let engine = (&state.registry, record.device_id.as_str());
-        let record_restored = super::awaiting_move::record_restored;
-        Box::pin(record_restored(conn, engine, &restored)).await?;
+        Box::pin(record_on_deferred(conn, state, record, waiting, &effects)).await?;
     }
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
@@ -855,6 +849,22 @@ async fn apply_restore_block_op(
     .await?;
 
     Ok(PreOpState::Deferred)
+}
+
+/// Record for the sweep what the op wrote on blocks that wait for it.
+async fn record_on_deferred(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    record: &OpRecord,
+    waiting: Option<super::awaiting_move::WaitingWrite>,
+    effects: &ApplyEffects,
+) -> Result<(), AppError> {
+    if let Some(waiting) = waiting {
+        waiting.record(conn, &state.registry).await?;
+    }
+    let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
+    let engine = (&state.registry, record.device_id.as_str());
+    super::awaiting_move::record_restored(conn, engine, &restored).await
 }
 
 /// The space whose engine shows the cascade of a replayed delete or restore.

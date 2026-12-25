@@ -322,15 +322,7 @@ pub async fn prepare_outgoing(
     // an export that changes nothing leaves the space clean.
     let live_block_ids: Vec<String> =
         registry.with_engine(space_id, device_id, |engine| engine.live_block_ids())??;
-    let stale: Vec<String> = live_block_ids
-        .into_iter()
-        .filter(|id| sql_deleted.contains(id))
-        // The rows of a block in several docs are those of the copy moved last.
-        .filter(|id| {
-            let copies = registry.copies_of(id);
-            agaric_engine::loro::registry::latest_move(&copies).is_none_or(|last| last == space_id)
-        })
-        .collect();
+    let stale = trashed_in_rows_alone(registry, space_id, live_block_ids, sql_deleted);
     if !stale.is_empty() {
         let settled =
             mirror_sql_tombstones_onto_engine(pool, registry, space_id, device_id, &stale)
@@ -401,6 +393,25 @@ pub async fn prepare_outgoing(
             }))
         }
     }
+}
+
+/// Those of `live`, live in `space_id`'s doc, that SQL has in the Trash. The
+/// rows of a block in several docs are those of the copy moved last, and say
+/// nothing of the others.
+fn trashed_in_rows_alone(
+    registry: &LoroEngineRegistry,
+    space_id: &SpaceId,
+    mut live: Vec<String>,
+    sql_deleted: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    live.retain(|id| {
+        let newest = |copies: &[(SpaceId, Option<i64>)]| {
+            let last = agaric_engine::loro::registry::latest_move(copies);
+            last.is_none_or(|last| last == space_id)
+        };
+        sql_deleted.contains(id) && newest(&registry.copies_of(id))
+    });
+    live
 }
 
 /// Those of `ids` in SQL's Trash, each with its time there.
