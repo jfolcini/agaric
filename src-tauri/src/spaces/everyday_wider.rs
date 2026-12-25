@@ -1545,7 +1545,8 @@ impl World {
                 let held: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].1.is_some()).collect();
                 let l = *held.get(n % held.len().max(1))?;
                 match k {
-                    K::SourceType => lines[l].0.push(tok),
+                    // Not right behind a `#tag`, which it would rename.
+                    K::SourceType => lines[l].0.extend([' ', tok]),
                     K::SourceAdd | K::SourceLate => {
                         let dash = lines[l].0.find('-')?;
                         // Two spaces deeper is a child of the line above.
