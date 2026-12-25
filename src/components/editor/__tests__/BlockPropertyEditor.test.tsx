@@ -94,6 +94,7 @@ const NO_HOLDERS = {
   data: { items: [], next_cursor: null, has_more: false, total_count: null },
 }
 const mockQueryByProperty = vi.fn().mockResolvedValue(NO_HOLDERS)
+const mockListReferenceClasses = vi.fn()
 const mockDeletePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -108,7 +109,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       deleteProperty: (...args: unknown[]) => mockDeleteProperty(...args),
       queryByProperty: (...args: unknown[]) => mockQueryByProperty(...args),
       deletePropertyDef: (...args: unknown[]) => mockDeletePropertyDef(...args),
-      listReferenceClasses: () => Promise.resolve({ status: 'ok', data: [] }),
+      listReferenceClasses: () => mockListReferenceClasses(),
     },
   }
 })
@@ -167,6 +168,7 @@ import {
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
+import { queryClient } from '@/lib/query-client'
 import { overlayBackHandler } from '@/stores/back-handlers'
 import { useSpaceStore } from '@/stores/space'
 
@@ -218,6 +220,7 @@ describe('BlockPropertyEditor', () => {
     mockDeleteProperty.mockReset().mockResolvedValue({ status: 'ok', data: {} })
     mockQueryByProperty.mockReset().mockResolvedValue(NO_HOLDERS)
     mockDeletePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
+    mockListReferenceClasses.mockReset().mockResolvedValue({ status: 'ok', data: [] })
     mockToastError.mockReset()
     // `computePosition` also takes a `mockRejectedValueOnce` below (the
     // "logs a warning when computePosition rejects" test) — the identical
@@ -2618,6 +2621,31 @@ describe('BlockPropertyEditor', () => {
       )
       const alpha = (await screen.findByText('Page Alpha')).closest('button')
       expect(alpha?.className).toContain('focus-ring-visible')
+    })
+
+    it('chooses its side again once the tags of the key are read', async () => {
+      queryClient.clear()
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      let release: (read: object) => void = () => {}
+      mockListReferenceClasses.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve
+        }),
+      )
+      render(
+        <BlockPropertyEditor
+          {...makeProps({
+            editingProp: { key: 'ref', value: '' },
+            isRefProp: true,
+            refPages: pages,
+          })}
+        />,
+      )
+      await waitFor(() => expect(flip).toHaveBeenCalled())
+      vi.mocked(flip).mockClear()
+      await act(async () => release({ status: 'ok', data: [] }))
+      expect(await screen.findByText('Page Alpha')).toBeInTheDocument()
+      await waitFor(() => expect(flip).toHaveBeenCalled())
     })
 
     it('filters pages by search text', async () => {

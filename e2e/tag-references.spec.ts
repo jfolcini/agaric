@@ -58,6 +58,14 @@ async function openAuthorPicker(page: Page, title: string): Promise<Locator> {
   return activePopover(page)
 }
 
+/** `item` ends inside `picker`, so nothing of it is cut off. */
+async function expectWithin(picker: Locator, item: Locator): Promise<void> {
+  const right = (at: Locator) => at.evaluate((el) => el.getBoundingClientRect().right)
+  expect(await right(item)).toBeLessThanOrEqual(await right(picker))
+}
+
+const LONG_TITLE = 'Notes on every letter the publisher kept from that year'
+
 const authorValue = (page: Page): Locator =>
   page.getByRole('button', { name: 'author value', exact: true })
 
@@ -82,6 +90,7 @@ test.beforeEach(async ({ page }) => {
   })
   await createPage(page, `Zadie Smith #[${person}]`)
   await createPage(page, 'Aardvark notes')
+  await createPage(page, LONG_TITLE)
   const frank = await createPage(page, 'Frank Herbert')
   await ipc(page, 'add_tag', { blockId: frank, tagId: person })
   const dune = await createPage(page, 'Dune')
@@ -99,10 +108,15 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
   await expect(picker.getByText('Tagged #person')).toBeVisible()
   const first = (): Locator => picker.getByRole('button')
   await expect(first().nth(0)).toHaveText('Frank Herbert')
-  await expect(first().nth(1)).toContainText('Zadie Smith')
+  await expect(first().nth(1)).toHaveText('Zadie Smith person')
   await expect(picker.getByRole('button', { name: 'Aardvark notes', exact: true })).toBeVisible()
+  await expectWithin(picker, picker.getByRole('button', { name: LONG_TITLE }))
   await picker.getByRole('textbox').fill('Ursula')
-  await picker.getByRole('button', { name: 'Create new page "Ursula" tagged #person' }).click()
+  const create = picker.getByRole('button', { name: 'Create new page "Ursula" tagged #person' })
+  // Whole, the tag it names included.
+  await expect(create).toBeInViewport({ ratio: 1 })
+  expect(await create.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await create.click()
   await expect(authorValue(page)).toHaveText('Ursula')
   const sheet = page.getByRole('dialog', { name: 'Properties', exact: true })
   await sheet.getByRole('button', { name: 'Close' }).click()
@@ -112,7 +126,7 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
   await expect(section.getByRole('combobox', { name: 'Pages author takes' })).toHaveText('#person')
   picker = await openAuthorPicker(page, 'Dune')
   await expect(first().nth(1)).toHaveText('Ursula')
-  await expect(first().nth(2)).toContainText('Zadie Smith')
+  await expect(first().nth(2)).toHaveText('Zadie Smith person')
 })
 
 test('a page without the tag can be chosen @pages', async ({ page }) => {
