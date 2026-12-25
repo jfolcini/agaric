@@ -199,11 +199,11 @@ asset   android-system-image linux-x86_64  b57f6386af25b0fe5488e77196b43c03778c6
 
 # The browsers of the Playwright in package-lock.json (scripts/install-chromium.sh):
 # a Playwright bump that moves them needs both bumped in the same commit.
-version chromium                160.0.8195.19 playwright:chromium
-asset   chromium linux-x86_64                 ba295919382ff9695960754ef033405f1143183b7e2801aeafa73371850e7e88 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-linux64.zip
-asset   chromium darwin-arm64                 37691c711e0ed456563003c0cb073508ad9785b5f79b2485c0a83c0df98e0a0b https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-mac-arm64.zip
-asset   chromium darwin-x86_64                fe349285c12648019c698b4efb2241caee1cf2d4997704eb14bbcb6b56836310 https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-mac-x64.zip
-version chromium-headless-shell 160.0.8195.19 playwright:chromium-headless-shell
-asset   chromium-headless-shell linux-x86_64  0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-headless-shell-linux64.zip
-asset   chromium-headless-shell darwin-arm64  b3d3f679305164de15141ae6d47ee77684aeaf27df18385e0e511601e38ca3da https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-headless-shell-mac-arm64.zip
-asset   chromium-headless-shell darwin-x86_64 629f2a6151218b408261348f195c113d604ef6483b8f0d687b725c8f998b14fb https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-headless-shell-mac-x64.zip
+version chromium                161.0.8219.4 playwright:chromium
+asset   chromium linux-x86_64                 bab3d35844e4db61a3393fef2347fb6c8f41d2e8a5eaafb2aa87e4696684d859 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-linux64.zip
+asset   chromium darwin-arm64                 8a19ebf4f00a0c1a45565d5bdba8d256dcdca26c1abc467515b01e0ad95a85bf https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-mac-arm64.zip
+asset   chromium darwin-x86_64                4409170ff479014c6404d35de9bb9cee90406d3b3454dfadb5a367981fc27c5b https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-mac-x64.zip
+version chromium-headless-shell 161.0.8219.4 playwright:chromium-headless-shell
+asset   chromium-headless-shell linux-x86_64  5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-headless-shell-linux64.zip
+asset   chromium-headless-shell darwin-arm64  e83e1a940a6cda44cdc72a07c85da0452997723018761cf560de28cb7d3535c7 https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-headless-shell-mac-arm64.zip
+asset   chromium-headless-shell darwin-x86_64 92462e2436870bcefffb92ddcfc02d3f6132cd121761d48aa97819ba984b321a https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-headless-shell-mac-x64.zip
