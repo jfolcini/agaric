@@ -37,7 +37,7 @@ import {
   refInclusiveTags,
   resolveRangeBound,
   readActiveSpaceScope,
-  sameProperty,
+  sameValueOf,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
 import { inheritedTagIds } from '@/lib/tauri-mock/handlers/shared'
@@ -157,16 +157,20 @@ function propertyLeafMatches(b: Record<string, unknown>, filter: Record<string, 
     column === undefined
       ? { type: PROPERTY_LEAF_VALUE_TYPES[filter['type'] as string], value: filter['value'] }
       : { type: 'Text', value: String(filter['value']) }
+  const same = sameValueOf(b, key, value)
   switch (op) {
     case 'Eq': {
-      return propertyEqMatches(prop, value)
+      return propertyEqMatches(prop, value, same)
     }
     case 'Neq': {
       // `<>` over a non-NULL value; a list needs an item of the leaf's
       // type and none equal to it.
       const items = listCandidates(prop, value.type === 'Num')
       if (items.length > 0) {
-        return !items.some((item) => sameProperty(item, value.value as string | number))
+        return !items.some((item) => same(item, value.value as string | number))
+      }
+      if (column === undefined && value.type === 'Text' && prop?.['value_text'] != null) {
+        return !propertyEqMatches(prop, value, same)
       }
       return propertyCompareMatches(prop, 'Lt', value) || propertyCompareMatches(prop, 'Gt', value)
     }

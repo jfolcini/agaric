@@ -928,6 +928,19 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
     }
 }
 
+/// The text `held` is the text `operand`, whatever the case of its ASCII
+/// letters, as `LIKE` folds them: what *is* finds, *contains* finds too. The
+/// options of a select, `key` in the space `space`, are told apart by case.
+/// `operand` appears twice, so a bare `?` takes the value twice.
+#[must_use]
+pub fn text_is(held: &str, operand: &str, space: &str, key: &str) -> String {
+    format!(
+        "({held} = {operand} COLLATE NOCASE AND ({held} = {operand} OR NOT EXISTS \
+         (SELECT 1 FROM property_definitions d WHERE d.space_id = {space} \
+         AND d.key = {key} AND d.value_type = 'select')))"
+    )
+}
+
 /// One item of the JSON array in `list` (a `block_properties.value_list`
 /// column) satisfies `test`, as in `li.value {test}` (`= ?`, `< ?`,
 /// `LIKE ? ESCAPE '\'`). Only the items of the compared value's kind count:
@@ -981,13 +994,38 @@ fn compile_property_day(
 ///
 /// A day also equals the same day held as text, which is how a key with no
 /// definition holds one: a value typed into a filter is a `Date` by its shape
-/// alone.
+/// alone. A text is equal as [`text_is`] says.
 fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &str) -> WhereClause {
     let exists = if negate { "NOT EXISTS" } else { "EXISTS" };
     if let PropertyValue::DatetimeDay(day) = value {
         return compile_property_day(key, day, "=", exists, alias);
     }
     let (col, bind) = property_value_column(value);
+    if matches!(value, PropertyValue::Text { .. }) {
+        let is = |held: &str| {
+            text_is(
+                held,
+                "?",
+                &format!("{alias}.space_id"),
+                "block_properties.key",
+            )
+        };
+        let item = any_list_item_where("value_list", false, &is("li.value"));
+        return WhereClause::new(
+            format!(
+                "{exists} (SELECT 1 FROM block_properties \
+                 WHERE block_id = {alias}.id AND key = ? AND ({} OR {item}))",
+                is(col)
+            ),
+            vec![
+                Bind::Text(key.to_string()),
+                bind.clone(),
+                bind.clone(),
+                bind.clone(),
+                bind,
+            ],
+        );
+    }
     let item = any_list_item(
         "value_list",
         matches!(value, PropertyValue::Num { .. }),
@@ -2212,8 +2250,8 @@ mod tests {
         let w = p.compile(&eq_text);
         assert!(!w.is_unsupported());
         assert!(w.sql.contains("EXISTS") && w.sql.contains("value_text = ?"));
-        // The key, then the value for the scalar and again for a list item.
-        assert_eq!(w.binds.len(), 3);
+        // The key, then the value twice for the scalar and twice for an item.
+        assert_eq!(w.binds.len(), 5);
 
         let exists = FilterPrimitive::HasProperty {
             key: "kind".into(),

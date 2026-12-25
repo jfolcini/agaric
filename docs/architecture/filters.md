@@ -68,7 +68,8 @@ other groups are surface specialties.
   carrying a `PropertyValue`), and `Between { from, to }`, both ends included.
   A list matches `Between` when **one** item is in the range, which `Gte` and
   `Lte` side by side do not ask.
-- **`PropertyValue`** — `Text { value }` / `Ref { value }`,
+- **`PropertyValue`** — `Text { value }` (`Eq` / `Ne` fold ASCII case as
+  `Contains` does, except a select's options: `text_is`) / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no

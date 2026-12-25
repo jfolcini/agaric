@@ -217,6 +217,58 @@ test('a heading filters every match, not the first page of them, and the block k
   await expect(result.getByRole('group', { name: /^Filter:/ })).toHaveCount(0)
 })
 
+test('a text is another in any case, and an option of a select is not @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'shelf',
+    valueType: 'select',
+    options: '["home","Home"]',
+    multiple: false,
+  })
+  const { ids } = await seedPage(page, 'Shelf', [
+    [0, 'First book'],
+    [0, 'Second book'],
+    [0, 'Third book'],
+  ])
+  const none = { value_num: null, value_date: null, value_ref: null, value_bool: null }
+  for (const [n, [series, shelf]] of [
+    ['Dune', 'home'],
+    ['dune', 'Home'],
+    ['Emma', 'home'],
+  ].entries()) {
+    for (const [key, value_text] of [
+      ['series', series],
+      ['shelf', shelf],
+    ]) {
+      await ipc(page, 'set_property', { blockId: ids[n], key, value: { ...none, value_text } })
+    }
+  }
+  const asked = async (title: string, query: string, books: string[]) => {
+    await seedPage(page, title, [[0, `{{query type:property ${query} table:true}}`]])
+    await openPageByTitle(page, title)
+    const rows = page.getByTestId('query-result').locator('[data-query-result]')
+    await expect(rows).toHaveCount(books.length)
+    for (const book of books) await expect(rows.filter({ hasText: book })).toHaveCount(1)
+  }
+  await asked('One shelf', 'key:shelf value:Home', ['Second book'])
+  await asked('One series', 'key:series value:DUNE', ['First book', 'Second book'])
+  await asked('Every series', 'key:series', ['First book', 'Second book', 'Third book'])
+
+  const result = page.getByTestId('query-result')
+  await result.getByRole('button', { name: 'Options for Series' }).press('Enter')
+  await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
+  await chooseSelectOption(page, 'What to ask', 'is')
+  await page.getByTestId('column-filter-form').getByRole('textbox').fill('DUNE')
+  await page.keyboard.press('Enter')
+  const rows = result.locator('[data-query-result]')
+  await expect(rows).toHaveCount(2)
+  await reopenPage(page, 'Every series')
+  await expect(rows).toHaveCount(2)
+})
+
 test('a heading dragged in a query block moves its column, and not the block @search @editor', async ({
   page,
 }) => {

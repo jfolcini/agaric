@@ -644,11 +644,19 @@ fn matches_value(
                 _ => false,
             }
         }
+        // A text is the same in another case of its ASCII letters; an option of
+        // a select is not.
+        (PropertyValue::Text { value }, Value::Text(held)) if equality && key != "status" => {
+            held.eq_ignore_ascii_case(value)
+        }
         (PropertyValue::Text { value }, Value::Text(held)) => test_text(held, test, value),
         (PropertyValue::Ref { value }, Value::Ref(held)) => test_text(&id(*held), test, value),
         (PropertyValue::Date { value }, Value::Date(held)) => test_text(held, test, value),
         // A key nobody declared keeps a day as text.
         (PropertyValue::Date { value }, Value::Text(held)) => equality && held == value,
+        (PropertyValue::Text { value }, Value::List(items)) if equality => {
+            any_text(items, |held| held.eq_ignore_ascii_case(value))
+        }
         (
             PropertyValue::Text { value }
             | PropertyValue::Ref { value }

@@ -245,6 +245,7 @@ Numbers go by size, dates by time, options in the order of the property, a page 
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
 A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
+A text *is* another, or *is not*, whatever the case of the letters a to z, as *contains* reads them: `dune` finds *Dune*, but `école` does not find *École*; the options of a select are told apart by case.
 *None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
 Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.
 The sort and the filters are saved in the block, as its columns are.

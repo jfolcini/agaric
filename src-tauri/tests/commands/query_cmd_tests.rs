@@ -3949,10 +3949,12 @@ async fn filtered_blocks_query_text_neq_includes_other_typed_values_but_not_miss
     insert_block(&pool, "FBNEQ_REF", "content", "reference", None, Some(3)).await;
     insert_block(&pool, "FBNEQ_EQUAL", "content", "equal", None, Some(4)).await;
     insert_block(&pool, "FBNEQ_MISSING", "content", "missing", None, Some(5)).await;
+    insert_block(&pool, "FBNEQ_CASE", "content", "other case", None, Some(6)).await;
 
     // Text neq: the differently-valued text row and the ref-valued row both
-    // differ from `alice`; the exactly-equal text row and a block without the
-    // key must both be excluded.
+    // differ from `alice`; the equal text rows, whatever their case, and a
+    // block without the key must be excluded.
+    insert_property(&pool, "FBNEQ_CASE", "owner", "Alice").await;
     insert_property(&pool, "FBNEQ_OTHER", "owner", "bob").await;
     insert_property_ref(&pool, "FBNEQ_REF", "owner", "FBNEQ_REF_TARGET").await;
     insert_property(&pool, "FBNEQ_EQUAL", "owner", "alice").await;

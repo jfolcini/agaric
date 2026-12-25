@@ -17,6 +17,7 @@ use agaric_store::backlink::{
     self, BacklinkFilter, BacklinkSort, GroupedBacklinkResponse, LinkKind,
 };
 use agaric_store::filters::datetime_operand::LocalDay;
+use agaric_store::filters::primitive::text_is;
 use agaric_store::fts;
 use agaric_store::pagination::{
     self, ActiveBlockRow, BlockRow, Cursor, OutgoingLinkRow, PageRequest, PageResponse,
@@ -1129,6 +1130,9 @@ pub async fn list_outgoing_links(
 // where a correlated per-row `EXISTS` walked every block in the space in id
 // order until the page filled.
 
+/// Where [`filtered_blocks_sql`] binds the space.
+const SPACE_PARAM: &str = "?1";
+
 /// `{bp_alias}`'s block is one whose list under the key bound at
 /// `?{key_param}` holds a string item `li.value` meeting `condition`.
 /// A join rather than a correlated `EXISTS`, so SQLite builds the set once
@@ -1257,13 +1261,21 @@ fn property_value_predicate_sql(
         let p = *next_param;
         *next_param += 1;
         binds.push(v.clone());
-        return Ok(scalar_or_listed(
-            bp_alias,
-            key_param,
-            "value_text",
-            sql_op,
-            p,
-        ));
+        let is = |held: &str| {
+            text_is(
+                held,
+                &format!("?{p}"),
+                SPACE_PARAM,
+                &format!("?{key_param}"),
+            )
+        };
+        let scalar = is(&format!("{bp_alias}.value_text"));
+        let item = listed(bp_alias, key_param, &is("li.value"));
+        return Ok(match sql_op {
+            "=" => format!(" AND ({scalar} OR {item})"),
+            "!=" => format!(" AND ({bp_alias}.value_text IS NULL OR NOT {scalar}) AND NOT {item}"),
+            _ => scalar_or_listed(bp_alias, key_param, "value_text", sql_op, p),
+        });
     }
     if !pf.value_text_in.is_empty() {
         let p = *next_param;

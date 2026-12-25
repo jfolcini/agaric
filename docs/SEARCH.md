@@ -210,6 +210,7 @@ Old history is removed after 90 days, so a block with none left counts by the da
 ### Property filter typing
 
 `prop:estimate=3` matches the number 3, `prop:review=2026-05-17` that date, and anything else as text (`prop:status=draft`); an item of a list property counts too.
+The case of the letters a to z does not matter in a text, but it does in the options of a select property.
 On a key declared Date & time, the value is a moment in the device's time zone (`prop:start=2026-11-14T09:30`), and a day alone is that whole day.
 `prop:` takes `=` only; for before and after, use the query builder or a query block's older text (`{{query property:start>2026-11-14T09:30}}`).
 Page-reference and checkbox properties cannot be matched with `prop:`; use the query builder.
