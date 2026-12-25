@@ -4388,7 +4388,7 @@ export type RecoveryStatus = {
  *  tests.
  */
 export type Relation = 
-/** The page the block is on. A page is on itself. */
+/**  The page the block is on. A page is on itself. */
 { type: "Page" };
 
 /**
