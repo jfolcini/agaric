@@ -56,6 +56,8 @@ pub mod engine;
 pub mod projection;
 
 #[cfg(test)]
+mod random_tests;
+#[cfg(test)]
 mod tests;
 
 use serde::{Deserialize, Serialize};

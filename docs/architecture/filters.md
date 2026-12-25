@@ -51,7 +51,10 @@ other groups are surface specialties.
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
   it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
-  matches the one tag, carried the same two ways.
+  matches the one tag, carried the same two ways, a query block's inline tags
+  included, as the Tags list counts it.
+- **`State`, `Priority`** with no value and no `is_null` filter nothing. A
+  **`BlockType`** with no value finds nothing, and with `exclude` everything.
 - **`PathGlob`** takes the pattern as typed. Every surface reads it with
   `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
   wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
