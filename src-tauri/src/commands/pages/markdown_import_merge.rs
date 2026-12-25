@@ -166,7 +166,7 @@ pub(super) async fn import_target(
 /// its buffer: the page is rendered as its buffer, each
 /// line of the file gets the id of the block it pairs with, by its anchor
 /// where that names a block of the page and else by
-/// [`pair_unanchored_lines`], and [`apply_page_source_inner`] saves the file
+/// [`pair_unanchored_lines`], and [`apply_imported_source_inner`] saves the file
 /// over the buffer, as one transaction and so one undo, which the op cap
 /// refuses as it refuses any save. The file's `# Title` line is its title, as
 /// on import, and the file is read as [`merge_source`] reads it; a file read
@@ -230,7 +230,7 @@ pub(super) async fn merge_into_page(
         merge: false,
         line_ids,
     };
-    let saved = capture_op_refs(Box::pin(apply_page_source_inner(
+    let saved = capture_op_refs(Box::pin(apply_imported_source_inner(
         pool,
         device_id,
         materializer,

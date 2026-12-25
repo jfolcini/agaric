@@ -506,6 +506,11 @@ pub struct BlocksChangedEvent {
     /// sent once their background rebuilds have settled. Absent means false.
     #[serde(default)]
     pub local_command: bool,
+    /// The blocks those commits gave their tags' defaults. The page
+    /// stores hold what a command answers, and this is not in it, so the
+    /// frontend reads these blocks' properties again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defaults_given: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------

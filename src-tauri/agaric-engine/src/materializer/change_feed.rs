@@ -38,11 +38,14 @@ pub enum ChangeDomain {
 pub struct PendingChanges {
     pub domains: BTreeSet<ChangeDomain>,
     pub block_ids: BTreeSet<String>,
+    /// The blocks a command wrote a tag's defaults on, which its answer does
+    /// not name.
+    pub defaults_given: BTreeSet<String>,
 }
 
 impl PendingChanges {
     pub fn is_empty(&self) -> bool {
-        self.domains.is_empty() && self.block_ids.is_empty()
+        self.domains.is_empty() && self.block_ids.is_empty() && self.defaults_given.is_empty()
     }
 }
 
@@ -87,6 +90,18 @@ impl ChangeFeed {
                 state.pending.block_ids.insert(block_id.to_owned());
             }
         }
+        drop(state);
+        self.notify.notify_one();
+    }
+
+    /// Add the blocks a committed write gave their tags' defaults.
+    pub fn record_defaults(&self, block_ids: BTreeSet<String>) {
+        if block_ids.is_empty() {
+            return;
+        }
+        let mut state = self.state();
+        state.writes += 1;
+        state.pending.defaults_given.extend(block_ids);
         drop(state);
         self.notify.notify_one();
     }

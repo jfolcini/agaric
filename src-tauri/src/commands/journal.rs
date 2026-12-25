@@ -7,6 +7,7 @@ use tracing::instrument;
 
 use crate::commands::meeting_attachments::is_recording_placeholder;
 use crate::commands::properties::{PriorTaskState, set_todo_state_in_tx};
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
@@ -148,7 +149,7 @@ async fn resolve_or_create_journal_page(
     let page =
         resolve_or_create_journal_page_in_tx(&mut tx, device_id, materializer, date, space_id)
             .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(page)
 }
 
@@ -615,7 +616,7 @@ pub async fn quick_capture_block_inner(
         false,
     )
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(task.block)
 }
 
@@ -689,7 +690,7 @@ pub async fn capture_to_journal_inner(
         None,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(JournalCapture { page, appended })
 }
 

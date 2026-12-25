@@ -9,6 +9,7 @@ use tracing::instrument;
 use super::super::*;
 use super::crud::{delete_block_in_tx, edit_block_in_tx, remove_deleted_fts};
 use super::move_ops::{live_placement, move_blocks_batch_in_tx, ordered_live_children};
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 
 /// What [`split_block`] cuts where.
@@ -103,7 +104,7 @@ pub async fn split_block_inner(
     )
     .await?;
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(SplitResponse { block, created })
 }
 
@@ -170,7 +171,7 @@ pub async fn merge_blocks_inner(
     };
     let deleted = delete_block_in_tx(&mut tx, state, device_id, block_id).await?;
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     remove_deleted_fts(pool, std::slice::from_ref(&deleted)).await;
     Ok(MergeResponse { block, moves })
 }

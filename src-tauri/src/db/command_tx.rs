@@ -1,4 +1,5 @@
 use sqlx::{Sqlite, SqlitePool};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::begin_immediate_logged;
@@ -323,6 +324,8 @@ pub struct CommandTx {
     /// Op records this command commits without a dispatch, held so the commit
     /// raises their pages' `pages_cache.last_edited_ms` as it does `pending`'s.
     undispatched: Vec<agaric_store::op_log::OpRecord>,
+    /// See [`note_text_before`](Self::note_text_before).
+    texts_before: HashMap<String, String>,
     /// See [`note_left_out`](Self::note_left_out).
     left_out: Vec<agaric_engine::materializer::LeftOutValue>,
     /// Set to `true` the instant `self.inner.commit()` returns `Ok` inside
@@ -382,6 +385,7 @@ impl CommandTx {
             inner: Some(inner),
             pending: Vec::new(),
             undispatched: Vec::new(),
+            texts_before: HashMap::new(),
             left_out: Vec::new(),
             committed: false,
             label,
@@ -490,6 +494,25 @@ impl CommandTx {
     /// raises its page's `pages_cache.last_edited_ms`.
     pub fn enqueue_without_dispatch(&mut self, record: agaric_store::op_log::OpRecord) {
         self.undispatched.push(record);
+    }
+
+    /// The text `block_id` held before an edit of this transaction; the first
+    /// one noted stands. What the transaction gave a block is told by it.
+    pub fn note_text_before(&mut self, block_id: &str, text: Option<&str>) {
+        self.texts_before
+            .entry(block_id.to_owned())
+            .or_insert_with(|| text.unwrap_or_default().to_owned());
+    }
+
+    /// Each edited block with the text it held before
+    /// ([`note_text_before`](Self::note_text_before)).
+    pub fn texts_before(&self) -> &HashMap<String, String> {
+        &self.texts_before
+    }
+
+    /// The op records queued for the post-commit dispatch, in order.
+    pub fn pending_records(&self) -> impl Iterator<Item = &agaric_store::op_log::OpRecord> {
+        self.pending.iter().map(PendingDispatch::record)
     }
 
     /// The values this command left out of what it copied from a template. [`commit_and_dispatch`](Self::commit_and_dispatch) tells the

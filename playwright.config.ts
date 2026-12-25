@@ -233,6 +233,7 @@ const REAL_BACKEND_SPECS = [
   'sync-refresh.spec.ts',
   'table-cell-link-backlink.spec.ts',
   'tag-chip-color.spec.ts',
+  'tag-defaults.spec.ts',
   'tag-management.spec.ts',
   'tag-name-whitespace.spec.ts',
   'tag-page-notes.spec.ts',

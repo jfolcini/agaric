@@ -62,7 +62,7 @@ pub async fn create_tag_page_inner(
         None,
     ))
     .await?;
-    let page_id = page.commit(tx, materializer).await?;
+    let page_id = page.commit(tx, materializer, device_id).await?;
     get_active_block_inner(pool, page_id).await
 }
 
@@ -123,7 +123,7 @@ pub async fn create_tag_page_titled_inner(
         None,
     ))
     .await?;
-    let page_id = page.commit(tx, materializer).await?;
+    let page_id = page.commit(tx, materializer, device_id).await?;
     get_active_block_inner(pool, page_id).await
 }
 

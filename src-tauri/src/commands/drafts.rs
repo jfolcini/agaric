@@ -10,6 +10,7 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::draft::{self, DraftWrite};
 
+use super::tag_defaults::commit_with_tag_defaults;
 use super::*;
 
 /// Flush a draft: write its stored text back as an `edit_block` op and delete
@@ -55,7 +56,7 @@ pub async fn flush_draft_inner(
     //    the block-type-aware `enqueue_edit_background` (matching
     //    `edit_block_inner`'s narrower cache-rebuild fan-out).
     let target = sqlx::query!(
-        "SELECT block_type FROM blocks WHERE id = ? AND deleted_at IS NULL",
+        "SELECT block_type, content FROM blocks WHERE id = ? AND deleted_at IS NULL",
         block_id_str,
     )
     .fetch_optional(&mut **tx)
@@ -83,8 +84,9 @@ pub async fn flush_draft_inner(
             // change with the op, and the background task rebuilds the
             // `page_link_cache` rollup the in-tx apply does not maintain.
             crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+            tx.note_text_before(block_id_str, target.content.as_deref());
             tx.enqueue_edit_background(record, target.block_type);
-            tx.commit_and_dispatch(materializer).await?;
+            commit_with_tag_defaults(tx, materializer, device_id).await?;
         }
     }
     Ok(())

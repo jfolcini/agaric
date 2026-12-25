@@ -5,6 +5,7 @@ use tracing::instrument;
 
 use tauri::State;
 
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
@@ -65,7 +66,7 @@ pub async fn add_tag_inner(
         &tag_id,
     )
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(TagResponse {
         block_id: block_id.into_string(),
         tag_id: tag_id.into_string(),
@@ -861,7 +862,7 @@ pub async fn add_tags_by_ids_inner(
         }
     }
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(tagged)
 }
