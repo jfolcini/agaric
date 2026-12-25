@@ -1904,8 +1904,7 @@ impl Projection for SearchProjection {
         // Outbound: this block authored a link whose target is `target`.
         WhereClause::new(
             format!(
-                "EXISTS (SELECT 1 FROM block_links l \
-                 WHERE l.source_id = {alias}.id AND l.target_id = ?) \
+                "{alias}.id IN (SELECT l.source_id FROM block_links l WHERE l.target_id = ?) \
                  AND {alias}.content NOT GLOB '{{{{query *}}}}'"
             ),
             vec![Bind::Text(target.to_string())],
@@ -1915,10 +1914,13 @@ impl Projection for SearchProjection {
         // Inbound from the page `source`. A link is stored against the block
         // that holds it, so any live block on the page counts, its title row
         // included: the page scoping `PagesProjection::compile_orphan` uses.
+        // `IN` reads that page once; an `EXISTS` on `l.target_id = {alias}.id`
+        // reads it again for every candidate row.
         WhereClause::new(
             format!(
-                "EXISTS (SELECT 1 FROM block_links l JOIN blocks src ON src.id = l.source_id \
-                 WHERE l.target_id = {alias}.id AND src.page_id = ? AND src.deleted_at IS NULL \
+                "{alias}.id IN (SELECT l.target_id FROM blocks src \
+                   JOIN block_links l ON l.source_id = src.id \
+                 WHERE src.page_id = ? AND src.deleted_at IS NULL \
                    AND src.content NOT GLOB '{{{{query *}}}}')"
             ),
             vec![Bind::Text(source.to_string())],

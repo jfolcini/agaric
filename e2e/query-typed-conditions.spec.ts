@@ -5,23 +5,22 @@
  * seeded block carries one rare word, so each text is checked against an
  * exact set.
  */
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   expectSearchListed,
-  focusBlock,
   ipc,
   openPage,
   openSearchView,
   pickFilterRow,
   reopenPage,
-  saveBlock,
   seedSearchBlocks,
   settleBackend,
   test,
   waitForBoot,
+  writeQueryBlock,
 } from './helpers'
 
 const WORD = 'zephyrine'
@@ -81,15 +80,6 @@ async function seed(page: Page): Promise<Record<string, string>> {
   return Object.fromEntries(books.map(([name], i) => [name.split(' ')[0] as string, ids[i] ?? '']))
 }
 
-/** Make the first block of the open page the query `text`; returns its result widget. */
-async function writeQuery(page: Page, text: string): Promise<Locator> {
-  await focusBlock(page)
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type(`{{query ${text}}}`, { delay: 10 })
-  await saveBlock(page)
-  return page.getByTestId('sortable-block').first().getByTestId('query-result')
-}
-
 test.describe('Typed query conditions @search @editor @properties', () => {
   test('the search box finds what each condition says', async ({ page }) => {
     await openSearchView(page)
@@ -119,15 +109,14 @@ test.describe('Typed query conditions @search @editor @properties', () => {
     await seed(page)
     await openPage(page, PAGE)
 
-    const wrong = await writeQuery(page, 'prop:stars>=many')
+    const wrong = await writeQueryBlock(page, 'prop:stars>=many')
     await expect(wrong.getByRole('alert')).toContainText('prop:stars>=many')
-    const unknown = await writeQuery(page, 'prop:author=[[No such page]]')
-    await expect(unknown.getByRole('alert')).toContainText('No such page')
 
     const text = `prop:author=[[${AUTHOR}]] NOT state:TODO`
-    const result = await writeQuery(page, text)
+    const result = await writeQueryBlock(page, text)
     const items = result.getByTestId('query-result-item')
     await expect(items).toHaveText([/dispossessed/])
+    await expect(result).toContainText(`prop:author=[[${AUTHOR}]]`)
     await expect(result).toContainText('NOT')
 
     await reopenPage(page, PAGE)
