@@ -728,7 +728,7 @@ export function tagAndNestedIds(tagId: string): Set<string> {
  *
  * The references are derived from the block's live content, the way
  * `reindex_block_tag_refs` derives `block_tag_refs` from `#[ULID]` tokens: a
- * token counts when it names a tag block in the source block's space.
+ * token counts when it names a live tag block in the source block's space.
  */
 export function refInclusiveTags(blockId: string): Set<string> {
   const union = new Set(blockTags.get(blockId) ?? [])
@@ -738,7 +738,11 @@ export function refInclusiveTags(blockId: string): Set<string> {
   if (source && typeof content === 'string') {
     for (const [, tagId] of content.matchAll(TAG_REF_RE)) {
       const tag = blocks.get(tagId as string)
-      if (tag?.['block_type'] === 'tag' && ownerSpaceOf(tag) === ownerSpaceOf(source)) {
+      if (
+        tag?.['block_type'] === 'tag' &&
+        tag['deleted_at'] == null &&
+        ownerSpaceOf(tag) === ownerSpaceOf(source)
+      ) {
         union.add(tagId as string)
       }
     }
@@ -1179,11 +1183,10 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   // `in_or_null("b.todo_state", …)`, identical shape to `Priority`.
   State: (r, f) => inOrNullMatches(r.todoState, f),
   BlockType: (r, f) => {
-    // Membership over `blocks.block_type`; `exclude` negates. Empty set is a
-    // no-op (matches every row), mirroring the backend's early return.
+    // Membership over `blocks.block_type`; `exclude` negates. No row is of
+    // none of the types asked for, so an empty set finds nothing.
     const values = (f['values'] as string[] | undefined) ?? []
     const exclude = (f['exclude'] as boolean | undefined) ?? false
-    if (values.length === 0) return true
     const inValues = values.includes(r.blockType)
     return exclude ? !inValues : inValues
   },

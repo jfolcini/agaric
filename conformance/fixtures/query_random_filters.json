@@ -1,0 +1,7665 @@
+{
+  "description": "#7855: a vault and filters drawn by the generators of agaric-store/src/query/random_tests, for the mock to answer as the backend does. Written by write_the_conformance_fixture there, never by hand.",
+  "expected": {
+    "block_tags": [
+      {
+        "block_id": "B3",
+        "tag_id": "B9"
+      },
+      {
+        "block_id": "B14",
+        "tag_id": "B8"
+      },
+      {
+        "block_id": "B14",
+        "tag_id": "B9"
+      },
+      {
+        "block_id": "B17",
+        "tag_id": "B10"
+      },
+      {
+        "block_id": "B22",
+        "tag_id": "B7"
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Old projects [[01KEG0V200000000000000000T]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": "2026-01-05",
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Old projects",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": "1",
+        "scheduled_date": "2025-12-31",
+        "todo_state": "DOING"
+      },
+      {
+        "block_type": "page",
+        "content": "Projects/Alpha",
+        "deleted_at": null,
+        "due_date": "2026-01-05",
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "a_b%",
+        "deleted_at": "DELETED",
+        "due_date": "2026-10-01",
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 4,
+        "priority": "2",
+        "scheduled_date": "2026-03-02",
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Café",
+        "deleted_at": null,
+        "due_date": "2026-02-28",
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DONE"
+      },
+      {
+        "block_type": "tag",
+        "content": "Work/web",
+        "deleted_at": "DELETED",
+        "due_date": "2026-03-01",
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 6,
+        "priority": null,
+        "scheduled_date": "2026-03-02",
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "a_b",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 7,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "tag",
+        "content": "a_b/c",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 8,
+        "priority": "2",
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "école/y",
+        "deleted_at": null,
+        "due_date": "2026-01-05",
+        "id": "B9",
+        "page_id": "B9",
+        "parent_id": null,
+        "position": 9,
+        "priority": null,
+        "scheduled_date": "2026-03-01",
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "workshop",
+        "deleted_at": null,
+        "due_date": "2026-03-02",
+        "id": "B10",
+        "page_id": "B10",
+        "parent_id": null,
+        "position": 10,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "apple #[01KETADY01000000000000000B]",
+        "deleted_at": null,
+        "due_date": "2026-02-28",
+        "id": "B11",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": "3",
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "apple #[01KETADY01000000000000000B] [[01KEN5MFZZ000000000000000G]]",
+        "deleted_at": null,
+        "due_date": "2026-01-05",
+        "id": "B12",
+        "page_id": "B12",
+        "parent_id": null,
+        "position": 11,
+        "priority": "2",
+        "scheduled_date": "2026-02-28",
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "apple #[01KETADY01000000000000000C] [[01KE89MX010000000000000003]]",
+        "deleted_at": null,
+        "due_date": "2026-01-05",
+        "id": "B13",
+        "page_id": "B5",
+        "parent_id": "B5",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": "2026-03-02",
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry #[01KEDEEB000000000000000009] [[01KDVDNA000000000000000002]] [[01KE5Q85ZZ000000000000000Q]]",
+        "deleted_at": null,
+        "due_date": "2026-10-01",
+        "id": "B14",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": "2026-02-28",
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": " [[01KE34VEZZ0000000000000008]] [[01KDVDNA01000000000000000V]]",
+        "deleted_at": "DELETED",
+        "due_date": "2026-10-01",
+        "id": "B15",
+        "page_id": "B5",
+        "parent_id": "B5",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "cherry [[01KETADY01000000000000000C]]",
+        "deleted_at": null,
+        "due_date": "2026-03-02",
+        "id": "B16",
+        "page_id": "B16",
+        "parent_id": null,
+        "position": 12,
+        "priority": "3",
+        "scheduled_date": "2026-01-05",
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "apple [[01KEN5MFZZ000000000000000G]] [[01KEG0V200000000000000000T]]",
+        "deleted_at": null,
+        "due_date": "2026-01-05",
+        "id": "B17",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry [[01KE34VEZZ0000000000000007]]",
+        "deleted_at": null,
+        "due_date": "2026-03-02",
+        "id": "B18",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": "3",
+        "scheduled_date": "2026-10-01",
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "cherry #[01KETADY01000000000000000C] [[01KE34VEZZ0000000000000007]] [[01KE34VEZZ0000000000000008]]",
+        "deleted_at": null,
+        "due_date": "2026-03-02",
+        "id": "B19",
+        "page_id": "B2",
+        "parent_id": "B17",
+        "position": 1,
+        "priority": "1",
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry #[01KETADY01000000000000000C]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B20",
+        "page_id": "B2",
+        "parent_id": "B17",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "Banana bread",
+        "deleted_at": "DELETED",
+        "due_date": "2026-01-05",
+        "id": "B21",
+        "page_id": "B5",
+        "parent_id": "B15",
+        "position": 1,
+        "priority": "3",
+        "scheduled_date": "2025-12-31",
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "{{query Banana bread}}",
+        "deleted_at": null,
+        "due_date": "2025-12-31",
+        "id": "B22",
+        "page_id": "B5",
+        "parent_id": "B5",
+        "position": 3,
+        "priority": "1",
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry #[01KETADY01000000000000000C]",
+        "deleted_at": null,
+        "due_date": "2026-03-02",
+        "id": "B23",
+        "page_id": "B2",
+        "parent_id": "B19",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      }
+    ],
+    "op_log_digest": {
+      "count": 108,
+      "ops": [
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "mark",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "finished",
+          "op_type": "set_property"
+        },
+        {
+          "key": "mark",
+          "op_type": "set_property"
+        },
+        {
+          "key": "note",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "journal-template",
+          "op_type": "set_property"
+        },
+        {
+          "key": "note",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "repeat-count",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "key": "site",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "mark",
+          "op_type": "set_property"
+        },
+        {
+          "key": "site",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "author",
+          "op_type": "set_property"
+        },
+        {
+          "key": "names",
+          "op_type": "set_property"
+        },
+        {
+          "key": "note",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat-count",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "repeat-count",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "done",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "days",
+          "op_type": "set_property"
+        },
+        {
+          "key": "finished",
+          "op_type": "set_property"
+        },
+        {
+          "key": "scores",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "finished",
+          "op_type": "set_property"
+        },
+        {
+          "key": "note",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "key": "days",
+          "op_type": "set_property"
+        },
+        {
+          "key": "rating",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "slots",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "mark",
+          "op_type": "set_property"
+        },
+        {
+          "key": "site",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B1",
+        "source_page_id": "B1",
+        "target_id": "B22"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B12",
+        "source_page_id": "B12",
+        "target_id": "B12"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B13",
+        "source_page_id": "B5",
+        "target_id": "B3"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B14",
+        "source_page_id": "B1",
+        "target_id": "B2"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B14",
+        "source_page_id": "B1",
+        "target_id": "B19"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B15",
+        "source_page_id": "B5",
+        "target_id": "B7"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B15",
+        "source_page_id": "B5",
+        "target_id": "B23"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B16",
+        "source_page_id": "B16",
+        "target_id": "B10"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B17",
+        "source_page_id": "B2",
+        "target_id": "B12"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B17",
+        "source_page_id": "B2",
+        "target_id": "B22"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B18",
+        "source_page_id": "B1",
+        "target_id": "B6"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B19",
+        "source_page_id": "B2",
+        "target_id": "B6"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B19",
+        "source_page_id": "B2",
+        "target_id": "B7"
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "B1",
+        "key": "mark",
+        "value": "3",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "finished",
+        "value": "2026-10-01",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B4",
+        "key": "mark",
+        "value": "2025-12-31",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "note",
+        "value": "Ann",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "journal-template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "note",
+        "value": "2026-02-28",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "repeat-count",
+        "value": "3",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B8",
+        "key": "site",
+        "value": "Ann",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B10",
+        "key": "mark",
+        "value": "Shut",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B10",
+        "key": "site",
+        "value": "2026-03-02",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B12",
+        "key": "author",
+        "value": "B15",
+        "value_type": "Ref"
+      },
+      {
+        "block_id": "B12",
+        "key": "names",
+        "value": ["ann", "ann"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B12",
+        "key": "note",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B12",
+        "key": "repeat-count",
+        "value": false,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B13",
+        "key": "repeat-count",
+        "value": -1.0,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B14",
+        "key": "done",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B16",
+        "key": "days",
+        "value": ["2026-10-01", "2026-10-01"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B16",
+        "key": "finished",
+        "value": "2026-02-28",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B16",
+        "key": "scores",
+        "value": [3.0, 3.5],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B17",
+        "key": "finished",
+        "value": "2026-02-28",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B17",
+        "key": "note",
+        "value": "2026-01-05",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B18",
+        "key": "days",
+        "value": ["2026-03-01"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B18",
+        "key": "rating",
+        "value": 3.5,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B19",
+        "key": "slots",
+        "value": ["2026-03-01T23:59Z"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B22",
+        "key": "mark",
+        "value": "3",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B22",
+        "key": "site",
+        "value": "open",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_rating",
+      "returns": ["rating#value_type=number#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_status",
+      "returns": ["status#value_type=select#options=[\"open\",\"Shut\"]#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_author",
+      "returns": ["author#value_type=ref#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_finished",
+      "returns": ["finished#value_type=date#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_done",
+      "returns": ["done#value_type=boolean#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_starts",
+      "returns": ["starts#value_type=datetime#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_site",
+      "returns": ["site#value_type=url#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_names",
+      "returns": ["names#value_type=text#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_scores",
+      "returns": ["scores#value_type=number#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_days",
+      "returns": ["days#value_type=date#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_people",
+      "returns": ["people#value_type=ref#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_slots",
+      "returns": ["slots#value_type=datetime#options=null#builtin=false#multiple=true"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_1",
+      "rows": ["B18", "B11", "B20", "B19", "B14", "B13"],
+      "total_count": 6
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_2",
+      "rows": ["B20", "B19", "B23"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_3",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_4",
+      "rows": ["B10", "B9", "B14", "B13", "B23", "B2", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_5",
+      "rows": ["B18", "B17", "B11", "B20", "B19", "B14", "B13", "B23"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_6",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_7",
+      "rows": [
+        "B10",
+        "B9",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 15
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_8",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_9",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_10",
+      "rows": ["B10", "B9", "B17", "B12", "B8", "B3", "B20", "B7", "B14", "B13", "B23", "B1"],
+      "total_count": 12
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_11",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_12",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_13",
+      "rows": ["B18", "B19"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_14",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_15",
+      "rows": ["B9", "B18", "B12", "B16", "B14", "B13", "B2", "B1"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_16",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_17",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_18",
+      "rows": ["B17", "B20", "B19", "B13", "B23"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_19",
+      "rows": ["B10", "B9", "B17", "B12", "B8", "B16", "B3", "B7", "B23", "B2", "B1"],
+      "total_count": 11
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_20",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_21",
+      "rows": ["B12"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_22",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_23",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_24",
+      "rows": ["B10", "B9", "B8", "B3", "B7", "B2", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_25",
+      "rows": ["B10", "B9", "B12", "B8", "B16", "B3", "B20", "B19", "B7", "B13", "B23", "B2", "B1"],
+      "total_count": 13
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_26",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_27",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B11",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 15
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_28",
+      "rows": ["B10", "B17", "B11", "B8", "B3", "B20", "B19", "B7", "B23"],
+      "total_count": 9
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_29",
+      "rows": ["B10", "B18", "B8", "B16", "B20", "B19", "B7", "B14", "B23", "B2", "B1"],
+      "total_count": 11
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_30",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_31",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_32",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_33",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_34",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_35",
+      "rows": ["B17", "B20", "B19", "B13", "B23"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_36",
+      "rows": ["B10", "B18", "B11", "B8", "B16", "B7", "B14", "B2", "B1"],
+      "total_count": 9
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_37",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_38",
+      "rows": ["B19", "B2"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_39",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_40",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_41",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_42",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_43",
+      "rows": ["B14"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_44",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_45",
+      "rows": ["B13"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_46",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_47",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_48",
+      "rows": ["B11"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_49",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_50",
+      "rows": ["B10", "B9", "B17", "B3", "B20", "B7", "B14", "B13", "B23", "B1"],
+      "total_count": 10
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_51",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_52",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_53",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_54",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_55",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_56",
+      "rows": ["B14"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_57",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_58",
+      "rows": ["B16", "B1"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_59",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_60",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_61",
+      "rows": ["B12", "B8", "B19", "B2"],
+      "total_count": 4
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_62",
+      "rows": ["B9", "B18", "B12", "B16", "B14", "B13", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_63",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B5",
+        "B12",
+        "B11",
+        "B22",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 19
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_64",
+      "rows": ["B12", "B11", "B3", "B14"],
+      "total_count": 4
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_65",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B5",
+        "B12",
+        "B11",
+        "B22",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 19
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_66",
+      "rows": ["B14"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_67",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_68",
+      "rows": ["B14"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_69",
+      "rows": ["B18", "B17", "B11", "B20", "B19", "B14", "B13", "B23"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_70",
+      "rows": ["B14"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_71",
+      "rows": ["B17", "B20", "B19", "B13", "B23"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_72",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_73",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_74",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_75",
+      "rows": ["B19", "B2"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_76",
+      "rows": ["B12", "B8"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_77",
+      "rows": ["B18", "B17", "B11", "B20", "B19", "B14", "B13", "B23"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_78",
+      "rows": ["B23", "B2", "B1"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_79",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_80",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_81",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_82",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_83",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B5",
+        "B12",
+        "B11",
+        "B22",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 19
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_84",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_85",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_86",
+      "rows": [
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 15
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_87",
+      "rows": ["B17", "B12"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_88",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 14
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_89",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_90",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_91",
+      "rows": ["B9", "B17", "B12", "B3", "B13"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_92",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B5",
+        "B12",
+        "B11",
+        "B22",
+        "B8",
+        "B16",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 18
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_93",
+      "rows": ["B22", "B14"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_94",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_95",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_96",
+      "rows": ["B10", "B9", "B17", "B5", "B3", "B20", "B7", "B14", "B13", "B23", "B1"],
+      "total_count": 11
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_97",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 16
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_98",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_99",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_100",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_101",
+      "rows": ["B18", "B17", "B11", "B3", "B20", "B19", "B14", "B23", "B2", "B1"],
+      "total_count": 10
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_102",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_103",
+      "rows": ["B10", "B17", "B11", "B8", "B3", "B20", "B19", "B7", "B23"],
+      "total_count": 9
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_104",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_105",
+      "rows": ["B10", "B9", "B18", "B17", "B12", "B11", "B16", "B3", "B19", "B13", "B23"],
+      "total_count": 11
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_106",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_107",
+      "rows": ["B10", "B9", "B18", "B17", "B12", "B11", "B16", "B3", "B19", "B14", "B13", "B23"],
+      "total_count": 12
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_108",
+      "rows": ["B8", "B20", "B7", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_109",
+      "rows": ["B3", "B2", "B1"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_110",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_111",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_112",
+      "rows": ["B9", "B12", "B16", "B14", "B13", "B2", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_113",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_114",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_115",
+      "rows": ["B16", "B1"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_116",
+      "rows": ["B10", "B18", "B11", "B16", "B19", "B23"],
+      "total_count": 6
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_117",
+      "rows": ["B17", "B20", "B19", "B13", "B23"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_118",
+      "rows": ["B10", "B11", "B19"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_119",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_120",
+      "rows": ["B9", "B18", "B12", "B16", "B14", "B13", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_121",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_122",
+      "rows": ["B10", "B9", "B18", "B17"],
+      "total_count": 4
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_123",
+      "rows": ["B18", "B17", "B12", "B11", "B16", "B20", "B19", "B14", "B13", "B23"],
+      "total_count": 10
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_124",
+      "rows": ["B3", "B2", "B1"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_125",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_126",
+      "rows": ["B12", "B11", "B3", "B14"],
+      "total_count": 4
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_127",
+      "rows": ["B12", "B7"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_128",
+      "rows": ["B10", "B11", "B20", "B19", "B7", "B14", "B23", "B2"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_129",
+      "rows": [
+        "B10",
+        "B9",
+        "B17",
+        "B12",
+        "B8",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 14
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_130",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_131",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B19",
+        "B13",
+        "B2",
+        "B1"
+      ],
+      "total_count": 13
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_132",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_133",
+      "rows": ["B10", "B11", "B19", "B2"],
+      "total_count": 4
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_134",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B1"
+      ],
+      "total_count": 15
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_135",
+      "rows": [
+        "B10",
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B11",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 17
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_136",
+      "rows": ["B9", "B18", "B17", "B12", "B8", "B16", "B3", "B13", "B1"],
+      "total_count": 9
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_137",
+      "rows": [
+        "B10",
+        "B9",
+        "B17",
+        "B12",
+        "B8",
+        "B3",
+        "B20",
+        "B19",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B2",
+        "B1"
+      ],
+      "total_count": 14
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_138",
+      "rows": [
+        "B9",
+        "B18",
+        "B17",
+        "B12",
+        "B8",
+        "B16",
+        "B3",
+        "B20",
+        "B7",
+        "B14",
+        "B13",
+        "B23",
+        "B1"
+      ],
+      "total_count": 13
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_139",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_140",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_141",
+      "rows": ["B12", "B16", "B14", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "random_142",
+      "rows": [],
+      "total_count": 0
+    }
+  ],
+  "name": "query_random_filters",
+  "ops": [
+    {
+      "args": {
+        "key": "rating",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "number"
+      },
+      "command": "create_property_def",
+      "name": "declare_rating",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "status",
+        "multiple": false,
+        "options": "[\"open\",\"Shut\"]",
+        "spaceId": "$SPACE",
+        "valueType": "select"
+      },
+      "command": "create_property_def",
+      "name": "declare_status",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "author",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "name": "declare_author",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "finished",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "name": "declare_finished",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "done",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "boolean"
+      },
+      "command": "create_property_def",
+      "name": "declare_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "starts",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "datetime"
+      },
+      "command": "create_property_def",
+      "name": "declare_starts",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "site",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "url"
+      },
+      "command": "create_property_def",
+      "name": "declare_site",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "names",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "name": "declare_names",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "scores",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "number"
+      },
+      "command": "create_property_def",
+      "name": "declare_scores",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "days",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "name": "declare_days",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "people",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "name": "declare_people",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "slots",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "datetime"
+      },
+      "command": "create_property_def",
+      "name": "declare_slots",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000001",
+        "toText": "Old projects [[01KEG0V200000000000000000T]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000001",
+        "date": "2026-01-05"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000001",
+        "key": "mark",
+        "value": {
+          "value_text": "3"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000002",
+        "state": "DOING"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000002",
+        "level": "1"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA000000000000000002",
+        "date": "2025-12-31"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000003",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000003",
+        "tagId": "01KETADY01000000000000000B"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "level": "2"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "date": "2026-10-01"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "date": "2026-03-02"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "key": "finished",
+        "value": {
+          "value_date": "2026-10-01"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "key": "mark",
+        "value": {
+          "value_text": "2025-12-31"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004",
+        "key": "note",
+        "value": {
+          "value_text": "Ann"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEPETVG00000000000000005",
+        "state": "DONE"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KEPETVG00000000000000005",
+        "date": "2026-02-28"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEPETVG00000000000000005",
+        "key": "journal-template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEPETVG00000000000000005",
+        "key": "note",
+        "value": {
+          "value_text": "2026-02-28"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE34VEZZ0000000000000007",
+        "date": "2026-03-01"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE34VEZZ0000000000000007",
+        "date": "2026-03-02"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE34VEZZ0000000000000007",
+        "key": "repeat-count",
+        "value": {
+          "value_text": "3"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE34VEZZ0000000000000008",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KEDEEB000000000000000009",
+        "level": "2"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEDEEB000000000000000009",
+        "key": "site",
+        "value": {
+          "value_text": "Ann"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000B",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000B",
+        "date": "2026-03-01"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000C",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000C",
+        "date": "2026-03-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000C",
+        "key": "mark",
+        "value": {
+          "value_text": "Shut"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KETADY01000000000000000C",
+        "key": "site",
+        "value": {
+          "value_text": "2026-03-02"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000F",
+        "toText": "apple #[01KETADY01000000000000000B]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000F",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000F",
+        "level": "3"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000F",
+        "date": "2026-02-28"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "toText": "apple #[01KETADY01000000000000000B] [[01KEN5MFZZ000000000000000G]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "level": "2"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "date": "2026-02-28"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "key": "author",
+        "value": {
+          "value_ref": "01KEAW1M01000000000000000K"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "key": "names",
+        "value": {
+          "value_list": ["ann", "ann"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "key": "note",
+        "value": {
+          "value_bool": true
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEN5MFZZ000000000000000G",
+        "key": "repeat-count",
+        "value": {
+          "value_bool": false
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000H",
+        "toText": "apple #[01KETADY01000000000000000C] [[01KE89MX010000000000000003]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000H",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000H",
+        "date": "2026-03-02"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000H",
+        "key": "repeat-count",
+        "value": {
+          "value_num": -1.0
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "toText": "apple cherry #[01KEDEEB000000000000000009] [[01KDVDNA000000000000000002]] [[01KE5Q85ZZ000000000000000Q]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "date": "2026-10-01"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "date": "2026-02-28"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "tagId": "01KEDEEB000000000000000009"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "tagId": "01KETADY01000000000000000B"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "01KDY02100000000000000000J",
+        "key": "done",
+        "value": {
+          "value_bool": true
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000K",
+        "toText": " [[01KE34VEZZ0000000000000008]] [[01KDVDNA01000000000000000V]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000K",
+        "date": "2026-10-01"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "toText": "cherry [[01KETADY01000000000000000C]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "level": "3"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "date": "2026-03-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "date": "2026-01-05"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "key": "days",
+        "value": {
+          "value_list": ["2026-10-01", "2026-10-01"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "key": "finished",
+        "value": {
+          "value_date": "2026-02-28"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000M",
+        "key": "scores",
+        "value": {
+          "value_list": [3.0, 3.5]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000N",
+        "toText": "apple [[01KEN5MFZZ000000000000000G]] [[01KEG0V200000000000000000T]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000N",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000N",
+        "tagId": "01KETADY01000000000000000C"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000N",
+        "key": "finished",
+        "value": {
+          "value_date": "2026-02-28"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000N",
+        "key": "note",
+        "value": {
+          "value_text": "2026-01-05"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "toText": "apple cherry [[01KE34VEZZ0000000000000007]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "level": "3"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "date": "2026-03-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "date": "2026-10-01"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "key": "days",
+        "value": {
+          "value_list": ["2026-03-01"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KES17JG0000000000000000P",
+        "key": "rating",
+        "value": {
+          "value_num": 3.5
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000Q",
+        "toText": "cherry #[01KETADY01000000000000000C] [[01KE34VEZZ0000000000000007]] [[01KE34VEZZ0000000000000008]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000Q",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000Q",
+        "level": "1"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000Q",
+        "date": "2026-03-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000Q",
+        "key": "slots",
+        "value": {
+          "value_list": ["2026-03-01T23:59Z"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000R",
+        "toText": "apple cherry #[01KETADY01000000000000000C]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KE5Q85ZZ000000000000000R",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000S",
+        "level": "3"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000S",
+        "date": "2026-01-05"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000S",
+        "date": "2025-12-31"
+      },
+      "command": "set_scheduled_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "toText": "{{query Banana bread}}"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "level": "1"
+      },
+      "command": "set_priority"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "date": "2025-12-31"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "tagId": "01KE34VEZZ0000000000000008"
+      },
+      "command": "add_tag"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "key": "mark",
+        "value": {
+          "value_text": "3"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KEG0V200000000000000000T",
+        "key": "site",
+        "value": {
+          "value_text": "open"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA01000000000000000V",
+        "toText": "apple cherry #[01KETADY01000000000000000C]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA01000000000000000V",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "01KDVDNA01000000000000000V",
+        "date": "2026-03-02"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "01KE89MX010000000000000004"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "01KE34VEZZ0000000000000007"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "01KEAW1M01000000000000000K"
+      },
+      "command": "delete_block"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "priority",
+                      "predicate": {
+                        "type": "NotExists"
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "Or"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_1"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "primitive": {
+                  "matcher": {
+                    "children": [],
+                    "type": "And"
+                  },
+                  "type": "HasParentMatching"
+                },
+                "type": "Leaf"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_2"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_3"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "after": "2026-01-03",
+                "before": "2026-01-13",
+                "type": "Created"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_4"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "children": [],
+                "type": "And"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_5"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "primitive": {
+                  "matcher": {
+                    "primitive": {
+                      "key": "people",
+                      "predicate": {
+                        "type": "Lt",
+                        "value": {
+                          "type": "Ref",
+                          "value": "01KEDEEB00000000000000000A"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  },
+                  "type": "HasParentMatching"
+                },
+                "type": "Leaf"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_6"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "key": "days",
+                    "predicate": {
+                      "type": "Exists"
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_7"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "tag": "01KE34VEZZ0000000000000007",
+                    "type": "Tag"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "exclude": false,
+                    "type": "BlockType",
+                    "values": []
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_8"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "source": "01KE89MX010000000000000004",
+                "type": "LinkedFrom"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_9"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "exclude": true,
+                  "is_null": true,
+                  "type": "Priority",
+                  "values": ["1", "3"]
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "exclude": true,
+                  "is_null": false,
+                  "type": "Priority",
+                  "values": ["1", "3"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_10"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "matcher": {
+                  "primitive": {
+                    "key": "people",
+                    "predicate": {
+                      "type": "StartsWith",
+                      "value": {
+                        "type": "Text",
+                        "value": "01KEN5MFZZ000000000000000G"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "HasParentMatching"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_11"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "target": "01KE70EHG0000000000000000D",
+                "type": "LinksTo"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_12"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "target": "01KE34VEZZ0000000000000007",
+                  "type": "LinksTo"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_13"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "space_id": "01SPACE00000000000000000BB",
+                "type": "Space"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_14"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "predicate": {
+                  "type": "IsNull"
+                },
+                "type": "Scheduled"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_15"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "children": [],
+                "type": "Or"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_16"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "primitive": {
+                  "key": "scores",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 3.0
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_17"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KETADY01000000000000000C",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_18"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "matcher": {
+                  "primitive": {
+                    "exclude": true,
+                    "is_null": false,
+                    "type": "Priority",
+                    "values": ["1", "3"]
+                  },
+                  "type": "Leaf"
+                },
+                "type": "HasParentMatching"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_19"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "key": "starts",
+                "predicate": {
+                  "type": "Gt",
+                  "value": {
+                    "type": "Date",
+                    "value": "2026-02-28"
+                  }
+                },
+                "type": "HasProperty"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_20"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "predicate": {
+                      "date": "2026-03-01",
+                      "type": "OnOrAfter"
+                    },
+                    "type": "Scheduled"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "key": "author",
+                    "predicate": {
+                      "type": "NotExists"
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_21"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "exclude": false,
+                    "is_null": true,
+                    "type": "State",
+                    "values": ["DOING"]
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "tag": "01KE34VEZZ0000000000000008",
+                    "type": "TagUnder"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "And"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_22"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "tag": "01KEPETVG00000000000000006",
+                "type": "Tag"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_23"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "type": "BlockType",
+              "values": ["content", "content"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_24"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "matcher": {
+                  "primitive": {
+                    "predicate": {
+                      "type": "IsNull"
+                    },
+                    "type": "DueDate"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "HasParentMatching"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_25"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_26"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "exclude": true,
+                  "is_null": false,
+                  "type": "Priority",
+                  "values": ["2"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_27"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "predicate": {
+                    "type": "IsNull"
+                  },
+                  "type": "Scheduled"
+                },
+                "type": "Leaf"
+              },
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "site",
+                      "predicate": {
+                        "type": "Exists"
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "primitive": {
+                      "exclude": true,
+                      "pattern": "Nowhere, 2026-03-01",
+                      "type": "PathGlob"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              },
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "predicate": {
+                        "type": "IsNull"
+                      },
+                      "type": "DueDate"
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "primitive": {
+                      "tag": "01KETADY01000000000000000B",
+                      "type": "TagUnder"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_28"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "predicate": {
+                    "type": "IsNull"
+                  },
+                  "type": "DueDate"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "predicate": {
+                      "date": "2026-03-02",
+                      "type": "Before"
+                    },
+                    "type": "DueDate"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_29"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "child": {
+                  "primitive": {
+                    "tag": "01KE34VEZZ0000000000000007",
+                    "type": "TagUnder"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              {
+                "primitive": {
+                  "space_id": "01SPACE00000000000000000BB",
+                  "type": "Space"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_30"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "tag": "01KE34VEZZ0000000000000007",
+                "type": "Tag"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_31"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "key": "journal-template",
+                "predicate": {
+                  "type": "Contains",
+                  "value": {
+                    "type": "Num",
+                    "value": 3.5
+                  }
+                },
+                "type": "HasProperty"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_32"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "tag": "01KEDEEB000000000000000009",
+                "type": "Tag"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_33"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "key": "status",
+                "predicate": {
+                  "type": "Lte",
+                  "value": {
+                    "type": "Text",
+                    "value": "open"
+                  }
+                },
+                "type": "HasProperty"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_34"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "tag": "01KE34VEZZ0000000000000007",
+                  "type": "TagUnder"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "tag": "01KETADY01000000000000000C",
+                  "type": "TagOrRef"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "key": "slots",
+                  "predicate": {
+                    "type": "Lt",
+                    "value": {
+                      "type": "Date",
+                      "value": "2026-03-02T09:30+01:00"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_35"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "predicate": {
+                      "date": "2026-01-05",
+                      "type": "OnOrBefore"
+                    },
+                    "type": "DueDate"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "key": "journal-template",
+                    "predicate": {
+                      "type": "Exists"
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "tag": "01KETADY01000000000000000C",
+                    "type": "Tag"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_36"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "key": "author",
+                "predicate": {
+                  "type": "Lte",
+                  "value": {
+                    "type": "Ref",
+                    "value": "01KDVDNA01000000000000000V"
+                  }
+                },
+                "type": "HasProperty"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_37"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "exclude": true,
+                      "is_null": true,
+                      "type": "Priority",
+                      "values": ["2", "3"]
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "primitive": {
+                      "key": "done",
+                      "predicate": {
+                        "type": "NotExists"
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_38"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "predicate": {
+                  "date": "2025-12-31",
+                  "type": "On"
+                },
+                "type": "Scheduled"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_39"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "tag": "01KE34VEZZ0000000000000008",
+                "type": "Tag"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_40"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "status",
+                  "predicate": {
+                    "type": "Contains",
+                    "value": {
+                      "type": "Date",
+                      "value": "2026-10-01"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "template",
+                      "predicate": {
+                        "type": "Gte",
+                        "value": {
+                          "type": "Text",
+                          "value": "20"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "child": {
+                      "primitive": {
+                        "exclude": false,
+                        "pattern": "[a-c]*",
+                        "type": "PathGlob"
+                      },
+                      "type": "Leaf"
+                    },
+                    "type": "Not"
+                  }
+                ],
+                "type": "Or"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_41"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KES17JG0000000000000000N",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_42"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB000000000000000009",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_43"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": "2026-01-11",
+              "before": "2026-01-07",
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_44"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "repeat-count",
+              "predicate": {
+                "type": "Lt",
+                "value": {
+                  "type": "Num",
+                  "value": 3.0
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_45"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "01KE89MX010000000000000004",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_46"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "type": "BlockType",
+              "values": []
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_47"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-02-28",
+                "type": "On"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_48"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "pattern": "*[é]*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_49"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": true,
+              "type": "Priority",
+              "values": []
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_50"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "repeat-count",
+              "predicate": {
+                "type": "Lt",
+                "value": {
+                  "type": "Text",
+                  "value": "0%"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_51"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB00000000000000000A",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_52"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "pattern": "[a-c]*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_53"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "{projects,a_b}*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_54"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "key": "template",
+                    "predicate": {
+                      "type": "Lte",
+                      "value": {
+                        "type": "Text",
+                        "value": "20"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_55"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE34VEZZ0000000000000008",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_56"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "child": {
+                  "children": [
+                    {
+                      "primitive": {
+                        "key": "template",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": ""
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "key": "nowhere",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": "SH"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "key": "done",
+                        "predicate": {
+                          "type": "Ne",
+                          "value": {
+                            "type": "Text",
+                            "value": "false"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    }
+                  ],
+                  "type": "And"
+                },
+                "type": "Not"
+              },
+              {
+                "primitive": {
+                  "exclude": true,
+                  "is_null": false,
+                  "type": "State",
+                  "values": ["TODO"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_57"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "journal-template",
+                  "predicate": {
+                    "type": "Lte",
+                    "value": {
+                      "type": "Text",
+                      "value": "50%"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "predicate": {
+                    "date": "2026-01-05",
+                    "type": "On"
+                  },
+                  "type": "Scheduled"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_58"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "key": "journal-template",
+                    "predicate": {
+                      "type": "Lt",
+                      "value": {
+                        "type": "Date",
+                        "value": "2026-03-02T00:00Z"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_59"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "key": "finished",
+                    "predicate": {
+                      "type": "Lte",
+                      "value": {
+                        "type": "Date",
+                        "value": "2025-12-31"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "tag": "01KEDEEB000000000000000009",
+                    "type": "Tag"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "key": "template",
+                    "predicate": {
+                      "type": "Gt",
+                      "value": {
+                        "type": "Text",
+                        "value": "026-01-05"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "And"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_60"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "priority",
+              "predicate": {
+                "type": "Lte",
+                "value": {
+                  "type": "Num",
+                  "value": 2.0
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_61"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-01-05",
+                "type": "OnOrAfter"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_62"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "primitive": {
+                        "key": "template",
+                        "predicate": {
+                          "type": "Ne",
+                          "value": {
+                            "type": "Text",
+                            "value": "20"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "tag": "01KETADY01000000000000000C",
+                        "type": "TagUnder"
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "key": "status",
+                        "predicate": {
+                          "type": "Lte",
+                          "value": {
+                            "type": "Text",
+                            "value": "École"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    }
+                  ],
+                  "type": "And"
+                },
+                {
+                  "primitive": {
+                    "exclude": false,
+                    "type": "BlockType",
+                    "values": ["tag"]
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "tag": "01KETADY01000000000000000B",
+                    "type": "Tag"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "And"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_63"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KETADY01000000000000000B",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_64"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "done",
+                  "predicate": {
+                    "type": "Lt",
+                    "value": {
+                      "type": "Text",
+                      "value": "true"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "journal-template",
+                      "predicate": {
+                        "type": "Gte",
+                        "value": {
+                          "type": "Text",
+                          "value": "2026-03-01"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "predicate": {
+                      "date": "2026-03-01",
+                      "type": "On"
+                    },
+                    "type": "DueDate"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_65"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB000000000000000009",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_66"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "days",
+              "predicate": {
+                "type": "Lt",
+                "value": {
+                  "type": "Ref",
+                  "value": "2026-02-28"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_67"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE34VEZZ0000000000000008",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_68"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "child": {
+                  "primitive": {
+                    "key": "template",
+                    "predicate": {
+                      "type": "Lt",
+                      "value": {
+                        "type": "Text",
+                        "value": "Ann"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_69"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB000000000000000009",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_70"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KETADY01000000000000000C",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_71"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "child": {
+                  "primitive": {
+                    "key": "template",
+                    "predicate": {
+                      "type": "Exists"
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_72"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "people",
+              "predicate": {
+                "type": "Lt",
+                "value": {
+                  "type": "Ref",
+                  "value": "01KEPETVG00000000000000006"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_73"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "Projects/*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_74"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "01KDVDNA000000000000000001",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_75"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": true,
+              "type": "Priority",
+              "values": ["3", "1"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_76"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "matcher": {
+                "child": {
+                  "primitive": {
+                    "key": "template",
+                    "predicate": {
+                      "type": "Lte",
+                      "value": {
+                        "type": "Date",
+                        "value": "2026-03-02"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              "type": "HasParentMatching"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_77"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": null,
+              "before": "2026-01-02",
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_78"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE34VEZZ0000000000000007",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_79"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "key": "journal-template",
+                "predicate": {
+                  "type": "Eq",
+                  "value": {
+                    "type": "Text",
+                    "value": "2026-01-05"
+                  }
+                },
+                "type": "HasProperty"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_80"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE70EHG0000000000000000D",
+              "type": "Tag"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_81"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "child": {
+                  "primitive": {
+                    "key": "journal-template",
+                    "predicate": {
+                      "type": "NotExists"
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "exclude": true,
+                    "is_null": true,
+                    "type": "Priority",
+                    "values": ["3", "1"]
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_82"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "template",
+                  "predicate": {
+                    "type": "Lt",
+                    "value": {
+                      "type": "Text",
+                      "value": "50"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "key": "finished",
+                    "predicate": {
+                      "type": "Contains",
+                      "value": {
+                        "type": "Date",
+                        "value": "2026-03-02"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              {
+                "primitive": {
+                  "exclude": false,
+                  "is_null": true,
+                  "type": "State",
+                  "values": ["DOING", "DOING"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_83"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "template",
+                      "predicate": {
+                        "type": "Ne",
+                        "value": {
+                          "type": "Text",
+                          "value": "_b"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              },
+              {
+                "children": [],
+                "type": "And"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_84"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "journal-template",
+                  "predicate": {
+                    "type": "Exists"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_85"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": null,
+              "before": "2026-01-13",
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_86"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KEN5MFZZ000000000000000G",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_87"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "children": [
+                {
+                  "primitive": {
+                    "source": "01KDVDNA000000000000000002",
+                    "type": "LinkedFrom"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "key": "journal-template",
+                    "predicate": {
+                      "type": "Gte",
+                      "value": {
+                        "type": "Text",
+                        "value": "2026-01-05"
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                {
+                  "primitive": {
+                    "tag": "01KE34VEZZ0000000000000008",
+                    "type": "Tag"
+                  },
+                  "type": "Leaf"
+                }
+              ],
+              "type": "Or"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_88"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "journal-template",
+                      "predicate": {
+                        "type": "Eq",
+                        "value": {
+                          "type": "Text",
+                          "value": "true"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              },
+              {
+                "children": [],
+                "type": "And"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_89"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "note",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Text",
+                  "value": "2025-12-31"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_90"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "from": "2025-12-31",
+                "to": "2026-01-05",
+                "type": "Between"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_91"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "note",
+                      "predicate": {
+                        "type": "Gt",
+                        "value": {
+                          "type": "Text",
+                          "value": "026-03-02"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "primitive": {
+                      "key": "scores",
+                      "predicate": {
+                        "type": "Contains",
+                        "value": {
+                          "type": "Text",
+                          "value": "nn"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "Or"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "source": "01KEPETVG00000000000000005",
+                    "type": "LinkedFrom"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              },
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "target": "01KETADY01000000000000000B",
+                      "type": "LinksTo"
+                    },
+                    "type": "Leaf"
+                  },
+                  {
+                    "primitive": {
+                      "key": "journal-template",
+                      "predicate": {
+                        "type": "Contains",
+                        "value": {
+                          "type": "Text",
+                          "value": "026-01-05"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "Or"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_92"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "matcher": {
+                    "primitive": {
+                      "key": "template",
+                      "predicate": {
+                        "type": "Eq",
+                        "value": {
+                          "type": "Text",
+                          "value": "2025-12-31"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  },
+                  "type": "HasParentMatching"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "tag": "01KE34VEZZ0000000000000008",
+                  "type": "Tag"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "tag": "01KE70EHG0000000000000000D",
+                  "type": "Tag"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_93"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "children": [
+                  {
+                    "primitive": {
+                      "key": "journal-template",
+                      "predicate": {
+                        "type": "Gte",
+                        "value": {
+                          "type": "Text",
+                          "value": "Shut"
+                        }
+                      },
+                      "type": "HasProperty"
+                    },
+                    "type": "Leaf"
+                  }
+                ],
+                "type": "And"
+              },
+              {
+                "primitive": {
+                  "source": "01KE89MX010000000000000003",
+                  "type": "LinkedFrom"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_94"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": null,
+              "before": "2026-01-01",
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_95"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "template",
+                  "predicate": {
+                    "type": "Exists"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "key": "priority",
+                    "predicate": {
+                      "type": "Contains",
+                      "value": {
+                        "type": "Text",
+                        "value": ""
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_96"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "pattern": "Projects/Alpha",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_97"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE34VEZZ0000000000000007",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_98"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB00000000000000000A",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_99"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KETADY01000000000000000B",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_100"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "*PROJECTS*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_101"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": null,
+              "before": null,
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_102"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "type": "IsNull"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_103"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KE89MX010000000000000004",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_104"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-03-02",
+                "type": "OnOrBefore"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_105"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "space_id": "$SPACE",
+              "type": "Space"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_106"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "from": "2025-12-31",
+                "to": "2026-10-01",
+                "type": "Between"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_107"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "type": "IsNull"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_108"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "type": "BlockType",
+              "values": ["page", "page"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_109"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "space_id": "01SPACE00000000000000000BB",
+              "type": "Space"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_110"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "parent": "01KDY02100000000000000000H",
+              "type": "ChildOf"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_111"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-03-02",
+                "type": "OnOrBefore"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_112"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "01KE89MX010000000000000003",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_113"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KDY02100000000000000000J",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_114"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-01-05",
+                "type": "On"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_115"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "from": "2026-02-28",
+                "to": "2026-03-02",
+                "type": "Between"
+              },
+              "type": "DueDate"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_116"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KETADY01000000000000000C",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_117"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": false,
+              "type": "State",
+              "values": ["TODO", "DONE"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_118"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "target": "01KEPETVG00000000000000006",
+              "type": "LinksTo"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_119"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2025-12-31",
+                "type": "After"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_120"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "parent": "01KE89MX010000000000000003",
+              "type": "ChildOf"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_121"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "after": "2026-01-11",
+              "before": null,
+              "type": "Created"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_122"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "type": "BlockType",
+              "values": ["content", "content"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_123"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "type": "BlockType",
+              "values": ["page"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_124"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "type": "BlockType",
+              "values": []
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_125"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KETADY01000000000000000B",
+              "type": "TagUnder"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_126"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "01KDVDNA000000000000000002",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_127"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": true,
+              "type": "State",
+              "values": []
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_128"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": false,
+              "type": "Priority",
+              "values": ["3"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_129"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KE34VEZZ0000000000000008",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_130"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": true,
+              "type": "State",
+              "values": ["TODO", "DOING"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_131"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "parent": "01KE70EHG0000000000000000E",
+              "type": "ChildOf"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_132"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": true,
+              "type": "State",
+              "values": ["CANCELLED"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_133"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": true,
+              "type": "Priority",
+              "values": ["2", "3"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_134"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": false,
+              "type": "Priority",
+              "values": []
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_135"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": true,
+              "type": "State",
+              "values": ["DONE", "DONE"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_136"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "is_null": false,
+              "type": "Priority",
+              "values": ["3", "3"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_137"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "is_null": true,
+              "type": "State",
+              "values": ["CANCELLED"]
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_138"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "parent": "01KEDEEB00000000000000000A",
+              "type": "ChildOf"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_139"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "parent": "01KE70EHG0000000000000000D",
+              "type": "ChildOf"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_140"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "predicate": {
+                "date": "2026-03-01",
+                "type": "Before"
+              },
+              "type": "Scheduled"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "name": "random_141"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "tag": "01KEDEEB00000000000000000A",
+              "type": "TagOrRef"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "no block matches, by the reference evaluator",
+      "expect_empty": true,
+      "name": "random_142"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Old projects",
+        "id": "01KDVDNA000000000000000001",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Old projects",
+        "id": "01KDVDNA000000000000000002",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Projects/Alpha",
+        "id": "01KE89MX010000000000000003",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "a_b%",
+        "id": "01KE89MX010000000000000004",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Café",
+        "id": "01KEPETVG00000000000000005",
+        "parent_id": null,
+        "position": 5
+      },
+      {
+        "block_type": "tag",
+        "content": "Work/web",
+        "id": "01KE34VEZZ0000000000000007",
+        "parent_id": null,
+        "position": 6
+      },
+      {
+        "block_type": "tag",
+        "content": "a_b",
+        "id": "01KE34VEZZ0000000000000008",
+        "parent_id": null,
+        "position": 7
+      },
+      {
+        "block_type": "tag",
+        "content": "a_b/c",
+        "id": "01KEDEEB000000000000000009",
+        "parent_id": null,
+        "position": 8
+      },
+      {
+        "block_type": "tag",
+        "content": "école/y",
+        "id": "01KETADY01000000000000000B",
+        "parent_id": null,
+        "position": 9
+      },
+      {
+        "block_type": "tag",
+        "content": "workshop",
+        "id": "01KETADY01000000000000000C",
+        "parent_id": null,
+        "position": 10
+      },
+      {
+        "block_type": "content",
+        "content": "apple",
+        "id": "01KEN5MFZZ000000000000000F",
+        "parent_id": "01KDVDNA000000000000000001",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "apple",
+        "id": "01KEN5MFZZ000000000000000G",
+        "parent_id": null,
+        "position": 11
+      },
+      {
+        "block_type": "content",
+        "content": "apple",
+        "id": "01KDY02100000000000000000H",
+        "parent_id": "01KEPETVG00000000000000005",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry",
+        "id": "01KDY02100000000000000000J",
+        "parent_id": "01KDVDNA000000000000000001",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "",
+        "id": "01KEAW1M01000000000000000K",
+        "parent_id": "01KEPETVG00000000000000005",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "cherry",
+        "id": "01KEAW1M01000000000000000M",
+        "parent_id": null,
+        "position": 12
+      },
+      {
+        "block_type": "content",
+        "content": "apple",
+        "id": "01KES17JG0000000000000000N",
+        "parent_id": "01KDVDNA000000000000000002",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry",
+        "id": "01KES17JG0000000000000000P",
+        "parent_id": "01KDVDNA000000000000000001",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "cherry",
+        "id": "01KE5Q85ZZ000000000000000Q",
+        "parent_id": "01KES17JG0000000000000000N",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry",
+        "id": "01KE5Q85ZZ000000000000000R",
+        "parent_id": "01KES17JG0000000000000000N",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "Banana bread",
+        "id": "01KEG0V200000000000000000S",
+        "parent_id": "01KEAW1M01000000000000000K",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "Banana bread",
+        "id": "01KEG0V200000000000000000T",
+        "parent_id": "01KEPETVG00000000000000005",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "apple cherry",
+        "id": "01KDVDNA01000000000000000V",
+        "parent_id": "01KE5Q85ZZ000000000000000Q",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

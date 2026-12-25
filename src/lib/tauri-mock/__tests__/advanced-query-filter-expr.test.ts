@@ -300,6 +300,27 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     )
   })
 
+  it('a parent asked for as a template brings the blocks of template pages in', () => {
+    const template = { type: 'HasProperty', key: 'template', predicate: { type: 'Exists' } }
+    properties.set(PAGE, new Map([['template', { value_text: 'true' }]]))
+    expect(runIds(leaf({ type: 'ChildOf', parent: PAGE }))).toEqual([])
+    expect(runIds(leaf({ type: 'HasParentMatching', matcher: leaf(template) }))).toContain(PARENT)
+  })
+
+  it('a tag in the Trash is no longer one the text names', () => {
+    const tag = '01KE70EHG00000000000000T01'
+    const block = '01KE70EHG00000000000000B01'
+    const tagRow = makeBlock(tag, 'tag', 'work', null, 9)
+    blocks.set(tag, tagRow)
+    blocks.set(block, makeBlock(block, 'content', `on #[${tag}]`, PAGE, 9))
+    setSpace(tag, SPACE_A)
+    setSpace(block, SPACE_A)
+    const tagged = leaf({ type: 'TagOrRef', tag })
+    expect(runIds(tagged)).toEqual([block])
+    tagRow['deleted_at'] = '2026-01-01T00:00:00Z'
+    expect(runIds(tagged)).toEqual([])
+  })
+
   it('refuses a leaf the surface does not admit, under a Not and inside a matcher', () => {
     const invalidFilter = expect.objectContaining({ kind: 'validation', code: 'InvalidFilter' })
     expect(() => runIds(not(leaf({ type: 'Regex', pattern: 'x' })))).toThrow(invalidFilter)

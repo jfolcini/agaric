@@ -19,6 +19,7 @@
 //! CI's are, that is the stored day: `TZ=America/New_York` tells them apart.
 
 mod evaluate;
+mod fixture;
 mod generate;
 mod model;
 
@@ -157,14 +158,18 @@ fn every_allowed_primitive_is_generated() {
     );
 }
 
+/// The primitive's key, but `Tag` and `TagOrRef` share one.
+fn name(primitive: &FilterPrimitive) -> &'static str {
+    match primitive {
+        FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
+        other => other.allowed_key(),
+    }
+}
+
 fn note_primitives(filter: &FilterExpr, drawn: &mut BTreeSet<&'static str>) {
     match filter {
         FilterExpr::Leaf { primitive } => {
-            // `Tag` and `TagOrRef` share a key.
-            drawn.insert(match primitive {
-                FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
-                other => other.allowed_key(),
-            });
+            drawn.insert(name(primitive));
             if let FilterPrimitive::HasParentMatching { matcher } = primitive {
                 note_primitives(matcher, drawn);
             }

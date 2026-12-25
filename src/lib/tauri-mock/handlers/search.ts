@@ -107,6 +107,35 @@ function propertyEquals(b: Row, pf: Row): boolean {
   return wanted.length === 0 ? held.length > 0 : held.some((v) => wanted.includes(v))
 }
 
+/** Mirror of `names_template_property`: does the filter ask for template pages? */
+function namesTemplateProperty(expr: Row, positive: boolean): boolean {
+  switch (expr['type']) {
+    case 'Leaf': {
+      const p = expr['primitive'] as Row
+      if (p['type'] === 'HasParentMatching') {
+        return namesTemplateProperty(p['matcher'] as Row, positive)
+      }
+      if (p['type'] !== 'HasProperty') return false
+      const asked = (p['predicate'] as Row)['type'] as string
+      const absent = asked === 'NotExists' || asked === 'Ne'
+      return ['template', 'journal-template'].includes(p['key'] as string) && positive !== absent
+    }
+    case 'Not': {
+      return namesTemplateProperty(expr['child'] as Row, !positive)
+    }
+    default: {
+      return (expr['children'] as Row[]).some((c) => namesTemplateProperty(c, positive))
+    }
+  }
+}
+
+/** Is `b` on a template page, or a task on a journal template's? */
+function isTemplateBlock(b: Row): boolean {
+  const page = properties.get(b['page_id'] as string)
+  const isOn = (key: string) => page?.get(key)?.['value_text'] === 'true'
+  return isOn('template') || (isOn('journal-template') && b['todo_state'] != null)
+}
+
 export const searchHandlers = {
   run_advanced_query: (args) => {
     const request = ((args as Row)['request'] ?? {}) as Row
@@ -118,9 +147,11 @@ export const searchHandlers = {
       return { rows: [], groups: [], nextCursor: null, hasMore: false, totalCount: 0 }
     }
     const fulltext = ((request['fulltext'] as string | null | undefined) ?? '').trim()
+    const withTemplates = namesTemplateProperty(filter, true)
     const matched = liveBlocks().filter(
       (b) =>
         ownerSpaceOf(b) === request['spaceId'] &&
+        (withTemplates || !isTemplateBlock(b)) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), filter) &&
         (fulltext === '' || holdsText(b, fulltext)),
     )
