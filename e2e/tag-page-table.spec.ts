@@ -472,6 +472,8 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   await expect(titles(table)).toHaveCount(4)
   const form = page.getByTestId('column-filter-form')
   const openForm = async (column: string) => {
+    // The one before it takes a moment to go.
+    await expect(form).toHaveCount(0)
     await table.getByRole('button', { name: `Options for ${column}` }).press('Enter')
     await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
     await expect(form).toBeVisible()
