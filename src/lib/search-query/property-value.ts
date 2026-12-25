@@ -50,7 +50,6 @@ export function readToday(raw: string): ((today: string) => string) | null {
   return reads ? (today) => ends.map((end) => (end === 'today' ? today : end)).join('..') : null
 }
 
-/** The ISO day `days` after `day`. */
 const LAST_DAY = '9999-12-31'
 
 /** The ISO day `days` after `day`, and no later than the last one the engine reads. */
