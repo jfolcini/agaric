@@ -832,15 +832,18 @@ async fn with_recorded_prior_in_tx(
 }
 
 /// Take the text op `reversed` back out of the text the block holds now, when
-/// another device has typed elsewhere in it since: `p` holds the whole text
+/// another device has typed elsewhere in it since: `reverse` holds the whole text
 /// from before the op, which is without theirs. Where they wrote over the op's
 /// own text that whole text stands, and so it does for an op picked from the
 /// history: a later edit made here, or the undo of an earlier one, stands.
 async fn keep_what_others_typed(
     tx: &mut CommandTx,
-    p: &mut agaric_store::op::EditBlockPayload,
+    reverse: &mut OpPayload,
     reversed: &OpRef,
 ) -> Result<(), AppError> {
+    let OpPayload::EditBlock(p) = reverse else {
+        return Ok(());
+    };
     let texts = sqlx::query!(
         r#"SELECT json_extract(o.payload, '$.to_text') AS "wrote!: String",
                   b.content AS "now!: String"
@@ -2256,8 +2259,8 @@ async fn apply_reverses_in_order(
             };
         }
         // A point-in-time restore brings back the text as it was.
-        if !skip_non_reversible && let OpPayload::EditBlock(p) = &mut reverse_payload {
-            keep_what_others_typed(tx, p, op_ref).await?;
+        if !skip_non_reversible {
+            keep_what_others_typed(tx, &mut reverse_payload, op_ref).await?;
         }
         let reverse_payload = &reverse_payload;
 
@@ -2716,9 +2719,7 @@ pub async fn redo_page_op_inner(
     };
     let mut reverse_payload =
         with_recorded_prior_in_tx(&mut tx, &reverse_payload, (undo_created_at, &undo_ref)).await?;
-    if let OpPayload::EditBlock(p) = &mut reverse_payload {
-        keep_what_others_typed(&mut tx, p, &undo_ref).await?;
-    }
+    keep_what_others_typed(&mut tx, &mut reverse_payload, &undo_ref).await?;
     let op_ts = reverse_op_timestamp(&reverse_payload);
     let op_record = op_log::append_local_redo_op_in_tx(
         &mut tx,
