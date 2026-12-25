@@ -100,6 +100,8 @@ interface UseAdvancedQueryResult {
   totalCount: number | null
   /** Map of parent page IDs to their resolved titles. */
   pageTitles: Map<string, string>
+  /** When the rows were last read, which moves on every fetch, not only on one that changed them. */
+  resultsUpdatedAt: number
   handleLoadMore: () => void
   /** Re-run from the first page (e.g. a retry after an error). */
   fetchResults: () => void
@@ -238,6 +240,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
 
   const {
     data,
+    dataUpdatedAt,
     error: queryError,
     isFetching,
     isFetchingNextPage,
@@ -429,6 +432,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     loadingMore: isFetchingNextPage,
     totalCount,
     pageTitles,
+    resultsUpdatedAt: dataUpdatedAt,
     handleLoadMore,
     fetchResults,
   }

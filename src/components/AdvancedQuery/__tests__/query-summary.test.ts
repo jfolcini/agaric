@@ -19,6 +19,8 @@ const CONTROLS: AdvancedQueryControls = {
   groupBy: null,
   aggregates: [],
   view: 'list',
+  columns: null,
+  columnFilters: [],
 }
 
 const TITLES: Record<string, string> = {
@@ -139,6 +141,10 @@ describe('isEmptyQuery', () => {
     )
     expect(
       isEmptyQuery(group('And', []), { ...CONTROLS, aggregates: [{ op: 'count', target: null }] }),
+    ).toBe(false)
+    const rated = { column: 'rating', op: 'set', values: [] } as const
+    expect(
+      isEmptyQuery(group('And', []), { ...CONTROLS, columnFilters: [{ ...rated, values: [] }] }),
     ).toBe(false)
   })
 })

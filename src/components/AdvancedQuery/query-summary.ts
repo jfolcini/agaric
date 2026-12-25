@@ -40,7 +40,8 @@ export function isEmptyQuery(builder: BuilderGroupNode, controls: AdvancedQueryC
     controls.fulltext.trim() === '' &&
     controls.sort.length === 0 &&
     controls.groupBy == null &&
-    controls.aggregates.length === 0
+    controls.aggregates.length === 0 &&
+    controls.columnFilters.length === 0
   )
 }
 
@@ -120,7 +121,8 @@ export function querySummary(
     const keys = controls.sort.map((key) => sortText(key, t)).join(', ')
     parts.push(t('advancedQuery.summary.sort', { keys }))
   }
-  if (controls.groupBy != null) {
+  // A table has no groups.
+  if (controls.groupBy != null && controls.view !== 'table') {
     parts.push(t('advancedQuery.summary.group', { key: groupText(controls.groupBy.key, t) }))
   }
   return parts.join(' · ')

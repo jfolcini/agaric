@@ -7,14 +7,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { AdvancedQueryView } from '@/components/AdvancedQuery/AdvancedQueryView'
-import type { ActiveBlockRow, AdvancedQueryResponse, GroupSpec } from '@/lib/bindings'
+import type {
+  ActiveBlockRow,
+  AdvancedQueryRequest,
+  AdvancedQueryResponse,
+  FilterPrimitive,
+  GroupSpec,
+} from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { loadSavedViews } from '@/lib/saved-views'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
-import { useAdvancedQueryStore } from '@/stores/advancedQuery'
+import { selectAdvancedQueryControlsForSpace, useAdvancedQueryStore } from '@/stores/advancedQuery'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -622,6 +628,8 @@ describe('AdvancedQueryView', () => {
           groupBy: { key: { type: 'Tag' } },
           aggregates: [],
           view: 'list',
+          columns: null,
+          columnFilters: [],
         },
       },
     })
@@ -658,6 +666,8 @@ describe('AdvancedQueryView', () => {
           groupBy: { key: { type: 'Tag' } },
           aggregates: [],
           view: 'list',
+          columns: null,
+          columnFilters: [],
         },
       },
     })
@@ -696,6 +706,8 @@ describe('AdvancedQueryView', () => {
           groupBy: { key: { type: 'Tag' } },
           aggregates: [],
           view: 'list',
+          columns: null,
+          columnFilters: [],
         },
       },
     })
@@ -718,6 +730,8 @@ describe('AdvancedQueryView', () => {
           groupBy: { key: { type: 'Tag' } },
           aggregates: [],
           view: 'list',
+          columns: null,
+          columnFilters: [],
         },
       },
     })
@@ -756,6 +770,8 @@ describe('AdvancedQueryView', () => {
           groupBy: { key: { type: 'Tag' } },
           aggregates: [],
           view: 'list',
+          columns: null,
+          columnFilters: [],
         },
       },
     })
@@ -780,6 +796,140 @@ describe('AdvancedQueryView', () => {
   })
 
   // ── #6542 — the board. ─────────────────────────────────────────────────────
+  describe('table view (#7856)', () => {
+    const SPACE = SEED_IDS.SPACE_PERSONAL
+    const add = async (content: string, rating: number, author?: string) => {
+      const id = (await dispatch('create_page_in_space', {
+        parentId: null,
+        content,
+        spaceId: SPACE,
+      })) as string
+      const set = (key: string, value: Record<string, unknown>) =>
+        dispatch('set_property', { blockId: id, key, value })
+      await set('kind', { value_text: 'book' })
+      await set('rating', { value_num: rating })
+      if (author) await set('author', { value_text: author })
+    }
+    const book: FilterPrimitive = {
+      type: 'HasProperty',
+      key: 'kind',
+      predicate: { type: 'Eq', value: { type: 'Text', value: 'book' } },
+    }
+    const headings = () =>
+      screen
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent)
+        .filter((text) => text !== '')
+    const requests = () =>
+      mockedInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'run_advanced_query')
+        .map(([, args]) => (args as { request: AdvancedQueryRequest }).request)
+    const controls = () =>
+      selectAdvancedQueryControlsForSpace(useAdvancedQueryStore.getState(), SPACE)
+
+    beforeEach(async () => {
+      seedBlocks()
+      useSpaceStore.setState({ currentSpaceId: SPACE })
+      mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args as InvokeArgs))
+      await dispatch('create_property_def', {
+        spaceId: SPACE,
+        key: 'rating',
+        valueType: 'number',
+        options: null,
+      })
+      await add('Dune', 5, 'Herbert')
+      await add('Emma', 3)
+      useAdvancedQueryStore.getState().addLeaf(SPACE, [], book)
+    })
+
+    it('shows the results as a table that sorts, filters, moves and hides from its headings', async () => {
+      const user = userEvent.setup()
+      // Grouped before: a table has no groups, and its summary names none.
+      useAdvancedQueryStore.getState().setGroupBy(SPACE, { key: { type: 'State' } })
+      const { container } = render(<AdvancedQueryView />)
+      await unfoldForm(user)
+      await user.click(screen.getByRole('radio', { name: t('advancedQuery.view.table') }))
+      await waitFor(() => expect(headings()).toEqual(['Content', 'Author', 'Kind', 'Rating']))
+      expect(requests().at(-1)?.groupBy).toBeUndefined()
+      expect(screen.getByTestId('advanced-query-summary')).not.toHaveTextContent('State')
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.click(screen.getByRole('button', { name: 'Sort by Rating' }))
+      const sort = [{ source: { type: 'Property', key: 'rating' }, desc: false }]
+      await waitFor(() => expect(requests().at(-1)?.sort).toEqual(sort))
+      expect(controls().sort).toEqual(sort)
+
+      await user.click(screen.getByRole('button', { name: 'Options for Kind' }))
+      await user.click(screen.getByRole('button', { name: 'Hide' }))
+      expect(headings()).toEqual(['Content', 'Author', 'Rating'])
+      expect(controls().columns).toEqual(['author', 'rating'])
+
+      await user.click(screen.getByRole('button', { name: 'Options for Rating' }))
+      await user.click(screen.getByRole('button', { name: 'Filter…' }))
+      await user.selectOptions(screen.getByRole('combobox', { name: 'What to ask' }), '≥')
+      await user.type(screen.getByRole('spinbutton', { name: 'Value' }), '4')
+      await user.click(screen.getByRole('button', { name: 'Add' }))
+      await waitFor(() => expect(screen.queryByText('Emma')).not.toBeInTheDocument())
+      expect(screen.getByText('Dune')).toBeInTheDocument()
+
+      act(() => useAdvancedQueryStore.getState().setGroupBy(SPACE, null))
+      // The list keeps the filter, and says so; the chip takes it away there too.
+      await user.click(screen.getByRole('radio', { name: t('advancedQuery.view.list') }))
+      const remove = screen.getByRole('button', { name: 'Remove filter Rating ≥ 4' })
+      await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument())
+      expect(screen.queryByText('Emma')).not.toBeInTheDocument()
+      await user.click(remove)
+      expect(await screen.findByText('Emma')).toBeInTheDocument()
+    })
+
+    it('keeps a row whose list no longer matches until its editor is closed, then says none is left', async () => {
+      const user = userEvent.setup()
+      await dispatch('create_property_def', {
+        spaceId: SPACE,
+        key: 'people',
+        valueType: 'text',
+        options: null,
+        multiple: true,
+      })
+      await add('Ubik', 4)
+      const rows = (await dispatch('run_advanced_query', {
+        request: { spaceId: SPACE, filter: { type: 'Leaf', primitive: book }, limit: 50 },
+      })) as AdvancedQueryResponse
+      const ubik = rows.rows.find((row) => row.content === 'Ubik')?.id
+      await dispatch('set_property', {
+        blockId: ubik,
+        key: 'people',
+        value: { value_list: ['Ann', 'Bob'] },
+      })
+      const store = useAdvancedQueryStore.getState()
+      store.setView(SPACE, 'table')
+      store.setColumnFilters(SPACE, [{ column: 'people', op: 'is', values: ['Ann'] }])
+      render(<AdvancedQueryView />)
+
+      await user.click(await screen.findByRole('button', { name: /People.*Ann, Bob/ }))
+      await user.click(await screen.findByRole('button', { name: 'Remove Ann' }))
+      await screen.findByText('0 matching blocks')
+      expect(screen.getByText('Ubik')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Remove Bob' })).toBeInTheDocument()
+
+      await user.keyboard('{Escape}')
+      expect(await screen.findByText(t('advancedQuery.noResults'))).toBeInTheDocument()
+      expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
+      expect(headings()).toContain('People')
+    })
+
+    it('edits a cell in place, and shows what it wrote', async () => {
+      const user = userEvent.setup()
+      useAdvancedQueryStore.getState().setView(SPACE, 'table')
+      render(<AdvancedQueryView />)
+      await user.click(await screen.findByRole('button', { name: /Rating.*3|3.*Rating/ }))
+      const field = await screen.findByRole('spinbutton')
+      await user.clear(field)
+      await user.type(field, '4{Enter}')
+      expect(await screen.findByRole('button', { name: /Rating.*4|4.*Rating/ })).toBeInTheDocument()
+    })
+  })
+
   describe('board view (#6542)', () => {
     const SEEDED_SPACE = SEED_IDS.SPACE_PERSONAL
     /** The mock backend and its seeded tasks, so each column's filter really runs. */

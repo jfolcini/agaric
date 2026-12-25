@@ -75,6 +75,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.dateUnit.month': 'Mes',
   'advancedQuery.view.label': 'Vista',
   'advancedQuery.view.list': 'Lista',
+  'advancedQuery.view.table': 'Tabla',
+  'advancedQuery.view.tableHint': 'Una tabla no muestra grupos.',
   'advancedQuery.view.board': 'Tablero',
   'advancedQuery.view.boardHint':
     'Agrupa por Estado o por una propiedad de tipo selección para ver un tablero.',
@@ -144,7 +146,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'Nuevo nombre para esta vista:',
   'advancedQuery.savedViews.copyAsBlock': 'Copiar como bloque de consulta',
   'advancedQuery.savedViews.copied': 'Copiado. Pégalo en una línea vacía.',
-  'advancedQuery.savedViews.copiedPlain': 'Copiado como lista simple, sin incluir: {{parts}}',
+  'advancedQuery.savedViews.copiedWithout': 'Copiado sin incluir: {{parts}}',
+  'advancedQuery.savedViews.part.columns': 'columnas',
   'advancedQuery.savedViews.part.order': 'orden',
   'advancedQuery.savedViews.part.groups': 'grupos',
   'advancedQuery.savedViews.part.summaries': 'resúmenes',

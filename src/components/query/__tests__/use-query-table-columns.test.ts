@@ -6,6 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeBlock } from '@/__tests__/fixtures'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import type { BlockRow } from '@/lib/bindings'
+import {
+  queryMatches,
+  readQueryColumns,
+  readQueryFilters,
+  writeQueryColumns,
+} from '@/lib/query-result-columns'
 
 const TABLE = 'type:tag expr:book table:true'
 
@@ -17,22 +23,24 @@ interface Props {
 }
 
 function renderColumns(initial: Props) {
-  const writeExpression = vi.fn(async () => true)
+  const onWrite = vi.fn()
   const view = renderHook(
     ({ expression = TABLE, results = [], props = {} }: Props) =>
       useQueryTableColumns({
-        expression,
+        chosen: readQueryColumns(expression),
+        filters: readQueryFilters(expression),
+        matches: queryMatches(expression),
         results,
         customProps: new Map(
           Object.entries(props).map(([id, values]) => [id, new Map(Object.entries(values))]),
         ),
-        writeExpression,
+        onChange: (keys) => onWrite(writeQueryColumns(expression, keys)),
       }),
     { initialProps: initial },
   )
   return {
     ...view,
-    writeExpression,
+    onWrite,
     headings: () => view.result.current.columns.map((col) => col.label),
     pickable: () => view.result.current.picker.pickable.map((col) => col.label),
   }
@@ -125,15 +133,15 @@ describe('useQueryTableColumns', () => {
   })
 
   it('writes a choice into the query, and says a derived table names none', () => {
-    const { result, rerender, headings, writeExpression } = renderColumns({ results: [task] })
+    const { result, rerender, headings, onWrite } = renderColumns({ results: [task] })
     expect(result.current.picker.named).toBe(false)
     result.current.picker.onChange(['due_date'])
-    expect(writeExpression).toHaveBeenLastCalledWith(`${TABLE} columns:due_date`)
+    expect(onWrite).toHaveBeenLastCalledWith(`${TABLE} columns:due_date`)
 
     // The written query comes back, and the next choice starts from it.
     rerender({ expression: 'type:tag expr:film table:true columns:due_date', results: [task] })
     expect(headings()).toEqual(['Content', 'Due date'])
     result.current.picker.onChange(null)
-    expect(writeExpression).toHaveBeenLastCalledWith('type:tag expr:film table:true')
+    expect(onWrite).toHaveBeenLastCalledWith('type:tag expr:film table:true')
   })
 })

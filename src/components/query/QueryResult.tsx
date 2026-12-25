@@ -1,6 +1,6 @@
 import { Pencil, Search } from 'lucide-react'
 import type React from 'react'
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -13,26 +13,26 @@ import {
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { QueryResultTable, type QueryResultTableProps } from '@/components/query/QueryResultTable'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
+import { useRowProperties } from '@/components/query/use-row-properties'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { useQueryExecution } from '@/hooks/useQueryExecution'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
-import type { PropertyRow, SortKey } from '@/lib/bindings'
+import type { SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import {
-  buildCustomPropsMap,
+  queryMatches,
+  readQueryColumns,
   readQueryFilters,
   readQuerySort,
+  writeQueryColumns,
   writeQueryFilters,
   writeQuerySort,
 } from '@/lib/query-result-columns'
 import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
-import { reportIpcError } from '@/lib/report-ipc-error'
 import { type FilterNode, type FilterToken, tokenKey, tokenSource } from '@/lib/search-query'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
@@ -41,14 +41,6 @@ import { useResolveStore } from '@/stores/resolve'
 const QueryBuilderModal = lazy(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({ default: m.QueryBuilderModal })),
 )
-
-/** The result blocks' properties: as stored, and as the display values the columns show. */
-interface ResultProperties {
-  rows: Record<string, PropertyRow[]>
-  customProps: Map<string, Map<string, string>>
-}
-
-const NO_PROPERTIES: ResultProperties = { rows: {}, customProps: new Map() }
 
 /** A tag chip's token (`#[ULID]`, a `#name` typed in the block) as the tag's name. */
 function TagChipPill({ id }: { id: string }): React.ReactElement {
@@ -271,36 +263,12 @@ export function QueryResult({
     ? structured.table
     : parseQueryExpression(expression).params['table'] === 'true'
 
-  // Custom (non-reserved) properties are not carried on `BlockRow`; fetch them
-  // for the result blocks only in table mode, where they become columns.
-  const [{ rows: propertyRows, customProps }, setProperties] = useState(NO_PROPERTIES)
-  useEffect(() => {
-    if (!tableMode || results.length === 0) {
-      // oxlint-disable-next-line react/set-state-in-effect -- drops the property columns when the table view turns off or empties; they come from the `getBatchProperties` IPC this effect dispatches, not from render inputs; see #4407
-      setProperties(NO_PROPERTIES)
-      return
-    }
-    let cancelled = false
-    void commands
-      .getBatchProperties(results.map((b) => b.id))
-      .then(unwrap)
-      .then((batch) => {
-        if (cancelled) return
-        setProperties({ rows: batch, customProps: buildCustomPropsMap(batch) })
-      })
-      .catch((err) => {
-        // A property-fetch failure should not blank the table; fall back to
-        // the fixed columns and surface the error to the IPC reporter.
-        if (!cancelled) setProperties(NO_PROPERTIES)
-        reportIpcError('QueryResult', 'queryBuilder.propertiesFailed', err, t, { blockId })
-      })
-    return () => {
-      cancelled = true
-    }
-    // The `eslint-` spelling is load-bearing: the React Compiler skips a component only for
-    // that spelling, so `oxlint-` here would switch the Compiler on for QueryResult.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every fetch, not on `results`: a property-only change leaves the ids, and so `results`, alone
-  }, [tableMode, resultsUpdatedAt, t, blockId])
+  const { propertyRows, customProps } = useRowProperties(
+    results,
+    tableMode,
+    resultsUpdatedAt,
+    blockId,
+  )
 
   // The page store's `edit()` action (tolerant of no ambient
   // `PageBlockStoreProvider`, e.g. in isolated tests: falls back to a shared
@@ -323,14 +291,17 @@ export function QueryResult({
     [blockId, editPageBlock, held, onSave],
   )
 
+  const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
+
+  const chosen = useMemo(() => readQueryColumns(expression), [expression])
   const { columns, picker } = useQueryTableColumns({
-    expression,
+    chosen,
+    filters,
+    matches: queryMatches(expression),
     results,
     customProps,
-    writeExpression,
+    onChange: (keys) => void writeExpression(writeQueryColumns(expression, keys)),
   })
-
-  const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
 
   const handleBuilderSave = useCallback(
     async (newExpression: string) => {

@@ -274,6 +274,10 @@ export function QueryControlsBar({
   const aggTargetValue = (spec: AggregateSpec): string =>
     spec.target != null ? (spec.target.type === 'Column' ? spec.target.name : PROPERTY) : NONE
 
+  const boardHint = boardAvailable ? null : t('advancedQuery.view.boardHint')
+  const viewHint =
+    view === 'table' && groupBy != null ? t('advancedQuery.view.tableHint') : boardHint
+
   return (
     <fieldset className="advanced-query-controls flex flex-col gap-3 border-0 p-0 m-0">
       <legend className="sr-only">{t('advancedQuery.controlsLabel')}</legend>
@@ -448,16 +452,17 @@ export function QueryControlsBar({
           // Radix reports a press on the checked segment as ''.
           onValueChange={(v) => v !== '' && onViewChange(v as QueryViewMode)}
           aria-labelledby={viewId}
-          aria-describedby={boardAvailable ? undefined : `${viewId}-hint`}
+          aria-describedby={viewHint === null ? undefined : `${viewId}-hint`}
         >
           <ToggleGroupItem value="list">{t('advancedQuery.view.list')}</ToggleGroupItem>
+          <ToggleGroupItem value="table">{t('advancedQuery.view.table')}</ToggleGroupItem>
           <ToggleGroupItem value="board" disabled={!boardAvailable}>
             {t('advancedQuery.view.board')}
           </ToggleGroupItem>
         </ToggleGroup>
-        {!boardAvailable && (
+        {viewHint !== null && (
           <p className="text-xs text-muted-foreground" id={`${viewId}-hint`}>
-            {t('advancedQuery.view.boardHint')}
+            {viewHint}
           </p>
         )}
       </div>

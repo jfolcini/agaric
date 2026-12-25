@@ -3,16 +3,23 @@
 import { needsBlockPath } from '@/editor/extensions/html-paste'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import type { InlineNode } from '@/editor/types'
-import type { FilterExpr } from '@/lib/bindings'
+import type { SortKey } from '@/lib/bindings'
 import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import {
+  readQueryColumns,
+  readQuerySort,
+  writeQueryColumns,
+  writeQueryFilters,
+  writeQuerySort,
+} from '@/lib/query-result-columns'
 import { filterToQueryText, unescapeQueryText } from '@/lib/query-text'
-import { parseQuerySpec } from '@/stores/advancedQuery'
+import { parseQuerySpec, type SavedQuerySpec } from '@/stores/advancedQuery'
 
 /** Why no line holds a view, as the i18n key that says it: its words by themselves, or only beside its conditions. */
 export type ViewUnfit = 'copyUnfitWords' | 'copyUnfit'
 
 /** What a view can have that a query block cannot. */
-export type ViewOnlyPart = 'order' | 'groups' | 'summaries' | 'board'
+export type ViewOnlyPart = 'columns' | 'order' | 'groups' | 'summaries' | 'board'
 
 export interface ViewQueryBlock {
   line: string
@@ -33,10 +40,48 @@ function pastable(line: string): string | null {
   return [line, stored([{ type: 'text', text: line }])].find(keeps) ?? null
 }
 
-/** The readable line for `filter` and `fulltext`, `null` when no such line holds them. */
-function readableLine(filter: FilterExpr, fulltext: string): string | null {
-  const text = filterToQueryText(filter, fulltext)
-  return text === null ? null : pastable(`{{query ${text}}}`)
+const queryLine = (query: string): string => `{{query ${query}}}`
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+const directed = (sort: SortKey[]): SortKey[] =>
+  sort.map(({ source, desc }) => ({ source, desc: desc ?? false }))
+
+/** The query a block reads from `query`'s line once it is pasted; `null` when a paste changes it. */
+function pastedQuery(query: string): string | null {
+  const line = pastable(queryLine(query))
+  return line && line.slice('{{query '.length, -2)
+}
+
+/**
+ * The readable line for a view, and what of its table no word of it holds;
+ * `null` when no such line holds its conditions.
+ */
+function readableBlock(spec: SavedQuerySpec): ViewQueryBlock | null {
+  const { columns, sort } = spec
+  const conditions = filterToQueryText(spec.filter, spec.fulltext)
+  if (conditions === null) return null
+  let query = writeQueryFilters(
+    spec.view === 'table' ? `${conditions} table:true` : conditions,
+    spec.filters ?? [],
+  )
+  const leftOut: ViewOnlyPart[] = []
+  const add = (part: ViewOnlyPart, next: string, holds: (pasted: string) => boolean): void => {
+    const pasted = pastedQuery(next)
+    if (pasted !== null && holds(pasted)) query = next
+    else leftOut.push(part)
+  }
+  if (columns) {
+    add('columns', writeQueryColumns(query, columns), (pasted) =>
+      same(readQueryColumns(pasted), columns),
+    )
+  }
+  if (sort.length > 0) {
+    add('order', writeQuerySort(query, sort), (pasted) =>
+      same(directed(readQuerySort(pasted)), directed(sort)),
+    )
+  }
+  const line = pastable(queryLine(query))
+  return line === null ? null : { line, leftOut }
 }
 
 /**
@@ -46,20 +91,32 @@ function readableLine(filter: FilterExpr, fulltext: string): string | null {
  */
 export function viewQueryBlock(payload: unknown): ViewQueryBlock | ViewUnfit {
   const spec = parseQuerySpec(payload)
-  const readable = readableLine(spec.filter, spec.fulltext)
-  if (readable === null && spec.fulltext.trim() !== '') {
-    const wordsAlone = readableLine({ type: 'And', children: [] }, spec.fulltext)
+  const { filter, fulltext, view, columns, filters } = spec
+  const words = fulltext.trim() !== ''
+  const readable = readableBlock(spec)
+  if (readable === null && words) {
+    const alone = filterToQueryText({ type: 'And', children: [] }, fulltext)
+    const wordsAlone = alone && pastable(queryLine(alone))
     return wordsAlone === null ? 'copyUnfitWords' : 'copyUnfit'
   }
-  const coded = encodeInlineQueryPayload({ filter: spec.filter, table: false })
-  const has: Record<ViewOnlyPart, boolean> = {
-    order: spec.sort.length > 0,
-    groups: spec.group_by !== null,
+  const has: Partial<Record<ViewOnlyPart, boolean>> = {
+    // A table shows no groups.
+    groups: spec.group_by !== null && view !== 'table',
     summaries: spec.aggregates.length > 0,
-    board: spec.view === 'board',
+    board: view === 'board',
   }
-  return {
-    line: readable ?? `{{query ${coded}}}`,
-    leftOut: (['order', 'groups', 'summaries', 'board'] as const).filter((part) => has[part]),
+  const unshown = (['groups', 'summaries', 'board'] as const).filter((part) => has[part])
+  if (readable !== null && (words || readable.leftOut.length === 0)) {
+    return { line: readable.line, leftOut: [...readable.leftOut, ...unshown] }
   }
+  // An order by relevance needs words to be relevant to.
+  const sort = spec.sort.filter(({ source }) => source.type !== 'Relevance')
+  const coded = encodeInlineQueryPayload({
+    filter,
+    table: view === 'table',
+    ...(columns ? { columns } : {}),
+    ...(sort.length > 0 ? { sort } : {}),
+    ...(filters ? { filters } : {}),
+  })
+  return { line: queryLine(coded), leftOut: unshown }
 }

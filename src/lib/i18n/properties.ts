@@ -136,10 +136,13 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.dateUnit.week': 'Week',
   'advancedQuery.group.dateUnit.month': 'Month',
 
-  // Translators: Advanced Query view, "View" toggle: results as a list or as a board (Kanban
-  // columns of cards). The hint shows under it while Board is unavailable.
+  // Translators: Advanced Query view, "View" toggle: results as a list, a table or a board
+  // (Kanban columns of cards). boardHint shows under it while Board is unavailable, tableHint
+  // while a table is shown and "Group by" is set.
   'advancedQuery.view.label': 'View',
   'advancedQuery.view.list': 'List',
+  'advancedQuery.view.table': 'Table',
+  'advancedQuery.view.tableHint': 'A table shows no groups.',
   'advancedQuery.view.board': 'Board',
   'advancedQuery.view.boardHint': 'Group by State or by a select property to see a board.',
 
@@ -267,13 +270,14 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
 
   // Translators: the same menu's "Copy as query block" row, which puts a view on the clipboard as
-  // a {{query …}} line to paste into a page. copied / copiedPlain are the toasts after it;
-  // {{parts}} = what the view has and the pasted list has not, joined with "and": the part.*
+  // a {{query …}} line to paste into a page. copied / copiedWithout are the toasts after it;
+  // {{parts}} = what the view has and the pasted query has not, joined with "and": the part.*
   // words (order = its sort, summaries = its totals, counts and averages, board = the columns view), lowercase in English.
   // copyUnfit / copyUnfitWords are the second line of the row when it is off; the second for a view whose search words are what cannot be saved.
   'advancedQuery.savedViews.copyAsBlock': 'Copy as query block',
   'advancedQuery.savedViews.copied': 'Copied. Paste it into an empty line.',
-  'advancedQuery.savedViews.copiedPlain': 'Copied as a plain list, without its {{parts}}',
+  'advancedQuery.savedViews.copiedWithout': 'Copied without its {{parts}}',
+  'advancedQuery.savedViews.part.columns': 'columns',
   'advancedQuery.savedViews.part.order': 'order',
   'advancedQuery.savedViews.part.groups': 'groups',
   'advancedQuery.savedViews.part.summaries': 'summaries',

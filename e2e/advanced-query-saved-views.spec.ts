@@ -11,6 +11,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { openQueryForm, openSavedViews, saveQueryView } from './domain'
 import {
   activeSuggestionList,
@@ -18,6 +19,7 @@ import {
   createPageFromPagesView,
   expect,
   focusBlock,
+  ipc,
   navigateToView,
   openPage,
   pasteText,
@@ -293,7 +295,7 @@ test.describe('Copy as query block @search @editor @pages', () => {
 
   // `@real-only`: the mock computes no groups.
   test(
-    'a view with groups is pasted as a plain list, and the toast says so',
+    'a view with groups is pasted without them, and the toast says so',
     { tag: '@real-only' },
     async ({ page }) => {
       await search(page)
@@ -302,7 +304,7 @@ test.describe('Copy as query block @search @editor @pages', () => {
       const grouped = page.getByTestId('advanced-query-groups').getByRole('listitem')
       // DOING before TODO; the plain list has the best match first.
       await expect.poll(() => tasksIn(grouped)).toEqual(['quokka lunch', 'quokka tea'])
-      const line = await copyView(page, 'Copied as a plain list, without its groups')
+      const line = await copyView(page, 'Copied without its groups')
 
       await navigateToView(page, 'Pages')
       await createPageFromPagesView(page, COPIES)
@@ -313,4 +315,92 @@ test.describe('Copy as query block @search @editor @pages', () => {
       await finishAndCompare(page, 'quokka lunch', ['quokka tea'], grouped)
     },
   )
+})
+
+test('a view shown as a table keeps its order, columns and filters, and its copy has them too @search @editor @pages', async ({
+  page,
+}) => {
+  const num = (value: number) => ({
+    value_text: null,
+    value_num: value,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+  })
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'rating',
+    valueType: 'number',
+    options: null,
+    multiple: false,
+  })
+  // The best are the first made, so newest-first puts them past the first page of 50.
+  const books = await seedSearchBlocks(
+    page,
+    Array.from({ length: 56 }, (_, i) => ({ content: `tapir book${i}`, todo: 'TODO' })),
+  )
+  for (const [i, id] of books.entries()) {
+    await ipc(page, 'set_property', { blockId: id, key: 'rating', value: num(i < 4 ? 9 - i : 1) })
+  }
+  await settleBackend(page)
+
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await page.getByRole('radio', { name: 'Table', exact: true }).click()
+  const table = page.getByTestId('advanced-query-table')
+  const headers = table.getByRole('columnheader')
+  const rowsOf = (where: Locator) => where.locator('[data-query-result]')
+  await expect(headers.filter({ hasText: /./ })).toHaveText(['Content', 'State', 'Rating', 'Page'])
+
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await expect(rowsOf(table).first()).toContainText('tapir book0')
+  await table.getByRole('button', { name: 'Options for State' }).click()
+  await page.getByRole('button', { name: 'Hide', exact: true }).click()
+  await table.getByRole('button', { name: 'Options for Rating' }).click()
+  await page.getByRole('button', { name: 'Filter…' }).click()
+  await chooseSelectOption(page, 'What to ask', '≥')
+  await page.getByRole('spinbutton', { name: 'Value' }).fill('7')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const expectBest = async (where: Locator) => {
+    await expect(rowsOf(where)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])
+    await expect(where.getByRole('columnheader').filter({ hasText: /./ })).toHaveText([
+      'Content',
+      'Rating',
+      'Page',
+    ])
+  }
+  await expectBest(table)
+
+  await saveQueryView(page, VIEW)
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+  // Changed and left, so it is the view that brings it back.
+  await page.getByRole('button', { name: 'Remove filter Rating ≥ 7' }).click()
+  await page.getByRole('radio', { name: 'List', exact: true }).click()
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Advanced query')
+  await (
+    await openSavedViews(page)
+  )
+    .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
+    .click()
+  await expectBest(table)
+  await expect(page.getByRole('group', { name: 'Filter: Rating ≥ 7' })).toBeVisible()
+
+  await pickViewAction(page, VIEW, 'Copy as query block')
+  await expect.poll(() => readClipboard(page)).toContain('table:true')
+  const line = await readClipboard(page)
+  expect(line).toBe(
+    '{{query tapir table:true filters:rating:gte:7 columns:rating sort:rating:desc}}',
+  )
+  await navigateToView(page, 'Pages')
+  await createPageFromPagesView(page, 'Best books')
+  await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+  await saveBlock(page)
+  await expectBest(page.getByTestId('query-result'))
+  await openPageByTitle(page, 'Projects')
+  await openPageByTitle(page, 'Best books')
+  await expectBest(page.getByTestId('query-result'))
 })

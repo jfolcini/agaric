@@ -398,9 +398,7 @@ describe('SavedViews', () => {
 
     await user.click(copyRow(await openActions(user, 'Grouped')))
     await waitFor(() =>
-      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
-        'Copied as a plain list, without its order and groups',
-      ),
+      expect(mockedToastSuccess).toHaveBeenLastCalledWith('Copied without its order and groups'),
     )
     expect(mockedWriteText).toHaveBeenLastCalledWith('{{query budget state:TODO}}')
   })

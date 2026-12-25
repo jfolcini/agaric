@@ -1,24 +1,19 @@
 /**
- * The columns of an inline query table: the ones its query names, in
- * that order, or else the ones the loaded rows hold a value for; and the picker's props,
- * which write the choice into the query.
+ * The columns of a query's table: the ones chosen, in that order, or else the
+ * ones the loaded rows hold a value for; and the picker's props, which make the
+ * choice.
  */
 
 import type { TFunction } from 'i18next'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { QueryColumnPickerProps } from '@/components/query/QueryColumnPicker'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
 import { formatPropertyName } from '@/lib/property-utils'
-import {
-  queryMatches,
-  readQueryColumns,
-  readQueryFilters,
-  writeQueryColumns,
-} from '@/lib/query-result-columns'
 
 /** The task fields that can be columns, in their order, each with its heading's i18n key. */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
@@ -54,23 +49,26 @@ export function namedColumn(key: string, t: TFunction): TableColumn {
 }
 
 export function useQueryTableColumns({
-  expression,
+  chosen,
+  filters,
+  matches,
   results,
   customProps,
-  writeExpression,
+  onChange,
 }: {
-  expression: string
+  /** The property keys the query names as its columns, or `null` to derive them. Stable while unchanged. */
+  chosen: string[] | null
+  filters: readonly ColumnFilter[]
+  /** What the query matches, without its table's view of it. */
+  matches: string
   results: BlockRow[]
   customProps: Map<string, Map<string, string>>
-  /** Writes the block's new query; resolves whether it did. */
-  writeExpression: (next: string) => Promise<boolean>
+  onChange: QueryColumnPickerProps['onChange']
 }): { columns: TableColumn[]; picker: QueryColumnPickerProps } {
   // `t` is in every memo below: its identity changes with the language, and the headings follow it.
   const { t } = useTranslation()
-  const chosen = useMemo(() => readQueryColumns(expression), [expression])
   // A derived column stays while the table does, so the one whose last value was just removed
   // does not vanish under the pointer; a query that matches something else starts over.
-  const matches = queryMatches(expression)
   const [seen, setSeen] = useState<{ matches: string; keys: ReadonlySet<string> }>({
     matches,
     keys: new Set(),
@@ -80,7 +78,7 @@ export function useQueryTableColumns({
     ...(same ? seen.keys : []),
     ...heldKeys(results, customProps),
     // Asked to be empty, it is held by no row, and its heading still offers the rest.
-    ...readQueryFilters(expression).map(({ column }) => column),
+    ...filters.map(({ column }) => column),
   ])
   if (!same || next.size > seen.keys.size) setSeen({ matches, keys: next })
   const columns = useMemo(
@@ -99,12 +97,6 @@ export function useQueryTableColumns({
         t,
       ),
     [seen, t, chosen],
-  )
-  const onChange = useCallback(
-    (keys: string[] | null) => {
-      void writeExpression(writeQueryColumns(expression, keys))
-    },
-    [expression, writeExpression],
   )
   return {
     columns,

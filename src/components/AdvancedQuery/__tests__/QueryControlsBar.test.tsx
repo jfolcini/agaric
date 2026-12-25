@@ -410,6 +410,15 @@ describe('QueryControlsBar — view (#6542)', () => {
     expect(screen.queryByText(t('advancedQuery.view.boardHint'))).not.toBeInTheDocument()
   })
 
+  it('offers the table always, and says that it shows no groups', () => {
+    const byTag = { ...baseProps, view: 'table', groupBy: { key: { type: 'Tag' } } } as const
+    const { rerender } = render(<QueryControlsBar {...byTag} boardAvailable={false} />)
+    expect(segment(t('advancedQuery.view.table'))).toBeChecked()
+    expect(view()).toHaveAccessibleDescription(t('advancedQuery.view.tableHint'))
+    rerender(<QueryControlsBar {...baseProps} view="table" boardAvailable />)
+    expect(view()).not.toHaveAccessibleDescription()
+  })
+
   it('emits the chosen view, and nothing for a press on the one already chosen', async () => {
     const user = userEvent.setup()
     const onViewChange = vi.fn()

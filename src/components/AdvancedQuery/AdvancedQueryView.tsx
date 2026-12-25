@@ -8,11 +8,12 @@
  * `FilterExpr` via `builderTreeToFilterExpr`, which the IPC boundary (in
  * `useAdvancedQuery`) sends verbatim alongside the D2 controls.
  *
- * Two render modes:
+ * Four render modes:
  *   - FLAT (no group-by): the result list plus a global aggregate summary bar
  *     when aggregates are set.
  *   - GROUPED: group headers (key label + count + per-group aggregate chips)
  *     over each bucket's previewed member rows.
+ *   - TABLE: `ResultTable`, a property a column; it has no groups.
  *   - BOARD: `QueryBoard`, one column per value of a group key that
  *     has one (`boardColumns`); each column runs its own query, so the view's
  *     own is off.
@@ -39,9 +40,11 @@ import {
 } from '@/components/AdvancedQuery/query-summary'
 import { QueryBoard } from '@/components/AdvancedQuery/QueryBoard'
 import { QueryControlsBar } from '@/components/AdvancedQuery/QueryControlsBar'
+import { ResultTable, type ResultTableProps } from '@/components/AdvancedQuery/ResultTable'
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -50,7 +53,8 @@ import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { listCardVariants } from '@/components/ui/list-item'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
-import type { AggregateSpec, FilterPrimitive, GroupSpec, SortKey } from '@/lib/bindings'
+import type { AggregateSpec, FilterPrimitive, GroupSpec, QueryGroup, SortKey } from '@/lib/bindings'
+import { addColumnFilter, type ColumnFilter, withColumnFilters } from '@/lib/column-filter'
 import { cn } from '@/lib/utils'
 import {
   type BuilderPath,
@@ -70,6 +74,48 @@ export interface AdvancedQueryViewProps {
    * under the title it is handed.
    */
   onNavigate?: ((pageId: string, title?: string) => void) | undefined
+}
+
+/** The layout on screen: a group key with no board shows the list. */
+const shownLayout = (asked: QueryViewMode, boardAvailable: boolean): QueryViewMode =>
+  asked === 'board' && !boardAvailable ? 'list' : asked
+
+/** A table that found nothing keeps its headings, whose menus take back what they asked. */
+const keepsHeadings = (layout: QueryViewMode, totalCount: number | null): boolean =>
+  layout === 'table' && totalCount !== null
+
+/** The results as the layout asked for has them; a board draws its own. */
+function ResultRows({
+  view,
+  groups,
+  groupBy,
+  ...table
+}: ResultTableProps & {
+  view: QueryViewMode
+  groups: QueryGroup[] | null
+  groupBy: GroupSpec | null
+  onNavigate: (pageId: string) => void
+}): React.ReactElement {
+  if (view === 'table') return <ResultTable {...table} />
+  const { results, pageTitles, onNavigate } = table
+  if (groups === null) {
+    return (
+      <QueryResultList
+        results={results}
+        pageTitles={pageTitles}
+        onNavigate={onNavigate}
+        className={listCardVariants()}
+      />
+    )
+  }
+  return (
+    <GroupedResults
+      groups={groups}
+      groupBy={groupBy}
+      pageTitles={pageTitles}
+      onNavigate={onNavigate}
+    />
+  )
 }
 
 export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React.ReactElement {
@@ -96,18 +142,26 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const setGroupBy = useAdvancedQueryStore((s) => s.setGroupBy)
   const setAggregates = useAdvancedQueryStore((s) => s.setAggregates)
   const setView = useAdvancedQueryStore((s) => s.setView)
+  const setColumns = useAdvancedQueryStore((s) => s.setColumns)
+  const setColumnFilters = useAdvancedQueryStore((s) => s.setColumnFilters)
 
   // Compile the builder tree to the wire `FilterExpr` sent verbatim by the hook.
   // `builder` identity changes only when the tree changes, so the memo (and the
   // hook's `JSON.stringify` dep-key) recompute exactly when needed.
-  const filterExpr = useMemo(() => builderTreeToFilterExpr(builder), [builder])
+  const builderExpr = useMemo(() => builderTreeToFilterExpr(builder), [builder])
+  const { columnFilters } = controls
+  const filterExpr = useMemo(
+    () => withColumnFilters(builderExpr, columnFilters),
+    [builderExpr, columnFilters],
+  )
 
   const propertyDefs = useSpacePropertyDefs()
   const columns = useMemo(
     () => boardColumns(controls.groupBy, propertyDefs),
     [controls.groupBy, propertyDefs],
   )
-  const board = controls.view === 'board' ? columns : null
+  const layout = shownLayout(controls.view, columns !== null)
+  const board = layout === 'board' ? columns : null
 
   const {
     results,
@@ -119,6 +173,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
     loadingMore,
     totalCount,
     pageTitles,
+    resultsUpdatedAt,
     handleLoadMore,
     fetchResults,
   } = useAdvancedQuery({
@@ -126,7 +181,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
     filterExpr,
     fulltext: controls.fulltext,
     sort: controls.sort,
-    groupBy: controls.groupBy,
+    groupBy: layout === 'table' ? null : controls.groupBy,
     aggregates: controls.aggregates,
     enabled: board == null,
   })
@@ -145,6 +200,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const handleAggregatesChange = (aggregates: AggregateSpec[]): void =>
     setAggregates(spaceKey, aggregates)
   const handleViewChange = (view: QueryViewMode): void => setView(spaceKey, view)
+  const handleColumnFiltersChange = (next: ColumnFilter[]): void => setColumnFilters(spaceKey, next)
 
   // A query that has run opens on its results, its form folded under the summary.
   const [formOpen, setFormOpen] = useState(() => isEmptyQuery(builder, controls))
@@ -162,7 +218,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const isGrouped = groups != null
   // Rows in flat mode, groups in grouped mode; empty when there are none.
   const shownCount = isGrouped ? groups.length : results.length
-  const isEmpty = shownCount === 0
+  const isEmpty = shownCount === 0 && !keepsHeadings(layout, totalCount)
 
   return (
     <div
@@ -227,128 +283,138 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             onGroupByChange={handleGroupByChange}
             aggregates={controls.aggregates}
             onAggregatesChange={handleAggregatesChange}
-            view={board != null ? 'board' : 'list'}
+            view={layout}
             onViewChange={handleViewChange}
             boardAvailable={columns != null}
           />
         </div>
       </div>
 
-      {board != null && (
-        <QueryBoard
-          columns={board}
-          filter={filterExpr}
-          fulltext={controls.fulltext}
-          sort={controls.sort}
-          aggregates={controls.aggregates}
-          onNavigate={onNavigate}
+      <div className="flex w-full flex-col gap-3" data-filtered-table>
+        <ColumnFilterChips
+          filters={columnFilters}
+          onChange={handleColumnFiltersChange}
+          className="mx-auto w-full max-w-list"
         />
-      )}
+        {board != null && (
+          <QueryBoard
+            columns={board}
+            filter={filterExpr}
+            fulltext={controls.fulltext}
+            sort={controls.sort}
+            aggregates={controls.aggregates}
+            onNavigate={onNavigate}
+          />
+        )}
 
-      {/* Results pane. */}
-      {board == null && (
-        <div className="advanced-query-results">
-          {/* Polite live region — announces that a query is (re)running so
+        {/* Results pane. */}
+        {board == null && (
+          <div className="advanced-query-results">
+            {/* Polite live region — announces that a query is (re)running so
             screen-reader users get more than silence while the list refetches.
             Mirrors SearchStatusRegion. */}
-          <output
-            aria-live="polite"
-            aria-atomic="true"
-            className="sr-only"
-            data-testid="advanced-query-status"
-          >
-            {loading ? t('advancedQuery.searching') : ''}
-          </output>
+            <output
+              aria-live="polite"
+              aria-atomic="true"
+              className="sr-only"
+              data-testid="advanced-query-status"
+            >
+              {loading ? t('advancedQuery.searching') : ''}
+            </output>
 
-          {/* Initial load only (no previous results to keep on screen):
+            {/* Initial load only (no previous results to keep on screen):
             list-shaped skeleton mirroring QueryResultList rows. On a refetch
             the prior results stay mounted (dimmed + aria-busy) below instead
             of being replaced by this skeleton. */}
-          {loading && isEmpty && (
-            <div className="px-3 py-2">
-              <LoadingSkeleton count={5} height="h-10" ariaLabel={t('advancedQuery.searching')} />
-            </div>
-          )}
+            {loading && isEmpty && (
+              <div className="px-3 py-2">
+                <LoadingSkeleton count={5} height="h-10" ariaLabel={t('advancedQuery.searching')} />
+              </div>
+            )}
 
-          {!loading && error && (
-            <div
-              className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
-              role="alert"
-            >
-              <span>{error}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchResults}
-                aria-label={t('action.retry')}
-                loading={loadingMore}
+            {!loading && error && (
+              <div
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
+                role="alert"
               >
-                {t('action.retry')}
-              </Button>
-            </div>
-          )}
+                <span>{error}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchResults}
+                  aria-label={t('action.retry')}
+                  loading={loadingMore}
+                >
+                  {t('action.retry')}
+                </Button>
+              </div>
+            )}
 
-          {!loading && !error && isEmpty && (
-            <EmptyState icon={SearchX} message={t('advancedQuery.noResults')} compact />
-          )}
+            {!loading && !error && isEmpty && (
+              <EmptyState icon={SearchX} message={t('advancedQuery.noResults')} compact />
+            )}
 
-          {/* Results — kept visible (dimmed + aria-busy) during a refetch rather
+            {/* Results — kept visible (dimmed + aria-busy) during a refetch rather
             than unmounted and replaced by a spinner, so builder/sort/group edits
             don't blank the pane. */}
-          {!error && !isEmpty && (
-            <div
-              aria-busy={loading}
-              className={cn(loading && 'pointer-events-none opacity-60 transition-opacity')}
-            >
-              <p
-                className="px-1 pb-1 text-xs text-muted-foreground"
-                data-testid="advanced-query-total"
+            {!error && !isEmpty && (
+              <div
+                aria-busy={loading}
+                className={cn(loading && 'pointer-events-none opacity-60 transition-opacity')}
               >
-                {/* Grouped mode pages over groups and a block can sit in several
+                <p
+                  className="px-1 pb-1 text-xs text-muted-foreground"
+                  data-testid="advanced-query-total"
+                >
+                  {/* Grouped mode pages over groups and a block can sit in several
                   (tag groups), so the group count is the only honest total. */}
-                {t(isGrouped ? 'advancedQuery.groupCount' : 'advancedQuery.totalCount', {
-                  count: totalCount ?? shownCount,
-                })}
-              </p>
+                  {t(isGrouped ? 'advancedQuery.groupCount' : 'advancedQuery.totalCount', {
+                    count: totalCount ?? shownCount,
+                  })}
+                </p>
 
-              {/* Global aggregate summary bar (shown in both flat and grouped mode
+                {/* Global aggregate summary bar (shown in both flat and grouped mode
                 when global aggregates are present). */}
-              {aggregateResults != null && aggregateResults.length > 0 && (
-                <div className="px-1 pb-2">
-                  <AggregateSummary
-                    results={aggregateResults}
-                    specs={controls.aggregates}
-                    label={t('advancedQuery.aggregate.summaryLabel')}
-                  />
-                </div>
-              )}
+                {aggregateResults != null && aggregateResults.length > 0 && (
+                  <div className="px-1 pb-2">
+                    <AggregateSummary
+                      results={aggregateResults}
+                      specs={controls.aggregates}
+                      label={t('advancedQuery.aggregate.summaryLabel')}
+                    />
+                  </div>
+                )}
 
-              {isGrouped ? (
-                <GroupedResults
+                <ResultRows
+                  view={layout}
+                  results={results}
                   groups={groups}
                   groupBy={controls.groupBy}
+                  updatedAt={resultsUpdatedAt}
+                  matches={JSON.stringify([builderExpr, controls.fulltext])}
                   pageTitles={pageTitles}
+                  chosen={controls.columns}
+                  filters={columnFilters}
+                  sort={controls.sort}
+                  onSort={handleSortChange}
+                  onFilter={(added) =>
+                    handleColumnFiltersChange(addColumnFilter(columnFilters, added))
+                  }
+                  onColumns={(keys) => setColumns(spaceKey, keys)}
                   onNavigate={openPage}
                 />
-              ) : (
-                <QueryResultList
-                  results={results}
-                  pageTitles={pageTitles}
-                  onNavigate={openPage}
-                  className={listCardVariants()}
-                />
-              )}
 
-              <LoadMoreButton
-                hasMore={hasMore}
-                loading={loadingMore}
-                onLoadMore={handleLoadMore}
-                className="mx-3 my-2"
-              />
-            </div>
-          )}
-        </div>
-      )}
+                <LoadMoreButton
+                  hasMore={hasMore}
+                  loading={loadingMore}
+                  onLoadMore={handleLoadMore}
+                  className="mx-3 my-2"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

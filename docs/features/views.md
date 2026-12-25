@@ -110,6 +110,10 @@ A dedicated builder for queries too complex for the search box.
   A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.
   A task's priority and dates stand after its text and change there, as in [the Agenda](journal-and-agenda.md#task-rows).
   Tab goes from a row to its checkbox, its priority and its dates; the arrow keys move between rows and Enter opens one.
+- **Table**: *View › Table* gives each property a column, as in a [query block's table](tags-and-links.md#inline-query-blocks): a heading sorts the whole result, and its menu filters it, moves the column or hides it; a cell edits its block, and the button after the last heading picks the columns.
+  The heading's sort is the controls bar's.
+  A filter stands as a chip above the results in every layout, where its × takes it away.
+  A table shows no groups.
 - **Board**: with the results grouped by state or by a select property that holds one value, *View › Board* lays them out as columns, wider than the list column: one per task state or per option, in the options' order, then the blocks with no value, then (when there are any) the ones whose value is not an option.
   A column shows its count and the summaries, loads more on its own, and keeps the query's sort; Tab moves between columns, the arrow keys within one, and Enter opens the card's page.
   A task's priority and dates stand on the card's second line, before the page.
@@ -119,11 +123,12 @@ A dedicated builder for queries too complex for the search box.
   The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
   A card cannot be moved into *Other values*.
   *Board* with nothing chosen to group by groups by state.
-  A saved view remembers the layout.
+  A saved view remembers the layout, and a table's columns and filters.
 - **Saved views**, beside *Edit query*, is the menu [Pages](#pages) has: it applies a view, saves the current query as one, and is named after the view on screen.
   A view's ⋯ renames or deletes it; the *Deleted view* toast offers Undo.
   Its *Copy as query block* puts the view on the clipboard as an [inline query block](tags-and-links.md#inline-query-blocks): pasted into an empty line of a page, it lists the blocks the view finds, live.
-  The block is a plain list, and the toast names what the view had besides (its order, groups, summaries or board).
+  It takes the view's table with it, or its list, in the same order and with the same columns and filters.
+  The toast names what the view had besides (its groups, summaries or board), and, for a view with search words, a column or an order no word of the search syntax names.
   It is a copy: changing or deleting the view later leaves it as it is.
   The row is off, and says why, for a view with both search words and conditions the search syntax cannot express, as no block holds both, and for one whose search words alone fit in no block (`[[Page]]`).
   Each is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search; a deleted one waits in the Trash.

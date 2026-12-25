@@ -76,6 +76,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.dateUnit.month': 'Monat',
   'advancedQuery.view.label': 'Ansicht',
   'advancedQuery.view.list': 'Liste',
+  'advancedQuery.view.table': 'Tabelle',
+  'advancedQuery.view.tableHint': 'Eine Tabelle zeigt keine Gruppen.',
   'advancedQuery.view.board': 'Board',
   'advancedQuery.view.boardHint':
     'Gruppiere nach Status oder nach einer Auswahleigenschaft, um ein Board zu sehen.',
@@ -144,7 +146,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'Neuer Name für diese Ansicht:',
   'advancedQuery.savedViews.copyAsBlock': 'Als Abfrageblock kopieren',
   'advancedQuery.savedViews.copied': 'Kopiert. In eine leere Zeile einfügen.',
-  'advancedQuery.savedViews.copiedPlain': 'Als einfache Liste kopiert, ohne {{parts}}',
+  'advancedQuery.savedViews.copiedWithout': 'Kopiert, ohne {{parts}}',
+  'advancedQuery.savedViews.part.columns': 'Spalten',
   'advancedQuery.savedViews.part.order': 'Sortierung',
   'advancedQuery.savedViews.part.groups': 'Gruppen',
   'advancedQuery.savedViews.part.summaries': 'Zusammenfassungen',

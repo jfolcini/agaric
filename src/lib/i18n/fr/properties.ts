@@ -76,6 +76,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.dateUnit.month': 'Mois',
   'advancedQuery.view.label': 'Vue',
   'advancedQuery.view.list': 'Liste',
+  'advancedQuery.view.table': 'Tableau',
+  'advancedQuery.view.tableHint': 'Un tableau n’affiche pas de groupes.',
   'advancedQuery.view.board': 'Kanban',
   'advancedQuery.view.boardHint':
     'Regroupez par état ou par une propriété de sélection pour afficher la vue kanban.',
@@ -147,7 +149,8 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'Nouveau nom de cette vue\u00A0:',
   'advancedQuery.savedViews.copyAsBlock': 'Copier comme bloc de requête',
   'advancedQuery.savedViews.copied': 'Copié. Collez-le sur une ligne vide.',
-  'advancedQuery.savedViews.copiedPlain': 'Copié comme simple liste, sans\u00A0: {{parts}}',
+  'advancedQuery.savedViews.copiedWithout': 'Copié sans\u00A0: {{parts}}',
+  'advancedQuery.savedViews.part.columns': 'colonnes',
   'advancedQuery.savedViews.part.order': 'tri',
   'advancedQuery.savedViews.part.groups': 'groupes',
   'advancedQuery.savedViews.part.summaries': 'synthèses',

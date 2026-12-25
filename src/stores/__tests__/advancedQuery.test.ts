@@ -32,7 +32,15 @@ describe('advancedQuery store — controls', () => {
     const b = selectAdvancedQueryControlsForSpace(useAdvancedQueryStore.getState(), 'SPACE_B')
     // Same frozen default reference for any absent slice (referential idempotency).
     expect(a).toBe(b)
-    expect(a).toEqual({ fulltext: '', sort: [], groupBy: null, aggregates: [], view: 'list' })
+    expect(a).toEqual({
+      fulltext: '',
+      sort: [],
+      groupBy: null,
+      aggregates: [],
+      view: 'list',
+      columns: null,
+      columnFilters: [],
+    })
   })
 
   it('sets the full-text term per space and is a no-op when unchanged', () => {
@@ -441,6 +449,8 @@ describe('serializeQuerySpec / parseQuerySpec', () => {
       groupBy,
       aggregates,
       view: 'list',
+      columns: null,
+      columnFilters: [],
     })
     expect(spec).toEqual({
       filter: { type: 'And', children: [{ type: 'Leaf', primitive: TAG('a') }] },
@@ -495,6 +505,8 @@ describe('serializeQuerySpec / parseQuerySpec', () => {
           groupBy: stateBoard,
           aggregates: [],
           view: 'board',
+          columns: null,
+          columnFilters: [],
         }),
       ),
     )
@@ -505,7 +517,33 @@ describe('serializeQuerySpec / parseQuerySpec', () => {
       groupBy: stateBoard,
       aggregates: [],
       view: 'board',
+      columns: null,
+      columnFilters: [],
     })
+  })
+
+  it('keeps a table, its columns and its filters through a save and a load (#7856)', () => {
+    const store = useAdvancedQueryStore.getState()
+    store.setView('S1', 'table')
+    store.setColumns('S1', ['rating', 'author'])
+    store.setColumnFilters('S1', [{ column: 'rating', op: 'gte', values: ['4'] }])
+    const controls = selectAdvancedQueryControlsForSpace(useAdvancedQueryStore.getState(), 'S1')
+    const saved = serializeQuerySpec(
+      { kind: 'group', id: 0, op: 'And', negated: false, children: [] },
+      controls,
+    )
+    expect(saved).toMatchObject({
+      view: 'table',
+      columns: ['rating', 'author'],
+      filters: [{ column: 'rating', op: 'gte', values: ['4'] }],
+    })
+    store.loadView('S2', parseQuerySpec(JSON.parse(JSON.stringify(saved))))
+    expect(useAdvancedQueryStore.getState().controlsBySpace['S2']).toEqual(controls)
+
+    // What is no list of keys, and no filter, is as if it was not there.
+    const odd = parseQuerySpec({ ...saved, columns: 'rating', filters: [{ column: 'rating' }] })
+    expect(odd).not.toHaveProperty('columns')
+    expect(odd).not.toHaveProperty('filters')
   })
 
   it('loads a view saved without a layout as a list, and ignores an unknown one', () => {
