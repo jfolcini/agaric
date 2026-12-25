@@ -1,4 +1,4 @@
-# Session 5318 — a save says what it was made from
+# Session 5326 — a save says what it was made from
 
 `edit_block` with no base text overwrites whatever the block holds. Several callers sent none for a text they had computed from the old one, so a write that landed in between (a sync, an agent, the block open elsewhere) was lost.
 

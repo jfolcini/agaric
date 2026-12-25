@@ -25,7 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
-import { editBlock, type EditFrom } from '@/lib/edit-block'
+import { editBlock, editFrom } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
@@ -160,10 +160,6 @@ interface SavedText {
  */
 const changedFrom = (before: SavedText, previous: string | null, text: string): SavedText =>
   before.text === previous ? { ...before, text } : before
-
-/** A save of a block no one gave the text of before overwrites it. */
-const editFrom = (base: string | null): EditFrom =>
-  base === null ? { replaceAll: true } : { base }
 
 /** What `move_block` answers. */
 type MoveAnswer = WithOps<MoveResponse>

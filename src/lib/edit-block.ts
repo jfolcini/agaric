@@ -8,6 +8,10 @@ import { commands } from '@/lib/bindings'
  */
 export type EditFrom = { base: string } | { replaceAll: true }
 
+/** A save of a block no one gave the text of before overwrites it. */
+export const editFrom = (base: string | null): EditFrom =>
+  base === null ? { replaceAll: true } : { base }
+
 /** The `edit_block` command, saying what `toText` was made from. */
 export function editBlock(
   blockId: string,

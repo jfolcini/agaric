@@ -163,7 +163,7 @@ import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation
 import { type AttachmentRow, commands, type OpRef, type PropertyRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { newBlockId } from '@/lib/block-id'
-import { editBlock } from '@/lib/edit-block'
+import { editBlock, editFrom } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { createBlock } from '@/lib/ipc-helpers'
@@ -360,9 +360,7 @@ function commandsApi(
       const sent = pending ? pending.base : (base ?? null)
       try {
         const written = await retryOnPoolBusy(() =>
-          editBlock(id, markdown, sent === null ? { replaceAll: true } : { base: sent }).then(
-            unwrap,
-          ),
+          editBlock(id, markdown, editFrom(sent)).then(unwrap),
         )
         refusedEdits.delete(id)
         markSaved(id)
