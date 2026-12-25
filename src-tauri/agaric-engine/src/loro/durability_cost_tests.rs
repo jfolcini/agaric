@@ -364,7 +364,7 @@ fn kept_sync_blob(snapshot: &[u8], session: &[u8], scale: &str) {
 /// One edit's transaction on the engine `snapshot` rebuilds, without its delta
 /// and with it as stage A saves it.
 async fn edit_transaction(pool: &sqlx::SqlitePool, snapshot: &[u8], target: &str, scale: &str) {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = crate::loro::doc_key::DocKey::from_stored(SPACE);
     let state = super::shared::LoroState::new();
     state
         .registry
@@ -379,7 +379,7 @@ async fn edit_transaction(pool: &sqlx::SqlitePool, snapshot: &[u8], target: &str
         type_a_word(
             state
                 .registry
-                .for_space(&space, DEVICE)
+                .for_doc(&space, DEVICE)
                 .expect("engine")
                 .engine_mut(),
             target,
@@ -395,7 +395,7 @@ async fn edit_transaction(pool: &sqlx::SqlitePool, snapshot: &[u8], target: &str
         type_a_word(
             state
                 .registry
-                .for_space_recording(&space, DEVICE, &state.revert)
+                .for_doc_recording(&space, DEVICE, &state.revert)
                 .expect("engine")
                 .engine_mut(),
             target,
@@ -429,7 +429,7 @@ async fn import_with_its_delta(
     session: &[u8],
     scale: &str,
 ) {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = crate::loro::doc_key::DocKey::from_stored(SPACE);
     let (rows_before, bytes_before) = saved_deltas(pool).await;
     let mut without = Vec::with_capacity(5);
     let mut with = Vec::with_capacity(5);
@@ -485,7 +485,7 @@ async fn cascade_in_its_transaction(
     ids: &[String],
     scale: &str,
 ) {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = crate::loro::doc_key::DocKey::from_stored(SPACE);
     let delete = agaric_store::op_log::OpRecord {
         device_id: DEVICE.into(),
         seq: 1,
@@ -519,7 +519,7 @@ async fn cascade_in_its_transaction(
         let last = ids.last().expect("a block");
         let tombstoned = state
             .registry
-            .for_space(&space, DEVICE)
+            .for_doc(&space, DEVICE)
             .expect("engine")
             .engine_mut()
             .read_deleted_at(last)

@@ -288,6 +288,7 @@ pub async fn rebuild_derived_state(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agaric_engine::loro::doc_key::doc_of;
 
     use crate::commands::blocks::crud::create_block_inner;
     use agaric_core::ulid::BlockId;
@@ -785,7 +786,7 @@ mod tests {
             let mut guard = mat
                 .loro_state()
                 .registry
-                .for_space(&space_id, DEV)
+                .for_doc(&doc_of(&space_id), DEV)
                 .expect("the space's engine");
             guard
                 .engine_mut()
@@ -967,7 +968,7 @@ mod tests {
             let mut guard = mat
                 .loro_state()
                 .registry
-                .for_space(&space_id, DEV)
+                .for_doc(&doc_of(&space_id), DEV)
                 .expect("the space's engine");
             guard
                 .engine_mut()

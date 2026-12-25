@@ -4982,17 +4982,17 @@ mod tests {
         use crate::sync_protocol::loro_sync::apply_remote;
         use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
         use crate::transport::test_support::quic_pair;
+        use agaric_engine::loro::doc_key::DocKey;
         use agaric_engine::loro::registry::LoroEngineRegistry;
-        use agaric_store::space::SpaceId;
 
         const LOCAL: &str = "DEV_LOCAL";
         const REMOTE: &str = "DEV_PEER";
-        let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+        let space = DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV");
         let (page, gone) = ("01HZ0000000000000000PAGE57", "01HZ00000000000000000GONE57");
 
         let resp_registry = LoroEngineRegistry::new();
         let (first, vv_before) = {
-            let mut g = resp_registry.for_space(&space, REMOTE).unwrap();
+            let mut g = resp_registry.for_doc(&space, REMOTE).unwrap();
             let e = g.engine_mut();
             e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
             e.apply_create_block(gone, "content", "doomed", Some(page), 0)
@@ -5015,7 +5015,7 @@ mod tests {
         .await
         .unwrap();
         let purge = {
-            let mut g = resp_registry.for_space(&space, REMOTE).unwrap();
+            let mut g = resp_registry.for_doc(&space, REMOTE).unwrap();
             let e = g.engine_mut();
             e.apply_purge_block(gone).unwrap();
             e.export_update_since(&vv_before).unwrap()

@@ -7,8 +7,8 @@
 use super::loro_sync::{
     ApplyOutcome, apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges_if_last,
 };
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::registry::LoroEngineRegistry;
-use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -27,7 +27,7 @@ async fn pull(
     a: &LoroEngineRegistry,
     space: &str,
 ) -> Vec<agaric_engine::loro::engine::KeptLocalText> {
-    let space = SpaceId::from_trusted(space);
+    let space = DocKey::from_stored(space);
     let vv = b.loro_vv(&space);
     let msg = prepare_outgoing_for_pool(pool, a, &space, "device-A", vv.as_deref())
         .await
@@ -59,7 +59,7 @@ async fn row(pool: &SqlitePool, id: &str) -> (String, Option<String>) {
 
 fn holders(registry: &LoroEngineRegistry, id: &str) -> Vec<String> {
     let mut spaces: Vec<String> = registry
-        .spaces_containing(id)
+        .docs_containing(id)
         .into_iter()
         .map(|space| space.as_str().to_owned())
         .collect();
@@ -93,8 +93,8 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
     let a = LoroEngineRegistry::new();
     for (space, moved_at, title) in [(EARLIER, 10, "moved first"), (LATER, 20, "moved last")] {
         let mut guard = a
-            .for_space(&SpaceId::from_trusted(space), "device-A")
-            .expect("for_space");
+            .for_doc(&DocKey::from_stored(space), "device-A")
+            .expect("for_doc");
         let engine = guard.engine_mut();
         for (id, block_type, content, parent) in [
             (PAGE, "page", title, None),
@@ -128,8 +128,8 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
         "the user sees the copy the end of the pull keeps"
     );
     // The old doc of the third page lands before the pull ends.
-    a.for_space(&SpaceId::from_trusted(EARLIER), "device-A")
-        .expect("for_space")
+    a.for_doc(&DocKey::from_stored(EARLIER), "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_purge_block(SETTLED)
         .expect("A's move took it out of its old doc");
@@ -233,10 +233,10 @@ async fn placed_under_the_page(pool: &SqlitePool, id: &str, created: bool) {
 async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
     let dir = TempDir::new().expect("tempdir");
     let pool = pool_with_both_spaces(&dir).await;
-    let (from, to) = (SpaceId::from_trusted(EARLIER), SpaceId::from_trusted(LATER));
+    let (from, to) = (DocKey::from_stored(EARLIER), DocKey::from_stored(LATER));
     let a = LoroEngineRegistry::new();
     {
-        let mut guard = a.for_space(&from, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&from, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         for (id, block_type, content, under) in [
             (PAGE, "page", "Plan", None),
@@ -253,7 +253,7 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
     pull(&pool, &b, &a, EARLIER).await;
 
     {
-        let mut guard = b.for_space(&from, "device-B").expect("for_space");
+        let mut guard = b.for_doc(&from, "device-B").expect("for_doc");
         let engine = guard.engine_mut();
         engine
             .apply_edit_via_diff_splice(KID, "edited on B")
@@ -268,7 +268,7 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
     placed_under_the_page(&pool, ADDED, true).await;
     placed_under_the_page(&pool, DRAGGED, false).await;
     {
-        let mut guard = a.for_space(&to, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&to, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         engine
             .apply_create_block_at(PAGE, "page", "Plan", None, usize::MAX)
@@ -279,7 +279,7 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
         engine.stamp_moved_at(PAGE, 10).expect("stamp");
     }
     {
-        let mut guard = a.for_space(&from, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&from, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         engine.mark_left_at(PAGE, 10, None).expect("mark");
         engine
@@ -337,23 +337,23 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
 async fn a_block_written_under_a_page_purged_for_good_stays_in_the_trash_7586() {
     let dir = TempDir::new().expect("tempdir");
     let pool = pool_with_both_spaces(&dir).await;
-    let from = SpaceId::from_trusted(EARLIER);
+    let from = DocKey::from_stored(EARLIER);
     let a = LoroEngineRegistry::new();
-    a.for_space(&from, "device-A")
-        .expect("for_space")
+    a.for_doc(&from, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block_at(PAGE, "page", "Plan", None, usize::MAX)
         .expect("create");
     let b = LoroEngineRegistry::new();
     pull(&pool, &b, &a, EARLIER).await;
-    b.for_space(&from, "device-B")
-        .expect("for_space")
+    b.for_doc(&from, "device-B")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block_at(ADDED, "content", "added on B", Some(PAGE), usize::MAX)
         .expect("create");
     placed_under_the_page(&pool, ADDED, true).await;
-    a.for_space(&from, "device-A")
-        .expect("for_space")
+    a.for_doc(&from, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_purge_block(PAGE)
         .expect("purge");

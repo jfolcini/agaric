@@ -320,6 +320,7 @@ pub(crate) mod test_support {
     use sqlx::SqlitePool;
     use tempfile::TempDir;
 
+    use crate::loro::doc_key::doc_of;
     use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 
     pub const DEV: &str = "test-device";
@@ -459,7 +460,7 @@ pub(crate) mod test_support {
     /// Whether `block_id` is a node of `space`'s Loro doc.
     pub fn in_engine(state: &crate::loro::shared::LoroState, space: &str, block_id: &str) -> bool {
         let space = agaric_store::space::SpaceId::from_trusted(space);
-        let mut guard = state.registry.for_space(&space, DEV).unwrap();
+        let mut guard = state.registry.for_doc(&doc_of(&space), DEV).unwrap();
         guard.engine_mut().read_block(block_id).unwrap().is_some()
     }
 }

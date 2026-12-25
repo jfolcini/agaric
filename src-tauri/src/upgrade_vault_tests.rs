@@ -426,7 +426,7 @@ fn the_released_vault_replays_on_its_first_boot_and_not_on_its_second_6521() {
     let registry_versions = |materializer: &crate::materializer::Materializer| {
         let registry = &materializer.loro_state().registry;
         let mut versions: Vec<_> = registry
-            .space_ids()
+            .doc_keys()
             .into_iter()
             .map(|space| (space.as_str().to_owned(), registry.loro_vv(&space)))
             .collect();

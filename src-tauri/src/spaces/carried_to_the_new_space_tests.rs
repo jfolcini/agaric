@@ -5,6 +5,7 @@ use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::tests::deferred_purges;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::{ActiveBlockId, BlockId};
+use agaric_engine::loro::doc_key::doc_of;
 
 const WORK: &str = SPACE_WORK_ULID;
 const PERSONAL: &str = SPACE_PERSONAL_ULID;
@@ -251,7 +252,7 @@ impl Device {
         self.mat
             .loro_state()
             .registry
-            .with_engine(&space, self.id, |engine| {
+            .with_engine(&doc_of(&space), self.id, |engine| {
                 engine.read_deleted_at(block.as_str())
             })
             .unwrap()
@@ -1727,7 +1728,7 @@ async fn move_unmarked(device: &Device, page: &BlockId) {
     let work = agaric_store::space::SpaceId::from_trusted(WORK);
     let registry = &device.mat.loro_state().registry;
     registry
-        .with_engine(&work, device.id, |engine| {
+        .with_engine(&doc_of(&work), device.id, |engine| {
             engine.apply_purge_block(page.as_str())
         })
         .unwrap()

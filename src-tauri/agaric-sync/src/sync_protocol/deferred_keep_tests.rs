@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use super::loro_sync::{
     Swept, apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges_if_last,
 };
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::registry::LoroEngineRegistry;
-use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -34,7 +34,7 @@ const TAG: &str = "01HZ0000000000000000KEEPW9";
 struct Devices {
     pool: SqlitePool,
     b: LoroEngineRegistry,
-    space: SpaceId,
+    space: DocKey,
     _dir: TempDir,
 }
 
@@ -55,7 +55,7 @@ async fn b_writes_then_awaits_the_purge_of(
     let pool = init_pool(&dir.path().join("deferred_keep.db"))
         .await
         .expect("init_pool");
-    let space = SpaceId::from_trusted(SPACE);
+    let space = DocKey::from_stored(SPACE);
     for sql in [
         "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'space', ?1)",
         "INSERT INTO spaces (id) VALUES (?1)",
@@ -68,7 +68,7 @@ async fn b_writes_then_awaits_the_purge_of(
     }
     let a = LoroEngineRegistry::new();
     {
-        let mut guard = a.for_space(&space, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&space, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         for (id, block_type, content, parent) in [
             (PAGE, "page", "Groceries", None),
@@ -94,8 +94,8 @@ async fn b_writes_then_awaits_the_purge_of(
     dev.pull_from(&a).await;
     write(&dev).await;
     for id in purged {
-        a.for_space(&dev.space, "device-A")
-            .expect("for_space")
+        a.for_doc(&dev.space, "device-A")
+            .expect("for_doc")
             .engine_mut()
             .apply_purge_block(id)
             .expect("A purges it");
@@ -718,8 +718,8 @@ async fn a_block_tagged_before_its_purge_arrived_is_kept() {
     let dev = b_writes_then_awaits_the_purge_of(&[PAGE], async |dev| {
         dev.tag(KID).await;
         dev.b
-            .for_space(&dev.space, "device-B")
-            .expect("for_space")
+            .for_doc(&dev.space, "device-B")
+            .expect("for_doc")
             .engine_mut()
             .apply_add_tag(KID, TAG)
             .expect("tag it in the doc");
@@ -744,8 +744,8 @@ async fn a_block_edited_before_its_purge_arrived_is_kept() {
             .await
             .expect("edit the row");
         dev.b
-            .for_space(&dev.space, "device-B")
-            .expect("for_space")
+            .for_doc(&dev.space, "device-B")
+            .expect("for_doc")
             .engine_mut()
             .apply_edit_content(KID, 0, 4, "milk, two bottles")
             .expect("edit it in the doc");

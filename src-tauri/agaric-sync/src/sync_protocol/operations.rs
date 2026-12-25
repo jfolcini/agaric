@@ -483,7 +483,7 @@ pub fn check_reset_required(
     use std::collections::HashMap;
 
     // Index our local per-space vv bytes for O(1) lookup by space.
-    let local_by_space: HashMap<&agaric_store::space::SpaceId, &[u8]> = local_loro_vvs
+    let local_by_space: HashMap<&agaric_engine::loro::doc_key::DocKey, &[u8]> = local_loro_vvs
         .iter()
         .map(|s| (&s.space_id, s.vv.as_slice()))
         .collect();

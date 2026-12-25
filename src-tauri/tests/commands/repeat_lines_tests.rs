@@ -7,6 +7,7 @@
 
 use crate::prelude::*;
 use crate::repeat_cancel_tests::Vault;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 use agaric_store::space::SpaceId;
 use agaric_sync::sync_protocol::loro_sync::{
@@ -743,10 +744,11 @@ async fn a_page_that_repeats_brings_its_lines() {
 async fn sync(from: &Vault, to: &Vault, space: &SpaceId) {
     settle(&from.mat).await;
     let (sender, receiver) = (from.mat.loro_state(), to.mat.loro_state());
-    let message = prepare_outgoing_for_pool(&from.pool, &sender.registry, space, from.dev, None)
-        .await
-        .unwrap()
-        .unwrap();
+    let message =
+        prepare_outgoing_for_pool(&from.pool, &sender.registry, &doc_of(space), from.dev, None)
+            .await
+            .unwrap()
+            .unwrap();
     let outcome = apply_remote(&to.pool, &receiver.registry, to.dev, message)
         .await
         .unwrap();

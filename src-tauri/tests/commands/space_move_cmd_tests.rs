@@ -8,6 +8,7 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 
 struct Fixture {
     pool: SqlitePool,
@@ -216,7 +217,7 @@ impl Fixture {
             .mat
             .loro_state()
             .registry
-            .for_space(&space, DEV)
+            .for_doc(&doc_of(&space), DEV)
             .expect("the space's doc");
         let engine = guard.engine_mut();
         engine.contains_block(block.as_str()).then(|| {

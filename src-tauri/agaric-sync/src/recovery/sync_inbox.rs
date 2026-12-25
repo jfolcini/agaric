@@ -291,8 +291,8 @@ async fn replay_space_batches(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::engine::LoroEngine;
-    use agaric_store::space::SpaceId;
     use agaric_store::test_support::init_pool;
     use tempfile::TempDir;
 
@@ -421,7 +421,7 @@ mod tests {
     async fn replay_streams_all_rows_across_multiple_chunks_1574() {
         use crate::recovery::replay::REPLAY_CHUNK_SIZE;
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         // 205 — spans 2 chunks.
         let row_count = usize::try_from(REPLAY_CHUNK_SIZE).expect("chunk size fits usize") + 5;
@@ -492,7 +492,7 @@ mod tests {
         // rows were queued. If this ever widens, the seeding drifted back to
         // the artificial mutually-concurrent shape.
         let mut guard = registry
-            .for_space(&space, "device-B")
+            .for_doc(&space, "device-B")
             .expect("engine for space");
         assert_eq!(
             guard.engine_mut().checkpoint_frontiers().len(),
@@ -517,7 +517,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_tx_failure_after_successful_import_clears_nothing_3164_review() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let (_parent_id, block_ids, blobs) = chained_update_blobs(3);
         for bytes in &blobs {
@@ -548,7 +548,7 @@ mod tests {
         // asserting an import failure rather than a post-import tx failure.
         {
             let mut guard = registry
-                .for_space(&space, "device-B")
+                .for_doc(&space, "device-B")
                 .expect("engine for space A");
             assert!(
                 guard
@@ -587,7 +587,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_import_whose_projection_failed_has_its_delta_once_its_slots_clear_6521() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let (_parent_id, _block_ids, blobs) = chained_update_blobs(3);
         for bytes in &blobs {
             seed_inbox(&pool, space.as_str(), bytes, None).await;
@@ -718,7 +718,7 @@ mod tests {
 
         let (pool, _dir) = test_pool().await;
         let block = block_id_for(1);
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
         let mut peer = LoroEngine::with_peer_id("device-A").expect("engine");
@@ -936,7 +936,7 @@ mod tests {
         };
 
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let registry = LoroEngineRegistry::new();
         let peer = registry
             .with_engine(&space, "device-B", |engine| {
@@ -978,7 +978,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_clears_every_slot_of_a_space_3164() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let (parent_id, block_ids, blobs) = chained_update_blobs(4);
         for bytes in &blobs {
@@ -1031,7 +1031,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_partial_failure_preserves_535_invariant_3164() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let (_parent_id, block_ids, blobs) = chained_update_blobs(3);
         // Poison blob: not a Loro blob at all, so neither the batch import nor
@@ -1091,7 +1091,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_part_projects_what_it_clears() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let (_parent_id, mut block_ids, mut blobs) = chained_update_blobs(4);
         let mut poison = blobs.pop().expect("four blobs");
@@ -1139,7 +1139,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_a_purge_purges_and_keeps() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let (page, old, new) = (block_id_for(1), block_id_for(2), block_id_for(3));
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
@@ -1162,7 +1162,7 @@ mod tests {
         assert_eq!(replayed, 1, "this device holds the peer's page");
 
         registry
-            .for_space(&space, "device-B")
+            .for_doc(&space, "device-B")
             .expect("engine")
             .engine_mut()
             .apply_create_block(&new, "content", "written on B", Some(&page), 1)
@@ -1216,7 +1216,7 @@ mod tests {
         );
 
         let (kept_page, in_trash) = {
-            let mut guard = registry.for_space(&space, "device-B").expect("engine");
+            let mut guard = registry.for_doc(&space, "device-B").expect("engine");
             let engine = guard.engine_mut();
             let kept_page = engine
                 .read_parent(&new)
@@ -1253,7 +1253,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn retry_after_a_failed_projection_sweeps_what_the_batch_purged() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let (page, block) = (block_id_for(1), block_id_for(2));
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
@@ -1336,8 +1336,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batches_each_space_separately_3164() {
         let (pool, _dir) = test_pool().await;
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted("01HZ000000000000000000SPB0");
+        let space_a = DocKey::from_stored(SPACE_A);
+        let space_b = DocKey::from_stored("01HZ000000000000000000SPB0");
 
         let (_parent, a_ids, a_blobs) = chained_update_blobs(2);
         let b_id = block_id_for(500);
@@ -1373,7 +1373,7 @@ mod tests {
         // Space B's engine must hold ONLY space B's block — proof the grouping
         // routed each batch to its own per-space engine.
         let mut guard = registry
-            .for_space(&space_b, "device-B")
+            .for_doc(&space_b, "device-B")
             .expect("engine for space B");
         assert!(
             guard
@@ -1401,7 +1401,7 @@ mod tests {
     async fn replay_tolerates_purged_space_row_1574() {
         let (pool, _dir) = test_pool().await;
         // A space id that is deliberately ABSENT from the `spaces` table.
-        let purged = SpaceId::from_trusted("01HZ0000000000000000PURGED");
+        let purged = DocKey::from_stored("01HZ0000000000000000PURGED");
         let bid = block_id_for(7);
         let bytes = snapshot_with_block(&bid, "device-purged");
         seed_inbox(&pool, purged.as_str(), &bytes, None).await;
@@ -1447,7 +1447,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_null_purged_ids_slot_behaves_as_before_2292() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let bid = block_id_for(3);
         let bytes = snapshot_with_block(&bid, "device-null");
 
@@ -1488,7 +1488,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_fires_inbound_fts_fanout_for_changed_blocks_2541() {
         let (pool, _dir) = test_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let bid = block_id_for(9);
 
         // The block already exists in SQL with OLD content, and is already

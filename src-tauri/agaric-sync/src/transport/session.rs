@@ -434,7 +434,7 @@ mod tests {
     use sqlx::SqlitePool;
     use tempfile::TempDir;
 
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     use super::*;
     use crate::apply_host::ApplyHost;
@@ -1038,7 +1038,7 @@ mod tests {
     const LORO_SPACE: &str = "01HZ5761SPACEXXXXXXXXXXXXX";
 
     fn loro_sync(snapshot: bool, bytes: Vec<u8>) -> SyncMessage {
-        let space_id = SpaceId::from_trusted(LORO_SPACE);
+        let space_id = DocKey::from_stored(LORO_SPACE);
         let protocol_version = LORO_SYNC_PROTOCOL_VERSION;
         let msg = if snapshot {
             LoroSyncMessage::Snapshot {
@@ -1181,7 +1181,7 @@ mod tests {
         let mut pair = quic_pair().await;
         let header = LoroSyncChunkedHeader::Snapshot {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted(LORO_SPACE),
+            space_id: DocKey::from_stored(LORO_SPACE),
             size_bytes: 64,
         };
         let is_last = true;

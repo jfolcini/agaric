@@ -383,6 +383,7 @@ mod tests {
     use crate::commands::history::undo_page_group_inner;
     use crate::db::init_pool;
     use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID, bootstrap_spaces_for_test};
+    use agaric_engine::loro::doc_key::doc_of;
     use agaric_engine::repair::UNREACHABLE_PAGE_TITLE;
     use tempfile::TempDir;
 
@@ -764,7 +765,11 @@ mod tests {
         repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
         let held = {
             let space = agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID);
-            let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+            let mut guard = mat
+                .loro_state()
+                .registry
+                .for_doc(&doc_of(&space), DEV)
+                .unwrap();
             guard.engine_mut().read_attachments(&page).unwrap()
         };
         mat.shutdown();
@@ -1015,7 +1020,10 @@ mod tests {
 
     fn engine_of(mat: &Materializer, space: &str) -> agaric_engine::loro::registry::EngineGuard {
         let space = agaric_store::space::SpaceId::from_trusted(space);
-        mat.loro_state().registry.for_space(&space, DEV).unwrap()
+        mat.loro_state()
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .unwrap()
     }
 
     /// Drop `block` from its space's engine and nowhere else: a purge of the
@@ -1129,7 +1137,7 @@ mod tests {
         let space_id = agaric_store::space::SpaceId::from_trusted(&space);
         assert!(
             rebooted
-                .for_space(&space_id, DEV)
+                .for_doc(&doc_of(&space_id), DEV)
                 .unwrap()
                 .engine_mut()
                 .contains_block(lost),
@@ -1187,7 +1195,7 @@ mod tests {
             op_log_rows(&pool).await,
             sql_blocks(&pool).await,
             snapshots().await,
-            mat.loro_state().registry.loro_vv(&space_id),
+            mat.loro_state().registry.loro_vv(&doc_of(&space_id)),
         );
 
         let missing = hydrate_engine_missing_blocks_once(&pool, DEV, &mat)
@@ -1200,7 +1208,7 @@ mod tests {
                 op_log_rows(&pool).await,
                 sql_blocks(&pool).await,
                 snapshots().await,
-                mat.loro_state().registry.loro_vv(&space_id),
+                mat.loro_state().registry.loro_vv(&doc_of(&space_id)),
             ),
             before,
             "no op, no block row, no snapshot, no engine change"

@@ -4,6 +4,7 @@
 use super::bootstrap::SPACE_PERSONAL_ULID;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 use agaric_store::space::SpaceId;
 
@@ -87,12 +88,16 @@ impl Device {
             .mat
             .loro_state()
             .registry
-            .with_engine(&SpaceId::from_trusted(SPACE_PERSONAL_ULID), self.id, |e| {
-                let live = e.live_block_ids().unwrap();
-                let mut under = e.children_ordered_block_ids(Some(parent.as_str())).unwrap();
-                under.retain(|id| live.contains(id));
-                under
-            })
+            .with_engine(
+                &doc_of(&SpaceId::from_trusted(SPACE_PERSONAL_ULID)),
+                self.id,
+                |e| {
+                    let live = e.live_block_ids().unwrap();
+                    let mut under = e.children_ordered_block_ids(Some(parent.as_str())).unwrap();
+                    under.retain(|id| live.contains(id));
+                    under
+                },
+            )
             .unwrap();
         assert_eq!(
             doc, rows,

@@ -32,7 +32,7 @@ pub(crate) mod divergence;
 /// `"DEV/SEQ"`).  `op` is the typed payload; the dispatcher mirrors
 /// it onto the per-space `LoroEngine`.
 ///
-/// `space_id` is the engine partition key — every op carries an
+/// `doc_key` is the engine partition key — every op carries an
 /// implicit space (its block's owning page resolves to one space)
 /// and the registry holds one engine per space.
 ///
@@ -59,7 +59,7 @@ pub fn engine_apply(
     op_id: &str,
     op: &agaric_store::op::OpPayload,
     device_id: &str,
-    space_id: &agaric_store::space::SpaceId,
+    doc_key: &crate::loro::doc_key::DocKey,
     op_created_at: &str,
     state: &crate::loro::shared::LoroState,
 ) {
@@ -67,14 +67,14 @@ pub fn engine_apply(
     // registry by field access rather than an exhaustive destructure.
     let registry = &state.registry;
 
-    let mut guard = match registry.for_space_recording(space_id, device_id, &state.revert) {
+    let mut guard = match registry.for_doc_recording(doc_key, device_id, &state.revert) {
         Ok(g) => g,
         Err(e) => {
             tracing::warn!(
-                space_id = %space_id,
+                doc_key = %doc_key,
                 device_id,
                 error = %e,
-                "engine_apply: registry.for_space failed; skipping",
+                "engine_apply: registry.for_doc failed; skipping",
             );
             // Failing to reach the engine here silently diverges the
             // LoroDoc mirror from the SQL source of truth. Emit the dedicated,
@@ -82,7 +82,7 @@ pub fn engine_apply(
             divergence::record(
                 op_id,
                 op.op_type_str(),
-                &format!("registry.for_space failed: {e}"),
+                &format!("registry.for_doc failed: {e}"),
             );
             return;
         }

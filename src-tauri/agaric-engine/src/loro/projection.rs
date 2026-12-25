@@ -2619,6 +2619,7 @@ fn stamped_at(cohort: Vec<String>, deleted_at: i64) -> DeletedAtReprojection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loro::doc_key::doc_of;
     use crate::loro::engine::PropertyValue;
     use agaric_core::ulid::BlockId;
     use agaric_store::op::SetPropertyPayload;
@@ -6496,8 +6497,8 @@ mod tests {
             (SPACE_1, BLOCK_A, "kept"),
         ] {
             registry
-                .for_space(&SpaceId::from_trusted(space), "dev-a")
-                .expect("for_space")
+                .for_doc(&doc_of(&SpaceId::from_trusted(space)), "dev-a")
+                .expect("for_doc")
                 .engine_mut()
                 .apply_add_page_alias(page, alias)
                 .expect("claim");

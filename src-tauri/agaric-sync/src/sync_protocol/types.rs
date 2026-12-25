@@ -27,7 +27,7 @@ pub struct DeviceHead {
 /// snapshot for that space — the field is purely an optimisation hint.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpaceVersionVector {
-    pub space_id: agaric_store::space::SpaceId,
+    pub space_id: agaric_engine::loro::doc_key::DocKey,
     pub vv: Vec<u8>,
 }
 
@@ -435,7 +435,7 @@ impl From<OpTransfer> for OpRecord {
 /// 2. **`LoroSync`** — zero or more, sent by the responder only, after
 ///    it has processed the initiator's `HeadExchange`. Each message
 ///    carries one [`LoroSyncMessage`] (Snapshot or Update) for one
-///    [`agaric_store::space::SpaceId`]; `is_last: true` on the final
+///    [`agaric_engine::loro::doc_key::DocKey`]; `is_last: true` on the final
 ///    per-space message tells the receiver to transition to
 ///    `SyncComplete`. Loro's CRDT import converges concurrent edits.
 ///
@@ -639,7 +639,7 @@ pub enum SyncMessage {
     /// Loro-CRDT-based sync wire envelope.
     ///
     /// Carries one [`LoroSyncMessage`] (Snapshot or Update) per
-    /// [`agaric_store::space::SpaceId`]. Sent zero-or-more times by the responder
+    /// [`agaric_engine::loro::doc_key::DocKey`]. Sent zero-or-more times by the responder
     /// only (the streamer), after it processes the initiator's
     /// `HeadExchange`. The `is_last` flag tells the receiver this is the
     /// final per-space message of the batch so it can transition to

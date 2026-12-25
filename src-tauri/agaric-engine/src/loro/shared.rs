@@ -69,7 +69,7 @@ pub struct LoroState {
     /// Per-tx engine-rollback log. Armed by a
     /// [`RevertScope`](crate::loro::revert::RevertScope) for the duration of a
     /// single-op `apply_op`; the mutation handlers'
-    /// [`for_space_recording`](crate::loro::registry::LoroEngineRegistry::for_space_recording)
+    /// [`for_doc_recording`](crate::loro::registry::LoroEngineRegistry::for_doc_recording)
     /// calls capture each touched space's pre-op checkpoint into it, and the
     /// scope rewinds them if the SQL tx aborts. One un-keyed slot suffices
     /// because engine mutations are serialised by the `BEGIN IMMEDIATE` write
@@ -97,8 +97,8 @@ impl Default for LoroState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loro::doc_key::DocKey;
     use agaric_core::ulid::BlockId;
-    use agaric_store::space::SpaceId;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
@@ -112,22 +112,22 @@ mod tests {
     fn separate_states_are_isolated_in_one_process_a() {
         let state_a = LoroState::new();
         let state_b = LoroState::new();
-        let space = SpaceId::from_trusted(SPACE);
+        let space = DocKey::from_stored(SPACE);
         let block = BlockId::from_trusted("01HZ00000000000000000ISOA1");
 
         {
             let mut g = state_a
                 .registry
-                .for_space(&space, "device-a")
-                .expect("for_space a");
+                .for_doc(&space, "device-a")
+                .expect("for_doc a");
             g.engine_mut()
                 .apply_create_block(block.as_str(), "content", "only in A", None, 0)
                 .expect("create in A");
         }
         let mut g = state_b
             .registry
-            .for_space(&space, "device-b")
-            .expect("for_space b");
+            .for_doc(&space, "device-b")
+            .expect("for_doc b");
         assert!(
             g.engine_mut()
                 .read_block(block.as_str())
@@ -144,13 +144,10 @@ mod tests {
     #[test]
     fn separate_states_are_isolated_in_one_process_b() {
         let state = LoroState::new();
-        let space = SpaceId::from_trusted(SPACE);
+        let space = DocKey::from_stored(SPACE);
         let block = BlockId::from_trusted("01HZ00000000000000000ISOB1");
 
-        let mut g = state
-            .registry
-            .for_space(&space, "device-b")
-            .expect("for_space");
+        let mut g = state.registry.for_doc(&space, "device-b").expect("for_doc");
         g.engine_mut()
             .apply_create_block(block.as_str(), "content", "fresh", None, 0)
             .expect("create");

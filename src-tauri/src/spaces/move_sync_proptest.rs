@@ -15,6 +15,7 @@
 //! equal A's, B's own rows exist exactly for the pages A did not purge, and
 //! nothing waits.
 
+use agaric_engine::loro::doc_key::doc_of;
 use proptest::prelude::*;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -377,7 +378,7 @@ impl Vaults {
         let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing_for_pool(
             &self.pool_a,
             &self.mat_a.loro_state().registry,
-            &SpaceId::from_trusted(self.spaces[space].as_str()),
+            &doc_of(&SpaceId::from_trusted(self.spaces[space].as_str())),
             "device-A",
             None,
         )
@@ -447,7 +448,7 @@ impl Vaults {
         .unwrap();
         let registry = &self.mat_b.loro_state().registry;
         ids.into_iter()
-            .filter(|id| registry.spaces_containing(id).is_empty())
+            .filter(|id| registry.docs_containing(id).is_empty())
             .collect()
     }
 
@@ -492,7 +493,7 @@ impl Vaults {
                 let mut guard = mat
                     .loro_state()
                     .registry
-                    .for_space(&SpaceId::from_trusted(space.as_str()), device)
+                    .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), device)
                     .unwrap();
                 let engine = guard.engine_mut();
                 let mut live = engine.live_block_ids().unwrap();

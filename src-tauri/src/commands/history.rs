@@ -1,5 +1,6 @@
 //! History command handlers.
 
+use agaric_engine::loro::doc_key::{DocKey, doc_of};
 use sqlx::SqlitePool;
 use tracing::instrument;
 
@@ -360,14 +361,14 @@ async fn reverse_move_in_engine(
         return Ok(None);
     };
     let parent = p.new_parent_id.as_ref();
-    let space_id = doc_with(&state.registry, &p.block_id, parent, space_id);
+    let doc_key = doc_with(&state.registry, &p.block_id, parent, doc_of(&space_id));
     let placed = agaric_store::op::MoveBlockPayload {
         new_index: Some(i64::try_from(slot).unwrap_or(i64::MAX)),
         ..p.clone()
     };
     // Records a rollback checkpoint, so an aborted undo rewinds the engine.
     let moved = agaric_engine::apply::loro_apply::move_block_in_engine(
-        state, device_id, &space_id, &placed,
+        state, device_id, &doc_key, &placed,
     )?;
     if moved.is_none() {
         tracing::warn!(
@@ -411,7 +412,7 @@ fn reverse_op_timestamp(reverse_payload: &OpPayload) -> i64 {
 /// block SQL has soft-deleted), which has to repair the engine before the
 /// space syncs, and holds the WHOLE space back when it cannot.
 ///
-/// `space_id` is the caller's `resolve_doc_space` with `in_trash`: a peer may
+/// `doc_key` is the caller's `resolve_doc_space` with `in_trash`: a peer may
 /// have trashed the block since, and its tag and property reverses still have
 /// to reach that peer. A `None` space warns and leaves the SQL write as the
 /// durable outcome — identical to the reverse-move fallback.
@@ -423,11 +424,11 @@ fn reverse_op_timestamp(reverse_payload: &OpPayload) -> i64 {
 fn drive_reverse_engine(
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
-    space_id: Option<agaric_store::space::SpaceId>,
+    doc_key: Option<DocKey>,
     op_label: &str,
     apply: impl FnOnce(&mut agaric_engine::loro::engine::LoroEngine) -> Result<(), AppError>,
 ) -> Result<(), AppError> {
-    let Some(space_id) = space_id else {
+    let Some(doc_key) = doc_key else {
         tracing::warn!(
             op = op_label,
             "reverse {op_label}: space unresolved; SQL reversed without engine \
@@ -437,7 +438,7 @@ fn drive_reverse_engine(
     };
     let mut guard = state
         .registry
-        .for_space_recording(&space_id, device_id, &state.revert)?;
+        .for_doc_recording(&doc_key, device_id, &state.revert)?;
     apply(guard.engine_mut())?;
     drop(guard);
     Ok(())
@@ -1116,7 +1117,7 @@ async fn apply_reverse_delete_block(
         agaric_store::block_descendants::DescendantWalkFilter::Active,
     )
     .await?;
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     // Borrowed serialization (`to_string(&cohort)`) so `cohort` stays
     // alive for the engine fan-out below; `serde_json::Error` converts to
     // `AppError::Json`.
@@ -1141,7 +1142,7 @@ async fn apply_reverse_delete_block(
     // currently-live ids — identical membership to the `deleted_at IS
     // NULL` SQL guard above.
     let deleted_at_str = now.to_string();
-    drive_reverse_engine(state, device_id, space_id, "delete_block", |engine| {
+    drive_reverse_engine(state, device_id, doc_key, "delete_block", |engine| {
         for id in &cohort {
             if engine.read_block(id)?.is_some() {
                 engine.apply_delete_block(id, &deleted_at_str)?;
@@ -1355,8 +1356,8 @@ async fn apply_reverse_restore_block(
     // set; restoring the ancestor chain mirrors the forward path's
     // `dispatch_restored` so a later reproject does
     // not re-delete the reconnected ancestors in SQL.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "restore_block", |engine| {
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, doc_key, "restore_block", |engine| {
         for id in &restored {
             engine.apply_restore_block(id)?;
         }
@@ -1403,8 +1404,8 @@ async fn apply_reverse_edit_block(
     // `apply_edit_block_via_loro`. `apply_edit_via_diff_splice` computes
     // the minimal diff from the engine's CURRENT content to `to_text`.
     // The present-guard mirrors the forward path's block-absent fallback.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "edit_block", |engine| {
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, doc_key, "edit_block", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_edit_via_diff_splice(block_id_str, &p.to_text)?;
         }
@@ -1434,8 +1435,8 @@ async fn apply_reverse_add_tag(
     // Mirror the tag association into the per-space engine's
     // `block_tags` map (idempotent, per-key LWW), matching the forward
     // `apply_add_tag_via_loro`, so the exported CRDT carries the tag.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "add_tag", |engine| {
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, doc_key, "add_tag", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_add_tag(block_id_str, tag_id_str)?;
         }
@@ -1465,8 +1466,8 @@ async fn apply_reverse_remove_tag(
     // Mirror the tag removal into the per-space engine (idempotent
     // — no-ops when the tag is absent), matching the forward
     // `apply_remove_tag_via_loro`.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "remove_tag", |engine| {
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, doc_key, "remove_tag", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_remove_tag(block_id_str, tag_id_str)?;
         }
@@ -1605,8 +1606,8 @@ async fn apply_reverse_set_property(
     // enter the engine map on the forward path, so they are driven here too.
     // `PropertyValue::from(p)` recovers the native typed value by the same
     // precedence the forward path uses.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "set_property", |engine| {
+    let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, doc_key, "set_property", |engine| {
         if engine.read_block(p.block_id.as_str())?.is_some() {
             let value = agaric_engine::loro::engine::PropertyValue::from(p);
             engine.apply_set_property_typed(p.block_id.as_str(), &p.key, &value)?;
@@ -1639,8 +1640,8 @@ async fn apply_reverse_delete_property(
     // `apply_delete_property_via_loro`. The `space` key is EXCLUDED: it is
     // column-backed and never in the engine property map.
     if p.key != agaric_store::op::SPACE_PROPERTY_KEY {
-        let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-        drive_reverse_engine(state, device_id, space_id, "delete_property", |engine| {
+        let doc_key = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+        drive_reverse_engine(state, device_id, doc_key, "delete_property", |engine| {
             if engine.read_block(p.block_id.as_str())?.is_some() {
                 engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
             }

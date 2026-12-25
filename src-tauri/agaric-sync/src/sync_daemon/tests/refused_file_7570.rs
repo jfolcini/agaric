@@ -7,8 +7,8 @@
 
 use super::*;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_store::op::{AddAttachmentPayload, OpPayload};
-use agaric_store::space::SpaceId;
 
 const SPACE: &str = "01HZ7570SPACEXXXXXXXXXXXXX";
 const BLOCK: &str = "01HZ7570BLOCKXXXXXXXXXXXXX";
@@ -26,7 +26,7 @@ fn file_path() -> String {
 /// `holder` adds the attachment and its copy is then damaged; `asker` learns
 /// of the attachment by a pull, in which it asks for the file and refuses it.
 async fn holder_with_a_damaged_copy(holder: &Device2141, asker: &Device2141) {
-    let space = SpaceId::from_trusted(SPACE);
+    let space = DocKey::from_stored(SPACE);
     let ts = 1_736_942_400_000;
     make_local_edit_602(
         &holder.pool,

@@ -9,6 +9,7 @@
 //! and the fan-out metric).
 
 use super::*;
+use crate::loro::doc_key::{DocKey, doc_of};
 
 /// The single apply-projection entry point shared by the single-op REMOTE path
 /// (`apply_op`, `advance_cursor = true`) and the LOCAL command sites
@@ -190,10 +191,10 @@ pub async fn advance_apply_cursor(
 /// on the replay task) while keeping a handle to drain it. The `HashSet` dedupes
 /// repeated touches of the same group; drain order is irrelevant (each reproject
 /// writes the final dense ranks for its own group). The `parent` key is
-/// space-qualified because the `None` (top-level) key would otherwise collide
-/// across spaces, as in [`ChunkAccumulator`].
+/// document-qualified because the `None` (top-level) key would otherwise
+/// collide across documents, as in [`ChunkAccumulator`].
 type ReplayDirtySet =
-    std::sync::Arc<std::sync::Mutex<std::collections::HashSet<(String, Option<String>)>>>;
+    std::sync::Arc<std::sync::Mutex<std::collections::HashSet<(DocKey, Option<String>)>>>;
 
 #[derive(Debug, Clone, Default)]
 pub struct ReplayDirtyParents(ReplayDirtySet);
@@ -204,18 +205,18 @@ impl ReplayDirtyParents {
         Self::default()
     }
 
-    /// Record a `(space_id, parent)` sibling group touched while replaying.
+    /// Record a `(document, parent)` sibling group touched while replaying.
     /// Idempotent: the `HashSet` dedupes repeated touches of the same group.
-    pub fn record(&self, space_id: &str, parent: Option<&str>) {
+    pub fn record(&self, doc_key: DocKey, parent: Option<&str>) {
         self.0
             .lock()
             .expect("ReplayDirtyParents mutex poisoned")
-            .insert((space_id.to_string(), parent.map(str::to_string)));
+            .insert((doc_key, parent.map(str::to_string)));
     }
 
     /// Take the dirty-parent set, leaving it empty. Returned in arbitrary
     /// order; the reproject is order-independent.
-    pub fn drain(&self) -> Vec<(String, Option<String>)> {
+    pub fn drain(&self) -> Vec<(DocKey, Option<String>)> {
         let mut set = self.0.lock().expect("ReplayDirtyParents mutex poisoned");
         std::mem::take(&mut *set).into_iter().collect()
     }
@@ -240,7 +241,7 @@ pub enum ApplyMode {
     #[default]
     Normal,
     /// Boot replay: skip the inline reproject and record the touched
-    /// `(space_id, parent)` group into the sink for one end-of-replay pass.
+    /// `(document, parent)` group into the sink for one end-of-replay pass.
     ReplaySuppressed(ReplayDirtyParents),
     /// A retried replay op: replay routing, with the inline reproject, since
     /// no end-of-replay pass is left to drain a sink.
@@ -271,7 +272,7 @@ impl ApplyMode {
 /// and flushes it before it commits:
 ///
 /// 1. **Dense-position reprojection** (`reproject_dense_positions`): a create
-///    records its `(space, parent)` group, and the flush re-ranks each group
+///    records its `(document, parent)` group, and the flush re-ranks each group
 ///    once, in the order its engine holds then. Dense ranks are a function of
 ///    that order alone, so the result is the one the last create's own re-rank
 ///    would have written, and an op that re-ranks the group inline in between
@@ -296,15 +297,15 @@ pub struct ChunkAccumulator {
     /// The sibling groups to re-rank, keyed `(space_id, parent)`. The space is
     /// part of the key because a transaction may create top-level blocks
     /// (`None` parent) in two spaces.
-    reproject_groups: std::collections::HashSet<(String, Option<String>)>,
+    reproject_groups: std::collections::HashSet<(DocKey, Option<String>)>,
     /// Distinct pages whose `pages_cache` counts are recomputed at flush.
     affected_pages: std::collections::HashSet<String>,
 }
 
 impl ChunkAccumulator {
     /// Record a sibling group a create just added a block to.
-    pub fn record_reproject(&mut self, space_id: String, parent: Option<String>) {
-        self.reproject_groups.insert((space_id, parent));
+    pub fn record_reproject(&mut self, doc_key: DocKey, parent: Option<String>) {
+        self.reproject_groups.insert((doc_key, parent));
     }
 
     /// Add many affected page ids at once.
@@ -320,9 +321,8 @@ impl ChunkAccumulator {
         conn: &mut sqlx::SqliteConnection,
         registry: &crate::loro::registry::LoroEngineRegistry,
     ) -> Result<(), AppError> {
-        for (space_id, parent) in &self.reproject_groups {
-            let space = agaric_store::space::SpaceId::from_trusted(space_id);
-            let ordered = registry.children_ordered_block_ids(&space, parent.as_deref())?;
+        for (doc_key, parent) in &self.reproject_groups {
+            let ordered = registry.children_ordered_block_ids(doc_key, parent.as_deref())?;
             crate::loro::projection::reproject_dense_positions(conn, &ordered).await?;
         }
         if !self.affected_pages.is_empty() {
@@ -353,7 +353,7 @@ impl ChunkAccumulator {
 /// `apply_delete_block` is per-block-id only. Empty unless the op was
 /// `DeleteBlock`; includes the seed for the same reason.
 ///
-/// `delete_space_id` is captured alongside `deleted_cohort` because
+/// `delete_doc` is captured alongside `deleted_cohort` because
 /// `resolve_block_space` filters `deleted_at IS NULL`: once the SQL UPDATE has
 /// stamped the cohort, a lookup would return `None` for every row. That is the
 /// asymmetry with `restored_cohort`, which is alive again after its UPDATE so
@@ -376,22 +376,22 @@ pub struct ApplyEffects {
     /// these onto the engine. Empty unless the op was `RestoreBlock` and an
     /// ancestor chain existed.
     pub restored_ancestors: Vec<String>,
-    /// The space both restore fan-outs mirror into, set only when boot
+    /// The document both restore fan-outs mirror into, set only when boot
     /// replay rebuilt the cohort from the engine. `None` resolves the
-    /// seed's space once the restore's UPDATE has run.
-    pub restore_space_id: Option<agaric_store::space::SpaceId>,
+    /// seed's once the restore's UPDATE has run.
+    pub restore_doc: Option<DocKey>,
     /// Block ids soft-deleted by a `DeleteBlock` apply: seed AND every active
     /// descendant the SQL CTE walked. Empty unless the op was `DeleteBlock`.
     /// Captured BEFORE the UPDATE so the `descendants_cte_active!()` filter still
     /// matches (afterwards every cohort row has `deleted_at IS NOT NULL`), except
     /// on boot replay, which reads the engine.
     pub deleted_cohort: Vec<String>,
-    /// Space id resolved for the `DeleteBlock` seed at PRE-UPDATE time (on boot
+    /// Document resolved for the `DeleteBlock` seed at PRE-UPDATE time (on boot
     /// replay, from the seed's own `space_id`). `None` for every other op type
     /// and for deletes of blocks with no resolvable space (rare, pre-spaces
     /// data). Required because `resolve_block_space` filters
     /// `deleted_at IS NULL`.
-    pub delete_space_id: Option<agaric_store::space::SpaceId>,
+    pub delete_doc: Option<DocKey>,
     /// Blocks whose INHERITED tombstone a `MoveBlock`'s un-sweep re-derived,
     /// with the `deleted_at` the move's tail settled on. Empty for every op type
     /// other than `MoveBlock`, and for every `MoveBlock` whose subject was not a
@@ -403,7 +403,7 @@ pub struct ApplyEffects {
     /// move that produces the clear runs on the arm with no engine. Fanned out
     /// by `materializer::handlers::apply::dispatch_unswept_cohort`.
     pub unswept_cohort: Vec<UnsweptBlock>,
-    /// Space id for [`Self::unswept_cohort`], resolved with
+    /// Document for [`Self::unswept_cohort`], resolved with
     /// `resolve_soft_deleted_block_space`, NOT `resolve_block_space`, which
     /// filters `deleted_at IS NULL` and would answer `None` for the rows the
     /// sweep re-stamped.
@@ -417,7 +417,7 @@ pub struct ApplyEffects {
     /// skipped and metered on the same counter as the delete/restore fan-outs'
     /// unresolved-space skip. The purge helper resolves the same way for the same
     /// reason.
-    pub unswept_space_id: Option<agaric_store::space::SpaceId>,
+    pub unswept_doc: Option<DocKey>,
     /// Every id under a `MoveBlock` whose tail moved the SUBJECT across the
     /// live/tombstoned line, in either direction: the un-sweep's clears, the
     /// sweep's stamps, and a clear-then-restamp. Their `fts_blocks` membership
@@ -757,12 +757,12 @@ async fn apply_delete_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: DeleteBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay && let Some(space) = replayed_cascade_space(conn, state, record, &p.block_id).await? {
+    if replay && let Some(doc_key) = replayed_cascade_doc(conn, state, record, &p.block_id).await? {
         effects.deleted_cohort = {
-            let mut guard = state.registry.for_space(&space, &record.device_id)?;
+            let mut guard = state.registry.for_doc(&doc_key, &record.device_id)?;
             engine_cohort(guard.engine_mut(), p.block_id.as_str(), None)?
         };
-        effects.delete_space_id = Some(space);
+        effects.delete_doc = Some(doc_key);
         set_deleted_at(conn, &effects.deleted_cohort, Some(record.created_at)).await?;
         return Ok(PreOpState::Deferred);
     }
@@ -780,9 +780,9 @@ async fn apply_delete_block_op(
     // `deleted_at IS NOT NULL`, so a fresh `resolve_block_space`
     // call would return `None` — see `ApplyEffects` doc).
     effects.deleted_cohort = collect_delete_cohort(conn, &p).await?;
-    effects.delete_space_id = agaric_store::space::resolve_block_space(&mut *conn, &p.block_id)
+    effects.delete_doc = agaric_store::space::resolve_block_space(&mut *conn, &p.block_id)
         .await?
-        .map(|space| doc_with(&state.registry, &p.block_id, None, space));
+        .map(|space| doc_with(&state.registry, &p.block_id, None, doc_of(&space)));
     apply_delete_block_via_loro(conn, state, &record.device_id, &p, record.created_at).await?;
 
     Ok(PreOpState::Deferred)
@@ -798,15 +798,15 @@ async fn apply_restore_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay && let Some(space) = replayed_cascade_space(conn, state, record, &p.block_id).await? {
+    if replay && let Some(doc_key) = replayed_cascade_doc(conn, state, record, &p.block_id).await? {
         {
-            let mut guard = state.registry.for_space(&space, &record.device_id)?;
+            let mut guard = state.registry.for_doc(&doc_key, &record.device_id)?;
             let engine = guard.engine_mut();
             let mark = p.deleted_at_ref.to_string();
             effects.restored_cohort = engine_cohort(engine, p.block_id.as_str(), Some(&mark))?;
             effects.restored_ancestors = engine_deleted_ancestors(engine, p.block_id.as_str())?;
         }
-        effects.restore_space_id = Some(space);
+        effects.restore_doc = Some(doc_key);
         set_deleted_at(conn, &effects.restored_cohort, None).await?;
         set_deleted_at(conn, &effects.restored_ancestors, None).await?;
         crate::materializer::seed_restored_cohort_repairs_tx(
@@ -855,27 +855,28 @@ async fn apply_restore_block_op(
     Ok(PreOpState::Deferred)
 }
 
-/// The space whose engine shows the cascade of a replayed delete or restore.
+/// The document whose engine shows the cascade of a replayed delete or restore.
 /// `None` when that engine does not hold the block, which sends the op down the
 /// live path, over SQL alone: SQL already names the space of a later move in the
 /// tail, and that move's replay seeds the new space's engine from SQL.
-async fn replayed_cascade_space(
+async fn replayed_cascade_doc(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
     block_id: &agaric_core::ulid::BlockId,
-) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
+) -> Result<Option<DocKey>, AppError> {
     let Some(space) =
         agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, block_id).await?
     else {
         return Ok(None);
     };
+    let doc_key = doc_of(&space);
     let held = state
         .registry
-        .for_space(&space, &record.device_id)?
+        .for_doc(&doc_key, &record.device_id)?
         .engine_mut()
         .contains_block(block_id.as_str());
-    Ok(held.then_some(space))
+    Ok(held.then_some(doc_key))
 }
 
 /// The cascade of a replayed delete or restore: `seed`'s subtree reached
@@ -1016,8 +1017,10 @@ async fn apply_move_block_op(
         // the half that still needs mirroring. The denormalized
         // `blocks.space_id` survives a soft delete either way, which is
         // the same reason the purge path reads it.
-        effects.unswept_space_id =
-            agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id).await?;
+        effects.unswept_doc =
+            agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id)
+                .await?
+                .map(|space| doc_of(&space));
     }
 
     Ok(pre_state)

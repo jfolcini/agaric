@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::soft_delete;
 
 // ======================================================================
@@ -754,8 +755,8 @@ async fn add_tag_orphan_adoption_hydrates_tag_into_space_engine() {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     let tag_in_engine = guard
         .engine_mut()
         .read_block("F26_TAG")

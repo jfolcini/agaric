@@ -2,6 +2,7 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::PropertyValue;
 use agaric_store::op::OpRef;
 
@@ -100,7 +101,7 @@ async fn options(pool: &SqlitePool, key: &str) -> Option<String> {
 fn doc_value(mat: &Materializer, block: &str, key: &str) -> Option<PropertyValue> {
     mat.loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_property_holders(key)
@@ -113,7 +114,7 @@ fn doc_value(mat: &Materializer, block: &str, key: &str) -> Option<PropertyValue
 fn doc_options(mat: &Materializer, key: &str) -> Option<String> {
     mat.loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_property_def(key)

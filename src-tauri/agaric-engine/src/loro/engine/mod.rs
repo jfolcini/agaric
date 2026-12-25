@@ -579,7 +579,7 @@ impl LoroEngine {
     /// [`peer_id_for_epoch`] so a post-snapshot-RESET engine never
     /// re-mints `(peer, counter)` ids that collide with the device's
     /// pre-reset op history still held by peers. Production callers
-    /// (`LoroEngineRegistry::for_space`, `rehydrate_registry`) pass the
+    /// (`LoroEngineRegistry::for_doc`, `rehydrate_registry`) pass the
     /// registry's current epoch, loaded from `app_settings` at boot and
     /// bumped inside the RESET transaction.
     pub fn with_peer_id_epoch(device_id: &str, epoch: u64) -> Result<Self, AppError> {

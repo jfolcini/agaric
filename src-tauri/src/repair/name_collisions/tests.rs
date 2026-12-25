@@ -210,7 +210,7 @@ async fn sync(from: &Device, to: &Device, space: &str) {
     let message = prepare_outgoing_for_pool(
         &from.pool,
         &from.mat.loro_state().registry,
-        &SpaceId::from_trusted(space),
+        &doc_of(&SpaceId::from_trusted(space)),
         from.id,
         None,
     )

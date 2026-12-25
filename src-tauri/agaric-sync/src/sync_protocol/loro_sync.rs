@@ -45,8 +45,8 @@ use sqlx::SqlitePool;
 
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::registry::{InboundSync, LoroEngineRegistry};
-use agaric_store::space::SpaceId;
 use loro::{Counter, PeerID, VersionVector};
 
 /// Run a CPU-bound CRDT encode/decode closure so it does not stall the
@@ -100,7 +100,7 @@ const EXPORT_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
 /// inside `cpu_block_in_place`.
 async fn export_settled<T>(
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     device_id: &str,
     mut export: impl FnMut(&mut agaric_engine::loro::engine::LoroEngine) -> T,
 ) -> Result<T, AppError> {
@@ -136,7 +136,7 @@ async fn export_settled<T>(
 pub enum ApplyOutcome {
     /// The message was imported into the engine (and, for Update /
     /// Snapshot variants, projected into SQL).  Carries the targeted
-    /// [`SpaceId`] so the caller can invalidate per-space caches, plus the
+    /// [`DocKey`] so the caller can invalidate per-space caches, plus the
     /// set of block ids the import actually changed.
     ///
     /// `changed_blocks` is exactly the id set `apply_remote` already
@@ -146,7 +146,7 @@ pub enum ApplyOutcome {
     /// O(vault) `RebuildFtsIndex` on every inbound sync message.
     Imported {
         /// Per-space scope of the imported message.
-        space_id: SpaceId,
+        space_id: DocKey,
         /// Block ids the import changed (may be empty for a no-op import).
         /// A block the import took out of the doc is not among them: its
         /// rows wait for [`sweep_deferred_purges`].
@@ -177,7 +177,7 @@ pub enum ApplyOutcome {
     /// [`super::types::SyncMessage::ResetRequired`]).
     SnapshotFallbackRequested {
         /// Per-space scope of the rejected message.
-        space_id: SpaceId,
+        space_id: DocKey,
         /// Human-readable reason — surfaced in `SyncEvent::Error` /
         /// `SyncMessage::ResetRequired::reason` for log + telemetry.
         reason: String,
@@ -309,7 +309,7 @@ pub fn classify_from_vv_reachability(
 pub async fn prepare_outgoing(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     device_id: &str,
     peer_vv: Option<&[u8]>,
     sql_deleted: &std::collections::HashSet<String>,
@@ -440,7 +440,7 @@ fn tombstone_live(
 async fn write_sql_tombstones_onto_engine(
     tx: &mut agaric_store::db::WriteTx,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     device_id: &str,
     ids: &[String],
 ) -> Result<(Result<(), AppError>, bool), AppError> {
@@ -484,7 +484,7 @@ async fn write_sql_tombstones_onto_engine(
 pub(super) async fn mirror_sql_tombstones_onto_engine(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     device_id: &str,
     stale_ids: &[String],
 ) -> Result<bool, AppError> {
@@ -543,7 +543,7 @@ pub(super) async fn mirror_sql_tombstones_onto_engine(
 pub async fn prepare_outgoing_for_pool(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     device_id: &str,
     peer_vv: Option<&[u8]>,
 ) -> Result<Option<LoroSyncMessage>, AppError> {
@@ -585,7 +585,7 @@ static EXPORT_REFUSAL_REPORTED: std::sync::atomic::AtomicBool =
 /// The report an export round owes the frontend for the spaces the freshness gate
 /// refused: one on every round that refused a space, and one empty
 /// report on the first round after it that refused none.
-pub fn export_refusal_report(refused: &[SpaceId]) -> Option<crate::sync_events::SyncEvent> {
+pub fn export_refusal_report(refused: &[DocKey]) -> Option<crate::sync_events::SyncEvent> {
     let reported_before =
         EXPORT_REFUSAL_REPORTED.swap(!refused.is_empty(), std::sync::atomic::Ordering::Relaxed);
     (reported_before || !refused.is_empty()).then(|| crate::sync_events::SyncEvent::ExportRefused {
@@ -602,7 +602,7 @@ fn gate_inbound_message(
     registry: &LoroEngineRegistry,
     device_id: &str,
     message: LoroSyncMessage,
-) -> Result<std::ops::ControlFlow<ApplyOutcome, (SpaceId, Vec<u8>)>, AppError> {
+) -> Result<std::ops::ControlFlow<ApplyOutcome, (DocKey, Vec<u8>)>, AppError> {
     match message {
         LoroSyncMessage::Snapshot {
             protocol_version,
@@ -664,7 +664,7 @@ fn gate_inbound_message(
 /// Returns an [`ApplyOutcome`]:
 ///
 /// * [`ApplyOutcome::Imported`] — engine import + SQL projection
-///   succeeded; the carried [`SpaceId`] lets the caller invalidate
+///   succeeded; the carried [`DocKey`] lets the caller invalidate
 ///   per-space caches (FE event emission, agenda recompute, etc.).
 /// * [`ApplyOutcome::SnapshotFallbackRequested`] — the
 ///   message was a [`LoroSyncMessage::Update`] whose `from_vv` is
@@ -1006,7 +1006,7 @@ pub async fn resolve_changed_page_ids(
 /// connection is already on its way back to the pool.
 async fn report_parent_fk_violation(
     pool: &SqlitePool,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     parent_edges: &[(&str, &str)],
     err: &sqlx::Error,
 ) {
@@ -1238,7 +1238,7 @@ async fn project_pass_defs(
     tx: &mut sqlx::SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     def_keys: &[String],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     use agaric_engine::loro::projection::{
@@ -1247,7 +1247,8 @@ async fn project_pass_defs(
     if def_keys.is_empty() {
         return Ok(Vec::new());
     }
-    let declared = agaric_engine::block_ops::load_value_types(&mut *tx, space_id.as_str()).await?;
+    let declared =
+        agaric_engine::block_ops::load_value_types(&mut *tx, space_id.space().as_str()).await?;
     let changes = registry.with_engine(space_id, device_id, |engine| {
         let mut changes = Vec::with_capacity(def_keys.len());
         for key in def_keys {
@@ -1268,10 +1269,17 @@ async fn project_pass_defs(
     })??;
     let mut retyped = Vec::new();
     for (key, def, holders) in &changes {
-        project_property_def_to_sql(&mut *tx, space_id.as_str(), key, def.as_ref()).await?;
+        project_property_def_to_sql(&mut *tx, space_id.space().as_str(), key, def.as_ref()).await?;
         let value_type = def.as_ref().map(|def| def.value_type.as_str());
         retyped.extend(
-            reproject_key_values(&mut *tx, space_id.as_str(), key, value_type, holders).await?,
+            reproject_key_values(
+                &mut *tx,
+                space_id.space().as_str(),
+                key,
+                value_type,
+                holders,
+            )
+            .await?,
         );
     }
     Ok(retyped)
@@ -1297,7 +1305,7 @@ async fn project_pass_defs(
 /// (purge-only imports reach this tx solely for Pass D + the inbox DELETE).
 async fn project_pass_a(
     tx: &mut sqlx::SqliteConnection,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     changed_blocks: &[agaric_core::ulid::BlockId],
     block_states: &[ProjectedBlockState],
 ) -> Result<(), AppError> {
@@ -1308,12 +1316,12 @@ async fn project_pass_a(
     let value_types = if changed_blocks.is_empty() {
         std::collections::HashMap::new()
     } else {
-        agaric_engine::block_ops::load_value_types(&mut *tx, space_id.as_str()).await?
+        agaric_engine::block_ops::load_value_types(&mut *tx, space_id.space().as_str()).await?
     };
     let space_block = usize::from(
         changed_blocks
             .first()
-            .is_some_and(|b| b.as_str() == space_id.as_str()),
+            .is_some_and(|b| b.as_str() == space_id.space().as_str()),
     );
     let (space_ids, rest_ids) = changed_blocks.split_at(space_block);
     let (space_states, rest_states) = block_states.split_at(space_block);
@@ -1323,7 +1331,8 @@ async fn project_pass_a(
             // upsert that writes the refreshed dense `position` (and it is a full
             // core-column upsert, so it correctly creates the row if SQL somehow
             // never had one — this never turns a missing row into a silent no-op).
-            project_block_full_to_sql(&mut *tx, space_id, block_id, snapshot_opt.as_ref()).await?;
+            project_block_full_to_sql(&mut *tx, space_id.space(), block_id, snapshot_opt.as_ref())
+                .await?;
         }
         for (block_id, (_, full_state)) in ids.iter().zip(states) {
             // Re-project the block's properties: mirrors remote
@@ -1413,7 +1422,7 @@ async fn begin_projection_tx(pool: &SqlitePool) -> Result<agaric_store::db::Writ
 /// collected for the post-commit engine fan-out below.
 async fn project_pass_c(
     tx: &mut sqlx::SqliteConnection,
-    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    engine: (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &[agaric_core::ulid::BlockId],
     block_states: &[ProjectedBlockState],
 ) -> Result<Vec<String>, AppError> {
@@ -1496,7 +1505,7 @@ async fn project_pass_d(
         .collect();
     unheld.sort_unstable();
     unheld.dedup();
-    unheld.retain(|id| registry.spaces_containing(id).is_empty());
+    unheld.retain(|id| registry.docs_containing(id).is_empty());
     defer_to_the_sweep(tx, &unheld).await
 }
 
@@ -1530,10 +1539,10 @@ pub(super) async fn defer_to_the_sweep(
 /// tombstones that swept, by space.
 async fn defer_doubled_blocks(
     tx: &mut sqlx::SqliteConnection,
-    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &[agaric_core::ulid::BlockId],
     left: &[agaric_core::ulid::BlockId],
-) -> Result<Vec<(SpaceId, Vec<String>)>, AppError> {
+) -> Result<Vec<(DocKey, Vec<String>)>, AppError> {
     let changed: Vec<&str> = changed_blocks
         .iter()
         .map(agaric_core::ulid::BlockId::as_str)
@@ -1543,7 +1552,7 @@ async fn defer_doubled_blocks(
     doubled.extend(left.iter().map(agaric_core::ulid::BlockId::as_str));
     doubled.sort_unstable();
     doubled.dedup();
-    let mut elsewhere: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
+    let mut elsewhere: std::collections::BTreeMap<DocKey, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     for id in doubled {
         let copies = registry.copies_of(id);
@@ -1568,7 +1577,7 @@ async fn defer_doubled_blocks(
 /// their FKs need. Returns Pass C's swept tombstones.
 pub(super) async fn project_passes_abc(
     tx: &mut sqlx::SqliteConnection,
-    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    engine: (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &[agaric_core::ulid::BlockId],
     block_states: &[ProjectedBlockState],
 ) -> Result<Vec<String>, AppError> {
@@ -1596,9 +1605,9 @@ pub(super) async fn keep_latest_moves(
     use agaric_engine::loro::registry::latest_move;
 
     let (registry, _) = engines;
-    let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
+    let mut kept: std::collections::BTreeMap<DocKey, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
-    let mut losing: Vec<(&str, SpaceId)> = Vec::new();
+    let mut losing: Vec<(&str, DocKey)> = Vec::new();
     let mut moved_at = std::collections::HashMap::new();
     let mut winners = std::collections::HashMap::new();
     for id in deferred {
@@ -1621,7 +1630,7 @@ pub(super) async fn keep_latest_moves(
             .or_default()
             .push(agaric_core::ulid::BlockId::from_trusted(id));
     }
-    let stale_copies: std::collections::HashSet<(&str, &SpaceId)> =
+    let stale_copies: std::collections::HashSet<(&str, &DocKey)> =
         losing.iter().map(|(id, stale)| (*id, stale)).collect();
     for (id, stale) in &losing {
         let winner = &winners[id];
@@ -1641,7 +1650,7 @@ pub(super) async fn keep_latest_moves(
     }
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
-        if registry.spaces_containing(id).contains(space_id) {
+        if registry.docs_containing(id).contains(space_id) {
             let saw = what_put_it_there(registry, device_id, id, &winners[id])?;
             let left_at = moved_at[id].map(|at| (at, saw.map(|(_, saw)| saw)));
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
@@ -1653,7 +1662,7 @@ pub(super) async fn keep_latest_moves(
     // device that had not seen the later move. It goes with the kept copy.
     for (block, parent) in under_losing {
         let block = agaric_core::ulid::BlockId::from_trusted(&block);
-        if registry.spaces_containing(block.as_str()).is_empty()
+        if registry.docs_containing(block.as_str()).is_empty()
             && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
             changed.push(block);
@@ -1668,7 +1677,7 @@ pub(super) async fn reproject_rows(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
-    by_space: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>>,
+    by_space: std::collections::BTreeMap<DocKey, Vec<agaric_core::ulid::BlockId>>,
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let (registry, _) = engines;
     let mut changed = Vec::new();
@@ -1689,14 +1698,14 @@ async fn tombstone_in_engine(
     tx: &mut sqlx::SqliteConnection,
     (registry, revert): agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     swept: &[String],
 ) -> Result<(), AppError> {
     if swept.is_empty() {
         return Ok(());
     }
     let tombstones = sql_tombstones(tx, swept).await?;
-    let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
+    let mut guard = registry.for_doc_recording(space_id, device_id, revert)?;
     tombstone_live(guard.engine_mut(), &tombstones)
 }
 
@@ -1750,7 +1759,7 @@ async fn project_pass_dropped(
     let mut healed = Vec::new();
     if new_rows.any {
         healed = agaric_engine::loro::projection::project_dropped_refs(tx, |space, key| {
-            registry.property_holders(&SpaceId::from_trusted(space), key)
+            registry.property_holders(&DocKey::from_stored(space), key)
         })
         .await?;
     }
@@ -1941,7 +1950,10 @@ async fn seed_kept_pages(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
-    pages: Vec<(agaric_engine::loro::engine::KeptLocalText, SpaceId)>,
+    pages: Vec<(
+        agaric_engine::loro::engine::KeptLocalText,
+        agaric_store::space::SpaceId,
+    )>,
 ) -> Result<Vec<agaric_engine::loro::engine::KeptLocalText>, AppError> {
     let mut kept = Vec::with_capacity(pages.len());
     for (page, space_id) in pages {
@@ -1957,13 +1969,13 @@ async fn seed_kept_pages(
 /// first, so every sibling's `space_id` subquery in Pass A already
 /// resolves; the delta's order is otherwise kept.
 fn project_space_block_first(
-    space_id: &SpaceId,
+    space_id: &DocKey,
     changed_blocks: &mut [agaric_core::ulid::BlockId],
     block_states: &mut [ProjectedBlockState],
 ) {
     if let Some(i) = changed_blocks
         .iter()
-        .position(|b| b.as_str() == space_id.as_str())
+        .position(|b| b.as_str() == space_id.space().as_str())
     {
         changed_blocks[..=i].rotate_right(1);
         block_states[..=i].rotate_right(1);
@@ -1996,7 +2008,7 @@ fn project_space_block_first(
 /// (`insert_held_delta`).
 async fn clear_inbox_slots(
     tx: &mut sqlx::SqliteConnection,
-    (registry, _, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (registry, _, space_id): (&LoroEngineRegistry, &str, &DocKey),
     clearable_ids: &[i64],
     engine_delta: Option<&[u8]>,
 ) -> Result<(), AppError> {
@@ -2023,7 +2035,7 @@ async fn clear_inbox_slots(
 async fn commit_projection(
     mut tx: agaric_store::db::WriteTx,
     pool: &SqlitePool,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     block_states: &[ProjectedBlockState],
     changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
@@ -2064,7 +2076,7 @@ pub(super) async fn fan_out_swept_tombstones(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     swept: &[String],
 ) {
     if swept.is_empty() {
@@ -2226,7 +2238,7 @@ async fn refresh_tag_inheritance(pool: &SqlitePool, tags: TagRefresh) {
 /// and costs nothing as a single statement.
 async fn backfill_missing_ancestors(
     tx: &mut sqlx::SqliteConnection,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     ancestor_candidates: &[agaric_core::ulid::BlockId],
     ancestor_states: Vec<ProjectedBlockState>,
     changed_blocks: &mut Vec<agaric_core::ulid::BlockId>,
@@ -2333,7 +2345,7 @@ type ProjectedBlockState = (
 fn read_projection_states(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     changed_blocks: &[agaric_core::ulid::BlockId],
     rank_only_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<ProjectionStates, AppError> {
@@ -2387,7 +2399,7 @@ pub(super) fn read_projection_states_from(
     // acquisition would block on the engine mutex while this connection
     // holds SQLite's `BEGIN IMMEDIATE` writer lock — but that is the
     // ordering the LOCAL apply path already takes on every single op
-    // (`apply_*_via_loro` calls `for_space_recording` with the caller's
+    // (`apply_*_via_loro` calls `for_doc_recording` with the caller's
     // write tx open), and the reverse edge cannot exist anywhere:
     // `EngineGuard` is `!Send`, pinned by the compile-time tripwire in
     // `loro::registry`, so no async code can hold the engine mutex across
@@ -2496,7 +2508,7 @@ type HealingDelta = (
 fn healing_fallback_delta(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
 ) -> Result<HealingDelta, AppError> {
     let (full, defs) = registry.with_engine(space_id, device_id, |engine| {
         Ok::<_, AppError>((engine.live_blocks_preorder(), engine.read_property_defs()?))
@@ -2513,7 +2525,7 @@ fn healing_fallback_delta(
 /// short-circuit" section of [`import_and_project`] for the trust rule.
 async fn noop_import_is_trusted(
     pool: &SqlitePool,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     inbox_ids: &[i64],
     delivery: InboundDeliveryKind,
 ) -> Result<bool, AppError> {
@@ -2647,7 +2659,7 @@ async fn stamp_purged_tombstone(
 fn clearable_slot_ids(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     inbox_ids: &[i64],
     require_covered: &[(i64, Vec<(PeerID, Counter)>)],
     pending_changes: &[(PeerID, Counter, Counter)],
@@ -2728,7 +2740,7 @@ type ImportedWithDelta = (
 fn import_payload_into_engine(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     payload: agaric_engine::loro::engine::ImportPayload<'_>,
 ) -> Result<ImportedWithDelta, AppError> {
     cpu_block_in_place(|| {
@@ -2852,7 +2864,7 @@ pub(crate) async fn import_and_project(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     payload: agaric_engine::loro::engine::ImportPayload<'_>,
     inbox_ids: &[i64],
     tombstone_purged: &[agaric_core::ulid::BlockId],
@@ -2912,7 +2924,7 @@ pub(crate) async fn import_and_project(
 /// whose op-log DOES cover the frontier (the ordinary echo) is unaffected.
 async fn clear_trusted_noop_slots(
     pool: &SqlitePool,
-    (registry, _, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (registry, _, space_id): (&LoroEngineRegistry, &str, &DocKey),
     unsaved_delta: &mut Option<Vec<u8>>,
     clearable_ids: &[i64],
 ) -> Result<(), AppError> {
@@ -2932,7 +2944,7 @@ async fn clear_trusted_noop_slots(
 /// in front, and the space's own block first of all.
 async fn states_in_projection_order(
     tx: &mut sqlx::SqliteConnection,
-    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &mut Vec<agaric_core::ulid::BlockId>,
     rank_only: &[agaric_core::ulid::BlockId],
 ) -> Result<Vec<ProjectedBlockState>, AppError> {
@@ -2969,7 +2981,7 @@ async fn import_and_project_saving(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &SpaceId,
+    space_id: &DocKey,
     // ONE inbound blob (the live `apply_remote` shape) or a whole boot-
     // replay batch imported as a single diff-producing unit. Everything after
     // the import is payload-agnostic — the passes below project the UNION the
@@ -3136,7 +3148,7 @@ async fn import_and_project_saving(
 /// leftover write-ahead inbox row `(space_id, bytes, inbox_id)`.
 ///
 /// Thin `pub(crate)` wrapper so the recovery module doesn't need to
-/// reconstruct a [`SpaceId`] or know the projection internals. Returns the
+/// reconstruct a [`DocKey`] or know the projection internals. Returns the
 /// changed block ids so the caller can fan out the SAME
 /// inbound cache/FTS rebuilds the live path fires after `apply_remote`
 /// (`Materializer::enqueue_inbound_sync_rebuilds` (app-side, via the `ApplyHost` trait)) —
@@ -3187,7 +3199,7 @@ pub async fn replay_inbox_row(
     // though the re-imported engine delta is now empty.
     tombstone_purged: &[agaric_core::ulid::BlockId],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
-    let space = SpaceId::from_trusted(space_id);
+    let space = DocKey::from_stored(space_id);
 
     // Mirror `apply_remote`'s own-peer fork guard. `apply_remote`
     // refuses to even write a forked blob into the inbox, but a slot
@@ -3391,7 +3403,7 @@ async fn replay_accepted_slots_individually(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space: &SpaceId,
+    space: &DocKey,
     accepted: &[InboxSlot],
     blobs: &[Vec<u8>],
     out: &mut BatchReplayOutcome,
@@ -3500,7 +3512,7 @@ async fn account_batch_survivors(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space: &SpaceId,
+    space: &DocKey,
     declared_end_vv: &[(i64, Vec<(PeerID, Counter)>)],
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
@@ -3547,12 +3559,12 @@ async fn gate_replay_slots(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space: &SpaceId,
+    space: &DocKey,
     slots: Vec<InboxSlot>,
     out: &mut BatchReplayOutcome,
 ) -> Result<(Vec<InboxSlot>, Vec<(i64, Vec<(PeerID, Counter)>)>), AppError> {
     // `space.as_str()` for the log field, like every sibling here: it is the
-    // uppercase spelling `SpaceId::from_trusted` normalises to (invariant #8),
+    // uppercase spelling `DocKey::from_stored` normalises to (invariant #8),
     // so two log lines for one space cannot differ in case.
     let gates = {
         let blob_refs: Vec<&[u8]> = slots.iter().map(|s| s.bytes.as_slice()).collect();
@@ -3666,7 +3678,7 @@ pub async fn replay_inbox_batch(
     if slots.is_empty() {
         return Ok(out);
     }
-    let space = SpaceId::from_trusted(space_id);
+    let space = DocKey::from_stored(space_id);
 
     let (mut accepted, declared_end_vv) =
         gate_replay_slots(pool, registry, device_id, &space, slots, &mut out).await?;

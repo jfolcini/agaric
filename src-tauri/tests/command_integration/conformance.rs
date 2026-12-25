@@ -82,6 +82,7 @@
 
 use super::common::*;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::{DocKey, doc_of};
 use agaric_store::op::{
     AddTagPayload, CreateBlockPayload, DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload,
     MoveBlockPayload, OpPayload, PurgeBlockPayload, RemoveTagPayload, RestoreBlockPayload,
@@ -313,7 +314,7 @@ async fn seed_property_def(
     let space = agaric_store::space::SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("seed def engine");
     guard
         .engine_mut()
@@ -340,7 +341,7 @@ fn seed_block_into_engine(state: &agaric_engine::loro::shared::LoroState, b: &Va
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     state
         .registry
-        .seed(&space, DEV, |engine| {
+        .seed(&doc_of(&space), DEV, |engine| {
             engine.apply_create_block(&id, block_type, content, parent_id.as_deref(), position)
         })
         .expect("seed apply_create_block into engine");
@@ -888,23 +889,25 @@ async fn verify_fixture_engine_parity(
     // single-space conformance scope" actually meant.
     //
     // The own-id fallback applies ONLY to a block with a SQL row. A block with
-    // no row is PURGED, and `Registry::for_space` creates an engine on miss, so
+    // no row is PURGED, and `Registry::for_doc` creates an engine on miss, so
     // keying a purged id by itself would open a fresh empty doc — under which
     // `read_block` answers `None` and the satellites below answer `[]` by
     // construction, making the purge half of this guard vacuous. A purged
     // block's node and satellites, if they leaked, are still in whichever doc
     // it lived in, so search the spaces the registry ALREADY holds
-    // (`space_ids()` does not create) and answer from the first that has it.
-    let space_of = |id: &str| -> SpaceId {
+    // (`doc_keys()` does not create) and answer from the first that has it.
+    let doc_key_of = |id: &str| -> DocKey {
         match sql_blocks.get(id) {
             // A block that IS a space is not a member of itself.
-            Some(block) => SpaceId::from_trusted(block.space_id.as_deref().unwrap_or(id)),
+            Some(block) => doc_of(&SpaceId::from_trusted(
+                block.space_id.as_deref().unwrap_or(id),
+            )),
             None => state
                 .registry
-                .space_ids()
+                .doc_keys()
                 .into_iter()
-                .find(|space| {
-                    state.registry.for_space(space, DEV).is_ok_and(|mut guard| {
+                .find(|doc_key| {
+                    state.registry.for_doc(doc_key, DEV).is_ok_and(|mut guard| {
                         let engine = guard.engine_mut();
                         engine.read_block(id).is_ok_and(|row| row.is_some())
                             || engine
@@ -913,14 +916,14 @@ async fn verify_fixture_engine_parity(
                             || engine.read_tags(id).is_ok_and(|t| !t.is_empty())
                     })
                 })
-                .unwrap_or_else(|| SpaceId::from_trusted(TEST_SPACE_ID)),
+                .unwrap_or_else(|| doc_of(&SpaceId::from_trusted(TEST_SPACE_ID))),
         }
     };
     let engine_for = |id: &str| {
         state
             .registry
-            .for_space(&space_of(id), DEV)
-            .expect("for_space (conformance parity)")
+            .for_doc(&doc_key_of(id), DEV)
+            .expect("for_doc (conformance parity)")
     };
 
     let fail = |detail: String| {
@@ -1239,8 +1242,8 @@ fn verify_removed_value_in_engine(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (negative parity)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (negative parity)");
     let engine = guard.engine_mut();
     let fail = |detail| Err(format!("fixture '{fixture_name}': {detail}"));
 
@@ -2330,7 +2333,10 @@ async fn move_same_parent_tail_clamp_matches_fe_new_index() {
     // SQL-only fallback (which never clamps and never touches the engine).
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             guard
                 .engine_mut()
@@ -2446,7 +2452,10 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
     //     new block and orders it at the HEAD of S1's children.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let snap = guard
             .engine_mut()
             .read_block(&new_id)
@@ -3542,7 +3551,10 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
     // post-commit (the in-tx apply reached only the seed BP).
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let engine = guard.engine_mut();
         assert!(
             engine.read_deleted(&bc).expect("engine read_deleted(BC)"),
@@ -3671,7 +3683,10 @@ async fn local_edit_block_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine already has the edit.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let snap = guard
             .engine_mut()
             .read_block(&target)
@@ -3767,7 +3782,10 @@ async fn local_set_property_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine has the property.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let v = guard
             .engine_mut()
             .read_property_typed(&target, "status")
@@ -3863,7 +3881,10 @@ async fn local_add_tag_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine has the tag.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let tags = guard.engine_mut().read_tags(&target).expect("read_tags");
         drop(guard);
         assert!(
@@ -4014,7 +4035,10 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
     //     BOTH parents: A2 left A's children; A2 sits between B1 and B2 in B.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let a_order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(pa.as_str()))
@@ -4231,7 +4255,10 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     //     and the engine kept all three LIVE, so this would FAIL on C and G.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [&p, &c, &g] {
             let deleted = guard.engine_mut().read_deleted(id).expect("read_deleted");
             assert!(
@@ -4274,7 +4301,10 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
         let live: Vec<String> = {
-            let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+            let mut guard = state
+                .registry
+                .for_doc(&doc_of(&space), DEV)
+                .expect("for_doc");
             guard.engine_mut().live_block_ids().expect("live_block_ids")
         };
         let sql_deleted_set: std::collections::HashSet<String> =
@@ -4309,7 +4339,10 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     // ENGINE — the whole cohort is restored (read_deleted false).
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [&p, &c, &g] {
             let deleted = guard.engine_mut().read_deleted(id).expect("read_deleted");
             assert!(

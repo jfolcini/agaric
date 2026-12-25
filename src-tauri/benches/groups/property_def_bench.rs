@@ -28,6 +28,7 @@
 //! Benches 5 to 11 print, once and untimed, the op log payload and the Loro
 //! update their op costs.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::time::{Duration, Instant};
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
@@ -474,7 +475,7 @@ async fn undeclare(pool: &SqlitePool, registry: &LoroEngineRegistry) {
         .await
         .unwrap();
     registry
-        .for_space(&SpaceId::from_trusted(RETYPE_SPACE), BENCH_DEVICE)
+        .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
         .unwrap()
         .engine_mut()
         .apply_set_property_def(RETYPE_KEY, None)
@@ -494,7 +495,7 @@ fn bench_create_property_def_over_held_values(c: &mut Criterion) {
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
         registry.install_engine(
-            SpaceId::from_trusted(RETYPE_SPACE),
+            doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
             holders_engine(BENCH_DEVICE, n),
         );
 
@@ -502,7 +503,7 @@ fn bench_create_property_def_over_held_values(c: &mut Criterion) {
         // and the rewrite keeps every one.
         rt.block_on(async {
             let held = registry
-                .for_space(&SpaceId::from_trusted(RETYPE_SPACE), BENCH_DEVICE)
+                .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
                 .unwrap()
                 .engine_mut()
                 .read_property_holders(RETYPE_KEY)
@@ -560,7 +561,7 @@ async fn import_declaration(
         BENCH_DEVICE,
         LoroSyncMessage::Update {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted(RETYPE_SPACE),
+            space_id: doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
             from_vv: from_vv.to_vec(),
             bytes: bytes.to_vec(),
         },
@@ -590,7 +591,7 @@ async fn unimport(pool: &SqlitePool, registry: &LoroEngineRegistry, b: &LoroEngi
         .await
         .unwrap();
     registry.install_engine(
-        SpaceId::from_trusted(RETYPE_SPACE),
+        doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
         b.fork_staging().unwrap(),
     );
 }
@@ -699,7 +700,7 @@ async fn print_op_cost(pool: &SqlitePool, registry: &LoroEngineRegistry, op_type
     .await
     .unwrap();
     let update = registry
-        .for_space(&SpaceId::from_trusted(RETYPE_SPACE), BENCH_DEVICE)
+        .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
         .unwrap()
         .engine_mut()
         .export_update_since(vv)
@@ -712,7 +713,7 @@ async fn print_op_cost(pool: &SqlitePool, registry: &LoroEngineRegistry, op_type
 
 fn doc_vv(registry: &LoroEngineRegistry) -> Vec<u8> {
     registry
-        .for_space(&SpaceId::from_trusted(RETYPE_SPACE), BENCH_DEVICE)
+        .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
         .unwrap()
         .engine_mut()
         .version_vector()
@@ -729,7 +730,7 @@ fn bench_rename_property_key(c: &mut Criterion) {
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
         registry.install_engine(
-            SpaceId::from_trusted(RETYPE_SPACE),
+            doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
             holders_engine(BENCH_DEVICE, n),
         );
         rt.block_on(declare_text(&pool, &materializer, RETYPE_KEY));
@@ -832,7 +833,7 @@ fn bench_merge_property_key(c: &mut Criterion) {
         rt.block_on(hold_target_on_even_holders(&pool, &mut engine, n));
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
-        registry.install_engine(SpaceId::from_trusted(RETYPE_SPACE), engine);
+        registry.install_engine(doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), engine);
         rt.block_on(async {
             declare_text(&pool, &materializer, RETYPE_KEY).await;
             declare_text(&pool, &materializer, TARGET_KEY).await;
@@ -886,7 +887,7 @@ async fn unrename(pool: &SqlitePool, registry: &LoroEngineRegistry, b: &LoroEngi
             .unwrap();
     }
     registry.install_engine(
-        SpaceId::from_trusted(RETYPE_SPACE),
+        doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
         b.fork_staging().unwrap(),
     );
 }
@@ -1002,7 +1003,7 @@ fn bench_change_property_type(c: &mut Criterion) {
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
         registry.install_engine(
-            SpaceId::from_trusted(RETYPE_SPACE),
+            doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
             holders_engine(BENCH_DEVICE, n),
         );
         rt.block_on(declare_date(&pool, &materializer));
@@ -1107,7 +1108,7 @@ fn bench_rename_property_option(c: &mut Criterion) {
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
         registry.install_engine(
-            SpaceId::from_trusted(RETYPE_SPACE),
+            doc_of(&SpaceId::from_trusted(RETYPE_SPACE)),
             holders_engine(BENCH_DEVICE, n),
         );
         rt.block_on(async {

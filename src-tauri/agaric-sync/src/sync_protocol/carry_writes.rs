@@ -24,9 +24,9 @@ use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
-use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
 
 use super::loro_sync::{
@@ -41,7 +41,7 @@ use super::loro_sync::{
 /// takes the block to the new doc. Returns the blocks whose rows it wrote.
 pub(super) async fn record_unseen_writes(
     tx: &mut SqliteConnection,
-    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    engine: (&LoroEngineRegistry, &str, &DocKey),
     left: impl Iterator<Item = &BlockId>,
     had: &loro::VersionVector,
 ) -> Result<Vec<BlockId>, AppError> {
@@ -67,7 +67,7 @@ pub(super) async fn record_unseen_writes(
         .filter(|block| block.left_at.is_some())
         .filter(|block| placed_by(block.writes.iter()).is_some())
         .map(|block| block.block_id.as_str())
-        .filter(|id| registry.spaces_containing(id).is_empty())
+        .filter(|id| registry.docs_containing(id).is_empty())
         .collect();
     let rewritten = project_purged_subtrees(tx, engine, &placed).await?;
     for block in &unseen {
@@ -79,7 +79,7 @@ pub(super) async fn record_unseen_writes(
     Ok(rewritten)
 }
 
-fn recorded(space_id: &SpaceId, left_at: i64, writes: &[BlockWrite]) -> Vec<RecordedWrite> {
+fn recorded(space_id: &DocKey, left_at: i64, writes: &[BlockWrite]) -> Vec<RecordedWrite> {
     let one = |write: &BlockWrite| RecordedWrite {
         space_id: space_id.as_str().to_owned(),
         left_at,
@@ -102,7 +102,7 @@ fn placed_by<'a>(
 /// nodes the import purged.
 async fn project_purged_subtrees(
     tx: &mut SqliteConnection,
-    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    engine: (&LoroEngineRegistry, &str, &DocKey),
     placed: &HashSet<&str>,
 ) -> Result<Vec<BlockId>, AppError> {
     if placed.is_empty() {
@@ -111,7 +111,7 @@ async fn project_purged_subtrees(
     let (registry, device_id, space_id) = engine;
     let mut nodes =
         registry.with_engine(space_id, device_id, |engine| engine.purged_subtrees(placed))??;
-    nodes.retain(|(id, _)| registry.spaces_containing(id).is_empty());
+    nodes.retain(|(id, _)| registry.docs_containing(id).is_empty());
     let ids: Vec<BlockId> = nodes
         .iter()
         .map(|(id, _)| BlockId::from_trusted(id))
@@ -196,7 +196,7 @@ pub(super) async fn settle_what_moved(
     let unheld = deferred
         .iter()
         .map(|block| block.id.as_str())
-        .filter(|id| registry.spaces_containing(id).is_empty())
+        .filter(|id| registry.docs_containing(id).is_empty())
         .collect();
     let fates = registry.fates_of(&unheld);
     let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
@@ -205,7 +205,7 @@ pub(super) async fn settle_what_moved(
     changed.retain(|block| known.insert(block.clone()));
     rederive_under(tx, &changed).await?;
 
-    deferred.retain(|block| registry.spaces_containing(&block.id).is_empty());
+    deferred.retain(|block| registry.docs_containing(&block.id).is_empty());
     let waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
     let mut settled = Settled {
         changed,
@@ -243,7 +243,7 @@ async fn seed_placed_blocks(
     let mut seeded = HashSet::new();
     let mut pending: Vec<(&str, &str, &[String])> = deferred
         .iter()
-        .filter(|block| registry.spaces_containing(&block.id).is_empty())
+        .filter(|block| registry.docs_containing(&block.id).is_empty())
         .filter(|block| matches!(fates.get(&block.id), None | Some(Fate::LeftBehind { .. })))
         .filter_map(|block| Some((block.id.as_str(), block.place()?)))
         .map(|(id, (parent, after))| (id, parent, after))
@@ -253,16 +253,16 @@ async fn seed_placed_blocks(
         let mut left = Vec::new();
         for (id, parent, after) in pending {
             // A block above it can have brought it along.
-            if registry.spaces_containing(id).is_empty() {
+            if registry.docs_containing(id).is_empty() {
                 let block = BlockId::from_trusted(id);
                 if !seed_block_under(tx, engines, device_id, &block, parent).await? {
                     left.push((id, parent, after));
                     continue;
                 }
             }
-            for space_id in registry.spaces_containing(id) {
+            for space_id in registry.docs_containing(id) {
                 registry
-                    .for_space_recording(&space_id, device_id, revert)?
+                    .for_doc_recording(&space_id, device_id, revert)?
                     .engine_mut()
                     .place_after(id, parent, after)?;
             }
@@ -319,7 +319,7 @@ async fn apply_writes(
         write_in_place(tx, engines, device_id, &to_write, seeded).await?;
     let mut last = Vec::new();
     for (id, gone) in deletes {
-        if let [space_id] = registry.spaces_containing(id).as_slice() {
+        if let [space_id] = registry.docs_containing(id).as_slice() {
             last.push((space_id.clone(), id, gone));
         }
     }
@@ -343,15 +343,15 @@ async fn write_in_place(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
     device_id: &str,
-    writes: &[(SpaceId, &str, Vec<BlockWrite>)],
+    writes: &[(DocKey, &str, Vec<BlockWrite>)],
     seeded: &HashSet<String>,
-) -> Result<(Vec<BlockId>, BTreeSet<(SpaceId, String)>), AppError> {
+) -> Result<(Vec<BlockId>, BTreeSet<(DocKey, String)>), AppError> {
     let (registry, revert) = engines;
-    let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
-    let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
+    let mut written: BTreeMap<DocKey, Vec<BlockId>> = BTreeMap::new();
+    let mut groups: BTreeSet<(DocKey, String)> = BTreeSet::new();
     let mut across = Vec::new();
     for (space_id, id, writes) in writes {
-        let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
+        let mut guard = registry.for_doc_recording(space_id, device_id, revert)?;
         let engine = guard.engine_mut();
         let rewritten = written.entry(space_id.clone()).or_default();
         rewritten.push(BlockId::from_trusted(id));
@@ -382,9 +382,9 @@ async fn write_in_place(
     }
     // The new parent can be in the Trash, and one can have gone on with the
     // block it was put under.
-    let mut moved: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
+    let mut moved: BTreeMap<DocKey, Vec<BlockId>> = BTreeMap::new();
     for (id, ..) in across {
-        for space_id in registry.spaces_containing(id) {
+        for space_id in registry.docs_containing(id) {
             let block = BlockId::from_trusted(id);
             moved.entry(space_id).or_default().push(block);
         }
@@ -398,10 +398,10 @@ async fn write_in_place(
 fn held_with_writes<'a>(
     registry: &LoroEngineRegistry,
     deferred: &'a [Deferred],
-) -> BTreeMap<SpaceId, Vec<&'a str>> {
-    let mut held: BTreeMap<SpaceId, Vec<&str>> = BTreeMap::new();
+) -> BTreeMap<DocKey, Vec<&'a str>> {
+    let mut held: BTreeMap<DocKey, Vec<&str>> = BTreeMap::new();
     for block in deferred.iter().filter(|block| !block.writes.is_empty()) {
-        if let [space_id] = registry.spaces_containing(&block.id).as_slice() {
+        if let [space_id] = registry.docs_containing(&block.id).as_slice() {
             held.entry(space_id.clone()).or_default().push(&block.id);
         }
     }
@@ -456,9 +456,9 @@ pub(super) async fn rederive_under(
 /// Those of `deferred` one doc holds, with its space, in the same order.
 fn in_order<'a>(
     deferred: &'a [Deferred],
-    held: &'a BTreeMap<SpaceId, Vec<&str>>,
-) -> impl Iterator<Item = (&'a SpaceId, &'a Deferred)> {
-    let space_of: HashMap<&str, &SpaceId> = held
+    held: &'a BTreeMap<DocKey, Vec<&str>>,
+) -> impl Iterator<Item = (&'a DocKey, &'a Deferred)> {
+    let space_of: HashMap<&str, &DocKey> = held
         .iter()
         .flat_map(|(space_id, ids)| ids.iter().map(move |id| (*id, space_id)))
         .collect();
@@ -473,7 +473,7 @@ async fn writes_to_apply(
     tx: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    (block, space_id): (&Deferred, &SpaceId),
+    (block, space_id): (&Deferred, &DocKey),
     since: &[BlockWrite],
 ) -> Result<Vec<BlockWrite>, AppError> {
     let mut last: Vec<&RecordedWrite> = Vec::new();
@@ -507,7 +507,7 @@ async fn writes_to_apply(
                 true
             }
             BlockWrite::Property { key, .. } => {
-                !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
+                !superseded && defined_alike(tx, from, space_id.space().as_str(), key).await?
             }
             _ => !superseded,
         };
@@ -553,11 +553,11 @@ async fn move_across(
     device_id: &str,
     id: &str,
     (parent, after): (&str, &[String]),
-) -> Result<Option<(Option<(SpaceId, String)>, SpaceId)>, AppError> {
+) -> Result<Option<(Option<(DocKey, String)>, DocKey)>, AppError> {
     let (registry, revert) = engines;
     let (Some(from), Some(to)) = (
-        registry.spaces_containing(id).into_iter().next(),
-        registry.spaces_containing(parent).into_iter().next(),
+        registry.docs_containing(id).into_iter().next(),
+        registry.docs_containing(parent).into_iter().next(),
     ) else {
         return Ok(None);
     };
@@ -568,7 +568,7 @@ async fn move_across(
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
     stamp_move(engines, device_id, id, &to, at, docs)?;
     registry
-        .for_space_recording(&to, device_id, revert)?
+        .for_doc_recording(&to, device_id, revert)?
         .engine_mut()
         .place_after(id, parent, after)?;
     Ok(Some((old_parent.map(|old| (from, old)), to)))
@@ -622,7 +622,7 @@ async fn waiting_blocks(
         for row in parents {
             let purged = gone.iter().any(|block| block.id == row.parent_id)
                 && !waiting.contains(&row.parent_id);
-            if purged && registry.spaces_containing(&row.parent_id).is_empty() {
+            if purged && registry.docs_containing(&row.parent_id).is_empty() {
                 waiting.remove(&row.id);
             }
         }

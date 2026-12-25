@@ -52,7 +52,7 @@ fn paired_with(events: &[SyncEvent]) -> Vec<&str> {
 }
 
 async fn answerer_holding_a_block(
-    space: &agaric_store::space::SpaceId,
+    space: &agaric_engine::loro::doc_key::DocKey,
 ) -> (SqlitePool, TempDir, Materializer) {
     let (pool, dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
@@ -114,7 +114,7 @@ async fn dialer_dials(
 }
 
 async fn dial(devices: Devices) -> AfterTheDial {
-    let space = agaric_store::space::SpaceId::from_trusted("01HZPARSPACEXXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEXXXXXXXXXXXXXX");
     let (answerer_pool, _answerer_dir, answerer_mat) = answerer_holding_a_block(&space).await;
     let (dialer_pool, _dialer_dir) = test_pool().await;
     let dialer_mat = Materializer::new(dialer_pool.clone());
@@ -394,8 +394,9 @@ async fn a_peer_that_predates_the_word_pairs_as_before() {
 /// The word is on the first frame of the reply and on no later one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_the_first_frame_of_a_reply_says_how_the_caller_was_admitted() {
-    let space = agaric_store::space::SpaceId::from_trusted("01HZPARSPACEXXXXXXXXXXXXXX");
-    let other_space = agaric_store::space::SpaceId::from_trusted("01HZPARSPACEYYYYYYYYYYYYYY");
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEXXXXXXXXXXXXXX");
+    let other_space =
+        agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEYYYYYYYYYYYYYY");
     let (pool, _dir, materializer) = answerer_holding_a_block(&space).await;
     let state = Arc::clone(materializer.loro_state());
     make_local_edit_602(

@@ -1364,7 +1364,7 @@ fn recover_and_bootstrap(
     // task; blocking on it would pin boot).
     let loro_state = materializer.loro_state();
     // Install the persisted peer-id epoch BEFORE any engine is
-    // constructed (rehydrate below + every lazy `for_space`). A vault
+    // constructed (rehydrate below + every lazy `for_doc`). A vault
     // that went through a snapshot RESET or a restore from a daily
     // snapshot carries its own epoch in
     // `app_settings`; deriving the Loro PeerID from it keeps this

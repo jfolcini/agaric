@@ -10,6 +10,7 @@
 //! Idempotent by construction: a backfilled alias has its engine entry, so it
 //! is not a candidate on the next run.
 
+use crate::loro::doc_key::doc_of;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::now_ms;
@@ -49,7 +50,7 @@ async fn select_unbackfilled(
     for row in rows {
         let held = {
             let space = SpaceId::from_trusted(&row.space_id);
-            let mut guard = state.registry.for_space(&space, device_id)?;
+            let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
             guard.engine_mut().read_page_aliases(&row.page_id)?
         };
         let key = page_alias_key(&row.alias);
@@ -131,7 +132,7 @@ mod tests {
 
     fn engine_aliases(state: &LoroState, page_id: &str) -> Option<Vec<String>> {
         let space = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let mut guard = state.registry.for_space(&space, DEV).unwrap();
+        let mut guard = state.registry.for_doc(&doc_of(&space), DEV).unwrap();
         guard.engine_mut().read_page_aliases(page_id).unwrap()
     }
 

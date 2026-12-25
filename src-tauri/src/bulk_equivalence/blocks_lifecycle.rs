@@ -16,6 +16,7 @@
 //! snapshots SQL + op_log. They live here for the fixture, which is the one
 //! that seeds every block into the engine.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::sync::Arc;
 
 use agaric_core::error::AppError;
@@ -108,8 +109,8 @@ pub(super) async fn seed_block(
     {
         let mut guard = state
             .registry
-            .for_space(&space, ARM_DEVICE)
-            .expect("for_space (fixture seed)");
+            .for_doc(&doc_of(&space), ARM_DEVICE)
+            .expect("for_doc (fixture seed)");
         guard
             .engine_mut()
             .apply_create_block(&block_id, block_type, label, parent_id.as_deref(), position)
@@ -540,8 +541,8 @@ fn engine_deleted_state(env: &ArmEnv, label: &str) -> (bool, Option<String>) {
     let state = env.materializer.loro_state();
     let mut guard = state
         .registry
-        .for_space(&space, ARM_DEVICE)
-        .expect("for_space (engine readback)");
+        .for_doc(&doc_of(&space), ARM_DEVICE)
+        .expect("for_doc (engine readback)");
     let engine = guard.engine_mut();
     let block_id = id(label);
     (

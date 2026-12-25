@@ -3483,7 +3483,7 @@ async fn seed_space_and_page(
     space_id: &str,
     page_id: &str,
 ) {
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
@@ -3508,8 +3508,8 @@ async fn seed_space_and_page(
     .execute(pool)
     .await
     .unwrap();
-    let space = SpaceId::from_trusted(space_id);
-    let mut guard = state.registry.for_space(&space, device_id).unwrap();
+    let space = DocKey::from_stored(space_id);
+    let mut guard = state.registry.for_doc(&space, device_id).unwrap();
     guard
         .engine_mut()
         .apply_create_block(page_id, "page", "P", None, 0)
@@ -3759,11 +3759,11 @@ fn engine_blocks(
     space_id: &str,
     ids: &[&str],
 ) -> Vec<EngineBlock> {
-    let space = agaric_store::space::SpaceId::from_trusted(space_id);
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored(space_id);
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, device_id)
+        .for_doc(&space, device_id)
         .unwrap();
     let engine = guard.engine_mut();
     ids.iter()
@@ -4199,11 +4199,11 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
         .created_at
         .to_string();
     let page_aliases = |mat: &Materializer| {
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
         let mut guard = mat
             .loro_state()
             .registry
-            .for_space(&space, device_id)
+            .for_doc(&space, device_id)
             .unwrap();
         guard.engine_mut().read_page_aliases(PAGE_ID).unwrap()
     };
@@ -4521,8 +4521,8 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
     // Every block the engine holds, against every row SQL holds, as
     // `id -> (parent, deleted)`.
     let engine: std::collections::BTreeMap<String, (Option<String>, bool)> = {
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
-        let mut guard = registry.for_space(&space, device_id).unwrap();
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+        let mut guard = registry.for_doc(&space, device_id).unwrap();
         let engine = guard.engine_mut();
         engine
             .live_blocks_preorder()
@@ -5006,11 +5006,11 @@ async fn crash_tail_attachment_ops_reach_the_engine_5608() {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
     let engine_entries = |mat: &Materializer| {
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
         let mut guard = mat
             .loro_state()
             .registry
-            .for_space(&space, device_id)
+            .for_doc(&space, device_id)
             .unwrap();
         guard.engine_mut().read_attachments(X).unwrap()
     };
@@ -5247,11 +5247,11 @@ async fn bad_op_inside_a_chunk_keeps_the_per_op_outcome_5418() {
     );
     // The failed chunk rewinds the engine with its SQL: the bad create's
     // engine half must not outlive the rolled-back transaction.
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, device_id)
+        .for_doc(&space, device_id)
         .unwrap();
     assert!(
         !guard.engine_mut().contains_block(&orphan_id),
@@ -5582,7 +5582,7 @@ async fn replay_progress_marker_survives_second_crash() {
 /// and equal to the user's order — NOT ULID order.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn boot_replay_preserves_new_scheme_sibling_order_603() {
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
     const PAGE_ID: &str = "01HZ00000000000000000603PG";
@@ -5649,8 +5649,8 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
         .unwrap();
     }
     {
-        let space = SpaceId::from_trusted(SPACE);
-        let mut guard = state.registry.for_space(&space, device_id).unwrap();
+        let space = DocKey::from_stored(SPACE);
+        let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
             .apply_create_block(PAGE_ID, "page", "P", None, 0)
@@ -5712,8 +5712,8 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
 
     // Engine sibling order must be the user's order…
     let engine_order: Vec<String> = {
-        let space = SpaceId::from_trusted(SPACE);
-        let mut guard = state.registry.for_space(&space, device_id).unwrap();
+        let space = DocKey::from_stored(SPACE);
+        let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
             .children_ordered_block_ids(Some(PAGE_ID))
@@ -5758,7 +5758,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
 /// batching yields the right SQL positions across a multi-chunk replay.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
     const PAGE_ID: &str = "01HZ00000000000000002295PG";
@@ -5828,8 +5828,8 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
     // Seed the engine with just the page (the children enter the engine as the
     // replayed CreateBlock ops apply — the engine is "behind" SQL).
     {
-        let space = SpaceId::from_trusted(SPACE);
-        let mut guard = state.registry.for_space(&space, device_id).unwrap();
+        let space = DocKey::from_stored(SPACE);
+        let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
             .apply_create_block(PAGE_ID, "page", "P", None, 0)
@@ -5893,8 +5893,8 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
 
     // Engine sibling order reflects the move…
     let engine_order: Vec<String> = {
-        let space = SpaceId::from_trusted(SPACE);
-        let mut guard = state.registry.for_space(&space, device_id).unwrap();
+        let space = DocKey::from_stored(SPACE);
+        let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
             .children_ordered_block_ids(Some(PAGE_ID))
@@ -5950,7 +5950,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
 ///      `replay_errors` (distinguishable from "replay aborted").
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
     const PAGE_A: &str = "01HZ00000000000000002541PA";
@@ -6028,8 +6028,8 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
     // Seed the engine with just the pages (children enter as the replayed
     // CreateBlock ops apply).
     {
-        let space = SpaceId::from_trusted(SPACE);
-        let mut guard = state.registry.for_space(&space, device_id).unwrap();
+        let space = DocKey::from_stored(SPACE);
+        let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
             .apply_create_block(PAGE_A, "page", "P", None, 0)
@@ -6624,7 +6624,7 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
     const SAVED: usize = 2;
     const TAIL: usize = 3;
     let device_id = "dev-6521-first-boot";
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
     let child_ids = oracle_child_ids(SAVED + TAIL + 1);
     let mut ids: Vec<&str> = child_ids.iter().map(String::as_str).collect();
     ids.push(PAGE_ID);
@@ -6876,7 +6876,7 @@ async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(check: Chec
         Vec::<String>::new(),
         "{check:?}: the next boot heals and replays"
     );
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
     let mut children = second
         .loro_state()
         .registry
@@ -7002,7 +7002,7 @@ async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
         boots_from_saved_rows(&pool).await,
         "and the marker is back once the op is in the engine"
     );
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
     let in_engine = second
         .loro_state()
         .registry
@@ -7149,7 +7149,7 @@ async fn boot_cost_6521() {
                 .await
                 .unwrap();
         }
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
         let held = session.loro_state().registry.loro_vv(&space);
         session.shutdown();
         drop(session);
@@ -7268,8 +7268,8 @@ async fn the_engine_holds_a_peers_block_from_before_0099_only_from_a_snapshot() 
     seed_space_and_page(&pool, &before, device_id, SPACE, PAGE_ID).await;
     before
         .registry
-        .for_space(
-            &agaric_store::space::SpaceId::from_trusted(SPACE),
+        .for_doc(
+            &agaric_engine::loro::doc_key::DocKey::from_stored(SPACE),
             device_id,
         )
         .unwrap()

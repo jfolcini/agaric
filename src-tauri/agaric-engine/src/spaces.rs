@@ -17,6 +17,7 @@
 //! a generic `Executor`, or a `&SqlitePool`) — none of them touch `CommandTx`
 //! or the `Materializer`.
 
+use crate::loro::doc_key::doc_of;
 use std::collections::HashMap;
 
 use sqlx::SqlitePool;
@@ -763,9 +764,12 @@ pub async fn restore_seeded_spaces_deleted_in_their_doc_only(
             continue;
         }
         let space = agaric_store::space::SpaceId::from_trusted(id);
-        let deleted_in_doc = state
-            .registry
-            .with_engine(&space, device_id, |engine| engine.read_deleted_at(id))??;
+        let deleted_in_doc =
+            state
+                .registry
+                .with_engine(&doc_of(&space), device_id, |engine| {
+                    engine.read_deleted_at(id)
+                })??;
         let Some(deleted_at) = deleted_in_doc else {
             continue;
         };
@@ -816,9 +820,10 @@ pub async fn give_seeded_spaces_their_doc(
         };
         let space = agaric_store::space::SpaceId::from_trusted(id);
         let roots = {
-            let mut guard = state
-                .registry
-                .for_space_recording(&space, device_id, &state.revert)?;
+            let mut guard =
+                state
+                    .registry
+                    .for_doc_recording(&doc_of(&space), device_id, &state.revert)?;
             let engine = guard.engine_mut();
             let name = row.content.unwrap_or_default();
             if !engine.import_seeded_genesis(genesis, &name)? {
@@ -942,7 +947,7 @@ mod tests {
             assert_eq!(space.as_deref(), Some(SPACE_PERSONAL_ULID), "{id}");
             let held = state
                 .registry
-                .with_engine(&personal, DEV, |engine| engine.contains_block(id));
+                .with_engine(&doc_of(&personal), DEV, |engine| engine.contains_block(id));
             assert!(held.unwrap(), "Personal's doc holds {id}");
         }
     }
@@ -957,7 +962,9 @@ mod tests {
         let deleted_in_doc = || {
             state
                 .registry
-                .with_engine(&personal, DEV, |e| e.read_deleted_at(SPACE_PERSONAL_ULID))
+                .with_engine(&doc_of(&personal), DEV, |e| {
+                    e.read_deleted_at(SPACE_PERSONAL_ULID)
+                })
                 .unwrap()
                 .unwrap()
         };
@@ -967,7 +974,7 @@ mod tests {
             .unwrap();
         state
             .registry
-            .with_engine(&personal, DEV, |e| {
+            .with_engine(&doc_of(&personal), DEV, |e| {
                 e.apply_delete_block(SPACE_PERSONAL_ULID, "5")
             })
             .unwrap()
@@ -1064,8 +1071,8 @@ mod tests {
         // reprojection from Loro loses it.
         let mut work = state
             .registry
-            .for_space(
-                &agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID),
+            .for_doc(
+                &doc_of(&agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID)),
                 DEV,
             )
             .unwrap();

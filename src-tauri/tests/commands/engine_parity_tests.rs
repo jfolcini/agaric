@@ -23,6 +23,7 @@
 
 use crate::prelude::*;
 use agaric_core::ulid::ActiveBlockId;
+use agaric_engine::loro::doc_key::doc_of;
 
 /// Seed one block into the per-space Loro engine, mirroring an
 /// `insert_block` SQL seed so engine and SQL start in lockstep.
@@ -39,8 +40,8 @@ fn seed_engine_block(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (engine seed)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (engine seed)");
     guard
         .engine_mut()
         .apply_create_block(id, block_type, content, parent, position)
@@ -53,8 +54,8 @@ fn engine_parent(mat: &Materializer, space_id: &str, id: &str) -> Option<String>
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard.engine_mut().read_parent(id).expect("read_parent")
 }
 
@@ -65,8 +66,8 @@ fn engine_has_block(mat: &Materializer, space_id: &str, id: &str) -> bool {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard
         .engine_mut()
         .read_block(id)
@@ -81,8 +82,8 @@ fn engine_children(mat: &Materializer, space_id: &str, parent: Option<&str>) -> 
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard
         .engine_mut()
         .children_ordered_block_ids(parent)

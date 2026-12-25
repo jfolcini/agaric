@@ -1,5 +1,6 @@
 use super::*;
 use crate::db::init_pool;
+use agaric_engine::loro::doc_key::doc_of;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -1355,7 +1356,7 @@ async fn insert_delta_of(
     let ((), delta) = engine.capturing_delta(write).unwrap();
     agaric_engine::loro::delta::insert_delta(
         &mut pool.acquire().await.unwrap(),
-        &agaric_store::space::SpaceId::from_trusted(space),
+        &doc_of(&agaric_store::space::SpaceId::from_trusted(space)),
         &delta.expect("the write added to the engine"),
     )
     .await
@@ -1415,8 +1416,10 @@ async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
         .await
         .unwrap();
     assert_eq!(
-        registry.spaces_containing("PAGEPEER"),
-        [agaric_store::space::SpaceId::from_trusted("SPACESNAP")],
+        registry.docs_containing("PAGEPEER"),
+        [doc_of(&agaric_store::space::SpaceId::from_trusted(
+            "SPACESNAP"
+        ))],
         "the boot after the recovery still has the peer's page"
     );
 }
@@ -1494,7 +1497,7 @@ async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() 
 
     let personal = agaric_store::space::SpaceId::from_trusted(crate::spaces::SPACE_PERSONAL_ULID);
     let (snapshot, before_the_peer) = registry
-        .with_engine(&personal, DEV, |engine| {
+        .with_engine(&doc_of(&personal), DEV, |engine| {
             (engine.export_snapshot().unwrap(), engine.version_vector())
         })
         .unwrap();
@@ -1518,7 +1521,7 @@ async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() 
         .await
         .unwrap();
     registry
-        .with_engine(&personal, DEV, |engine| engine.import(&blob))
+        .with_engine(&doc_of(&personal), DEV, |engine| engine.import(&blob))
         .unwrap()
         .unwrap();
     let local = crate::commands::create_block_inner(

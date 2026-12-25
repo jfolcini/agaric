@@ -21,6 +21,7 @@
 //! lacks arrives through sync; seeded from SQL it would be a second node,
 //! under this device's peer id, beside the peer's own.
 
+use crate::loro::doc_key::doc_of;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use agaric_core::error::AppError;
@@ -66,7 +67,7 @@ pub async fn hydrate_engine_missing_blocks(
             (&state.registry, &state.revert),
             device_id,
             &BlockId::from_trusted(page_id),
-            &SpaceId::from_trusted(space_id),
+            &doc_of(&SpaceId::from_trusted(space_id)),
             SeedRank::Sql { only: &only },
             None,
         )
@@ -76,7 +77,7 @@ pub async fn hydrate_engine_missing_blocks(
     let mut hydrated = 0;
     for m in &missing {
         let space = SpaceId::from_trusted(&m.space_id);
-        let mut guard = state.registry.for_space(&space, device_id)?;
+        let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
         if guard.engine_mut().contains_block(&m.block_id) {
             hydrated += 1;
         }
@@ -115,14 +116,14 @@ async fn missing_live_blocks(
             .push((row.id, row.page_id));
     }
 
-    let installed = state.registry.space_ids();
+    let installed = state.registry.doc_keys();
     let mut missing = Vec::new();
     for (space_id, blocks) in by_space {
         let space = SpaceId::from_trusted(&space_id);
-        if !installed.contains(&space) {
+        if !installed.contains(&doc_of(&space)) {
             continue;
         }
-        let mut guard = state.registry.for_space(&space, device_id)?;
+        let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
         let engine = guard.engine_mut();
         for (block_id, page_id) in blocks {
             if !engine.contains_block(&block_id) {

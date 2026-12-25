@@ -812,6 +812,7 @@ pub async fn run_tick_at(jobs: &mut [MaintenanceJob], tick: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agaric_engine::loro::doc_key::doc_of;
     use std::sync::atomic::AtomicUsize;
 
     fn dummy_predicate_true() -> JobPredicate {
@@ -2278,7 +2279,7 @@ mod tests {
         let msg = prepare_outgoing_for_pool(
             from.0,
             &from.1.loro_state().registry,
-            &space_id,
+            &doc_of(&space_id),
             from.2,
             None,
         )

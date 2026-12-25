@@ -395,17 +395,17 @@ async fn run_catchup_with_ids(
     Result<(), AppError>,
     Arc<RecordingEventSink>,
 ) {
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
-    let space = SpaceId::from_trusted(SPACE);
+    let space = DocKey::from_stored(SPACE);
 
     // Responder: one block in its engine, which is what the catch-up streams.
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
     {
-        let mut g = resp_registry.for_space(&space, REMOTE_DEV).unwrap();
+        let mut g = resp_registry.for_doc(&space, REMOTE_DEV).unwrap();
         g.engine_mut()
             .apply_create_block("RESPBLOCK002", "content", "responder ahead", None, 0)
             .unwrap();
@@ -792,18 +792,18 @@ fn sweep_missing_dir_is_noop_2696() {
 /// pull, not a reset).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-    let space = SpaceId::from_trusted(SPACE);
+    let space = DocKey::from_stored(SPACE);
 
     // Responder: engine holds the far-ahead block (no SQL row needed —
     // the offer exports from the engine registry, not from SQL tables).
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
     {
-        let mut g = resp_registry.for_space(&space, REMOTE_DEV).unwrap();
+        let mut g = resp_registry.for_doc(&space, REMOTE_DEV).unwrap();
         let e = g.engine_mut();
         // A page, so the merge has a `changed_page_ids` entry to report — a
         // root content block belongs to no page and reports none.
@@ -826,7 +826,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     let init_mat = Materializer::new(init_pool.clone());
     let init_registry = LoroEngineRegistry::new();
     {
-        let mut g = init_registry.for_space(&space, LOCAL_DEV).unwrap();
+        let mut g = init_registry.for_doc(&space, LOCAL_DEV).unwrap();
         g.engine_mut()
             .apply_create_block("INITLOCAL001", "content", "unsynced local", None, 0)
             .unwrap();
@@ -935,7 +935,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
 
     // ── Engine union: both blocks live in the merged engine ──────────
     {
-        let mut g = init_registry.for_space(&space, LOCAL_DEV).unwrap();
+        let mut g = init_registry.for_doc(&space, LOCAL_DEV).unwrap();
         let engine = g.engine_mut();
         assert!(
             engine.read_block("INITLOCAL001").unwrap().is_some(),
@@ -973,13 +973,13 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
-    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let space = DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV");
     let bytes = {
         let peer_registry = LoroEngineRegistry::new();
-        let mut held = peer_registry.for_space(&space, REMOTE_DEV).unwrap();
+        let mut held = peer_registry.for_doc(&space, REMOTE_DEV).unwrap();
         let engine = held.engine_mut();
         engine
             .apply_create_block("RESPPAGE0001", "page", "Responder Page", None, 0)
@@ -1066,15 +1066,15 @@ async fn catchup_that_drops_a_block_after(
 ) -> (Vec<String>, i64, usize, Vec<Vec<String>>) {
     use crate::sync_protocol::loro_sync::{self, ApplyOutcome};
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
-    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let space = DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV");
     let (page, gone) = ("01HZ0000000000000000PAGE57", "01HZ00000000000000000GONE57");
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
     let first_snapshot = {
-        let mut g = resp_registry.for_space(&space, REMOTE_DEV).unwrap();
+        let mut g = resp_registry.for_doc(&space, REMOTE_DEV).unwrap();
         let e = g.engine_mut();
         e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
         e.apply_create_block(gone, "content", "doomed", Some(page), 0)
@@ -1104,7 +1104,7 @@ async fn catchup_that_drops_a_block_after(
         sqlx::query(*sql).execute(&init_pool).await.unwrap();
     }
     resp_registry
-        .for_space(&space, REMOTE_DEV)
+        .for_doc(&space, REMOTE_DEV)
         .unwrap()
         .engine_mut()
         .apply_purge_block(gone)
@@ -1176,8 +1176,8 @@ async fn a_catchup_that_keeps_local_text_says_so_6561() {
     let written = "01HZ000000000000000WRITE57";
     let (rows, _, _, kept) = catchup_that_drops_a_block(|registry| {
         registry
-            .for_space(
-                &agaric_store::space::SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+            .for_doc(
+                &agaric_engine::loro::doc_key::DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
                 LOCAL_DEV,
             )
             .unwrap()
@@ -1272,17 +1272,17 @@ async fn a_catchup_ends_the_claim_its_session_handed_it_5712() {
 async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() {
     use crate::sync_protocol::loro_sync::{self, ApplyOutcome};
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     let (old, new) = (
-        SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-        SpaceId::from_trusted("01BX5ZZKBKACTAV9WEVGEMMVRZ"),
+        DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+        DocKey::from_stored("01BX5ZZKBKACTAV9WEVGEMMVRZ"),
     );
     let (page, kid) = ("01HZ0000000000000000PAGE57", "01HZ000000000000000CHILD57");
     let resp_registry = LoroEngineRegistry::new();
     let before_the_move = {
-        let mut g = resp_registry.for_space(&old, REMOTE_DEV).unwrap();
+        let mut g = resp_registry.for_doc(&old, REMOTE_DEV).unwrap();
         let e = g.engine_mut();
         e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
         e.apply_create_block(kid, "content", "step", Some(page), 0)
@@ -1316,23 +1316,23 @@ async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() 
     .await
     .unwrap();
     resp_registry
-        .for_space(&old, REMOTE_DEV)
+        .for_doc(&old, REMOTE_DEV)
         .unwrap()
         .engine_mut()
         .apply_purge_block(page)
         .unwrap();
     {
-        let mut g = resp_registry.for_space(&new, REMOTE_DEV).unwrap();
+        let mut g = resp_registry.for_doc(&new, REMOTE_DEV).unwrap();
         let e = g.engine_mut();
         e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
         e.apply_create_block(kid, "content", "step", Some(page), 0)
             .unwrap();
     }
-    let snapshot = |space: &SpaceId| LoroSyncMessage::Snapshot {
+    let snapshot = |space: &DocKey| LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
         space_id: space.clone(),
         bytes: resp_registry
-            .for_space(space, REMOTE_DEV)
+            .for_doc(space, REMOTE_DEV)
             .unwrap()
             .engine_mut()
             .export_snapshot()
@@ -1478,16 +1478,16 @@ async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
 /// ordinary export does, and names it to the frontend the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted("01HZ6523CATCHUPSPACEAAAAAA");
+    let space = DocKey::from_stored("01HZ6523CATCHUPSPACEAAAAAA");
     let block_id = "01HZ6523CATCHUPBLOCKAAAAAA";
     resp_registry
-        .for_space(&space, REMOTE_DEV)
-        .expect("for_space")
+        .for_doc(&space, REMOTE_DEV)
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block(block_id, "content", "kept by the engine", None, 0)
         .expect("create");
@@ -1557,11 +1557,11 @@ fn registry_with_two_spaces_6524() -> agaric_engine::loro::registry::LoroEngineR
         ("01HZ6524CATCHUPSPACEBBBBBB", "01HZ6524CATCHUPBLOCKBBBBBB"),
     ] {
         registry
-            .for_space(
-                &agaric_store::space::SpaceId::from_trusted(space),
+            .for_doc(
+                &agaric_engine::loro::doc_key::DocKey::from_stored(space),
                 REMOTE_DEV,
             )
-            .expect("for_space")
+            .expect("for_doc")
             .engine_mut()
             .apply_create_block(block, "content", "offered", None, 0)
             .expect("create");

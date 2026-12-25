@@ -324,7 +324,7 @@ impl SyncOrchestrator {
     fn collect_local_loro_vvs(&self) -> Vec<crate::sync_protocol::types::SpaceVersionVector> {
         let state = self.loro_state();
         let mut out = Vec::new();
-        for sid in state.registry.space_ids() {
+        for sid in state.registry.doc_keys() {
             // Read-only accessor: must NOT bump the registry dirty_count, or
             // every initiated session would arm a spurious full-disk snapshot
             // of all spaces — the opposite of this change's goal. `None` only
@@ -983,7 +983,7 @@ impl SyncOrchestrator {
     /// reply that hands the session to the daemon-level snapshot catch-up.
     fn request_snapshot_fallback(
         &mut self,
-        space_id: &agaric_store::space::SpaceId,
+        space_id: &agaric_engine::loro::doc_key::DocKey,
         reason: &str,
     ) -> SyncMessage {
         // The import was NOT
@@ -1621,7 +1621,7 @@ impl SyncOrchestrator {
     }
 
     /// Build and queue outgoing [`SyncMessage::LoroSync`] messages,
-    /// one per [`SpaceId`] currently held in the caller-supplied
+    /// one per [`DocKey`] currently held in the caller-supplied
     /// `LoroState`'s registry (engine state is threaded in
     /// explicitly; there is no process-global accessor).
     ///
@@ -1659,7 +1659,7 @@ impl SyncOrchestrator {
         // materializer / test override; an empty registry simply means
         // nothing to ship).
         let loro_state = self.loro_state();
-        let space_ids: Vec<agaric_store::space::SpaceId> = loro_state.registry.space_ids();
+        let space_ids: Vec<agaric_engine::loro::doc_key::DocKey> = loro_state.registry.doc_keys();
 
         // Audit-only op records the peer still lacks, batched
         // for the wire. Empty unless we hold op records beyond its advertised
@@ -1678,7 +1678,7 @@ impl SyncOrchestrator {
         // back to a snapshot, so a stale advertised vv is safe. Skipped
         // entirely when the registry is empty (nothing to ship).
         let mut messages: VecDeque<LoroSyncMessage> = VecDeque::with_capacity(space_ids.len());
-        let mut refused: Vec<agaric_store::space::SpaceId> = Vec::new();
+        let mut refused: Vec<agaric_engine::loro::doc_key::DocKey> = Vec::new();
         if !space_ids.is_empty() {
             // Read the vault-wide SQL-soft-deleted id set ONCE for this
             // whole sync round, then thread it into every per-space
@@ -2341,11 +2341,11 @@ mod tests {
     /// at all, which is not the case under test.
     fn seed_spaces(state: &agaric_engine::loro::shared::LoroState, device_id: &str) {
         for sid in TWO_SPACES {
-            let space = agaric_store::space::SpaceId::from_trusted(sid);
+            let space = agaric_engine::loro::doc_key::DocKey::from_stored(sid);
             drop(
                 state
                     .registry
-                    .for_space(&space, device_id)
+                    .for_doc(&space, device_id)
                     .expect("engine for space"),
             );
         }
@@ -2428,7 +2428,7 @@ mod tests {
         let sql_deleted = std::collections::HashSet::new();
         let mut payloads = VecDeque::new();
         for sid in TWO_SPACES {
-            let space = agaric_store::space::SpaceId::from_trusted(sid);
+            let space = agaric_engine::loro::doc_key::DocKey::from_stored(sid);
             let peer_vv = loro_vvs
                 .iter()
                 .find(|v| v.space_id == space)
@@ -2518,10 +2518,10 @@ mod tests {
         // ---- Not converged: the peer wrote a block since we last pulled.
         let block = "01HZ00000000000000000CHG01";
         {
-            let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+            let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
             let mut guard = peer_state
                 .registry
-                .for_space(&space, "DEV_PEER")
+                .for_doc(&space, "DEV_PEER")
                 .expect("peer engine");
             guard
                 .engine_mut()
@@ -2564,10 +2564,10 @@ mod tests {
                 .await
                 .expect("register the space");
         }
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
         peer_state
             .registry
-            .for_space(&space, "DEV_PEER")
+            .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_set_property_def(
@@ -2607,11 +2607,11 @@ mod tests {
         seed_spaces(&local_state, "DEV_LOCAL");
         seed_spaces(&peer_state, "DEV_PEER");
         let (page, child) = ("01HZ0000000000000000PAGE57", "01HZ000000000000000CHILD57");
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
         {
             let mut guard = peer_state
                 .registry
-                .for_space(&space, "DEV_PEER")
+                .for_doc(&space, "DEV_PEER")
                 .expect("peer engine");
             let engine = guard.engine_mut();
             engine
@@ -2624,7 +2624,7 @@ mod tests {
         pull_from(&pool, &local_state, &peer_state).await;
         peer_state
             .registry
-            .for_space(&space, "DEV_PEER")
+            .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_purge_block(page)
@@ -2675,7 +2675,7 @@ mod tests {
         seed_spaces(&peer_state, "DEV_PEER");
         let (page, written) = ("01HZ0000000000000000PAGE58", "01HZ00000000000000WRITTEN58");
         let steps = ["01HZ00000000000000STEP0A58", "01HZ00000000000000STEP0B58"];
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
         // The kept page goes to the space of the page it replaces.
         for sql in [
             "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'space', ?1)",
@@ -2690,7 +2690,7 @@ mod tests {
         {
             let mut guard = peer_state
                 .registry
-                .for_space(&space, "DEV_PEER")
+                .for_doc(&space, "DEV_PEER")
                 .expect("peer engine");
             let engine = guard.engine_mut();
             engine
@@ -2705,7 +2705,7 @@ mod tests {
         pull_from(&pool, &local_state, &peer_state).await;
         peer_state
             .registry
-            .for_space(&space, "DEV_PEER")
+            .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_purge_block(page)
@@ -2766,8 +2766,8 @@ mod tests {
     /// completes.
     #[tokio::test]
     async fn a_pull_ending_while_another_still_imports_leaves_its_deferred_purges_5712() {
+        use agaric_engine::loro::doc_key::DocKey;
         use agaric_engine::loro::shared::LoroState;
-        use agaric_store::space::SpaceId;
 
         let (moved, moved_kid) = ("01HZ0000000000000000MOVED5", "01HZ000000000000MOVEDKID57");
         let (gone, gone_kid) = ("01HZ00000000000000000GONE5", "01HZ0000000000000GONEKID57");
@@ -2778,13 +2778,13 @@ mod tests {
         seed_spaces(&peer_one, "DEV_PEER");
         seed_spaces(&peer_two, "DEV_PEER2");
         let (space0, space1) = (
-            SpaceId::from_trusted(TWO_SPACES[0]),
-            SpaceId::from_trusted(TWO_SPACES[1]),
+            DocKey::from_stored(TWO_SPACES[0]),
+            DocKey::from_stored(TWO_SPACES[1]),
         );
         {
             let mut guard = peer_one
                 .registry
-                .for_space(&space0, "DEV_PEER")
+                .for_doc(&space0, "DEV_PEER")
                 .expect("peer engine");
             for (id, block_type, content, parent) in [
                 (moved, "page", "Plan", None),
@@ -2802,14 +2802,14 @@ mod tests {
         for space in [&space0, &space1] {
             let snapshot = peer_one
                 .registry
-                .for_space(space, "DEV_PEER")
+                .for_doc(space, "DEV_PEER")
                 .expect("peer one")
                 .engine_mut()
                 .export_snapshot()
                 .expect("snapshot");
             peer_two
                 .registry
-                .for_space(space, "DEV_PEER2")
+                .for_doc(space, "DEV_PEER2")
                 .expect("peer two")
                 .engine_mut()
                 .import(&snapshot)
@@ -2830,7 +2830,7 @@ mod tests {
         {
             let mut guard = peer_one
                 .registry
-                .for_space(&space0, "DEV_PEER")
+                .for_doc(&space0, "DEV_PEER")
                 .expect("peer engine");
             guard.engine_mut().apply_purge_block(moved).expect("prune");
             guard.engine_mut().apply_purge_block(gone).expect("purge");
@@ -2838,7 +2838,7 @@ mod tests {
         {
             let mut guard = peer_one
                 .registry
-                .for_space(&space1, "DEV_PEER")
+                .for_doc(&space1, "DEV_PEER")
                 .expect("peer engine");
             let engine = guard.engine_mut();
             engine

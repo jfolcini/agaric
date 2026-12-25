@@ -868,8 +868,7 @@ mod tests {
                 let bytes = doc
                     .export(loro::ExportMode::Snapshot)
                     .expect("an empty Loro doc exports a snapshot");
-                let space_id = agaric_store::space::SpaceId::from_string(TEST_SPACE_ID)
-                    .expect("the test space id is a valid ULID");
+                let space_id = agaric_engine::loro::doc_key::DocKey::from_stored(TEST_SPACE_ID);
                 send_sync_message(
                     &mut send,
                     &SyncMessage::LoroSync {

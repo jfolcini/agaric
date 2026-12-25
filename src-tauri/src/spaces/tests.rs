@@ -3,6 +3,7 @@
 //! Every test spins up a fresh SQLite pool via `test_pool()` so there is
 //! no cross-test state.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -1184,7 +1185,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
     let msg = prepare_outgoing_for_pool(
         &pool_a,
         &mat_a.loro_state().registry,
-        &space_id,
+        &doc_of(&space_id),
         DEV_A,
         None,
     )
@@ -1273,7 +1274,7 @@ async fn sync_space_a_to_b(
     let msg = prepare_outgoing_for_pool(
         pool_a,
         &mat_a.loro_state().registry,
-        &space_id,
+        &doc_of(&space_id),
         "device-A",
         None,
     )
@@ -2034,7 +2035,7 @@ fn engine_view(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&doc_of(&space_id), device)
         .unwrap();
     let engine = guard.engine_mut();
     let mut live = engine.live_block_ids().unwrap();
@@ -2253,7 +2254,7 @@ impl MoveFixture {
             let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing_for_pool(
                 &self.pool_a,
                 &self.mat_a.loro_state().registry,
-                &agaric_store::space::SpaceId::from_trusted(space.as_str()),
+                &doc_of(&agaric_store::space::SpaceId::from_trusted(space.as_str())),
                 "device-A",
                 None,
             )
@@ -2308,7 +2309,7 @@ impl MoveFixture {
         let msg = prepare_outgoing_for_pool(
             &self.pool_b,
             &self.mat_b.loro_state().registry,
-            &agaric_store::space::SpaceId::from_trusted(space.as_str()),
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space.as_str())),
             "device-B",
             None,
         )
@@ -2495,7 +2496,7 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
     );
     let saved = agaric_engine::loro::snapshot::load_snapshot(
         &fx.pool_b,
-        &agaric_store::space::SpaceId::from_trusted(fx.old.as_str()),
+        &doc_of(&agaric_store::space::SpaceId::from_trusted(fx.old.as_str())),
     )
     .await
     .unwrap()
@@ -2651,7 +2652,7 @@ fn doc_deleted_at(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&doc_of(&space_id), device)
         .unwrap();
     let engine = guard.engine_mut();
     engine
@@ -2791,7 +2792,7 @@ fn doc_property_keys(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&doc_of(&space_id), device)
         .unwrap();
     let engine = guard.engine_mut();
     let mut live = engine.live_block_ids().unwrap();
@@ -4146,7 +4147,7 @@ async fn sync_space(
     let msg = prepare_outgoing_for_pool(
         from.0,
         &from.1.loro_state().registry,
-        &space_id,
+        &doc_of(&space_id),
         from.2,
         None,
     )
@@ -4168,7 +4169,7 @@ fn nodes_for(
     let space_id = agaric_store::space::SpaceId::from_trusted(space);
     mat.loro_state()
         .registry
-        .with_engine(&space_id, dev, |e| {
+        .with_engine(&doc_of(&space_id), dev, |e| {
             e.live_blocks_preorder()
                 .iter()
                 .filter(|b| b.as_str() == block_id)

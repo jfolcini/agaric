@@ -12,6 +12,7 @@
 //! Idempotent by construction: a backfilled row's key is in its space's root,
 //! so it is not a candidate on the next run.
 
+use crate::loro::doc_key::doc_of;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::now_ms;
@@ -53,7 +54,7 @@ async fn select_unbackfilled(
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(&row.space_id), device_id)?;
+                .for_doc(&doc_of(&SpaceId::from_trusted(&row.space_id)), device_id)?;
             let keys = guard.engine_mut().read_property_defs()?;
             held = Some((
                 row.space_id.clone(),
@@ -141,7 +142,7 @@ mod tests {
     fn root_keys(state: &LoroState, space: &str) -> Vec<String> {
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(space), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
             .unwrap();
         let defs = guard.engine_mut().read_property_defs().unwrap();
         defs.into_iter().map(|(key, _)| key).collect()

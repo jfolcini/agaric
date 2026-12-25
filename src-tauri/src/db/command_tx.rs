@@ -394,7 +394,7 @@ impl CommandTx {
     /// path). Call once, right after opening the tx and BEFORE the first engine
     /// mutation, on any command that applies ops in place via
     /// `apply_op_projected(.., advance_cursor=false)` or a direct
-    /// `for_space_recording`.
+    /// `for_doc_recording`.
     ///
     /// Arms `state`'s [`RevertLog`](agaric_engine::loro::revert::RevertLog) so the
     /// mutation handlers capture each touched space's pre-op checkpoint, and

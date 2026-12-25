@@ -6,6 +6,7 @@
 //! each test here ends on it.
 
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::materializer::{MaterializeTask, handle_foreground_task};
 use agaric_store::op::{DeleteBlockPayload, MoveBlockPayload, RestoreBlockPayload};
 
@@ -26,9 +27,11 @@ async fn op_rows(pool: &SqlitePool) -> i64 {
 fn engine_blocks(mat: &Materializer) -> usize {
     mat.loro_state()
         .registry
-        .with_engine(&SpaceId::from_trusted(TEST_SPACE_ID), DEV, |engine| {
-            engine.live_block_ids()
-        })
+        .with_engine(
+            &doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
+            DEV,
+            |engine| engine.live_block_ids(),
+        )
         .unwrap()
         .unwrap()
         .len()
@@ -154,12 +157,16 @@ fn engine_tombstone(mat: &Materializer, block: &BlockId) -> Option<bool> {
     let id = block.as_str();
     mat.loro_state()
         .registry
-        .with_engine(&SpaceId::from_trusted(TEST_SPACE_ID), DEV, |engine| {
-            engine
-                .read_block(id)
-                .unwrap()
-                .map(|_| engine.read_deleted_at(id).unwrap().is_some())
-        })
+        .with_engine(
+            &doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
+            DEV,
+            |engine| {
+                engine
+                    .read_block(id)
+                    .unwrap()
+                    .map(|_| engine.read_deleted_at(id).unwrap().is_some())
+            },
+        )
         .unwrap()
 }
 
@@ -499,7 +506,12 @@ async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {
         space_rows(&pool, "loro_doc_delta", space.as_str()).await,
     );
     assert_eq!(saved, (1, 1), "the space has a snapshot and a delta");
-    assert!(mat.loro_state().registry.space_ids().contains(&space_id));
+    assert!(
+        mat.loro_state()
+            .registry
+            .doc_keys()
+            .contains(&doc_of(&space_id))
+    );
 
     delete_block_inner(&pool, DEV, &mat, page).await.unwrap();
     delete_block_inner(&pool, DEV, &mat, space.clone())
@@ -525,7 +537,10 @@ async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {
         "{command} deletes the space's snapshot and deltas"
     );
     assert!(
-        !mat.loro_state().registry.space_ids().contains(&space_id),
+        !mat.loro_state()
+            .registry
+            .doc_keys()
+            .contains(&doc_of(&space_id)),
         "{command} evicts the space's engine"
     );
     settle(&mat).await;
@@ -565,7 +580,7 @@ async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
     }
     let doomed_id = SpaceId::from_trusted(doomed.as_str());
     let registry = &mat.loro_state().registry;
-    let before = registry.loro_vv(&doomed_id);
+    let before = registry.loro_vv(&doc_of(&doomed_id));
     assert!(before.is_some(), "the fixture: the space has an engine");
     // dynamic-sql: static SQL, test-only fixture.
     sqlx::query(
@@ -581,7 +596,7 @@ async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
         .expect_err("the kept space's purge cannot save its delta");
 
     assert_eq!(
-        registry.loro_vv(&doomed_id),
+        registry.loro_vv(&doc_of(&doomed_id)),
         before,
         "the space's engine is back, as it was before the purge"
     );

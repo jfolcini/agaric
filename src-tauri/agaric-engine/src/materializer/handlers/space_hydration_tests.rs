@@ -10,7 +10,7 @@
 //!
 //! These tests drive the SAME `apply_op_tx` production path the LOCAL command /
 //! REMOTE sync routes use, and assert on both the engine tree (via
-//! `registry.for_space(...).engine_mut()`) and the process-global
+//! `registry.for_doc(...).engine_mut()`) and the process-global
 //! `sql_only_fallback::count()` DELTA — the counter is monotonic and shared
 //! across the binary, so every assertion is a before/after delta, never an
 //! absolute. For why that delta read is sound under `cargo nextest run` and
@@ -18,6 +18,7 @@
 //! module docs (the canonical statement); this file does not restate
 //! the mechanism.
 
+use crate::loro::doc_key::doc_of;
 use crate::loro::engine::PropertyValue;
 use agaric_core::ulid::{AttachmentId, BlockId};
 use agaric_store::op::{
@@ -252,8 +253,8 @@ async fn set_property_space_hydrates_subtree() {
 
     let mut guard = state
         .registry
-        .for_space(&space(), DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
 
     // Every subtree block is present with correct content + parent linkage.
@@ -311,7 +312,10 @@ async fn a_spaces_own_block_enters_its_own_doc_with_its_properties() {
     .expect("hydrate");
     tx.commit().await.expect("commit");
 
-    let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("s1");
     let engine = guard.engine_mut();
     let block = engine.read_block(SPACE_ID).expect("read").expect("in doc");
     assert_eq!(
@@ -477,8 +481,8 @@ async fn engine_matches_sql_for_subtree() {
     // Engine: parent linkage matches SQL, and the property + tag were seeded.
     let mut guard = state
         .registry
-        .for_space(&space(), DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     assert_eq!(
         engine
@@ -544,8 +548,8 @@ async fn re_hydration_and_boot_replay_are_idempotent() {
 
     let mut guard = state
         .registry
-        .for_space(&space(), DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     // No duplicate nodes: each parent still has exactly its one child.
     assert_eq!(
@@ -680,7 +684,10 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
     // Sanity: S1's engine holds the whole subtree after the first assignment,
     // so there is genuinely dual-membership risk on the reassignment below.
     {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let engine = guard.engine_mut();
         for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
             assert!(
@@ -696,7 +703,10 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
     // Live-engine effect + export the OLD (S1) doc snapshot: the whole subtree
     // must be pruned from S1's engine.
     let s1_bytes = {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let engine = guard.engine_mut();
         for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
             assert!(
@@ -708,7 +718,10 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
     };
     // Export the NEW (S2) doc snapshot: the subtree must be present there.
     let s2_bytes = {
-        let mut guard = state.registry.for_space(&space2(), DEVICE_ID).expect("s2");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space2()), DEVICE_ID)
+            .expect("s2");
         let engine = guard.engine_mut();
         assert_eq!(
             engine
@@ -773,7 +786,7 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
     let moved_at = |space: &SpaceId, id: &str| {
         state
             .registry
-            .with_engine(space, DEVICE_ID, |engine| engine.moved_at(id))
+            .with_engine(&doc_of(space), DEVICE_ID, |engine| engine.moved_at(id))
             .expect("engine")
     };
 
@@ -797,7 +810,7 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
     let ahead = first + 86_400_000;
     state
         .registry
-        .with_engine(&space2(), DEVICE_ID, |engine| {
+        .with_engine(&doc_of(&space2()), DEVICE_ID, |engine| {
             engine.stamp_moved_at(GRAND_ID, ahead)
         })
         .expect("engine")
@@ -827,7 +840,10 @@ async fn first_assignment_and_same_space_set_do_not_prune_2907() {
     // FIRST assignment: old_space = None ⇒ prune nothing, hydrate S1.
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
     {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let engine = guard.engine_mut();
         for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
             assert!(
@@ -849,12 +865,18 @@ async fn first_assignment_and_same_space_set_do_not_prune_2907() {
     // spurious prune+re-hydrate appends a subtree delete + fresh creates and
     // moves the frontier. This makes the `old != new` gate non-tautological.
     let frontier_before = {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         guard.engine_mut().checkpoint_frontiers()
     };
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
     {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let engine = guard.engine_mut();
         for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
             assert!(
@@ -943,7 +965,10 @@ async fn first_assignment_hydration_stops_before_a_nested_page_5239() {
 
     apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
 
-    let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("s1");
     let engine = guard.engine_mut();
     assert!(engine.contains_block(NEST_P), "the page is seeded");
     assert!(engine.contains_block(NEST_C), "its content child is seeded");
@@ -1011,7 +1036,10 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
     )
     .await;
     {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let k = guard
             .engine_mut()
             .read_block(NEST_K)
@@ -1037,7 +1065,10 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
     apply(&pool, &state, set_space_op(NEST_P, Some(SPACE2_ID))).await;
 
     let s1_bytes = {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         let engine = guard.engine_mut();
         for id in [NEST_P, NEST_C] {
             assert!(!engine.contains_block(id), "{id} left S1's doc");
@@ -1056,7 +1087,10 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
         engine.export_snapshot().expect("export s1")
     };
     {
-        let mut guard = state.registry.for_space(&space2(), DEVICE_ID).expect("s2");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space2()), DEVICE_ID)
+            .expect("s2");
         let engine = guard.engine_mut();
         for id in [NEST_P, NEST_C] {
             assert!(engine.contains_block(id), "{id} joined S2's doc");
@@ -1147,7 +1181,9 @@ async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
     );
     let parent_in_s2 = state
         .registry
-        .with_engine(&space2(), DEVICE_ID, |engine| engine.read_parent(NEST_P))
+        .with_engine(&doc_of(&space2()), DEVICE_ID, |engine| {
+            engine.read_parent(NEST_P)
+        })
         .expect("s2")
         .expect("read");
     assert_eq!(parent_in_s2, None, "and a root of S2's doc");
@@ -1187,7 +1223,9 @@ async fn the_undo_of_a_nested_page_s_move_finds_its_recorded_parent_7586() {
     assert_eq!(sql_row(&pool, NEST_P).await.0.as_deref(), Some(NEST_Q));
     let parent_in_s1 = state
         .registry
-        .with_engine(&space(), DEVICE_ID, |engine| engine.read_parent(NEST_P))
+        .with_engine(&doc_of(&space()), DEVICE_ID, |engine| {
+            engine.read_parent(NEST_P)
+        })
         .expect("s1")
         .expect("read");
     assert_eq!(parent_in_s1.as_deref(), Some(NEST_Q), "in S1's doc too");
@@ -1205,7 +1243,7 @@ async fn the_undo_of_a_nested_page_s_move_leaves_it_a_root_without_its_parent() 
     apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
     state
         .registry
-        .for_space(&space(), DEVICE_ID)
+        .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
         .apply_purge_block(NEST_Q)
@@ -1233,12 +1271,15 @@ const KEPT: &str = "01HZ0000000000000000KEPT5B";
 async fn page_another_device_moved(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
     state
         .registry
-        .for_space(&space(), DEVICE_ID)
+        .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
         .apply_purge_block(PAGE_ID)
         .expect("purge");
-    let mut guard = state.registry.for_space(&space2(), DEVICE_ID).expect("s2");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space2()), DEVICE_ID)
+        .expect("s2");
     let engine = guard.engine_mut();
     engine
         .apply_create_block_at(PAGE_ID, "page", "page", None, usize::MAX)
@@ -1270,8 +1311,8 @@ async fn page_with_child_in_s1() -> (SqlitePool, TempDir, crate::loro::shared::L
     (pool, dir, state)
 }
 
-fn holders(state: &crate::loro::shared::LoroState, id: &str) -> Vec<SpaceId> {
-    state.registry.spaces_containing(id)
+fn holders(state: &crate::loro::shared::LoroState, id: &str) -> Vec<crate::loro::doc_key::DocKey> {
+    state.registry.docs_containing(id)
 }
 
 async fn carry_dragged(pool: &SqlitePool, state: &crate::loro::shared::LoroState) -> bool {
@@ -1314,7 +1355,7 @@ async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_758
     .await;
     state
         .registry
-        .for_space(&space(), DEVICE_ID)
+        .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
         .apply_purge_block(PAGE_ID)
@@ -1323,7 +1364,7 @@ async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_758
         !carry_dragged(&pool, &state).await,
         "no doc holds the page: it was purged for good, and the block with it"
     );
-    assert_eq!(holders(&state, KEPT), Vec::<SpaceId>::new());
+    assert_eq!(holders(&state, KEPT), vec![]);
 
     page_another_device_moved(&pool, &state).await;
     assert!(
@@ -1331,7 +1372,7 @@ async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_758
         "the page is in S2's doc"
     );
 
-    assert_eq!(holders(&state, KEPT), vec![space2()]);
+    assert_eq!(holders(&state, KEPT), vec![doc_of(&space2())]);
     let row = sql_row(&pool, KEPT).await;
     assert_eq!(
         (row.0.as_deref(), row.2.as_deref()),
@@ -1340,7 +1381,9 @@ async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_758
     );
     let parent = state
         .registry
-        .with_engine(&space2(), DEVICE_ID, |engine| engine.read_parent(KEPT))
+        .with_engine(&doc_of(&space2()), DEVICE_ID, |engine| {
+            engine.read_parent(KEPT)
+        })
         .expect("s2")
         .expect("read");
     assert_eq!(parent.as_deref(), Some(PAGE_ID));
@@ -1367,8 +1410,8 @@ fn add_alias_op(page_id: &str, alias: &str) -> OpPayload {
 fn doc_aliases(state: &crate::loro::shared::LoroState, space: &SpaceId) -> Option<Vec<String>> {
     let mut guard = state
         .registry
-        .for_space(space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(space), DEVICE_ID)
+        .expect("for_doc");
     guard
         .engine_mut()
         .read_page_aliases(PAGE_ID)
@@ -1476,7 +1519,10 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
         "precondition: the move put R5 first"
     );
     {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space()), DEVICE_ID)
+            .expect("s1");
         guard
             .engine_mut()
             .apply_purge_block(RANKED[2])
@@ -1495,7 +1541,10 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
         shown,
         "SQL shows the order it showed before the repair"
     );
-    let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("s1");
     assert_eq!(
         guard
             .engine_mut()
@@ -1524,7 +1573,7 @@ async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_do
     for lost in [RANKED[3], RANKED[4]] {
         state
             .registry
-            .for_space(&space(), DEVICE_ID)
+            .for_doc(&doc_of(&space()), DEVICE_ID)
             .expect("s1")
             .engine_mut()
             .apply_purge_block(lost)
@@ -1551,7 +1600,7 @@ async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_do
     assert_eq!(missing, 1, "R4");
     let in_doc = state
         .registry
-        .for_space(&space(), DEVICE_ID)
+        .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
         .children_ordered_block_ids(Some(PAGE_ID))
@@ -1579,7 +1628,7 @@ async fn page_awaiting_its_purge() -> (SqlitePool, TempDir, crate::loro::shared:
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
     state
         .registry
-        .for_space(&space(), DEVICE_ID)
+        .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
         .apply_purge_block(PAGE_ID)
@@ -1760,7 +1809,7 @@ async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
     assert!(
         !state
             .registry
-            .for_space(&space(), DEVICE_ID)
+            .for_doc(&doc_of(&space()), DEVICE_ID)
             .expect("s1")
             .engine_mut()
             .contains_block(PAGE_ID),
@@ -1795,8 +1844,8 @@ fn doc_attachments(
 ) -> Option<Vec<(String, bool)>> {
     let mut guard = state
         .registry
-        .for_space(space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(space), DEVICE_ID)
+        .expect("for_doc");
     guard
         .engine_mut()
         .read_attachments(CHILD_ID)
@@ -1869,7 +1918,7 @@ async fn a_renamed_and_a_deleted_attachment_reach_the_doc() {
 
     let entries: Vec<(String, bool)> = state
         .registry
-        .with_engine(&space(), DEVICE_ID, |engine| {
+        .with_engine(&doc_of(&space()), DEVICE_ID, |engine| {
             engine.read_attachments(CHILD_ID)
         })
         .expect("s1")

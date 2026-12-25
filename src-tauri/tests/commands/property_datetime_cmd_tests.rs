@@ -10,6 +10,7 @@
 use super::page_cmd_tests::{dup_child, dup_children, dup_page, page_source, save_source, with};
 use super::prelude::*;
 use agaric_core::date_validation::write_datetime;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::search_types::{SearchPropertyFilter, SearchScope};
 
 const STORED: &str = "2026-11-14T08:30Z";
@@ -267,7 +268,7 @@ async fn a_date_under_an_undeclared_key_is_text_until_the_key_is_declared_a_date
         .mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_all_properties_typed(f.block.as_str())

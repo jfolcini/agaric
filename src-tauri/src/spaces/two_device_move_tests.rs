@@ -4,6 +4,7 @@
 //! what a completed sync session does: every space's doc is imported, then the
 //! session's end settles which doc holds each block.
 
+use agaric_engine::loro::doc_key::doc_of;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -139,7 +140,9 @@ impl Device {
 
     /// [`Device::import`] of what this device lacks alone, as a session asks for.
     pub(super) async fn import_news(&self, from: &Device, space: &str) {
-        let has = self.registry().loro_vv(&SpaceId::from_trusted(space));
+        let has = self
+            .registry()
+            .loro_vv(&doc_of(&SpaceId::from_trusted(space)));
         self.import_past(from, space, has.as_deref()).await;
     }
 
@@ -150,7 +153,7 @@ impl Device {
         let msg = prepare_outgoing_for_pool(
             &from.pool,
             from.registry(),
-            &SpaceId::from_trusted(space),
+            &doc_of(&SpaceId::from_trusted(space)),
             from.id,
             has,
         )
@@ -200,10 +203,14 @@ impl Device {
     /// one, as a build that stamps no time does.
     pub(super) fn set_moved_at(&self, space: &str, block: &BlockId, at: Option<i64>) {
         self.registry()
-            .with_engine(&SpaceId::from_trusted(space), self.id, |e| match at {
-                Some(at) => e.stamp_moved_at(block.as_str(), at).unwrap(),
-                None => e.clear_moved_at(block.as_str()),
-            })
+            .with_engine(
+                &doc_of(&SpaceId::from_trusted(space)),
+                self.id,
+                |e| match at {
+                    Some(at) => e.stamp_moved_at(block.as_str(), at).unwrap(),
+                    None => e.clear_moved_at(block.as_str()),
+                },
+            )
             .unwrap();
     }
 
@@ -231,7 +238,7 @@ impl Device {
     /// How many live nodes of `space`'s doc carry `block`.
     pub(super) fn nodes(&self, space: &str, block: &BlockId) -> usize {
         self.registry()
-            .with_engine(&SpaceId::from_trusted(space), self.id, |e| {
+            .with_engine(&doc_of(&SpaceId::from_trusted(space)), self.id, |e| {
                 e.live_blocks_preorder()
                     .iter()
                     .filter(|b| *b == block)
@@ -244,7 +251,7 @@ impl Device {
     pub(super) fn holders(&self, block: &BlockId) -> Vec<String> {
         let mut spaces: Vec<String> = self
             .registry()
-            .spaces_containing(block.as_str())
+            .docs_containing(block.as_str())
             .into_iter()
             .map(|s| s.as_str().to_owned())
             .collect();
@@ -265,7 +272,7 @@ impl Device {
     pub(super) fn engine_view(&self, space: &str) -> Vec<String> {
         let mut guard = self
             .registry()
-            .for_space(&SpaceId::from_trusted(space), self.id)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), self.id)
             .unwrap();
         let engine = guard.engine_mut();
         let mut live = engine.live_block_ids().unwrap();
@@ -642,10 +649,10 @@ async fn the_integrity_check_reports_a_block_twice_in_one_doc_7586() {
         .registry()
         .snapshot_all_engines()
         .into_iter()
-        .find(|(space, _)| *space == work)
+        .find(|(space, _)| *space == doc_of(&work))
         .unwrap();
     b.registry()
-        .with_engine(&work, b.id, |e| e.import(&bytes.unwrap()))
+        .with_engine(&doc_of(&work), b.id, |e| e.import(&bytes.unwrap()))
         .unwrap()
         .unwrap();
 

@@ -3291,6 +3291,7 @@ mod count_property_usage_tests {
         ensure_test_space_b, test_pool,
     };
     use crate::commands::{create_block_inner, delete_block_inner};
+    use agaric_engine::loro::doc_key::doc_of;
 
     /// A fresh content block in `space`.
     async fn block_in(pool: &SqlitePool, mat: &Materializer, space: &str) -> String {
@@ -3548,7 +3549,7 @@ mod count_property_usage_tests {
         let in_doc = mat
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
             .unwrap()
             .engine_mut()
             .read_property_def("stage")

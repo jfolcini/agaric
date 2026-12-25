@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::loro_apply::{EngineWrite, SeedRank, hydrate_page_subtree_into_engine};
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::{BlockSnapshot, KeptLocalText};
 use agaric_engine::loro::projection::project_block_full_to_sql;
 use agaric_engine::loro::registry::LoroEngineRegistry;
@@ -150,7 +151,7 @@ async fn strays_of(
     let purging: HashSet<&str> = purging.iter().copied().collect();
     strays.retain(|stray| match stray.parent_id.as_deref() {
         None => true,
-        Some(parent) => purging.contains(parent) || !registry.spaces_containing(parent).is_empty(),
+        Some(parent) => purging.contains(parent) || !registry.docs_containing(parent).is_empty(),
     });
     Ok(strays)
 }
@@ -316,18 +317,18 @@ async fn put_back_if_held(
         reproject_block_deleted_at_from_engine, reproject_dense_positions,
     };
 
-    let Some(space_id) = registry.spaces_containing(id).into_iter().next() else {
+    let Some(doc_key) = registry.docs_containing(id).into_iter().next() else {
         return Ok(false);
     };
     let (snapshot, deleted_at, siblings) =
-        registry.with_engine(&space_id, device_id, |engine| {
+        registry.with_engine(&doc_key, device_id, |engine| {
             let snapshot = engine.read_block(id)?;
             let parent_id = snapshot.as_ref().and_then(|s| s.parent_id.as_deref());
             let siblings = engine.children_ordered_block_ids(parent_id)?;
             Ok::<_, AppError>((snapshot, engine.read_deleted_at(id)?, siblings))
         })??;
     let block_id = BlockId::from_trusted(id);
-    project_block_full_to_sql(&mut *tx, &space_id, &block_id, snapshot.as_ref()).await?;
+    project_block_full_to_sql(&mut *tx, doc_key.space(), &block_id, snapshot.as_ref()).await?;
     reproject_dense_positions(&mut *tx, &siblings).await?;
     agaric_store::block_descendants::rederive_page_and_space_ids(&mut *tx, id).await?;
     reproject_block_deleted_at_from_engine(&mut *tx, &block_id, deleted_at.as_deref()).await?;
@@ -348,7 +349,7 @@ async fn keep_in_trash(
     let space_id =
         agaric_store::space::resolve_block_space(&mut *tx, &BlockId::from_trusted(origin))
             .await?
-            .filter(|space_id| registry.space_ids().contains(space_id))
+            .filter(|space_id| registry.doc_keys().contains(&doc_of(space_id)))
             .ok_or_else(|| {
                 AppError::validation(format!("no engine holds the space of purged {origin}"))
             })?;
@@ -458,7 +459,7 @@ pub(super) async fn seed_kept_page(
             engines,
             device_id,
             &BlockId::from_trusted(&page),
-            space_id,
+            &doc_of(space_id),
             SeedRank::Stamp,
             None,
         )

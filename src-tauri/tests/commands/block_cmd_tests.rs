@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use agaric_engine::draft;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::soft_delete;
 
 /// Exercise the production bytes-ingest path while allowing older domain
@@ -8994,8 +8995,8 @@ fn doc_holds(mat: &Materializer, space: &str, id: &str) -> bool {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard.engine_mut().contains_block(id)
 }
 
@@ -9005,8 +9006,8 @@ fn doc_parent(mat: &Materializer, space: &str, id: &str) -> Option<String> {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard.engine_mut().read_parent(id).expect("read_parent")
 }
 

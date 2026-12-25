@@ -14,6 +14,7 @@
 //! The model keeps a cell per value slot a write touched, and moves cells as
 //! each rename and merge happens: it never reads the op log.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
@@ -258,7 +259,7 @@ fn doc_state(case: &Case) -> (Values, BTreeSet<String>) {
         .mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap();
     let engine = guard.engine_mut();
     let mut values = Values::new();

@@ -69,6 +69,7 @@
 //! #3983); this file does not restate the mechanism.
 
 use super::*;
+use crate::loro::doc_key::{DocKey, doc_of};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{CreateBlockPayload, DeleteBlockPayload, MoveBlockPayload, OpPayload};
 use agaric_store::test_support::init_pool;
@@ -135,8 +136,8 @@ fn seed_block_into_engine(
     let space = agaric_store::space::SpaceId::from_trusted(space_id);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (seed into engine)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (seed into engine)");
     guard
         .engine_mut()
         .apply_create_block(block_id, block_type, "", parent, position)
@@ -1379,7 +1380,7 @@ async fn a_move_to_another_parent_ranks_the_group_it_left_and_the_one_it_joined(
     tx.commit().await.expect("commit");
     let mut recorded = sink.drain();
     recorded.sort();
-    let mut groups = [P1_ID, P2_ID].map(|p| (SPACE_ID.to_owned(), Some(p.to_owned())));
+    let mut groups = [P1_ID, P2_ID].map(|p| (DocKey::from_stored(SPACE_ID), Some(p.to_owned())));
     groups.sort();
     assert_eq!(recorded, groups);
 }
@@ -2224,8 +2225,8 @@ fn engine_deleted_at(state: &crate::loro::shared::LoroState, block_id: &str) -> 
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (read register)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (read register)");
     let out = guard
         .engine_mut()
         .read_deleted_at(block_id)
@@ -2927,8 +2928,8 @@ fn engine_has_block(state: &crate::loro::shared::LoroState, block_id: &str) -> b
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (membership probe)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (membership probe)");
     let present = guard.engine_mut().contains_block(block_id);
     drop(guard);
     present
@@ -3021,7 +3022,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
         );
     let log_guard = tracing::subscriber::set_default(subscriber);
 
-    super::apply::dispatch_unswept_cohort(&root, &unswept, Some(&space), &state);
+    super::apply::dispatch_unswept_cohort(&root, &unswept, Some(&doc_of(&space)), &state);
 
     drop(log_guard);
     let log = writer.contents();
@@ -3158,7 +3159,7 @@ async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_
     let log_guard = tracing::subscriber::set_default(subscriber);
 
     let fallbacks_before = super::sql_only_fallback::count();
-    super::apply::dispatch_delete_descendants(&root, &cohort, Some(&space), &state);
+    super::apply::dispatch_delete_descendants(&root, &cohort, Some(&doc_of(&space)), &state);
     let fallbacks_after = super::sql_only_fallback::count();
 
     drop(log_guard);

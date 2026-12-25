@@ -12,6 +12,7 @@
 //! One test reads the process-global `sql_only_fallback_count()` before and
 //! after its writes; nextest runs each test in its own process.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::sync::Arc;
 
 use sqlx::SqlitePool;
@@ -129,11 +130,11 @@ impl Device {
     /// with the fan-out a session runs. Returns how many blocks it changed.
     async fn pull(&self, from: &Device, space: &SpaceId) -> usize {
         from.mat.flush_background().await.unwrap();
-        let vv = self.mat.loro_state().registry.loro_vv(space);
+        let vv = self.mat.loro_state().registry.loro_vv(&doc_of(space));
         let msg = prepare_outgoing_for_pool(
             &from.pool,
             &from.mat.loro_state().registry,
-            space,
+            &doc_of(space),
             from.id,
             vv.as_deref(),
         )
@@ -164,12 +165,14 @@ impl Device {
             .registry
             .snapshot_all_engines()
             .into_iter()
-            .find(|(s, _)| s == space)
+            .find(|(doc_key, _)| *doc_key == doc_of(space))
             .unwrap();
         self.mat
             .loro_state()
             .registry
-            .with_engine(space, self.id, |engine| engine.import(&export.unwrap()))
+            .with_engine(&doc_of(space), self.id, |engine| {
+                engine.import(&export.unwrap())
+            })
             .unwrap()
             .unwrap();
     }
@@ -278,7 +281,7 @@ impl Device {
     fn engine_state(&self) -> EngineState {
         let registry = &self.mat.loro_state().registry;
         registry
-            .space_ids()
+            .doc_keys()
             .into_iter()
             .map(|space| {
                 let blocks = registry
@@ -333,7 +336,7 @@ impl Device {
             .mat
             .loro_state()
             .registry
-            .for_space(space, self.id)
+            .for_doc(&doc_of(space), self.id)
             .unwrap();
         guard
             .engine_mut()
@@ -376,7 +379,7 @@ impl Device {
             .registry
             .snapshot_all_engines()
             .into_iter()
-            .find(|(s, _)| s == space)
+            .find(|(doc_key, _)| *doc_key == doc_of(space))
             .unwrap();
         let mut exported = LoroEngine::new();
         exported.import(&export.unwrap()).unwrap();
@@ -595,7 +598,7 @@ async fn a_tick_on_an_imported_task_survives_a_kill_and_the_next_pull_6525(boot:
         .registry
         .snapshot_all_engines()
         .into_iter()
-        .find(|(s, _)| *s == space)
+        .find(|(s, _)| *s == doc_of(&space))
         .unwrap();
     let mut exported = LoroEngine::new();
     exported.import(&export.unwrap()).unwrap();
@@ -625,7 +628,7 @@ async fn a_session_that_fails_after_an_import_still_saves_it_6525(boot: Boot) {
     b.pull(&a, &space).await;
     let unreadable = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(super::SPACE_WORK_ULID),
+        space_id: doc_of(&SpaceId::from_trusted(super::SPACE_WORK_ULID)),
         bytes: b"not a doc".to_vec(),
     };
     apply_remote(&b.pool, &b.mat.loro_state().registry, DEV_B, unreadable)
@@ -731,7 +734,7 @@ async fn a_session_that_imports_only_a_property_definition_saves_it_6525(boot: B
         .mat
         .loro_state()
         .registry
-        .for_space(&space, DEV_B)
+        .for_doc(&doc_of(&space), DEV_B)
         .unwrap()
         .engine_mut()
         .read_property_def("effort_6525")
@@ -1960,7 +1963,7 @@ async fn a_compaction_between_an_import_and_its_projection_is_healed_by_the_inbo
         .registry
         .snapshot_all_engines()
         .into_iter()
-        .find(|(s, _)| *s == space)
+        .find(|(s, _)| *s == doc_of(&space))
         .unwrap();
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
         .bind(space.as_str())

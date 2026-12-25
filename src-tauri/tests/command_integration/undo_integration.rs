@@ -15,6 +15,7 @@
 //! `src-tauri/tests/AGENTS.md` § "Process-global state".
 
 use super::common::*;
+use agaric_engine::loro::doc_key::doc_of;
 
 // ======================================================================
 // undo / redo — integration tests
@@ -44,8 +45,8 @@ async fn seed_block_both(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space seed");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc seed");
     guard
         .engine_mut()
         .apply_create_block(id, block_type, content, parent_id, position)
@@ -243,7 +244,10 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     // and silently regresses to the fallback, this fails loudly.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, S2, A, B, C] {
             assert!(
                 guard
@@ -423,7 +427,10 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
     // ENGINE-PATH guard: a silent regression to the SQL-only fallback fails here.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, S2, A, B, C, X, Y] {
             assert!(
                 guard
@@ -933,7 +940,10 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     // create) would also fail here.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             guard
                 .engine_mut()
@@ -997,7 +1007,10 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
 
     // PRECONDITION: reproduce the bug's trigger — the block is engine-live.
     {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             g.engine_mut()
                 .live_block_ids()
@@ -1023,7 +1036,10 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
     // The engine node is now TOMBSTONED (present but soft-deleted), so
     // `live_block_ids` excludes it — matching SQL's soft-delete.
     {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             g.engine_mut().read_deleted(BLK).expect("read_deleted"),
             "#2655: undo-of-create must tombstone the block in the engine"
@@ -1086,7 +1102,10 @@ async fn undo_redo_edit_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_content = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_block_content(BLK)
             .expect("read_block_content")
@@ -1177,7 +1196,10 @@ async fn undo_redo_delete_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_deleted = |state: &agaric_engine::loro::shared::LoroState| {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut().read_deleted(BLK).expect("read_deleted")
     };
     assert!(
@@ -1279,7 +1301,10 @@ async fn undo_property_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_prop = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         match g
             .engine_mut()
             .read_property_typed(BLK, "importance")
@@ -1417,7 +1442,10 @@ async fn undo_redo_add_tag_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_has_tag = |state: &agaric_engine::loro::shared::LoroState| -> bool {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_tags(BLK)
             .expect("read_tags")
@@ -1541,7 +1569,10 @@ async fn undo_remove_tag_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_has_tag = |state: &agaric_engine::loro::shared::LoroState| -> bool {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_tags(BLK)
             .expect("read_tags")
@@ -1645,7 +1676,10 @@ async fn undo_delete_property_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_prop = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         match g
             .engine_mut()
             .read_property_typed(BLK, KEY)

@@ -1,5 +1,6 @@
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::{DocKey, doc_of};
 use agaric_store::op::{
     DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload, PropertyValueFields,
     PurgeBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
@@ -1240,11 +1241,7 @@ async fn load_deletable_roots_in_tx(
 /// One delete root's engine fan-out inputs: the appended `DeleteBlock` op
 /// record, the pre-UPDATE subtree cohort ids, and the root's space resolved
 /// while its rows were still live.
-type DeleteEngineFanout = (
-    Arc<op_log::OpRecord>,
-    Vec<String>,
-    Option<agaric_store::space::SpaceId>,
-);
+type DeleteEngineFanout = (Arc<op_log::OpRecord>, Vec<String>, Option<DocKey>);
 
 /// [`delete_blocks_by_ids_inner`]'s op-append phase, inside its IMMEDIATE
 /// tx: one `DeleteBlock` op per live root, each with the pre-UPDATE cohort
@@ -1302,9 +1299,8 @@ async fn append_delete_ops_in_tx(
         // subtree cohort (seed + active descendants) and the seed's space,
         // both resolved while the rows are still `deleted_at IS NULL`.
         let cohort = crate::materializer::collect_delete_cohort(tx, &payload).await?;
-        let delete_space_id =
-            resolve_doc_space(&mut *tx, registry, &payload.block_id, false).await?;
-        delete_fanout.push((op_record, cohort, delete_space_id));
+        let delete_doc = resolve_doc_space(&mut *tx, registry, &payload.block_id, false).await?;
+        delete_fanout.push((op_record, cohort, delete_doc));
     }
     Ok(delete_fanout)
 }
@@ -1497,12 +1493,12 @@ pub async fn delete_blocks_by_ids_inner(
     // space did not resolve is a no-op inside the helper; the SQL cascade
     // above stands as the durable outcome.
     let state = materializer.loro_state();
-    for (op_record, cohort, delete_space_id) in &delete_fanout {
+    for (op_record, cohort, delete_doc) in &delete_fanout {
         record_one_of_several(&mut tx, &state.registry, op_record).await?;
         crate::materializer::dispatch_delete_descendants(
             op_record,
             cohort,
-            delete_space_id.as_ref(),
+            delete_doc.as_ref(),
             state,
         );
     }
@@ -1875,7 +1871,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         };
         for cohort_id in cohort {
             let block_id = BlockId::from_trusted(cohort_id);
-            let doc = doc_with(&state.registry, &block_id, None, space_id.clone());
+            let doc = doc_with(&state.registry, &block_id, None, doc_of(&space_id));
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id,
                 space_id: None,
@@ -1897,8 +1893,8 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         }
     }
     for cohort_id in fanout.iter().flat_map(|(_, cohort, _)| cohort) {
-        state.registry.evict_space(
-            &agaric_store::space::SpaceId::from_trusted(cohort_id),
+        state.registry.evict_doc(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(cohort_id)),
             &state.revert,
         );
     }

@@ -6,6 +6,7 @@ use super::property_unfit_cmd_tests::{
     Row, V, change, declare, engine_holders, narrow, op, op_count, rows, set, space, trash, unfit,
 };
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::PropertyValue;
 use agaric_store::op::{PropertyValueFields, SetPropertyPayload};
 use serde_json::{Value, json};
@@ -74,7 +75,7 @@ pub(super) fn engine_values(mat: &Materializer, key: &str) -> Vec<(String, Prope
     let mut held = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_property_holders(key)

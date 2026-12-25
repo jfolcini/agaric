@@ -40,6 +40,7 @@
 //! must fit a short budget. The numbers in `docs/architecture/operations.md`
 //! § Loro engine cost come from this group, by the command there.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::cell::RefCell;
 use std::hint::black_box;
 use std::rc::Rc;
@@ -220,7 +221,7 @@ fn heap_after_rehydrate(snapshot: &[u8], read_id: &str) -> (isize, isize) {
 fn snapshot_message(snapshot: &[u8]) -> LoroSyncMessage {
     LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(SPACE),
+        space_id: doc_of(&SpaceId::from_trusted(SPACE)),
         bytes: snapshot.to_vec(),
     }
 }

@@ -1,3 +1,4 @@
+use crate::loro::doc_key::doc_of;
 use crate::loro::shared::LoroState;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpPayload;
@@ -87,8 +88,8 @@ fn seed_engine_with_alive_subtree(state: &LoroState) {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     engine
         .apply_create_block(PAGE_ID, "page", "P", None, 0)
@@ -105,8 +106,8 @@ fn engine_block_deleted(state: &LoroState, block_id: &str) -> Option<bool> {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     let snap = engine.read_block(block_id).expect("read_block");
     snap.as_ref()?;

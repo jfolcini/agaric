@@ -7,6 +7,7 @@
 // would leave 9 blocks marked `deleted_at != Null` in the Loro doc.
 // ---------------------------------------------------------------------------
 use super::*;
+use crate::loro::doc_key::doc_of;
 use crate::loro::shared::LoroState;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpPayload;
@@ -123,8 +124,8 @@ fn seed_engine_with_deleted_subtree(state: &LoroState) {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     // Seed four alive blocks with the same parent shape as SQL.
     engine
@@ -156,8 +157,8 @@ fn engine_block_deleted(state: &LoroState, block_id: &str) -> Option<bool> {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     let snap = engine.read_block(block_id).expect("read_block");
     snap.as_ref()?;

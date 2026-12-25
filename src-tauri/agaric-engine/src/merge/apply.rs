@@ -13,6 +13,7 @@
 
 #[cfg(test)]
 mod engine_apply_unit_tests {
+    use crate::loro::doc_key::doc_of;
     use crate::loro::shared::LoroState;
     use crate::merge::engine_apply;
     use agaric_core::ulid::BlockId;
@@ -89,21 +90,21 @@ mod engine_apply_unit_tests {
             "DEV/1",
             &op,
             DEVICE_ID,
-            &space,
+            &doc_of(&space),
             "2025-01-15T12:00:00Z",
             &state,
         );
 
         // The engine for SPACE_A must hold BLOCK_1 with content "hello".
-        // (The registry is sharded — `for_space` holds only the per-space
+        // (The registry is sharded — `for_doc` holds only the per-space
         // engine lock and `len` only the map lock — so the scoped guard is
         // not required for `len` to proceed, but it
         // keeps the critical section tight.)
         {
             let mut guard = state
                 .registry
-                .for_space(&space, DEVICE_ID)
-                .expect("for_space");
+                .for_doc(&doc_of(&space), DEVICE_ID)
+                .expect("for_doc");
             let snap = guard
                 .engine_mut()
                 .read_block(BLOCK_1)
@@ -131,7 +132,7 @@ mod engine_apply_unit_tests {
                 "DEV/x",
                 &op,
                 DEVICE_ID,
-                &space,
+                &doc_of(&space),
                 "2025-01-15T12:00:00Z",
                 &state,
             );
@@ -139,8 +140,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let engine = guard.engine_mut();
         let snap = engine.read_block(BLOCK_1).expect("read").expect("present");
         assert_eq!(snap.content, "alpha-beta", "edit must have applied");
@@ -163,7 +164,7 @@ mod engine_apply_unit_tests {
             "DEV/1",
             &op_a,
             DEVICE_ID,
-            &space_a,
+            &doc_of(&space_a),
             "2025-01-15T12:00:00Z",
             &state,
         );
@@ -172,7 +173,7 @@ mod engine_apply_unit_tests {
             "DEV/2",
             &op_b,
             DEVICE_ID,
-            &space_b,
+            &doc_of(&space_b),
             "2025-01-15T12:00:00Z",
             &state,
         );
@@ -181,12 +182,18 @@ mod engine_apply_unit_tests {
 
         // Engine A must NOT have BLOCK_2 and engine B must NOT have BLOCK_1.
         {
-            let mut g = state.registry.for_space(&space_a, DEVICE_ID).expect("a");
+            let mut g = state
+                .registry
+                .for_doc(&doc_of(&space_a), DEVICE_ID)
+                .expect("a");
             assert!(g.engine_mut().read_block(BLOCK_2).unwrap().is_none());
             assert!(g.engine_mut().read_block(BLOCK_1).unwrap().is_some());
         }
         {
-            let mut g = state.registry.for_space(&space_b, DEVICE_ID).expect("b");
+            let mut g = state
+                .registry
+                .for_doc(&doc_of(&space_b), DEVICE_ID)
+                .expect("b");
             assert!(g.engine_mut().read_block(BLOCK_1).unwrap().is_none());
             assert!(g.engine_mut().read_block(BLOCK_2).unwrap().is_some());
         }
@@ -249,7 +256,14 @@ mod engine_apply_unit_tests {
     /// Helper: drive an op through `engine_apply`.  Mirrors the pattern
     /// from the existing tests.
     fn dispatch(state: &LoroState, space: &SpaceId, op_id: &str, op: &OpPayload) {
-        engine_apply(op_id, op, DEVICE_ID, space, "2025-01-15T12:00:00Z", state);
+        engine_apply(
+            op_id,
+            op,
+            DEVICE_ID,
+            &doc_of(space),
+            "2025-01-15T12:00:00Z",
+            state,
+        );
     }
 
     #[test]
@@ -262,8 +276,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let tags = guard.engine_mut().read_tags(BLOCK_1).expect("read_tags");
         assert_eq!(
             tags,
@@ -281,8 +295,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let tags = guard.engine_mut().read_tags(BLOCK_1).expect("read_tags");
         assert!(tags.is_empty(), "tag must be removed");
     }
@@ -297,8 +311,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert!(
             !guard
                 .engine_mut()
@@ -317,8 +331,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert!(
             guard.engine_mut().read_block(BLOCK_1).unwrap().is_none(),
             "purged block must be absent from engine"
@@ -335,8 +349,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert_eq!(
             guard
                 .engine_mut()
@@ -382,8 +396,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(PARENT))
@@ -435,8 +449,8 @@ mod engine_apply_unit_tests {
 
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(PARENT))
@@ -543,8 +557,8 @@ mod engine_apply_unit_tests {
         // The coercion result is unchanged: value_text wins by precedence.
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert_eq!(
             guard
                 .engine_mut()

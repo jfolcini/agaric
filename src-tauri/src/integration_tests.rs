@@ -38,6 +38,7 @@ use crate::recovery;
 use agaric_core::hash;
 use agaric_core::ulid::BlockId;
 use agaric_engine::draft;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{CreateBlockPayload, EditBlockPayload, OpPayload};
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
@@ -179,7 +180,10 @@ async fn seed_page_both(
         .await
         .unwrap();
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard
         .engine_mut()
         .apply_create_block(id, TYPE_PAGE, "seed-page", None, 1)
@@ -236,7 +240,10 @@ async fn create_child_via_engine(
 /// fails here loudly.
 fn assert_blocks_in_engine(state: &agaric_engine::loro::shared::LoroState, ids: &[&str]) {
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     for id in ids {
         assert!(
             guard

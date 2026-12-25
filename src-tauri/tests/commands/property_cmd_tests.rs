@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use agaric_core::ulid::ActiveBlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op_log;
 use chrono::Datelike;
 
@@ -9728,7 +9729,7 @@ async fn definition_ops(pool: &SqlitePool) -> Vec<(Option<String>, serde_json::V
 fn root_def(mat: &Materializer, key: &str) -> Option<agaric_store::op::PropertyDefState> {
     mat.loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_property_def(key)
@@ -10196,7 +10197,7 @@ async fn a_new_spaces_doc_holds_the_default_definitions_5841() {
     let held: Vec<String> = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(space.as_str()), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), DEV)
         .unwrap()
         .engine_mut()
         .read_property_defs()

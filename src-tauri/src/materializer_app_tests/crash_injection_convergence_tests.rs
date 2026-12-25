@@ -43,6 +43,7 @@
 
 use crate::db::init_pool;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{CreateBlockPayload, OpPayload};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -109,8 +110,8 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (seed page)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (seed page)");
     guard
         .engine_mut()
         .apply_create_block(PAGE_ID, "page", "page-content", None, 0)
@@ -227,8 +228,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let engine_content_after_crash = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-crash read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-crash read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -274,8 +275,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let snapshot = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (export)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (export)");
         let snap = guard
             .engine_mut()
             .export_snapshot()
@@ -321,8 +322,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -371,7 +372,7 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     // ── Crash injection UNDER an armed #2604 revert scope ────────────────────
     // Same shape as the injection (apply in place, then roll back before
     // commit), except an armed `RevertScope` is held across it. The mutation
-    // handler's `for_space_recording` captured the space's pre-op checkpoint
+    // handler's `for_doc_recording` captured the space's pre-op checkpoint
     // into the armed log; dropping the scope on the abort path rewinds the
     // engine to it — mirroring exactly what production `apply_op` does when its
     // `commit()` fails.
@@ -393,8 +394,8 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     let engine_has_block = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-abort read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-abort read)");
         let present = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -434,8 +435,8 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -492,8 +493,8 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
         {
             let mut guard = state
                 .registry
-                .for_space(&space, DEVICE_ID)
-                .expect("for_space (pre-abort read)");
+                .for_doc(&doc_of(&space), DEVICE_ID)
+                .expect("for_doc (pre-abort read)");
             assert!(
                 guard
                     .engine_mut()
@@ -511,8 +512,8 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
     let engine_has_block = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-abort read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-abort read)");
         let present = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -563,8 +564,8 @@ async fn local_command_tx_commit_keeps_engine_and_projects_sql_2604() {
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)

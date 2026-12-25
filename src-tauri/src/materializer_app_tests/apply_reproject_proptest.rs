@@ -68,6 +68,7 @@
 use crate::db::init_pool;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_engine::proptest_db_harness::{
     HARNESS_DEVICE, HARNESS_SPACE_IDS, op_chain_strategy, resolve_chain, ts_for,
@@ -197,7 +198,7 @@ async fn assert_projected_tables(
 /// fallback and leave the page ABSENT from the engine tree — which then makes
 /// every child create land at the engine root instead of under the page. The
 /// caller must have run [`seed_space_row`] first (registers SPACE_ID + the space
-/// block) so `for_space` resolves and the child creates' `resolve_block_space`
+/// block) so `for_doc` resolves and the child creates' `resolve_block_space`
 /// succeeds via the page's stamped `space_id`.
 async fn seed_page_via_engine(
     pool: &SqlitePool,
@@ -208,8 +209,8 @@ async fn seed_page_via_engine(
     {
         let mut guard = state
             .registry
-            .for_space(&space, device_id)
-            .expect("for_space (page seed)");
+            .for_doc(&doc_of(&space), device_id)
+            .expect("for_doc (page seed)");
         guard
             .engine_mut()
             .apply_create_block(PAGE_ID, "page", "page", None, 1)
@@ -287,7 +288,7 @@ async fn seed_page_via_engine(
 /// * `SetProperty(space)` — a page-group space migration prunes the
 ///   group from one per-space engine and re-seeds it into another
 ///   (`apply_set_property_via_loro`'s arm), while B2's rank check and
-///   B4's snapshot exchange read ONE engine, `for_space(SPACE_ID)`. Retained
+///   B4's snapshot exchange read ONE engine, `for_doc(SPACE_ID)`. Retained
 ///   only by [`prepare_chain_b5`], whose LOCAL/REMOTE parity and B6 oracle
 ///   read the resolved SQL state instead.
 fn prepare_chain(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
@@ -432,7 +433,7 @@ async fn seed_tag(pool: &SqlitePool) {
 /// Drives a prepared op chain through the production engine apply path.
 struct ChainDriver {
     /// Device id every op is appended under — drives the engine's per-space Loro
-    /// peer id (`for_space(space, device_id)`). Distinct device ids give B4's two
+    /// peer id (`for_doc(space, device_id)`). Distinct device ids give B4's two
     /// peers distinct Loro op-spaces so their independent edits merge cleanly
     /// (a shared device id would fork — #792 — and request snapshot fallback).
     device_id: String,
@@ -877,8 +878,8 @@ proptest! {
             let parents = distinct_parents(&pool).await;
             for parent in parents {
                 let engine_order: Vec<String> = {
-                    let mut guard = state.registry.for_space(&space, HARNESS_DEVICE)
-                        .expect("for_space");
+                    let mut guard = state.registry.for_doc(&doc_of(&space), HARNESS_DEVICE)
+                        .expect("for_doc");
                     guard.engine_mut()
                         .children_ordered_block_ids(parent.as_deref())
                         .expect("children_ordered_block_ids")
@@ -1796,8 +1797,8 @@ async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> 
     let space = SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, "base-peer")
-        .expect("for_space (base export)");
+        .for_doc(&doc_of(&space), "base-peer")
+        .expect("for_doc (base export)");
     guard
         .engine_mut()
         .apply_create_block(SHARED_ID, "content", "", Some(PAGE_ID), 1)
@@ -1831,8 +1832,8 @@ async fn build_peer_snapshot(
     {
         let mut guard = state
             .registry
-            .for_space(&space, device_id)
-            .expect("for_space (peer base import)");
+            .for_doc(&doc_of(&space), device_id)
+            .expect("for_doc (peer base import)");
         guard.engine_mut().import(base).expect("import base");
     }
     // dynamic-sql: test-only harness seed/readback (not a production query path)
@@ -1876,7 +1877,7 @@ async fn build_peer_snapshot(
         "B4 peer build took the SQL-only fallback"
     );
 
-    let msg = prepare_outgoing_for_pool(&pool, &state.registry, &space, device_id, None)
+    let msg = prepare_outgoing_for_pool(&pool, &state.registry, &doc_of(&space), device_id, None)
         .await
         .expect("prepare_outgoing")
         .expect("#1257 freshness gate must not refuse a consistent engine");
@@ -1901,7 +1902,7 @@ async fn merge_snapshot(
     let space = SpaceId::from_trusted(SPACE_ID);
     let msg = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: space,
+        space_id: doc_of(&space),
         bytes: bytes.to_vec(),
     };
     let outcome = apply_remote(pool, &mat.loro_state().registry, device_id, msg)
@@ -2266,7 +2267,7 @@ async fn run_delete_restore(
         links: read_block_links(&pool).await,
         del_cohort: sort(del_effects.deleted_cohort),
         del_space: del_effects
-            .delete_space_id
+            .delete_doc
             .as_ref()
             .map(|s| s.as_str().to_owned()),
         restored_cohort: sort(restore_effects.restored_cohort),

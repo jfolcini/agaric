@@ -101,7 +101,7 @@ pub async fn try_offer_loro_snapshot_catchup(
     device_id: &str,
     remote_device_id: &str,
 ) -> Result<LoroCatchupSent, AppError> {
-    let space_ids = registry.space_ids();
+    let space_ids = registry.doc_keys();
 
     // Build one full snapshot per registered space. `None` peer-vv forces
     // `ExportMode::Snapshot` (engine truth) rather than an incremental delta.
@@ -110,7 +110,7 @@ pub async fn try_offer_loro_snapshot_catchup(
     // as a half-truth.
     let sql_deleted = loro_sync::read_sql_soft_deleted_ids(pool).await?;
     let mut messages: Vec<LoroSyncMessage> = Vec::new();
-    let mut refused: Vec<agaric_store::space::SpaceId> = Vec::new();
+    let mut refused: Vec<agaric_engine::loro::doc_key::DocKey> = Vec::new();
     for sid in &space_ids {
         match loro_sync::prepare_outgoing(pool, registry, sid, device_id, None, &sql_deleted)
             .await?

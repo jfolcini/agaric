@@ -27,6 +27,7 @@
 //! the timed loops; each timed iteration restores the state it consumed,
 //! untimed.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -270,7 +271,7 @@ async fn exec(pool: &SqlitePool, sql: &'static str) {
 
 fn install(registry: &LoroEngineRegistry, space: usize, template: &LoroEngine) {
     registry.install_engine(
-        SpaceId::from_trusted(SPACES[space]),
+        doc_of(&SpaceId::from_trusted(SPACES[space])),
         template.fork_staging().expect("fork"),
     );
 }
@@ -288,7 +289,7 @@ async fn import(
         DEVICE_B,
         LoroSyncMessage::Update {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted(SPACES[space]),
+            space_id: doc_of(&SpaceId::from_trusted(SPACES[space])),
             from_vv: from_vv.to_vec(),
             bytes: bytes.to_vec(),
         },
@@ -360,7 +361,7 @@ fn bench_sync_import(c: &mut Criterion) {
         let engine_blocks: Vec<usize> = (0..3)
             .map(|space| {
                 registry
-                    .for_space(&SpaceId::from_trusted(SPACES[space]), DEVICE_B)
+                    .for_doc(&doc_of(&SpaceId::from_trusted(SPACES[space])), DEVICE_B)
                     .unwrap()
                     .engine_mut()
                     .live_block_ids()

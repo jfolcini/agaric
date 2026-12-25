@@ -6858,6 +6858,7 @@ mod mcp_reads {
 /// on it. No budgets until `bench-slo` has measured them.
 mod page_heavy {
     use super::*;
+    use agaric_engine::loro::doc_key::doc_of;
     use agaric_lib::commands::{
         create_page_in_space_inner, create_space_inner, import_markdown_inner,
         list_all_pages_in_space_inner, resolve_page_title_inner,
@@ -6984,7 +6985,7 @@ mod page_heavy {
             let state = materializer.loro_state();
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(&space), DEVICE)
+                .for_doc(&doc_of(&SpaceId::from_trusted(&space)), DEVICE)
                 .unwrap();
             let engine = guard.engine_mut();
             for i in 0..PAGES {
@@ -7055,7 +7056,7 @@ mod page_heavy {
         let engine_roots = materializer
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(space), DEVICE)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEVICE)
             .unwrap()
             .engine_mut()
             .children_ordered_block_ids(None)
@@ -7255,6 +7256,7 @@ mod page_heavy {
 /// groups in `engine_bench` (`loro_snapshot`, `pulled_vault`).
 mod loro_engine {
     use super::*;
+    use agaric_engine::loro::doc_key::doc_of;
     use agaric_engine::loro::engine::LoroEngine;
     use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
     use agaric_sync::sync_protocol::loro_sync_types::{
@@ -7348,7 +7350,7 @@ mod loro_engine {
     async fn cold_first_sync(vault: &ColdVault, snapshot: &[u8]) {
         let msg = LoroSyncMessage::Snapshot {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted(SPACE),
+            space_id: doc_of(&SpaceId::from_trusted(SPACE)),
             bytes: snapshot.to_vec(),
         };
         let outcome = apply_remote(&vault.pool, &vault.registry, DEVICE_B, msg)

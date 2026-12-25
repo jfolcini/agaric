@@ -14,6 +14,7 @@
 //! untimed send and receive, read by the counting allocator below. A realloc
 //! counts as holding both blocks for an instant, the cost of a move.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
@@ -114,7 +115,7 @@ fn seed_payloads(n: usize) -> (LoroSyncMessage, LoroSyncMessage) {
     let space_id = SpaceId::from_trusted(SPACE);
     let snapshot = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: space_id.clone(),
+        space_id: doc_of(&space_id),
         bytes: engine.export_snapshot().expect("export snapshot"),
     };
     let from_vv = engine.version_vector();
@@ -123,7 +124,7 @@ fn seed_payloads(n: usize) -> (LoroSyncMessage, LoroSyncMessage) {
         .expect("edit one block");
     let update = LoroSyncMessage::Update {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id,
+        space_id: doc_of(&space_id),
         bytes: engine.export_update_since(&from_vv).expect("export update"),
         from_vv,
     };

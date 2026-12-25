@@ -1,3 +1,4 @@
+use crate::loro::doc_key::doc_of;
 use crate::loro::shared::LoroState;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpPayload;
@@ -58,8 +59,8 @@ async fn seed_page(pool: &SqlitePool, state: &LoroState) {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     guard
         .engine_mut()
         .apply_create_block(PAGE_ID, "page", "P", None, 0)
@@ -95,8 +96,8 @@ fn engine_children(state: &LoroState) -> Vec<String> {
     let space = SpaceId::from_trusted(SPACE);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     guard
         .engine_mut()
         .children_ordered_block_ids(Some(PAGE_ID))

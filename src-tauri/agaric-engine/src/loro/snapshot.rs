@@ -3,7 +3,7 @@
 //! ## Why this exists
 //!
 //! [`LoroEngineRegistry`] is a process-local
-//! `HashMap<SpaceId, LoroEngine>` that is rebuilt from scratch on
+//! `HashMap<DocKey, LoroEngine>` that is rebuilt from scratch on
 //! every process restart — engines are instantiated lazily on first
 //! hit and the `LoroDoc` only contains state derived from ops applied
 //! during the current process lifetime. The engine is authoritative:
@@ -15,12 +15,12 @@
 //!
 //! ## Surface
 //!
-//! - [`load_snapshot`] — reads back the bytes for a given `space_id`,
+//! - [`load_snapshot`] — reads back the bytes for a given `doc_key`,
 //!   returning `Ok(None)` if no row exists.
 //! - [`load_all_space_snapshots`] — enumerate every persisted
-//!   `(space_id, snapshot)` pair.  Used by the eager-load boot pass
+//!   `(doc_key, snapshot)` pair.  Used by the eager-load boot pass
 //!   that rehydrates the registry without any synchronous-async glue
-//!   in `LoroEngineRegistry::for_space` (see decision note below).
+//!   in `LoroEngineRegistry::for_doc` (see decision note below).
 //! - [`save_all_engines`] — walk the registry, persist every dirty space in
 //!   one transaction: all of them or none.
 //! - [`save_engines_and_advance_cursor`] — the pass the periodic, background,
@@ -35,12 +35,12 @@
 //!
 //! Boot eager-loads every persisted snapshot into the registry, through
 //! [`LoroEngineRegistry::install_engine`], before any op-apply runs. That
-//! keeps `for_space` sync: making it async would make every caller of
+//! keeps `for_doc` sync: making it async would make every caller of
 //! `merge::engine_apply` async, and `block_in_place` + `Handle::block_on`
 //! inside it risks deadlocks on single-threaded runtimes. Boot already
 //! runs in an async context and the snapshot table is small (one row per
 //! space). On a space whose snapshot has not been persisted yet,
-//! `for_space` lazy-creates a fresh engine.
+//! `for_doc` lazy-creates a fresh engine.
 //!
 //! ## Failure semantics
 //!
@@ -51,11 +51,11 @@
 
 use sqlx::SqlitePool;
 
+use crate::loro::doc_key::DocKey;
 use crate::loro::engine::{ENGINE_FORMAT_VERSION, LoroEngine};
 use crate::loro::registry::LoroEngineRegistry;
 use agaric_core::error::AppError;
 use agaric_store::db::now_ms;
-use agaric_store::space::SpaceId;
 
 /// The highest locally-authored `op_log.seq`, read before a pass collects any
 /// engine.
@@ -81,7 +81,7 @@ async fn op_log_head(db: impl sqlx::SqliteExecutor<'_>) -> Result<i64, sqlx::Err
     Ok(head.unwrap_or(0))
 }
 
-/// Write one `loro_doc_state` row, replacing any existing one for `space_id`,
+/// Write one `loro_doc_state` row, replacing any existing one for `doc_key`,
 /// and delete the space's `loro_doc_delta` rows up to `covered_delta_id`:
 /// the snapshot holds them, and a row left behind would never be
 /// deleted by a later pass that finds the space clean. `conn` is the pass's
@@ -91,7 +91,7 @@ async fn op_log_head(db: impl sqlx::SqliteExecutor<'_>) -> Result<i64, sqlx::Err
 /// "snapshot every N ops" cadence and is unused by the time-driven scheduler.
 async fn write_snapshot_row(
     conn: &mut sqlx::SqliteConnection,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
     bytes: Vec<u8>,
     applied_through_seq: i64,
     covered_delta_id: i64,
@@ -101,13 +101,13 @@ async fn write_snapshot_row(
          (space_id, snapshot, updated_at, op_count, applied_through_seq) \
          VALUES (?, ?, ?, 0, ?)",
     )
-    .bind(space_id.as_str())
+    .bind(doc_key.as_str())
     .bind(bytes)
     .bind(now_ms())
     .bind(applied_through_seq)
     .execute(&mut *conn)
     .await?;
-    let space = space_id.as_str();
+    let space = doc_key.as_str();
     sqlx::query!(
         "DELETE FROM loro_doc_delta WHERE space_id = ? AND id <= ?",
         space,
@@ -118,22 +118,22 @@ async fn write_snapshot_row(
     Ok(())
 }
 
-/// Load the persisted snapshot bytes for `space_id`, or `Ok(None)` if
+/// Load the persisted snapshot bytes for `doc_key`, or `Ok(None)` if
 /// no row exists.  The bytes are opaque to this layer — the caller
 /// passes them to [`LoroEngine::import`] to apply.
 pub async fn load_snapshot(
     pool: &SqlitePool,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
 ) -> Result<Option<Vec<u8>>, AppError> {
     let row: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT snapshot FROM loro_doc_state WHERE space_id = ?")
-            .bind(space_id.as_str())
+            .bind(doc_key.as_str())
             .fetch_optional(pool)
             .await?;
     Ok(row.map(|(b,)| b))
 }
 
-/// Enumerate every persisted snapshot.  Returns `(space_id_string,
+/// Enumerate every persisted snapshot.  Returns `(doc_key,
 /// snapshot_bytes)` pairs — the caller decides what to do with each
 /// (usually: `LoroEngine::with_peer_id` + `import` + register).
 ///
@@ -142,12 +142,15 @@ pub async fn load_snapshot(
 /// is fine.
 pub async fn load_all_space_snapshots(
     pool: &SqlitePool,
-) -> Result<Vec<(String, Vec<u8>)>, AppError> {
+) -> Result<Vec<(DocKey, Vec<u8>)>, AppError> {
     let rows: Vec<(String, Vec<u8>)> =
         sqlx::query_as("SELECT space_id, snapshot FROM loro_doc_state")
             .fetch_all(pool)
             .await?;
-    Ok(rows)
+    Ok(rows
+        .into_iter()
+        .map(|(doc_key, snapshot)| (DocKey::from_stored(&doc_key), snapshot))
+        .collect())
 }
 
 /// Boot-time rehydration: build every space's engine from what is saved for
@@ -203,7 +206,7 @@ pub async fn rehydrate_registry(
     );
     let ok = imported.len();
     for ImportedSpace {
-        space_id,
+        doc_key,
         mut engine,
         needs_index,
         from_deltas,
@@ -215,22 +218,22 @@ pub async fn rehydrate_registry(
         // then depend on ops nothing holds.
         for blob in &inbound {
             let mut conn = pool.acquire().await?;
-            crate::loro::delta::insert_delta(&mut conn, &space_id, blob).await?;
+            crate::loro::delta::insert_delta(&mut conn, &doc_key, blob).await?;
         }
         if needs_index {
             // The rebuild can append the one-time sibling-order migration.
             let ((), migration) = engine.capturing_delta(LoroEngine::rebuild_index_after_import)?;
             if let Some(migration) = &migration {
                 let mut conn = pool.acquire().await?;
-                crate::loro::delta::insert_delta(&mut conn, &space_id, migration).await?;
+                crate::loro::delta::insert_delta(&mut conn, &doc_key, migration).await?;
             }
         }
-        registry.install_engine(space_id.clone(), engine);
+        registry.install_engine(doc_key.clone(), engine);
         if from_deltas {
             // A pass moves the stamp of every row it does not write, taking a
             // clean engine to equal its row. This one holds more than its
             // row, so the next pass must write it.
-            registry.mark_dirty(&space_id);
+            registry.mark_dirty(&doc_key);
         }
     }
     Ok(ok)
@@ -238,7 +241,7 @@ pub async fn rehydrate_registry(
 
 /// One space's engine, imported and not yet indexed or installed.
 struct ImportedSpace {
-    space_id: SpaceId,
+    doc_key: DocKey,
     engine: LoroEngine,
     needs_index: bool,
     /// The engine holds `loro_doc_delta` rows on top of its snapshot.
@@ -251,7 +254,7 @@ struct ImportedSpace {
 /// What is saved for one space: its `loro_doc_state` snapshot, if a pass has
 /// written one, and its `loro_doc_delta` rows.
 pub struct SavedRows {
-    pub space_id: String,
+    pub doc_key: DocKey,
     pub snapshot: Option<Vec<u8>>,
     pub deltas: Vec<Vec<u8>>,
 }
@@ -271,15 +274,15 @@ pub async fn load_saved_rows(
     let mut saved: Vec<SavedRows> = load_all_space_snapshots(pool)
         .await?
         .into_iter()
-        .map(|(space_id, snapshot)| SavedRows {
-            deltas: deltas.remove(&space_id).unwrap_or_default(),
-            space_id,
+        .map(|(doc_key, snapshot)| SavedRows {
+            deltas: deltas.remove(&doc_key).unwrap_or_default(),
+            doc_key,
             snapshot: Some(snapshot),
         })
         .collect();
     // A space no pass has saved yet has rows and no snapshot.
-    saved.extend(deltas.into_iter().map(|(space_id, deltas)| SavedRows {
-        space_id,
+    saved.extend(deltas.into_iter().map(|(doc_key, deltas)| SavedRows {
+        doc_key,
         snapshot: None,
         deltas,
     }));
@@ -298,7 +301,7 @@ async fn import_spaces(
     let saved = load_saved_rows(pool, with_deltas).await?;
     let mut imported = Vec::with_capacity(saved.len());
     for SavedRows {
-        space_id,
+        doc_key,
         snapshot,
         deltas,
     } in saved
@@ -309,7 +312,7 @@ async fn import_spaces(
         let mut engine = LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?;
         let rows = match engine.import_saved_rows(snapshot.as_deref(), &deltas) {
             Ok(rows) => rows,
-            Err(e) => return Err(unreadable_snapshot(&space_id, &engine, &e)),
+            Err(e) => return Err(unreadable_snapshot(&doc_key, &engine, &e)),
         };
         let mut inbound = Vec::new();
         let mut needs_index = rows.needs_index;
@@ -318,7 +321,7 @@ async fn import_spaces(
                 pool,
                 registry,
                 device_id,
-                &space_id,
+                &doc_key,
                 snapshot.as_deref(),
                 &deltas,
                 &engine,
@@ -326,7 +329,7 @@ async fn import_spaces(
             .await?
             else {
                 tracing::error!(
-                    space_id,
+                    %doc_key,
                     rows = deltas.len(),
                     "loro: a space's saved rows depend on engine writes no row holds (#6521)",
                 );
@@ -338,7 +341,7 @@ async fn import_spaces(
             needs_index = true;
         }
         imported.push(ImportedSpace {
-            space_id: SpaceId::from_trusted(&space_id),
+            doc_key,
             engine,
             needs_index,
             from_deltas: !deltas.is_empty(),
@@ -363,12 +366,12 @@ async fn import_with_inbound_blobs(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &str,
+    doc_key: &DocKey,
     snapshot: Option<&[u8]>,
     deltas: &[Vec<u8>],
     pending: &LoroEngine,
 ) -> Result<Option<(LoroEngine, Vec<Vec<u8>>)>, AppError> {
-    let mut held = crate::loro::delta::load_inbound_blobs(pool, space_id).await?;
+    let mut held = crate::loro::delta::load_inbound_blobs(pool, doc_key).await?;
     let built_on = pending.inbound_blobs_rows_are_built_on(deltas, &held);
     if built_on.is_empty() {
         return Ok(None);
@@ -389,7 +392,7 @@ async fn import_with_inbound_blobs(
 
 /// The error for a snapshot that failed to import into `engine`, worded for the
 /// boot dialog: a stamp newer than this build names the fix.
-fn unreadable_snapshot(space_id: &str, engine: &LoroEngine, cause: &AppError) -> AppError {
+fn unreadable_snapshot(doc_key: &DocKey, engine: &LoroEngine, cause: &AppError) -> AppError {
     let supported = i64::from(ENGINE_FORMAT_VERSION);
     match engine.format_version_stamp() {
         Some(found) if found > supported => AppError::Snapshot(format!(
@@ -397,7 +400,7 @@ fn unreadable_snapshot(space_id: &str, engine: &LoroEngine, cause: &AppError) ->
              this version reads up to {supported}). Install that newer version to open it."
         )),
         _ => AppError::Snapshot(format!(
-            "The saved state of space {space_id} cannot be read ({cause}). Agaric stopped \
+            "The saved state of space {doc_key} cannot be read ({cause}). Agaric stopped \
              rather than overwrite it."
         )),
     }
@@ -444,7 +447,7 @@ async fn save_pass<C>(
     collect: impl FnOnce() -> C,
 ) -> SavePass
 where
-    C: Future<Output = Vec<(SpaceId, u64, Result<Vec<u8>, AppError>)>>,
+    C: Future<Output = Vec<(DocKey, u64, Result<Vec<u8>, AppError>)>>,
 {
     let _pass = ONE_PASS_AT_A_TIME.lock().await;
     // `snapshot_dirty_engines` collects the
@@ -486,8 +489,8 @@ where
         Ok((written, applied_through_seq)) => {
             // A space re-marked since its export was collected carries
             // a greater stamp, stays dirty and is persisted again next pass.
-            for (space_id, mark_stamp) in &written {
-                registry.clear_dirty_if_unchanged(space_id, *mark_stamp);
+            for (doc_key, mark_stamp) in &written {
+                registry.clear_dirty_if_unchanged(doc_key, *mark_stamp);
             }
             SavePass {
                 saved: written.len(),
@@ -583,7 +586,7 @@ impl Collected {
 ///
 /// `generation` is the clear-generation the pass captured before its collect.
 /// A `LoroEngineRegistry::clear` (test-only) or an
-/// [`LoroEngineRegistry::evict_space`] (a purged space's engine dropped with
+/// [`LoroEngineRegistry::evict_doc`] (a purged space's engine dropped with
 /// its row) since then means `pairs` may hold an engine whose row is gone, and
 /// the rows may belong to a wiped or shrunk table: nothing is committed. It is
 /// checked once, last, so that it also covers a pass with no dirty space,
@@ -622,9 +625,9 @@ async fn write_pass(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     collected: Collected,
-    pairs: Vec<(SpaceId, u64, Result<Vec<u8>, AppError>)>,
+    pairs: Vec<(DocKey, u64, Result<Vec<u8>, AppError>)>,
     covered: Covered,
-) -> Result<Vec<(SpaceId, u64)>, AppError> {
+) -> Result<Vec<(DocKey, u64)>, AppError> {
     let Covered {
         applied_through_seq,
         delta_id,
@@ -641,9 +644,9 @@ async fn write_pass(
         applied_through_seq
     };
     let mut written = Vec::with_capacity(pairs.len());
-    for (space_id, mark_stamp, bytes) in pairs {
-        write_snapshot_row(&mut tx, &space_id, bytes?, stamp, delta_id).await?;
-        written.push((space_id, mark_stamp));
+    for (doc_key, mark_stamp, bytes) in pairs {
+        write_snapshot_row(&mut tx, &doc_key, bytes?, stamp, delta_id).await?;
+        written.push((doc_key, mark_stamp));
     }
     // `<` so a stamp is never walked back.
     sqlx::query("UPDATE loro_doc_state SET applied_through_seq = ? WHERE applied_through_seq < ?")
@@ -874,7 +877,7 @@ mod tests {
     /// One space's save, outside `save_all_engines`' dirty tracking.
     async fn save_snapshot(
         pool: &SqlitePool,
-        space_id: &SpaceId,
+        space_id: &DocKey,
         engine: &LoroEngine,
     ) -> Result<(), AppError> {
         let applied_through_seq = op_log_head(pool).await?;
@@ -906,7 +909,7 @@ mod tests {
     #[tokio::test]
     async fn save_then_load_round_trips() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let mut engine = LoroEngine::with_peer_id("device-1").expect("engine");
         engine
             .apply_create_block("BLOCK1", "content", "hello", None, 0)
@@ -928,7 +931,7 @@ mod tests {
     #[tokio::test]
     async fn load_returns_none_for_missing_space() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let loaded = load_snapshot(&pool, &space).await.expect("load");
         assert!(loaded.is_none(), "missing row must yield Ok(None)");
     }
@@ -936,7 +939,7 @@ mod tests {
     #[tokio::test]
     async fn save_overwrites_existing_row() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let mut engine_v1 = LoroEngine::with_peer_id("device-1").expect("engine1");
         engine_v1
@@ -982,7 +985,7 @@ mod tests {
     #[tokio::test]
     async fn rehydrate_engine_from_snapshot_recovers_state() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         // Engine A: apply some ops, save its snapshot.
         let mut engine_a = LoroEngine::with_peer_id("device-1").expect("engine_a");
@@ -1019,8 +1022,8 @@ mod tests {
         let (pool, _dir) = fresh_pool().await;
 
         // Seed two persisted snapshots, one per space.
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted(SPACE_B);
+        let space_a = DocKey::from_stored(SPACE_A);
+        let space_b = DocKey::from_stored(SPACE_B);
         let mut engine_a = LoroEngine::with_peer_id("device-1").expect("engine_a");
         engine_a
             .apply_create_block("BLOCK_A", "content", "in A", None, 0)
@@ -1046,12 +1049,12 @@ mod tests {
         assert_eq!(registry.len(), 2);
 
         // Engines hold the seeded blocks.
-        let mut g = registry.for_space(&space_a, "device-1").expect("a");
+        let mut g = registry.for_doc(&space_a, "device-1").expect("a");
         let snap = g.engine_mut().read_block("BLOCK_A").unwrap().unwrap();
         assert_eq!(snap.content, "in A");
         drop(g);
 
-        let mut g = registry.for_space(&space_b, "device-1").expect("b");
+        let mut g = registry.for_doc(&space_b, "device-1").expect("b");
         let snap = g.engine_mut().read_block("BLOCK_B").unwrap().unwrap();
         assert_eq!(snap.content, "in B");
     }
@@ -1072,7 +1075,7 @@ mod tests {
                     engine
                         .apply_create_block(block, "content", "x", None, 0)
                         .expect("create");
-                    save_snapshot(&pool, &SpaceId::from_trusted(space), &engine)
+                    save_snapshot(&pool, &DocKey::from_stored(space), &engine)
                         .await
                         .expect("save");
                 }
@@ -1097,17 +1100,17 @@ mod tests {
         // Build a registry with two engines populated through the
         // normal lazy path — write distinct blocks into each.
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted(SPACE_B);
+        let space_a = DocKey::from_stored(SPACE_A);
+        let space_b = DocKey::from_stored(SPACE_B);
 
         {
-            let mut g = registry.for_space(&space_a, "device-1").expect("a");
+            let mut g = registry.for_doc(&space_a, "device-1").expect("a");
             g.engine_mut()
                 .apply_create_block("BLOCK_A", "content", "in A", None, 0)
                 .expect("create");
         }
         {
-            let mut g = registry.for_space(&space_b, "device-1").expect("b");
+            let mut g = registry.for_doc(&space_b, "device-1").expect("b");
             g.engine_mut()
                 .apply_create_block("BLOCK_B", "content", "in B", None, 0)
                 .expect("create");
@@ -1135,11 +1138,11 @@ mod tests {
     async fn save_all_engines_persists_only_dirty_spaces_2201() {
         let (pool, _dir) = fresh_pool().await;
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted(SPACE_B);
+        let space_a = DocKey::from_stored(SPACE_A);
+        let space_b = DocKey::from_stored(SPACE_B);
 
         for (space, id) in [(&space_a, "BLOCK_A"), (&space_b, "BLOCK_B")] {
-            let mut g = registry.for_space(space, "device-1").expect("for_space");
+            let mut g = registry.for_doc(space, "device-1").expect("for_doc");
             g.engine_mut()
                 .apply_create_block(id, "content", id, None, 0)
                 .expect("create");
@@ -1163,9 +1166,7 @@ mod tests {
 
         // Mutate ONLY space A.
         {
-            let mut g = registry
-                .for_space(&space_a, "device-1")
-                .expect("for_space a");
+            let mut g = registry.for_doc(&space_a, "device-1").expect("for_doc a");
             g.engine_mut()
                 .apply_create_block("BLOCK_A2", "content", "again", None, 1)
                 .expect("create");
@@ -1236,7 +1237,7 @@ mod tests {
     /// since" — the shape whose stamp a pass moves without writing its row.
     fn install_clean_engine(registry: &LoroEngineRegistry, space_id: &str) {
         registry.install_engine(
-            SpaceId::from_trusted(space_id),
+            DocKey::from_stored(space_id),
             LoroEngine::with_peer_id("device-1").expect("engine"),
         );
         assert_eq!(
@@ -1270,8 +1271,8 @@ mod tests {
         registry.boot_left_ops_out();
         for space in [SPACE_A, SPACE_PERIODIC] {
             registry
-                .for_space(&SpaceId::from_trusted(space), "device-1")
-                .expect("for_space")
+                .for_doc(&DocKey::from_stored(space), "device-1")
+                .expect("for_doc")
                 .engine_mut()
                 .apply_create_block("BLOCK", "content", "this session", None, 0)
                 .expect("create");
@@ -1305,7 +1306,7 @@ mod tests {
     async fn save_all_engines_advances_watermark_of_quiescent_space_3309() {
         let (pool, _dir) = fresh_pool().await;
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
 
         // B: edited once long ago (watermark 1), never touched since — it is
         // absent from the registry's dirty set for good, but (as in
@@ -1329,7 +1330,7 @@ mod tests {
         // ahead of B's frozen watermark.
         seed_op_log_head(&pool, 500).await;
         {
-            let mut g = registry.for_space(&space_a, "device-1").expect("for_space");
+            let mut g = registry.for_doc(&space_a, "device-1").expect("for_doc");
             g.engine_mut()
                 .apply_create_block("BLOCK_A", "content", "in A", None, 0)
                 .expect("create");
@@ -1433,8 +1434,8 @@ mod tests {
 
         let (pool, _dir) = fresh_pool().await;
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted(SPACE_B);
+        let space_a = DocKey::from_stored(SPACE_A);
+        let space_b = DocKey::from_stored(SPACE_B);
 
         seed_row(&pool, SPACE_A, 1).await;
         seed_row(&pool, SPACE_B, 1).await;
@@ -1443,7 +1444,7 @@ mod tests {
         seed_op_log_head(&pool, 500).await;
 
         for (space, block) in [(&space_a, "BLOCK_A0"), (&space_b, "BLOCK_B0")] {
-            let mut g = registry.for_space(space, "device-1").expect("for_space");
+            let mut g = registry.for_doc(space, "device-1").expect("for_doc");
             g.engine_mut()
                 .apply_create_block(block, "content", "mutation", None, 0)
                 .expect("create");
@@ -1514,9 +1515,9 @@ mod tests {
             .export_snapshot()
             .expect("export");
         let pairs = vec![
-            (SpaceId::from_trusted(SPACE_A), 1, Ok(exported)),
+            (DocKey::from_stored(SPACE_A), 1, Ok(exported)),
             (
-                SpaceId::from_trusted(SPACE_B),
+                DocKey::from_stored(SPACE_B),
                 2,
                 Err(AppError::validation("simulated export failure".to_owned())),
             ),
@@ -1533,7 +1534,7 @@ mod tests {
 
         assert!(pass.is_err(), "the pass fails: {pass:?}");
         assert!(
-            load_snapshot(&pool, &SpaceId::from_trusted(SPACE_A))
+            load_snapshot(&pool, &DocKey::from_stored(SPACE_A))
                 .await
                 .expect("load")
                 .is_none(),
@@ -1547,10 +1548,10 @@ mod tests {
     async fn a_pass_that_cannot_read_the_head_writes_nothing_6521() {
         let (pool, _dir) = fresh_pool().await;
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
         registry
-            .for_space(&space_a, "device-1")
-            .expect("for_space")
+            .for_doc(&space_a, "device-1")
+            .expect("for_doc")
             .engine_mut()
             .apply_create_block("BLOCK_A", "content", "in A", None, 0)
             .expect("create");
@@ -1584,9 +1585,9 @@ mod tests {
     async fn save_all_engines_persist_failure_keeps_space_dirty_2201() {
         let (pool, _dir) = fresh_pool().await;
         let registry = LoroEngineRegistry::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
         {
-            let mut g = registry.for_space(&space_a, "device-1").expect("for_space");
+            let mut g = registry.for_doc(&space_a, "device-1").expect("for_doc");
             g.engine_mut()
                 .apply_create_block("BLOCK_A", "content", "in A", None, 0)
                 .expect("create");
@@ -1624,8 +1625,8 @@ mod tests {
         let mut g = materializer
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(space_id), "device-1")
-            .expect("for_space");
+            .for_doc(&DocKey::from_stored(space_id), "device-1")
+            .expect("for_doc");
         g.engine_mut()
             .apply_create_block("BLOCK_5418", "content", "applied", None, 0)
             .expect("create");
@@ -1723,7 +1724,7 @@ mod tests {
 
         assert_eq!(saved, 0, "the write failed");
         assert!(
-            load_snapshot(&pool, &SpaceId::from_trusted(SPACE_A))
+            load_snapshot(&pool, &DocKey::from_stored(SPACE_A))
                 .await
                 .expect("load")
                 .is_none(),
@@ -1775,7 +1776,7 @@ mod tests {
     ///
     /// Scope note: this does NOT by itself prove the stamp-race defense (a
     /// flag wrongly cleared mid-persist would still be masked here, because
-    /// the writer's final `for_space` re-marks A dirty and Loro exports a full
+    /// the writer's final `for_doc` re-marks A dirty and Loro exports a full
     /// snapshot each pass, so the final state persists regardless). The actual
     /// "clear must not drop an unpersisted mark" contract is pinned by the two
     /// dedicated unit tests — `concurrent_remark_during_persist_keeps_space_dirty_2201`
@@ -1791,11 +1792,11 @@ mod tests {
 
         let (pool, _dir) = fresh_pool().await;
         let registry = Arc::new(LoroEngineRegistry::new());
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
 
         // Seed + persist so A starts clean.
         {
-            let mut g = registry.for_space(&space_a, "device-1").expect("seed");
+            let mut g = registry.for_doc(&space_a, "device-1").expect("seed");
             g.engine_mut()
                 .apply_create_block("SEED", "content", "seed", None, 0)
                 .expect("create");
@@ -1811,7 +1812,7 @@ mod tests {
                 for i in 0..WRITES {
                     let id = format!("W{i:03}");
                     let position = i64::try_from(i).expect("index fits i64") + 1;
-                    let mut g = registry.for_space(&space_a, "device-1").expect("for_space");
+                    let mut g = registry.for_doc(&space_a, "device-1").expect("for_doc");
                     g.engine_mut()
                         .apply_create_block(&id, "content", &id, None, position)
                         .expect("create");
@@ -1864,13 +1865,13 @@ mod tests {
         space_id: &str,
         block: &str,
     ) -> i64 {
-        let space = SpaceId::from_trusted(space_id);
+        let space = DocKey::from_stored(space_id);
         let delta = {
             let mut g = materializer
                 .loro_state()
                 .registry
-                .for_space(&space, "device-1")
-                .expect("for_space");
+                .for_doc(&space, "device-1")
+                .expect("for_doc");
             let (created, delta) = g
                 .engine_mut()
                 .capturing_delta(|e| e.apply_create_block(block, "content", "typed", None, 0))
@@ -1912,7 +1913,7 @@ mod tests {
         );
         assert_eq!(delta_rows(&pool).await, 3);
         assert!(
-            load_snapshot(&pool, &SpaceId::from_trusted(SPACE_A))
+            load_snapshot(&pool, &DocKey::from_stored(SPACE_A))
                 .await
                 .expect("load")
                 .is_none()
@@ -2024,13 +2025,13 @@ mod tests {
     async fn a_write_rolled_back_as_the_engines_are_collected_stops_the_pass() {
         let (pool, _dir) = fresh_pool().await;
         let state = crate::loro::shared::LoroState::new();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
 
         let pass = save_pass(&pool, &state.registry, || async {
             let scope = crate::loro::revert::RevertScope::arm(&state);
             state
                 .registry
-                .for_space_recording(&space_a, "device-1", &state.revert)
+                .for_doc_recording(&space_a, "device-1", &state.revert)
                 .expect("engine")
                 .engine_mut()
                 .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
@@ -2082,7 +2083,7 @@ mod tests {
 
     /// Roll a write to `space` back with a sync import on top of it, and
     /// return the import's delta: the row its projection saves all the same.
-    fn rewind_past_an_import(state: &crate::loro::shared::LoroState, space: &SpaceId) -> Vec<u8> {
+    fn rewind_past_an_import(state: &crate::loro::shared::LoroState, space: &DocKey) -> Vec<u8> {
         let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
         peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
             .expect("create");
@@ -2090,7 +2091,7 @@ mod tests {
         let scope = crate::loro::revert::RevertScope::arm(state);
         state
             .registry
-            .for_space_recording(space, "device-1", &state.revert)
+            .for_doc_recording(space, "device-1", &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
@@ -2116,7 +2117,7 @@ mod tests {
         let (pool, _dir) = vault_that_boots_from_saved_rows().await;
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let state = materializer.loro_state();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
         create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
 
         let import_delta = rewind_past_an_import(state, &space_a);
@@ -2161,7 +2162,7 @@ mod tests {
         let (pool, _dir) = fresh_pool().await;
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let state = materializer.loro_state();
-        let space_a = SpaceId::from_trusted(SPACE_A);
+        let space_a = DocKey::from_stored(SPACE_A);
         create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
         let import_delta = rewind_past_an_import(state, &space_a);
         create_saving_its_delta(&pool, state, SPACE_B, "NEXT_COMMIT").await;
@@ -2170,7 +2171,7 @@ mod tests {
         let mut conn = pool.acquire().await.expect("conn");
         crate::loro::delta::insert_delta(
             &mut conn,
-            &SpaceId::from_trusted(SPACE_PERIODIC),
+            &DocKey::from_stored(SPACE_PERIODIC),
             &import_delta,
         )
         .await
@@ -2215,7 +2216,7 @@ mod tests {
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let state = materializer.loro_state();
         create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
-        rewind_past_an_import(state, &SpaceId::from_trusted(SPACE_A));
+        rewind_past_an_import(state, &DocKey::from_stored(SPACE_A));
         create_saving_its_delta(&pool, state, SPACE_B, "NEXT_COMMIT").await;
         assert!(!marker(&pool).await, "the commit cleared the marker");
         sqlx::query(
@@ -2249,7 +2250,7 @@ mod tests {
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let state = materializer.loro_state();
         create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
-        rewind_past_an_import(state, &SpaceId::from_trusted(SPACE_A));
+        rewind_past_an_import(state, &DocKey::from_stored(SPACE_A));
         create_saving_its_delta(&pool, state, SPACE_B, "NEXT_COMMIT").await;
         assert!(!marker(&pool).await, "the commit cleared the marker");
         sqlx::query(
@@ -2293,7 +2294,7 @@ mod tests {
             crate::loro::delta::write_engines(&pool, &state.registry, &log, "test_write", || {
                 state
                     .registry
-                    .for_space_recording(&SpaceId::from_trusted(SPACE_A), "device-1", &log)
+                    .for_doc_recording(&DocKey::from_stored(SPACE_A), "device-1", &log)
                     .expect("engine")
                     .engine_mut()
                     .apply_create_block("UNSAVED", "content", "unsaved", None, 0)
@@ -2336,7 +2337,7 @@ mod tests {
         use std::time::Duration;
 
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_PERIODIC);
+        let space = DocKey::from_stored(SPACE_PERIODIC);
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let mut written = 0;
         let mut block = 0;
@@ -2430,16 +2431,13 @@ mod tests {
     async fn register_engine_and_snapshot(
         pool: &SqlitePool,
         state: &crate::loro::shared::LoroState,
-        space: &SpaceId,
+        space: &DocKey,
         block: &str,
     ) {
-        // `for_space` marks the space dirty; scope the (non-Send parking_lot)
+        // `for_doc` marks the space dirty; scope the (non-Send parking_lot)
         // guard so it never crosses an `.await`.
         {
-            let mut g = state
-                .registry
-                .for_space(space, "device-1")
-                .expect("for_space");
+            let mut g = state.registry.for_doc(space, "device-1").expect("for_doc");
             g.engine_mut()
                 .apply_create_block(block, "content", "content", None, 0)
                 .expect("create block in engine");
@@ -2452,7 +2450,7 @@ mod tests {
 
     /// Row-gone + engine-evicted. Reverting the cascade's
     /// `DELETE FROM loro_doc_state` resurrects the row (first assert fails);
-    /// reverting the `registry.evict_space` call keeps the engine (second
+    /// reverting the `registry.evict_doc` call keeps the engine (second
     /// assert fails). The KEEP space proves the teardown is scoped to the
     /// purged space, not a blanket wipe.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2463,8 +2461,8 @@ mod tests {
 
         let (pool, _dir) = fresh_pool().await;
         let state = crate::loro::shared::LoroState::new();
-        let purge = SpaceId::from_trusted(SPACE_PURGE_2910);
-        let keep = SpaceId::from_trusted(SPACE_KEEP_2910);
+        let purge = DocKey::from_stored(SPACE_PURGE_2910);
+        let keep = DocKey::from_stored(SPACE_KEEP_2910);
 
         seed_registered_space(&pool, SPACE_PURGE_2910, CHILD_PURGE_2910).await;
         register_engine_and_snapshot(&pool, &state, &purge, "BLK_DOOMED").await;
@@ -2476,7 +2474,7 @@ mod tests {
             "seed: purged space must have a loro_doc_state row"
         );
         assert!(
-            state.registry.space_ids().contains(&purge),
+            state.registry.doc_keys().contains(&purge),
             "seed: purged space must have a registered engine"
         );
 
@@ -2502,7 +2500,7 @@ mod tests {
         );
         // The purged space's in-memory engine is EVICTED.
         assert!(
-            !state.registry.space_ids().contains(&purge),
+            !state.registry.doc_keys().contains(&purge),
             "#2910: the purged space's engine must be evicted from the registry"
         );
         // The unrelated live space is untouched — row and engine both survive.
@@ -2511,7 +2509,7 @@ mod tests {
             "#2910: an unrelated space's snapshot row must survive the purge"
         );
         assert!(
-            state.registry.space_ids().contains(&keep),
+            state.registry.doc_keys().contains(&keep),
             "#2910: an unrelated space's engine must survive the purge"
         );
     }
@@ -2575,8 +2573,8 @@ mod tests {
 
         let (pool, _dir) = fresh_pool().await;
         let state = crate::loro::shared::LoroState::new();
-        let purge = SpaceId::from_trusted(SPACE_PURGE_2910);
-        let keep = SpaceId::from_trusted(SPACE_KEEP_2910);
+        let purge = DocKey::from_stored(SPACE_PURGE_2910);
+        let keep = DocKey::from_stored(SPACE_KEEP_2910);
 
         seed_registered_space(&pool, SPACE_PURGE_2910, CHILD_PURGE_2910).await;
         register_engine_and_snapshot(&pool, &state, &purge, "BLK_DOOMED").await;
@@ -2607,11 +2605,11 @@ mod tests {
              space's row is gone)"
         );
         assert!(
-            !booted.space_ids().contains(&purge),
+            !booted.doc_keys().contains(&purge),
             "#2910: the purged (dead) space must NOT be reinstalled at boot"
         );
         assert!(
-            booted.space_ids().contains(&keep),
+            booted.doc_keys().contains(&keep),
             "the surviving space must still rehydrate at boot"
         );
     }
@@ -2626,7 +2624,7 @@ mod tests {
 
     async fn save_delta(pool: &SqlitePool, space_id: &str) {
         let mut conn = pool.acquire().await.expect("conn");
-        crate::loro::delta::insert_delta(&mut conn, &SpaceId::from_trusted(space_id), b"delta")
+        crate::loro::delta::insert_delta(&mut conn, &DocKey::from_stored(space_id), b"delta")
             .await
             .expect("save a delta");
     }
@@ -2645,7 +2643,7 @@ mod tests {
         let bytes = engine.export_snapshot().expect("export");
 
         let mut conn = pool.acquire().await.expect("conn");
-        write_snapshot_row(&mut conn, &SpaceId::from_trusted(SPACE_A), bytes, 0, 3)
+        write_snapshot_row(&mut conn, &DocKey::from_stored(SPACE_A), bytes, 0, 3)
             .await
             .expect("write the row");
         drop(conn);
@@ -2672,7 +2670,7 @@ mod tests {
             crate::loro::delta::write_engines(&pool, &state.registry, &log, "test_write", || {
                 state
                     .registry
-                    .for_space_recording(&SpaceId::from_trusted(space), "device-1", &log)
+                    .for_doc_recording(&DocKey::from_stored(space), "device-1", &log)
                     .expect("engine")
                     .engine_mut()
                     .apply_create_block(block, "content", block, None, 0)
@@ -2711,8 +2709,8 @@ mod tests {
 
         let (pool, _dir) = fresh_pool().await;
         let state = crate::loro::shared::LoroState::new();
-        let purge = SpaceId::from_trusted(SPACE_PURGE_2910);
-        let keep = SpaceId::from_trusted(SPACE_KEEP_2910);
+        let purge = DocKey::from_stored(SPACE_PURGE_2910);
+        let keep = DocKey::from_stored(SPACE_KEEP_2910);
         seed_registered_space(&pool, SPACE_PURGE_2910, CHILD_PURGE_2910).await;
         register_engine_and_snapshot(&pool, &state, &purge, "BLK_DOOMED").await;
         register_engine_and_snapshot(&pool, &state, &keep, "BLK_ALIVE").await;
@@ -2732,7 +2730,7 @@ mod tests {
         // The transaction writes the space's engine before it purges the space.
         state
             .registry
-            .for_space_recording(&purge, "device-1", &state.revert)
+            .for_doc_recording(&purge, "device-1", &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block("BLK_LATE", "content", "late", None, 1)
@@ -2757,7 +2755,7 @@ mod tests {
     #[tokio::test]
     async fn rehydrating_drops_the_deltas_an_earlier_process_saved_6521() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let mut engine = LoroEngine::with_peer_id("device-1").expect("engine");
         engine
             .apply_create_block("BLOCK1", "content", "saved", None, 0)
@@ -2795,7 +2793,7 @@ mod tests {
     #[tokio::test]
     async fn a_delta_row_written_by_loro_1_13_6_rehydrates() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let row = include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/loro_1_13_6_delta_row.bin"
@@ -2850,7 +2848,7 @@ mod tests {
     #[tokio::test]
     async fn a_rehydrate_that_migrates_sibling_order_saves_the_migration_6521() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let mut legacy = LoroEngine::with_peer_id("device-1").expect("engine");
         legacy
             .apply_create_block_at("P", "page", "P", None, 0)
@@ -2898,7 +2896,7 @@ mod tests {
         crate::loro::delta::write_engines(pool, &state.registry, &log, "test_write", || {
             state
                 .registry
-                .for_space_recording(&SpaceId::from_trusted(space), "device-1", &log)
+                .for_doc_recording(&DocKey::from_stored(space), "device-1", &log)
                 .expect("engine")
                 .engine_mut()
                 .apply_create_block(block, "content", block, None, 0)
@@ -2921,7 +2919,7 @@ mod tests {
 
     fn holds(registry: &LoroEngineRegistry, space: &str, block: &str) -> bool {
         registry
-            .with_engine(&SpaceId::from_trusted(space), "device-1", |engine| {
+            .with_engine(&DocKey::from_stored(space), "device-1", |engine| {
                 engine.contains_block(block)
             })
             .expect("engine")
@@ -2946,7 +2944,7 @@ mod tests {
 
         assert_eq!(rehydrated, 2, "one engine per space with saved rows");
         for space in [SPACE_A, SPACE_B] {
-            let space = SpaceId::from_trusted(space);
+            let space = DocKey::from_stored(space);
             assert_eq!(
                 booted.loro_vv(&space),
                 state.registry.loro_vv(&space),
@@ -2993,7 +2991,7 @@ mod tests {
         );
 
         assert!(
-            saved_row_holds(&pool, &SpaceId::from_trusted(SPACE_A), "IN_DELTA").await,
+            saved_row_holds(&pool, &DocKey::from_stored(SPACE_A), "IN_DELTA").await,
             "its row now holds what only the delta held"
         );
         assert_eq!(delta_spaces(&pool).await, Vec::<String>::new());
@@ -3039,7 +3037,7 @@ mod tests {
         let state = crate::loro::shared::LoroState::new();
         create_saving_its_delta(&pool, &state, SPACE_A, "IN_SNAPSHOT").await;
         assert_eq!(save_all_engines(&pool, &state.registry).await.saved, 1);
-        let at_snapshot = state.registry.loro_vv(&SpaceId::from_trusted(SPACE_A));
+        let at_snapshot = state.registry.loro_vv(&DocKey::from_stored(SPACE_A));
         for block in ["FIRST", "LOST", "THIRD"] {
             create_saving_its_delta(&pool, &state, SPACE_A, block).await;
         }
@@ -3057,7 +3055,7 @@ mod tests {
             .expect("rehydrate");
 
         assert_eq!(
-            booted.loro_vv(&SpaceId::from_trusted(SPACE_A)),
+            booted.loro_vv(&DocKey::from_stored(SPACE_A)),
             at_snapshot,
             "the engine is its snapshot alone, for the replay to build on"
         );
@@ -3080,7 +3078,7 @@ mod tests {
     #[tokio::test]
     async fn a_row_that_depends_on_a_later_row_builds_the_engine_6521() {
         let (pool, _dir) = vault_that_boots_from_saved_rows().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let state = crate::loro::shared::LoroState::new();
         let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
         peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
@@ -3147,7 +3145,7 @@ mod tests {
     async fn rows_written_on_an_import_its_inbound_row_still_holds_build_the_engine_6525() {
         for table in ["loro_sync_inbox", "loro_sync_quarantine"] {
             let (pool, _dir) = vault_that_boots_from_saved_rows().await;
-            let space = SpaceId::from_trusted(SPACE_A);
+            let space = DocKey::from_stored(SPACE_A);
             let state = crate::loro::shared::LoroState::new();
             create_saving_its_delta(&pool, &state, SPACE_A, "IN_SNAPSHOT").await;
             let peer_blob = |device: &str, block: &str| {
@@ -3227,7 +3225,7 @@ mod tests {
     #[tokio::test]
     async fn a_space_whose_only_row_was_written_on_an_inbound_blob_is_indexed_6525() {
         let (pool, _dir) = vault_that_boots_from_saved_rows().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let state = crate::loro::shared::LoroState::new();
         let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
         peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
@@ -3349,7 +3347,7 @@ mod tests {
     #[tokio::test]
     async fn a_commit_after_a_rewind_past_an_import_clears_the_marker_6521() {
         let (pool, _dir) = vault_that_boots_from_saved_rows().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let state = crate::loro::shared::LoroState::new();
         let marker = async || {
             crate::loro::delta::boots_from_saved_rows(&pool)
@@ -3360,7 +3358,7 @@ mod tests {
             let scope = crate::loro::revert::RevertScope::arm(&state);
             state
                 .registry
-                .for_space_recording(&space, "device-1", &state.revert)
+                .for_doc_recording(&space, "device-1", &state.revert)
                 .expect("engine")
                 .engine_mut()
                 .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
@@ -3394,7 +3392,7 @@ mod tests {
     }
 
     /// Whether `space`'s saved row holds `block`.
-    async fn saved_row_holds(pool: &SqlitePool, space: &SpaceId, block: &str) -> bool {
+    async fn saved_row_holds(pool: &SqlitePool, space: &DocKey, block: &str) -> bool {
         let bytes = load_snapshot(pool, space)
             .await
             .expect("load")
@@ -3412,13 +3410,13 @@ mod tests {
     #[tokio::test]
     async fn a_pass_writes_nothing_when_a_write_it_exported_rolled_back_6521() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let state = crate::loro::shared::LoroState::new();
 
         let scope = crate::loro::revert::RevertScope::arm(&state);
         state
             .registry
-            .for_space_recording(&space, "device-1", &state.revert)
+            .for_doc_recording(&space, "device-1", &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
@@ -3467,13 +3465,13 @@ mod tests {
     #[tokio::test]
     async fn a_pass_writes_nothing_while_a_write_is_neither_committed_nor_rewound_6521() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let state = crate::loro::shared::LoroState::new();
 
         let scope = crate::loro::revert::RevertScope::arm(&state);
         state
             .registry
-            .for_space_recording(&space, "device-1", &state.revert)
+            .for_doc_recording(&space, "device-1", &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block("UNSETTLED", "content", "in doubt", None, 0)
@@ -3515,11 +3513,11 @@ mod tests {
     #[tokio::test]
     async fn a_pass_started_during_another_waits_for_it_6521() {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
         let registry = LoroEngineRegistry::new();
         let create = |block: &str| {
             registry
-                .for_space(&space, "device-1")
+                .for_doc(&space, "device-1")
                 .expect("engine")
                 .engine_mut()
                 .apply_create_block(block, "content", block, None, 0)

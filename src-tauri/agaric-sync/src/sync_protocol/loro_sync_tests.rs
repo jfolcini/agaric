@@ -1,9 +1,9 @@
 use super::loro_sync::*;
 use super::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::engine::LoroEngine;
 use agaric_engine::loro::registry::LoroEngineRegistry;
-use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -57,11 +57,11 @@ fn sorted_ids(ids: &[&str]) -> Vec<String> {
 async fn prepare_outgoing_with_no_peer_vv_returns_snapshot() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Seed the engine with one block so the snapshot has a payload.
     {
-        let mut g = registry.for_space(&space, "device-S").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-S").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "hello", None, 0)
             .expect("create");
@@ -94,9 +94,9 @@ async fn prepare_outgoing_with_no_peer_vv_returns_snapshot() {
 async fn prepare_outgoing_exports_when_its_stamp_delta_cannot_be_saved() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     {
-        let mut g = registry.for_space(&space, "device-S").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-S").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "hello", None, 0)
             .expect("create");
@@ -124,11 +124,11 @@ async fn prepare_outgoing_exports_when_its_stamp_delta_cannot_be_saved() {
 async fn prepare_outgoing_with_peer_vv_returns_update() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Apply 3 ops, capture vv, apply 2 more.
     let vv_after_first_batch = {
-        let mut g = registry.for_space(&space, "device-S").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-S").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "first", None, 0)
             .expect("create A");
@@ -203,9 +203,9 @@ async fn apply_remote_imports_snapshot_into_engine() {
 
     // Build A and produce a Snapshot message.
     let registry_a = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "from-A", None, 0)
             .expect("create");
@@ -230,7 +230,7 @@ async fn apply_remote_imports_snapshot_into_engine() {
     }
 
     // B's engine now sees BLOCK_A.
-    let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+    let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
     let snap = g
         .engine_mut()
         .read_block(BLOCK_A)
@@ -254,14 +254,14 @@ async fn apply_remote_imports_snapshot_into_engine() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_import_round_trips_through_block_in_place_2188() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Sender A: seed three blocks, capture vv, then add two more so
     // we can exercise BOTH the snapshot and the incremental-update
     // export paths (each wrapped in `block_in_place`).
     let registry_a = LoroEngineRegistry::new();
     let vv_after_first_batch = {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "first", None, 0)
             .expect("create A");
@@ -294,7 +294,7 @@ async fn export_import_round_trips_through_block_in_place_2188() {
 
     // B's engine converged to A's full state via the block_in_place import.
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         let e = g.engine_mut();
         for id in [BLOCK_A, BLOCK_B, BLOCK_C, BLOCK_D, BLOCK_E] {
             assert!(
@@ -318,7 +318,7 @@ async fn export_import_round_trips_through_block_in_place_2188() {
     let _ = vv_after_first_batch; // captured above for documentation only
     let vv_before_delta = registry_b.loro_vv(&space).expect("b vv pre-delta");
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block("01HZ00000000000000000000F6", "content", "sixth", None, 5)
             .expect("create F");
@@ -345,7 +345,7 @@ async fn export_import_round_trips_through_block_in_place_2188() {
 
     // The delta carried the new block; B now holds it.
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         assert!(
             g.engine_mut()
                 .read_block("01HZ00000000000000000000F6")
@@ -369,9 +369,9 @@ async fn apply_remote_projects_changed_blocks_to_sql() {
 
     // Build A and produce a Snapshot message.
     let registry_a = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "from-A", None, 7)
             .expect("create");
@@ -418,7 +418,7 @@ async fn apply_remote_projects_changed_blocks_to_sql() {
 #[tokio::test]
 async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Pre-seed B's SQL with the state a prior sync had materialised:
     // block X plus a tag-block, a tag edge, and a property row.
@@ -506,7 +506,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     // tags/properties.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "edited-by-A", None, 0)
             .expect("create");
@@ -613,7 +613,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
 #[tokio::test]
 async fn apply_remote_imported_carries_deduped_changed_page_ids() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     // No `spaces` row needed: `project_block_full_to_sql` stamps
     // `blocks.space_id` via a `(SELECT id FROM spaces WHERE id = ?)`
     // subquery that resolves to NULL when the space block isn't
@@ -624,7 +624,7 @@ async fn apply_remote_imported_carries_deduped_changed_page_ids() {
     // syncs a full snapshot to B.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_C, "page", "the page", None, 0)
             .expect("create page");
@@ -758,7 +758,7 @@ async fn resolve_changed_page_ids_resolves_deep_block_past_depth_cap() {
 /// invisible orphan under tombstoned P while the mover peer trashed it.
 #[tokio::test]
 async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_peers() {
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let cohort_ts: i64 = 1_779_703_200_000;
     let ts_str = cohort_ts.to_string();
 
@@ -770,7 +770,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
     let (pool1, _dir1) = fresh_pool().await;
     let registry1 = LoroEngineRegistry::new();
     {
-        let mut g = registry1.for_space(&space, "device-1").expect("for_space");
+        let mut g = registry1.for_doc(&space, "device-1").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "page", "P", None, 0)
             .expect("P");
@@ -827,7 +827,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
     // descendant C (descendant fan-out). X is NOT a descendant here, so no
     // delete op for X exists anywhere.
     {
-        let mut g = registry1.for_space(&space, "device-1").expect("for_space");
+        let mut g = registry1.for_doc(&space, "device-1").expect("for_doc");
         let e = g.engine_mut();
         e.apply_delete_block(BLOCK_A, &ts_str).expect("delete P");
         e.apply_delete_block(BLOCK_B, &ts_str)
@@ -842,7 +842,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
 
     // Device-2 (has not seen the delete): legally move X under C.
     {
-        let mut g = registry2.for_space(&space, "device-2").expect("for_space");
+        let mut g = registry2.for_doc(&space, "device-2").expect("for_doc");
         g.engine_mut()
             .apply_move_block_to(BLOCK_C, Some(BLOCK_B), 0)
             .expect("move X under C");
@@ -904,7 +904,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
         ("device-2", &registry2, "device-2", &pool2),
     ] {
         {
-            let mut g = registry.for_space(&space, device).expect("for_space");
+            let mut g = registry.for_doc(&space, device).expect("for_doc");
             let engine_deleted = g
                 .engine_mut()
                 .read_deleted_at(BLOCK_C)
@@ -935,13 +935,13 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
 #[tokio::test]
 async fn apply_remote_cascades_remote_subtree_delete_to_sql() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // A builds a 3-level subtree and soft-deletes the seed (the page)
     // with a real timestamp. The engine marks ONLY the seed.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "page", "pg", None, 0)
             .expect("page");
@@ -987,11 +987,11 @@ async fn apply_remote_cascades_remote_subtree_delete_to_sql() {
 #[tokio::test]
 async fn apply_remote_deep_subtree_delete_cascades_below_depth_cap() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "page", "pg", None, 0)
             .expect("page");
@@ -1040,7 +1040,7 @@ async fn apply_remote_deep_subtree_delete_cascades_below_depth_cap() {
 #[tokio::test]
 async fn apply_remote_propagates_remote_subtree_restore_to_sql() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // B has already materialised the subtree as soft-deleted at T (a
     // prior sync delivered the delete cascade).
@@ -1064,7 +1064,7 @@ async fn apply_remote_propagates_remote_subtree_restore_to_sql() {
     // engine marks the seed alive.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "", None, 0)
             .expect("a");
@@ -1111,11 +1111,11 @@ async fn apply_remote_propagates_remote_subtree_restore_to_sql() {
 #[tokio::test]
 async fn apply_remote_reimport_does_not_resurrect_soft_deleted_subtree() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "page", "pg", None, 0)
             .expect("page");
@@ -1178,7 +1178,7 @@ async fn apply_remote_reimport_does_not_resurrect_soft_deleted_subtree() {
 async fn apply_remote_rejects_unsupported_protocol_version() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Hand-craft a Snapshot with a bumped protocol_version. The
     // bytes payload doesn't matter — apply_remote MUST reject
@@ -1237,12 +1237,12 @@ async fn apply_remote_rejects_unsupported_protocol_version() {
 #[tokio::test]
 async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // The peer's copy of device-F's pre-reset history (3 blocks).
     let registry_pre = LoroEngineRegistry::new();
     {
-        let mut g = registry_pre.for_space(&space, "device-F").expect("pre");
+        let mut g = registry_pre.for_doc(&space, "device-F").expect("pre");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "pre 1", None, 0)
             .expect("a");
@@ -1260,9 +1260,7 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
     // id (epoch 0 ⇒ same peer id), one re-minted block — the fork.
     let registry_forked = LoroEngineRegistry::new();
     {
-        let mut g = registry_forked
-            .for_space(&space, "device-F")
-            .expect("forked");
+        let mut g = registry_forked.for_doc(&space, "device-F").expect("forked");
         g.engine_mut()
             .apply_create_block(BLOCK_D, "content", "post reset", None, 0)
             .expect("post");
@@ -1288,9 +1286,7 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
     // projection, and — critically — no write-ahead inbox slot that
     // boot replay would re-import into a crash loop.
     {
-        let mut g = registry_forked
-            .for_space(&space, "device-F")
-            .expect("forked");
+        let mut g = registry_forked.for_doc(&space, "device-F").expect("forked");
         assert!(g.engine_mut().read_block(BLOCK_A).unwrap().is_none());
     }
     let blocks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks")
@@ -1312,11 +1308,11 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
 #[tokio::test]
 async fn apply_remote_snapshot_into_empty_post_reset_doc_imports_792() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_pre = LoroEngineRegistry::new();
     {
-        let mut g = registry_pre.for_space(&space, "device-F").expect("pre");
+        let mut g = registry_pre.for_doc(&space, "device-F").expect("pre");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "pre", None, 0)
             .expect("a");
@@ -1351,12 +1347,12 @@ async fn apply_remote_snapshot_into_empty_post_reset_doc_imports_792() {
 #[tokio::test]
 async fn replay_inbox_row_drops_forked_slot_792() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Peer-held pre-reset history bytes.
     let registry_pre = LoroEngineRegistry::new();
     let history_bytes = {
-        let mut g = registry_pre.for_space(&space, "device-F").expect("pre");
+        let mut g = registry_pre.for_doc(&space, "device-F").expect("pre");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "pre 1", None, 0)
             .expect("a");
@@ -1380,9 +1376,7 @@ async fn replay_inbox_row_drops_forked_slot_792() {
     // The forked engine (same device id, re-minted op).
     let registry_forked = LoroEngineRegistry::new();
     {
-        let mut g = registry_forked
-            .for_space(&space, "device-F")
-            .expect("forked");
+        let mut g = registry_forked.for_doc(&space, "device-F").expect("forked");
         g.engine_mut()
             .apply_create_block(BLOCK_D, "content", "post reset", None, 0)
             .expect("post");
@@ -1408,9 +1402,7 @@ async fn replay_inbox_row_drops_forked_slot_792() {
         .expect("count inbox");
     assert_eq!(remaining, 0, "the forked slot must be deleted");
     {
-        let mut g = registry_forked
-            .for_space(&space, "device-F")
-            .expect("forked");
+        let mut g = registry_forked.for_doc(&space, "device-F").expect("forked");
         assert!(g.engine_mut().read_block(BLOCK_A).unwrap().is_none());
     }
 }
@@ -1420,7 +1412,7 @@ async fn replay_inbox_row_drops_forked_slot_792() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_replayed_batch_counts_the_slots_its_gate_drops() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let mut before_reset = LoroEngine::with_peer_id("device-F").expect("before the reset");
     for (at, id) in [BLOCK_C, BLOCK_E].into_iter().enumerate() {
         before_reset
@@ -1435,7 +1427,7 @@ async fn a_replayed_batch_counts_the_slots_its_gate_drops() {
     }
     let registry = LoroEngineRegistry::new();
     registry
-        .for_space(&space, "device-F")
+        .for_doc(&space, "device-F")
         .expect("engine")
         .engine_mut()
         .apply_create_block(BLOCK_D, "content", "after the reset", None, 0)
@@ -1479,11 +1471,9 @@ async fn apply_remote_update_with_reachable_from_vv_imports() {
     // the next op), then A adds a second block; A exports the
     // delta with `from_vv = b_vv`.
     let registry_a = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "first", None, 0)
             .expect("create A");
@@ -1504,17 +1494,13 @@ async fn apply_remote_update_with_reachable_from_vv_imports() {
     );
 
     let b_vv: Vec<u8> = {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut().version_vector()
     };
     assert!(!b_vv.is_empty(), "B's vv must be non-empty after import");
 
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A2");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A2");
         g.engine_mut()
             .apply_create_block(BLOCK_B, "content", "second", None, 1)
             .expect("create B");
@@ -1535,9 +1521,7 @@ async fn apply_remote_update_with_reachable_from_vv_imports() {
     }
 
     // B's engine actually advanced — BLOCK_B is now visible.
-    let mut g = registry_b
-        .for_space(&space, "device-B")
-        .expect("for_space B3");
+    let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B3");
     assert!(
         g.engine_mut()
             .read_block(BLOCK_B)
@@ -1565,7 +1549,7 @@ async fn apply_remote_update_with_unreachable_from_vv_requests_fallback() {
     // claims a third peer's ops at a non-zero counter — B has
     // no entry for that peer, so the import would lose context.
     let registry_b = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Construct a `from_vv` that includes a phantom peer with a
     // non-zero counter.  Use a real LoroEngine with a distinct
@@ -1626,9 +1610,7 @@ async fn apply_remote_update_with_unreachable_from_vv_requests_fallback() {
 
     // Side-effect-free guarantee: the import was NOT attempted.
     // B's engine has no entry for BLOCK_C (the phantom's op).
-    let mut g = registry_b
-        .for_space(&space, "device-B")
-        .expect("for_space B");
+    let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
     assert!(
         g.engine_mut()
             .read_block(BLOCK_C)
@@ -1662,12 +1644,10 @@ async fn apply_remote_update_with_behind_counter_requests_fallback() {
     // A), the reachability check must fail.
     let registry_a = LoroEngineRegistry::new();
     let registry_b = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "a1", None, 0)
             .expect("a1");
@@ -1675,17 +1655,13 @@ async fn apply_remote_update_with_behind_counter_requests_fallback() {
             .expect("a2");
     }
     let a_vv: Vec<u8> = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A2");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A2");
         g.engine_mut().version_vector()
     };
     // A produces a third op then an Update whose from_vv == its
     // *pre-third-op* vv (which B does not have).
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A3");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A3");
         g.engine_mut()
             .apply_create_block(BLOCK_D, "content", "a3", None, 2)
             .expect("a3");
@@ -1705,9 +1681,7 @@ async fn apply_remote_update_with_behind_counter_requests_fallback() {
     );
 
     // Engine import was skipped — none of A's blocks landed.
-    let mut g = registry_b
-        .for_space(&space, "device-B")
-        .expect("for_space B");
+    let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
     let e = g.engine_mut();
     for blk in [BLOCK_A, BLOCK_B, BLOCK_D] {
         assert!(
@@ -1793,7 +1767,7 @@ async fn classify_from_vv_reachability_cases() {
 #[tokio::test]
 async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Producer A: 2 ops → capture vv → a 3rd op. The update exported
     // since the post-2-ops vv has a non-trivial `partial_start_vv`
@@ -1801,9 +1775,7 @@ async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
     // does NOT hold.
     let registry_a = LoroEngineRegistry::new();
     let base_vv = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "a1", None, 0)
             .expect("a1");
@@ -1815,9 +1787,7 @@ async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
         vv
     };
     let update_bytes: Vec<u8> = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A2");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A2");
         g.engine_mut().export_update_since(&base_vv).expect("delta")
     };
 
@@ -1862,9 +1832,7 @@ async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
 
     // Engine state is NOT corrupted: the unreachable ops never landed.
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         let e = g.engine_mut();
         for blk in [BLOCK_A, BLOCK_B, BLOCK_C] {
             assert!(
@@ -1889,15 +1857,13 @@ async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
 #[tokio::test]
 async fn replay_inbox_row_replays_reachable_update_slot_1054() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Producer A: 2 ops → capture vv → a 3rd op; export the delta since
     // the post-2-ops vv (base = peer A @ counter 2).
     let registry_a = LoroEngineRegistry::new();
     let (seed_bytes, base_vv) = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "a1", None, 0)
             .expect("a1");
@@ -1910,9 +1876,7 @@ async fn replay_inbox_row_replays_reachable_update_slot_1054() {
         (seed, vv)
     };
     let update_bytes: Vec<u8> = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A2");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A2");
         g.engine_mut().export_update_since(&base_vv).expect("delta")
     };
 
@@ -1920,9 +1884,7 @@ async fn replay_inbox_row_replays_reachable_update_slot_1054() {
     // so the update's base IS reachable.
     let registry_b = LoroEngineRegistry::new();
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut().import(&seed_bytes).expect("seed import");
     }
 
@@ -1961,9 +1923,7 @@ async fn replay_inbox_row_replays_reachable_update_slot_1054() {
 
     // The update's new block (BLOCK_C) landed in the engine and SQL.
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B2");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B2");
         assert!(
             g.engine_mut().read_block(BLOCK_C).expect("read").is_some(),
             "BLOCK_C from the reachable update must be imported"
@@ -1984,14 +1944,12 @@ async fn replay_inbox_row_replays_reachable_update_slot_1054() {
 #[tokio::test]
 async fn replay_inbox_row_replays_snapshot_slot_1054() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Producer A's full snapshot (carries its own causal base).
     let registry_a = LoroEngineRegistry::new();
     let snapshot_bytes: Vec<u8> = {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "a1", None, 0)
             .expect("a1");
@@ -2032,9 +1990,7 @@ async fn replay_inbox_row_replays_snapshot_slot_1054() {
     assert_eq!(remaining, 0, "the snapshot slot is cleared on success");
 
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         let e = g.engine_mut();
         for blk in [BLOCK_A, BLOCK_B] {
             assert!(
@@ -2083,9 +2039,9 @@ async fn apply_remote_types_a_string_by_the_docs_own_space_5841() {
 
     let registry_a = LoroEngineRegistry::new();
     for (space, block) in [(SPACE_A, BLOCK_A), (SPACE_B, BLOCK_B)] {
-        let space = SpaceId::from_trusted(space);
+        let space = DocKey::from_stored(space);
         {
-            let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+            let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
             let e = g.engine_mut();
             e.apply_create_block(block, "content", "from-A", None, 0)
                 .expect("create");
@@ -2126,13 +2082,13 @@ async fn apply_remote_types_a_string_by_the_docs_own_space_5841() {
 async fn apply_remote_reprojects_typed_properties_to_sql() {
     let (pool, _dir) = fresh_pool().await;
     seed_property_defs(&pool).await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Build A: create a block and set typed properties (string form,
     // mirroring the engine's single-string storage).
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "from-A", None, 0)
             .expect("create");
@@ -2210,11 +2166,11 @@ async fn apply_remote_reprojects_typed_properties_to_sql() {
 async fn apply_remote_reproject_removes_deleted_property_on_resync() {
     let (pool, _dir) = fresh_pool().await;
     seed_property_defs(&pool).await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "from-A", None, 0)
             .expect("create");
@@ -2242,13 +2198,11 @@ async fn apply_remote_reproject_removes_deleted_property_on_resync() {
 
     // A deletes the property, then re-syncs (incremental update).
     let b_vv: Vec<u8> = {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut().version_vector()
     };
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_delete_property(BLOCK_A, "note")
             .expect("delete note");
@@ -2285,12 +2239,12 @@ async fn apply_remote_reproject_removes_deleted_property_on_resync() {
 #[tokio::test]
 async fn apply_remote_reprojects_added_tag_to_sql() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // BLOCK_A = content block, BLOCK_B = tag block, edge A→B.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "tagged", None, 0)
             .expect("create content");
@@ -2329,11 +2283,11 @@ async fn apply_remote_reprojects_added_tag_to_sql() {
 #[tokio::test]
 async fn apply_remote_reproject_removes_tag_on_resync() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "tagged", None, 0)
             .expect("create content");
@@ -2362,13 +2316,11 @@ async fn apply_remote_reproject_removes_tag_on_resync() {
 
     // A removes the tag, then re-syncs (incremental update).
     let b_vv: Vec<u8> = {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut().version_vector()
     };
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_remove_tag(BLOCK_A, BLOCK_B)
             .expect("remove tag");
@@ -2401,12 +2353,12 @@ async fn apply_remote_reproject_removes_tag_on_resync() {
 #[tokio::test]
 async fn apply_remote_rebuilds_inherited_tags_for_child() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // BLOCK_A = tagged parent, BLOCK_C = child of A, BLOCK_B = tag block.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "parent", None, 0)
             .expect("create parent");
@@ -2464,12 +2416,12 @@ async fn apply_remote_rebuilds_inherited_tags_for_child() {
 #[tokio::test]
 async fn incremental_tag_inheritance_matches_global_rebuild() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // A: parent BLOCK_A with children BLOCK_C, BLOCK_D; BLOCK_B is the tag.
     let reg_a = LoroEngineRegistry::new();
     {
-        let mut g = reg_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = reg_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "parent", None, 0)
             .unwrap();
@@ -2490,13 +2442,13 @@ async fn incremental_tag_inheritance_matches_global_rebuild() {
     apply_remote(&pool, &reg_b, "device-B", msg).await.unwrap();
 
     let b_vv = |reg_b: &LoroEngineRegistry| {
-        let mut g = reg_b.for_space(&space, "device-B").unwrap();
+        let mut g = reg_b.for_doc(&space, "device-B").unwrap();
         g.engine_mut().version_vector()
     };
 
     // Update 1: tag the parent — BLOCK_C and BLOCK_D inherit it.
     {
-        let mut g = reg_a.for_space(&space, "device-A").unwrap();
+        let mut g = reg_a.for_doc(&space, "device-A").unwrap();
         g.engine_mut().apply_add_tag(BLOCK_A, BLOCK_B).unwrap();
     }
     let vv = b_vv(&reg_b);
@@ -2508,7 +2460,7 @@ async fn incremental_tag_inheritance_matches_global_rebuild() {
 
     // Update 2: move BLOCK_D out to root — it must LOSE the inherited tag.
     {
-        let mut g = reg_a.for_space(&space, "device-A").unwrap();
+        let mut g = reg_a.for_doc(&space, "device-A").unwrap();
         g.engine_mut().apply_move_block(BLOCK_D, None, 2).unwrap();
     }
     let vv = b_vv(&reg_b);
@@ -2564,9 +2516,9 @@ async fn apply_remote_leaves_inbox_empty_on_success() {
     let (pool, _dir) = fresh_pool().await;
 
     let registry_a = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "from-A", None, 0)
             .expect("create");
@@ -2599,7 +2551,7 @@ async fn apply_remote_keeps_the_slot_of_an_import_that_fails_7065() {
     let registry = LoroEngineRegistry::new();
     let undecodable = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(SPACE_A),
+        space_id: DocKey::from_stored(SPACE_A),
         bytes: b"not a loro blob".to_vec(),
     };
 
@@ -2624,7 +2576,7 @@ async fn apply_remote_keeps_the_slot_of_an_import_that_fails_7065() {
 #[tokio::test]
 async fn replay_sync_inbox_projects_leftover_slot_and_clears_it() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Produce valid snapshot bytes from an engine that has a block.
     let snapshot_bytes: Vec<u8> = {
@@ -2673,7 +2625,7 @@ async fn replay_sync_inbox_projects_leftover_slot_and_clears_it() {
 #[tokio::test]
 async fn replay_sync_inbox_is_idempotent_across_two_replays() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let snapshot_bytes: Vec<u8> = {
         let mut e = LoroEngine::with_peer_id("device-A").expect("engine");
@@ -2745,7 +2697,7 @@ async fn replay_sync_inbox_is_idempotent_across_two_replays() {
 #[tokio::test]
 async fn replay_defers_the_tombstone_to_the_next_pulls_sweep_2292() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let page = BLOCK_A;
     let c1 = BLOCK_B;
     let c2 = BLOCK_C;
@@ -2800,23 +2752,21 @@ async fn replay_defers_the_tombstone_to_the_next_pulls_sweep_2292() {
     // leftover slot's bytes — re-importing it on recovery is a no-op, so
     // the engine delta is empty and ONLY the tombstone can drive Pass D.
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut()
             .apply_purge_block(page)
             .expect("purge B engine");
     }
     let slot_bytes: Vec<u8> = {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-export");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-export");
         g.engine_mut().export_snapshot().expect("export post-purge")
     };
     {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-check");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-check");
         assert!(
             g.engine_mut().read_block(page).expect("read").is_none(),
             "engine must show the purged subtree gone"
@@ -2898,8 +2848,8 @@ async fn replay_defers_the_tombstone_to_the_next_pulls_sweep_2292() {
 #[tokio::test]
 async fn replay_keeps_rows_another_space_holds_despite_the_tombstone_5712() {
     let (pool, _dir) = fresh_pool().await;
-    let old_space = SpaceId::from_trusted(SPACE_A);
-    let new_space = SpaceId::from_trusted("01HZ0000000000000000000SP2");
+    let old_space = DocKey::from_stored(SPACE_A);
+    let new_space = DocKey::from_stored("01HZ0000000000000000000SP2");
     let (page, child) = (BLOCK_A, BLOCK_B);
 
     let snapshot_bytes: Vec<u8> = {
@@ -2926,14 +2876,14 @@ async fn replay_keeps_rows_another_space_holds_despite_the_tombstone_5712() {
     // The new space's doc has landed: its engine holds the page.
     {
         let mut g = registry_b
-            .for_space(&new_space, "device-B")
+            .for_doc(&new_space, "device-B")
             .expect("new space");
         g.engine_mut().import(&snapshot_bytes).expect("import");
     }
     // The old space's prune reached the engine, not SQL.
     let slot_bytes: Vec<u8> = {
         let mut g = registry_b
-            .for_space(&old_space, "device-B")
+            .for_doc(&old_space, "device-B")
             .expect("old space");
         g.engine_mut().apply_purge_block(page).expect("prune");
         g.engine_mut().export_snapshot().expect("export post-prune")
@@ -3049,7 +2999,7 @@ async fn rows_naming(pool: &SqlitePool, ids: &[&str]) -> Vec<(&'static str, i64)
 /// A's purge of `P` and `T`. Returns B's registry, the engine and SQL that
 /// import left.
 async fn import_a_purge_of_p_and_t(pool: &SqlitePool) -> LoroEngineRegistry {
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let mut engine_a = LoroEngine::with_peer_id("device-A").expect("engine");
     for (id, block_type, content, parent) in [
         (P_5712, "page", "Plan", None),
@@ -3169,7 +3119,7 @@ async fn the_sweep_purges_unheld_ids_everywhere_and_keeps_claimed_ones_5712() {
     // `T`'s new space's doc lands: its engine holds `T` again.
     {
         let mut g = registry_b
-            .for_space(&SpaceId::from_trusted(SPACE2_5712), "device-B")
+            .for_doc(&DocKey::from_stored(SPACE2_5712), "device-B")
             .expect("space 2");
         g.engine_mut()
             .apply_create_block(T_5712, "tag", "urgent", None, 0)
@@ -3244,9 +3194,9 @@ async fn an_empty_sweep_is_a_no_op_and_a_second_sweep_finds_nothing_5712() {
     );
 
     let registry_b = import_a_purge_of_p_and_t(&pool).await;
-    let space2 = SpaceId::from_trusted(SPACE2_5712);
+    let space2 = DocKey::from_stored(SPACE2_5712);
     registry_b
-        .for_space(&space2, "device-B")
+        .for_doc(&space2, "device-B")
         .expect("space 2")
         .engine_mut()
         .apply_create_block(T_5712, "tag", "urgent", None, 0)
@@ -3255,7 +3205,7 @@ async fn an_empty_sweep_is_a_no_op_and_a_second_sweep_finds_nothing_5712() {
         .await
         .expect("first sweep");
     registry_b
-        .for_space(&space2, "device-B")
+        .for_doc(&space2, "device-B")
         .expect("space 2")
         .engine_mut()
         .apply_purge_block(T_5712)
@@ -3533,7 +3483,7 @@ async fn a_deferral_recorded_while_another_session_ends_is_swept_5712() {
 #[tokio::test]
 async fn apply_remote_purge_clears_slot_and_tombstone_on_commit_2292() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let page = BLOCK_A;
     let c1 = BLOCK_B;
     let c2 = BLOCK_C;
@@ -3649,7 +3599,7 @@ async fn apply_remote_purge_clears_slot_and_tombstone_on_commit_2292() {
 #[tokio::test]
 async fn apply_remote_purge_writes_tombstone_before_failed_projection_2292() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let page = BLOCK_A;
     let c1 = BLOCK_B;
     let c2 = BLOCK_C;
@@ -3738,7 +3688,7 @@ async fn apply_remote_purge_writes_tombstone_before_failed_projection_2292() {
 
     // The engine DID import the purge ...
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         assert!(
             g.engine_mut().read_block(page).expect("read").is_none(),
             "engine must show the purged subtree gone"
@@ -3838,10 +3788,10 @@ const OWED_DUE: &str = "2026-03-04";
 async fn apply_a_block_with_text_and_a_due_date(
     pool: &SqlitePool,
 ) -> Vec<agaric_core::ulid::BlockId> {
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", OWED_TEXT, None, 0)
             .expect("create");
@@ -3987,10 +3937,10 @@ async fn the_purge_sweep_seeds_the_global_rebuilds_it_owes() {
 const TOMBSTONE_MS: i64 = 1_777_593_600_000;
 
 /// Give `registry`'s engine for `space` a live block `id` under `parent`.
-fn engine_create(registry: &LoroEngineRegistry, space: &SpaceId, id: &str, parent: Option<&str>) {
+fn engine_create(registry: &LoroEngineRegistry, space: &DocKey, id: &str, parent: Option<&str>) {
     registry
-        .for_space(space, "device-A")
-        .expect("for_space")
+        .for_doc(space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block(id, "content", "from-A", parent, 0)
         .expect("create");
@@ -4016,20 +3966,20 @@ async fn sql_insert_block(
 }
 
 /// The engine's `deleted_at` for `id`: `None` while it holds the block live.
-fn engine_deleted_at(registry: &LoroEngineRegistry, space: &SpaceId, id: &str) -> Option<String> {
+fn engine_deleted_at(registry: &LoroEngineRegistry, space: &DocKey, id: &str) -> Option<String> {
     registry
         .with_engine(space, "device-A", |engine| engine.read_deleted_at(id))
         .expect("with_engine")
         .expect("read_deleted_at")
 }
 
-fn engine_vv(registry: &LoroEngineRegistry, space: &SpaceId) -> Vec<u8> {
+fn engine_vv(registry: &LoroEngineRegistry, space: &DocKey) -> Vec<u8> {
     registry.loro_vv(space).expect("the space has an engine")
 }
 
 /// A write-ahead inbox row for `space`: an inbound change SQL has yet to
 /// project.
-async fn sql_insert_pending_inbound(pool: &SqlitePool, space: &SpaceId) {
+async fn sql_insert_pending_inbound(pool: &SqlitePool, space: &DocKey) {
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)")
         .bind(space.as_str())
         .execute(pool)
@@ -4039,7 +3989,7 @@ async fn sql_insert_pending_inbound(pool: &SqlitePool, space: &SpaceId) {
 
 /// A quarantined inbound change for `space`, one boot replay gave up on,
 /// that declared `declared_end_vv`.
-async fn sql_insert_quarantined_inbound(pool: &SqlitePool, space: &SpaceId, declared_end_vv: &str) {
+async fn sql_insert_quarantined_inbound(pool: &SqlitePool, space: &DocKey, declared_end_vv: &str) {
     sqlx::query(
         "INSERT INTO loro_sync_quarantine (inbox_id, space_id, bytes, declared_end_vv, \
          last_reason, unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
@@ -4054,7 +4004,7 @@ async fn sql_insert_quarantined_inbound(pool: &SqlitePool, space: &SpaceId, decl
 
 /// `space`'s engine frontier as a `declared_end_vv` column holds one, each
 /// counter raised by `beyond`.
-fn engine_end_vv_json(registry: &LoroEngineRegistry, space: &SpaceId, beyond: i32) -> String {
+fn engine_end_vv_json(registry: &LoroEngineRegistry, space: &DocKey, beyond: i32) -> String {
     let vv = loro::VersionVector::decode(&engine_vv(registry, space)).expect("decode the vv");
     let pairs: Vec<(String, i32)> = vv
         .iter()
@@ -4064,7 +4014,7 @@ fn engine_end_vv_json(registry: &LoroEngineRegistry, space: &SpaceId, beyond: i3
 }
 
 /// `id`'s `deleted_at` in the snapshot saved for `space`.
-async fn saved_deleted_at(pool: &SqlitePool, space: &SpaceId, id: &str) -> Option<String> {
+async fn saved_deleted_at(pool: &SqlitePool, space: &DocKey, id: &str) -> Option<String> {
     let bytes = agaric_engine::loro::snapshot::load_snapshot(pool, space)
         .await
         .expect("load_snapshot")
@@ -4084,7 +4034,7 @@ async fn saved_deleted_at(pool: &SqlitePool, space: &SpaceId, id: &str) -> Optio
 async fn prepare_outgoing_mirrors_the_sql_tombstone_onto_the_engine_and_exports() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     engine_create(&registry, &space, BLOCK_A, None);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
     assert_eq!(
@@ -4136,7 +4086,7 @@ async fn a_peer_receives_the_delete_the_export_repair_mirrored() {
     let (pool_a, _dir_a) = fresh_pool().await;
     let (pool_b, _dir_b) = fresh_pool().await;
     let registry_a = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     engine_create(&registry_a, &space, BLOCK_A, None);
     engine_create(&registry_a, &space, BLOCK_B, Some(BLOCK_A));
     sql_insert_block(&pool_a, BLOCK_A, None, None).await;
@@ -4213,7 +4163,7 @@ async fn deleted_at_of(pool: &SqlitePool, ids: &[&str]) -> Vec<Option<i64>> {
 async fn the_export_repair_leaves_a_block_restored_since_the_round_began() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     engine_create(&registry, &space, BLOCK_A, None);
     engine_create(&registry, &space, BLOCK_B, None);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
@@ -4264,8 +4214,8 @@ async fn the_export_repair_leaves_a_block_restored_since_the_round_began() {
 async fn the_export_repair_stands_down_while_an_inbound_change_is_unprojected() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
-    let other_space = SpaceId::from_trusted("01HZ00000000000000000000SQ");
+    let space = DocKey::from_stored(SPACE_A);
+    let other_space = DocKey::from_stored("01HZ00000000000000000000SQ");
     engine_create(&registry, &space, BLOCK_A, None);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
     let vv = engine_vv(&registry, &space);
@@ -4323,7 +4273,7 @@ async fn the_export_repair_stands_down_while_an_inbound_change_is_unprojected() 
 async fn the_export_repair_skips_a_block_the_engine_no_longer_holds() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     engine_create(&registry, &space, BLOCK_A, None);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
     sql_insert_block(&pool, BLOCK_B, None, Some(TOMBSTONE_MS)).await;
@@ -4353,7 +4303,7 @@ async fn the_export_repair_skips_a_block_the_engine_no_longer_holds() {
 async fn the_export_repair_waits_for_a_write_in_flight() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     engine_create(&registry, &space, BLOCK_A, None);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
     let round_set = read_sql_soft_deleted_ids(&pool).await.expect("read");
@@ -4393,10 +4343,10 @@ async fn the_export_repair_waits_for_a_write_in_flight() {
 async fn prepare_outgoing_exports_normally_when_engine_and_sql_agree() {
     let (pool, _dir) = fresh_pool().await;
     let registry = LoroEngineRegistry::new();
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     {
-        let mut g = registry.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "from-A", None, 0)
             .expect("create A");
@@ -4487,20 +4437,16 @@ async fn read_sql_soft_deleted_ids_read_once_reused_across_spaces() {
     // shared soft-deleted set, so BOTH exports must succeed using the
     // single shared set — no per-space re-read needed.
     let registry = LoroEngineRegistry::new();
-    let space_a = SpaceId::from_trusted(SPACE_A);
-    let space_b = SpaceId::from_trusted(SPACE_B);
+    let space_a = DocKey::from_stored(SPACE_A);
+    let space_b = DocKey::from_stored(SPACE_B);
     {
-        let mut g = registry
-            .for_space(&space_a, "device-A")
-            .expect("for_space A");
+        let mut g = registry.for_doc(&space_a, "device-A").expect("for_doc A");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "in-a", None, 0)
             .expect("create A");
     }
     {
-        let mut g = registry
-            .for_space(&space_b, "device-A")
-            .expect("for_space B");
+        let mut g = registry.for_doc(&space_b, "device-A").expect("for_doc B");
         g.engine_mut()
             .apply_create_block(BLOCK_C, "content", "in-b", None, 0)
             .expect("create C");
@@ -4529,17 +4475,13 @@ async fn read_sql_soft_deleted_ids_read_once_reused_across_spaces() {
     // space (the freshness gate holds with the read hoisted).
     let registry2 = LoroEngineRegistry::new();
     {
-        let mut g = registry2
-            .for_space(&space_a, "device-A")
-            .expect("for_space A2");
+        let mut g = registry2.for_doc(&space_a, "device-A").expect("for_doc A2");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "in-a", None, 0)
             .expect("create A2");
     }
     {
-        let mut g = registry2
-            .for_space(&space_b, "device-A")
-            .expect("for_space B2");
+        let mut g = registry2.for_doc(&space_b, "device-A").expect("for_doc B2");
         g.engine_mut()
             .apply_create_block(BLOCK_B, "content", "deleted-in-sql", None, 0)
             .expect("create B2");
@@ -4570,7 +4512,7 @@ const TAG_Y: &str = "01HZ0000000000000000000TY2";
 async fn seed_receiver_via_snapshot(
     pool: &SqlitePool,
     registry_a: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) -> LoroEngineRegistry {
     let msg = prepare_outgoing_for_pool(pool, registry_a, space, "device-A", None)
         .await
@@ -4593,7 +4535,7 @@ async fn round_trip_update(
     pool: &SqlitePool,
     registry_a: &LoroEngineRegistry,
     registry_b: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) -> ApplyOutcome {
     let b_vv = registry_b.loro_vv(space).expect("B vv");
     let msg = prepare_outgoing_for_pool(pool, registry_a, space, "device-A", Some(&b_vv))
@@ -4612,11 +4554,11 @@ async fn round_trip_update(
 #[tokio::test]
 async fn inbound_small_delta_changed_set_bounded_to_touched_block_2264() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         for (i, id) in [BLOCK_A, BLOCK_B, BLOCK_C, BLOCK_D, BLOCK_E]
             .iter()
@@ -4631,7 +4573,7 @@ async fn inbound_small_delta_changed_set_bounded_to_touched_block_2264() {
 
     // Remote one-block content edit.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_edit_content(BLOCK_C, 0, 0, "x")
             .expect("edit C");
@@ -4667,11 +4609,11 @@ async fn inbound_small_delta_changed_set_bounded_to_touched_block_2264() {
 #[tokio::test]
 async fn redelivered_update_is_complete_noop_2264() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "seed", None, 0)
             .expect("create");
@@ -4679,7 +4621,7 @@ async fn redelivered_update_is_complete_noop_2264() {
     let registry_b = seed_receiver_via_snapshot(&pool, &registry_a, &space).await;
 
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_edit_content(BLOCK_A, 0, 0, "y")
             .expect("edit A");
@@ -4728,11 +4670,11 @@ async fn redelivered_update_is_complete_noop_2264() {
 #[tokio::test]
 async fn content_only_inbound_delta_skips_tag_inheritance_rebuild_2265() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(TAG_X, "tag", "tag-x", None, 0)
             .expect("create tag x");
@@ -4778,7 +4720,7 @@ async fn content_only_inbound_delta_skips_tag_inheritance_rebuild_2265() {
 
     // Content-only remote edit on the tagged parent.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_edit_content(BLOCK_A, 0, 0, "z")
             .expect("edit AA");
@@ -4818,11 +4760,11 @@ async fn content_only_inbound_delta_skips_tag_inheritance_rebuild_2265() {
 #[tokio::test]
 async fn inbound_move_delta_recomputes_descendant_inherited_tags_2265() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(TAG_X, "tag", "tag-x", None, 0)
             .expect("create tag x");
@@ -4865,7 +4807,7 @@ async fn inbound_move_delta_recomputes_descendant_inherited_tags_2265() {
 
     // Remote structural move: BB (with DD under it) from AA to CC.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_move_block(BLOCK_B, Some(BLOCK_C), 0)
             .expect("move BB under CC");
@@ -4921,12 +4863,12 @@ async fn inbound_move_delta_recomputes_descendant_inherited_tags_2265() {
 #[tokio::test]
 async fn replay_projects_slot_even_when_engine_already_has_ops_2264() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Device A mints a block; its snapshot is the slot's payload.
     let registry_a = LoroEngineRegistry::new();
     let bytes = {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "recovered", None, 0)
             .expect("create");
@@ -4938,7 +4880,7 @@ async fn replay_projects_slot_even_when_engine_already_has_ops_2264() {
     // SQL projection never committed — the write-ahead slot survives.
     let registry_b = LoroEngineRegistry::new();
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut()
             .import(&bytes)
             .expect("pre-import into engine");
@@ -4994,11 +4936,11 @@ async fn replay_projects_slot_even_when_engine_already_has_ops_2264() {
 #[tokio::test]
 async fn live_noop_redelivery_with_leftover_slot_forces_full_projection_2264() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "seed", None, 0)
             .expect("create");
@@ -5007,7 +4949,7 @@ async fn live_noop_redelivery_with_leftover_slot_forces_full_projection_2264() {
 
     // Remote edit; build ONE update message for it.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_edit_content(BLOCK_A, 0, 0, "y")
             .expect("edit A");
@@ -5024,7 +4966,7 @@ async fn live_noop_redelivery_with_leftover_slot_forces_full_projection_2264() {
     // Simulate delivery 1 dying AFTER the engine import but BEFORE its
     // projection tx: import into B's ENGINE only + leave its slot behind.
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut().import(bytes).expect("engine-only import");
     }
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, ?)")
@@ -5087,10 +5029,10 @@ async fn live_noop_redelivery_with_leftover_slot_projects_definitions_5841() {
             .await
             .expect("register space");
     }
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(BLOCK_A, "content", "seed", None, 0)
             .expect("create");
@@ -5098,7 +5040,7 @@ async fn live_noop_redelivery_with_leftover_slot_projects_definitions_5841() {
     let registry_b = seed_receiver_via_snapshot(&pool, &registry_a, &space).await;
 
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let def = agaric_store::op::PropertyDefState {
             value_type: "text".into(),
             options: None,
@@ -5119,7 +5061,7 @@ async fn live_noop_redelivery_with_leftover_slot_projects_definitions_5841() {
     };
     // Delivery 1 died after the engine import, before its projection.
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut().import(bytes).expect("engine-only import");
     }
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, ?)")
@@ -5154,14 +5096,14 @@ async fn live_noop_redelivery_with_leftover_slot_projects_definitions_5841() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn post_commit_inherited_tags_rebuild_failure_is_non_fatal() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // A tag block + a tagged parent + a child that inherits the tag, so the
     // post-commit rebuild has an inherited row to (attempt to) insert.
     const TAG_T: &str = "01HZ0000000000000000000T01";
     let registry = LoroEngineRegistry::new();
     {
-        let mut g = registry.for_space(&space, "device-T").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-T").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(TAG_T, "content", "mytag", None, 0)
             .expect("tag block");
@@ -5255,7 +5197,7 @@ async fn ship_update(
     pool: &SqlitePool,
     registry_a: &LoroEngineRegistry,
     registry_b: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) {
     let vv = registry_b.loro_vv(space).expect("b vv");
     let msg = prepare_outgoing_for_pool(pool, registry_a, space, "device-A", Some(&vv))
@@ -5278,10 +5220,10 @@ async fn ship_update(
 #[tokio::test]
 async fn apply_remote_rank_shifted_sibling_with_a_real_change_still_projects_3162() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block_at(R_P, "content", "p", None, 0)
             .expect("create P");
@@ -5305,7 +5247,7 @@ async fn apply_remote_rank_shifted_sibling_with_a_real_change_still_projects_316
     // three of the four shifted siblings.
     const TS: &str = "1777593600000";
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block_at(R_N, "content", "n", Some(R_P), 0)
             .expect("insert at 0");
@@ -5382,10 +5324,10 @@ async fn apply_remote_rank_shifted_sibling_with_a_real_change_still_projects_316
 #[tokio::test]
 async fn apply_remote_ancestor_delete_cascades_to_rank_only_descendants_3162() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block_at(R_G, "content", "g", None, 0)
             .expect("create G");
@@ -5411,7 +5353,7 @@ async fn apply_remote_ancestor_delete_cascades_to_rank_only_descendants_3162() {
 
     const TS: &str = "1777593600000";
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         // The ancestor's own state changes...
         e.apply_delete_block(R_G, TS).expect("soft-delete G");
@@ -5509,7 +5451,7 @@ async fn apply_remote_ancestor_delete_cascades_to_rank_only_descendants_3162() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_3194() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     // Peer A mints a root, then a second block; peer B imports only the root
     // and adds a child of it, so B's blob DEPENDS on A's first op without
@@ -5544,15 +5486,15 @@ async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_31
     // The receiver holds a block of its own. Batched into an empty doc the
     // shallow snapshot would initialise it, and A's blocks would settle.
     registry
-        .for_space(&space, "device-R")
-        .expect("for_space")
+        .for_doc(&space, "device-R")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block(BLOCK_D, "content", "local", None, 0)
         .expect("r local");
     // Precondition: the gate ADMITS both blobs — this test is about the delete
     // condition, not the admission rule.
     {
-        let mut g = registry.for_space(&space, "device-R").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-R").expect("for_doc");
         let gates = g
             .engine_mut()
             .gate_replay_blobs(&[shallow.as_slice(), blob_b.as_slice()]);
@@ -5586,7 +5528,7 @@ async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_31
     // Precondition for the assertion below: the import really did leave the
     // op-log short — otherwise this would be asserting nothing.
     {
-        let mut g = registry.for_space(&space, "device-R").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-R").expect("for_doc");
         assert!(
             g.engine_mut().read_block(BLOCK_B).expect("read").is_none(),
             "precondition: the child never settled, so nothing could have been \
@@ -5637,7 +5579,7 @@ async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_31
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replay_batch_still_clears_slots_the_import_did_reach_3194() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let mut a = LoroEngine::with_peer_id("device-A").expect("A");
     let since_a = a.version_vector();
@@ -5725,7 +5667,7 @@ fn empty_from_vv_3213() -> Vec<u8> {
         .version_vector()
 }
 
-fn update_msg_3213(space: &SpaceId, from_vv: Vec<u8>, bytes: Vec<u8>) -> LoroSyncMessage {
+fn update_msg_3213(space: &DocKey, from_vv: Vec<u8>, bytes: Vec<u8>) -> LoroSyncMessage {
     LoroSyncMessage::Update {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
         space_id: space.clone(),
@@ -5767,7 +5709,7 @@ async fn block_count_3213(pool: &SqlitePool, id: &str) -> i64 {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_remote_keeps_the_slot_whose_end_frontier_the_import_never_reached_3213() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (_blob_a, blob_b) = orphaned_child_blob_pair_3213();
 
     let registry = LoroEngineRegistry::new();
@@ -5788,7 +5730,7 @@ async fn apply_remote_keeps_the_slot_whose_end_frontier_the_import_never_reached
     // Precondition for the assertion below: the change really did park, so
     // nothing about it reached the engine or SQL.
     {
-        let mut g = registry.for_space(&space, "device-R").expect("for_space");
+        let mut g = registry.for_doc(&space, "device-R").expect("for_doc");
         assert!(
             g.engine_mut().read_block(BLOCK_B).expect("read").is_none(),
             "precondition: the orphaned child never settled into the op-log"
@@ -5818,7 +5760,7 @@ async fn apply_remote_keeps_the_slot_whose_end_frontier_the_import_never_reached
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_remote_still_clears_the_slot_the_import_did_reach_3213() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (blob_a, blob_b) = orphaned_child_blob_pair_3213();
 
     let registry = LoroEngineRegistry::new();
@@ -5868,7 +5810,7 @@ async fn apply_remote_still_clears_the_slot_the_import_did_reach_3213() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replay_inbox_row_keeps_the_slot_whose_end_frontier_the_import_never_reached_3213() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (_blob_a, blob_b) = orphaned_child_blob_pair_3213();
 
     let slot_id = seed_slot(&pool, space.as_str(), &blob_b).await;
@@ -5916,7 +5858,7 @@ async fn replay_inbox_row_keeps_the_slot_whose_end_frontier_the_import_never_rea
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replay_inbox_row_still_clears_the_slot_the_import_did_reach_3213() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (blob_a, blob_b) = orphaned_child_blob_pair_3213();
 
     let registry = LoroEngineRegistry::new();
@@ -5965,7 +5907,7 @@ async fn replay_inbox_row_still_clears_the_slot_the_import_did_reach_3213() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn kept_slot_self_heals_at_the_next_boot_once_the_dependency_lands_3213() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (blob_a, blob_b) = orphaned_child_blob_pair_3213();
 
     let registry = LoroEngineRegistry::new();
@@ -6118,7 +6060,7 @@ async fn unresolved_boots_3226(pool: &SqlitePool) -> i64 {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn transient_kept_slot_self_heals_without_ever_being_charged_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (blob_a, blob_b) = orphaned_child_blob_pair_3213();
     let registry = LoroEngineRegistry::new();
 
@@ -6191,7 +6133,7 @@ async fn transient_kept_slot_self_heals_without_ever_being_charged_3226() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn orphan_dropped_by_the_boot_gate_is_never_quarantined_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (_blob_a, blob_b) = orphaned_child_blob_pair_3213();
     seed_slot(&pool, space.as_str(), &blob_b).await;
 
@@ -6236,7 +6178,7 @@ async fn orphan_dropped_by_the_boot_gate_is_never_quarantined_3226() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn slot_that_resolves_one_boot_short_of_the_budget_is_never_quarantined_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     // `blob_a` is self-contained (peer A's root create), so a boot replay can
     // always settle and project it.
     let (blob_a, _blob_b) = orphaned_child_blob_pair_3213();
@@ -6306,7 +6248,7 @@ async fn slot_that_resolves_one_boot_short_of_the_budget_is_never_quarantined_32
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn permanently_stuck_slot_is_quarantined_and_stops_being_retried_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let poison: Vec<u8> = vec![0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01];
     seed_slot(&pool, space.as_str(), &poison).await;
 
@@ -6398,7 +6340,7 @@ async fn permanently_stuck_slot_is_quarantined_and_stops_being_retried_3226() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quarantining_preserves_the_blob_bytes_verbatim_535_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     // A payload with structure, so a truncating / re-encoding bug would show.
     let payload: Vec<u8> = (0u8..=255).cycle().take(3_000).collect();
     seed_slot(&pool, space.as_str(), &payload).await;
@@ -6451,7 +6393,7 @@ async fn quarantining_preserves_the_blob_bytes_verbatim_535_3226() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn readmitted_quarantined_blob_projects_on_the_next_boot_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     // Self-contained blob: it CAN settle, so a successful projection after
     // re-admission proves the preserved bytes are still usable.
     let (blob_a, _blob_b) = orphaned_child_blob_pair_3213();
@@ -6549,7 +6491,7 @@ async fn readmitting_an_unknown_quarantine_id_is_a_benign_none_3226() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn per_row_fallback_charges_one_boot_not_two_3226() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (blob_a, _blob_b) = orphaned_child_blob_pair_3213();
     let poison: Vec<u8> = vec![0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01];
 
@@ -6608,11 +6550,11 @@ async fn per_row_fallback_charges_one_boot_not_two_3226() {
 #[tokio::test]
 async fn apply_remote_backfills_ancestor_missing_from_sql_parent_id_4083() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "grandparent", None, 0)
             .expect("create A");
@@ -6635,7 +6577,7 @@ async fn apply_remote_backfills_ancestor_missing_from_sql_parent_id_4083() {
 
     // Remote edits ONLY the deepest block → changed set = [C].
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_edit_content(BLOCK_C, 0, 0, "x")
             .expect("edit C");
@@ -6701,7 +6643,7 @@ async fn apply_remote_backfills_ancestor_missing_from_sql_parent_id_4083() {
 /// is the healing branch's, and nothing else's.
 ///
 /// `guard_acquisitions` is the registry's own counter, bumped exactly once per
-/// engine lock handed out (`for_space`, `for_space_recording` or `with_engine`);
+/// engine lock handed out (`for_doc`, `for_doc_recording` or `with_engine`);
 /// the delta across the apply is that apply's acquisition count.
 #[tokio::test]
 async fn apply_remote_healing_reads_one_engine_view_like_the_healthy_path_4100() {
@@ -6709,11 +6651,11 @@ async fn apply_remote_healing_reads_one_engine_view_like_the_healthy_path_4100()
     /// missing just before it, whether the root row is present just after).
     async fn run_apply(open_the_gap: bool) -> (u64, bool, bool) {
         let (pool, _dir) = fresh_pool().await;
-        let space = SpaceId::from_trusted(SPACE_A);
+        let space = DocKey::from_stored(SPACE_A);
 
         let registry_a = LoroEngineRegistry::new();
         {
-            let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+            let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
             let e = g.engine_mut();
             e.apply_create_block(BLOCK_A, "content", "grandparent", None, 0)
                 .expect("create A");
@@ -6738,7 +6680,7 @@ async fn apply_remote_healing_reads_one_engine_view_like_the_healthy_path_4100()
         // Remote edits ONLY the deepest block → changed set = [C], so A and B
         // are untouched ancestors in BOTH runs.
         {
-            let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+            let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
             g.engine_mut()
                 .apply_edit_content(BLOCK_C, 0, 0, "x")
                 .expect("edit C");
@@ -6813,11 +6755,11 @@ async fn apply_remote_healing_reads_one_engine_view_like_the_healthy_path_4100()
 #[tokio::test]
 async fn apply_remote_backfills_interleaved_ancestor_gap_4083() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
 
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block(BLOCK_A, "content", "a", None, 0)
             .expect("create A");
@@ -6843,7 +6785,7 @@ async fn apply_remote_backfills_interleaved_ancestor_gap_4083() {
     // Remote edits B and D but NOT C: changed = [B, D], untouched ancestors of
     // that set = [A, C] — and C's parent B is in the changed set, i.e. later.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_edit_content(BLOCK_B, 0, 0, "x").expect("edit B");
         e.apply_edit_content(BLOCK_D, 0, 0, "y").expect("edit D");
@@ -6924,15 +6866,15 @@ async fn apply_remote_backfills_interleaved_ancestor_gap_4083() {
 /// Push everything `a` holds of [`SPACE_A`] that B's engine lacks, as one
 /// `Update`, through B's `apply_remote`.
 async fn push_space_a(pool: &SqlitePool, a: &LoroEngineRegistry, b: &LoroEngineRegistry) {
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let from_vv = b
-        .for_space(&space, "device-B")
-        .expect("for_space B")
+        .for_doc(&space, "device-B")
+        .expect("for_doc B")
         .engine_mut()
         .version_vector();
     let bytes = a
-        .for_space(&space, "device-A")
-        .expect("for_space A")
+        .for_doc(&space, "device-A")
+        .expect("for_doc A")
         .engine_mut()
         .export_update_since(&from_vv)
         .expect("export update");
@@ -6999,11 +6941,11 @@ async fn apply_remote_projects_definitions_and_retypes_their_values_5841() {
             .await
             .expect("register space");
     }
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     let on_a = |f: &dyn Fn(&mut LoroEngine)| {
-        f(a.for_space(&space, "device-A")
-            .expect("for_space A")
+        f(a.for_doc(&space, "device-A")
+            .expect("for_doc A")
             .engine_mut());
     };
     on_a(&|e| {
@@ -7132,11 +7074,11 @@ async fn apply_remote_follows_a_rename_and_a_merge_5841() {
             .await
             .expect("register space");
     }
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     let on_a = |f: &dyn Fn(&mut LoroEngine)| {
-        f(a.for_space(&space, "device-A")
-            .expect("for_space A")
+        f(a.for_doc(&space, "device-A")
+            .expect("for_doc A")
             .engine_mut());
     };
     let date = PropertyDefState {
@@ -7231,16 +7173,16 @@ async fn push_space(
     from: (&LoroEngineRegistry, &str),
     to: (&LoroEngineRegistry, &str),
 ) {
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let from_vv =
-        to.0.for_space(&space, to.1)
-            .expect("for_space to")
+        to.0.for_doc(&space, to.1)
+            .expect("for_doc to")
             .engine_mut()
             .version_vector();
     let bytes = from
         .0
-        .for_space(&space, from.1)
-        .expect("for_space from")
+        .for_doc(&space, from.1)
+        .expect("for_doc from")
         .engine_mut()
         .export_update_since(&from_vv)
         .expect("export update");
@@ -7306,8 +7248,8 @@ async fn two_devices(key: &str, held: &str) -> TwoDevices {
     let origin = LoroEngineRegistry::new();
     {
         let mut guard = origin
-            .for_space(&SpaceId::from_trusted(SPACE_A), "device-O")
-            .expect("for_space origin");
+            .for_doc(&DocKey::from_stored(SPACE_A), "device-O")
+            .expect("for_doc origin");
         let e = guard.engine_mut();
         let text = PropertyDefState {
             value_type: "text".into(),
@@ -7396,8 +7338,8 @@ async fn apply_remote_follows_a_type_change_and_keeps_unfit_values_as_text_6206(
     {
         let mut guard = devices.states[0]
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE_A), DEVICES[0])
-            .expect("for_space A");
+            .for_doc(&DocKey::from_stored(SPACE_A), DEVICES[0])
+            .expect("for_doc A");
         guard
             .engine_mut()
             .apply_set_property(BLOCK_B, "effortx", Some("abc"))
@@ -7662,10 +7604,10 @@ async fn a_concurrent_write_of_a_renamed_option_stays_on_both_devices_5841() {
 async fn apply_remote_keeps_a_ref_to_a_block_the_same_import_brings_6232() {
     use agaric_store::op::PropertyDefState;
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     {
-        let mut guard = a.for_space(&space, "device-A").expect("for_space A");
+        let mut guard = a.for_doc(&space, "device-A").expect("for_doc A");
         let e = guard.engine_mut();
         let ref_def = PropertyDefState {
             value_type: "ref".into(),
@@ -7703,11 +7645,11 @@ async fn send_space(
     pool: &SqlitePool,
     from: &LoroEngineRegistry,
     to: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) {
     let bytes = from
-        .for_space(space, "device-A")
-        .expect("for_space A")
+        .for_doc(space, "device-A")
+        .expect("for_doc A")
         .engine_mut()
         .export_snapshot()
         .expect("export");
@@ -7722,9 +7664,9 @@ async fn send_space(
 }
 
 /// A vault that knows two spaces, whose docs arrive one after the other.
-async fn two_space_pool() -> (SqlitePool, TempDir, [SpaceId; 2]) {
+async fn two_space_pool() -> (SqlitePool, TempDir, [DocKey; 2]) {
     let (pool, dir) = fresh_pool().await;
-    let spaces = [SPACE_A, "01HZ00000000000000000000S2"].map(SpaceId::from_trusted);
+    let spaces = [SPACE_A, "01HZ00000000000000000000S2"].map(DocKey::from_stored);
     for sql in [
         "INSERT INTO blocks (id, block_type, content, page_id) \
          VALUES (?1, 'page', 'A', ?1), (?2, 'page', 'B', ?2)",
@@ -7748,7 +7690,7 @@ async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
     let (pool, _dir, [first, second]) = two_space_pool().await;
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     {
-        let mut guard = a.for_space(&first, "device-A").expect("first");
+        let mut guard = a.for_doc(&first, "device-A").expect("first");
         let engine = guard.engine_mut();
         engine
             .apply_create_block(BLOCK_A, "content", "tagged", None, 0)
@@ -7767,7 +7709,7 @@ async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
             .apply_set_property(BLOCK_A, "link", Some(BLOCK_B))
             .expect("ref");
     }
-    a.for_space(&second, "device-A")
+    a.for_doc(&second, "device-A")
         .expect("second")
         .engine_mut()
         .apply_create_block(BLOCK_B, "tag", "urgent", None, 0)
@@ -7804,7 +7746,7 @@ async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
             .expect("tags")
     };
     {
-        let mut guard = a.for_space(&first, "device-A").expect("first");
+        let mut guard = a.for_doc(&first, "device-A").expect("first");
         let engine = guard.engine_mut();
         engine
             .apply_create_block(BLOCK_B, "tag", "urgent", None, 0)
@@ -7818,7 +7760,7 @@ async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
     assert_eq!(tags().await, 1);
 
     {
-        let mut guard = a.for_space(&second, "device-A").expect("second");
+        let mut guard = a.for_doc(&second, "device-A").expect("second");
         let engine = guard.engine_mut();
         engine
             .apply_create_block(BLOCK_A, "page", "Plan", None, 0)
@@ -7827,7 +7769,7 @@ async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
             .apply_create_block(BLOCK_C, "content", "a new line", Some(BLOCK_A), 0)
             .expect("create a line");
     }
-    a.for_space(&first, "device-A")
+    a.for_doc(&first, "device-A")
         .expect("first")
         .engine_mut()
         .apply_purge_block(BLOCK_A)
@@ -7844,10 +7786,10 @@ async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
 #[tokio::test]
 async fn a_new_spaces_pages_land_in_it_whatever_the_docs_order() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     {
-        let mut guard = a.for_space(&space, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&space, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         engine
             .apply_create_block(BLOCK_A, "page", "Plan", None, 0)
@@ -7876,7 +7818,7 @@ async fn a_new_spaces_pages_land_in_it_whatever_the_docs_order() {
 #[tokio::test]
 async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     engine_create(&a, &space, BLOCK_A, None);
     push_space_a(&pool, &a, &b).await;
@@ -7884,7 +7826,7 @@ async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
     engine_create(&b, &space, BLOCK_B, Some(BLOCK_A));
     sql_insert_block(&pool, BLOCK_B, Some(BLOCK_A), None).await;
     let bytes = {
-        let mut guard = a.for_space(&space, "device-A").expect("for_space");
+        let mut guard = a.for_doc(&space, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
         engine.apply_purge_block(BLOCK_A).expect("purge");
         engine.export_update_since(&from_vv).expect("export")
@@ -7931,7 +7873,7 @@ async fn saved_divergences(pool: &SqlitePool, registry: &LoroEngineRegistry) -> 
 }
 
 /// A sender whose space holds BLOCK_A, seeded as a fixture's state.
-fn sender_with_block_a(space: &SpaceId) -> LoroEngineRegistry {
+fn sender_with_block_a(space: &DocKey) -> LoroEngineRegistry {
     let registry = LoroEngineRegistry::new();
     registry
         .seed(space, "device-A", |engine| {
@@ -7947,7 +7889,7 @@ fn sender_with_block_a(space: &SpaceId) -> LoroEngineRegistry {
 async fn a_snapshot_export_and_its_import_each_save_their_delta_6521() {
     let (pool_a, _dir_a) = fresh_pool().await;
     let (pool_b, _dir_b) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = sender_with_block_a(&space);
     let registry_b = LoroEngineRegistry::new();
 
@@ -7988,7 +7930,7 @@ async fn a_snapshot_export_and_its_import_each_save_their_delta_6521() {
 async fn an_update_that_projects_nothing_still_saves_the_ops_it_added_6521() {
     let (pool_a, _dir_a) = fresh_pool().await;
     let (pool_b, _dir_b) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = sender_with_block_a(&space);
     let registry_b = LoroEngineRegistry::new();
     // The receiver first learns the block from an update, which stamps nothing.
@@ -8041,7 +7983,7 @@ async fn an_update_that_projects_nothing_still_saves_the_ops_it_added_6521() {
 #[tokio::test]
 async fn mirrored_tombstones_are_saved_when_the_snapshot_save_fails_6521() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry = sender_with_block_a(&space);
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
     sqlx::query(
@@ -8079,7 +8021,7 @@ async fn mirrored_tombstones_are_saved_when_the_snapshot_save_fails_6521() {
 #[tokio::test]
 async fn swept_tombstones_are_saved_with_their_engine_write_6521() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry = sender_with_block_a(&space);
 
     sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
@@ -8115,13 +8057,13 @@ fn live_ids(engine: &LoroEngine) -> Vec<String> {
 /// committed nor rolled back: the returned log holds its checkpoint.
 fn write_in_an_open_transaction(
     registry: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
     block: &str,
 ) -> agaric_engine::loro::revert::RevertLog {
     let log = agaric_engine::loro::revert::RevertLog::new();
     log.arm();
     registry
-        .for_space_recording(space, "device-A", &log)
+        .for_doc_recording(space, "device-A", &log)
         .expect("engine")
         .engine_mut()
         .apply_create_block(block, "content", "from-A", None, 0)
@@ -8136,7 +8078,7 @@ fn write_in_an_open_transaction(
 /// settle: it carries a write that committed, and never one that rolled back.
 async fn an_export_waits_for_an_open_transaction(peer_holds_the_space: bool) {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry = sender_with_block_a(&space);
     let no_tombstones = std::collections::HashSet::new();
     let mut peer = LoroEngine::with_peer_id("device-B").expect("engine");
@@ -8202,7 +8144,7 @@ async fn an_update_export_waits_for_an_open_transaction_7457() {
 #[tokio::test]
 async fn an_export_gives_up_on_a_transaction_that_stays_open_7457() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry = sender_with_block_a(&space);
     let _open = write_in_an_open_transaction(&registry, &space, BLOCK_B);
     // Paused after the pool is built: the wait then costs no wall time.
@@ -8242,10 +8184,10 @@ async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
     // Sorts before K004, so a rank tie with it puts it first.
     const NEW: &str = "01HZ000000000000000000K000";
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block_at(PARENT, "page", "Parent", None, 0)
             .expect("create parent");
@@ -8267,16 +8209,16 @@ async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
     // B purges K002 the way `apply_purge_block_via_loro` does: the engine,
     // then the SQL cascade. A takes the purge from B.
     let b_doc = {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut().apply_purge_block(KIDS[1]).expect("purge");
         g.engine_mut().export_snapshot().expect("export")
     };
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut().import(&b_doc).expect("A imports B's purge");
     }
     let b_vv = {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut().version_vector()
     };
     {
@@ -8296,7 +8238,7 @@ async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
 
     // A inserts after K004, B imports it.
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block_at(NEW, "content", "new", Some(PARENT), 3)
             .expect("create new");
@@ -8310,7 +8252,7 @@ async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
         .expect("second import");
 
     let engine_order = {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         g.engine_mut()
             .children_ordered_block_ids(Some(PARENT))
             .expect("children")
@@ -8337,10 +8279,10 @@ const RACE_NEW: &str = "01HZ0000000000000000RACEN2";
 
 /// Device A's engine holding `RACE_PARENT` with the child `RACE_KID`, and
 /// device B's, which has applied A's snapshot to `pool`.
-async fn race_pair(pool: &SqlitePool, space: &SpaceId) -> (LoroEngineRegistry, LoroEngineRegistry) {
+async fn race_pair(pool: &SqlitePool, space: &DocKey) -> (LoroEngineRegistry, LoroEngineRegistry) {
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block_at(RACE_PARENT, "content", "parent", None, 0)
             .expect("create parent");
@@ -8357,7 +8299,7 @@ async fn ship_to_b(
     pool: &SqlitePool,
     registry_a: &LoroEngineRegistry,
     registry_b: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) {
     let vv = registry_b.loro_vv(space);
     let msg = prepare_outgoing_for_pool(pool, registry_a, space, "device-A", vv.as_deref())
@@ -8378,7 +8320,7 @@ async fn pending_update(
     pool: &SqlitePool,
     registry_a: &LoroEngineRegistry,
     registry_b: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
 ) -> (Vec<u8>, i64) {
     let vv = registry_b.loro_vv(space).expect("B has the space");
     let bytes = payload(
@@ -8394,7 +8336,7 @@ async fn pending_update(
 async fn import_on_b(
     pool: &SqlitePool,
     registry_b: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
     bytes: &[u8],
     slot: i64,
 ) {
@@ -8425,7 +8367,7 @@ async fn sql_content_and_tombstone(pool: &SqlitePool, id: &str) -> (String, Opti
 /// The same pair as the engine holds it.
 fn engine_content_and_tombstone(
     registry: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
     id: &str,
 ) -> (String, Option<i64>) {
     registry
@@ -8449,11 +8391,11 @@ fn engine_content_and_tombstone(
 #[tokio::test]
 async fn an_import_projects_the_edit_a_local_command_committed_while_it_waited_for_the_lock() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (registry_a, registry_b) = race_pair(&pool, &space).await;
     registry_a
-        .for_space(&space, "device-A")
-        .expect("for_space")
+        .for_doc(&space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block_at(RACE_NEW, "content", "new", Some(RACE_PARENT), 0)
         .expect("A inserts a sibling before the kid");
@@ -8469,8 +8411,8 @@ async fn an_import_projects_the_edit_a_local_command_committed_while_it_waited_f
         "polled once, the import runs until it waits for the write lock"
     );
     registry_b
-        .for_space(&space, "device-B")
-        .expect("for_space")
+        .for_doc(&space, "device-B")
+        .expect("for_doc")
         .engine_mut()
         .apply_edit_via_diff_splice(RACE_KID, "edited here")
         .expect("the local command edits the engine");
@@ -8501,10 +8443,10 @@ async fn an_import_projects_the_edit_a_local_command_committed_while_it_waited_f
 #[tokio::test]
 async fn an_import_keeps_the_restore_a_local_command_committed_while_it_waited_for_the_lock() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (registry_a, registry_b) = race_pair(&pool, &space).await;
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_delete_block(RACE_KID, &TOMBSTONE_MS.to_string())
             .expect("A trashes the kid");
@@ -8516,8 +8458,8 @@ async fn an_import_keeps_the_restore_a_local_command_committed_while_it_waited_f
         "precondition: B holds the kid in the Trash"
     );
     registry_a
-        .for_space(&space, "device-A")
-        .expect("for_space")
+        .for_doc(&space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_edit_via_diff_splice(RACE_KID, "edited on A")
         .expect("A edits the trashed kid");
@@ -8533,8 +8475,8 @@ async fn an_import_keeps_the_restore_a_local_command_committed_while_it_waited_f
         "polled once, the import runs until it waits for the write lock"
     );
     registry_b
-        .for_space(&space, "device-B")
-        .expect("for_space")
+        .for_doc(&space, "device-B")
+        .expect("for_doc")
         .engine_mut()
         .apply_restore_block(RACE_KID)
         .expect("the local command restores the kid in the engine");
@@ -8565,11 +8507,11 @@ async fn an_import_keeps_the_restore_a_local_command_committed_while_it_waited_f
 #[tokio::test]
 async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_committed() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (registry_a, registry_b) = race_pair(&pool, &space).await;
     registry_a
-        .for_space(&space, "device-A")
-        .expect("for_space")
+        .for_doc(&space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_delete_block(RACE_PARENT, &TOMBSTONE_MS.to_string())
         .expect("A trashes the parent");
@@ -8595,8 +8537,8 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
             "precondition: the projection has committed and the fan-out has not run"
         );
         registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space")
+            .for_doc(&space, "device-B")
+            .expect("for_doc")
             .engine_mut()
             .apply_restore_block(RACE_PARENT)
             .expect("the local command restores the parent in the engine");
@@ -8630,7 +8572,7 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
 #[tokio::test]
 async fn a_tombstone_fan_out_whose_delta_cannot_be_saved_asks_for_a_full_pass() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let mat = agaric_engine::materializer::Materializer::new(pool.clone());
     let registry = &mat.loro_state().registry;
     registry
@@ -8676,7 +8618,7 @@ async fn a_tombstone_fan_out_whose_delta_cannot_be_saved_asks_for_a_full_pass() 
 
 fn engine_deleted_at_on_b(
     registry: &LoroEngineRegistry,
-    space: &SpaceId,
+    space: &DocKey,
     id: &str,
 ) -> Option<String> {
     registry
@@ -8711,11 +8653,11 @@ async fn tag_rebuilds_owed(pool: &SqlitePool) -> i64 {
 /// it refreshes the inherited tags.
 async fn pair_killed_before_the_tag_refresh(
     pool: &SqlitePool,
-    space: &SpaceId,
+    space: &DocKey,
 ) -> (LoroEngineRegistry, LoroEngineRegistry) {
     let (registry_a, registry_b) = race_pair(pool, space).await;
     {
-        let mut g = registry_a.for_space(space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(space, "device-A").expect("for_doc");
         let e = g.engine_mut();
         e.apply_create_block_at(RACE_TAG, "tag", "a-tag", None, 1)
             .expect("create the tag");
@@ -8779,7 +8721,7 @@ fn the_kid_inherits_the_tag() -> Vec<(String, String, String)> {
 #[tokio::test]
 async fn the_tag_refresh_a_pull_owes_survives_a_kill_before_it_runs() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     pair_killed_before_the_tag_refresh(&pool, &space).await;
 
     // The next boot: a new materializer, whose sweeper drains the queue.
@@ -8799,12 +8741,12 @@ async fn the_tag_refresh_a_pull_owes_survives_a_kill_before_it_runs() {
 #[tokio::test]
 async fn a_pull_that_finds_a_tag_refresh_owed_refreshes_what_the_earlier_pull_left() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (registry_a, registry_b) = pair_killed_before_the_tag_refresh(&pool, &space).await;
     assert_eq!(tag_rebuilds_owed(&pool).await, 1, "precondition");
     registry_a
-        .for_space(&space, "device-A")
-        .expect("for_space")
+        .for_doc(&space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block_at(RACE_NEW, "content", "elsewhere", None, 2)
         .expect("A creates a block outside the tagged subtree");
@@ -8824,11 +8766,11 @@ async fn a_pull_that_finds_a_tag_refresh_owed_refreshes_what_the_earlier_pull_le
 #[tokio::test]
 async fn a_pull_that_owes_no_tag_refresh_leaves_an_owed_one_owed() {
     let (pool, _dir) = fresh_pool().await;
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let (registry_a, registry_b) = pair_killed_before_the_tag_refresh(&pool, &space).await;
     registry_a
-        .for_space(&space, "device-A")
-        .expect("for_space")
+        .for_doc(&space, "device-A")
+        .expect("for_doc")
         .engine_mut()
         .apply_edit_via_diff_splice(RACE_KID, "edited on A")
         .expect("A edits text only");
@@ -8850,7 +8792,7 @@ async fn a_pull_that_owes_no_tag_refresh_leaves_an_owed_one_owed() {
 async fn two_devices_open_and_sync_a_vault_of_the_previous_engine_format() {
     use agaric_engine::loro::engine::ENGINE_FORMAT_VERSION;
     let current = i64::from(ENGINE_FORMAT_VERSION);
-    let space = SpaceId::from_trusted(SPACE_A);
+    let space = DocKey::from_stored(SPACE_A);
     let mut devices = Vec::new();
     for (device, own_block) in [("device-A", BLOCK_A), ("device-B", BLOCK_B)] {
         let (pool, dir) = fresh_pool().await;

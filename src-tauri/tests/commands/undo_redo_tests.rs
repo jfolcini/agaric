@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{
     CreateBlockPayload, DeletePropertyPayload, EditBlockPayload, OpPayload, OpRef,
     RemoveTagPayload, SetPropertyPayload,
@@ -5391,7 +5392,7 @@ async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
     let msg = prepare_outgoing_for_pool(
         &pool_b,
         &mat_b.loro_state().registry,
-        &SpaceId::from_trusted(space.as_str()),
+        &doc_of(&SpaceId::from_trusted(space.as_str())),
         OTHER_DEV,
         None,
     )
@@ -6584,7 +6585,7 @@ async fn seed_block_into_sql_and_engine(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     state
         .registry
-        .seed(&space, DEV, |engine| {
+        .seed(&doc_of(&space), DEV, |engine| {
             engine.apply_create_block(id, block_type, content, parent_id, position)
         })
         .expect("seed apply_create_block into engine");
@@ -6690,7 +6691,10 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
     assert_eq!(sql_order(&pool).await, vec![X, Y, Z], "after undo: X,Y,Z");
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let engine_order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(S1))
@@ -6730,7 +6734,10 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
     // silent regression to the SQL-only fallback fails loudly.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, X, Y, Z] {
             assert!(
                 guard
@@ -8742,7 +8749,10 @@ async fn undo_ops_reverses_move_of_appended_block() {
 /// Is `id` a node of `space`'s per-space doc right now?
 fn in_doc(state: &agaric_engine::loro::shared::LoroState, space: &str, id: &str) -> bool {
     let space = SpaceId::from_trusted(space);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     let present = guard
         .engine_mut()
         .read_block(id)
@@ -8844,7 +8854,10 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     );
     let content = {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let content = guard
             .engine_mut()
             .read_block_content(child.as_str())
@@ -8958,8 +8971,8 @@ async fn assert_next_edit_takes_the_engine(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(space), DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
+        .expect("for_doc");
     let content = guard
         .engine_mut()
         .read_block_content(block.as_str())
@@ -9072,8 +9085,8 @@ async fn revert_of_a_move_within_one_space_puts_the_block_back_6047() {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
+        .expect("for_doc");
     let engine_parent = guard
         .engine_mut()
         .read_parent(block.as_str())
@@ -9313,7 +9326,10 @@ fn doc_placement(
     id: &BlockId,
 ) -> (Option<String>, i64) {
     let space = SpaceId::from_trusted(space);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     let snapshot = guard
         .engine_mut()
         .read_block(id.as_str())
@@ -10941,7 +10957,7 @@ async fn ship(from: &Peer, to: &Peer, space: &BlockId) {
     let msg = prepare_outgoing_for_pool(
         &from.pool,
         &from.mat.loro_state().registry,
-        &SpaceId::from_trusted(space.as_str()),
+        &doc_of(&SpaceId::from_trusted(space.as_str())),
         from.id,
         None,
     )
@@ -11617,7 +11633,11 @@ async fn undo_page_group_needs_no_second_writer_6976() {
 /// rank the engine gives it.
 fn engine_ranks(mat: &Materializer, parent: &BlockId) -> Vec<(String, i64)> {
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+    let mut guard = mat
+        .loro_state()
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .unwrap();
     let order = guard
         .engine_mut()
         .children_ordered_block_ids(Some(parent.as_str()))
@@ -11830,7 +11850,11 @@ async fn undoing_a_delete_already_restored_leaves_a_later_delete_alone() {
     );
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let live = {
-        let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .unwrap();
         guard.engine_mut().live_block_ids().unwrap()
     };
     assert_eq!(live, vec![page.into_string()], "and in the engine");

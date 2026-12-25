@@ -9,15 +9,15 @@ use super::delta::{
 };
 use super::revert::{RevertLog, RevertScope};
 use super::shared::LoroState;
+use crate::loro::doc_key::DocKey;
 use agaric_core::error::AppError;
-use agaric_store::space::SpaceId;
 
 const SPACE_A: &str = "01DELTATESTSPACE0000000001";
 const SPACE_B: &str = "01DELTATESTSPACE0000000002";
 const DEVICE: &str = "delta-test-device";
 
-fn space(id: &str) -> SpaceId {
-    SpaceId::from_trusted(id)
+fn space(id: &str) -> DocKey {
+    DocKey::from_stored(id)
 }
 
 async fn delta_rows(pool: &SqlitePool, space_id: &str) -> i64 {
@@ -40,7 +40,7 @@ async fn create_saved(
     write_engines(pool, &state.registry, &log, "test_write", || {
         state
             .registry
-            .for_space_recording(&space(space_id), DEVICE, &log)
+            .for_doc_recording(&space(space_id), DEVICE, &log)
             .expect("engine")
             .engine_mut()
             .apply_create_block(block, "content", block, None, 0)
@@ -54,7 +54,7 @@ async fn create_saved(
 fn create_unsaved(state: &LoroState, space_id: &str, block: &str) {
     state
         .registry
-        .for_space(&space(space_id), DEVICE)
+        .for_doc(&space(space_id), DEVICE)
         .expect("engine")
         .engine_mut()
         .apply_create_block(block, "content", block, None, 0)
@@ -64,7 +64,7 @@ fn create_unsaved(state: &LoroState, space_id: &str, block: &str) {
 fn holds(state: &LoroState, space_id: &str, block: &str) -> bool {
     state
         .registry
-        .for_space(&space(space_id), DEVICE)
+        .for_doc(&space(space_id), DEVICE)
         .expect("engine")
         .engine_mut()
         .read_block(block)
@@ -88,7 +88,7 @@ async fn an_engine_write_is_saved_as_one_delta_per_space_it_wrote_6521() {
         // A space the transaction reads and does not write saves nothing.
         let mut guard = state
             .registry
-            .for_space_recording(&space(SPACE_B), DEVICE, &log)
+            .for_doc_recording(&space(SPACE_B), DEVICE, &log)
             .expect("engine");
         assert!(guard.engine_mut().read_block("BLOCK1").unwrap().is_none());
     })
@@ -220,7 +220,7 @@ async fn a_transaction_whose_delta_cannot_be_saved_rolls_back_and_rewinds_6521()
     for (space_id, block) in [(SPACE_A, "LOST"), (SPACE_A, "LOST2"), (SPACE_B, "LOST")] {
         state
             .registry
-            .for_space_recording(&space(space_id), DEVICE, &state.revert)
+            .for_doc_recording(&space(space_id), DEVICE, &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block(block, "content", "lost", None, 1)
@@ -264,7 +264,7 @@ async fn a_panic_before_the_commit_rewinds_the_engine() {
         let _scope = RevertScope::arm(&state);
         state
             .registry
-            .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+            .for_doc_recording(&space(SPACE_A), DEVICE, &state.revert)
             .expect("engine")
             .engine_mut()
             .apply_create_block("LOST", "content", "lost", None, 0)
@@ -350,12 +350,12 @@ async fn a_rolled_back_purge_puts_the_evicted_engine_back_6525() {
     let scope = RevertScope::arm(&state);
     state
         .registry
-        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .for_doc_recording(&space(SPACE_A), DEVICE, &state.revert)
         .expect("engine")
         .engine_mut()
         .apply_create_block("ROLLED_BACK", "content", "lost", None, 1)
         .expect("create");
-    state.registry.evict_space(&space(SPACE_A), &state.revert);
+    state.registry.evict_doc(&space(SPACE_A), &state.revert);
     assert!(
         state.registry.loro_vv(&space(SPACE_A)).is_none(),
         "the purge evicts the engine"
@@ -444,7 +444,7 @@ async fn a_delta_whose_engine_a_purge_evicted_is_not_saved_6525() {
     create_saved(&pool, &state, SPACE_A, "BASE").await.unwrap();
     // An update built on `BASE`, not a snapshot: the row would depend on it.
     let delta = {
-        let mut guard = state.registry.for_space(&space(SPACE_A), DEVICE).unwrap();
+        let mut guard = state.registry.for_doc(&space(SPACE_A), DEVICE).unwrap();
         let (created, delta) = guard
             .engine_mut()
             .capturing_delta(|engine| engine.apply_create_block("ON_TOP", "content", "x", None, 1))
@@ -452,9 +452,7 @@ async fn a_delta_whose_engine_a_purge_evicted_is_not_saved_6525() {
         created.unwrap();
         delta.expect("the write added ops")
     };
-    state
-        .registry
-        .evict_space(&space(SPACE_A), &RevertLog::new());
+    state.registry.evict_doc(&space(SPACE_A), &RevertLog::new());
     sqlx::query("DELETE FROM loro_doc_delta")
         .execute(&pool)
         .await
@@ -478,7 +476,7 @@ async fn a_delta_whose_engine_was_rewound_past_it_is_not_saved_6525() {
     let scope = RevertScope::arm(&state);
     state
         .registry
-        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .for_doc_recording(&space(SPACE_A), DEVICE, &state.revert)
         .expect("engine")
         .engine_mut()
         .apply_create_block("ROLLED_BACK", "content", "lost", None, 0)
@@ -530,7 +528,7 @@ async fn create_in_a_transaction(
     let scope = RevertScope::arm(state);
     state
         .registry
-        .for_space_recording(&space(space_id), DEVICE, &state.revert)
+        .for_doc_recording(&space(space_id), DEVICE, &state.revert)
         .expect("engine")
         .engine_mut()
         .apply_create_block(block, "content", block, None, 0)
@@ -548,7 +546,7 @@ async fn a_failed_commit_leaves_the_marker_for_the_next_commit_to_clear_6525() {
     let scope = RevertScope::arm(&state);
     state
         .registry
-        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .for_doc_recording(&space(SPACE_A), DEVICE, &state.revert)
         .expect("engine")
         .engine_mut()
         .apply_create_block("ROLLED_BACK", "content", "lost", None, 0)

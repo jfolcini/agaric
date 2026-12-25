@@ -81,7 +81,7 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 
-use agaric_store::space::SpaceId;
+use agaric_engine::loro::doc_key::DocKey;
 use loro::{Counter, PeerID, VersionVector};
 
 use super::loro_sync::classify_from_vv_reachability;
@@ -136,12 +136,12 @@ fn model_counter(model: &VvModel, peer: PeerID) -> Counter {
     model.get(&peer).copied().unwrap_or(0)
 }
 
-/// A space id built from an index. `SpaceId::from_trusted` skips the parse, but
+/// A space id built from an index. `DocKey::from_stored` skips the parse, but
 /// these are still well-formed 26-character Crockford base32 ULIDs (leading `0`
 /// keeps them inside the 128-bit range, and every character is in the alphabet)
 /// so nothing downstream can tell them from production ids.
-fn space(i: usize) -> SpaceId {
-    SpaceId::from_trusted(&format!("01HZVV{i:020}"))
+fn space(i: usize) -> DocKey {
+    DocKey::from_stored(&format!("01HZVV{i:020}"))
 }
 
 // ---------------------------------------------------------------------------

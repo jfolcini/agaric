@@ -88,7 +88,7 @@ pub(super) async fn apply_op_with_mode(
     // Arm the engine-rollback scope for this single-op apply. The
     // `apply_op_projected` call below mutates the canonical per-space engine IN
     // PLACE (outside the SQL tx's atomicity); each mutation handler's
-    // `for_space_recording` captures the touched space's pre-op checkpoint into
+    // `for_doc_recording` captures the touched space's pre-op checkpoint into
     // the armed log. If the projection or the commit fails, the engine is
     // rewound to that checkpoint so it never stays ahead of the rolled-back SQL
     // (a REMOTE-path divergence, which — unlike the LOCAL path — does not
@@ -178,20 +178,20 @@ pub(crate) async fn dispatch_cohorts(
         record,
         &effects.restored_cohort,
         &effects.restored_ancestors,
-        effects.restore_space_id.as_ref(),
+        effects.restore_doc.as_ref(),
         state,
     )
     .await;
     dispatch_delete_descendants(
         record,
         &effects.deleted_cohort,
-        effects.delete_space_id.as_ref(),
+        effects.delete_doc.as_ref(),
         state,
     );
     dispatch_unswept_cohort(
         record,
         &effects.unswept_cohort,
-        effects.unswept_space_id.as_ref(),
+        effects.unswept_doc.as_ref(),
         state,
     );
 }
@@ -462,7 +462,7 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
 /// is in `cohort` because the op's apply can fall back to SQL alone, and the
 /// engine's restore of a live block is a no-op.
 ///
-/// The space is `space_id` when boot replay pinned one, else the seed's. The
+/// The document is `doc_key` when boot replay pinned one, else the seed's. The
 /// fan-out-dropped metric counts each restore that reached no engine: an
 /// unparseable payload, no space for the seed, or a failed lookup. Errors
 /// inside `engine_apply` are absorbed there.
@@ -471,7 +471,7 @@ pub async fn dispatch_restored(
     root_record: &OpRecord,
     cohort: &[String],
     ancestors: &[String],
-    space_id: Option<&agaric_store::space::SpaceId>,
+    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -499,7 +499,7 @@ pub async fn dispatch_restored(
         }
     };
 
-    let Some(space_id) = restore_fan_out_space(conn, &root_payload, space_id, state).await else {
+    let Some(doc_key) = restore_fan_out_doc(conn, &root_payload, doc_key, state).await else {
         return;
     };
 
@@ -519,27 +519,27 @@ pub async fn dispatch_restored(
             &op_id,
             &payload,
             &root_record.device_id,
-            &space_id,
+            &doc_key,
             &root_record.created_at.to_string(),
             state,
         );
     }
 }
 
-/// The space whose doc a restore fan-out writes: `space_id` when the caller
+/// The document a restore fan-out writes: `doc_key` when the caller
 /// pinned one, else the root's, resolved once (every id shares the seed's
 /// per-space tree and is alive again once the restore's UPDATE has run), which
 /// keeps the fan-out O(N) on the engine call and not on SQL queries. `None`
 /// when there is none to write; the skip is metered.
-async fn restore_fan_out_space(
+async fn restore_fan_out_doc(
     conn: &mut sqlx::SqliteConnection,
     root_payload: &agaric_store::op::RestoreBlockPayload,
-    space_id: Option<&agaric_store::space::SpaceId>,
+    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
-) -> Option<agaric_store::space::SpaceId> {
+) -> Option<crate::loro::doc_key::DocKey> {
     let root_block = agaric_core::ulid::BlockId::from_trusted(root_payload.block_id.as_str());
-    let resolved = match space_id {
-        Some(space_id) => Ok(Some(space_id.clone())),
+    let resolved = match doc_key {
+        Some(doc_key) => Ok(Some(doc_key.clone())),
         None => {
             let registry = &state.registry;
             crate::apply::loro_apply::resolve_doc_space(conn, registry, &root_block, false).await
@@ -571,7 +571,7 @@ async fn restore_fan_out_space(
     }
 }
 
-/// Which of `block_ids` are KNOWN-ABSENT from `space_id`'s engine — the shared
+/// Which of `block_ids` are KNOWN-ABSENT from `doc_key`'s engine — the shared
 /// membership probe behind the fan-out guards.
 ///
 /// # What "absent" means here, exactly
@@ -589,7 +589,7 @@ async fn restore_fan_out_space(
 ///
 /// The probe takes the per-space engine mutex once for the whole cohort and
 /// drops it before any `engine_apply` takes its own, instead of re-acquiring
-/// per member. `for_space` is not a free read — it lazily creates the engine
+/// per member. `for_doc` is not a free read — it lazily creates the engine
 /// and marks the space dirty on every acquisition — so one acquisition for N
 /// members is strictly cheaper than the N the fan-out already performs.
 ///
@@ -622,7 +622,7 @@ async fn restore_fan_out_space(
 /// diverge.
 ///
 /// **That justification is narrower than the probe, and the gap is real.**
-/// `contains_block` answers for `space_id`'s engine ALONE, and `space_id` is
+/// `contains_block` answers for `doc_key`'s engine ALONE, and `doc_key` is
 /// the SEED's space (each fan-out resolves exactly one). So a member can be
 /// absent HERE and present in a DIFFERENT space's engine:
 /// `apply_move_block_sql_only` reparents through `project_move_block_to_sql`,
@@ -652,18 +652,18 @@ async fn restore_fan_out_space(
 ///
 /// # On failure to acquire
 ///
-/// An `Err` from `for_space` yields an EMPTY set, so every member dispatches
+/// An `Err` from `for_doc` yields an EMPTY set, so every member dispatches
 /// as if this guard did not exist and `engine_apply`'s own
 /// registry-failure arm reports the divergence with the detail. No error is
 /// swallowed and no mirror the engine could have taken is ever skipped.
 fn known_absent_from_engine<'a>(
     state: &crate::loro::shared::LoroState,
-    space_id: &agaric_store::space::SpaceId,
+    doc_key: &crate::loro::doc_key::DocKey,
     root_record: &OpRecord,
     block_ids: impl Iterator<Item = &'a str>,
 ) -> std::collections::HashSet<&'a str> {
     let mut absent: std::collections::HashSet<&'a str> = std::collections::HashSet::new();
-    let Ok(mut guard) = state.registry.for_space(space_id, &root_record.device_id) else {
+    let Ok(mut guard) = state.registry.for_doc(doc_key, &root_record.device_id) else {
         return absent;
     };
     let engine = guard.engine_mut();
@@ -770,7 +770,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 pub fn dispatch_delete_descendants(
     root_record: &OpRecord,
     cohort: &[String],
-    space_id: Option<&agaric_store::space::SpaceId>,
+    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -780,7 +780,7 @@ pub fn dispatch_delete_descendants(
         return;
     }
 
-    let Some(space_id) = space_id else {
+    let Some(doc_key) = doc_key else {
         // Pre-UPDATE space resolve returned None — the seed has no
         // resolvable space (pre-spaces data, or a block whose owning
         // page never received a `space` SetProperty). Nothing to do —
@@ -806,7 +806,7 @@ pub fn dispatch_delete_descendants(
     // See this function's "Cohort members absent from this engine".
     let absent = known_absent_from_engine(
         state,
-        space_id,
+        doc_key,
         root_record,
         cohort.iter().map(String::as_str),
     );
@@ -834,7 +834,7 @@ pub fn dispatch_delete_descendants(
             &op_id,
             &payload,
             &root_record.device_id,
-            space_id,
+            doc_key,
             &root_record.created_at.to_string(),
             state,
         );
@@ -901,7 +901,7 @@ pub fn dispatch_delete_descendants(
 pub(crate) fn dispatch_unswept_cohort(
     root_record: &OpRecord,
     unswept: &[UnsweptBlock],
-    space_id: Option<&agaric_store::space::SpaceId>,
+    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -911,7 +911,7 @@ pub(crate) fn dispatch_unswept_cohort(
         return;
     }
 
-    let Some(space_id) = space_id else {
+    let Some(doc_key) = doc_key else {
         // `resolve_soft_deleted_block_space` answered `None`, so this apply
         // cannot name an engine: the block's own `blocks.space_id` is NULL —
         // pre-spaces data, or a row whose column has not been propagated yet
@@ -935,7 +935,7 @@ pub(crate) fn dispatch_unswept_cohort(
     // taken. A registry failure is `engine_apply`'s own to report, with the
     // detail, so nothing is probed and nothing is skipped in that case.
     //
-    // NOT a free read: `for_space` lazily creates the engine and marks the
+    // NOT a free read: `for_doc` lazily creates the engine and marks the
     // space dirty on every acquisition (`loro_vv` exists precisely to avoid
     // that on read-only paths). Taking it once here is still strictly cheaper
     // than the N acquisitions the dispatch loop below already performs — but
@@ -947,7 +947,7 @@ pub(crate) fn dispatch_unswept_cohort(
     // this adds no new class — see [`known_absent_from_engine`].
     let absent = known_absent_from_engine(
         state,
-        space_id,
+        doc_key,
         root_record,
         unswept.iter().map(|b| b.block_id.as_str()),
     );
@@ -995,7 +995,7 @@ pub(crate) fn dispatch_unswept_cohort(
             &op_id,
             &payload,
             &root_record.device_id,
-            space_id,
+            doc_key,
             &marker,
             state,
         );

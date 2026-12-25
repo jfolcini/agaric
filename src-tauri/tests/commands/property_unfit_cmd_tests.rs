@@ -3,6 +3,7 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 
 /// [`TEST_SPACE_ID`] as a registered space with a doc of its own.
@@ -229,7 +230,7 @@ pub(super) fn engine_holders(mat: &Materializer, key: &str) -> Vec<String> {
     let mut held: Vec<String> = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .read_property_holders(key)

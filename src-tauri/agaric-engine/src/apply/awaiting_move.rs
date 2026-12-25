@@ -12,10 +12,10 @@ use agaric_store::op::{
     SPACE_PROPERTY_KEY, SetPropertyPayload,
 };
 use agaric_store::op_log::OpRecord;
-use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
+use crate::loro::doc_key::DocKey;
 use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
 use crate::loro::registry::LoroEngineRegistry;
 
@@ -63,7 +63,7 @@ pub async fn record_what_the_newest_copy_lacks(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    (block_id, stale, newest): (&str, &SpaceId, &SpaceId),
+    (block_id, stale, newest): (&str, &DocKey, &DocKey),
 ) -> Result<(), AppError> {
     // A copy no move put there says nothing of this one.
     let Some((at, saw)) = what_put_it_there(registry, device_id, block_id, newest)? else {
@@ -72,7 +72,7 @@ pub async fn record_what_the_newest_copy_lacks(
     let (mut ids, moved_here) = registry.with_engine(stale, device_id, |engine| {
         (engine.subtree_ids(block_id), engine.created_here(block_id))
     })?;
-    ids.retain(|id| registry.spaces_containing(id).contains(newest));
+    ids.retain(|id| registry.docs_containing(id).contains(newest));
     let copy = DroppedCopy {
         blocks: ids,
         top: block_id.to_owned(),
@@ -83,46 +83,46 @@ pub async fn record_what_the_newest_copy_lacks(
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
 
-/// When the move that put `block_id` in `space_id`'s doc happened, and what it
+/// When the move that put `block_id` in `doc_key` happened, and what it
 /// had seen. `None` for a copy no such move made.
 pub fn what_put_it_there(
     registry: &LoroEngineRegistry,
     device_id: &str,
     block_id: &str,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
 ) -> Result<Option<(i64, MoveSaw)>, AppError> {
-    registry.with_engine(space_id, device_id, |engine| {
+    registry.with_engine(doc_key, device_id, |engine| {
         let at = engine.moved_at(block_id)?;
         Some((at, engine.what_the_move_saw(at)?))
     })
 }
 
 /// Record what this device wrote on the blocks of `copy`, which a device took
-/// or is about to take from `space_id`'s doc, that the newer copy lacks.
+/// or is about to take from `doc_key`, that the newer copy lacks.
 pub async fn record_what_a_drop_lost(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    (space_id, copy): (&SpaceId, &DroppedCopy),
+    (doc_key, copy): (&DocKey, &DroppedCopy),
 ) -> Result<(), AppError> {
     let ids: std::collections::HashSet<&str> = copy.blocks.iter().map(String::as_str).collect();
-    let mut docs = vec![(space_id.clone(), copy.left_at)];
+    let mut docs = vec![(doc_key.clone(), copy.left_at)];
     if copy.moved_here {
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&copy.top).into_iter();
-        docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
+        docs.extend(earlier.filter(|(earlier, _)| earlier != doc_key));
         docs.sort_by_key(|(_, left_at)| *left_at);
     }
-    for (space_id, left_at) in docs {
-        let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
-        let unseen = registry.with_engine(&space_id, device_id, |engine| {
+    for (doc_key, left_at) in docs {
+        let saw = copy.saw.get(doc_key.as_str()).map(Vec::as_slice);
+        let unseen = registry.with_engine(&doc_key, device_id, |engine| {
             engine.writes_unseen_with(&ids, saw)
         })??;
         for (id, writes) in unseen {
             let recorded: Vec<RecordedWrite> = writes
                 .into_iter()
                 .map(|write| RecordedWrite {
-                    space_id: space_id.as_str().to_owned(),
+                    space_id: doc_key.as_str().to_owned(),
                     left_at,
                     write,
                 })
@@ -519,14 +519,14 @@ async fn waits(
     )
     .fetch_one(conn)
     .await?;
-    Ok(deferred && registry.spaces_containing(block_id).is_empty())
+    Ok(deferred && registry.docs_containing(block_id).is_empty())
 }
 
 /// Docs hold both blocks, but none holds the two: one is on the copy of the
 /// page that another device moved.
 fn in_two_docs(registry: &LoroEngineRegistry, block_id: &str, under: &str) -> bool {
-    let block = registry.spaces_containing(block_id);
-    let under = registry.spaces_containing(under);
+    let block = registry.docs_containing(block_id);
+    let under = registry.docs_containing(under);
     !block.is_empty() && !under.is_empty() && !block.iter().any(|doc| under.contains(doc))
 }
 

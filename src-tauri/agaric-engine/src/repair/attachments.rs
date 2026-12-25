@@ -17,6 +17,7 @@
 //! candidate on the next run, and a tombstoned entry counts as held, so a row
 //! a peer deleted is not brought back by its own backfill.
 
+use crate::loro::doc_key::doc_of;
 use std::collections::BTreeMap;
 
 use agaric_core::error::AppError;
@@ -75,9 +76,10 @@ pub async fn hydrate_attachments_into_engine(
     let mut report = AttachmentHydration::default();
     for (space, candidates) in by_space {
         let space = SpaceId::from_trusted(&space);
-        let mut guard = state
-            .registry
-            .for_space_recording(&space, device_id, &state.revert)?;
+        let mut guard =
+            state
+                .registry
+                .for_doc_recording(&doc_of(&space), device_id, &state.revert)?;
         let engine = guard.engine_mut();
         for c in candidates {
             let held = engine
@@ -146,7 +148,7 @@ mod tests {
 
     fn entries(state: &LoroState, block: &str) -> Vec<EngineAttachment> {
         let space = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let mut guard = state.registry.for_space(&space, DEV).unwrap();
+        let mut guard = state.registry.for_doc(&doc_of(&space), DEV).unwrap();
         guard
             .engine_mut()
             .read_attachments(block)
@@ -156,7 +158,7 @@ mod tests {
 
     fn version_vector(state: &LoroState) -> Vec<u8> {
         let space = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        state.registry.loro_vv(&space).unwrap_or_default()
+        state.registry.loro_vv(&doc_of(&space)).unwrap_or_default()
     }
 
     /// A fresh `LoroState` holding what `state` would persist, as a restart
@@ -241,7 +243,7 @@ mod tests {
         let export = |state: &LoroState| {
             state
                 .registry
-                .for_space(&space, "any")
+                .for_doc(&doc_of(&space), "any")
                 .unwrap()
                 .engine_mut()
                 .export_snapshot()
@@ -249,7 +251,7 @@ mod tests {
         };
         let (zero, one) = (export(&devices[0]), export(&devices[1]));
         let read = |state: &LoroState, bytes: &[u8]| {
-            let mut guard = state.registry.for_space(&space, "any").unwrap();
+            let mut guard = state.registry.for_doc(&doc_of(&space), "any").unwrap();
             guard.engine_mut().import(bytes).unwrap();
             guard
                 .engine_mut()

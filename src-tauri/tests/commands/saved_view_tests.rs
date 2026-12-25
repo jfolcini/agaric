@@ -4,6 +4,7 @@
 
 use crate::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::commands::pages::{
     ListPagesWithMetadataFilter, PageSort, list_pages_with_metadata_inner, record_page_open_inner,
 };
@@ -452,7 +453,7 @@ impl Vault {
             .mat
             .loro_state()
             .registry
-            .for_space(&space, DEV)
+            .for_doc(&doc_of(&space), DEV)
             .expect("the space's engine");
         guard
             .engine_mut()

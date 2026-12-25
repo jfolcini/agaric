@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use agaric_engine::import::ImportDialect;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::commands::pages::anchor_free;
 use agaric_store::db::distinct_now_ms;
 use agaric_store::space::{SpaceId, SpaceScope};
@@ -5829,8 +5830,8 @@ fn dup_engine_children(mat: &Materializer, parent: &BlockId) -> Vec<String> {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard
         .engine_mut()
         .children_ordered_block_ids(Some(parent.as_str()))

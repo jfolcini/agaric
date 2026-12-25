@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use agaric_store::space::SpaceId;
+use agaric_engine::loro::doc_key::DocKey;
 
 /// Wire-format protocol version for [`LoroSyncMessage`].  Bumped
 /// when the message shape changes incompatibly (e.g. a new variant
@@ -29,7 +29,7 @@ pub const LORO_SYNC_PROTOCOL_VERSION: u8 = 1;
 /// `export_update_since` decodes back into a `loro::VersionVector`.
 pub type LoroVersionVector = Vec<u8>;
 
-/// One sync message between peers, scoped to a single [`SpaceId`].
+/// One sync message between peers, scoped to a single [`DocKey`].
 ///
 /// Per-space partitioning matches the existing per-space [`LoroDoc`](loro::LoroDoc)
 /// model (see `docs/session-log/sessions-0601-0700.md` Session 698 +
@@ -72,7 +72,7 @@ pub enum LoroSyncMessage {
         /// [`LORO_SYNC_PROTOCOL_VERSION`] at send time.
         protocol_version: u8,
         /// Per-space scope (matches `LoroEngineRegistry` keying).
-        space_id: SpaceId,
+        space_id: DocKey,
         /// Loro snapshot bytes.
         bytes: Vec<u8>,
     },
@@ -95,7 +95,7 @@ pub enum LoroSyncMessage {
         /// [`LORO_SYNC_PROTOCOL_VERSION`] at send time.
         protocol_version: u8,
         /// Per-space scope (matches `LoroEngineRegistry` keying).
-        space_id: SpaceId,
+        space_id: DocKey,
         /// The encoded peer-vv used as the `from` of
         /// `ExportMode::updates(&from_vv)`.
         from_vv: LoroVersionVector,
@@ -122,7 +122,7 @@ pub enum LoroSyncChunkedHeader {
         /// exactly one place).
         protocol_version: u8,
         /// Per-space scope (matches `LoroEngineRegistry` keying).
-        space_id: SpaceId,
+        space_id: DocKey,
         /// Exact byte count of the binary payload that follows the
         /// header on the wire.
         size_bytes: u64,
@@ -132,7 +132,7 @@ pub enum LoroSyncChunkedHeader {
         /// See [`LoroSyncChunkedHeader::Snapshot::protocol_version`].
         protocol_version: u8,
         /// Per-space scope (matches `LoroEngineRegistry` keying).
-        space_id: SpaceId,
+        space_id: DocKey,
         /// The encoded peer-vv (inline — version vectors are tiny).
         from_vv: LoroVersionVector,
         /// Exact byte count of the binary payload that follows the
@@ -234,7 +234,7 @@ mod tests {
     fn chunked_header_split_reassemble_roundtrip() {
         let snapshot = LoroSyncMessage::Snapshot {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted("01HZ00000000000000000000SP"),
+            space_id: DocKey::from_stored("01HZ00000000000000000000SP"),
             bytes: vec![0xff, 0x00, 0x10, 0x20],
         };
         let (header, payload) = LoroSyncChunkedHeader::split(&snapshot);
@@ -244,7 +244,7 @@ mod tests {
 
         let update = LoroSyncMessage::Update {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted("01HZ00000000000000000000SP"),
+            space_id: DocKey::from_stored("01HZ00000000000000000000SP"),
             from_vv: vec![0xde, 0xad],
             bytes: vec![1, 2, 3],
         };
@@ -260,7 +260,7 @@ mod tests {
     fn chunked_header_serde_shape_is_pinned() {
         let header = LoroSyncChunkedHeader::Update {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: SpaceId::from_trusted("01HZ00000000000000000000SP"),
+            space_id: DocKey::from_stored("01HZ00000000000000000000SP"),
             from_vv: vec![7, 8],
             size_bytes: 12_345_678,
         };

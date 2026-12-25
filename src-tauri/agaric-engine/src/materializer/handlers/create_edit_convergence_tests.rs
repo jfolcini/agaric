@@ -59,6 +59,7 @@
 //! drives the `apply_*_sql_only` fns directly.
 
 use super::*;
+use crate::loro::doc_key::doc_of;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{CreateBlockPayload, EditBlockPayload, OpPayload};
 use agaric_store::test_support::init_pool;
@@ -158,8 +159,8 @@ fn seed_block_into_engine(
     let space = agaric_store::space::SpaceId::from_trusted(space_id);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (seed into engine)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (seed into engine)");
     guard
         .engine_mut()
         .apply_create_block(block_id, block_type, "", parent, position)

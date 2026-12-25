@@ -2,6 +2,7 @@
 //! `RenamePropertyKey` or `RewriteProperties` op each, in the space whose
 //! definitions they are.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -263,7 +264,7 @@ fn merge_value_writes(
     let (mut from, into) = {
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(space_id), device_id)?;
+            .for_doc(&doc_of(&SpaceId::from_trusted(space_id)), device_id)?;
         let engine = guard.engine_mut();
         (
             engine.read_property_holders(from_key)?,

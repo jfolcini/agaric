@@ -5,6 +5,7 @@ use crate::commands::{
 };
 use crate::db::init_pool;
 use crate::materializer::Materializer;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_store::task_locals::Actor;
 use sqlx::SqlitePool;
@@ -4387,7 +4388,7 @@ fn engine_children(mat: &Materializer, space: &str, parent: &str) -> Vec<String>
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("the space's engine");
     guard
         .engine_mut()
@@ -4401,7 +4402,7 @@ fn engine_deleted(mat: &Materializer, space: &str, block: &str) -> bool {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("the space's engine");
     guard
         .engine_mut()

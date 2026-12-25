@@ -1,6 +1,8 @@
 //! The engine reprojection: rebuild the SQL primary state from the per-space
 //! Loro snapshots in `loro_doc_state`, and the `loro_doc_delta` rows boot reads.
 
+use agaric_engine::loro::doc_key::{DocKey, doc_of};
+use agaric_store::space::SpaceId;
 use sqlx::SqlitePool;
 
 use crate::db::now_ms;
@@ -141,13 +143,13 @@ async fn load_saved_engines(
     with_deltas: bool,
 ) -> Result<
     (
-        Vec<(String, Option<agaric_engine::loro::engine::LoroEngine>)>,
+        Vec<(DocKey, Option<agaric_engine::loro::engine::LoroEngine>)>,
         bool,
     ),
     agaric_core::error::AppError,
 > {
     let mut saved = agaric_engine::loro::snapshot::load_saved_rows(pool, with_deltas).await?;
-    saved.sort_by(|a, b| a.space_id.cmp(&b.space_id));
+    saved.sort_by(|a, b| a.doc_key.cmp(&b.doc_key));
     let mut engines = Vec::with_capacity(saved.len());
     for rows in saved {
         // An empty snapshot column holds no recoverable state.
@@ -166,7 +168,7 @@ async fn load_saved_engines(
             // boot or a re-sync, and the rest are rebuilt.
             Err(e) => {
                 tracing::error!(
-                    space_id = %rows.space_id,
+                    space_id = %rows.doc_key,
                     error = %e,
                     "recovery (#2504): failed to load persisted Loro snapshot — this space's \
                      content cannot be reprojected and will be missing until re-sync"
@@ -174,7 +176,7 @@ async fn load_saved_engines(
                 None
             }
         };
-        engines.push((rows.space_id, engine));
+        engines.push((rows.doc_key, engine));
     }
     Ok((engines, true))
 }
@@ -322,7 +324,7 @@ fn read_engine_block_states(
 /// [`reproject_space_from_engine`]'s Pass A.
 async fn project_engine_core_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    space_id: &agaric_store::space::SpaceId,
+    space_id: &SpaceId,
     block_ids: &[agaric_core::ulid::BlockId],
     core: &[Option<agaric_engine::loro::engine::BlockSnapshot>],
     skipped: &mut [bool],
@@ -455,7 +457,7 @@ async fn reproject_space_from_engine(
     // as on the live inbound-sync path; loaded once per space.
     let value_types = agaric_engine::block_ops::load_value_types(tx, space_id_str).await?;
 
-    let space_id = agaric_store::space::SpaceId::from_trusted(space_id_str);
+    let space_id = SpaceId::from_trusted(space_id_str);
     // Full live tree, parent-before-child (soft-deleted nodes are included,
     // so Pass C can re-stamp their tombstones). Hard-purged blocks are gone
     // from the engine index already, so there is nothing to sweep here.
@@ -486,7 +488,7 @@ async fn reproject_space_from_engine(
 async fn project_blocks(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     engine: &agaric_engine::loro::engine::LoroEngine,
-    space_id: &agaric_store::space::SpaceId,
+    space_id: &SpaceId,
     value_types: &std::collections::HashMap<String, String>,
     block_ids: &[agaric_core::ulid::BlockId],
 ) -> Result<usize, agaric_core::error::AppError> {
@@ -553,11 +555,11 @@ async fn project_engine_property_defs(
 /// engine write makes a map that does not read, so that arm has no test.
 async fn project_engine_dropped_refs(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engines: &std::collections::HashMap<String, agaric_engine::loro::engine::LoroEngine>,
+    engines: &std::collections::HashMap<DocKey, agaric_engine::loro::engine::LoroEngine>,
 ) -> Result<bool, agaric_core::error::AppError> {
     let unread = std::cell::Cell::new(false);
     agaric_engine::loro::projection::project_dropped_refs(tx, |space, key| {
-        let Some(engine) = engines.get(space) else {
+        let Some(engine) = engines.get(&doc_of(&SpaceId::from_trusted(space))) else {
             return Ok(Vec::new());
         };
         Ok(engine.read_property_holders(key).unwrap_or_else(|e| {
@@ -583,7 +585,7 @@ async fn project_engine_dropped_refs(
 /// tag map that does not read, so that arm has no test.
 async fn project_engine_dropped_tags(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engines: &std::collections::HashMap<String, agaric_engine::loro::engine::LoroEngine>,
+    engines: &std::collections::HashMap<DocKey, agaric_engine::loro::engine::LoroEngine>,
 ) -> Result<bool, agaric_core::error::AppError> {
     let mut read = true;
     let mut edges = Vec::new();
@@ -720,16 +722,18 @@ pub(crate) async fn reproject_blocks_from_engine(
     let mut skipped_blocks_total = 0usize;
     let mut engines = std::collections::HashMap::new();
 
-    for (space_id, engine) in loaded {
+    for (doc_key, engine) in loaded {
         let reprojected = match engine {
-            Some(engine) => reproject_space_from_engine(&mut tx, &space_id, engine).await?,
+            Some(engine) => {
+                reproject_space_from_engine(&mut tx, doc_key.space().as_str(), engine).await?
+            }
             None => None,
         };
         let Some((n, space_skipped, engine)) = reprojected else {
             skipped_spaces += 1;
             continue;
         };
-        engines.insert(space_id, engine);
+        engines.insert(doc_key, engine);
         skipped_blocks_total += space_skipped;
         spaces_reprojected += 1;
         blocks_reprojected += n - space_skipped;

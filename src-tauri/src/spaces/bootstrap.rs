@@ -338,6 +338,7 @@ pub async fn bootstrap_spaces_for_test(pool: &SqlitePool, device_id: &str) -> Re
 mod tests {
     use super::*;
     use crate::db::init_pool;
+    use agaric_engine::loro::doc_key::doc_of;
     use std::path::PathBuf;
     use tempfile::TempDir;
 
@@ -609,7 +610,7 @@ mod tests {
         let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
         let work = SpaceId::from_trusted(SPACE_WORK_ULID);
         {
-            let mut guard = state.registry.for_space(&personal, DEV).unwrap();
+            let mut guard = state.registry.for_doc(&doc_of(&personal), DEV).unwrap();
             assert!(
                 guard.engine_mut().read_block(&meet).unwrap().is_some(),
                 "precondition: the tag is in Personal's doc before the repair"
@@ -621,7 +622,7 @@ mod tests {
         bootstrap_spaces(&pool, DEV, &mat).await.unwrap();
 
         let personal_bytes = {
-            let mut guard = state.registry.for_space(&personal, DEV).unwrap();
+            let mut guard = state.registry.for_doc(&doc_of(&personal), DEV).unwrap();
             let engine = guard.engine_mut();
             assert!(
                 engine.read_block(&meet).unwrap().is_none(),
@@ -630,7 +631,7 @@ mod tests {
             engine.export_snapshot().unwrap()
         };
         let work_bytes = {
-            let mut guard = state.registry.for_space(&work, DEV).unwrap();
+            let mut guard = state.registry.for_doc(&doc_of(&work), DEV).unwrap();
             let engine = guard.engine_mut();
             assert_eq!(
                 engine
@@ -723,7 +724,7 @@ mod tests {
             .unwrap();
         let held: Vec<(bool, bool)> = {
             let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-            let mut guard = registry.for_space(&personal, DEV).unwrap();
+            let mut guard = registry.for_doc(&doc_of(&personal), DEV).unwrap();
             let engine = guard.engine_mut();
             space_less
                 .iter()
@@ -782,7 +783,11 @@ mod tests {
             placed.push(space);
         }
         let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let mut guard = mat.loro_state().registry.for_space(&personal, DEV).unwrap();
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&personal), DEV)
+            .unwrap();
         let engine = guard.engine_mut();
         let held = ids.iter().map(|id| engine.contains_block(id)).collect();
         (placed, held)

@@ -32,13 +32,13 @@ pub async fn rank_siblings_by_engine(
     device_id: &str,
 ) -> Result<u64, AppError> {
     let mut ranked = 0;
-    for space in state.registry.space_ids() {
+    for doc_key in state.registry.doc_keys() {
         let ranks = serde_json::to_string(&state.registry.with_engine(
-            &space,
+            &doc_key,
             device_id,
             |engine| engine_ranks(engine),
         )??)?;
-        let space_id = space.as_str();
+        let space_id = doc_key.space().as_str();
         ranked += sqlx::query!(
             "UPDATE blocks SET position = v.rank \
              FROM (SELECT json_extract(value, '$[0]') AS id, \
@@ -74,6 +74,7 @@ fn engine_ranks(engine: &LoroEngine) -> Result<Vec<(String, Option<String>, i64)
 
 #[cfg(test)]
 mod tests {
+    use crate::loro::doc_key::doc_of;
     use agaric_store::space::SpaceId;
 
     use super::super::test_support::*;
@@ -115,7 +116,7 @@ mod tests {
         ] {
             state
                 .registry
-                .with_engine(&SpaceId::from_trusted(space), DEV, |engine| {
+                .with_engine(&doc_of(&SpaceId::from_trusted(space)), DEV, |engine| {
                     engine.apply_create_block_at(&page, "page", "", None, 0)?;
                     for (slot, child) in children.into_iter().enumerate() {
                         engine.apply_create_block_at(child, "content", "", Some(&page), slot)?;

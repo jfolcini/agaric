@@ -21,6 +21,9 @@ pub mod engine;
 // transaction.
 pub mod delta;
 
+// Which document holds a space's blocks.
+pub mod doc_key;
+
 // What a property value becomes under another type.
 pub mod coerce;
 

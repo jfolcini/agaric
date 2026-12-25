@@ -39,6 +39,7 @@
 //! nothing. A failure rolls back its own transaction, is logged, and leaves
 //! the rest of the pass running.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::collections::BTreeMap;
 use std::future::Future;
 
@@ -193,7 +194,7 @@ fn renames_due(
         .into_iter()
         .flat_map(|tie| tie.into_iter().skip(1))
         .filter(|(page_id, title)| {
-            !is_journal_title(title) && registry.created_here(space_id, page_id)
+            !is_journal_title(title) && registry.created_here(&doc_of(space_id), page_id)
         })
         .collect()
 }
@@ -299,7 +300,7 @@ fn merges_due(
         ids.sort_unstable();
         let keeper = ids.remove(0);
         for later in ids {
-            if registry.created_here(&space, &later) {
+            if registry.created_here(&doc_of(&space), &later) {
                 due.push(TagTie {
                     space_id: space_id.to_owned(),
                     keeper: keeper.clone(),

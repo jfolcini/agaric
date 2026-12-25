@@ -25,6 +25,7 @@
 //! effort — the same idempotency guarantees that protect normal sync
 //! ingest also cover replay.
 
+use agaric_engine::loro::doc_key::DocKey;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::sync::Arc;
@@ -898,30 +899,27 @@ fn record_group_error(
 fn read_final_child_orderings<'a>(
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
-    dirty: &'a [(String, Option<String>)],
+    dirty: &'a [(DocKey, Option<String>)],
     report: &mut ReplayReport,
-) -> Vec<(&'a String, &'a Option<String>, Vec<String>)> {
-    use agaric_store::space::SpaceId;
-
-    let mut orderings: Vec<(&String, &Option<String>, Vec<String>)> =
+) -> Vec<(&'a DocKey, &'a Option<String>, Vec<String>)> {
+    let mut orderings: Vec<(&DocKey, &Option<String>, Vec<String>)> =
         Vec::with_capacity(dirty.len());
-    for (space_id, parent) in dirty {
-        let space = SpaceId::from_trusted(space_id);
-        // `for_space` lazily creates an engine for an absent space; a fresh
+    for (doc_key, parent) in dirty {
+        // `for_doc` lazily creates an engine for an absent space; a fresh
         // engine has no such parent node, so `children_ordered_block_ids`
         // returns empty and the reproject below is a no-op — the
         // "skip absent space/engine" behaviour, without a special case.
         let read: Result<Vec<String>, AppError> = (|| {
-            let mut guard = state.registry.for_space(&space, device_id)?;
+            let mut guard = state.registry.for_doc(doc_key, device_id)?;
             guard
                 .engine_mut()
                 .children_ordered_block_ids(parent.as_deref())
         })();
         match read {
-            Ok(ordered) => orderings.push((space_id, parent, ordered)),
+            Ok(ordered) => orderings.push((doc_key, parent, ordered)),
             Err(e) => record_group_error(
                 &mut report.replay_errors,
-                space_id,
+                doc_key.as_str(),
                 parent.as_deref(),
                 "engine read",
                 &e,
@@ -935,20 +933,20 @@ fn read_final_child_orderings<'a>(
 /// out of the engines. Returns how many groups were reprojected.
 async fn reproject_orderings(
     pool: &SqlitePool,
-    orderings: &[(&String, &Option<String>, Vec<String>)],
+    orderings: &[(&DocKey, &Option<String>, Vec<String>)],
     report: &mut ReplayReport,
 ) -> usize {
     let mut parents_reprojected = 0usize;
     match pool.acquire().await {
         Ok(mut conn) => {
-            for (space_id, parent, ordered) in orderings {
+            for (doc_key, parent, ordered) in orderings {
                 match agaric_engine::loro::projection::reproject_dense_positions(&mut conn, ordered)
                     .await
                 {
                     Ok(()) => parents_reprojected += 1,
                     Err(e) => record_group_error(
                         &mut report.replay_errors,
-                        space_id,
+                        doc_key.as_str(),
                         parent.as_deref(),
                         "sql reproject",
                         &e,
@@ -960,10 +958,10 @@ async fn reproject_orderings(
             // No connection at all — every group is degraded, but the
             // replay itself (ops applied, cursor advanced) still stands.
             let e = AppError::from(e);
-            for (space_id, parent, _) in orderings {
+            for (doc_key, parent, _) in orderings {
                 record_group_error(
                     &mut report.replay_errors,
-                    space_id,
+                    doc_key.as_str(),
                     parent.as_deref(),
                     "acquire conn",
                     &e,
@@ -1349,9 +1347,9 @@ mod tests {
     /// find nothing to rewind.
     #[tokio::test]
     async fn heal_rewind_target_is_not_pinned_by_a_quiescent_space_3309() {
+        use agaric_engine::loro::doc_key::DocKey;
         use agaric_engine::loro::registry::LoroEngineRegistry;
         use agaric_engine::loro::snapshot::save_all_engines;
-        use agaric_store::space::SpaceId;
 
         const ACTIVE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
         const QUIESCENT: &str = "01BX5ZZKBKACTAV9WEVGEMMVRZ";
@@ -1394,18 +1392,16 @@ mod tests {
         .unwrap();
 
         let registry = LoroEngineRegistry::new();
-        let active = SpaceId::from_trusted(ACTIVE);
+        let active = DocKey::from_stored(ACTIVE);
         // As at boot: rehydration installs an engine for the quiescent space
         // too (it just never goes dirty again). Only a space whose blob FAILS
         // to import is left without one, and that row must keep pinning MIN.
         registry.install_engine(
-            SpaceId::from_trusted(QUIESCENT),
+            DocKey::from_stored(QUIESCENT),
             agaric_engine::loro::engine::LoroEngine::with_peer_id("test-device").expect("engine"),
         );
         {
-            let mut guard = registry
-                .for_space(&active, "test-device")
-                .expect("for_space");
+            let mut guard = registry.for_doc(&active, "test-device").expect("for_doc");
             guard
                 .engine_mut()
                 .apply_create_block("BLOCKACT", "content", "in active", None, 0)

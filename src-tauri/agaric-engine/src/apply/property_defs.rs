@@ -6,6 +6,7 @@
 //! and `RewriteProperties` changes a key's type.
 
 use super::*;
+use crate::loro::doc_key::doc_of;
 use agaric_store::op::PropertyDefWrite;
 
 /// Apply `SetPropertyDef` through `p.space_id`'s engine, then project it to
@@ -32,8 +33,8 @@ pub async fn apply_set_property_def_via_loro(
     let value_type = p.def.as_ref().map(|def| def.value_type.as_str());
     let retyped = retype_moves_str_values(declared.as_deref(), value_type);
     let holders = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
@@ -63,8 +64,8 @@ pub async fn apply_rename_property_key_via_loro(
     let space_id = p.space_id.as_str();
     let shown = crate::loro::projection::visible_holders(conn, space_id, &p.new_key).await?;
     {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
@@ -91,8 +92,8 @@ pub async fn apply_rename_property_option_via_loro(
     };
     let space_id = p.space_id.as_str();
     let def = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
@@ -134,8 +135,8 @@ pub async fn apply_rewrite_properties_via_loro(
         .filter(|w| retype_moves_str_values(declared.get(&w.key).map(String::as_str), new_type(w)))
         .collect();
     let holders = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
@@ -200,7 +201,7 @@ mod tests {
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             engine
@@ -284,7 +285,7 @@ mod tests {
             }
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             engine
@@ -316,7 +317,7 @@ mod tests {
         .unwrap();
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
             .unwrap();
         let mut held = Vec::new();
         for key in ["area", "project"] {
@@ -382,7 +383,7 @@ mod tests {
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             let options = r#"["draft","review"]"#;
@@ -441,7 +442,7 @@ mod tests {
         .unwrap();
         let engine_options = state
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
             .unwrap()
             .engine_mut()
             .read_property_def("stage")

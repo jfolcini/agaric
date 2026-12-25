@@ -7,6 +7,7 @@
 //! one.
 
 use super::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::PropertyValue;
 use agaric_store::op::{
     OpRef, PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields,
@@ -188,7 +189,7 @@ impl Fixture {
             .mat
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(space), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
             .expect("the space's doc");
         guard
             .engine_mut()
