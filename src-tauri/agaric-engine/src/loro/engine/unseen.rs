@@ -147,7 +147,8 @@ pub struct DroppedCopy {
 pub struct MergedCopies {
     /// For what this device wrote before its move.
     pub copies: Vec<DroppedCopy>,
-    /// Where it put a block since, under one that is not here any more.
+    /// Where it put a block since, or where one it had dragged fell back to
+    /// ([`LoroEngine::fell_back`]), under one that is not here any more.
     pub unplaced: Vec<(String, BlockWrite)>,
 }
 
@@ -552,8 +553,17 @@ impl LoroEngine {
                 let cut = if had.includes_id(purge.op) {
                     last
                 } else {
-                    let first = taken.get(&purge.node).filter(|_| purge.op.peer != own);
-                    first.copied().unwrap_or(purge.op)
+                    let first = taken.get(&purge.node).copied();
+                    // One made here under a block that had gone went with neither.
+                    let under = || {
+                        self.path_of(purge.node)
+                            .find_map(|n| taken.get(&n).copied())
+                    };
+                    let made_after = |mark: &ID| {
+                        purge.node.peer == own && purge.node.counter >= self.own_ops_seen_by(*mark)
+                    };
+                    let first = first.or_else(|| under().filter(made_after));
+                    first.filter(|_| purge.op.peer != own).unwrap_or(purge.op)
                 };
                 let purged = (block_id.clone(), purge, left_at);
                 by_cut.entry(cut).or_default().push(purged);
@@ -1342,11 +1352,41 @@ impl LoroEngine {
         meta.is_ok_and(|meta| meta.get(FIELD_MERGED).is_some())
     }
 
+    /// Where each block this device had `before` the import, somewhere else, is
+    /// now under a page its own earlier move took away: two drags made a ring,
+    /// and the one given up was made here. No other device tells of it.
+    pub(super) fn fell_back(
+        &self,
+        before: &HashMap<String, TreeID>,
+        had: &VersionVector,
+    ) -> Vec<(String, BlockWrite)> {
+        let tree = self.tree();
+        let own = self.doc.peer_id();
+        let gone = before
+            .iter()
+            .filter(|(id, _)| !self.index.contains_key(*id));
+        let mut found: Vec<(String, BlockWrite)> = gone
+            .filter_map(|(id, node)| {
+                let top = self.gone_with(*node);
+                let purge = tree.get_last_move_id(&top)?;
+                let taken = purge.peer == own && had.includes_id(purge);
+                let theirs = self.brought_under(*node, top, purge).is_some();
+                let fell = taken && !theirs && self.left_at(top).is_some();
+                Some((id.clone(), self.place_in(&tree, *node).filter(|_| fell)?))
+            })
+            .collect();
+        found.sort_by(|(a, _), (b, _)| a.cmp(b));
+        found
+    }
+
     /// Where `node` is, when this device's op is the last that placed it.
     fn own_place_in(&self, tree: &LoroTree, node: TreeID) -> Option<BlockWrite> {
-        let placed_here = tree
-            .get_last_move_id(&node)
-            .is_some_and(|op| op.peer == self.doc.peer_id());
+        let last = tree.get_last_move_id(&node)?;
+        self.place_in(tree, node)
+            .filter(|_| last.peer == self.doc.peer_id())
+    }
+
+    fn place_in(&self, tree: &LoroTree, node: TreeID) -> Option<BlockWrite> {
         // Dragged under a block that another device dragged under the node this
         // one had before: that drag stands, and the block stays where it was.
         let block_id = self.block_id_of(node);
@@ -1358,7 +1398,7 @@ impl LoroEngine {
         let node = nodes
             .find(|above| self.block_id_of(*above) == block_id)
             .unwrap_or(node);
-        let (true, Some(TreeParentId::Node(under))) = (placed_here, tree.parent(node)) else {
+        let Some(TreeParentId::Node(under)) = tree.parent(node) else {
             return None;
         };
         let siblings = tree.children(TreeParentId::Node(under)).unwrap_or_default();

@@ -2873,3 +2873,67 @@ async fn a_block_dragged_back_across_a_cut_off_pull_stays_there_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// Each device dragged one of two blocks under the other, and A moved the page
+/// one was on. One drag is given up, and both blocks stay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_in_a_ring_on_a_moved_page_are_kept_7775() {
+    for b_moves in [false, true] {
+        let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+        let spaces = [PERSONAL, WORK];
+        let [page, other] = [
+            a.page("Plan", PERSONAL).await,
+            a.page("Other", PERSONAL).await,
+        ];
+        a.block(&page, "0").await;
+        let one = a.block(&page, "1").await;
+        let two = a.block(&other, "2").await;
+        met(&a, &b, &spaces).await;
+
+        let (mover, other_one) = if b_moves { (&b, &a) } else { (&a, &b) };
+        mover.drag(&one, &two, 0).await;
+        mover.move_page(&page, WORK).await;
+        other_one.drag(&two, &one, 0).await;
+
+        settle(&a, &b, &spaces).await;
+        for device in [&a, &b] {
+            let mut shown = device.outline(&page).await;
+            shown.extend(device.outline(&other).await);
+            let rings = [["0", "1", "  2"], ["0", "2", "  1"]];
+            let ctx = format!("{}, B moves: {b_moves}", device.id);
+            shown.retain(|line| !line.is_empty());
+            assert!(rings.iter().any(|ring| shown == *ring), "{ctx}: {shown:?}");
+            assert_eq!(deferred_purges(&device.pool).await, [""; 0], "{ctx}");
+        }
+        assert_same_notes(&a, &b, &spaces).await;
+    }
+}
+
+/// A had moved a page away and back when it got a block B had added on the old
+/// copy, and moved the page B then put that one in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_added_on_a_page_that_had_left_is_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    a.move_page(&page, PERSONAL).await;
+    b.block(&one, "new").await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&other, WORK).await;
+    a.move_page(&other, PERSONAL).await;
+    b.try_nest(&page, Some(&two)).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "  new"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
