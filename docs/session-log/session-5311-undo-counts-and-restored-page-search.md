@@ -1,4 +1,4 @@
-# Session 5302 — Undo of a move recounts its pages, and a restored page stays in search
+# Session 5311 — Undo of a move recounts its pages, and a restored page stays in search
 
 Two faults on ordinary paths, for 1.1.0.
 
@@ -17,3 +17,4 @@ Decisions and traps:
 - `a_page_its_block_s_restore_brought_back_is_found_after_a_kill` (both boots) and `a_page_the_other_device_restored_is_found_after_a_kill`: `left: [false, true] right: [true, true]`.
 
 Ran green after the fixes: the whole Rust workspace (`cargo nextest run --workspace`) and `just clippy`.
+`just mutants-diff`: the search removal's mutant is caught; an empty `dedup_tasks` hangs the tests until the timeout.
