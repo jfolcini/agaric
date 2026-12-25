@@ -45,7 +45,9 @@ export function withColumns(
 export function readTagTable(value: string | null | undefined): TagTable {
   if (value == null) return PLAIN
   try {
-    const { sort, order, hidden } = JSON.parse(value) as Partial<Record<keyof TagTable, unknown>>
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== 'object' || parsed === null) return PLAIN
+    const { sort, order, hidden } = parsed as Partial<Record<keyof TagTable, unknown>>
     return { sort: readSortKeys(sort), order: readKeys(order), hidden: readKeys(hidden) }
   } catch (err) {
     logger.warn('useTagTable', 'a tag table cannot be read; it shows as if none was set', {}, err)
