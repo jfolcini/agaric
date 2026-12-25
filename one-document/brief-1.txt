@@ -1,0 +1,39 @@
+You are a builder session for the repository jfolcini/agaric. Read AGENTS.md first, then `.claude/skills/ship-issue/SKILL.md` and `.claude/skills/agaric-pr/SKILL.md` and follow them as files (only a person can start them as skills). Then read issue #7901 in full, docs/architecture/crdt-and-recovery.md, docs/features/sync.md, `src-tauri/migrations/AGENTS.md`, `src-tauri/tests/AGENTS.md` and `src-tauri/agaric-engine/src/materializer/AGENTS.md`.
+
+THE TASK
+Build #7901: one Loro document for the whole vault, with the space as a value on the page. Two sessions work on it; your part is named at the end.
+
+WHAT THE MAINTAINER DECIDED (typed in the coordinating session on 25 December 2026)
+- "Ok" to building one document for the vault right after 1.1.0 instead of more repairs for moves.
+- "Keep it in the Trash": a block dragged onto a page that another device deletes for good stays, in the Trash with that page.
+- "Add them, start now", to exactly three additions to the format: a root map for pages deleted for good; the space on the page node; an optional space in the operation that creates a page. They come together as `ENGINE_FORMAT_VERSION` 11, once.
+Decided earlier and still in force: of two moves of one page to different spaces the later one wins, by its stored time (#7586); "delete for good" removes the page unless another device wrote on it something the purging device had not seen, then it is in the Trash (#7742, #7802); one mark per deletion, the mark of a block below it is computed, not written (#4204).
+Anything else that is new in the format, a table, a column, an op type, a store, a queue or a sync message needs its own yes: stop that step, write the choice as a question in your last message, and go on with the next step.
+
+NOTHING MERGES BEFORE 1.1.0 IS PUBLISHED, AND CI BELONGS TO THE RELEASE
+- 1.1.0 is being released now. Open no pull request and dispatch no workflow until the coordinating session tells you that 1.1.0 is out. Push branches only (a push without a pull request starts no full run). Test on your own machine.
+- One branch per step, stacked: `claude/one-doc-<n>-<name>`. Push at least every two hours, even unfinished.
+- main still gets a few repairs tonight. Merge it into your stack once 1.1.0 is out, and before that only when you need one of them.
+- A loss or a wrong result in what 1.1.0 ships, found on the way: describe it with its shortest history in your last message, do not repair it on your branch in passing.
+
+THE STARTING POINT
+Branch `claude/one-document-seed-1798226720`, folder `one-document/`: README.md says what each file is. It is material, not code to merge: a prototype that works in the app's own code, its conversion, the random test with moves and the conversion half way, a small model of Loro alone, and the parts of the design review that argue it. `src-tauri/src/spaces/everyday_history_tests.rs` on main is the project's own random test. The branches `claude/moved-pages-cutoff`, `claude/moved-pages-drags`, `claude/moved-pages-back` and `claude/moved-pages-trash` hold about 200 named cases of moved pages; the `cases-*.txt` files say which hold in any design. Take their assertions of what a user sees, not the repairs beside them.
+
+HOW TO WORK
+- This changes how every vault is stored. Correct comes before quick. But the point of the change is LESS code: what one document makes unnecessary is deleted, not kept beside it, and no rule for moves between documents is added.
+- Red first for every behaviour; the shortest history of each failure becomes a named test. Mutants on the changed lines killed, or listed in `mutation-accepted.tsv` with the reason.
+- The gate of every step: the random everyday histories on main, plus the histories with moves (`EVERYDAY_MOVES=1`), with two and three devices, cut-off syncs, kills and undo. Nothing the user wrote is lost, devices are equal, rows and derived tables equal a rebuild. State the number of clean histories and their first seeds.
+- 100K blocks: measure with the committed benches and say what got slower, on the paths where a user waits.
+- Each step gets one independent review in its own session (review-branch skill), archived when done, with the extra question "is there anything main gets right and this gets wrong?".
+- AGENTS.md files change only with the maintainer's yes to the exact text: propose it in your last message (invariant 2 describes one doc per space and will need it).
+- You cannot message the coordinating session; it reads your last message. When your part is ready, or a question blocks you: the branches in order, what each does, what a user notices, what is not verified, what you left and why, and each question for the maintainer in its own last paragraph with your recommendation.
+
+YOUR PART
+The document itself: steps 1, 2 and 4 of the issue, E, and at the end step 5.
+1. `one-doc-1-doc-of`: one function that answers "which document?" with a type of its own (`DocKey`, not `SpaceId`), so that a space cannot be passed where a document is meant. About 75 call sites. No change of format or behaviour; the compiler finds the places that confuse the two.
+2. `one-doc-2-space-on-page`: the space and the time of the move on the page node, still in a document per space. Behaviour unchanged.
+3. `one-doc-3-one`: `DocKey` has one value. A move writes the value; the later move wins by its time; a block's space is its page's. The answer for a page put inside a page of another space, and for one taken out of it, is today's: the inner page follows the outer one; keep it and pin it. Property definitions stay apart per space, as today. A page is created with its space (E). Page order is compared per space. A sync imports one update in one transaction. The handshake, first sync, catching up from a snapshot, the inbox and the per-space loops lose their "per space". This branch starts from an empty vault; the conversion of an existing one is the other session's.
+4. `one-doc-4-delete-old`: the repair code for moves goes: `unseen.rs`, `awaiting_move.rs`, `carry_writes.rs`, the deferred sweep with its use of `sync_deferred_purges`, twin merge, the node fields only they use, and their tests of internals. Dropping the table needs a migration: leave the table in place and put the drop as a question in your last message.
+Look early at one cost the review measured: taking an engine write back after a failed transaction (`fork_at`, `revert_to_frontier`) took 4.5 s at 100,000 blocks in one document against 2.5 s in three. Say who waits for it and when; if it is a user, find the simplest way around it.
+The other session starts from your branch 1 as soon as it is pushed, and from branch 3 later: push both early and name them `claude/one-doc-1-doc-of` and `claude/one-doc-3-one` exactly.
+Start in this order, and do not wait for the other session.
