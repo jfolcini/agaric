@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT o.device_id, o.seq, o.op_type FROM op_log o WHERE ( o.block_id IN (SELECT value FROM json_each(?1)) OR (o.op_type IN ('delete_attachment', 'rename_attachment') AND EXISTS ( SELECT 1 FROM attachments a WHERE a.id = json_extract(o.payload, '$.attachment_id') AND a.block_id IN (SELECT value FROM json_each(?1)) )) ) AND o.is_replicated = 0 AND NOT (o.op_type = 'restore_block' AND COALESCE( (SELECT d.seq > ?3 FROM op_log d WHERE d.device_id = ?4 AND d.op_type = 'delete_block' AND d.created_at = json_extract(o.payload, '$.deleted_at_ref')), json_extract(o.payload, '$.deleted_at_ref') > ?2)) AND CASE WHEN o.device_id = ?4 THEN o.seq > ?3 ELSE (o.created_at, o.seq, o.device_id) > (?2, ?3, ?4) END ORDER BY o.created_at DESC, o.seq DESC, o.device_id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "device_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "device_id"
+          }
+        }
+      },
+      {
+        "name": "seq",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "name": "op_type",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "op_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "99b9d1481d27cbdf72497e9e828edc9cf1fb1fae47da6cdb5c55f4d578f116fe"
+}
