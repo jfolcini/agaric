@@ -2147,6 +2147,35 @@ fn plan_reverse_apply_order(
     }
 }
 
+/// The Trash time of the block whose delete `p` takes back. Reversing a
+/// restore of it, or redoing it, trashed the block anew: that is the same
+/// delete with a later stamp.
+async fn stamp_of_the_delete(
+    tx: &mut CommandTx,
+    p: &agaric_store::op::RestoreBlockPayload,
+) -> Result<i64, AppError> {
+    let block_id = p.block_id.as_str();
+    let stamp = sqlx::query_scalar!(
+        r#"WITH RECURSIVE stamps(at) AS (
+               SELECT CAST(?2 AS INTEGER)
+               UNION
+               SELECT again.created_at FROM stamps
+                 JOIN op_log restore ON restore.block_id = ?1
+                  AND restore.op_type = 'restore_block'
+                  AND json_extract(restore.payload, '$.deleted_at_ref') = stamps.at
+                 JOIN op_log again ON again.reverses_device_id = restore.device_id
+                  AND again.reverses_seq = restore.seq
+           )
+           SELECT deleted_at AS "at!: i64" FROM blocks
+            WHERE id = ?1 AND deleted_at IN (SELECT at FROM stamps)"#,
+        block_id,
+        p.deleted_at_ref,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    Ok(stamp.unwrap_or(p.deleted_at_ref))
+}
+
 /// Phase 2 of [`revert_ops_in_tx`]: preflight, append and apply each reverse
 /// in the plan's order inside the caller's IMMEDIATE transaction. Returns the
 /// results tagged with their index in `reverses` (in APPLICATION order),
@@ -2165,9 +2194,8 @@ async fn apply_reverses_in_order(
     let mut results_tagged: Vec<(usize, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
     let mut cohort_fanout = ReverseCohortFanout::default();
-    // The stamp each block this batch trashed carries now. Reversing a restore
-    // trashes the block anew, so the reverse of the delete before it has to
-    // name this stamp, not the delete's own.
+    // The stamp each block this batch trashed carries now. The restore it took
+    // back can be of another delete than the one the batch takes back next.
     let mut trashed_at: std::collections::HashMap<BlockId, i64> = std::collections::HashMap::new();
 
     for &idx in &plan.apply_order {
@@ -2187,17 +2215,22 @@ async fn apply_reverses_in_order(
             }
             return Err(e);
         }
+        // A block whose add is undone while it is in the Trash keeps the time it
+        // went there.
+        let mut stays_as_it_is = false;
         if let OpPayload::DeleteBlock(p) = reverse_payload
             && is_a_create_or_its_redo(tx, op_ref).await?
         {
+            stays_as_it_is = is_live_block(tx, &p.block_id).await? != Some(true);
             move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
         }
         let mut reverse_payload =
             with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
-        if let OpPayload::RestoreBlock(p) = &mut reverse_payload
-            && let Some(stamp) = trashed_at.remove(&p.block_id)
-        {
-            p.deleted_at_ref = stamp;
+        if let OpPayload::RestoreBlock(p) = &mut reverse_payload {
+            p.deleted_at_ref = match trashed_at.remove(&p.block_id) {
+                Some(stamp) => stamp,
+                None => stamp_of_the_delete(tx, p).await?,
+            };
         }
         // A point-in-time restore brings back the text as it was.
         if !skip_non_reversible && let OpPayload::EditBlock(p) = &mut reverse_payload {
@@ -2256,7 +2289,7 @@ async fn apply_reverses_in_order(
             // This branch bypasses `apply_reverse_in_tx`, so it owes
             // the same inherited-tag recompute for the moved subtree.
             agaric_store::tag_inheritance::apply_op_tag_inheritance(tx, reverse_payload).await?;
-        } else {
+        } else if !stays_as_it_is {
             // Fold this op's cascade lists into the batch's fan-out —
             // one repair over the union after the commit, not one per op.
             cohort_fanout.merge(

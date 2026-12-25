@@ -295,9 +295,12 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
           handlePaste(view, event, slice) {
             const pasted = incoming(view.state.schema, event.clipboardData, slice, pageIds)
             const { tr, selection } = view.state
-            // A copied reference takes the `((` or `[[` it was pasted after with it.
+            // A copied reference takes the `((` or `[[` it was pasted after with
+            // it, but not in a fence, where those are code.
             const text = event.clipboardData?.getData('text/plain') ?? ''
-            const start = copiedReference(text) === null ? null : openedBrackets(view.state)
+            const inFence = fenceBefore(tr.doc, selection.$from.index(0)) !== null
+            const start =
+              inFence || copiedReference(text) === null ? null : openedBrackets(view.state)
             if (start !== null) tr.delete(start, selection.from)
             // A paste that would split a ULID token lands beside it.
             view.dispatch(pasteLines(clampSelectionToTokens(tr), pasted))
