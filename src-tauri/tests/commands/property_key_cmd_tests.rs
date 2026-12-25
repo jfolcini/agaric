@@ -1157,6 +1157,41 @@ async fn a_merge_leaves_each_tag_the_target_key_once_7857() {
     );
 }
 
+/// Taking a key off a tag leaves its default stored, where it gives nothing:
+/// moving a key neither brings one back nor lets it win.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_default_of_a_key_a_tag_no_longer_lists_moves_nowhere_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    for key in ["stage", "phase"] {
+        declare(&pool, &mat, key, "text", None).await;
+    }
+    let mut tags = Vec::new();
+    for (name, keys, defaults) in [
+        ("target-left", "stage", r#"{"phase":"old","stage":"draft"}"#),
+        ("source-left", "phase", r#"{"stage":"old"}"#),
+        ("no-default", "stage", r#"{"pages":"9","phase":"old"}"#),
+    ] {
+        tags.push(tag_listing(&pool, &mat, name, &[keys], Some(defaults)).await);
+    }
+
+    merge(&pool, &mat, "stage", "phase", 0, 0).await.unwrap();
+    let mut given = Vec::new();
+    for tag in &tags {
+        given.push(tag_fields(&pool, tag).await);
+    }
+    let phase = |defaults| fields(r#"["phase"]"#, Some(defaults));
+    assert_eq!(
+        given,
+        [
+            phase(r#"{"phase":"draft"}"#),
+            phase(r#"{"stage":"old"}"#),
+            phase(r#"{"pages":"9"}"#),
+        ]
+    );
+}
+
 /// The other space's tag lists its own property of the name, which stays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_rename_leaves_another_spaces_tags_7857() {

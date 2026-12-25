@@ -187,9 +187,10 @@ export function writePropertyRow(
 }
 
 /**
- * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId`, the
- * Trash's included, lists and gives a default for `newKey` in `oldKey`'s
- * place, keeping what it has under `newKey`. Appends the ops to `response`'s.
+ * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId` that
+ * lists `oldKey`, the Trash's included, lists and gives a default for `newKey`
+ * in its place, keeping what it has under a `newKey` it lists. Appends the ops
+ * to `response`'s.
  */
 function withTagKeyMoved(
   response: Record<string, unknown>,
@@ -207,21 +208,21 @@ function withTagKeyMoved(
     if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
     const text = properties.get(id)?.get('tag_defaults')?.['value_text']
     const listed = properties.get(id)?.get('tag_properties')?.['value_list']
+    if (!Array.isArray(listed) || !listed.includes(oldKey)) continue
     const given = new Map<string, unknown>(
       typeof text === 'string' ? Object.entries(JSON.parse(text)) : [],
     )
-    if (given.has(oldKey)) {
-      if (!given.has(newKey)) given.set(newKey, given.get(oldKey))
+    const leftOver = !listed.includes(newKey) && given.delete(newKey)
+    if (given.has(oldKey) || leftOver) {
+      if (given.has(oldKey) && !given.has(newKey)) given.set(newKey, given.get(oldKey))
       given.delete(oldKey)
       const sorted = [...given].toSorted(([a], [b]) => compareUtf8Bytes(a, b))
       write(id, 'tag_defaults', { value_text: JSON.stringify(Object.fromEntries(sorted)) })
     }
-    if (Array.isArray(listed) && listed.includes(oldKey)) {
-      const value_list = listed.includes(newKey)
-        ? listed.filter((key) => key !== oldKey)
-        : listed.map((key) => (key === oldKey ? newKey : key))
-      write(id, 'tag_properties', { value_list })
-    }
+    const value_list = listed.includes(newKey)
+      ? listed.filter((key) => key !== oldKey)
+      : listed.map((key) => (key === oldKey ? newKey : key))
+    write(id, 'tag_properties', { value_list })
   }
   return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }

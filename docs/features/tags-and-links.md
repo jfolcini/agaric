@@ -47,7 +47,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
   The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
-  Renaming a property or merging it into another changes every tag that lists it, defaults included, and one Undo takes all of it back; a tag that listed both keeps the default of the one merged into.
+  Renaming a property or merging it into another changes every tag that lists it, defaults included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default of the one merged into.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
   It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
   One Undo takes back the tag and the value.

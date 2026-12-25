@@ -1,5 +1,5 @@
 {
-  "description": "#7857 — renaming a property key and merging one into another change what each tag of the space lists (`tag_properties`) and gives (`tag_defaults`), as ordinary `set_property` ops after the key's own op, so one `undo_ops` takes all of it back. `book` holds the key in both, `film` in neither, and `both` holds the merged key and the target, so it keeps the target's place and default. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#7857 — renaming a property key and merging one into another change what each tag of the space lists (`tag_properties`) and gives (`tag_defaults`), as ordinary `set_property` ops after the key's own op, so one `undo_ops` takes all of it back. `book` holds the key in both, `film` in neither, and `both` holds the merged key and the target, so it keeps the target's place and default. Last, `film` has a default left for a key it does not list, which stays as it is. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 20,
+      "count": 26,
       "ops": [
         {
           "key": "tag_properties",
@@ -135,6 +135,29 @@
         {
           "key": "tag_properties",
           "op_type": "set_property"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "rename_property_key"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
         }
       ]
     },
@@ -143,14 +166,20 @@
       {
         "block_id": "B2",
         "key": "tag_defaults",
-        "value": "{\"pages\":\"9\",\"phase\":\"draft\"}",
+        "value": "{\"pages\":\"9\",\"step\":\"draft\"}",
         "value_type": "Text"
       },
       {
         "block_id": "B2",
         "key": "tag_properties",
-        "value": ["phase", "pages"],
+        "value": ["step", "pages"],
         "value_type": "List"
+      },
+      {
+        "block_id": "B3",
+        "key": "tag_defaults",
+        "value": "{\"phase\":\"old\"}",
+        "value_type": "Text"
       },
       {
         "block_id": "B3",
@@ -161,13 +190,13 @@
       {
         "block_id": "B4",
         "key": "tag_defaults",
-        "value": "{\"phase\":\"kept\"}",
+        "value": "{\"step\":\"kept\"}",
         "value_type": "Text"
       },
       {
         "block_id": "B4",
         "key": "tag_properties",
-        "value": ["pages", "phase"],
+        "value": ["pages", "step"],
         "value_type": "List"
       }
     ]
@@ -231,6 +260,19 @@
       "error": null,
       "name": "merge_stage_into_phase",
       "returns": ["phase#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"tag_defaults\"]"],
+      "name": "film_gives",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "rename_phase",
+      "returns": ["step#value_type=text#options=null#builtin=false"]
     }
   ],
   "expected_queries": [
@@ -240,8 +282,8 @@
       "has_more": null,
       "name": "book_follows_the_merge",
       "rows": [
-        "tag_defaults#Text={\"pages\":\"9\",\"phase\":\"draft\"}",
-        "tag_properties#List=[phase,pages]"
+        "tag_defaults#Text={\"pages\":\"9\",\"step\":\"draft\"}",
+        "tag_properties#List=[step,pages]"
       ],
       "total_count": null
     },
@@ -250,7 +292,7 @@
       "error": null,
       "has_more": null,
       "name": "film_is_untouched",
-      "rows": ["tag_properties#List=[pages]"],
+      "rows": ["tag_defaults#Text={\"phase\":\"old\"}", "tag_properties#List=[pages]"],
       "total_count": null
     },
     {
@@ -258,7 +300,7 @@
       "error": null,
       "has_more": null,
       "name": "both_keeps_the_target",
-      "rows": ["tag_defaults#Text={\"phase\":\"kept\"}", "tag_properties#List=[pages,phase]"],
+      "rows": ["tag_defaults#Text={\"step\":\"kept\"}", "tag_properties#List=[pages,step]"],
       "total_count": null
     }
   ],
@@ -362,6 +404,30 @@
       "command": "merge_property_key",
       "comment": "O16–O20.",
       "name": "merge_stage_into_phase",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"phase\":\"old\"}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O21 — left from before `film` stopped listing `phase`.",
+      "name": "film_gives",
+      "via": "command"
+    },
+    {
+      "args": {
+        "newKey": "step",
+        "oldKey": "phase",
+        "spaceId": "$SPACE"
+      },
+      "command": "rename_property_key",
+      "comment": "The rename, then `book` and `both`; still nothing for `film`.",
+      "name": "rename_phase",
       "via": "command"
     }
   ],

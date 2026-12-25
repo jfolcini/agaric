@@ -98,9 +98,10 @@ pub(crate) async fn declared_def(
         .ok_or_else(|| AppError::NotFound(format!("property definition '{key}'")))
 }
 
-/// Write `new_key` for `old_key` in what each of `space_id`'s tags, the Trash's
-/// included, lists and gives a default for. A tag that has both keeps what it
-/// has under `new_key`.
+/// Write `new_key` for `old_key` in what each of `space_id`'s tags lists and
+/// gives a default for, where it lists `old_key`. A tag that lists both keeps
+/// what it has under `new_key`. The Trash's tags follow, as its blocks' values
+/// do: once one is purged, an undo of its op is refused, and the rename's with it.
 async fn move_tag_key(
     tx: &mut CommandTx,
     state: &LoroState,
@@ -110,9 +111,12 @@ async fn move_tag_key(
     new_key: &str,
 ) -> Result<(), AppError> {
     let rows = sqlx::query!(
-        r#"SELECT bp.block_id, bp.key, bp.value_text, bp.value_list AS "value_list: PropertyList"
+        r#"SELECT bp.block_id, bp.key, bp.value_text, bp.value_list AS "value_list: PropertyList",
+                  listed.value_list AS "listed?: PropertyList"
            FROM block_properties bp
            JOIN blocks t ON t.id = bp.block_id
+           LEFT JOIN block_properties listed
+             ON listed.block_id = bp.block_id AND listed.key = 'tag_properties'
            WHERE bp.key IN ('tag_properties', 'tag_defaults')
              AND t.block_type = 'tag' AND t.space_id = ?1
            ORDER BY bp.block_id, bp.key"#,
@@ -121,6 +125,7 @@ async fn move_tag_key(
     .fetch_all(&mut ***tx)
     .await?;
     for row in rows {
+        let lists = |key| row.listed.as_ref().is_some_and(|list| lists_key(list, key));
         let prior = PropertyValueFields {
             value_text: row.value_text,
             value_list: row.value_list,
@@ -139,7 +144,8 @@ async fn move_tag_key(
             prior
                 .value_text
                 .as_deref()
-                .and_then(|text| moved_defaults(text, old_key, new_key))
+                .filter(|_| lists(old_key))
+                .and_then(|text| moved_defaults(text, old_key, new_key, lists(new_key)))
                 .map(|text| PropertyValueFields {
                     value_text: Some(text),
                     ..Default::default()
@@ -155,14 +161,21 @@ async fn move_tag_key(
     Ok(())
 }
 
+fn lists_key(list: &PropertyList, key: &str) -> bool {
+    list.0
+        .iter()
+        .any(|item| matches!(item, PropertyListItem::Text(k) if k == key))
+}
+
 /// `list` with `new_key` in `old_key`'s place, or without `old_key` where it
 /// lists both; `None` when it does not list `old_key`.
 fn moved_list(list: &PropertyList, old_key: &str, new_key: &str) -> Option<PropertyList> {
-    let is =
-        |item: &PropertyListItem, key: &str| matches!(item, PropertyListItem::Text(k) if k == key);
-    let at = list.0.iter().position(|item| is(item, old_key))?;
+    let at = list
+        .0
+        .iter()
+        .position(|item| matches!(item, PropertyListItem::Text(k) if k == old_key))?;
     let mut items = list.0.clone();
-    if items.iter().any(|item| is(item, new_key)) {
+    if lists_key(list, new_key) {
         items.remove(at);
     } else {
         items[at] = PropertyListItem::Text(new_key.to_owned());
@@ -170,12 +183,19 @@ fn moved_list(list: &PropertyList, old_key: &str, new_key: &str) -> Option<Prope
     Some(PropertyList(items))
 }
 
-/// The defaults `text` holds with `old_key`'s under `new_key`, unless it has
-/// one there; `None` when it holds none under `old_key`.
-fn moved_defaults(text: &str, old_key: &str, new_key: &str) -> Option<String> {
+/// The defaults `text` holds with `old_key`'s under `new_key`, unless the tag
+/// `lists_new` and has one there: one left from before `new_key` was taken off
+/// the list is dropped. `None` when that changes nothing.
+fn moved_defaults(text: &str, old_key: &str, new_key: &str, lists_new: bool) -> Option<String> {
     let mut defaults: BTreeMap<String, String> = serde_json::from_str(text).ok()?;
-    let moved = defaults.remove(old_key)?;
-    defaults.entry(new_key.to_owned()).or_insert(moved);
+    let left_over = !lists_new && defaults.remove(new_key).is_some();
+    let moved = defaults.remove(old_key);
+    if moved.is_none() && !left_over {
+        return None;
+    }
+    if let Some(moved) = moved {
+        defaults.entry(new_key.to_owned()).or_insert(moved);
+    }
     serde_json::to_string(&defaults).ok()
 }
 
@@ -492,7 +512,7 @@ pub async fn merge_property_key_inner(
 }
 
 /// Tauri command: rename a space's property key. Delegates to
-/// [`rename_property_key_inner`]; the response carries the op ref.
+/// [`rename_property_key_inner`]; the response carries the op refs.
 #[tauri::command]
 pub async fn rename_property_key(
     ctx: State<'_, WriteCtx>,
@@ -529,7 +549,7 @@ pub async fn preview_property_merge(
 }
 
 /// Tauri command: merge one of a space's property keys into another.
-/// Delegates to [`merge_property_key_inner`]; the response carries the op ref.
+/// Delegates to [`merge_property_key_inner`]; the response carries the op refs.
 #[tauri::command]
 pub async fn merge_property_key(
     ctx: State<'_, WriteCtx>,
