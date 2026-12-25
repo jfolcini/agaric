@@ -2272,3 +2272,27 @@ async fn a_block_dragged_onto_a_waiting_page_is_not_trashed_with_its_old_one_777
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// B dragged a block onto a page A moved meanwhile, and between two docs of
+/// the pull deletes it for good: no doc has it then to delete it from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dragged_block_deleted_for_good_before_its_page_lands_goes_from_both_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    a.block(&other, "there").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&other, PERSONAL).await;
+    b.drag(&one, &other, 0).await;
+    b.trash(&one).await;
+    b.import(&a, WORK).await;
+    b.delete_for_good(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert!(device.row(&one).await.is_none(), "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, ["there"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}

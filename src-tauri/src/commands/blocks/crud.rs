@@ -12,7 +12,9 @@ use super::super::*;
 // The create-block / set-property tx cores moved to the neutral
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
-use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
+use agaric_engine::apply::awaiting_move::{
+    purge_left_behind, record_one_of_several, record_restored,
+};
 use agaric_engine::apply::loro_apply::{engine_block_content, resolve_doc_space};
 use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
 use agaric_store::space::{SpaceId, SpaceScope};
@@ -1793,6 +1795,8 @@ type PurgeEngineFanout = (
 /// page's `page_id` is itself, which says nothing: left out.
 async fn capture_purge_engine_fanout(
     tx: &mut CommandTx,
+    state: &agaric_engine::loro::shared::LoroState,
+    device_id: &str,
     root_id: &str,
 ) -> Result<
     (
@@ -1812,6 +1816,8 @@ async fn capture_purge_engine_fanout(
     .bind(root_id)
     .fetch_all(&mut ***tx)
     .await?;
+    let engines = (&state.registry, &state.revert);
+    purge_left_behind(tx, engines, device_id, &cohort).await?;
     let root = sqlx::query!("SELECT space_id, page_id FROM blocks WHERE id = ?", root_id)
         .fetch_optional(&mut ***tx)
         .await?;
@@ -2177,7 +2183,9 @@ pub async fn purge_all_deleted_inner(
         // #1257 PRE-CASCADE capture: cohort + space per root, read before
         // the flat delete below erases the rows — drives the
         // engine fan-out (mirroring `purge_blocks_by_ids_inner`).
-        let (cohort, space_id, page_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
+        let (cohort, space_id, page_id) =
+            capture_purge_engine_fanout(&mut tx, materializer.loro_state(), device_id, &root.id)
+                .await?;
         let payload = purge_op_payload(&root.id, &cohort, space_id.as_ref(), page_id.as_deref());
         let op_record =
             Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
@@ -2650,6 +2658,7 @@ async fn load_purge_roots_in_tx(
 /// space capture the engine fan-out needs.
 async fn append_purge_ops_in_tx(
     tx: &mut CommandTx,
+    state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     roots: &[(String, String)],
     now: i64,
@@ -2679,7 +2688,8 @@ async fn append_purge_ops_in_tx(
         // and the seed's denormalized space (read directly; the canonical
         // resolver filters out this soft-deleted row). Shared helper used by
         // all three purge variants.
-        let (cohort, purge_space_id, page_id) = capture_purge_engine_fanout(tx, root_id).await?;
+        let (cohort, purge_space_id, page_id) =
+            capture_purge_engine_fanout(tx, state, device_id, root_id).await?;
         let payload = purge_op_payload(
             root_id,
             &cohort,
@@ -2826,7 +2836,8 @@ async fn purge_roots(
     }
 
     let now = crate::db::now_ms();
-    let purge_fanout = append_purge_ops_in_tx(&mut tx, device_id, roots, now).await?;
+    let purge_fanout =
+        append_purge_ops_in_tx(&mut tx, materializer.loro_state(), device_id, roots, now).await?;
 
     // Defer FK checks until commit — the entire subtree(s) will be gone
     // by then so no constraints will be violated.

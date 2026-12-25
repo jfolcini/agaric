@@ -310,6 +310,34 @@ fn type_of(record: &OpRecord) -> Result<OpType, AppError> {
     record.op_type.parse().map_err(unknown)
 }
 
+/// The user deletes `block_ids` for good. One of them that this device had put
+/// on a page that moved without it is in no doc to be deleted from, and the
+/// other device would wait for it: its purge goes to the doc it was put in.
+pub async fn purge_left_behind(
+    conn: &mut SqliteConnection,
+    (registry, revert): super::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    block_ids: &[String],
+) -> Result<(), AppError> {
+    for block_id in block_ids {
+        let mut writes = recorded_on(conn, block_id).await?.unwrap_or_default();
+        in_order_made(&mut writes);
+        let put = |recorded: &&RecordedWrite| matches!(recorded.write, BlockWrite::Place { .. });
+        let Some(put) = writes.iter().rfind(put) else {
+            continue;
+        };
+        if !registry.spaces_containing(block_id).is_empty() {
+            continue;
+        }
+        let space_id = SpaceId::from_trusted(&put.space_id);
+        let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+        let engine = guard.engine_mut();
+        engine.apply_create_block(block_id, "content", "", None, 1)?;
+        engine.apply_purge_block(block_id)?;
+    }
+    Ok(())
+}
+
 /// What `record` is about to write on a deferred block, or put under one no doc
 /// has beside it. A doc can hold a deferred block: the copy it shows between
 /// two docs of a pull is not always the one this device last wrote on, and an
