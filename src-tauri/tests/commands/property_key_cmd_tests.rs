@@ -1121,7 +1121,15 @@ async fn a_merge_leaves_each_tag_the_target_key_once_7857() {
         Some(r#"{"phase":"kept","stage":"dropped"}"#),
     )
     .await;
-    let one = tag_listing(&pool, &mat, "one", &["stage"], Some(r#"{"stage":"moved"}"#)).await;
+    let one = tag_listing(&pool, &mat, "one", &["stage"], Some(r#"{"stage":"older"}"#)).await;
+    // As a sync leaves it: the value of another device, no op of it here.
+    sqlx::query("UPDATE block_properties SET value_text = ? WHERE block_id = ? AND key = ?")
+        .bind(r#"{"stage":"moved"}"#)
+        .bind(&one)
+        .bind("tag_defaults")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let merged = merge(&pool, &mat, "stage", "phase", 0, 0).await.unwrap();
     assert_eq!(
