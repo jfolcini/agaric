@@ -38,7 +38,6 @@ import { TAG_FIELDS_KEY, useParentTagKeys, useTagKeys } from '@/components/pages
 import {
   TAGGED_ITEMS_KEY,
   type TaggedPart,
-  useRowPageTitles,
   useTaggedRows,
 } from '@/components/pages/use-tagged-rows'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -308,8 +307,7 @@ function TaggedBlocks({
   onNavigateToPage,
 }: PanelProps & { kind: 'content' | 'rest' }): React.ReactElement | null {
   const { t } = useTranslation()
-  const { rows } = query
-  const pageTitles = useRowPageTitles(rows)
+  const { rows, pageTitles } = query
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const toggleChildren = useCallback((blockId: string) => {

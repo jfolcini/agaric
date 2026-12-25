@@ -2,6 +2,8 @@ import path from 'node:path'
 
 import { configDefaults, defineConfig } from 'vitest/config'
 
+import './scripts/lib/away-from-midnight.ts'
+
 // Paths resolve from `import.meta.dirname`, not `__dirname`: Vite 8's native config
 // loader warns on the CommonJS global, and CI keeps warnings on its console.
 

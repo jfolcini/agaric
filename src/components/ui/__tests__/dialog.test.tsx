@@ -7,12 +7,13 @@
  *  - a press in a toast leaves the dialog open; one elsewhere outside closes it
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import {
   Dialog,
   DialogBody,
@@ -25,6 +26,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 
 // ---------------------------------------------------------------------------
 // displayName
@@ -234,6 +236,37 @@ describe('DialogContent outside presses (#7165)', () => {
     render(<Harness onOpenChange={onOpenChange} />)
     await press('Elsewhere')
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+// The New page window opened at boot kept its title unfocused: the journal's editor,
+// opening behind it, took the focus and the focus trap did not take it back.
+// That a half-typed title survives it is `e2e/new-page-dialog.spec.ts`: jsdom lets a
+// focus change go on after a blur handler moved the focus.
+describe('an autoFocus field in a modal', () => {
+  it.each([
+    ['Dialog', Dialog, DialogContent, DialogTitle],
+    ['AlertDialog', AlertDialog, AlertDialogContent, AlertDialogTitle],
+    ['Sheet', Sheet, SheetContent, SheetTitle],
+  ] as const)('of a %s keeps the focus from what is behind it', (_name, Root, Content, Title) => {
+    render(
+      <React.StrictMode>
+        <button type="button">Behind</button>
+        <Root open>
+          <Content aria-describedby={undefined}>
+            <Title>Title</Title>
+            <input aria-label="First" />
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- what is tested */}
+            <input aria-label="Name" autoFocus />
+          </Content>
+        </Root>
+      </React.StrictMode>,
+    )
+    const field = screen.getByRole('textbox', { name: 'Name' })
+    expect(field).toHaveFocus()
+
+    act(() => screen.getByRole('button', { name: 'Behind', hidden: true }).focus())
+    expect(field).toHaveFocus()
   })
 })
 

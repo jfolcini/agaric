@@ -5,6 +5,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DIALOG_BODY_VIEWPORT_CLASS,
   DIALOG_CONTENT_BASE,
+  keepFocusFromBehind,
   OVERLAY_SCRIM_CLASS,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -46,6 +47,7 @@ const AlertDialogContent = ({
       ref={ref}
       data-slot="alert-dialog-content"
       className={cn(DIALOG_CONTENT_BASE, className)}
+      onBlur={keepFocusFromBehind}
       {...props}
     />
   </AlertDialogPortal>

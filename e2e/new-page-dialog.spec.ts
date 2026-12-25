@@ -186,6 +186,39 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
   })
 })
 
+test.describe('New page dialog opened while the app still starts @pages', () => {
+  // On a day with nothing written yet the journal makes the first block and edits it.
+  test("the title keeps the focus and its text when today's editor opens behind it", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(Date.now() + 24 * 60 * 60 * 1000)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/\/assets\/RovingEditorHost-.*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await waitForBoot(page)
+    await page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('button', { name: 'New page', exact: true })
+      .click()
+    await expect(titleInput(page)).toBeFocused()
+    await page.keyboard.type('Weekly ')
+    await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
+
+    release()
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeVisible()
+    await expect(titleInput(page)).toBeFocused()
+    await page.keyboard.type('review')
+    await expect(titleInput(page)).toHaveValue('Weekly review')
+  })
+})
+
 test.describe('New page dialog (phone) @pages @mobile', () => {
   test.use({
     viewport: iPhone13.viewport,

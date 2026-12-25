@@ -37,6 +37,7 @@
 import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -589,18 +590,16 @@ export function PaletteBody({
 
   function handleNavigateToPage(pageId: string, pageTitle: string, where: OpenIn): void {
     if (linkMode) {
+      // Closed first: an open palette takes the focus back from the editor.
+      flushSync(onClose)
       const page = { id: pageId, title: pageTitle }
       const ok =
         insertPageLinkAtHeldCaret(reopenHeldCaret, page) ||
         insertPageLinkInto(previousFocusedElement, page, previousSelectionRange)
-      if (ok) {
-        onClose()
-        return
-      }
+      if (ok) return
       // Never away from a block being edited: a link into it was asked for.
       if (reopenHeldCaret !== null) {
         notify.error(t('palette.linkNotInserted', { title: pageTitle }))
-        onClose()
         return
       }
       // Cold-open `[[page]]` (no editor focus when Cmd+K fired): fall through

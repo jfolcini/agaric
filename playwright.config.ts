@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs'
 
 import { chromium, defineConfig, devices } from '@playwright/test'
 
+import './scripts/lib/away-from-midnight'
+
 // Parallel worktrees set `PW_PORT` so each one tests its own bundle.
 const PORT = process.env['PW_PORT'] ?? '5173'
 const ORIGIN = `http://localhost:${PORT}`
