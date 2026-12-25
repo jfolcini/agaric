@@ -264,7 +264,7 @@ pub(super) async fn settle_what_moved(
         .fetch_all(&mut *tx)
         .await?;
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
-    let mut changed = keep_latest_moves(tx, engines, device_id, &ids).await?;
+    let (mut changed, brought) = keep_latest_moves(tx, engines, device_id, &ids).await?;
     let mut deferred = deferred_blocks(tx).await?;
     // Left to right, so each block finds the one before it in place.
     deferred.sort_by_key(|block| block.place().map(|(_, after)| after.len()));
@@ -274,7 +274,8 @@ pub(super) async fn settle_what_moved(
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
     let fates = registry.fates_of(&unheld);
-    let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
+    let mut seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
+    seeded.extend(brought.into_iter().map(BlockId::into_string));
     changed.extend(apply_writes(tx, engines, device_id, &deferred, &seeded).await?);
     let mut known = HashSet::new();
     changed.retain(|block| known.insert(block.clone()));

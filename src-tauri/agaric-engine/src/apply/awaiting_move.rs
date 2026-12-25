@@ -101,7 +101,7 @@ pub async fn record_what_the_newest_copy_lacks(
 
 /// Another device's move put each of `ids` in the one doc that has it. Where
 /// that move had not seen this device put the block in a doc before, and a purge
-/// took it from there, record what this device wrote that the copy lacks: its
+/// took it from there, or this device's own move took it out, record what this device wrote that the copy lacks: its
 /// rows held that until the copy came.
 pub async fn record_what_a_lone_copy_lacks(
     conn: &mut SqliteConnection,
@@ -136,6 +136,7 @@ pub async fn record_what_a_lone_copy_lacks(
         for (space_id, seeds) in left {
             let ids = seeds.iter().map(|seed| seed.block_id.as_str()).collect();
             let seen = saw.get(space_id.as_str()).map_or(&[][..], Vec::as_slice);
+            let seen = (space_id.as_str(), seen);
             let read = |engine: &mut LoroEngine| engine.nodes_as_of(&ids, seen);
             let seen = registry.with_engine(&space_id, device_id, read)??;
             let mut copies: BTreeMap<i64, Vec<(String, TreeID)>> = BTreeMap::new();
@@ -143,10 +144,11 @@ pub async fn record_what_a_lone_copy_lacks(
                 block_id,
                 node,
                 left_at,
+                taken,
                 ..
             } in seeds
             {
-                if seen.get(&block_id).is_none_or(|then| then.node != node) {
+                if taken || seen.get(&block_id).is_none_or(|then| then.node != node) {
                     copies.entry(left_at).or_default().push((block_id, node));
                 }
             }
@@ -205,7 +207,9 @@ impl Trail<'_> {
             let then = match self.then.entry(key) {
                 Entry::Occupied(entry) => entry.into_mut(),
                 Entry::Vacant(entry) => {
-                    let read = |engine: &mut LoroEngine| engine.nodes_as_of(&self.block_ids, saw);
+                    let read = |engine: &mut LoroEngine| {
+                        engine.nodes_as_of(&self.block_ids, (space_id.as_str(), saw))
+                    };
                     let engine = self.registry.with_engine(&space_id, self.device_id, read);
                     entry.insert(engine??)
                 }
@@ -754,6 +758,30 @@ fn in_two_docs(registry: &LoroEngineRegistry, block_id: &str, under: &str) -> bo
     let block = registry.spaces_containing(block_id);
     let under = registry.spaces_containing(under);
     !block.is_empty() && !under.is_empty() && !block.iter().any(|doc| under.contains(doc))
+}
+
+/// The writes on record for each of `block_ids` but its places, the oldest first.
+pub(super) async fn writes_on_record(
+    conn: &mut SqliteConnection,
+    block_ids: &[String],
+) -> Result<Vec<(String, BlockWrite)>, AppError> {
+    let ids = serde_json::to_string(block_ids)?;
+    let rows = sqlx::query!(
+        "SELECT block_id, writes FROM sync_deferred_purges \
+         WHERE block_id IN (SELECT value FROM json_each(?))",
+        ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut found = Vec::new();
+    for row in rows {
+        let mut writes: Vec<RecordedWrite> = serde_json::from_str(&row.writes)?;
+        writes.sort_by_key(|write| write.left_at);
+        let writes = writes.into_iter().map(|recorded| recorded.write);
+        let writes = writes.filter(|write| !matches!(write, BlockWrite::Place { .. }));
+        found.extend(writes.map(|write| (row.block_id.clone(), write)));
+    }
+    Ok(found)
 }
 
 /// This device wrote on `block_id`, and the sweep has not applied it yet.

@@ -1545,8 +1545,26 @@ async fn defer_doubled_blocks(
     doubled.dedup();
     let mut elsewhere: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
+    let gone: std::collections::HashSet<&str> = left
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    // A copy the one that left was made after goes too, and says nothing new.
+    let mut older: std::collections::HashSet<(SpaceId, String)> = std::collections::HashSet::new();
+    let copies = registry.with_engine(space_id, device_id, |engine| {
+        engine.what_gone_copies_saw(&gone)
+    })?;
+    for (saw, ids) in copies {
+        for (of, saw) in saw {
+            let of = SpaceId::from_trusted(&of);
+            let seen =
+                registry.with_engine(&of, device_id, |engine| engine.were_seen(&ids, &saw))??;
+            older.extend(seen.into_iter().map(|id| (of.clone(), id)));
+        }
+    }
     for id in doubled {
-        let copies = registry.copies_of(id);
+        let mut copies = registry.copies_of(id);
+        copies.retain(|(of, _)| !older.contains(&(of.clone(), id.to_owned())));
         let newest = agaric_engine::loro::registry::latest_move(&copies);
         if let Some(newest) = newest.filter(|newest| *newest != space_id) {
             let block = agaric_core::ulid::BlockId::from_trusted(id);
@@ -1582,13 +1600,20 @@ pub(super) async fn project_passes_abc(
 /// different spaces before they met. The other copies leave their docs as a
 /// local move takes them out, the same delete on every device, and the kept
 /// copy's rows are written again: the import that landed last wrote them,
-/// whichever doc it was. Returns the blocks whose rows it wrote.
+/// whichever doc it was. Returns the blocks whose rows it wrote, and those of
+/// them it seeded where only a dropped copy had them.
 pub(super) async fn keep_latest_moves(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
     deferred: &[&str],
-) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+) -> Result<
+    (
+        Vec<agaric_core::ulid::BlockId>,
+        Vec<agaric_core::ulid::BlockId>,
+    ),
+    AppError,
+> {
     use agaric_engine::apply::awaiting_move::{
         record_what_a_lone_copy_lacks, record_what_the_newest_copy_lacks, what_put_it_there,
     };
@@ -1640,16 +1665,7 @@ pub(super) async fn keep_latest_moves(
             record_what_the_newest_copy_lacks(&mut *tx, registry, device_id, copy).await?;
         }
     }
-    let mut under_losing: Vec<(String, &str, Vec<String>)> = Vec::new();
-    for (id, space_id) in &losing {
-        let children = registry.with_engine(space_id, device_id, |engine| {
-            engine.children_ordered_block_ids(Some(id))
-        })??;
-        for (at, child) in children.iter().enumerate() {
-            let before = children[..at].iter().rev().cloned().collect();
-            under_losing.push((child.clone(), *id, before));
-        }
-    }
+    let under_losing = blocks_under(registry, device_id, &losing)?;
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
@@ -1659,19 +1675,41 @@ pub(super) async fn keep_latest_moves(
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
-    changed.extend(seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?);
-    Ok(changed)
+    let seeded = seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?;
+    changed.extend(seeded.iter().cloned());
+    Ok((changed, seeded))
 }
 
-/// Take each of `blocks`, given with the block it was under and the siblings
-/// before it, nearest first, to the kept copy of that one, where only a dropped
-/// copy had it: another device wrote or moved it there without having seen the
-/// later move. Returns the ones it took.
+/// A block, the one it is under, and the siblings before it, nearest first.
+type Under<'a> = (String, &'a str, Vec<String>);
+
+/// The blocks right under each of `copies`.
+fn blocks_under<'a>(
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    copies: &[(&'a str, SpaceId)],
+) -> Result<Vec<Under<'a>>, AppError> {
+    let mut under = Vec::new();
+    for (id, space_id) in copies {
+        let children = registry.with_engine(space_id, device_id, |engine| {
+            engine.children_ordered_block_ids(Some(id))
+        })??;
+        for (at, child) in children.iter().enumerate() {
+            let before = children[..at].iter().rev().cloned().collect();
+            under.push((child.clone(), *id, before));
+        }
+    }
+    Ok(under)
+}
+
+/// Take each of `blocks` to the kept copy of the one it was under, where only a
+/// dropped copy had it: another device wrote or moved it there without having
+/// seen the later move. Returns the ones it took.
 async fn seed_what_only_a_copy_had(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
     device_id: &str,
-    blocks: Vec<(String, &str, Vec<String>)>,
+    blocks: Vec<Under<'_>>,
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     use agaric_engine::apply::loro_apply::seed_block_under;
 

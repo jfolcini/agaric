@@ -3,6 +3,7 @@
 //! engine then projects the result to SQL.
 
 use super::*;
+use crate::loro::engine::{BlockWrite, LoroEngine};
 /// The doc an op on `block_id` routes to: the block's space, or — for a
 /// registered space block, which carries no `space_id` of its own — the
 /// space's own doc, where the block travels to peers. A tombstoned
@@ -502,20 +503,7 @@ async fn move_into_space_doc(
                 .await?;
         }
     }
-    // A block cannot hang under a block of another space's doc: it enters
-    // the new one at the root, as the nested pages it leaves behind stay in
-    // the old one.
-    let space = new_space.as_str();
-    let rerooted = sqlx::query!(
-        "UPDATE blocks SET parent_id = NULL \
-         WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
-        block,
-        space,
-    )
-    .execute(&mut *conn)
-    .await?
-    .rows_affected()
-        == 1;
+    let rerooted = leave_other_space(conn, block, new_space).await?;
     let unheld = if waits {
         unheld_of_page(conn, &state.registry, block).await?
     } else {
@@ -534,11 +522,60 @@ async fn move_into_space_doc(
     if rerooted {
         tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
     }
+    let writes = super::awaiting_move::writes_on_record(conn, &unheld).await?;
+    let seeded = (new_space, writes.as_slice());
+    write_on_seeded(
+        engines,
+        device_id,
+        seeded,
+        LoroEngine::undo_before_the_stamp,
+    )?;
+    if let Some((at, docs)) = moved {
+        stamp_move(engines, device_id, block, new_space, at, docs)?;
+    }
+    write_on_seeded(engines, device_id, seeded, LoroEngine::apply_block_write)?;
     if waits {
         forget_writes(conn, &unheld).await?;
     }
-    if let Some((at, docs)) = moved {
-        stamp_move(engines, device_id, block, new_space, at, docs)?;
+    Ok(())
+}
+
+/// A block cannot hang under a block of another space's doc: it enters the new
+/// one at the root, as the nested pages it leaves behind stay in the old one.
+/// Returns whether it was under one.
+async fn leave_other_space(
+    conn: &mut sqlx::SqliteConnection,
+    block: &str,
+    new_space: &agaric_store::space::SpaceId,
+) -> Result<bool, AppError> {
+    let space = new_space.as_str();
+    let rerooted = sqlx::query!(
+        "UPDATE blocks SET parent_id = NULL \
+         WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
+        block,
+        space,
+    )
+    .execute(conn)
+    .await?;
+    Ok(rerooted.rows_affected() == 1)
+}
+
+/// Run `write` for each of `writes` whose block `space_id`'s doc has.
+fn write_on_seeded(
+    (registry, revert): EngineWrite<'_>,
+    device_id: &str,
+    (space_id, writes): (&agaric_store::space::SpaceId, &[(String, BlockWrite)]),
+    write: impl Fn(&mut LoroEngine, &str, &BlockWrite) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    if writes.is_empty() {
+        return Ok(());
+    }
+    let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
+    let engine = guard.engine_mut();
+    for (id, on) in writes {
+        if engine.contains_block(id) {
+            write(engine, id, on)?;
+        }
     }
     Ok(())
 }
