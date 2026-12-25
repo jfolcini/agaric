@@ -601,6 +601,7 @@ describe('PdfViewerDialog', () => {
         expect(onSaved).toHaveBeenCalledWith('new-att-id')
       })
       expect(text()).toBe(`${REPOINTED} read twice`)
+      expect(mockEditBlock).toHaveBeenCalledWith('block-1', `${REPOINTED} read twice`, saved)
       expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
     })
 
@@ -906,7 +907,7 @@ describe('PdfViewerDialog', () => {
           expect(onSaved).toHaveBeenCalledWith('new-att-id')
         })
         expect(mockCreateBlocksBatch).toHaveBeenCalledWith([PAGE_TWO_BLOCK])
-        expect(mockEditBlock).toHaveBeenCalledWith('block-1', REPOINTED, null)
+        expect(mockEditBlock).toHaveBeenCalledWith('block-1', REPOINTED, LINKED)
         expect(useUndoStore.getState().pages.size).toBe(0)
         expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
       })

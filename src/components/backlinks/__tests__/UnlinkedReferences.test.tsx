@@ -613,7 +613,11 @@ describe('UnlinkedReferences', () => {
     const linkItBtn = screen.getByRole('button', { name: /link it/i })
     await user.click(linkItBtn)
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'I mention [[PAGE1]] here', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      'I mention [[PAGE1]] here',
+      'I mention My Page here',
+    )
   })
 
   // 6b. "Link it" accessible name announces the mention content, not a ULID
@@ -709,7 +713,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith(
       'B1',
       'I mention [[PAGE1|my page]] in lowercase',
-      null,
+      expect.any(String),
     )
   })
 
@@ -738,7 +742,7 @@ describe('UnlinkedReferences', () => {
       await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
       await user.click(await screen.findByRole('button', { name: /link it/i }))
 
-      expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, null)
+      expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, expect.any(String))
     },
   )
 
@@ -757,7 +761,11 @@ describe('UnlinkedReferences', () => {
     await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /link it/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'the [[PAGE1|plan [2 draft]]', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      'the [[PAGE1|plan [2 draft]]',
+      expect.any(String),
+    )
   })
 
   // A link's label is FTS text, so a block whose label holds the
@@ -815,7 +823,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith(
       'B1',
       '[[01ARZ3NDEKTSV4RRFFQ69G5FAV|My Page notes]] and [[PAGE1]]',
-      null,
+      expect.any(String),
     )
   })
 
@@ -843,7 +851,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith(
       'B1',
       '| [[01ARZ3NDEKTSV4RRFFQ69G5FAV\\|My Page notes]] | [[PAGE1]] |',
-      null,
+      expect.any(String),
     )
   })
 
@@ -1246,7 +1254,11 @@ describe('UnlinkedReferences', () => {
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'I love [[PAGE1]] coding', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      'I love [[PAGE1]] coding',
+      expect.any(String),
+    )
   })
 
   it('"Link it" replaces only first occurrence of page title', async () => {
@@ -1284,7 +1296,11 @@ describe('UnlinkedReferences', () => {
     await user.click(screen.getByRole('button', { name: /link it/i }))
 
     // Only first occurrence replaced
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', '[[PAGE1]] mentions My Page twice', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      '[[PAGE1]] mentions My Page twice',
+      expect.any(String),
+    )
   })
 
   // ---------------------------------------------------------------------------
@@ -1784,7 +1800,7 @@ describe('UnlinkedReferences', () => {
       expect(mockedEditBlock).toHaveBeenCalledWith(
         'B_ALIAS',
         'See [[PAGE_ALPHA|ProjAlpha]] for more info',
-        null,
+        expect.any(String),
       )
     })
   })
@@ -1823,7 +1839,7 @@ describe('UnlinkedReferences', () => {
       expect(mockedEditBlock).toHaveBeenCalledWith(
         'B_BOTH',
         'See [[PAGE_ALPHA]] aka ProjAlpha for the rationale',
-        null,
+        expect.any(String),
       )
     })
   })
@@ -1898,7 +1914,11 @@ describe('UnlinkedReferences', () => {
     await user.click(linkBtn)
 
     await waitFor(() => {
-      expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'See [[PAGE_BETA|ProjBeta]]', null)
+      expect(mockedEditBlock).toHaveBeenCalledWith(
+        'B1',
+        'See [[PAGE_BETA|ProjBeta]]',
+        expect.any(String),
+      )
     })
     expect(mockedGetPageAliases).toHaveBeenCalledTimes(1)
     expect(mockedGetPageAliases).toHaveBeenCalledWith('PAGE_BETA')
@@ -1996,7 +2016,11 @@ describe('UnlinkedReferences', () => {
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'A standalone [[PAGE1]] here', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      'A standalone [[PAGE1]] here',
+      expect.any(String),
+    )
   })
 
   it.each([
@@ -2022,7 +2046,7 @@ describe('UnlinkedReferences', () => {
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, null)
+    expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, expect.any(String))
   })
 
   it('"Link it" falls through to an alias when the title only matches as a substring', async () => {
@@ -2055,7 +2079,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith(
       'B1',
       'Notebook app, aka [[PAGE1|Reminder]], is handy',
-      null,
+      expect.any(String),
     )
   })
 
@@ -2091,7 +2115,7 @@ describe('UnlinkedReferences', () => {
     await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /link it/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, null)
+    expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, expect.any(String))
   })
 })
 
@@ -2151,7 +2175,11 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
 
     await user.click(await screen.findByRole('button', { name: /Link it: A note about Bar/i }))
 
-    expect(mockedEditBlock).toHaveBeenCalledWith('B_BAR', 'A note about [[PAGE_FOO]]', null)
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B_BAR',
+      'A note about [[PAGE_FOO]]',
+      expect.any(String),
+    )
     expect(screen.queryByText('A note about Foo')).not.toBeInTheDocument()
   })
 
@@ -2178,7 +2206,11 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
     await user.click(await screen.findByRole('button', { name: /Link it: A note about Baz/i }))
 
     await waitFor(() => {
-      expect(mockedEditBlock).toHaveBeenCalledWith('B_BAZ', 'A note about [[PAGE_FOO|Baz]]', null)
+      expect(mockedEditBlock).toHaveBeenCalledWith(
+        'B_BAZ',
+        'A note about [[PAGE_FOO|Baz]]',
+        expect.any(String),
+      )
     })
   })
 })
