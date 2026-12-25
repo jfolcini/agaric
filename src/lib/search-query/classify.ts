@@ -38,7 +38,7 @@ export function parse(input: string): SearchQueryAST {
   // `OR` or a `NOT` before a filter (any case, as FTS5 reads them); every other
   // query parses as it always has.
   const grouped = tokenize(input, true)
-  if (grouped.some(isOrWord) || (/\bnot\b/i.test(input) && negatesFilters(grouped, input))) {
+  if (grouped.some(isOrWord) || negatesFilters(grouped, input)) {
     return classifyOr(grouped, input)
   }
   return classify(tokenize(input), input)

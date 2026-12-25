@@ -183,6 +183,38 @@ describe('InPageFind replace row', () => {
     await waitFor(() => expect(saved.get('A')).toBe('x 12/11/2026 y'))
   })
 
+  it.each(['Replace', 'Replace all'])(
+    '%s keeps what another write added since the page was read',
+    async (button) => {
+      seed([['A', 'foo one']])
+      stubInvoke(mockedInvoke, {
+        edit_block: (args) => ({
+          ...makeBlockRow({
+            id: 'A',
+            content: `${String(args['toText'])}${args['baseText'] === 'foo one' ? ', from the peer' : ''}`,
+          }),
+          op_refs: [],
+        }),
+      })
+      const { user } = await openReplace('foo', 'bar')
+      await waitFor(() =>
+        expect(screen.getByTestId('in-page-find-counter')).toHaveTextContent('1 of 1'),
+      )
+
+      await user.click(screen.getByRole('button', { name: button }))
+
+      await waitFor(() => expect(contents()).toEqual(['bar one, from the peer']))
+      // An editor on the block is given that text too, or its next save would drop it.
+      await waitFor(() =>
+        expect(takeReloadedText).toHaveBeenLastCalledWith(
+          'A',
+          'bar one, from the peer',
+          'baseline',
+        ),
+      )
+    },
+  )
+
   it('a failed save stops the run, leaves the blocks after it, and says so', async () => {
     seed([
       ['A', 'foo one'],

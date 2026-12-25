@@ -222,8 +222,24 @@ impl Vault {
 /// What a sort key reads off a row.
 #[derive(PartialEq, PartialOrd)]
 enum SortValue {
-    Number(i64),
+    Number(f64),
     Text(String),
+}
+
+impl SortValue {
+    /// Text compares without regard to case or accents.
+    fn text(text: &str) -> Self {
+        Self::Text(title_sort_key(text))
+    }
+
+    /// The place of `held` in `options`, or `held` itself when it is none of
+    /// them. Numbers come before text, so the options do.
+    fn option(options: &[&str], held: &str) -> Self {
+        options.iter().position(|o| *o == held).map_or_else(
+            || Self::text(held),
+            |place| Self::Number(f64::from(u32::try_from(place).unwrap())),
+        )
+    }
 }
 
 impl Vault {
@@ -241,10 +257,14 @@ impl Vault {
     }
 
     fn compare_by(&self, key: &SortKey, a: usize, b: usize) -> Ordering {
-        let SortSource::Column { name } = key.source else {
-            panic!("relevance is a score of the full-text index, not of a row");
+        let value = |slot| match &key.source {
+            SortSource::Column { name } => self.sort_value(*name, slot),
+            SortSource::Property { key } => self.property_sort_value(key, slot),
+            SortSource::Relevance => {
+                panic!("relevance is a score of the full-text index, not of a row")
+            }
         };
-        match (self.sort_value(name, a), self.sort_value(name, b)) {
+        match (value(a), value(b)) {
             (Some(a), Some(b)) => {
                 let order = a.partial_cmp(&b).unwrap();
                 if key.desc { order.reverse() } else { order }
@@ -257,15 +277,56 @@ impl Vault {
     /// then add it to `generate::SORT_COLUMNS`.
     fn sort_value(&self, column: SortColumn, slot: usize) -> Option<SortValue> {
         let row = &self.rows[&slot];
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a moment in ms is far below 2^53"
+        )]
+        let whole = |n: i64| SortValue::Number(n as f64);
         match column {
             SortColumn::Created => Some(SortValue::Text(id(slot))),
-            SortColumn::LastEdited => Some(SortValue::Number(self.last_edited_ms(slot))),
-            SortColumn::Position => row.position.map(SortValue::Number),
+            SortColumn::LastEdited => Some(whole(self.last_edited_ms(slot))),
+            SortColumn::Position => row.position.map(whole),
             SortColumn::Priority => row.priority.clone().map(SortValue::Text),
             SortColumn::Title => self
                 .page_of(slot)
-                .map(|page| SortValue::Text(title_sort_key(&self.rows[&page].content()))),
+                .map(|page| SortValue::text(&self.rows[&page].content())),
+            SortColumn::Content => Some(row.content())
+                .filter(|text| !text.is_empty())
+                .map(|text| SortValue::text(&text)),
+            SortColumn::DueDate => row.due.clone().map(SortValue::Text),
+            SortColumn::ScheduledDate => row.scheduled.clone().map(SortValue::Text),
+            SortColumn::TaskState => row
+                .todo
+                .as_deref()
+                .map(|state| SortValue::option(&["TODO", "DOING", "DONE", "CANCELLED"], state)),
         }
+    }
+
+    /// A property in the order of its type: a checkbox as 0 or 1, a select by
+    /// its option's place, a page by its text, a list by its first item.
+    fn property_sort_value(&self, key: &str, slot: usize) -> Option<SortValue> {
+        let declared = DEFINITIONS
+            .iter()
+            .find(|(space, name, ..)| *space == 0 && *name == key)
+            .map(|(_, _, value_type, _)| *value_type);
+        let text = |held: &str| match declared {
+            Some("select") => SortValue::option(&["open", "Shut"], held),
+            _ => SortValue::text(held),
+        };
+        let page = |slot: usize| text(&self.rows[&slot].content());
+        Some(match self.rows[&slot].props.get(key)? {
+            Value::Text(held) | Value::Date(held) => text(held),
+            Value::Num(held) => SortValue::Number(*held),
+            Value::Bool(held) => SortValue::Number(f64::from(u8::from(*held))),
+            Value::Ref(target) => page(*target),
+            Value::List(items) => match items.first()? {
+                Item::Num(held) => SortValue::Number(*held),
+                Item::Text(held) => match self.slot_of(held) {
+                    Some(target) if declared == Some("ref") => page(target),
+                    _ => text(held),
+                },
+            },
+        })
     }
 }
 
