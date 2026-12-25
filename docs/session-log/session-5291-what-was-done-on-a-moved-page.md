@@ -22,6 +22,7 @@ Traps, most of them found by the random test and not by thinking:
 - Between two docs of a pull, two blocks on one page can be in two docs, so a drag of one under the other has no doc to go to and is recorded.
 - For the same reason the doc a write goes to is the one that holds the block (`doc_with`), not the one its row names. Bulk delete, restore, delete for good and the undo of a drag still went by the row, and the next sync took each of them back; the reviewer found it. The random test could not: both devices agreed, and it does not compare what the user put in the Trash with what is there.
 - A move made by a build before the marks, and synced after the update, has none. The sweep can still tell: a page some doc holds has moved. Read as a purge for good, it took a block dragged onto the page from both devices; the reviewer found it.
+- A page can be moved by one device and purged for good by another, and then shows the mark of the move. A block the second one had dragged there was waited for by the first for ever, with everything written on it. Whether some unmarked delete had seen the block there is in the doc's history (`purged_for_good`); the reviewer found it.
 - A list is spent once its block is seeded from rows. Kept, it puts old text back over what the other device wrote since.
 - Undoing a change whose page left keeps working because the carried write is an ordinary one of this device.
 

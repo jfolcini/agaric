@@ -1793,3 +1793,34 @@ async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// B dragged a block onto the page and deleted the page, or the block it is
+/// under there, for good, while A moved the page. B will not bring the block,
+/// and A must not wait for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_its_own_device_purged_on_a_moved_page_is_gone_7775() {
+    for whole_page in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        let dragged = a.block(&other, "dragged").await;
+        met(&a, &b, &BOTH).await;
+
+        let (under, purged) = if whole_page {
+            (&page, &page)
+        } else {
+            (&one, &one)
+        };
+        b.drag(&dragged, under, 0).await;
+        b.purge(purged).await;
+        a.move_page(&page, PERSONAL).await;
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            let ctx = format!("{}, the whole page: {whole_page}", device.id);
+            assert_eq!(device.outline(&other).await, [""; 0], "{ctx}");
+            assert!(device.row(&dragged).await.is_none(), "{ctx}");
+            assert_eq!(deferred_purges(&device.pool).await, [""; 0], "{ctx}");
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}

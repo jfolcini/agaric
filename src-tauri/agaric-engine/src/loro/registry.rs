@@ -77,7 +77,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
-use loro::{ExportMode, LoroDoc};
+use loro::{ExportMode, LoroDoc, TreeID};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
@@ -851,39 +851,44 @@ impl LoroEngineRegistry {
         let traces_of = |ids: &std::collections::HashSet<&str>| -> Vec<_> {
             self.probe_engines(|engine| Some(engine.node_traces(ids)))
                 .into_iter()
-                .flat_map(|(_, traces)| traces)
+                .flat_map(|(space, traces)| traces.into_iter().map(move |t| (space.clone(), t)))
                 .collect()
         };
         let traces = traces_of(block_ids);
         let landed_at: std::collections::HashSet<(&str, i64)> = traces
             .iter()
-            .filter_map(|trace| Some((trace.block_id.as_str(), trace.moved_at?)))
+            .filter_map(|(_, trace)| Some((trace.block_id.as_str(), trace.moved_at?)))
             .collect();
         // A block goes from doc to doc as its pages do. Where the trail ends:
         // the block whose purge took it last, and when that one left, if it
         // did.
-        let ends: Vec<(&str, &str, Option<i64>)> = traces
+        let ends: Vec<_> = traces
             .iter()
-            .filter_map(|trace| {
+            .filter_map(|(space, trace)| {
                 let (top, at) = trace.purged.as_ref()?;
                 let id = trace.block_id.as_str();
                 let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
-                (!went_on).then_some((id, top.as_str(), *at))
+                (!went_on).then_some(((space, trace.node), id, top.as_str(), *at))
             })
             .collect();
-        let tops = ends.iter().map(|(_, top, _)| *top);
+        let tops = ends.iter().map(|(_, _, top, _)| *top);
         let landed: std::collections::HashSet<(String, i64)> = traces_of(&tops.collect())
             .into_iter()
-            .filter_map(|trace| Some((trace.block_id, trace.moved_at?)))
+            .filter_map(|(_, trace)| Some((trace.block_id, trace.moved_at?)))
             .collect();
         let mut fates: std::collections::HashMap<String, Fate> = std::collections::HashMap::new();
-        for (id, top, left_at) in ends {
+        let purged_for_good = |(space, node): (&SpaceId, TreeID)| {
+            let engine = self.inner.lock().get(space).map(Arc::clone);
+            engine.is_some_and(|engine| engine.lock().purged_for_good(node))
+        };
+        for (end, id, top, left_at) in ends {
             let page_held = !self.spaces_containing(top).is_empty();
             let fate = match left_at {
                 Some(at) if !landed.contains(&(top.to_owned(), at)) => Fate::OnItsWay,
                 // Unmarked, as a build before the mark moved it: a page that
                 // is held has moved all the same.
                 None if !page_held => Fate::Purged,
+                _ if page_held && purged_for_good(end) => Fate::Purged,
                 _ => Fate::LeftBehind { page_held },
             };
             // Two devices can have moved it at once; one that may still come
