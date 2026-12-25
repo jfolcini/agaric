@@ -1718,6 +1718,9 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
     .locator('[data-testid="sortable-block"]:has([data-testid="block-editor"])')
     .first()
   const blockId = await editingBlock.getAttribute('data-block-id').catch(() => null)
+  // A popover closing hands the focus back a frame later, and a key sent before that is lost.
+  if (blockId)
+    await expect(editingBlock.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
   // Enter inside a listItem now splits the item (a pasted multi-item
   // list must be able to gain items) instead of flushing the block. Specs
   // that end with the caret inside a list commit via Escape — the universal
