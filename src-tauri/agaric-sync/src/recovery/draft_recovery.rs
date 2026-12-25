@@ -123,7 +123,7 @@ pub(super) async fn recover_single_draft(
                     &to_text,
                 )
                 .await?;
-                agaric_engine::apply::kernel::apply_op_projected(&mut tx, &record, state, true)
+                agaric_engine::apply::kernel::apply_op_projected(&mut tx, &record, state, false)
                     .await?;
                 Ok(true)
             }

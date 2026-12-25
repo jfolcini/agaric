@@ -9,7 +9,7 @@ Boot committed the draft's op first and applied it to the document afterwards. T
 Decisions:
 
 - **The other replay boots stay.** A replay that aborted, a parked op and a rollback past an import still clear the marker (`docs/architecture/data-and-events.md` lists them). Each follows an error, not a kill alone.
-- **The cursor still advances over the draft's op**, in the same transaction.
+- **The draft's op does not move the apply cursor**, as a command's does not; a save pass moves it. The first version moved it, and the review found what that broke: a start killed before it refreshed the search index left the index without the text, since the next boot refreshes only what is past the cursor. `recovered_draft_is_applied_and_the_cursor_waits_for_a_save_620` and `recover_at_boot_includes_replay_step` follow. Red first in the last step of `a_draft_is_written_back_with_its_delta_or_not_at_all`: the index holds `None`.
 
 Tests changed because they pinned the two steps: `recover_single_draft_returns_err_when_enqueue_fails_1322` is deleted (nothing is enqueued), `a_draft_is_written_back_with_the_marker_cleared_6521` became `a_draft_is_written_back_with_its_delta_or_not_at_all`, and the second half of `only_a_draft_whose_op_committed_unapplied_keeps_boot_on_the_replay_6521` is gone with the state it made.
 
