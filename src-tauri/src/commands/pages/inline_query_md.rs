@@ -694,6 +694,59 @@ mod tests {
         );
     }
 
+    fn property_leaf(key: &str, predicate: PropertyPredicate) -> FilterExpr {
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::HasProperty {
+                key: key.to_string(),
+                predicate,
+            },
+        }
+    }
+
+    /// The page a property filter holds goes out by its title and comes back as
+    /// the page of that title in the other vault.
+    #[test]
+    fn export_import_roundtrip_remaps_the_page_a_property_filter_holds() {
+        const NEW_PAGE: &str = "01NEWPAGE00000000000NEWPG1";
+        let owned_by = |page: &str| {
+            let value = PropertyValue::Ref {
+                value: page.to_string(),
+            };
+            stored_v2(property_leaf("owner", PropertyPredicate::Eq { value }))
+        };
+        let titles = HashMap::from([(PAGE_ULID.to_string(), "Roadmap".to_string())]);
+        let exported =
+            rewrite_inline_queries_for_export(&owned_by(PAGE_ULID), &HashMap::new(), &titles);
+        assert!(exported.ends_with(" owner=Roadmap}}"), "{exported}");
+
+        let pages = HashMap::from([("Roadmap".to_string(), NEW_PAGE.to_string())]);
+        assert_eq!(
+            rewrite_inline_queries_for_import(&exported, &pages, &HashMap::new()),
+            owned_by(NEW_PAGE)
+        );
+    }
+
+    #[test]
+    fn a_property_filter_is_described_by_its_key_and_what_it_compares_with() {
+        let date = |value: &str| PropertyValue::Date {
+            value: value.to_string(),
+        };
+        let between = PropertyPredicate::Between {
+            from: date("2026-01-01"),
+            to: date("2026-01-31"),
+        };
+        for (predicate, expected) in [
+            (PropertyPredicate::Exists, "has-property:start"),
+            (PropertyPredicate::NotExists, "not-has-property:start"),
+            (between, "start=2026-01-01..2026-01-31"),
+        ] {
+            assert_eq!(
+                describe(&property_leaf("start", predicate), &HashMap::new()),
+                expected
+            );
+        }
+    }
+
     #[test]
     fn export_import_roundtrip_leaves_a_spec_without_columns_byte_identical() {
         let filter = serde_json::to_string(&tag_leaf(TAG_ULID)).unwrap();

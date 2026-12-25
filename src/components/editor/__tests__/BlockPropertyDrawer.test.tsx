@@ -675,17 +675,24 @@ describe('BlockPropertyDrawer', () => {
     expect(screen.queryByRole('textbox', { name: 'linked_page value' })).not.toBeInTheDocument()
   })
 
-  it('offers delete for a ref row unless recurrence writes it', async () => {
+  it('offers delete for a ref row unless recurrence or a move writes it', async () => {
     const props = [
       makeProp('linked_page', { value_ref: null }),
       makeProp('repeat-origin', { value_ref: null }),
+      makeProp('space', { value_ref: null }),
     ]
-    setupMock(props, [makeDef('linked_page', 'ref'), makeDef('repeat-origin', 'ref')])
+    setupMock(props, [
+      makeDef('linked_page', 'ref'),
+      makeDef('repeat-origin', 'ref'),
+      makeDef('space', 'ref'),
+    ])
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     expect(await screen.findByLabelText('Delete property linked_page')).toBeInTheDocument()
     expect(screen.queryByLabelText('Delete property repeat-origin')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('space value')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Delete property space')).not.toBeInTheDocument()
   })
 
   it('renders ref-type property with resolved page title', async () => {
