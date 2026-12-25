@@ -243,7 +243,6 @@ pub async fn preview_space_move_inner(
 /// Tauri command: the properties a cross-space move would drop. Delegates to
 /// [`preview_space_move_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_space_move(
     pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,
@@ -293,7 +292,6 @@ pub async fn list_property_loss_values_inner(
 /// Tauri command: one page of the values a cross-space move would drop under
 /// `key`. Delegates to [`list_property_loss_values_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_property_loss_values(
     pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,

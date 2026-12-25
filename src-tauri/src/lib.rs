@@ -3641,7 +3641,45 @@ pub fn run() {
 
 #[cfg(test)]
 mod specta_tests {
-    use tauri_specta::Builder;
+    use std::path::Path;
+
+    use specta::datatype::{DataType, Fields};
+    use specta_typescript::Typescript;
+    use tauri_specta::{Builder, BuilderConfiguration, LanguageExt};
+
+    /// TypeScript, with an `Option<T>` field as `field: T | null`.
+    ///
+    /// Serde writes `None` as `null` but also reads a missing key as `None`, so
+    /// one shape per type would say `field?: T | null`, and every reader of a
+    /// result would have to handle an `undefined` that never arrives. A field
+    /// that can be left out says so with `#[serde(default)]` or
+    /// `#[specta(optional)]`.
+    struct NullableOptions;
+
+    impl LanguageExt for NullableOptions {
+        type Error = specta_typescript::Error;
+
+        fn export(self, cfg: &BuilderConfiguration, path: &Path) -> Result<(), Self::Error> {
+            let keep_required = |fields: &mut Fields| {
+                if let Fields::Named(named) = fields {
+                    for (_, field) in &mut named.fields {
+                        field.attributes.remove("specta:nullable");
+                    }
+                }
+            };
+            let mut cfg = cfg.clone();
+            cfg.types.for_each_named_mut(|named| match &mut named.ty {
+                Some(DataType::Struct(ty)) => keep_required(&mut ty.fields),
+                Some(DataType::Enum(ty)) => {
+                    for (_, variant) in &mut ty.variants {
+                        keep_required(&mut variant.fields);
+                    }
+                }
+                _ => {}
+            });
+            LanguageExt::export(Typescript::default(), &cfg, path)
+        }
+    }
 
     /// Build the tauri-specta [`Builder`] with every registered command.
     ///
@@ -3686,10 +3724,10 @@ mod specta_tests {
             .dangerously_cast_bigints_to_number()
             // tauri-specta rc.26 made both of these opt-outs. Every caller reads
             // the `{ status, data | error }` result, so a throwing command would
-            // bypass its error handling. Phase-split export renames most types
-            // `_Serialize` / `_Deserialize` and emits an unbound
-            // `PageResponse_Serialize<T>`; no command takes and returns a type
-            // whose two directions differ, so one shape per type is exact.
+            // bypass its error handling. Phase-split export turns a type with an
+            // `Option` field into the union of its `_Serialize` and
+            // `_Deserialize` shapes; no command takes and returns a type whose
+            // two directions differ, so one shape per type is exact.
             .error_handling(tauri_specta::ErrorHandlingMode::Result)
             .disable_serde_phases()
     }
@@ -3703,7 +3741,7 @@ mod specta_tests {
         let builder = specta_builder();
         let tmp = std::env::temp_dir().join("agaric_bindings_check.ts");
         builder
-            .export(specta_typescript::Typescript::default(), &tmp)
+            .export(NullableOptions, &tmp)
             .expect("Failed to export TypeScript bindings to temp file");
 
         let generated = std::fs::read_to_string(&tmp).expect("read generated");
@@ -3747,7 +3785,7 @@ mod specta_tests {
         let builder = specta_builder();
         let out_path = "../src/lib/bindings.ts";
         builder
-            .export(specta_typescript::Typescript::default(), out_path)
+            .export(NullableOptions, out_path)
             .expect("Failed to export TypeScript bindings");
 
         // Prepend `// @ts-nocheck` so tsc ignores unused specta-generated declarations

@@ -215,7 +215,6 @@ fn is_stale(fetched_at: i64, max_days: u32) -> bool {
 /// fetch and an upsert into the cache. Delegates to
 /// [`fetch_link_metadata_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn fetch_link_metadata(
     read_pool: State<'_, ReadPool>,
     write_pool: State<'_, WritePool>,
@@ -230,7 +229,6 @@ pub async fn fetch_link_metadata(
 /// Returns `None` if the URL has not been seen. Delegates to
 /// [`get_link_metadata_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_link_metadata(
     pool: State<'_, ReadPool>,
     url: String,

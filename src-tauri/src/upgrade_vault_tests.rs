@@ -7,7 +7,7 @@
 //! rehydrate, crash recovery and version-triggered cache rebuilds run over
 //! rows and snapshots head did not produce.
 //!
-//! Not covered: the tag's UI, and a sync session with the paired device.
+//! Not covered: the tag's UI.
 
 use crate::commands::pages::{
     ListPagesWithMetadataFilter, PageSort, list_pages_with_metadata_inner,
@@ -56,15 +56,20 @@ pub(crate) struct Booted {
     pub(crate) device_id: String,
 }
 
-/// Unpack the released vault into `dir` as the app's data folder: `notes.db`
-/// and `attachments/`. Answers the device its ops belong to.
-pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
-    let packed = std::fs::File::open(fixture("notes.db.gz")).expect("the committed vault");
+/// Unpack a database of the fixture into `dir` as its `notes.db`.
+fn unpack_database(packed: &str, dir: &std::path::Path) {
+    let packed = std::fs::File::open(fixture(packed)).expect("the committed vault");
     std::io::copy(
         &mut flate2::read::GzDecoder::new(packed),
         &mut std::fs::File::create(dir.join("notes.db")).expect("create notes.db"),
     )
     .expect("unpack the vault");
+}
+
+/// Unpack the released vault into `dir` as the app's data folder: `notes.db`
+/// and `attachments/`. Answers the device its ops belong to.
+pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
+    unpack_database("notes.db.gz", dir);
     std::fs::create_dir(dir.join("attachments")).expect("create attachments/");
     for file in std::fs::read_dir(fixture("attachments")).expect("the vault's attachments") {
         let file = file.expect("an attachment").path();
@@ -150,7 +155,7 @@ pub(crate) async fn reconciliation(
     crate::commands::reconciliation::settled_reconciliation_report(
         &vault.pools.read,
         &vault.materializer,
-        None,
+        Some(vault.dir.path()),
         chrono::Local::now().date_naive(),
     )
     .await
@@ -474,4 +479,127 @@ fn the_released_vault_replays_on_its_first_boot_and_not_on_its_second_6521() {
         "every engine is at the version the first process left it at"
     );
     second.shutdown();
+}
+
+/// One session in which `to` calls `from` and takes what it lacks.
+async fn pull(to: &Booted, from: &Booted) {
+    use agaric_sync::sync_protocol::{SyncOrchestrator, SyncState};
+    let make = |me: &Booted, other: &Booted| {
+        SyncOrchestrator::new(
+            me.pools.write.clone(),
+            me.device_id.clone(),
+            std::sync::Arc::new(me.materializer.clone()),
+        )
+        .with_expected_remote_id(other.device_id.clone())
+    };
+    let (mut caller, mut answerer) = (make(to, from), make(from, to));
+    let mut asked = vec![caller.start().await.unwrap()];
+    while !asked.is_empty() {
+        let mut answers = Vec::new();
+        for message in asked.drain(..) {
+            answers.extend(answerer.handle_message(message).await.unwrap());
+            answers.extend(std::iter::from_fn(|| answerer.next_message()));
+        }
+        for message in answers {
+            asked.extend(caller.handle_message(message).await.unwrap());
+            asked.extend(std::iter::from_fn(|| caller.next_message()));
+        }
+    }
+    assert_eq!(caller.session().state, SyncState::Complete);
+    to.materializer.flush_inbound_rebuilds().await.unwrap();
+    to.materializer.flush().await.unwrap();
+}
+
+/// What a user sees of every block: its text, place, dates, properties and
+/// files, and whether it is in the Trash.
+async fn all_blocks(vault: &Booted) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT json_array(b.id, b.content, b.parent_id, b.position, b.space_id, b.due_date, \
+                b.todo_state, b.priority, b.scheduled_date, b.deleted_at IS NOT NULL, \
+                (SELECT json_group_array(p.key || '=' || coalesce(p.value_text, p.value_num, \
+                        p.value_date, p.value_ref, p.value_bool) ORDER BY p.key) \
+                   FROM block_properties p WHERE p.block_id = b.id), \
+                (SELECT json_group_array(a.filename ORDER BY a.id) \
+                   FROM attachments a WHERE a.block_id = b.id)) \
+           FROM blocks b ORDER BY b.id",
+    )
+    .fetch_all(&vault.pools.read)
+    .await
+    .unwrap()
+}
+
+/// Two devices of the release were killed with work they had not saved or
+/// synced. Each is upgraded, killed at once and started again, and they sync:
+/// both hold all of it.
+///
+/// Needs a process of its own (nextest): it resets boot recovery's
+/// once-per-process guard.
+#[test]
+fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
+    let boot_twice = |packed: &str, device_id: String| {
+        let dir = tempfile::tempdir().expect("throwaway app-data dir");
+        unpack_database(packed, dir.path());
+        agaric_sync::recovery::reset_recovery_guard();
+        let first = boot(dir, device_id);
+        // Killed: no engine is saved.
+        first.materializer.shutdown();
+        tauri::async_runtime::block_on(async {
+            first.pools.read.close().await;
+            first.pools.write.close().await;
+        });
+        agaric_sync::recovery::reset_recovery_guard();
+        boot(first.dir, first.device_id)
+    };
+    let device_id = std::fs::read_to_string(fixture("device-id")).expect("the vault's device id");
+    let here = boot_twice("late/notes.db.gz", device_id.trim().to_owned());
+    let there = boot_twice(
+        "late/peer.db.gz",
+        "0f6b2c1e-8d43-4a57-9c1e-2b7a5d9e4f10".to_owned(),
+    );
+
+    tauri::async_runtime::block_on(async {
+        pull(&there, &here).await;
+        pull(&here, &there).await;
+
+        assert_eq!(all_blocks(&here).await, all_blocks(&there).await);
+        for vault in [&here, &there] {
+            assert_no_divergences(vault, "after the sync").await;
+            let pool = &vault.pools.read;
+            let mut shared: Vec<(String, Option<String>)> = sqlx::query_as(
+                "SELECT content, due_date FROM blocks WHERE parent_id = \
+                 (SELECT id FROM blocks WHERE content = 'Shared')",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap();
+            shared.sort();
+            assert_eq!(
+                shared,
+                [
+                    ("a task", Some("2031-05-06")),
+                    ("being typed when the app was killed", None),
+                    ("new here", None),
+                    ("new there", None),
+                    ("there, typed on both, here", None),
+                ]
+                .map(|(text, due)| (text.to_owned(), due.map(str::to_owned)))
+            );
+            let both = block_id(pool, "there, typed on both, here").await;
+            let author = get_properties_inner(pool, both.clone()).await.unwrap();
+            assert_eq!(
+                author
+                    .iter()
+                    .map(|p| (p.key.as_str(), p.value_text.as_deref()))
+                    .collect::<Vec<_>>(),
+                [("author", Some("here"))]
+            );
+            let files = list_attachments_inner(pool, both).await.unwrap();
+            assert_eq!(files[0].filename, "late.txt");
+            assert_eq!(
+                count_trash_inner(pool, SPACE_PERSONAL_ULID).await.unwrap(),
+                4,
+                "the page the release trashed last and its child, beside the older two"
+            );
+        }
+    });
 }
