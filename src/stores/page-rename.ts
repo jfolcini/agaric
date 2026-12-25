@@ -9,6 +9,7 @@
 
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notifyPageRenamed, notifyTagRenamed } from '@/lib/name-change-bus'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -65,7 +66,7 @@ export async function savePageTitle(
   const recorded = holdUndo(pageId)
   try {
     // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
-    const resp = unwrap(await commands.editBlock(pageId, to, null))
+    const resp = unwrap(await editBlock(pageId, to, { replaceAll: true }))
     const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
     useUndoStore.getState().onNewAction(pageId, resp.op_refs, coalesceKey)
     renamePage(pageId, to, spaceId)

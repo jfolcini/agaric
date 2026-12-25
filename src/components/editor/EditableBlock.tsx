@@ -473,6 +473,7 @@ function EditableBlockInner({
       if (
         !(await editRef.current(blockId, contentWithoutLink, {
           merge: false,
+          baseText: content,
           revertOnFailure: true,
         }))
       )
@@ -488,7 +489,7 @@ function EditableBlockInner({
           }),
       })
     },
-    [blockId, rootParentId, t],
+    [blockId, content, rootParentId, t],
   )
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -533,7 +534,7 @@ function EditableBlockInner({
       e.preventDefault()
       const separator = content === '' || /\s$/.test(content) ? '' : ' '
       const linked = `${content}${separator}${blockLinkToken(pageId)}`
-      if (!(await editRef.current(blockId, linked))) {
+      if (!(await editRef.current(blockId, linked, { baseText: content }))) {
         logger.warn('EditableBlock', 'linking a dropped page failed', { blockId, pageId })
       }
     },
