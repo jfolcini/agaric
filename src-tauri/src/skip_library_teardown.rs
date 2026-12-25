@@ -20,9 +20,7 @@ pub fn skip_library_teardown() {
         unsafe { libc::_exit(status) }
     }
     // SAFETY: `end_now` ignores its pointer and does not unwind.
-    if unsafe { on_exit(end_now, std::ptr::null_mut()) } != 0 {
-        eprintln!("agaric: the libraries' destructors run on exit");
-    }
+    unsafe { on_exit(end_now, std::ptr::null_mut()) };
 }
 
 #[cfg(test)]
