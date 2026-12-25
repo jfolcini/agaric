@@ -114,6 +114,7 @@ impl<R: tauri::Runtime> ViewChangeEmitter for TauriViewChangeEmitter<R> {
                 local_ops_appended: true,
                 domains: None,
                 local_command: false,
+                defaults_given: Vec::new(),
             },
         );
     }
@@ -127,6 +128,7 @@ impl<R: tauri::Runtime> ViewChangeEmitter for TauriViewChangeEmitter<R> {
                 local_ops_appended: false,
                 domains: None,
                 local_command: false,
+                defaults_given: Vec::new(),
             },
         );
     }
@@ -217,6 +219,7 @@ impl ViewChangeEmitter for RecordingViewChangeEmitter {
                 local_ops_appended: true,
                 domains: None,
                 local_command: false,
+                defaults_given: Vec::new(),
             });
     }
     fn emit_blocks_changed_by_peer(&self, changed_page_ids: Vec<String>) {
@@ -228,6 +231,7 @@ impl ViewChangeEmitter for RecordingViewChangeEmitter {
                 local_ops_appended: false,
                 domains: None,
                 local_command: false,
+                defaults_given: Vec::new(),
             });
     }
     fn emit_property_changed(&self, block_id: String, changed_keys: Vec<String>) {

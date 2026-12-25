@@ -1998,6 +1998,12 @@ export type BlocksChangedEvent = {
 	 *  sent once their background rebuilds have settled. Absent means false.
 	 */
 	local_command?: boolean,
+	/**
+	 *  The blocks those commits gave their tags' defaults. The page
+	 *  stores hold what a command answers, and this is not in it, so the
+	 *  frontend reads these blocks' properties again.
+	 */
+	defaults_given?: string[],
 };
 
 /**  Metadata returned by [`collect_bug_report_metadata`]. */

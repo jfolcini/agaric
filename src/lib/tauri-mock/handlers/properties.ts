@@ -162,7 +162,7 @@ function deletePropertyRow(blockId: string, key: string): { device_id: string; s
  * `set_property_in_tx` for a `block_properties` key: the row, and the op with
  * the value its undo restores (`from_value: null` when the block held none).
  */
-function writePropertyRow(
+export function writePropertyRow(
   blockId: string,
   key: string,
   value: Record<string, unknown>,
@@ -1066,7 +1066,10 @@ export const propertiesHandlers = {
 
   get_properties: (args) => {
     const a = args as Record<string, unknown>
-    return [...(properties.get(a['blockId'] as string)?.values() ?? [])]
+    // In the order of the primary key's index, as the backend reads them.
+    return [...(properties.get(a['blockId'] as string) ?? [])]
+      .toSorted(([x], [y]) => compareUtf8Bytes(x, y))
+      .map(([, row]) => row)
   },
 
   // Single-key PK lookup. Returns the row or null.

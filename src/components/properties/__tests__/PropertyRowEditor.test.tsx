@@ -46,6 +46,7 @@ vi.mock('lucide-react', () => ({
   CalendarClock: () => <svg data-testid="calendar-clock-icon" />,
   CalendarPlus: () => <svg data-testid="calendar-plus-icon" />,
   Check: () => <svg data-testid="check-icon" />,
+  Minus: () => <svg data-testid="minus-icon" />,
   CheckCircle2: () => <svg data-testid="check-circle2-icon" />,
   ChevronLeft: () => <svg />,
   ChevronRight: () => <svg />,

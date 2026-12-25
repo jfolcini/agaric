@@ -1,7 +1,7 @@
 //! Enter inside a block's text and a merge into the block above, each as one
 //! transaction of the ops the single commands append.
 
-use agaric_engine::block_ops::create_block_in_tx;
+use agaric_engine::block_ops::{create_block_in_tx, fetch_live_block_in_tx};
 use agaric_engine::edit_rebase::rebase_edit;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -10,6 +10,7 @@ use tracing::instrument;
 use super::super::*;
 use super::crud::{delete_block_in_tx, edit_block_in_tx, remove_deleted_fts};
 use super::move_ops::{live_placement, move_blocks_batch_in_tx, ordered_live_children};
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 
 /// What [`split_block`] cuts where.
@@ -92,14 +93,12 @@ pub async fn split_block_inner(
     let placement = live_placement(&mut tx, &block_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("block '{block_id}' (not found or deleted)")))?;
+    let source = fetch_live_block_in_tx(&mut tx, &block_id).await?;
+    tx.note_text_moved(request.new_block_id.as_str(), source.content.as_deref());
     let after = match request.base_text.as_deref() {
         Some(base) => {
-            let now: String =
-                sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
-                    .fetch_one(&mut **tx)
-                    .await?
-                    .unwrap_or_default();
-            after_unseen_edit(base, &request.before, request.after, &now)
+            let now = source.content.as_deref().unwrap_or_default();
+            after_unseen_edit(base, &request.before, request.after, now)
         }
         None => request.after,
     };
@@ -125,7 +124,7 @@ pub async fn split_block_inner(
     )
     .await?;
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(SplitResponse { block, created })
 }
 
@@ -163,6 +162,11 @@ pub async fn merge_blocks_inner(
     let mut tx = CommandTx::begin_immediate(pool, "merge_blocks").await?;
     tx.arm_engine_rollback(state);
 
+    let source = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .flatten();
+    tx.note_text_moved(request.into_id.as_str(), source.as_deref());
     let block = edit_block_in_tx(
         &mut tx,
         state,
@@ -176,7 +180,7 @@ pub async fn merge_blocks_inner(
     let moves = if children.is_empty() {
         Vec::new()
     } else {
-        move_blocks_batch_in_tx(
+        Box::pin(move_blocks_batch_in_tx(
             &mut tx,
             state,
             device_id,
@@ -187,12 +191,12 @@ pub async fn merge_blocks_inner(
             Some(request.into_id),
             // A slot past the last child is an append.
             i64::MAX,
-        )
+        ))
         .await?
     };
     let deleted = delete_block_in_tx(&mut tx, state, device_id, block_id).await?;
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     remove_deleted_fts(pool, std::slice::from_ref(&deleted)).await;
     Ok(MergeResponse { block, moves })
 }

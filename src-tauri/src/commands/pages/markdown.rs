@@ -12,6 +12,7 @@ use tracing::instrument;
 
 use tauri::State;
 
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::import::ImportProgressSink;
 use crate::materializer::Materializer;
@@ -410,7 +411,7 @@ pub async fn paste_blocks_inner(
         &lines,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     created.extend(spliced);
     created.extend(pasted);
     Ok(PastedBlocks {
@@ -457,7 +458,7 @@ pub async fn append_markdown_inner(
         index,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(appended)
 }
 

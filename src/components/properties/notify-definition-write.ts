@@ -11,17 +11,23 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 
-/** Toast `message`, with an Undo that reverses `opRefs` and then calls `onUndone`. */
+/**
+ * Toast `message`, with an Undo that reverses `opRefs` and then calls
+ * `onUndone`. Writes that each replace one whole value share an `id`: a
+ * standing toast's Undo would take back the later ones too.
+ */
 export function notifyDefinitionWrite(
   message: string,
   opRefs: OpRef[],
   onUndone?: () => void,
+  id?: string,
 ): void {
   if (opRefs.length === 0) {
     notify.success(message)
     return
   }
   notify.success(message, {
+    ...(id !== undefined && { id }),
     action: { label: t('action.undo'), onClick: () => void undoDefinitionWrite(opRefs, onUndone) },
   })
 }
