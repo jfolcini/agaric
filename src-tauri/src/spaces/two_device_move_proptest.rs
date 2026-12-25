@@ -373,6 +373,19 @@ impl Notes {
         }
     }
 
+    /// Of two drags that make a ring, one is given up. `dev` has just pulled.
+    async fn give_up_rings(&mut self, dev: &Device) {
+        for (block, placed) in &mut self.did.placed {
+            if let Some((under, _)) = placed
+                && dev
+                    .is_under_one_of(under, std::slice::from_ref(block))
+                    .await
+            {
+                *placed = None;
+            }
+        }
+    }
+
     /// What one device alone did stands, whatever the other one did: its text
     /// and values, the parent it put a block under, and what it deleted. An
     /// undo is not followed.
@@ -393,12 +406,7 @@ impl Notes {
                     .fetch_one(&dev.pool)
                     .await
                     .unwrap();
-            // Of two drags that make a ring, one is given up.
-            if devices.len() == 1
-                && !dev
-                    .is_under_one_of(under, std::slice::from_ref(block))
-                    .await
-            {
+            if devices.len() == 1 {
                 let under = Some(under.to_string());
                 assert_eq!(parent, under, "{}: the parent of {block}", dev.id);
             }
@@ -681,6 +689,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             for doc in docs {
                 b.import(&a, spaces[*doc]).await;
             }
+            notes.give_up_rings(&b).await;
             for op in then {
                 notes.run(&b, &spaces, op).await;
             }
@@ -690,12 +699,14 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             let order: Vec<&str> = order.iter().map(|n| spaces[*n]).collect();
             if *a_first {
                 a.pull(&b, &order).await;
+                notes.give_up_rings(&a).await;
             }
             if !both {
                 continue;
             }
             let before = notes.read(&b).await;
             b.pull(&a, &order).await;
+            notes.give_up_rings(&b).await;
             if b_only_writes {
                 notes.assert_written(&b).await;
                 if !between_docs {
@@ -704,10 +715,12 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             }
             between_docs = false;
             a.pull(&b, &order).await;
+            notes.give_up_rings(&a).await;
         }
     }
     let before = notes.read(&b).await;
     settle(&a, &b, &spaces).await;
+    notes.give_up_rings(&a).await;
     if b_only_writes {
         notes.assert_written(&b).await;
         if !between_docs {

@@ -1057,8 +1057,10 @@ struct OwnWrites<'a> {
     engine: &'a LoroEngine,
     /// This device's ops it reads.
     ops: Range<Counter>,
+    /// The one [`Self::own`] is the doc as of.
+    last: Counter,
     touched: Touched,
-    /// The doc as of the last of them: a purge hides a block's
+    /// The doc as of `last`: a purge hides a block's
     /// property, tag, file and alias maps. Forked when a map is asked for.
     own: Option<LoroDoc>,
     /// The doc as the other device had it, for the id of a tag taken off
@@ -1112,6 +1114,7 @@ impl<'a> OwnWrites<'a> {
         }
         Self {
             engine,
+            last: ops.end - 1,
             ops,
             touched,
             own: None,
@@ -1154,18 +1157,7 @@ impl<'a> OwnWrites<'a> {
             .tree()
             .get_meta(node)
             .map_err(|e| AppError::validation(format!("loro: writes on {block_id}: {e}")))?;
-        let (tree, top) = (self.engine.tree(), self.engine.top_of(node));
-        // One another device dragged there was still here after that.
-        let purge = tree.get_last_move_id(&top);
-        let went_along = purge.is_some_and(|op| self.engine.brought_under(node, top, op).is_none());
-        let left = tree
-            .get_meta(top)
-            .map(|top| self.touched.key(&top.id(), FIELD_LEFT_AT));
-        if let (Ok(Some(left)), true) = (left, went_along) {
-            let (engine, from, then) = (self.engine, self.ops.start, self.then.clone());
-            let before = self.before_leaving.entry(left);
-            let ops = from.min(left)..left;
-            let before = before.or_insert_with(|| OwnWrites::since(engine, ops, then));
+        if let Some(before) = self.before_it_left(node)? {
             return before.on(block_id, node);
         }
         // A move made here ends its seed of the block with this.
@@ -1192,6 +1184,44 @@ impl<'a> OwnWrites<'a> {
         }
         writes.extend(self.in_maps(block_id, from)?);
         Ok(writes)
+    }
+
+    /// The reader up to the op with which this device last moved a page away with
+    /// `node` on it. Another device can have dragged the block off that page or
+    /// onto it, so the doc as it is does not tell.
+    fn before_it_left(&mut self, node: TreeID) -> Result<Option<&mut Self>, AppError> {
+        let left = self.touched.keys.iter().filter_map(|(map, keys)| {
+            let ContainerID::Normal { peer, counter, .. } = map else {
+                return None;
+            };
+            let op = keys.get(FIELD_LEFT_AT)?;
+            Some((*op, TreeID::new(*peer, *counter)))
+        });
+        let mut left: Vec<(Counter, TreeID)> = left.collect();
+        left.sort_unstable_by(|a, b| b.cmp(a));
+        for (op, top) in left {
+            if !self.before_leaving.contains_key(&op) {
+                let ops = self.ops.start.min(op)..op;
+                // As of the mark itself: nothing is deleted yet.
+                let before = OwnWrites {
+                    last: op,
+                    ..OwnWrites::since(self.engine, ops, self.then.clone())
+                };
+                self.before_leaving.insert(op, before);
+            }
+            let Some(before) = self.before_leaving.get_mut(&op) else {
+                continue;
+            };
+            let tree = before.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
+            let above = |node: &TreeID| match tree.parent(*node) {
+                Some(TreeParentId::Node(parent)) => Some(parent),
+                _ => None,
+            };
+            if std::iter::successors(Some(node), above).any(|node| node == top) {
+                return Ok(self.before_leaving.get_mut(&op));
+            }
+        }
+        Ok(None)
     }
 
     /// The part of [`Self::on`] that is kept by block.
@@ -1283,7 +1313,7 @@ impl<'a> OwnWrites<'a> {
 
     fn own_doc(&mut self) -> Result<&LoroDoc, AppError> {
         if self.own.is_none() {
-            let last = ID::new(self.engine.doc.peer_id(), self.ops.end - 1);
+            let last = ID::new(self.engine.doc.peer_id(), self.last);
             self.own = Some(fork_at(&self.engine.doc, &Frontiers::from_id(last))?);
         }
         self.own

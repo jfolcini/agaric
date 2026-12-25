@@ -1630,9 +1630,12 @@ pub(super) async fn keep_latest_moves(
         losing.iter().map(|(id, stale)| (*id, stale)).collect();
     for (id, stale) in &losing {
         let winner = &winners[id];
-        // The block above it answers for the ones under it.
+        // The block above it answers for the ones under it that went with it.
         let parent = registry.with_engine(stale, device_id, |engine| engine.read_parent(id))??;
-        if !parent.is_some_and(|parent| stale_copies.contains(&(parent.as_str(), stale))) {
+        let answered = parent.as_deref().is_some_and(|parent| {
+            stale_copies.contains(&(parent, stale)) && winners.get(parent) == Some(winner)
+        });
+        if !answered {
             let copy = (*id, stale, winner);
             record_what_the_newest_copy_lacks(&mut *tx, registry, device_id, copy).await?;
         }
