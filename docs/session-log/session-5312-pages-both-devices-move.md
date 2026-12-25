@@ -1,4 +1,4 @@
-# Session 5302 — what was done on a page both devices move
+# Session 5312 — what was done on a page both devices move
 
 Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them.
 
