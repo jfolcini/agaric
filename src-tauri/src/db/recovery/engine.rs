@@ -436,12 +436,13 @@ async fn project_engine_derived_rows(
 /// space, the engine kept for the ref and tag passes.
 async fn reproject_space_from_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    space_id_str: &str,
+    doc_key: &DocKey,
     mut engine: agaric_engine::loro::engine::LoroEngine,
 ) -> Result<
     Option<(usize, usize, agaric_engine::loro::engine::LoroEngine)>,
     agaric_core::error::AppError,
 > {
+    let space_id_str = doc_key.space().as_str();
     // A seeded space's doc saved before its block joined it (#7457) gets the
     // block as every device's does, with its default name and colour.
     if let Some(genesis) = agaric_engine::loro::engine::SEEDED_GENESES
@@ -457,7 +458,7 @@ async fn reproject_space_from_engine(
     // as on the live inbound-sync path; loaded once per space.
     let value_types = agaric_engine::block_ops::load_value_types(tx, space_id_str).await?;
 
-    let space_id = SpaceId::from_trusted(space_id_str);
+    let space_id = doc_key.space();
     // Full live tree, parent-before-child (soft-deleted nodes are included,
     // so Pass C can re-stamp their tombstones). Hard-purged blocks are gone
     // from the engine index already, so there is nothing to sweep here.
@@ -478,7 +479,7 @@ async fn reproject_space_from_engine(
         .collect();
     let mut space_skipped = 0;
     for block_ids in [own, rest] {
-        space_skipped += project_blocks(tx, &engine, &space_id, &value_types, &block_ids).await?;
+        space_skipped += project_blocks(tx, &engine, space_id, &value_types, &block_ids).await?;
     }
     Ok(Some((n, space_skipped, engine)))
 }
@@ -724,9 +725,7 @@ pub(crate) async fn reproject_blocks_from_engine(
 
     for (doc_key, engine) in loaded {
         let reprojected = match engine {
-            Some(engine) => {
-                reproject_space_from_engine(&mut tx, doc_key.space().as_str(), engine).await?
-            }
+            Some(engine) => reproject_space_from_engine(&mut tx, &doc_key, engine).await?,
             None => None,
         };
         let Some((n, space_skipped, engine)) = reprojected else {

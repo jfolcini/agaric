@@ -1871,7 +1871,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         };
         for cohort_id in cohort {
             let block_id = BlockId::from_trusted(cohort_id);
-            let doc = doc_with(&state.registry, &block_id, None, doc_of(&space_id));
+            let doc = doc_with(&state.registry, &block_id, None, doc_of(space_id));
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id,
                 space_id: None,

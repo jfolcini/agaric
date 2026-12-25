@@ -859,12 +859,12 @@ async fn engine_reproject_types_values_by_their_spaces_definitions_5841() {
     let (pool, _dir) = test_pool().await;
     sqlx::query(
         "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
-             VALUES ('space-1', 'due', 'date', 'T')",
+             VALUES ('SPACE-1', 'due', 'date', 'T')",
     )
     .execute(&pool)
     .await
     .unwrap();
-    for (space, block) in [("space-1", DATED), ("space-2", UNDECLARED)] {
+    for (space, block) in [("SPACE-1", DATED), ("SPACE-2", UNDECLARED)] {
         let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
         engine
             .apply_create_block(block, "content", "task", None, 0)
