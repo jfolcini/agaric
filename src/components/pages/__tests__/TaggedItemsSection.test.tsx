@@ -336,7 +336,7 @@ describe('TaggedItemsSection', () => {
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
       'useQueryRows',
       'failed to load rows',
-      { queryKey: ['taggedItems', TAG, { kind: 'page' }] },
+      { queryKey: ['taggedItems', TAG, { kind: 'page' }, false] },
       expect.any(Error),
     )
 

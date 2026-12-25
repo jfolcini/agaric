@@ -1,7 +1,8 @@
 /**
  * TaggedTable — what a tag with fields is on, as a table with those fields as
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
- * them. Every cell edits its value in place, as in a query's table.
+ * them. Every cell edits its value in place, as in a query's table. A tag that
+ * others nest under has a switch that lists what carries those too.
  *
  * Newest first until a heading sorts. A page made in the last row stands right
  * above it until then, wherever the rows read from the backend have it.
@@ -9,18 +10,21 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
+import { useHasNestedTags, useNestedRowsWrite } from '@/components/pages/use-tag-fields'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
 import { SortPartialNotice } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useQuerySorting } from '@/hooks/useQuerySorting'
 import { isNotFound, unwrap } from '@/lib/app-error'
@@ -80,6 +84,8 @@ export interface TaggedTableProps {
   tagName: string
   /** The tag's fields, in the order of the columns. */
   keys: readonly string[]
+  /** Whether it lists what carries a tag nested under this one too. */
+  nested: boolean
   onNavigateToPage: NavigateToPageFn | undefined
 }
 
@@ -87,10 +93,11 @@ export function TaggedTable({
   tagId,
   tagName,
   keys,
+  nested,
   onNavigateToPage,
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
-  const query = useTaggedRows(tagId, { kind: 'table', keys })
+  const query = useTaggedRows(tagId, { kind: 'table', keys }, nested)
   const [madeIds, setMadeIds] = useState<string[]>([])
   // The ones made since the last sort, which stand last.
   const [lastIds, setLastIds] = useState<string[]>([])
@@ -162,6 +169,7 @@ export function TaggedTable({
     // Hung by a cell's `px-3`, so the titles start under the page's own.
     <div className="-mx-3" data-testid="tagged-table">
       {error && <div className="mx-3 mb-2">{error}</div>}
+      <NestedSwitch tagId={tagId} tagName={tagName} nested={nested} />
       <QueryResultTable
         roomy
         results={editing ? held : rows}
@@ -198,6 +206,25 @@ export function TaggedTable({
         onLoadMore={query.loadMore}
         className="mx-3 mt-2"
       />
+    </div>
+  )
+}
+
+/** The switch, on a tag that others nest under. */
+function NestedSwitch({
+  tagId,
+  tagName,
+  nested,
+}: Pick<TaggedTableProps, 'tagId' | 'tagName' | 'nested'>): React.ReactElement | null {
+  const { t } = useTranslation()
+  const id = useId()
+  const hasNested = useHasNestedTags(tagId, tagName)
+  const write = useNestedRowsWrite(tagId)
+  if (!hasNested) return null
+  return (
+    <div className="mx-3 mb-2 flex items-center gap-2">
+      <Switch id={id} checked={nested} onCheckedChange={(on) => void write(on)} />
+      <Label htmlFor={id}>{t('taggedItems.includeNested')}</Label>
     </div>
   )
 }

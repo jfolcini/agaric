@@ -26,11 +26,17 @@ function partFilter(part: TaggedPart): FilterExpr[] {
     : [ofType('content'), { type: 'Not', child: { type: 'Or', children: filled } }]
 }
 
-/** The rows of `part` that carry `tagId` directly; the table's come with their properties. */
-export function useTaggedRows(tagId: string, part: TaggedPart) {
+/**
+ * The rows of `part` that carry `tagId` directly, or with `nested` a tag nested
+ * under it; the table's come with their properties.
+ */
+export function useTaggedRows(tagId: string, part: TaggedPart, nested = false) {
   return useQueryRows(
-    [...TAGGED_ITEMS_KEY, tagId, part],
-    [{ type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } }, ...partFilter(part)],
+    [...TAGGED_ITEMS_KEY, tagId, part, nested],
+    [
+      { type: 'Leaf', primitive: { type: nested ? 'Tag' : 'TagOrRef', tag: tagId } },
+      ...partFilter(part),
+    ],
     part.kind === 'table',
   )
 }

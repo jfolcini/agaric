@@ -46,7 +46,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
-  The list, its defaults and the tag whose pages each key takes travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
+  The list, its defaults, the tag whose pages each key takes and *Include nested tags* travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
   Renaming a property or merging it into another changes every tag that lists it, defaults and the tag it takes pages from included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default of the one merged into.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
   It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
@@ -82,6 +82,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, over the rows loaded so far.
+  **Include nested tags**, on a tag that others nest under, also lists what carries `book/novel` on the page of `book`; it is off until you turn it on, and kept on the tag.
   A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.

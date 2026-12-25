@@ -19,7 +19,7 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * image presentation keys, a page's `bookmark` (its place in the sidebar's bookmarks), `saved_view`, which makes a page
  * a saved view (`src/lib/saved-views.ts`), a page's `icon` (`src/lib/page-icons.ts`), a tag's `tag_properties` (the keys its
  * blocks are offered), its `tag_defaults` and its `tag_referenced_by` (the keys its pages
- * are chosen under), a PDF highlight's or comment's place
+ * are chosen under) and its `tag_nested_rows` (its table lists nested tags' rows too), a PDF highlight's or comment's place
  * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
  * and a canvas page's marker and its cards' place and look (`canvas`,
  * `canvas_rect`, `canvas_shape`, `canvas_color`).
@@ -49,6 +49,7 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'tag_properties',
   'tag_defaults',
   'tag_referenced_by',
+  'tag_nested_rows',
   'pdf_attachment',
   'pdf_page',
   'pdf_boxes',

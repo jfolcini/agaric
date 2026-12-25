@@ -309,6 +309,43 @@ test('a nested tag also has its parents’ columns, and + adds one of its own @p
   await expect(headings).toHaveText(['Title', 'Effort', 'Author', 'Rating', ''])
 })
 
+test('Include nested tags adds what carries book/novel, and stays on after going away @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR])
+  const novel = await createTag(page, 'book/novel', [])
+  const atlas = await createPage(page, 'Atlas')
+  await tag(page, atlas, book)
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, novel)
+  const lent = await createBlock(page, 'Lent to a friend', dune)
+  await tag(page, lent, novel)
+
+  let table = await openTag(page, 'book')
+  const toggle = page.getByRole('switch', { name: 'Include nested tags' })
+  await expect(toggle).not.toBeChecked()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  await toggle.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(toggle).toBeFocused()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await expect(alsoTagged(page)).toContainText('Lent to a friend')
+
+  table = await openTag(page, 'book')
+  await expect(toggle).toBeChecked()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await toggle.click()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  // Nothing is nested under the nested tag.
+  await openTag(page, 'book/novel')
+  await expect(toggle).toHaveCount(0)
+})
+
 test('a long title uses the room its column has @pages', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await waitForBoot(page)

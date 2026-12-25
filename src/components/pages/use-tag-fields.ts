@@ -1,7 +1,8 @@
 /**
  * The fields of a tag: the property keys it lists under `tag_properties`,
  * which the blocks tagged with it are offered, the default it gives under each
- * (`tag_defaults`), and the writes of both.
+ * (`tag_defaults`), whether its table lists the rows of the tags nested under it
+ * (`tag_nested_rows`), and the writes of each.
  */
 
 import { type UseQueryResult, useQuery } from '@tanstack/react-query'
@@ -12,7 +13,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
-import { savePropertyList } from '@/lib/property-save-utils'
+import { handleSaveProperty, savePropertyList } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -23,6 +24,7 @@ export const TAG_FIELDS_KEY = ['tagProperties'] as const
 
 const KEY = 'tag_properties'
 const DEFAULTS_KEY = 'tag_defaults'
+const NESTED_KEY = 'tag_nested_rows'
 const NONE: string[] = []
 
 /** A date's default that is the day the block gets the tag (`TAG_DEFAULT_TODAY`). */
@@ -108,6 +110,55 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
     queryClient,
   )
   return nested ? data : NONE
+}
+
+const listsNested = (rows: PropertyRow[]): boolean =>
+  rows.some((row) => row.key === NESTED_KEY && row.value_text === 'true')
+
+/** Whether the table of `tagId` also lists what carries a tag nested under it. */
+export function useNestedRows(tagId: string): UseQueryResult<boolean> {
+  return useTagRows(tagId, listsNested)
+}
+
+/** Whether a tag is nested under `tagName` (`book/novel` under `book`). */
+export function useHasNestedTags(tagId: string, tagName: string): boolean {
+  const { t } = useTranslation()
+  const spaceId = useSpaceStore((s) => s.currentSpaceId)
+  const { data = false } = useQuery(
+    {
+      queryKey: [...TAG_FIELDS_KEY, tagId, 'nested', spaceId, tagName],
+      staleTime: 0,
+      enabled: spaceId !== null,
+      queryFn: async (): Promise<boolean> => {
+        try {
+          const tags = unwrap(
+            await commands.listAllTagsInSpace(requireActiveScope(spaceId as string)),
+          )
+          return tags.some((tag) => tag.name.toLowerCase().startsWith(`${tagName.toLowerCase()}/`))
+        } catch (err) {
+          reportIpcError('useHasNestedTags', 'tagProperties.loadFailed', err, t, { tagId })
+          return false
+        }
+      },
+    },
+    queryClient,
+  )
+  return data
+}
+
+/** Writes whether the table of `tagId` lists the nested tags' rows too. */
+export function useNestedRowsWrite(tagId: string): (nested: boolean) => Promise<void> {
+  const { t } = useTranslation()
+  return async (nested) => {
+    try {
+      if (nested) await handleSaveProperty(tagId, NESTED_KEY, 'true', 'text', undefined)
+      else unwrap(await commands.deleteProperty(tagId, NESTED_KEY))
+    } catch (err) {
+      reportIpcErrorWithReason('useNestedRowsWrite', 'tagProperties.saveFailed', err, t, { tagId })
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
+    }
+  }
 }
 
 /** Writes `tagId`'s list and says `message` in a toast that offers Undo. */

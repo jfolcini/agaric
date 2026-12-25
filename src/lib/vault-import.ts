@@ -118,8 +118,8 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
  * one), the title of each file whose
  * path does not read back as it ({@link pathTitle}), keyed by that path, and
  * each tag that has a colour, offers its blocks keys (`tag_properties`), gives
- * defaults under them (`tag_defaults`) or lists the keys that take its pages
- * (`tag_referenced_by`), which no note carries (absent from an older export).
+ * defaults under them (`tag_defaults`), lists the keys that take its pages
+ * (`tag_referenced_by`) or lists nested tags' rows (`tag_nested_rows`), which no note carries (absent from an older export).
  */
 export interface SpaceFile {
   name?: string | undefined
@@ -136,8 +136,8 @@ export interface SpaceFile {
 
 /**
  * A tag of a {@link SpaceFile}: its name, its colour, the keys it offers, the
- * text of its `tag_defaults` and the keys that take its pages, each only when
- * set.
+ * text of its `tag_defaults`, the keys that take its pages and whether its table
+ * lists nested tags' rows, each only when set.
  */
 export interface SpaceTag {
   name: string
@@ -145,6 +145,7 @@ export interface SpaceTag {
   properties?: string[] | undefined
   defaults?: string | undefined
   referencedBy?: string[] | undefined
+  nestedRows?: boolean | undefined
 }
 
 /** Whether `value` is absent or a list of keys. */
@@ -161,6 +162,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
     typeof value['name'] !== 'string' ||
     (value['color'] !== undefined && typeof value['color'] !== 'string') ||
     (value['defaults'] !== undefined && typeof value['defaults'] !== 'string') ||
+    (value['nestedRows'] !== undefined && typeof value['nestedRows'] !== 'boolean') ||
     !isOptionalKeyList(value['properties']) ||
     !isOptionalKeyList(value['referencedBy'])
   ) {
@@ -172,6 +174,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
     defaults: value['defaults'] as string | undefined,
     properties: value['properties'],
     referencedBy: value['referencedBy'],
+    nestedRows: value['nestedRows'] as boolean | undefined,
   }
 }
 
@@ -283,7 +286,7 @@ export async function restoreSpaceFile(
 }
 
 /**
- * Give the tag `tag` names in `spaceId` the colour, key lists and defaults it lacks;
+ * Give the tag `tag` names in `spaceId` the colour, key lists, defaults and table switch it lacks;
  * creating a tag the space holds answers that tag.
  */
 async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
@@ -294,6 +297,7 @@ async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
   const texts = [
     ['color', tag.color],
     ['tag_defaults', tag.defaults],
+    ['tag_nested_rows', tag.nestedRows === true ? 'true' : undefined],
   ] as const
   for (const [key, text] of texts) {
     if (text === undefined || held.has(key)) continue

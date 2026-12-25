@@ -179,6 +179,73 @@ describe('a tag with fields', () => {
     await waitFor(() => expect(headings()).toEqual(['Title', 'Project', '']))
   })
 
+  it('lists what carries a nested tag too once its switch is on, and keeps that', async () => {
+    const user = userEvent.setup()
+    await createTag('booking', [])
+    const novel = await createTag('Book/novel', [])
+    const dune = await createPage('Dune')
+    await dispatch('add_tag', { blockId: dune, tagId: novel })
+    const block = async (content: string) => {
+      const { id } = (await dispatch('create_block', {
+        blockType: 'content',
+        content,
+        parentId: dune,
+        index: null,
+        scope: { kind: 'active', space_id: SPACE },
+        blockId: null,
+      })) as BlockRow
+      return id
+    }
+    await dispatch('add_tag', { blockId: await block('Lent to a friend'), tagId: novel })
+    await block('Inherits it')
+    const own = await createPage('Atlas')
+    await dispatch('add_tag', { blockId: own, tagId: book })
+    const toggle = () => screen.findByRole('switch', { name: 'Include nested tags' })
+
+    const { container, unmount } = show()
+    expect(await toggle()).not.toBeChecked()
+    expect(titles()).toEqual(['Atlas'])
+    expect(screen.queryByText('Lent to a friend')).not.toBeInTheDocument()
+
+    await user.click(await toggle())
+    await waitFor(() => expect(titles()).toEqual(expect.arrayContaining(['Atlas', 'Dune'])))
+    expect(titles()).toHaveLength(2)
+    expect(await toggle()).toHaveFocus()
+    expect(await screen.findByText('Lent to a friend')).toBeInTheDocument()
+    expect(screen.queryByText('Inherits it')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    unmount()
+    show()
+    expect(await toggle()).toBeChecked()
+    expect(titles()).toHaveLength(2)
+
+    await user.click(await toggle())
+    await waitFor(() => expect(titles()).toEqual(['Atlas']))
+    expect(await toggle()).not.toBeChecked()
+  })
+
+  it('has no switch when no tag is nested under it', async () => {
+    await createTag('booking', [])
+    show()
+    await screen.findByTestId('tagged-table')
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('list_all_tags_in_space', expect.anything()),
+    )
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('says a switch that could not be kept, and stays as it was', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    refuseInvoke(mockedInvoke, ['set_property'])
+    await user.click(toggle)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toggle).not.toBeChecked()
+  })
+
   it('is on nothing, without an error, before there is a space', async () => {
     const id = await createTag('book/novel', [])
     useSpaceStore.setState({ currentSpaceId: null })

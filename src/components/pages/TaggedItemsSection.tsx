@@ -5,7 +5,8 @@
  *
  * A tag with fields (its own and those of the tags it nests under) shows its
  * pages, and the blocks with a value in a field, as a table (`TaggedTable`),
- * and the other blocks below it; a tag without shows two lists.
+ * and the other blocks below it; a tag without shows two lists. The table's
+ * *Include nested tags* adds what carries a tag nested under it to both.
  *
  * Only direct tags count: the tag attached to the row itself or written in it
  * as `#tag` (`TagOrRef`, the union the Tags list counts). A block under a
@@ -34,7 +35,12 @@ import { BlockListItem } from '@/components/editor/BlockListItem'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { TaggedBlockChildren } from '@/components/pages/TaggedBlockChildren'
 import { TaggedTable } from '@/components/pages/TaggedTable'
-import { TAG_FIELDS_KEY, useParentTagKeys, useTagKeys } from '@/components/pages/use-tag-fields'
+import {
+  TAG_FIELDS_KEY,
+  useNestedRows,
+  useParentTagKeys,
+  useTagKeys,
+} from '@/components/pages/use-tag-fields'
 import {
   TAGGED_ITEMS_KEY,
   type TaggedPart,
@@ -96,6 +102,7 @@ export function TaggedItemsSection({
 
   const { data: own, isLoadingError, refetch } = useTagKeys(tagId)
   const parents = useParentTagKeys(tagId, tagName)
+  const { data: nested = false } = useNestedRows(tagId)
   const keys = useMemo(() => own && parents && [...new Set([...own, ...parents])], [own, parents])
 
   return (
@@ -110,9 +117,15 @@ export function TaggedItemsSection({
             tagId={tagId}
             tagName={tagName}
             keys={keys}
+            nested={nested}
             onNavigateToPage={onNavigateToPage}
           />
-          <AlsoTagged tagId={tagId} keys={keys} onNavigateToPage={onNavigateToPage} />
+          <AlsoTagged
+            tagId={tagId}
+            keys={keys}
+            nested={nested}
+            onNavigateToPage={onNavigateToPage}
+          />
         </Fragment>
       ) : (
         <TaggedLists
@@ -172,9 +185,10 @@ function TaggedLists({
 function AlsoTagged({
   tagId,
   keys,
+  nested,
   onNavigateToPage,
-}: Omit<PanelProps, 'query'> & { keys: readonly string[] }): React.ReactElement {
-  const query = useTaggedRows(tagId, { kind: 'rest', keys })
+}: Omit<PanelProps, 'query'> & { keys: readonly string[]; nested: boolean }): React.ReactElement {
+  const query = useTaggedRows(tagId, { kind: 'rest', keys }, nested)
   return (
     <TaggedBlocks tagId={tagId} kind="rest" query={query} onNavigateToPage={onNavigateToPage} />
   )

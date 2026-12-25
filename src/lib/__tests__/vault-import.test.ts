@@ -1124,6 +1124,7 @@ describe('restoring a space file', () => {
       properties?: PropertyList | null
       defaults?: string | null
       referencedBy?: PropertyList | null
+      nestedRows?: string | null
     }
 
     /** Each tag's colour, key lists and defaults, re-queried by name. */
@@ -1139,11 +1140,13 @@ describe('restoring a space file', () => {
         const properties = rows.find((r) => r.key === 'tag_properties')
         const defaults = rows.find((r) => r.key === 'tag_defaults')
         const referencedBy = rows.find((r) => r.key === 'tag_referenced_by')
+        const nestedRows = rows.find((r) => r.key === 'tag_nested_rows')
         out[name] = {
           ...(color === undefined ? {} : { color: color.value_text }),
           ...(properties === undefined ? {} : { properties: properties.value_list }),
           ...(defaults === undefined ? {} : { defaults: defaults.value_text }),
           ...(referencedBy === undefined ? {} : { referencedBy: referencedBy.value_list }),
+          ...(nestedRows === undefined ? {} : { nestedRows: nestedRows.value_text }),
         }
       }
       return out
@@ -1165,8 +1168,8 @@ describe('restoring a space file', () => {
               defaults: '{"owner":"me"}',
             },
             { name: 'work/meeting', properties: ['agenda'], referencedBy: ['held_at'] },
-            { name: 'red', color: '#ff0000' },
-            { name: 'bare', properties: [] },
+            { name: 'red', color: '#ff0000', nestedRows: true },
+            { name: 'bare', properties: [], nestedRows: false },
           ],
         }),
         'SPACE',
@@ -1180,7 +1183,7 @@ describe('restoring a space file', () => {
           defaults: '{"owner":"me"}',
         },
         'work/meeting': { properties: ['agenda'], referencedBy: ['held_at'] },
-        red: { color: '#ff0000' },
+        red: { color: '#ff0000', nestedRows: 'true' },
         bare: {},
       })
     })
@@ -1282,6 +1285,11 @@ describe('restoring a space file', () => {
     [
       'keys that take its pages that are no list',
       { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', referencedBy: 'author' }] },
+      'not a tag',
+    ],
+    [
+      'a table switch that is no boolean',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', nestedRows: 'yes' }] },
       'not a tag',
     ],
     [

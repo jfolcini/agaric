@@ -916,7 +916,7 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// `saved_view`, which makes a page a saved view, `icon`, a page's emoji,
 /// [`TAG_PROPERTIES_KEY`], [`TAG_DEFAULTS_KEY`] and [`TAG_REFERENCED_BY_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
-pub const INTERNAL_PROPERTY_KEYS: [&str; 20] = [
+pub const INTERNAL_PROPERTY_KEYS: [&str; 21] = [
     "repeat",
     "created_at",
     "completed_at",
@@ -937,6 +937,8 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 20] = [
     "tag_properties",
     "tag_defaults",
     "tag_referenced_by",
+    // `true` when the tag's table lists what carries a nested tag too.
+    "tag_nested_rows",
 ];
 
 /// The keys a tag's blocks are offered as empty rows: a list of user
@@ -2993,6 +2995,7 @@ mod tests {
             "tag_properties",
             "tag_defaults",
             "tag_referenced_by",
+            "tag_nested_rows",
             "canvas",
             "canvas_rect",
             "canvas_edge_01J7214CANVASTARGET000000001",

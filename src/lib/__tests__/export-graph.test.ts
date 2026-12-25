@@ -1279,6 +1279,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           T3: [
             row('tag_properties', { value_list: ['agenda'] }),
             row('tag_referenced_by', { value_list: ['held_at'] }),
+            row('tag_nested_rows', { value_text: 'true' }),
           ],
           T4: [row('color', { value_text: '#ff0000' })],
           T5: [row('color', {}), row('tag_properties', {})],
@@ -1302,7 +1303,12 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           properties: ['effort', 'owner'],
           defaults: '{"owner":"me"}',
         },
-        { name: 'work/meeting', properties: ['agenda'], referencedBy: ['held_at'] },
+        {
+          name: 'work/meeting',
+          properties: ['agenda'],
+          referencedBy: ['held_at'],
+          nestedRows: true,
+        },
         { name: 'red', color: '#ff0000' },
         { name: 'mixed-keys', properties: ['owner'] },
       ],
