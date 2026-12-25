@@ -107,31 +107,35 @@ export interface RevertState {
   pageAliases?: Map<string, string[]>
 }
 
-/** The op `entry` undoes or redoes, itself for a forward op. */
-function editedBy(entry: MockOpLogEntry): MockOpLogEntry {
+/** The edit `entry` undoes or redoes, itself for a forward op. */
+function editBehind(entry: MockOpLogEntry): number {
   const p = JSON.parse(entry.payload) as { reversed?: MockOpLogEntry; re_applied?: MockOpLogEntry }
-  return p.reversed ?? p.re_applied ?? entry
+  return (p.reversed ?? p.re_applied ?? entry).seq
 }
 
 /**
- * `later_edit_stands` (`commands/history.rs`): whether an edit this device made
- * of the block after `target` is still in its text. A redone edit counts from
- * its redo.
+ * `is_next_in_order` (`commands/history.rs`): whether `target` is the edit of
+ * the block this device would undo next, or the undo it would redo next. The
+ * stacks hold edits, since the mock's undo names the edit, not its redo.
  */
-function laterEditStands(target: MockOpLogEntry, blockId: unknown): boolean {
-  const done = opLog.findLast((o) => !o.is_undo && editedBy(o).seq === target.seq) ?? target
-  const from = target.is_undo ? target : done
-  const standing: MockOpLogEntry[] = []
+function isNextInOrder(target: MockOpLogEntry, blockId: unknown): boolean {
+  let done: number[] = []
+  let undone: number[] = []
   for (const op of opLog) {
-    if (op.op_type !== 'edit_block' || op.device_id !== target.device_id || op.seq <= from.seq)
-      continue
+    if (op.op_type !== 'edit_block' || op.device_id !== target.device_id) continue
     if ((JSON.parse(op.payload) as { block_id?: unknown }).block_id !== blockId) continue
-    const top = standing.at(-1)
-    const takesBack = top && editedBy(top).seq === editedBy(op).seq && top.is_undo !== op.is_undo
-    if (takesBack) standing.pop()
-    else standing.push(op)
+    const edit = editBehind(op)
+    const [from, to] = op.is_undo ? [done, undone] : [undone, done]
+    if (from.at(-1) === edit) from.pop()
+    else if (edit === op.seq) undone = []
+    else {
+      done = op.is_undo ? [] : [edit]
+      undone = op.is_undo ? [edit] : []
+      continue
+    }
+    to.push(edit)
   }
-  return standing.length > 0
+  return (target.is_undo ? undone : done).at(-1) === editBehind(target)
 }
 
 /**
@@ -148,7 +152,7 @@ export function editTakenBack(
   const wrote = (payload['to_text'] as string | null) ?? null
   if (from === null || wrote === null || typeof now !== 'string' || now === wrote)
     return { from_text: wrote, to_text: from }
-  if (laterEditStands(target, payload['block_id'])) return { from_text: wrote, to_text: from }
+  if (!isNextInOrder(target, payload['block_id'])) return { from_text: wrote, to_text: from }
   return { from_text: now, to_text: rebaseEdit(wrote, from, now) ?? from }
 }
 
