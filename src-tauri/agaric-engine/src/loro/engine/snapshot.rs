@@ -541,7 +541,8 @@ impl LoroEngine {
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        let (copies, carried) = self.carry_to_kept_nodes(&before, had)?;
+        let (mut copies, carried) = self.carry_to_kept_nodes(&before, had)?;
+        copies.unplaced.extend(self.fell_back(&before, had));
         merged |= carried;
         merged |= self.restore_unlinked_maps(relinked, had)?;
         let purged = before

@@ -581,6 +581,10 @@ impl Notes {
         };
         let other = self.pages[(page + 1) % PAGES].clone();
         let page = self.pages[page].clone();
+        // One inside another page can be in the Trash with it.
+        if dev.live_in(&page).await.is_none() {
+            return;
+        }
         if shared && dev.aliases(&other).await.contains(&alias) {
             return;
         }

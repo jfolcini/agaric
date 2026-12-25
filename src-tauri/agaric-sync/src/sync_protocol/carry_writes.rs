@@ -354,7 +354,8 @@ async fn apply_writes(
         } else {
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
-        let writes = writes_to_apply(tx, (block, space_id), since).await?;
+        let arrived_at = registry.with_engine(space_id, device_id, |e| e.moved_at(id))?;
+        let writes = writes_to_apply(tx, (block, space_id), (since, arrived_at)).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -453,7 +454,7 @@ async fn write_in_place(
     let (registry, revert) = engines;
     let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
     let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
-    let mut across = Vec::new();
+    let mut places: Vec<(&str, (&str, &[String]))> = Vec::new();
     for (space_id, id, writes) in writes {
         let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
         let engine = guard.engine_mut();
@@ -462,11 +463,8 @@ async fn write_in_place(
         groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
         for write in writes {
             if let BlockWrite::Place { parent, after } = write {
-                if !engine.contains_block(parent) {
-                    across.push((*id, parent, after));
-                    continue;
-                }
-                groups.insert((space_id.clone(), parent.clone()));
+                places.push((*id, (parent, after)));
+                continue;
             }
             if matches!(write, BlockWrite::Deleted(None)) {
                 for under in stamped_with(engine, id, seeded)? {
@@ -477,31 +475,58 @@ async fn write_in_place(
             engine.apply_block_write(id, write)?;
         }
     }
-    let mut changed = reproject_rows(tx, engines, device_id, written).await?;
-    if !across.is_empty() {
-        // One that goes is seeded there from its rows, in their order.
-        rank_rows(tx, registry, device_id, &groups).await?;
-    }
-    for (id, parent, after) in &across {
-        if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
-            groups.extend(from);
-            let arrived = (to, (*parent).clone());
-            // The parent can be the next to go.
-            rank_rows(tx, registry, device_id, &BTreeSet::from([arrived.clone()])).await?;
-            groups.insert(arrived);
+    let mut changed = Vec::new();
+    for (id, (parent, after)) in top_down(places) {
+        let Some(space_id) = registry.spaces_containing(id).into_iter().next() else {
+            continue;
+        };
+        let here = {
+            let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+            let engine = guard.engine_mut();
+            groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
+            let here = engine.contains_block(parent);
+            if here {
+                engine.place_after(id, parent, after)?;
+                groups.insert((space_id.clone(), parent.to_owned()));
+            }
+            here
+        };
+        if !here {
+            // It is seeded there from its rows, in their order.
+            let rows = std::mem::take(&mut written);
+            changed.extend(reproject_rows(tx, engines, device_id, rows).await?);
+            rank_rows(tx, registry, device_id, &groups).await?;
+            let moved = move_across(tx, engines, device_id, id, (parent, after)).await?;
+            if let Some((from, to)) = moved {
+                groups.extend(from);
+                groups.insert((to, parent.to_owned()));
+            }
         }
-    }
-    // The new parent can be in the Trash, and one can have gone on with the
-    // block it was put under.
-    let mut moved: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
-    for (id, ..) in across {
+        // The new parent can be in the Trash.
         for space_id in registry.spaces_containing(id) {
             let block = BlockId::from_trusted(id);
-            moved.entry(space_id).or_default().push(block);
+            written.entry(space_id).or_default().push(block);
         }
     }
-    changed.extend(reproject_rows(tx, engines, device_id, moved).await?);
+    changed.extend(reproject_rows(tx, engines, device_id, written).await?);
     Ok((changed, groups))
+}
+
+/// `places`, each after the one that places its parent: until that one is done,
+/// the parent can still be under the block, and the tree refuses a ring.
+fn top_down<'a>(
+    mut places: Vec<(&'a str, (&'a str, &'a [String]))>,
+) -> Vec<(&'a str, (&'a str, &'a [String]))> {
+    let parents: HashMap<&str, &str> = places.iter().map(|(id, (p, _))| (*id, *p)).collect();
+    let above = |id: &&'a str| parents.get(id).copied();
+    // Two records of different ages can ring: hence the bound.
+    let depth = |id: &'a str| {
+        let path = std::iter::successors(Some(id), above);
+        path.take(places.len()).count()
+    };
+    let depths: HashMap<&str, usize> = parents.keys().map(|id| (*id, depth(id))).collect();
+    places.sort_by_key(|(id, _)| depths.get(id).copied());
+    places
 }
 
 /// The blocks of `deferred` with writes to apply, by the one doc that holds
@@ -579,17 +604,24 @@ fn in_order<'a>(
 }
 
 /// The last write of each slot in `block`'s record that still counts in
-/// `space_id`'s doc, where this device has written `since` the block came.
+/// `space_id`'s doc, where a move put the block at `arrived_at` and this device
+/// has written `since`.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
     (block, space_id): (&Deferred, &SpaceId),
-    since: &[BlockWrite],
+    (since, arrived_at): (&[BlockWrite], Option<i64>),
 ) -> Result<Vec<BlockWrite>, AppError> {
     let mut last: Vec<&RecordedWrite> = Vec::new();
     for write in &block.writes {
         last.retain(|earlier| !earlier.write.same_slot(&write.write));
         last.push(write);
     }
+    // One the list names already is no later one where the node the block has is
+    // older than what came after it there.
+    let named = |write: &BlockWrite| block.writes.iter().any(|w| w.write.repeats(write));
+    let is_later = |later: &BlockWrite, left_at: i64| {
+        arrived_at.is_some_and(|at| at >= left_at) || !named(later)
+    };
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
@@ -602,8 +634,14 @@ async fn writes_to_apply(
         let is_place = matches!(write, BlockWrite::Place { .. });
         let made_here = from.as_str() == space_id.as_str() && !is_place;
         let superseded = *left_at == AS_SEEDED
-            || (*left_at != WHILE_WAITING || made_here)
-                && since.iter().any(|later| later.same_slot(write));
+            || since.iter().any(|later| {
+                later.same_slot(write)
+                    && if *left_at == WHILE_WAITING {
+                        made_here
+                    } else {
+                        is_later(later, *left_at)
+                    }
+            });
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?

@@ -93,6 +93,7 @@ pub async fn record_what_the_newest_copy_lacks(
         left_at: at,
         saw,
         until: None,
+        carried: false,
     };
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
@@ -139,6 +140,7 @@ pub async fn record_what_a_lone_copy_lacks(
                 left_at,
                 saw: saw.clone(),
                 until: None,
+                carried: false,
             };
             record_what_a_drop_lost(conn, registry, device_id, (&space_id, &copy)).await?;
         }
@@ -321,6 +323,7 @@ pub async fn record_what_a_drop_lost(
     }
     for (id, apart) in trails {
         let mut lost: Vec<RecordedWrite> = Vec::new();
+        let mut later: Vec<BlockWrite> = Vec::new();
         for (space_id, node, _) in apart {
             let here = space_id == *in_space;
             let Some(on) = written.remove(&(space_id.clone(), node)) else {
@@ -328,20 +331,17 @@ pub async fn record_what_a_drop_lost(
             };
             let left_at = on.left_at.filter(|_| !here).unwrap_or(copy.left_at);
             // The later write of a slot is on the later node.
-            let known = lost.len();
-            for write in on.writes {
-                if lost[..known]
-                    .iter()
-                    .any(|later| later.write.same_slot(&write))
-                {
-                    continue;
-                }
-                lost.push(RecordedWrite {
-                    space_id: space_id.as_str().to_owned(),
-                    left_at,
-                    write,
-                });
+            let mut writes = on.writes;
+            writes.retain(|write| !later.iter().any(|later| later.same_slot(write)));
+            later.extend(writes.iter().cloned());
+            if here && copy.carried {
+                continue;
             }
+            lost.extend(writes.into_iter().map(|write| RecordedWrite {
+                space_id: space_id.as_str().to_owned(),
+                left_at,
+                write,
+            }));
         }
         if !lost.is_empty() {
             record_writes(conn, id, false, &lost).await?;
