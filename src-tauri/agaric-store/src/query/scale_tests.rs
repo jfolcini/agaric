@@ -163,6 +163,23 @@ async fn filters_over_100k_blocks() {
             },
         ),
         (
+            "links-to:(prop:country=France)",
+            related(Relation::LinksTo, french()),
+        ),
+        (
+            "linked-from:(prop:country=France)",
+            related(Relation::LinkedFrom, french()),
+        ),
+        (
+            "prop:author:(prop:country=France)",
+            related(
+                Relation::Property {
+                    key: "author".into(),
+                },
+                french(),
+            ),
+        ),
+        (
             "below:(state:TODO)",
             related(Relation::Below, state("TODO")),
         ),
