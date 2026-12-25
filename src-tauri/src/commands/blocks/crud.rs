@@ -1946,8 +1946,7 @@ struct TrashCascadeRoot {
     block_type: String,
 }
 
-/// C9 — derive cascade roots from the op-log when one exists,
-/// falling back to the structural heuristic only for op-less tombstones.
+/// C9 — derive cascade roots from the op log, and from the tree.
 ///
 /// Production deletes go through `delete_block_inner`, which appends one
 /// `DeleteBlock` op per root with `op.created_at == blocks.deleted_at`
@@ -1968,12 +1967,10 @@ struct TrashCascadeRoot {
 /// monotonic across pool connections, so a pure structural test could
 /// never be made collision-safe; the op id is authoritative.
 ///
-/// The structural fallback (the `OR NOT EXISTS(delete_block op)` branch)
-/// is retained ONLY for tombstones with no `delete_block` op at all —
-/// op-less soft-deletes from recovery, legacy data, or the low-level
-/// `cascade_soft_delete` primitive (which does not append to `op_log`).
-/// For those there is no op id to key on, so the original parent-vs-self
-/// `deleted_at` comparison remains the best available signal.
+/// The structural test beside it is the one `list_trash` shows entries by. It
+/// names the tombstones no op here has the time of: another device's delete,
+/// whether or not this one deleted the block too, and op-less ones from
+/// recovery or legacy data.
 /// #2037 pt2: select `block_type` so each per-root dispatch can narrow
 /// the rebuild fan-out for a CONTENT root.
 async fn select_trash_cascade_roots_in_tx(
@@ -1990,18 +1987,10 @@ async fn select_trash_cascade_roots_in_tx(
                AND o.block_id = b.id \
                AND o.created_at = b.deleted_at \
            ) \
-           OR ( \
-             NOT EXISTS ( \
-               SELECT 1 FROM op_log o \
-               WHERE o.op_type = 'delete_block' AND o.block_id = b.id \
-             ) \
-             AND ( \
-               b.parent_id IS NULL \
-               OR NOT EXISTS ( \
-                 SELECT 1 FROM blocks p \
-                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
-               ) \
-             ) \
+           OR b.parent_id IS NULL \
+           OR NOT EXISTS ( \
+             SELECT 1 FROM blocks p \
+             WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
            ) \
          )"
     )
@@ -2018,10 +2007,8 @@ async fn select_trash_cascade_roots_in_tx(
 /// # Cascade-root derivation (C9, #345 — fixed)
 ///
 /// Cascade roots are derived from the `delete_block` op-log entries
-/// (`op.created_at = blocks.deleted_at`) when one exists, falling back to
-/// the structural `deleted_at`-equality heuristic only for op-less
-/// tombstones (recovery / legacy / the low-level `cascade_soft_delete`
-/// primitive, which does not append to `op_log`). This closes the prior
+/// (`op.created_at = blocks.deleted_at`) when one exists, and from the tree
+/// beside them (`select_trash_cascade_roots_in_tx`). This closes the prior
 /// same-millisecond collision window where two distinct cascade-delete
 /// events whose roots shared a timestamp were conflated into a single root,
 /// emitting one fewer `RestoreBlock` op than performed and leaving a peer's
@@ -2160,8 +2147,8 @@ pub async fn restore_all_deleted_inner(
 ///
 /// Same as `restore_all_deleted_inner`: cascade roots are derived from the
 /// `delete_block` op-log entries (`op.created_at = blocks.deleted_at`) when
-/// one exists, falling back to the structural heuristic only for op-less
-/// tombstones. This closes the prior same-millisecond collision window where
+/// one exists, and from the tree beside them.
+/// This closes the prior same-millisecond collision window where
 /// two delete events sharing a timestamp emitted a single `PurgeBlock` op
 /// instead of two, leaving a peer with one subtree intact after replay.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
