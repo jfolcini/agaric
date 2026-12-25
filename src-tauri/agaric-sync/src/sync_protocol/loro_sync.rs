@@ -1482,12 +1482,14 @@ async fn project_pass_c(
 /// the links on untouched blocks that point at the page, which that import
 /// does not recreate (refs and tags it does, from the doc that holds them).
 /// Ids an engine already holds are not recorded: their doc owns their
-/// rows.
+/// rows. Those `replaced`, back in this doc on another node, are: the sweep
+/// drops the files and aliases removed while they were away.
 async fn project_pass_d(
     tx: &mut sqlx::SqliteConnection,
     registry: &LoroEngineRegistry,
     purged_blocks: &[agaric_core::ulid::BlockId],
     tombstone_purged: &[agaric_core::ulid::BlockId],
+    replaced: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
     let mut unheld: Vec<&str> = purged_blocks
         .iter()
@@ -1497,6 +1499,7 @@ async fn project_pass_d(
     unheld.sort_unstable();
     unheld.dedup();
     unheld.retain(|id| registry.spaces_containing(id).is_empty());
+    unheld.extend(replaced.iter().map(agaric_core::ulid::BlockId::as_str));
     defer_to_the_sweep(tx, &unheld).await
 }
 
@@ -3108,18 +3111,19 @@ async fn import_and_project_saving(
 
     restamp_kept_pages(&mut tx, &kept).await?;
 
-    project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
+    project_pass_d(
+        &mut tx,
+        registry,
+        &purged_blocks,
+        tombstone_purged,
+        &replaced,
+    )
+    .await?;
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =
         super::carry_writes::record_unseen_writes(&mut tx, engine, written_on, &had).await?;
     let swept_elsewhere = defer_doubled_blocks(&mut tx, engine, &changed_blocks, &left).await?;
-    // Back in this doc, short of what was removed while they were away.
-    let replaced: Vec<&str> = replaced
-        .iter()
-        .map(agaric_core::ulid::BlockId::as_str)
-        .collect();
-    defer_to_the_sweep(&mut tx, &replaced).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     written.extend(healed);

@@ -49,9 +49,9 @@ pub async fn record_writes(
          SELECT id, ?2, ?3 FROM blocks WHERE id = ?1 \
          ON CONFLICT (block_id) DO UPDATE SET \
              edited = MAX(edited, excluded.edited), \
-             writes = (SELECT json_group_array(json(value)) FROM ( \
-                 SELECT value FROM json_each(sync_deferred_purges.writes) \
-                 UNION ALL SELECT value FROM json_each(excluded.writes)))",
+             writes = (SELECT json_group_array(json(value) ORDER BY added, key) FROM ( \
+                 SELECT 0 AS added, key, value FROM json_each(sync_deferred_purges.writes) \
+                 UNION ALL SELECT 1, key, value FROM json_each(excluded.writes)))",
         block_id,
         edited,
         writes,
@@ -444,23 +444,21 @@ impl WaitingWrite {
     /// Record it, after the op has applied.
     pub async fn record(self, conn: &mut SqliteConnection) -> Result<(), AppError> {
         let id = self.block_id.as_str();
-        let write = match self.write {
-            Write::This(write) => write,
-            Write::Slot(_) | Write::AsRanked => {
-                let placed = match self.write {
-                    Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
-                    _ => ranked_in_rows(conn, id).await?,
-                };
-                let Some((parent, order)) = placed else {
-                    return record_writes(conn, id, self.edited, &[]).await;
-                };
-                for sibling in placed_under(conn, &parent).await? {
-                    let write = place_in(&parent, &order, &sibling);
-                    record_as_last(conn, &sibling, &self.space_id, false, write).await?;
-                }
-                place_in(&parent, &order, id)
+        let placed = match self.write {
+            Write::This(write) => {
+                return record_as_last(conn, id, &self.space_id, self.edited, write).await;
             }
+            Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
+            Write::AsRanked => ranked_in_rows(conn, id).await?,
         };
+        let Some((parent, order)) = placed else {
+            return record_writes(conn, id, self.edited, &[]).await;
+        };
+        for sibling in placed_under(conn, &parent).await? {
+            let write = place_in(&parent, &order, &sibling);
+            record_as_last(conn, &sibling, &self.space_id, false, write).await?;
+        }
+        let write = place_in(&parent, &order, id);
         record_as_last(conn, id, &self.space_id, self.edited, write).await
     }
 }

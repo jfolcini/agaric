@@ -2533,3 +2533,63 @@ async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// B dragged a block onto the page and deleted the page, or the block it is
+/// under there, for good, while A moved the page. B will not bring the block,
+/// and A must not wait for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_its_own_device_purged_on_a_moved_page_is_gone_7775() {
+    for whole_page in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        let dragged = a.block(&other, "dragged").await;
+        met(&a, &b, &BOTH).await;
+
+        let (under, purged) = if whole_page {
+            (&page, &page)
+        } else {
+            (&one, &one)
+        };
+        b.drag(&dragged, under, 0).await;
+        b.purge(purged).await;
+        a.move_page(&page, PERSONAL).await;
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            let ctx = format!("{}, the whole page: {whole_page}", device.id);
+            assert_eq!(device.outline(&other).await, [""; 0], "{ctx}");
+            assert!(device.row(&dragged).await.is_none(), "{ctx}");
+            assert_eq!(deferred_purges(&device.pool).await, [""; 0], "{ctx}");
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}
+
+/// B has the page with the old copy of a block A dragged off it. What B wrote
+/// on that copy, and put under it, stays when B moves the page on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_7775() {
+    let (a, b, page, [_, two]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    met(&a, &b, &BOTH).await;
+
+    a.drag(&two, &other, 0).await;
+    b.move_page(&page, PERSONAL).await;
+    a.pull(&b, &BOTH).await;
+    b.edit(&two, "edited on B").await;
+    b.block(&two, "added on B").await;
+    b.import(&a, WORK).await;
+    b.move_page(&page, WORK).await;
+    // Its trail ends where it is: no device waits for it elsewhere.
+    let registry = &b.mat.loro_state().registry;
+    let fates = registry.fates_of(&[two.as_str()].into_iter().collect());
+    assert!(fates.is_empty(), "{fates:?}");
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+        let dragged = ["edited on B", "  added on B"];
+        assert_eq!(device.outline(&other).await, dragged, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
