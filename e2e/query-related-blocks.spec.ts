@@ -49,7 +49,7 @@ async function seed(page: Page): Promise<{ Acme: string; Globex: string }> {
   return clients
 }
 
-test.describe('Query filters on another block @search @editor @properties', () => {
+test.describe('Query filters on another block @search @editor', () => {
   test('on a page that: typed, kept, and changed in the builder', async ({ page }) => {
     await waitForBoot(page)
     await seed(page)
