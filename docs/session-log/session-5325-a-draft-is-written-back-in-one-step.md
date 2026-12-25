@@ -1,4 +1,4 @@
-# Session 5318 — Boot writes unsaved text back in one step
+# Session 5325 — Boot writes unsaved text back in one step
 
 The random test of a user's everyday work, run with devices that are killed at any commit, lost text in two steps: a block another device wrote is being edited, the app is killed before the edit is saved, and the next start is killed while it writes the unsaved text back. Afterwards the text was gone, and in other histories the sync between the two devices refused for good ("op ids reused with other content").
 
