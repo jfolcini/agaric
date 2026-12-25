@@ -542,25 +542,23 @@ impl WaitingWrite {
     ) -> Result<(), AppError> {
         let engine = (registry, self.device_id.as_str());
         let id = self.block_id.as_str();
-        let write = match self.write {
-            Write::This(write) => write,
-            Write::Slot(_) | Write::AsRanked => {
-                let placed = match self.write {
-                    Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
-                    _ => ranked_in_rows(conn, id).await?,
-                };
-                let Some((parent, order)) = placed else {
-                    ensure_row(conn, id).await?;
-                    let writes = recorded_on(conn, id).await?.unwrap_or_default();
-                    return set_writes(conn, id, self.edited, &writes).await;
-                };
-                for sibling in placed_under(conn, &parent).await? {
-                    let write = place_in(&parent, &order, &sibling);
-                    record_newest(conn, engine, &sibling, &self.space_id, false, write).await?;
-                }
-                place_in(&parent, &order, id)
+        let placed = match self.write {
+            Write::This(write) => {
+                return record_newest(conn, engine, id, &self.space_id, self.edited, write).await;
             }
+            Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
+            Write::AsRanked => ranked_in_rows(conn, id).await?,
         };
+        let Some((parent, order)) = placed else {
+            ensure_row(conn, id).await?;
+            let writes = recorded_on(conn, id).await?.unwrap_or_default();
+            return set_writes(conn, id, self.edited, &writes).await;
+        };
+        for sibling in placed_under(conn, &parent).await? {
+            let write = place_in(&parent, &order, &sibling);
+            record_newest(conn, engine, &sibling, &self.space_id, false, write).await?;
+        }
+        let write = place_in(&parent, &order, id);
         record_newest(conn, engine, id, &self.space_id, self.edited, write).await
     }
 }

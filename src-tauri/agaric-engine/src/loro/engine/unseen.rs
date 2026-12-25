@@ -11,8 +11,9 @@ use std::ops::Range;
 
 use agaric_core::error::AppError;
 use loro::{
-    ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonMapOp, JsonOpContent, Lamport,
-    LoroDoc, LoroMap, LoroTree, LoroValue, TreeID, TreeParentId, VersionVector,
+    ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonMapOp, JsonOpContent,
+    JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, TreeID, TreeParentId,
+    VersionVector,
 };
 use serde::{Deserialize, Serialize};
 
@@ -120,14 +121,13 @@ pub struct DroppedCopy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeTrace {
     pub block_id: String,
+    pub node: TreeID,
     /// When a space move brought it here ([`LoroEngine::stamp_moved_at`]).
     pub moved_at: Option<i64>,
     /// The block whose purge took it, and when that one left for another
     /// space, if it did. `None` for a live node and for one merged into its
     /// twin, which goes on for it.
     pub purged: Option<(String, Option<i64>)>,
-    /// That purge had seen it there.
-    pub seen_there: bool,
 }
 
 /// The delete that took a node from the doc.
@@ -420,18 +420,63 @@ impl LoroEngine {
                 let id = self.block_id_of(top).unwrap_or_default();
                 (id, self.left_at(top))
             });
-            let seen_there = top.is_some_and(|top| {
-                let purge = tree.get_last_move_id(&top);
-                purge.is_some_and(|purge| self.put_there_unseen(node, top, purge).is_none())
-            });
             traces.push(NodeTrace {
-                seen_there,
                 block_id,
+                node,
                 moved_at: self.node_i64(node, FIELD_MOVED_AT),
                 purged,
             });
         }
         traces
+    }
+
+    /// A device purged `node` for good where it is: its delete had seen it
+    /// there, and no mark of a page leaving. Another device's move can have
+    /// taken the same page, which then shows the mark of that one.
+    pub fn purged_for_good(&self, node: TreeID) -> bool {
+        let tree = self.tree();
+        let had = |op| self.doc.frontiers_to_vv(&Frontiers::from_id(op));
+        let path: Vec<TreeID> = self.path_of(node).collect();
+        let Some(placed) = tree.get_last_move_id(&node).and_then(had) else {
+            return false;
+        };
+        let (mut deletes, mut marks) = (Vec::new(), Vec::new());
+        // Such a delete comes after what put the node there.
+        for (peer, end) in self.doc.oplog_vv().iter() {
+            let span = IdSpan::new(*peer, placed.get(peer).copied().unwrap_or(0), *end);
+            let changes = self.doc.export_json_in_id_span(span);
+            for op in changes.into_iter().flat_map(|change| change.ops) {
+                let id = ID::new(*peer, op.counter);
+                match op.content {
+                    JsonOpContent::Tree(JsonTreeOp::Delete { target }) => {
+                        deletes.push((id, target));
+                    }
+                    JsonOpContent::Map(JsonMapOp::Insert { key, .. }) if key == FIELD_LEFT_AT => {
+                        marks.push((id, op.container));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        deletes.into_iter().any(|(op, target)| {
+            let (Some(depth), Some(had), Ok(meta)) = (
+                path.iter().position(|above| *above == target),
+                had(op),
+                tree.get_meta(target),
+            ) else {
+                return false;
+            };
+            let on = meta.id();
+            let marked = marks
+                .iter()
+                .any(|(mark, of)| *of == on && had.includes_id(*mark));
+            let mut below = path[..depth].iter();
+            !marked
+                && below.all(|node| {
+                    tree.get_last_move_id(node)
+                        .is_some_and(|put| had.includes_id(put))
+                })
+        })
     }
 
     /// Write `write` onto the live node of `block_id`. A `Place` goes through
@@ -513,15 +558,19 @@ impl LoroEngine {
         read_string(&self.tree().get_meta(node).ok()?, FIELD_BLOCK_ID).ok()
     }
 
+    /// `node` and the nodes above it.
+    fn path_of(&self, node: TreeID) -> impl Iterator<Item = TreeID> + use<> {
+        let tree = self.tree();
+        std::iter::successors(Some(node), move |node| match tree.parent(*node) {
+            Some(TreeParentId::Node(parent)) => Some(parent),
+            _ => None,
+        })
+    }
+
     /// The node at the top of `node`'s chain: the deleted one, for a purged
     /// node.
     fn top_of(&self, node: TreeID) -> TreeID {
-        let tree = self.tree();
-        let mut top = node;
-        while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
-            top = parent;
-        }
-        top
+        self.path_of(node).last().unwrap_or(node)
     }
 
     /// How many ops this device has written in this doc.
@@ -535,21 +584,12 @@ impl LoroEngine {
     /// from the page this device had it on.
     fn brought_under(&self, node: TreeID, top: TreeID, purge: ID) -> Option<ID> {
         let own = self.doc.peer_id();
-        (purge.peer == own)
-            .then(|| self.put_there_unseen(node, top, purge))
-            .flatten()
-    }
-
-    /// The last move that put `node` under `top` and that `purge` of `top` had
-    /// not seen.
-    fn put_there_unseen(&self, node: TreeID, top: TreeID, purge: ID) -> Option<ID> {
+        if purge.peer != own {
+            return None;
+        }
         let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge))?;
         let tree = self.tree();
-        let above = |node: &TreeID| match tree.parent(*node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        };
-        std::iter::successors(Some(node), above)
+        self.path_of(node)
             .take_while(|node| *node != top)
             .filter_map(|node| tree.get_last_move_id(&node))
             .filter(|op| !had.includes_id(*op))
