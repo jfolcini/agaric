@@ -26,6 +26,7 @@ import { RestingDayContext } from '@/components/editor/resting-day'
 import { WriteBelow } from '@/components/editor/WriteBelow'
 import { DayMenu } from '@/components/journal/DayMenu'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
+import { ReferencingSections } from '@/components/pages/ReferencingSections'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -564,10 +565,11 @@ function DaySectionInner({
           so gating these on `entry.pageId` would silently hide overdue
           tasks for past days).
 
-          LinkedReferences and OutgoingLinks are page-keyed (links into and
-          out of this page) so stay gated on `entry.pageId` — a page that
-          doesn't exist links nowhere. A date page always opens here, never
-          in `PageEditor`, so this is the only place its outgoing links show.
+          ReferencingSections, LinkedReferences and OutgoingLinks are page-keyed
+          (what holds this page, links into and out of it) so stay gated on
+          `entry.pageId` — a page that doesn't exist links nowhere. A date page
+          always opens here, never in `PageEditor`, so this is the only place
+          these show for it.
 
           Under the notes the wrappers are `contents`, and one flex column spaces
           the panels. A panel with nothing to show would still take a gap of it, so
@@ -603,6 +605,7 @@ function DaySectionInner({
             </div>
             {entry.pageId && (
               <div className="contents tasks-beside:col-start-1 tasks-beside:mt-6 tasks-beside:flex tasks-beside:flex-col tasks-beside:gap-4">
+                <ReferencingSections pageId={entry.pageId} onNavigateToPage={onNavigateToPage} />
                 <div id="journal-references-panel" className={PANEL_CLASS}>
                   <LinkedReferences
                     targetId={zoomedBlockId ?? entry.pageId}

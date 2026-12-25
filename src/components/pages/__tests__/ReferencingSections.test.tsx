@@ -147,8 +147,24 @@ describe('ReferencingSections', () => {
     expect(screen.queryByRole('region', { name: 'Co Editors' })).not.toBeInTheDocument()
   })
 
+  it('reads the keys again when the page is opened again', async () => {
+    const { unmount } = render(<ReferencingSections pageId={FRANK} />)
+    await findSection(BOOKS)
+    unmount()
+    keys = [...keys, { key: 'editor', tags: [] }]
+    held = { ...held, editor: [HERETICS] }
+    render(<ReferencingSections pageId={FRANK} />)
+    expect(await findSection('Editor')).toBeInTheDocument()
+  })
+
   it('shows nothing, and logs why, when the keys cannot be read', async () => {
-    vi.mocked(invoke).mockRejectedValue(new Error('boom'))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        list_referencing_keys: () => {
+          throw new Error('boom')
+        },
+      }),
+    )
     const { container } = render(<ReferencingSections pageId={FRANK} />)
     await waitFor(() =>
       expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
