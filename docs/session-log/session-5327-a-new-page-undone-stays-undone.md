@@ -1,4 +1,4 @@
-# Session 5318 — a new page undone stays undone
+# Session 5327 — a new page undone stays undone
 
 From the random everyday test before 1.1.0 (`claude/everyday-wider`), its steps that make a page or a tag and are then undone.
 
