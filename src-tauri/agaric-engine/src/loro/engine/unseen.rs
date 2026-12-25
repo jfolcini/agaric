@@ -441,7 +441,7 @@ impl LoroEngine {
     /// For each page of `block_ids` that another device took to another space,
     /// which this one learns now, having `had` this much: the doc as it was
     /// with all that device wrote before, and the blocks it took, each with
-    /// whether this one had it, and those it stripped ([`Self::stripped_by`]). A
+    /// whether this one had it, and those it stripped (`stripped_by`). A
     /// page nothing was written on in between is left out.
     pub fn before_the_purges(
         &self,
@@ -646,15 +646,7 @@ impl LoroEngine {
                     last
                 } else {
                     let first = taken.get(&purge.node).copied();
-                    // One made here under a block that had gone went with neither.
-                    let under = || {
-                        self.path_of(purge.node)
-                            .find_map(|n| taken.get(&n).copied())
-                    };
-                    let made_after = |mark: &ID| {
-                        purge.node.peer == own && purge.node.counter >= self.own_ops_seen_by(*mark)
-                    };
-                    let first = first.or_else(|| under().filter(made_after));
+                    let first = first.or_else(|| self.came_under(purge.node, &taken));
                     first.filter(|_| purge.op.peer != own).unwrap_or(purge.op)
                 };
                 let purged = (block_id.clone(), purge, left_at);
@@ -690,6 +682,24 @@ impl LoroEngine {
         }
         unseen.sort_by(|a, b| (&a.block_id, a.left_at).cmp(&(&b.block_id, b.left_at)));
         Ok(unseen)
+    }
+
+    /// The mark in `taken` of the block above `node` that had gone when this
+    /// device put `node`, or one above it, there. The other device never showed
+    /// what came with that.
+    fn came_under(&self, node: TreeID, taken: &HashMap<TreeID, ID>) -> Option<ID> {
+        let tree = self.tree();
+        let mut put = Vec::new();
+        for above in self.path_of(node) {
+            if let Some(mark) = taken.get(&above) {
+                let seen = self.own_ops_seen_by(*mark);
+                let own = self.doc.peer_id();
+                let after = |op: &ID| op.peer == own && op.counter >= seen;
+                return put.iter().any(after).then_some(*mark);
+            }
+            put.extend(tree.get_last_move_id(&above));
+        }
+        None
     }
 
     /// The drags `reader` has onto a block of `purged` that the tree gave up,

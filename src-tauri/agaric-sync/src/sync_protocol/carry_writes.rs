@@ -208,7 +208,8 @@ async fn project_purged_subtrees(
 pub(super) struct Settled {
     /// The blocks whose rows it wrote.
     pub changed: Vec<BlockId>,
-    /// In no doc until a later pull: their rows stay.
+    /// In no doc until a later pull, or to go under one that is: their rows and
+    /// records stay.
     pub waiting: HashSet<String>,
     /// In no doc for good.
     pub purged: Vec<String>,
@@ -279,8 +280,17 @@ pub(super) async fn settle_what_moved(
     changed.retain(|block| known.insert(block.clone()));
     rederive_under(tx, &changed).await?;
 
-    deferred.retain(|block| registry.spaces_containing(&block.id).is_empty());
-    let waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
+    let (deferred, held): (Vec<Deferred>, Vec<Deferred>) = deferred
+        .into_iter()
+        .partition(|block| registry.spaces_containing(&block.id).is_empty());
+    let mut waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
+    // One it put under a block that is on its way goes there with that one.
+    let under_waiting = held.into_iter().filter(|block| {
+        let place = block.place();
+        place.is_some_and(|(parent, _)| waiting.contains(parent))
+    });
+    let under_waiting: Vec<String> = under_waiting.map(|block| block.id).collect();
+    waiting.extend(under_waiting);
     let mut settled = Settled {
         changed,
         waiting,

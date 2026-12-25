@@ -3398,3 +3398,65 @@ async fn a_drag_on_a_copy_whose_kept_one_has_moved_on_is_kept_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// B put a block under one A had dragged to a page B then moved. A moved the
+/// page both were on, so the block came before the one it goes under.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_onto_a_block_that_is_on_its_way_waits_for_it_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    a.block(&page, "1").await;
+    let under = a.block(&other, "under").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &BOTH).await;
+
+    a.drag(&under, &page, 1).await;
+    b.drag(&two, &under, 0).await;
+    b.set(&two, "both", "from B").await;
+    b.move_page(&page, WORK).await;
+    a.move_page(&other, WORK).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let kept = ["1", "under", "  2 both=from B"];
+        assert_eq!(device.outline(&page).await, kept, "{}", device.id);
+        assert_eq!(deferred_purges(&device.pool).await, [""; 0]);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B dragged a block onto a page A had moved, which A learned when that page had
+/// gone: A still showed the block where it was, and moved that page as well.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_that_never_showed_where_it_came_is_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    let three = a.block(&two, "3").await;
+    met(&a, &b, &BOTH).await;
+
+    b.edit(&two, "edited").await;
+    b.edit(&three, "edited too").await;
+    b.set(&two, "both", "from B").await;
+    b.drag(&two, &one, 0).await;
+    b.set(&two, "after", "from B").await;
+    a.move_page(&page, WORK).await;
+    a.pull(&b, &BOTH).await;
+    a.move_page(&other, WORK).await;
+    b.drag(&one, &other, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
+        let kept = ["1", "  edited after=from B both=from B", "    edited too"];
+        assert_eq!(device.outline(&other).await, kept, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
