@@ -102,11 +102,12 @@ impl LoroEngine {
             }
             #[cfg(any(test, feature = "test-util"))]
             sibling_read_spy::bump();
-            let is_live = tree
-                .get_meta(child)
-                .ok()
-                .and_then(|m| read_deleted_at_meta(&m, "child").ok())
-                .is_none_or(|d| d.is_none());
+            let is_live = !self.gone.contains(&child)
+                && tree
+                    .get_meta(child)
+                    .ok()
+                    .and_then(|m| read_deleted_at_meta(&m, "child").ok())
+                    .is_none_or(|d| d.is_none());
             let beside = || space.is_none_or(|s| self.space_of_node(child).as_deref() == Some(s));
             if is_live && beside() {
                 live_seen += 1;
@@ -120,7 +121,7 @@ impl LoroEngine {
     /// parent ⇒ `Root` (the actual placement under a not-yet-present parent is
     /// handled by the mutating apply path).
     pub(super) fn tree_parent_readonly(&self, parent_id: Option<&str>) -> TreeParentId {
-        match parent_id.and_then(|pid| self.node_for(pid)) {
+        match parent_id.and_then(|pid| self.node_in_tree(pid)) {
             Some(node) => TreeParentId::Node(node),
             None => TreeParentId::Root,
         }
@@ -156,8 +157,15 @@ impl LoroEngine {
             return 0;
         };
         let mut slot = 0usize;
+        // Those that are gone have no rank to compare. One before the last
+        // sibling that is counted takes up a slot all the same.
+        let mut gone = 0usize;
         for child in children {
             if Some(child) == exclude {
+                continue;
+            }
+            if self.gone.contains(&child) {
+                gone += 1;
                 continue;
             }
             #[cfg(any(test, feature = "test-util"))]
@@ -174,10 +182,20 @@ impl LoroEngine {
                 .or_else(|| read_i64(&meta, FIELD_POSITION).ok())
                 .unwrap_or(i64::MAX);
             if (sib_pos, sib_id.as_str()) < (position, block_id) {
-                slot += 1;
+                slot += 1 + std::mem::take(&mut gone);
             }
         }
         slot
+    }
+    /// The children of `parent` in their order, short of what is deleted for
+    /// good. A slot to put a node in counts among all of them, so it is taken
+    /// from the tree instead.
+    pub(super) fn children_of(&self, parent: TreeParentId) -> Option<Vec<TreeID>> {
+        let mut children = self.tree().children(parent)?;
+        if !self.gone.is_empty() {
+            children.retain(|child| !self.gone.contains(child));
+        }
+        Some(children)
     }
     /// 1-based rank of `node` among its parent's children in fractional-index
     /// order — the value projected into the SQL `position` column. Soft-deleted
@@ -192,7 +210,7 @@ impl LoroEngine {
     pub(super) fn child_rank_position(&self, node: TreeID) -> i64 {
         let tree = self.tree();
         let parent = tree.parent(node).unwrap_or(TreeParentId::Root);
-        let Some(children) = tree.children(parent) else {
+        let Some(children) = self.children_of(parent) else {
             return 1;
         };
         match children.iter().position(|c| *c == node) {
@@ -225,7 +243,7 @@ impl LoroEngine {
             },
         };
         let tree = self.tree();
-        let Some(children) = tree.children(parent) else {
+        let Some(children) = self.children_of(parent) else {
             return Ok(Vec::new());
         };
         let mut out = Vec::with_capacity(children.len().saturating_sub(start));
@@ -242,7 +260,8 @@ impl LoroEngine {
     /// How many blocks sit at the root of this doc's tree, soft-deleted ones
     /// included.
     pub fn root_count(&self) -> usize {
-        self.tree().children_num(TreeParentId::Root).unwrap_or(0)
+        self.children_of(TreeParentId::Root)
+            .map_or(0, |children| children.len())
     }
     /// Test-only: forge a genuine position-scheme doc in place. Stamps each named
     /// node's legacy [`FIELD_POSITION`] meta to the given value and removes the scheme
@@ -283,7 +302,7 @@ impl LoroEngine {
         match parent_id {
             None => TreeParentId::Root,
             Some(pid) => {
-                if let Some(parent_node) = self.node_for(pid) {
+                if let Some(parent_node) = self.node_in_tree(pid) {
                     self.pending_parent.remove(block_id);
                     TreeParentId::Node(parent_node)
                 } else {
@@ -360,22 +379,21 @@ impl LoroEngine {
         meta.insert(FIELD_POSITION, LoroValue::from(position))
             .map_err(|e| AppError::validation(format!("loro: node {block_id}: set position: {e}")))
     }
-    /// Collect the `block_id`s of a node and all its (live) descendants,
-    /// via pre-order DFS over `tree.children`. Used by purge to prune the
-    /// whole subtree from the index before `tree.delete` orphans it.
-    pub(super) fn collect_subtree_block_ids(&self, root: TreeID) -> Vec<String> {
+    /// `root` and every node below it that is a block, with its id, in the
+    /// order they are read. A node
+    /// that is deleted for good is among them.
+    pub(super) fn subtree(&self, root: TreeID) -> Vec<(TreeID, String)> {
         let tree = self.tree();
         let mut out = Vec::new();
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
             if let Ok(meta) = tree.get_meta(node)
-                && let Ok(bid) = read_string(&meta, FIELD_BLOCK_ID)
+                && let Ok(block_id) = read_string(&meta, FIELD_BLOCK_ID)
             {
-                out.push(bid);
+                out.push((node, block_id));
             }
-            if let Some(children) = tree.children(TreeParentId::Node(node)) {
-                stack.extend(children);
-            }
+            let children = tree.children(TreeParentId::Node(node));
+            stack.extend(children.unwrap_or_default().into_iter().rev());
         }
         out
     }
@@ -391,7 +409,9 @@ impl LoroEngine {
         };
         let tree = self.tree();
         let mut detached = Vec::new();
-        let mut stack = tree.children(TreeParentId::Node(root)).unwrap_or_default();
+        let mut stack = self
+            .children_of(TreeParentId::Node(root))
+            .unwrap_or_default();
         while let Some(node) = stack.pop() {
             let meta = tree.get_meta(node).map_err(|e| {
                 AppError::validation(format!(
@@ -413,7 +433,7 @@ impl LoroEngine {
                 detached.push(block_id);
                 continue;
             }
-            if let Some(children) = tree.children(TreeParentId::Node(node)) {
+            if let Some(children) = self.children_of(TreeParentId::Node(node)) {
                 stack.extend(children);
             }
         }
@@ -476,6 +496,7 @@ impl LoroEngine {
             }
         }
         self.index = index;
+        self.leave_out_purged();
         self.reconcile_pending_parent();
         twins
     }

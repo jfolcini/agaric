@@ -145,19 +145,12 @@ impl LoroEngine {
         let tree = self.tree();
         let failed = |e| AppError::validation(format!("loro: merge a page's copies: {e}"));
         for (twin, block_id) in twins {
-            let Some(kept) = self.node_for(&block_id) else {
+            let Some(kept) = self.node_in_tree(&block_id) else {
                 continue;
             };
             // One device has put a page below the copy that goes, another the
             // copy that stays below that page.
-            let above = std::iter::successors(tree.parent(kept), |parent| match parent {
-                TreeParentId::Node(node) => tree.parent(*node),
-                _ => None,
-            });
-            if above
-                .into_iter()
-                .any(|parent| parent == TreeParentId::Node(twin))
-            {
+            if removals::above(&tree, kept).any(|node| node == twin) {
                 let place = tree.parent(twin).unwrap_or(TreeParentId::Root);
                 tree.mov(kept, place).map_err(failed)?;
             }
@@ -325,15 +318,17 @@ mod tests {
                 .map(|id| {
                     let id = id.as_str();
                     let props = source.read_all_properties_typed(id).unwrap();
-                    (source.read_block(id).unwrap().unwrap(), props)
+                    let tags = source.read_tags(id).unwrap();
+                    let files = source.read_attachments(id).unwrap().unwrap_or_default();
+                    (source.read_block(id).unwrap().unwrap(), props, tags, files)
                 })
-                .filter(|(b, _)| b.block_id == page || b.parent_id.as_deref() == Some(page))
+                .filter(|(b, ..)| b.block_id == page || b.parent_id.as_deref() == Some(page))
                 .collect();
-            source.apply_purge_block(page).unwrap();
+            remove_as_format_10_did(source, page);
             // A copy the version had not merged shows from here on.
             source.rebuild_index();
             let target = self.doc(to);
-            for (b, props) in blocks {
+            for (b, props, tags, files) in blocks {
                 let parent = b.parent_id.as_deref();
                 target
                     .apply_create_block_at(&b.block_id, &b.block_type, &b.content, parent, 9)
@@ -343,8 +338,17 @@ mod tests {
                         .apply_set_property_typed(&b.block_id, &key, &value)
                         .unwrap();
                 }
+                for tag in tags {
+                    target.apply_add_tag(&b.block_id, &tag).unwrap();
+                }
+                for file in files {
+                    let (id, fields) = (&file.attachment_id, &file.fields);
+                    target
+                        .apply_add_attachment(&b.block_id, id, fields)
+                        .unwrap();
+                }
             }
-            for id in target.collect_subtree_block_ids(target.node_for(page).unwrap()) {
+            for (_, id) in target.subtree(target.node_for(page).unwrap()) {
                 let meta = target.get_block_map(&id, "stamp").unwrap();
                 meta.insert(FIELD_MOVED_AT, at).unwrap();
             }
@@ -364,6 +368,28 @@ mod tests {
         }
     }
 
+    /// A purge or a move out of a document before format 11: it emptied what
+    /// was filed for each block, then took out the slots and the node.
+    fn remove_as_format_10_did(doc: &mut LoroEngine, block_id: &str) {
+        for (_, id) in doc.subtree(doc.node_for(block_id).unwrap()) {
+            for file in doc.read_attachments(&id).unwrap().unwrap_or_default() {
+                doc.apply_delete_attachment(&id, &file.attachment_id, 8)
+                    .unwrap();
+            }
+            for base in [PAGE_ALIASES_ROOT, BLOCK_PROPERTIES_ROOT, BLOCK_TAGS_ROOT] {
+                if let Some(slot) = doc.root_of(base, &id).get(&id) {
+                    slot.into_container()
+                        .unwrap()
+                        .into_map()
+                        .unwrap()
+                        .clear()
+                        .unwrap();
+                }
+            }
+        }
+        doc.remove_block(block_id);
+    }
+
     fn text(e: &LoroEngine, id: &str) -> Option<String> {
         e.read_block(id).unwrap().map(|b| b.content)
     }
@@ -380,6 +406,11 @@ mod tests {
             b.doc.get_deep_value(),
             "devices equal"
         );
+    }
+
+    fn pull(to: &mut LoroEngine, from: &LoroEngine) -> ImportDelta {
+        let update = from.export_update_since(&to.version_vector()).unwrap();
+        to.import_with_changed_purged_tagscope(&update).unwrap()
     }
 
     /// A page with a block in Personal, both devices synced.
@@ -442,7 +473,7 @@ mod tests {
             defs.insert("n", property_defs::def_to_loro(&def)).unwrap();
         }
         // One block is in one document.
-        a.doc(WORK).apply_purge_block(TAG).unwrap();
+        a.doc(WORK).remove_block(TAG);
         let one = a.reopened().join();
         assert_eq!(a.differences(&one), Vec::<String>::new());
         assert_eq!(one.count_alive_blocks().unwrap(), 11, "every block, once");
@@ -714,6 +745,507 @@ mod tests {
         }
     }
 
+    /// One device sleeps through the update. What it had moved or deleted for
+    /// good before then, and what the other wrote there since, meet weeks
+    /// later: nothing the other wrote is lost.
+    #[test]
+    fn what_was_written_since_the_conversion_outlives_an_older_removal_7901() {
+        type Removal = fn(&mut Old);
+        let moved: Removal = |old| old.move_page(HOME, WORK, 5);
+        let purged: Removal = |old| {
+            let home = old.doc(HOME);
+            home.apply_delete_block(PAGE, "7").unwrap();
+            remove_as_format_10_did(home, PAGE);
+        };
+        for (what, remove) in [("moved", moved), ("deleted for good", purged)] {
+            for writer_first in [true, false] {
+                let (a, mut b) = two_devices();
+                let mut one_a = a.join();
+                remove(&mut b);
+                one_a
+                    .apply_edit_via_diff_splice(BLOCK, "text, and more")
+                    .unwrap();
+                one_a
+                    .apply_create_block_at(NEW, "content", "new", Some(BLOCK), 0)
+                    .unwrap();
+                let mut one_b = b.join();
+                if what == "moved" {
+                    one_b.apply_edit_via_diff_splice(BLOCK, "Our text").unwrap();
+                }
+                if writer_first {
+                    pull(&mut one_b, &one_a);
+                    pull(&mut one_a, &one_b);
+                } else {
+                    pull(&mut one_a, &one_b);
+                    pull(&mut one_b, &one_a);
+                }
+                pull(&mut one_a, &one_b);
+                pull(&mut one_b, &one_a);
+
+                for one in [&one_a, &one_b] {
+                    let shown = |id| text(one, id);
+                    let both = if what == "moved" {
+                        "Our text, and more"
+                    } else {
+                        "text, and more"
+                    };
+                    assert_eq!(shown(BLOCK).as_deref(), Some(both), "{what}");
+                    assert_eq!(shown(NEW).as_deref(), Some("new"), "{what}");
+                    assert_eq!(one.read_parent(NEW).unwrap().as_deref(), Some(BLOCK));
+                    let trash = one.deleted_at_ms(NEW).unwrap().is_some();
+                    assert_eq!(trash, what != "moved", "{what}");
+                    let space = if trash { HOME } else { WORK };
+                    assert_eq!(one.space_of(NEW).as_deref(), Some(space), "{what}");
+                }
+            }
+        }
+    }
+
+    /// Each thing a device can write on such a page counts as a write on it, and
+    /// is there afterwards: on the page itself, and on a block below it, written
+    /// before the conversion or since.
+    #[test]
+    fn each_kind_of_write_outlives_an_older_removal_7901() {
+        type Write = fn(&mut LoroEngine, &str);
+        let writes: [(&str, Write); 8] = [
+            ("text", |one, id| {
+                one.apply_edit_via_diff_splice(id, "changed").unwrap();
+            }),
+            ("tag", |one, id| one.apply_add_tag(id, "TAG").unwrap()),
+            ("property", |one, id| {
+                one.apply_set_property(id, "stage", Some("9")).unwrap();
+            }),
+            ("alias", |one, id| {
+                one.apply_add_page_alias(id, "Other").unwrap();
+            }),
+            ("file", |one, id| {
+                let fields = AttachmentFields {
+                    filename: "a.png".to_owned(),
+                    mime_type: "image/png".to_owned(),
+                    fs_path: "a.png".to_owned(),
+                    size_bytes: 1,
+                    created_at: 1,
+                    content_hash: None,
+                };
+                one.apply_add_attachment(id, "FILE", &fields).unwrap();
+            }),
+            ("no tag", |one, id| one.apply_remove_tag(id, "OLD").unwrap()),
+            ("no property", |one, id| {
+                one.apply_set_property(id, "stage", None).unwrap();
+            }),
+            ("name of a file", |one, id| {
+                one.apply_rename_attachment(id, "OLD", "new.png").unwrap();
+            }),
+        ];
+        let holds = |one: &LoroEngine, id: &str| {
+            (
+                text(one, id),
+                one.read_tags(id).unwrap(),
+                prop(one, id, "stage"),
+                one.read_page_aliases(id).unwrap().unwrap_or_default(),
+                format!("{:?}", one.read_attachments(id).unwrap()),
+            )
+        };
+        let cases = [true, false].map(|moved| [true, false].map(|first| (moved, first)));
+        for (moved, written_first) in cases.into_iter().flatten() {
+            for id in [PAGE, BLOCK] {
+                for (what, write) in writes {
+                    let (mut a, mut b) = two_devices();
+                    a.doc(HOME).apply_add_tag(id, "OLD").unwrap();
+                    let fields = AttachmentFields {
+                        filename: "old.png".to_owned(),
+                        mime_type: "image/png".to_owned(),
+                        fs_path: "old.png".to_owned(),
+                        size_bytes: 1,
+                        created_at: 1,
+                        content_hash: None,
+                    };
+                    let doc = a.doc(HOME);
+                    doc.apply_add_attachment(id, "OLD", &fields).unwrap();
+                    b.sync(&a);
+                    if written_first {
+                        write(a.doc(HOME), id);
+                    }
+                    let mut one_a = a.join();
+                    if moved {
+                        b.move_page(HOME, WORK, 5);
+                    } else {
+                        b.doc(HOME).apply_delete_block(PAGE, "7").unwrap();
+                        remove_as_format_10_did(b.doc(HOME), PAGE);
+                    }
+                    if !written_first {
+                        write(&mut one_a, id);
+                    }
+                    let wrote = holds(&one_a, id);
+                    let mut one_b = b.join();
+                    for _ in 0..2 {
+                        pull(&mut one_b, &one_a);
+                        pull(&mut one_a, &one_b);
+                    }
+                    for one in [&one_a, &one_b] {
+                        let case = format!("{what} on {id}, {moved} {written_first}");
+                        // Taking a tag off is no reason to keep a page.
+                        if !moved && what == "no tag" {
+                            assert!(one.read_block(id).unwrap().is_none(), "{case}");
+                            continue;
+                        }
+                        assert_eq!(holds(one, id), wrote, "{case}");
+                        assert_eq!(one.deleted_at_ms(id).unwrap().is_none(), moved, "{case}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Two devices typed on one block of a page that a third moved before the
+    /// conversion, one of them without the other's words.
+    #[test]
+    fn what_two_devices_typed_on_a_moved_page_is_all_there_7901() {
+        for typed_first in [true, false] {
+            let (a, mut b) = two_devices();
+            let mut c = Old::new("dev-c");
+            c.sync(&a);
+            b.move_page(HOME, WORK, 5);
+            let (mut one_a, mut one_b, mut one_c) = (a.join(), b.join(), c.join());
+            one_a.apply_edit_via_diff_splice(BLOCK, "text A").unwrap();
+            if typed_first {
+                one_c.apply_set_property(PAGE, "stage", Some("1")).unwrap();
+            }
+            one_c.apply_edit_via_diff_splice(BLOCK, "text C").unwrap();
+            for _ in 0..2 {
+                pull(&mut one_a, &one_b);
+                pull(&mut one_c, &one_b);
+                pull(&mut one_b, &one_a);
+                pull(&mut one_b, &one_c);
+            }
+            pull(&mut one_a, &one_b);
+            for one in [&one_a, &one_b, &one_c] {
+                let whole = text(one, BLOCK).unwrap();
+                assert!(whole.contains('A') && whole.contains('C'), "{whole}");
+                assert_eq!(whole.matches("text").count(), 1, "{whole}");
+            }
+        }
+    }
+
+    /// C had what A typed on the old copy, and typed on. Whichever of the two
+    /// meets the move first, the words are on the page once.
+    #[test]
+    fn text_that_another_device_typed_on_is_on_a_moved_page_once_7901() {
+        for first in [0, 1] {
+            let (a, mut b) = two_devices();
+            let mut c = Old::new("dev-c");
+            c.sync(&a);
+            b.move_page(HOME, WORK, 5);
+            let (mut one_a, one_b, mut one_c) = (a.join(), b.join(), c.join());
+            one_a
+                .apply_edit_via_diff_splice(BLOCK, "text and more")
+                .unwrap();
+            pull(&mut one_c, &one_a);
+            one_c
+                .apply_edit_via_diff_splice(BLOCK, "text and more, and yet more")
+                .unwrap();
+            let mut ones = [one_a, one_c, one_b];
+            let update = ones[2].export_update_since(&ones[first].version_vector());
+            ones[first]
+                .import_with_changed_purged_tagscope(&update.unwrap())
+                .unwrap();
+            all_meet(&mut ones);
+            let whole = text(&ones[0], BLOCK);
+            assert_eq!(
+                whole.as_deref(),
+                Some("text and more, and yet more"),
+                "{first}"
+            );
+        }
+    }
+
+    /// B holds both copies of the page and merges them, with what C wrote on
+    /// the one that goes. The merge leaves that there, and C brings it over.
+    #[test]
+    fn what_a_merge_of_two_copies_left_behind_is_brought_over_7901() {
+        let (mut a, b) = two_devices();
+        let mut c = Old::new("dev-c");
+        c.sync(&b);
+        a.move_page(HOME, WORK, 5);
+        let mut moved_alone = Old::new("dev-d");
+        moved_alone
+            .doc(WORK)
+            .import(&a.doc(WORK).export_snapshot().unwrap())
+            .unwrap();
+        let (one_a, mut one_b, mut one_c) = (moved_alone.join(), b.join(), c.join());
+        one_c.apply_add_tag(BLOCK, "LATER").unwrap();
+        one_c.apply_edit_via_diff_splice(BLOCK, "text C").unwrap();
+        pull(&mut one_b, &one_c);
+        pull(&mut one_b, &one_a);
+
+        let mut ones = [one_b, one_c, one_a];
+        all_meet(&mut ones);
+        assert_eq!(text(&ones[0], BLOCK).as_deref(), Some("text C"));
+        assert!(
+            ones[0]
+                .read_tags(BLOCK)
+                .unwrap()
+                .contains(&"LATER".to_owned())
+        );
+    }
+
+    /// A page inside a page: both deleted for good before the update, the
+    /// inner one first, or the inner one alone.
+    #[test]
+    fn a_page_in_a_page_is_back_in_its_place_7901() {
+        const INNER: &str = "01HZ0000000000000000000P02";
+        for both in [true, false] {
+            let (mut a, mut b) = two_devices();
+            for (id, kind, parent, at) in [
+                ("NEXT", "content", PAGE, 1),
+                (INNER, "page", PAGE, 2),
+                ("LAST", "content", PAGE, 3),
+                (NEW, "content", INNER, 0),
+            ] {
+                let doc = a.doc(HOME);
+                doc.apply_create_block_at(id, kind, id, Some(parent), at)
+                    .unwrap();
+            }
+            b.sync(&a);
+            let home = b.doc(HOME);
+            home.apply_delete_block(PAGE, "7").unwrap();
+            remove_as_format_10_did(home, INNER);
+            if both {
+                remove_as_format_10_did(home, PAGE);
+            }
+            let (mut one_a, one_b) = (a.join(), b.join());
+            for id in [BLOCK, NEW] {
+                one_a.apply_edit_via_diff_splice(id, "typed").unwrap();
+            }
+            let mut ones = [one_a, one_b];
+            all_meet(&mut ones);
+            for one in &ones {
+                let lines = one.children_ordered_block_ids(Some(PAGE)).unwrap();
+                assert_eq!(lines, [BLOCK, "NEXT", INNER, "LAST"], "{both}");
+                assert_eq!(text(one, NEW).as_deref(), Some("typed"));
+            }
+        }
+    }
+
+    /// What was on the page as it moved is not part of what the other device
+    /// typed, and is no less there for that.
+    #[test]
+    fn text_from_before_a_move_stays_when_other_text_comes_to_it_7901() {
+        let (a, mut b) = two_devices();
+        b.doc(HOME)
+            .apply_edit_via_diff_splice(BLOCK, "milk, text")
+            .unwrap();
+        b.move_page(HOME, WORK, 5);
+        let mut one_a = a.join();
+        one_a
+            .apply_edit_via_diff_splice(BLOCK, "text, eggs")
+            .unwrap();
+        let mut ones = [one_a, b.join()];
+        all_meet(&mut ones);
+        assert_eq!(text(&ones[0], BLOCK).as_deref(), Some("milk, text, eggs"));
+    }
+
+    /// B moved the page before the update and deletes it, or its block, for
+    /// good after it, without what A wrote on the node it had moved away from.
+    #[test]
+    fn a_purge_of_a_moved_page_takes_nothing_it_had_not_seen_7901() {
+        type Write = fn(&mut LoroEngine);
+        let writes: [(&str, Write); 3] = [
+            (PAGE, |a| {
+                a.apply_edit_via_diff_splice(PAGE, "Page A").unwrap();
+            }),
+            (BLOCK, |a| {
+                a.apply_edit_via_diff_splice(BLOCK, "text A").unwrap();
+            }),
+            (NEW, |a| {
+                a.apply_create_block_at(NEW, "content", "A", Some(BLOCK), 0)
+                    .unwrap();
+            }),
+        ];
+        for (id, write) in writes {
+            for purged in [PAGE, BLOCK] {
+                let mut old = [Old::new("dev-a"), Old::new("dev-b")];
+                for (id, kind, parent) in [(PAGE, "page", None), (BLOCK, "content", Some(PAGE))] {
+                    let made = old[0]
+                        .doc(HOME)
+                        .apply_create_block_at(id, kind, "text", parent, 0);
+                    made.unwrap();
+                }
+                let [a, b] = &mut old;
+                b.sync(a);
+                b.move_page(HOME, WORK, 5);
+                let mut ones = [a.join(), b.join()];
+                write(&mut ones[0]);
+                ones[1].apply_delete_block(purged, "7").unwrap();
+                ones[1].apply_purge_block(purged).unwrap();
+                all_meet(&mut ones);
+                for one in &ones {
+                    let whole = text(one, id).unwrap_or_default();
+                    assert!(whole.contains('A'), "{id} of purged {purged}: {whole:?}");
+                    let trash = one.deleted_at_ms(id).unwrap().is_some();
+                    assert_eq!(trash, purged == PAGE || id != PAGE, "{id} of {purged}");
+                    assert_eq!(
+                        one.subtree(one.node_for(PAGE).unwrap()).len(),
+                        if id == NEW { 3 } else { 2 }
+                    );
+                }
+            }
+        }
+    }
+
+    /// Everything between them, until nothing is news.
+    fn all_meet(ones: &mut [LoroEngine]) {
+        let count = ones.len();
+        for _ in 0..3 {
+            for (to, from) in (0..count).flat_map(|to| (0..count).map(move |from| (to, from))) {
+                if to != from {
+                    let since = ones[to].version_vector();
+                    let update = ones[from].export_update_since(&since).unwrap();
+                    ones[to]
+                        .import_with_changed_purged_tagscope(&update)
+                        .unwrap();
+                }
+            }
+        }
+        for one in ones.iter() {
+            assert_eq!(one.doc.get_deep_value(), ones[0].doc.get_deep_value());
+        }
+    }
+
+    fn purge_as_format_10_did(old: &mut Old) {
+        let home = old.doc(HOME);
+        home.apply_delete_block(PAGE, "7").unwrap();
+        remove_as_format_10_did(home, PAGE);
+    }
+
+    /// Two devices take the page out of the same removal before they meet.
+    #[test]
+    fn what_two_devices_typed_on_a_purged_page_is_there_once_7901() {
+        let (a, mut b) = two_devices();
+        let mut c = Old::new("dev-c");
+        c.sync(&a);
+        purge_as_format_10_did(&mut b);
+        let (mut one_a, one_b, mut one_c) = (a.join(), b.join(), c.join());
+        for id in [PAGE, BLOCK] {
+            let before = text(&one_a, id).unwrap();
+            one_a
+                .apply_edit_via_diff_splice(id, &format!("{before}, and more"))
+                .unwrap();
+            one_c
+                .apply_edit_via_diff_splice(id, &format!("Our {before}"))
+                .unwrap();
+        }
+        pull(&mut one_a, &one_b);
+        pull(&mut one_c, &one_b);
+        let mut ones = [one_a, one_b, one_c];
+        all_meet(&mut ones);
+        assert_eq!(text(&ones[1], BLOCK).as_deref(), Some("Our text, and more"));
+        assert_eq!(text(&ones[1], PAGE).as_deref(), Some("Our Page, and more"));
+    }
+
+    /// The purge since the conversion saw all there was, the older one did not.
+    #[test]
+    fn an_older_purge_does_not_undo_a_later_one_7901() {
+        for by_c in [true, false] {
+            let (a, mut b) = two_devices();
+            let mut c = Old::new("dev-c");
+            c.sync(&a);
+            purge_as_format_10_did(&mut b);
+            let (mut one_a, one_b, mut one_c) = (a.join(), b.join(), c.join());
+            one_c.apply_edit_via_diff_splice(BLOCK, "typed").unwrap();
+            pull(&mut one_a, &one_c);
+            one_c.apply_purge_block(PAGE).unwrap();
+            pull(&mut one_c, &one_b);
+            let from = if by_c { &one_c } else { &one_b };
+            pull(&mut one_a, from);
+            let mut ones = [one_a, one_b, one_c];
+            all_meet(&mut ones);
+            for one in &ones {
+                // A device that heard of the older one first, and took the page
+                // out of it, has written on it: it is in the Trash.
+                let in_the_trash = one.deleted_at_ms(PAGE).unwrap().is_some();
+                assert_eq!((one.contains_block(PAGE), in_the_trash), (!by_c, !by_c));
+            }
+        }
+    }
+
+    /// Of a page that an older removal took, the lines keep their order, and a
+    /// block deleted for good on its own does not come back with it.
+    #[test]
+    fn a_page_out_of_an_older_removal_is_as_it_was_7901() {
+        const LINES: [&str; 3] = ["L1", "L2", "L3"];
+        const LATER: [&str; 3] = ["N1", "N2", "N3"];
+        for moved in [true, false] {
+            let (mut a, mut b) = two_devices();
+            for (n, id) in LINES.iter().enumerate() {
+                a.doc(HOME)
+                    .apply_create_block_at(id, "content", id, Some(PAGE), n + 1)
+                    .unwrap();
+            }
+            b.sync(&a);
+            if moved {
+                b.move_page(HOME, WORK, 5);
+            } else {
+                purge_as_format_10_did(&mut b);
+            }
+            let (mut one_a, one_b) = (a.join(), b.join());
+            let before = one_b
+                .children_ordered_block_ids(Some(PAGE))
+                .unwrap_or_default();
+            one_a.apply_edit_via_diff_splice("L2", "changed").unwrap();
+            for (n, id) in LATER.iter().enumerate() {
+                one_a
+                    .apply_create_block_at(id, "content", id, Some(PAGE), n + 4)
+                    .unwrap();
+            }
+            // The block on the moved page is another node, which nobody purged.
+            if !moved {
+                one_a.apply_purge_block(BLOCK).unwrap();
+            }
+            let gone = one_a
+                .apply_create_block_at("N4", "content", "secret", Some(PAGE), 0)
+                .and_then(|()| one_a.apply_purge_block("N4"));
+            gone.unwrap();
+
+            let mut ones = [one_a, one_b];
+            all_meet(&mut ones);
+
+            for one in &ones {
+                let lines = one.children_ordered_block_ids(Some(PAGE)).unwrap();
+                let first = if moved {
+                    &before[..]
+                } else {
+                    &LINES.map(String::from)
+                };
+                assert_eq!(lines, [first, &LATER.map(String::from)].concat());
+                assert_eq!(text(one, "L2").as_deref(), Some("changed"));
+            }
+        }
+    }
+
+    /// One device moved the page and put it below another one, which a second
+    /// device put below the page.
+    #[test]
+    fn a_moved_page_above_and_below_another_page_is_there_once_7901() {
+        const OTHER: &str = "01HZ0000000000000000000P02";
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME)
+            .apply_create_block_at(OTHER, "page", "Other", None, 1)
+            .unwrap();
+        b.sync(&a);
+        b.move_page(HOME, WORK, 5);
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+        one_a.apply_edit_via_diff_splice(BLOCK, "typed").unwrap();
+        one_a.apply_move_block(OTHER, Some(PAGE), 0).unwrap();
+        one_b.apply_move_block(PAGE, Some(OTHER), 0).unwrap();
+        let mut ones = [one_a, one_b];
+        all_meet(&mut ones);
+        for one in &ones {
+            assert_eq!(one.count_alive_blocks().unwrap(), 3, "each once");
+            assert_eq!(text(one, BLOCK).as_deref(), Some("typed"));
+        }
+    }
+
     /// A converted page is where its document was, since the move that brought
     /// it there, until a move after the conversion.
     #[test]
@@ -818,6 +1350,7 @@ mod tests {
         Drag(usize, usize, usize),
         /// To the other space.
         Move(usize, usize),
+        Purge(usize, usize),
         Sync(usize, usize),
         Convert(usize),
     }
@@ -833,6 +1366,7 @@ mod tests {
             1 => (n.clone(), n.clone()).prop_map(|(d, b)| Step::Trash(d, b)),
             3 => (n.clone(), n.clone(), n.clone()).prop_map(|(d, b, p)| Step::Drag(d, b, p)),
             3 => (n.clone(), n.clone()).prop_map(|(d, p)| Step::Move(d, p)),
+            1 => (n.clone(), n.clone()).prop_map(|(d, p)| Step::Purge(d, p)),
             4 => (n.clone(), n.clone()).prop_map(|(a, b)| Step::Sync(a, b)),
             1 => n.prop_map(Step::Convert),
         ]
@@ -903,131 +1437,201 @@ mod tests {
         }
     }
 
+    /// What [`any_history_across_the_conversion_ends_in_one_vault_7901`] asks
+    /// of one history.
+    fn ends_in_one_vault(steps: &[Step], names: usize) {
+        let mut devices: Vec<Device> = ["a", "b", "c"]
+            .map(|name| Device::Old(Box::new(Old::new(&format!("dev-{name}{names}")))))
+            .into();
+        let mut typed = Vec::new();
+        let mut tagged = Vec::new();
+        // What a device saw of what it deleted for good.
+        let mut purged = std::collections::HashSet::new();
+        let (mut moved_before, mut purged_before) = (false, false);
+        for (n, step) in steps.iter().enumerate() {
+            let at = i64::try_from(n).unwrap() + 1;
+            let new_id = format!("01HZ{n:0>22}");
+            match *step {
+                Step::Page(d) => {
+                    let space = [HOME, WORK][d / 3 % 2];
+                    let engine = devices[d % 3].at(space);
+                    engine
+                        .apply_create_block_at(&new_id, "page", "Page", None, 9)
+                        .unwrap();
+                    if matches!(devices[d % 3], Device::One(_)) {
+                        devices[d % 3]
+                            .at(space)
+                            .place_in_space(&new_id, space, at)
+                            .unwrap();
+                    }
+                }
+                Step::Block(d, p) => {
+                    if let Some((page, space)) = devices[d % 3].pick(p, true) {
+                        devices[d % 3]
+                            .at(&space)
+                            .apply_create_block_at(&new_id, "content", "", Some(&page), 9)
+                            .unwrap();
+                    }
+                }
+                Step::Text(d, b) => {
+                    // One in four is a title.
+                    if let Some((id, space)) = devices[d % 3].pick(b / 4, b % 4 == 3) {
+                        let engine = devices[d % 3].at(&space);
+                        let word = format!("<{n}>");
+                        let whole = text(engine, &id).unwrap() + &word;
+                        engine.apply_edit_via_diff_splice(&id, &whole).unwrap();
+                        typed.push((id, word, matches!(devices[d % 3], Device::One(_))));
+                    }
+                }
+                Step::Set(d, b) => {
+                    if let Some((id, space)) = devices[d % 3].pick(b, false) {
+                        devices[d % 3]
+                            .at(&space)
+                            .apply_set_property(&id, "stage", Some(&n.to_string()))
+                            .unwrap();
+                        let tag = format!("TAG{n}");
+                        devices[d % 3].at(&space).apply_add_tag(&id, &tag).unwrap();
+                        tagged.push((id, tag, matches!(devices[d % 3], Device::One(_))));
+                    }
+                }
+                Step::Trash(d, b) => {
+                    if let Some((id, space)) = devices[d % 3].pick(b, false) {
+                        devices[d % 3]
+                            .at(&space)
+                            .apply_delete_block(&id, "2026-01-01T00:00:00Z")
+                            .unwrap();
+                    }
+                }
+                Step::Drag(d, b, p) => {
+                    let device = &mut devices[d % 3];
+                    if let (Some((id, space)), Some((page, to))) =
+                        (device.pick(b, false), device.pick(p, true))
+                        && space == to
+                    {
+                        device
+                            .at(&space)
+                            .apply_move_block(&id, Some(&page), 0)
+                            .unwrap();
+                    }
+                }
+                Step::Move(d, p) => {
+                    if let Some((page, space)) = devices[d % 3].pick(p, true) {
+                        let to = if space == HOME { WORK } else { HOME };
+                        match &mut devices[d % 3] {
+                            Device::Old(old) => {
+                                moved_before = true;
+                                old.move_the_page(&page, &space, to, at);
+                            }
+                            Device::One(one) => one.place_in_space(&page, to, at).unwrap(),
+                        }
+                    }
+                }
+                Step::Purge(d, p) => {
+                    if let Some((page, space)) = devices[d % 3].pick(p / 4, p % 4 != 3) {
+                        let old = matches!(devices[d % 3], Device::Old(_));
+                        let doc = devices[d % 3].at(&space);
+                        for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
+                            let whole = text(doc, &id).unwrap_or_default();
+                            let tags = doc.read_tags(&id).unwrap();
+                            let on_it = typed.iter().chain(&tagged).filter(|(on, ..)| *on == id);
+                            let held =
+                                on_it.filter(|(_, w, _)| whole.contains(w) || tags.contains(w));
+                            purged.extend(held.map(|(_, what, _)| what.clone()));
+                        }
+                        doc.apply_delete_block(&page, "1").unwrap();
+                        if old {
+                            purged_before = true;
+                            remove_as_format_10_did(doc, &page);
+                        } else {
+                            doc.apply_purge_block(&page).unwrap();
+                        }
+                    }
+                }
+                Step::Sync(a, b) if a % 3 != b % 3 => {
+                    let mut from =
+                        std::mem::replace(&mut devices[b % 3], Device::One(Box::default()));
+                    devices[a % 3].pull(&mut from);
+                    from.pull(&mut devices[a % 3]);
+                    devices[b % 3] = from;
+                }
+                Step::Sync(..) => {}
+                Step::Convert(d) => devices[d % 3].convert(),
+            }
+        }
+        let mut ones: Vec<LoroEngine> = devices
+            .into_iter()
+            .map(|mut device| {
+                device.convert();
+                let Device::One(one) = device else {
+                    unreachable!()
+                };
+                *one
+            })
+            .collect();
+        for _ in 0..3 {
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                let bytes = ones[b].export_snapshot().unwrap();
+                ones[a].import_with_changed_blocks(&bytes).unwrap();
+                let bytes = ones[a].export_snapshot().unwrap();
+                ones[b].import_with_changed_blocks(&bytes).unwrap();
+            }
+        }
+        let shown = |one: &LoroEngine| {
+            let mut ids: Vec<String> = one
+                .live_blocks_preorder()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            let count = ids.len();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), count, "each block once");
+            ids.into_iter()
+                .map(|id| {
+                    (
+                        one.read_block(&id).unwrap(),
+                        one.space_of(&id),
+                        prop(one, &id, "stage"),
+                        one.read_tags(&id).unwrap(),
+                        one.read_deleted_at(&id).unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(shown(&ones[0]), shown(&ones[1]));
+        assert_eq!(shown(&ones[0]), shown(&ones[2]));
+        for (id, word, since) in &typed {
+            let whole = text(&ones[0], id).unwrap_or_default();
+            // Two devices can each bring a word to the copy a move made.
+            assert!(
+                moved_before || whole.matches(word).count() < 2,
+                "{id} doubled {word}: {whole}"
+            );
+            if (!(moved_before || purged_before) || *since) && !purged.contains(word) {
+                assert!(whole.contains(word), "{id} lost {word}: {whole}");
+            }
+        }
+        for (id, tag, since) in &tagged {
+            if (!(moved_before || purged_before) || *since) && !purged.contains(tag) {
+                assert!(
+                    ones[0].read_tags(id).unwrap().contains(tag),
+                    "{id} lost {tag}"
+                );
+            }
+        }
+    }
+
     proptest::proptest! {
         /// Three devices, each converted when it is: they end with one and the
         /// same vault, every page is once in it, and no word is lost that was
-        /// typed on a page nobody moved before the conversion.
+        /// typed after the conversion or, when nobody moved a page or deleted
+        /// one for good before it, at any time.
         #[test]
         fn any_history_across_the_conversion_ends_in_one_vault_7901(
             steps in proptest::collection::vec(step(), 1..60),
             names in 0..1000_usize,
         ) {
-            let mut devices: Vec<Device> = ["a", "b", "c"]
-                .map(|name| Device::Old(Box::new(Old::new(&format!("dev-{name}{names}")))))
-                .into();
-            let mut typed = Vec::new();
-            let mut moved_before = false;
-            for (n, step) in steps.iter().enumerate() {
-                let at = i64::try_from(n).unwrap() + 1;
-                let new_id = format!("01HZ{n:0>22}");
-                match *step {
-                    Step::Page(d) => {
-                        let space = [HOME, WORK][d / 3 % 2];
-                        let engine = devices[d % 3].at(space);
-                        engine.apply_create_block_at(&new_id, "page", "Page", None, 9).unwrap();
-                        if matches!(devices[d % 3], Device::One(_)) {
-                            devices[d % 3].at(space).place_in_space(&new_id, space, at).unwrap();
-                        }
-                    }
-                    Step::Block(d, p) => {
-                        if let Some((page, space)) = devices[d % 3].pick(p, true) {
-                            devices[d % 3].at(&space)
-                                .apply_create_block_at(&new_id, "content", "", Some(&page), 9)
-                                .unwrap();
-                        }
-                    }
-                    Step::Text(d, b) => {
-                        if let Some((id, space)) = devices[d % 3].pick(b, false) {
-                            let engine = devices[d % 3].at(&space);
-                            let word = format!("<{n}>");
-                            let whole = text(engine, &id).unwrap() + &word;
-                            engine.apply_edit_via_diff_splice(&id, &whole).unwrap();
-                            typed.push((id, word));
-                        }
-                    }
-                    Step::Set(d, b) => {
-                        if let Some((id, space)) = devices[d % 3].pick(b, false) {
-                            devices[d % 3].at(&space)
-                                .apply_set_property(&id, "stage", Some(&n.to_string()))
-                                .unwrap();
-                        }
-                    }
-                    Step::Trash(d, b) => {
-                        if let Some((id, space)) = devices[d % 3].pick(b, false) {
-                            devices[d % 3].at(&space)
-                                .apply_delete_block(&id, "2026-01-01T00:00:00Z")
-                                .unwrap();
-                        }
-                    }
-                    Step::Drag(d, b, p) => {
-                        let device = &mut devices[d % 3];
-                        if let (Some((id, space)), Some((page, to))) =
-                            (device.pick(b, false), device.pick(p, true))
-                            && space == to
-                        {
-                            device.at(&space).apply_move_block(&id, Some(&page), 0).unwrap();
-                        }
-                    }
-                    Step::Move(d, p) => {
-                        if let Some((page, space)) = devices[d % 3].pick(p, true) {
-                            let to = if space == HOME { WORK } else { HOME };
-                            match &mut devices[d % 3] {
-                                Device::Old(old) => {
-                                    moved_before = true;
-                                    old.move_the_page(&page, &space, to, at);
-                                }
-                                Device::One(one) => one.place_in_space(&page, to, at).unwrap(),
-                            }
-                        }
-                    }
-                    Step::Sync(a, b) if a % 3 != b % 3 => {
-                        let mut from = std::mem::replace(
-                            &mut devices[b % 3],
-                            Device::One(Box::default()),
-                        );
-                        devices[a % 3].pull(&mut from);
-                        from.pull(&mut devices[a % 3]);
-                        devices[b % 3] = from;
-                    }
-                    Step::Sync(..) => {}
-                    Step::Convert(d) => devices[d % 3].convert(),
-                }
-            }
-            let mut ones: Vec<LoroEngine> = devices
-                .into_iter()
-                .map(|mut device| {
-                    device.convert();
-                    let Device::One(one) = device else { unreachable!() };
-                    *one
-                })
-                .collect();
-            for _ in 0..3 {
-                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
-                    let bytes = ones[b].export_snapshot().unwrap();
-                    ones[a].import_with_changed_blocks(&bytes).unwrap();
-                    let bytes = ones[a].export_snapshot().unwrap();
-                    ones[b].import_with_changed_blocks(&bytes).unwrap();
-                }
-            }
-            let shown = |one: &LoroEngine| {
-                let mut ids: Vec<String> =
-                    one.live_blocks_preorder().iter().map(ToString::to_string).collect();
-                let count = ids.len();
-                ids.sort();
-                ids.dedup();
-                assert_eq!(ids.len(), count, "each block once");
-                ids.into_iter()
-                    .map(|id| (one.read_block(&id).unwrap(), one.space_of(&id), prop(one, &id, "stage"), one.read_deleted_at(&id).unwrap()))
-                    .collect::<Vec<_>>()
-            };
-            proptest::prop_assert_eq!(shown(&ones[0]), shown(&ones[1]));
-            proptest::prop_assert_eq!(shown(&ones[0]), shown(&ones[2]));
-            if !moved_before {
-                for (id, word) in &typed {
-                    let whole = text(&ones[0], id).unwrap_or_default();
-                    proptest::prop_assert!(whole.contains(word), "{id} lost {word}: {whole}");
-                }
-            }
+            ends_in_one_vault(&steps, names);
         }
     }
 }

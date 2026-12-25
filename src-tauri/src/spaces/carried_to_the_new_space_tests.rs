@@ -1661,10 +1661,9 @@ async fn a_drag_undone_after_the_move_arrived_stays_undone_7775() {
     ends_as(&a, &b, &page, &["1", "one", "two"]).await;
 }
 
-/// No doc has the page: the purge was one for good, and takes what B dragged
-/// there with it.
+/// B dragged a block onto the page A deleted for good: both are in the Trash.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
+async fn a_block_dragged_onto_a_page_purged_for_good_stays_in_the_trash_7901() {
     let (a, b, page, [_]) = plan().await;
     let other = a.page("Other", WORK).await;
     let dragged = a.block(&other, "dragged").await;
@@ -1676,16 +1675,17 @@ async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
     settle(&a, &b).await;
     for device in [&a, &b] {
         assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-        assert!(device.trash_times().await.is_empty(), "{}", device.id);
+        let trash: Vec<String> = device.trash_times().await.into_keys().collect();
+        assert_eq!(trash, ["1", "Plan", "dragged"], "{}", device.id);
     }
     assert_same_notes(&a, &b).await;
 }
 
 /// B dragged a block onto the page and deleted the page, or the block it is
-/// under there, for good, while A moved the page. B will not bring the block,
-/// and A must not wait for it.
+/// under there, for good, while A moved the page. The move is a write B had not
+/// seen on the page, and none on the block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_its_own_device_purged_on_a_moved_page_is_gone_7775() {
+async fn a_block_its_own_device_purged_on_a_moved_page_goes_with_what_was_purged_7775() {
     for whole_page in [true, false] {
         let (a, b, page, [one, _]) = plan().await;
         let other = a.page("Other", WORK).await;
@@ -1705,7 +1705,13 @@ async fn a_block_its_own_device_purged_on_a_moved_page_is_gone_7775() {
         for device in [&a, &b] {
             let ctx = format!("{}, the whole page: {whole_page}", device.id);
             assert_eq!(device.outline(&other).await, [""; 0], "{ctx}");
-            assert!(device.row(&dragged).await.is_none(), "{ctx}");
+            let trash: Vec<String> = device.trash_times().await.into_keys().collect();
+            let kept: &[&str] = if whole_page {
+                &["1", "2", "Plan", "dragged"]
+            } else {
+                &[]
+            };
+            assert_eq!(trash, kept, "{ctx}");
         }
         assert_same_notes(&a, &b).await;
     }

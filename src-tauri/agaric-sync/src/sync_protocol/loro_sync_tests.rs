@@ -3374,25 +3374,6 @@ fn engine_create(registry: &LoroEngineRegistry, space: &DocKey, id: &str, parent
         .expect("create");
 }
 
-/// A `blocks` row for `id`, soft-deleted at `deleted_at` when given.
-async fn sql_insert_block(
-    pool: &SqlitePool,
-    id: &str,
-    parent: Option<&str>,
-    deleted_at: Option<i64>,
-) {
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-         VALUES (?, 'content', 'from-A', ?, 1, ?)",
-    )
-    .bind(id)
-    .bind(parent)
-    .bind(deleted_at)
-    .execute(pool)
-    .await
-    .expect("insert block");
-}
-
 fn engine_vv(registry: &LoroEngineRegistry, space: &DocKey) -> Vec<u8> {
     registry.loro_vv(space).expect("the space has an engine")
 }
@@ -6650,10 +6631,10 @@ async fn a_new_spaces_pages_land_in_it_whatever_the_docs_order() {
     assert_eq!(space_of_page.as_deref(), Some(SPACE_A));
 }
 
-/// No op log holds the ops that keep a block from a peer's purge. While they
-/// are not saved, the import fails and its slot stays for the next boot.
+/// No op log holds the ops that take a block out of a removal. While they are
+/// not saved, no peer gets them, the import fails and its slot stays.
 #[tokio::test]
-async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
+async fn an_import_that_cannot_save_what_it_took_back_keeps_its_slot_7901() {
     let (pool, _dir) = fresh_pool().await;
     let space = DocKey::vault();
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
@@ -6661,13 +6642,24 @@ async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
     push_space_a(&pool, &a, &b).await;
     let from_vv = engine_vv(&b, &space);
     engine_create(&b, &space, BLOCK_B, Some(BLOCK_A));
-    sql_insert_block(&pool, BLOCK_B, Some(BLOCK_A), None).await;
     let bytes = {
         let mut guard = a.for_doc(&space, "device-A").expect("for_doc");
         let engine = guard.engine_mut();
-        engine.apply_purge_block(BLOCK_A).expect("purge");
+        engine.remove_block(BLOCK_A);
         engine.export_update_since(&from_vv).expect("export")
     };
+    let held = |device: &str, registry: &LoroEngineRegistry, bytes: &[u8]| {
+        let payload = agaric_engine::loro::engine::ImportPayload::Single(bytes);
+        let (_, _, hold) =
+            super::loro_sync::import_payload_into_engine(registry, device, &space, payload)
+                .unwrap();
+        (hold.is_some(), registry.has_open_checkpoint())
+    };
+    let copy = LoroEngineRegistry::new();
+    push_space_a(&pool, &b, &copy).await;
+    assert_eq!(held("device-C", &copy, &bytes), (true, true), "it wrote");
+    assert!(!copy.has_open_checkpoint(), "until the hold drops");
+    assert_eq!(held("device-C", &copy, &bytes), (false, false), "no news");
     sqlx::query(
         "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
          BEGIN SELECT RAISE(ABORT, 'no delta today'); END",
@@ -6676,13 +6668,8 @@ async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
     .await
     .expect("install the trigger");
 
-    let outcome = apply_remote(
-        &pool,
-        &b,
-        "device-B",
-        update_msg_3213(&space, from_vv, bytes),
-    )
-    .await;
+    let update = update_msg_3213(&space, from_vv, bytes);
+    let outcome = apply_remote(&pool, &b, "device-B", update).await;
 
     assert!(outcome.is_err(), "got {outcome:?}");
     assert_eq!(inbox_count_3213(&pool).await, 1);

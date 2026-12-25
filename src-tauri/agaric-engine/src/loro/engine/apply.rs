@@ -67,7 +67,7 @@ impl LoroEngine {
         // among current siblings and stamp `position` so later legacy ops can
         // convert against it. Used by historical op-log replay + engine tests.
         let parent = self.resolve_parent(block_id, parent_id);
-        let slot = self.legacy_slot(parent, position, block_id, self.node_for(block_id));
+        let slot = self.legacy_slot(parent, position, block_id, self.node_in_tree(block_id));
         self.create_block_impl(
             block_id,
             block_type,
@@ -92,7 +92,7 @@ impl LoroEngine {
         // `index` is a live-sibling slot from the frontend; translate to a tree
         // slot so soft-deleted siblings don't shift the placement.
         let parent = self.tree_parent_readonly(parent_id);
-        let tree_slot = self.live_tree_slot(parent, index, self.node_for(block_id), None);
+        let tree_slot = self.live_tree_slot(parent, index, self.node_in_tree(block_id), None);
         self.create_block_impl(block_id, block_type, content, parent_id, tree_slot, None)
     }
     /// [`Self::apply_create_block`] for a block seeded from its SQL row.
@@ -110,9 +110,13 @@ impl LoroEngine {
         sql_positions: &HashMap<String, i64>,
     ) -> Result<(), AppError> {
         let parent = self.resolve_parent(block_id, parent_id);
-        let slot = self.ranked_slot(parent, position, block_id, self.node_for(block_id), |id| {
-            sql_positions.get(id).copied()
-        });
+        let slot = self.ranked_slot(
+            parent,
+            position,
+            block_id,
+            self.node_in_tree(block_id),
+            |id| sql_positions.get(id).copied(),
+        );
         self.create_block_impl(
             block_id,
             block_type,
@@ -183,6 +187,9 @@ impl LoroEngine {
         slot: usize,
         legacy_position: Option<i64>,
     ) -> Result<(), AppError> {
+        // A replay reaches the create of what was deleted for good since.
+        let block_was_gone = self.take_back(block_id);
+        let was_gone = block_was_gone | parent_id.is_some_and(|parent| self.take_back(parent));
         // Re-apply path: node exists — update meta + content, reparent to slot.
         if let Some(node) = self.node_for(block_id) {
             // Mirror the move path: when the requested parent is not
@@ -199,6 +206,9 @@ impl LoroEngine {
                 AppError::validation(format!("loro: re-create block {block_id}: get_meta: {e}"))
             })?;
             self.write_node_identity(&meta, block_id, block_type)?;
+            if block_was_gone && self.delete_mark(node)?.is_some() {
+                self.clear_delete_mark(node)?;
+            }
             if let Some(pos) = legacy_position {
                 self.write_legacy_position(&meta, block_id, pos)?;
             }
@@ -217,17 +227,15 @@ impl LoroEngine {
                         ))
                     })?;
             }
-            // Re-place at the target slot. The node is already a child of
-            // `parent`, so the valid `mov_to` range is `0..children_count-1`.
-            let slot = clamp_slot(
-                slot,
-                tree.children_num(parent).unwrap_or(0).saturating_sub(1),
-            );
+            let slot = clamp_slot(slot, self.slots_for(node, parent));
             if let Err(e) = tree.mov_to(node, parent, slot) {
                 tracing::warn!(block_id, error = %e, "re-create: reparent skipped");
             }
             self.mark_sibling_order_current();
             self.doc.commit();
+            if was_gone {
+                self.rebuild_index();
+            }
             return Ok(());
         }
 
@@ -296,6 +304,7 @@ impl LoroEngine {
         // + O(K) sibling-rank scan) on this keystroke hot path. The returned
         // bytes and the `Ok(None)`-for-missing behaviour are identical to
         // `read_block(block_id)?.content`.
+        self.take_back(block_id);
         let current = self.read_block_content(block_id)?.ok_or_else(|| {
             AppError::validation(format!(
                 "loro: apply_edit_via_diff_splice: block {block_id} not found"
@@ -432,6 +441,7 @@ impl LoroEngine {
         new_parent_id: Option<&str>,
         new_position: i64,
     ) -> Result<(), AppError> {
+        self.take_back(block_id);
         let node = self.node_for(block_id).ok_or_else(|| {
             AppError::validation(format!("loro: move block: block {block_id} not found"))
         })?;
@@ -458,6 +468,7 @@ impl LoroEngine {
         new_parent_id: Option<&str>,
         index: usize,
     ) -> Result<(), AppError> {
+        self.take_back(block_id);
         let node = self.node_for(block_id).ok_or_else(|| {
             AppError::validation(format!("loro: move block: block {block_id} not found"))
         })?;
@@ -490,6 +501,7 @@ impl LoroEngine {
                 Some(TreeParentId::Root)
             }
             Some(pid) => {
+                self.take_back(pid);
                 if let Some(parent_node) = self.node_for(pid) {
                     self.pending_parent.remove(block_id);
                     Some(TreeParentId::Node(parent_node))
@@ -504,6 +516,13 @@ impl LoroEngine {
                 }
             }
         }
+    }
+    /// The last slot under `parent` that `mov_to` takes for `node`: a slot is one
+    /// among the other children, and a node that is there already is not one.
+    fn slots_for(&self, node: TreeID, parent: TreeParentId) -> usize {
+        let tree = self.tree();
+        let count = tree.children_num(parent).unwrap_or(0);
+        count - usize::from(count > 0 && tree.parent(node) == Some(parent))
     }
     /// Shared move implementation: place `node` at `slot` under `target` via
     /// `mov_to` (clamped to the valid range). `target == None` means the parent
@@ -528,17 +547,7 @@ impl LoroEngine {
             self.doc.commit();
             return Ok(());
         };
-        // Moving within the same parent shrinks the addressable range by one
-        // (the node vacates its slot); `mov_to` treats `index` as a slot among
-        // the other children, so clamp to `count - 1` in that case.
-        let already_child = self.tree().parent(node) == Some(target);
-        let count = self.tree().children_num(target).unwrap_or(0);
-        let max = if already_child {
-            count.saturating_sub(1)
-        } else {
-            count
-        };
-        let slot = clamp_slot(slot, max);
+        let slot = clamp_slot(slot, self.slots_for(node, target));
         let before = (target == TreeParentId::Root)
             .then(|| self.placed(block_id))
             .flatten();
@@ -590,7 +599,7 @@ impl LoroEngine {
         key: &str,
         value: &PropertyValue,
     ) -> Result<(), AppError> {
-        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
+        let props_root = self.root_to_write(BLOCK_PROPERTIES_ROOT, block_id);
         // Read first: a doc written before #7838 holds a regular container
         // here, which `ensure_mergeable_map` refuses.
         let block_props: LoroMap = match props_root.get(block_id) {
@@ -694,7 +703,7 @@ impl LoroEngine {
     /// also **convergent**: two peers concurrently adding the same tag
     /// write the same key and merge to one entry via per-key LWW.
     pub fn apply_add_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
-        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
+        let tags_root = self.root_to_write(BLOCK_TAGS_ROOT, block_id);
         match tags_slot(&tags_root, block_id, "add_tag")? {
             Some(TagsSlot::Map(tag_map)) => {
                 // Rename-aware re-key. A tag renamed after it was
@@ -977,7 +986,6 @@ impl LoroEngine {
     /// Clear the marks of the delete at `deleted_at` on `node` and below it,
     /// where a version that marked every block of a delete left some.
     fn take_back_delete(&self, node: TreeID, deleted_at: i64) -> Result<(), AppError> {
-        let tree = self.tree();
         let mut nodes = vec![node];
         while let Some(node) = nodes.pop() {
             if let Some(mark) = self.delete_mark(node)? {
@@ -986,7 +994,10 @@ impl LoroEngine {
                 }
                 self.clear_delete_mark(node)?;
             }
-            nodes.extend(tree.children(TreeParentId::Node(node)).unwrap_or_default());
+            nodes.extend(
+                self.children_of(TreeParentId::Node(node))
+                    .unwrap_or_default(),
+            );
         }
         Ok(())
     }
@@ -996,28 +1007,6 @@ impl LoroEngine {
         let meta = self.tree().get_meta(node).map_err(failed)?;
         meta.insert(FIELD_DELETED_AT, LoroValue::Null)
             .map_err(failed)
-    }
-    /// Mirrors `PurgeBlock`: the block and what is under it are gone from the
-    /// tree and from every read. The command writes one op for the block it
-    /// purges, so the whole subtree leaves the index here. A no-op for a block
-    /// the doc lacks.
-    pub fn apply_purge_block(&mut self, block_id: &str) -> Result<(), AppError> {
-        let Some(node) = self.node_for(block_id) else {
-            return Ok(());
-        };
-        let purged = self.collect_subtree_block_ids(node);
-        // A block another device keeps from this purge goes to the Trash of
-        // the space it was in, which only the block above may say.
-        let placed = self.placed(block_id);
-        self.keep_space(block_id, placed)?;
-        self.bury(node)
-            .map_err(|e| AppError::validation(format!("loro: purge block {block_id}: {e}")))?;
-        for id in &purged {
-            self.index.remove(id);
-            self.pending_parent.remove(id);
-        }
-        self.doc.commit();
-        Ok(())
     }
 }
 

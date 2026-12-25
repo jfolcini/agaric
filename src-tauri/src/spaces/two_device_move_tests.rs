@@ -13,6 +13,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::space::SpaceId;
+use agaric_sync::sync_protocol::types::SpaceVersionVector;
 
 pub(super) struct Device {
     pub(super) pool: SqlitePool,
@@ -54,7 +55,7 @@ impl Device {
         }
     }
 
-    fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
+    pub(super) fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
         &self.mat.loro_state().registry
     }
 
@@ -166,6 +167,27 @@ impl Device {
         // A write that follows finds the page of each block it brought.
         self.mat.flush_inbound_rebuilds().await.unwrap();
         Ok(())
+    }
+
+    /// What a pull tells the device it pulls from: what this one held.
+    pub(super) async fn tell(&self, from: &Device, held: Option<Vec<u8>>) {
+        use agaric_store::peer_refs;
+        let held: Vec<_> = held
+            .map(|vv| SpaceVersionVector {
+                space_id: DocKey::vault(),
+                vv,
+            })
+            .into_iter()
+            .collect();
+        let held = agaric_sync::sync_protocol::types::encode_persisted_loro_vvs(&held);
+        peer_refs::upsert_peer_ref(&from.pool, self.id)
+            .await
+            .unwrap();
+        let mut tx = from.pool.begin().await.unwrap();
+        peer_refs::update_loro_vv_bytes_in_tx(&mut tx, self.id, &held)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
     }
 
     /// The space the doc has `block` in.

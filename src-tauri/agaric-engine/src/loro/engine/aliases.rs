@@ -29,7 +29,7 @@ impl LoroEngine {
             )));
         }
         let page_map = self
-            .root_of(PAGE_ALIASES_ROOT, page_id)
+            .root_to_write(PAGE_ALIASES_ROOT, page_id)
             .ensure_mergeable_map(page_id)
             .map_err(|e| {
                 AppError::validation(format!("loro: add_page_alias page {page_id}: {e}"))

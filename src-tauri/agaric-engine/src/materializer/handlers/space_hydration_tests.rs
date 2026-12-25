@@ -1260,10 +1260,7 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
             .registry
             .for_doc(&doc_of(&space()), DEVICE_ID)
             .expect("s1");
-        guard
-            .engine_mut()
-            .apply_purge_block(RANKED[2])
-            .expect("the engine loses R3");
+        guard.engine_mut().remove_block(RANKED[2]);
     }
 
     let mut tx = pool.begin().await.expect("begin");
@@ -1311,8 +1308,7 @@ async fn a_repair_seeds_the_lost_block_and_ranks_its_siblings_as_the_doc_does() 
         .for_doc(&doc_of(&space()), DEVICE_ID)
         .expect("s1")
         .engine_mut()
-        .apply_purge_block(RANKED[3])
-        .expect("the engine loses it");
+        .remove_block(RANKED[3]);
     sqlx::query("UPDATE blocks SET position = 3 - position WHERE id IN (?, ?)")
         .bind(RANKED[0])
         .bind(RANKED[1])

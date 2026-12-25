@@ -986,8 +986,8 @@ async fn catchup_that_drops_a_block(
     (rows, kept)
 }
 
-/// A catch-up whose snapshot purged the parent of a block written
-/// here keeps the block and says so, as a pull session does.
+/// A catch-up whose snapshot purged the parent of a block written here keeps
+/// the parent and says so, as a pull session does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_catchup_that_keeps_local_text_says_so_6561() {
     let written = "01HZ000000000000000WRITE57";
@@ -1009,8 +1009,8 @@ async fn a_catchup_that_keeps_local_text_says_so_6561() {
 
     assert_eq!(kept, vec![vec!["doomed".to_owned()]]);
     assert!(
-        rows.iter().any(|id| id == written),
-        "the block written here keeps its row, got {rows:?}"
+        rows.iter().any(|id| id == "01HZ00000000000000000GONE57"),
+        "what it was written under keeps its row, got {rows:?}"
     );
 }
 

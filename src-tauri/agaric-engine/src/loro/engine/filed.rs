@@ -106,8 +106,15 @@ impl LoroEngine {
             .get_map(filed_root(base, self.filed_under(block_id)))
     }
 
+    /// [`Self::root_of`] for a write on the block, which brings back one that is
+    /// gone ([`Self::take_back`]).
+    pub(super) fn root_to_write(&mut self, base: &str, block_id: &str) -> LoroMap {
+        self.take_back(block_id);
+        self.root_of(base, block_id)
+    }
+
     fn filed_under(&self, block_id: &str) -> Option<u32> {
-        let node = self.node_for(block_id).filter(|_| !self.one_space)?;
+        let node = self.node_in_tree(block_id).filter(|_| !self.one_space)?;
         converted_from(node.peer)
     }
 
@@ -127,7 +134,7 @@ impl LoroEngine {
             self.doc
                 .get_map(filed_root(base, tag))
                 .for_each(|block_id, slot| {
-                    if self.filed_under(block_id) == tag {
+                    if self.filed_under(block_id) == tag && !self.gone_ids.contains_key(block_id) {
                         f(block_id, slot);
                     }
                 });

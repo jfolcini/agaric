@@ -1038,10 +1038,7 @@ mod tests {
     /// Drop `block` from the engine and nowhere else: a purge of the
     /// parent the engine still had it under, as in #5670's vault.
     fn lose_from_engine(mat: &Materializer, space: &str, block: &str) {
-        engine_of(mat, space)
-            .engine_mut()
-            .apply_purge_block(block)
-            .unwrap();
+        engine_of(mat, space).engine_mut().remove_block(block);
     }
 
     fn engine_children(mat: &Materializer, space: &str, parent: &str) -> Vec<String> {

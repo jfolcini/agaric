@@ -84,6 +84,8 @@ impl LoroEngine {
             pending_parent: HashMap::new(),
             one_space: self.one_space,
             converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: std::collections::HashMap::new(),
         };
         // Rebuild the `block_id → TreeID` index from the forked tree — the fork
         // copied the document but not `self`'s incrementally-maintained index.
@@ -136,7 +138,7 @@ impl LoroEngine {
     /// A copy of the doc with the history up to `frontier` alone. Loro's
     /// `fork_at` makes the same doc several times slower
     /// (`benches/engine_checkpoint_bench.rs`).
-    fn doc_as_of(&self, frontier: &Frontiers) -> Result<LoroDoc, AppError> {
+    pub(super) fn doc_as_of(&self, frontier: &Frontiers) -> Result<LoroDoc, AppError> {
         let read = |e: &dyn std::fmt::Display| {
             AppError::validation(format!("loro: read the doc as of {frontier:?}: {e}"))
         };

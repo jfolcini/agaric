@@ -97,14 +97,13 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Encrypted**: everything travels encrypted over UDP between your devices.
 - **Attachments** reach the other device with their bytes, checked against the hash they were added with; bytes a device already holds are not sent again.
   A file refused because its bytes were damaged is not asked for again until you press Sync, restart Agaric, or another device offers it.
-- **Blocks you added under a page another device purged** are kept.
-  If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
-  A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
-  A block the other device already had is kept the same way when you edited its text or gave it a tag or an attachment in that time; a page you renamed is kept as itself, without the blocks you did not touch.
-  When two devices each keep the same block, it has what both wrote.
-  Kept blocks sit directly under that page: a block between them that you did not touch is not kept.
-  What the other device had received before it deleted the page goes with the page.
-  A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.
+- **A page another device deleted for good** is kept in the Trash when you wrote on it something that device had not received.
+  If another device deletes a page and empties its Trash while this one, out of contact, adds a block to it, edits one, tags it or attaches a file, the next sync puts the page in the Trash on both, with all its blocks.
+  A toast on the device that wrote says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
+  A block dragged onto the page in that time is in the Trash with it.
+  Once you delete the page for good again it is gone, unless there is something newer on it.
+  Taking a tag or a file off a block does not keep the page.
+  A page nobody wrote on is gone from every device after its next sync.
 - **A page another device moved to another space** takes with it what you did on it here before the two synced, as if it had not moved: what both devices changed merges as it does on any other page.
   A property the new space does not define keeps its value.
   A sync that is cut off never leaves a page in two spaces or in none: a sync brings all of a device's changes or none of them.
