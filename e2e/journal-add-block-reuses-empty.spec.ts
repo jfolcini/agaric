@@ -87,3 +87,58 @@ test('a click on the empty part below a day starts a line, or takes its empty la
     'third',
   ])
 })
+
+test('a click below a line just written starts the next while the backend has not answered for it @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  const rows = page.locator('[data-testid="sortable-block"]')
+  const editor = page.locator('[data-testid="block-editor"]')
+  await expect(editor).toBeVisible()
+  await page.keyboard.type('first')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+      __answerCreates: () => void
+    }
+    const answered = new Promise<void>((resolve) => {
+      w.__answerCreates = resolve
+    })
+    const { invoke } = w.__TAURI_INTERNALS__
+    w.__TAURI_INTERNALS__.invoke = async (cmd, ...rest) => {
+      const result = await invoke(cmd, ...rest)
+      if (cmd === 'create_block') await answered
+      return result
+    }
+  })
+
+  const main = page.locator('#main-content')
+  const box = (await main.boundingBox()) as { width: number; height: number }
+  const clickBelow = () => main.click({ position: { x: box.width / 2, y: box.height - 40 } })
+  await clickBelow()
+  await expect(rows).toHaveCount(2)
+  await expect(editor).toBeVisible()
+  await page.keyboard.type('second')
+  await clickBelow()
+  await expect(rows).toHaveCount(3)
+  await expect(editor).toHaveText('')
+  await page.keyboard.type('third')
+  await page.evaluate(() =>
+    (window as unknown as { __answerCreates: () => void }).__answerCreates(),
+  )
+  await page.keyboard.press('Escape')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.locator('[data-testid="block-static"]')).toHaveText([
+    'first',
+    'second',
+    'third',
+  ])
+})
