@@ -1026,6 +1026,9 @@ pub async fn apply_reverse_in_tx(
         OpPayload::SetProperty(p) => {
             apply_reverse_set_property(tx, state, device_id, p).await?;
         }
+        // The first space a page got, taken back: no page is in no space. The
+        // undo of its create needs that space too, to find the page's doc.
+        OpPayload::DeleteProperty(p) if p.key == agaric_store::op::SPACE_PROPERTY_KEY => {}
         OpPayload::DeleteProperty(p) => {
             apply_reverse_delete_property(tx, state, device_id, p).await?;
         }
