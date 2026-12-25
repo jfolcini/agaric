@@ -14,6 +14,7 @@ use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
     apply_rename_attachment_via_loro, doc_with, resolve_doc_space,
 };
+use agaric_engine::apply::pages_cache::{PreOpState, maintain_pages_cache_counts_after_op};
 use agaric_engine::apply::property_defs::{
     apply_rename_property_key_via_loro, apply_rename_property_option_via_loro,
     apply_rewrite_properties_via_loro, apply_set_property_def_via_loro,
@@ -194,9 +195,9 @@ async fn reverse_move_preflight(
 /// Reverse a [`OpPayload::MoveBlock`] inside an existing transaction as a
 /// single inseparable unit: the current-state preflight
 /// ([`reverse_move_preflight`]), the raw `parent_id`/`position` UPDATE, the
-/// `page_id` / `space_id` re-derivation of the moved subtree, the engine move
-/// ([`reverse_move_in_engine`]) and the dense ranks of BOTH affected sibling
-/// groups.
+/// `page_id` / `space_id` re-derivation of the moved subtree and the recount of
+/// the pages it touches, the engine move ([`reverse_move_in_engine`]) and the
+/// dense ranks of BOTH affected sibling groups.
 ///
 /// The reverse-apply path ([`apply_reverse_in_tx`]) never enters `apply_op_tx`,
 /// so the ranks the forward path writes are written here: the raw UPDATE's
@@ -255,13 +256,13 @@ async fn reverse_move_block(
 
     // Read before the reparent below. A move changes both groups, the one it
     // leaves and the one it joins, so both are ranked again.
-    let old_parent_id: Option<String> = sqlx::query_scalar!(
-        "SELECT parent_id FROM blocks WHERE id = ?",
+    let before = sqlx::query!(
+        "SELECT parent_id, page_id FROM blocks WHERE id = ?",
         move_block_id_str
     )
-    .fetch_optional(&mut **tx)
-    .await?
-    .flatten();
+    .fetch_one(&mut **tx)
+    .await?;
+    let old_parent_id = before.parent_id;
 
     // Raw write of the PROVISIONAL `new_position`, which the ranks below replace.
     // The raw reparent UPDATE lives behind the `blocks`-owning engine crate
@@ -274,12 +275,15 @@ async fn reverse_move_block(
     )
     .await?;
 
-    // Refresh `page_id` AND `space_id` for the moved block and its
-    // descendants synchronously, mirroring `move_block_inner`. Without this sync
-    // update, callers reading right after commit see a stale `page_id` /
-    // `space_id` for the moved subtree until the async `RebuildPageIds`
-    // materializer task lands.
-    agaric_store::block_descendants::rederive_page_and_space_ids(tx, move_block_id_str).await?;
+    // As the forward move does: `page_id` and `space_id` of the moved subtree,
+    // and the counts of the pages it leaves, joins and links to, in this
+    // transaction. No background task recounts after a move.
+    let pre_state = PreOpState::Move {
+        block_id: move_block_id_str.to_owned(),
+        src_page: before.page_id,
+        old_parent_id: old_parent_id.clone(),
+    };
+    maintain_pages_cache_counts_after_op(tx, &pre_state, None).await?;
 
     // The engine moves the block and both groups take its ranks, trashed
     // siblings counted, as the forward move does.
