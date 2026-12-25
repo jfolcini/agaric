@@ -156,26 +156,11 @@ const not = (child: FilterExpr): FilterExpr => ({ type: 'Not', child })
 /** The days `filter` asks for; `null` when it asks for none. */
 function datePredicate({ op, values }: ColumnFilter, today: Date): DatePredicate | null {
   const [date = '', to = ''] = values
-  switch (op) {
-    case 'on': {
-      return { type: 'On', date }
-    }
-    case 'before': {
-      return { type: 'Before', date }
-    }
-    case 'after': {
-      return { type: 'After', date }
-    }
-    case 'during': {
-      return { type: 'Between', from: date, to }
-    }
-    case 'within': {
-      return resolveNamedDate(date, today)
-    }
-    default: {
-      return null
-    }
-  }
+  if (op === 'on') return { type: 'On', date }
+  if (op === 'before') return { type: 'Before', date }
+  if (op === 'after') return { type: 'After', date }
+  if (op === 'during') return { type: 'Between', from: date, to }
+  return op === 'within' ? resolveNamedDate(date, today) : null
 }
 
 function fieldExpr(filter: ColumnFilter, today: Date): FilterExpr | null {
@@ -207,6 +192,7 @@ const NUMBER_OPS = {
   gt: 'Gt',
   gte: 'Gte',
 } as const
+const isNumberOp = (op: ColumnFilterOp): op is keyof typeof NUMBER_OPS => op in NUMBER_OPS
 
 function dayPredicate(date: DatePredicate): PropertyPredicate | null {
   const day = (value: string) => ({ type: 'Date', value }) as const
@@ -236,6 +222,7 @@ function propertyPredicate(filter: ColumnFilter, today: Date): PropertyPredicate
   const [first = '', second = ''] = values
   const text = { type: 'Text', value: first } as const
   const number = (value: string) => ({ type: 'Num', value: Number(value) }) as const
+  if (isNumberOp(op)) return { type: NUMBER_OPS[op], value: number(first) }
   switch (op) {
     case 'set': {
       return { type: 'Exists' }
@@ -280,9 +267,6 @@ function propertyPredicate(filter: ColumnFilter, today: Date): PropertyPredicate
     case 'any':
     case 'none': {
       return null
-    }
-    default: {
-      return { type: NUMBER_OPS[op], value: number(first) }
     }
   }
 }
