@@ -29,6 +29,10 @@ use crate::loro::registry::LoroEngineRegistry;
 /// later one joins the list too, so no write in a doc is newer.
 pub const WHILE_WAITING: i64 = i64::MAX;
 
+/// The [`RecordedWrite::left_at`] of the place a move of this device's gave a
+/// block it took along. It counts only while no doc has the block.
+pub const AS_SEEDED: i64 = i64::MIN;
+
 /// One entry of `sync_deferred_purges.writes`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedWrite {

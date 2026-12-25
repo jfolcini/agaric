@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    RecordedWrite, WHILE_WAITING, record_what_a_drop_lost, record_writes,
+    AS_SEEDED, RecordedWrite, WHILE_WAITING, record_what_a_drop_lost, record_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
@@ -84,7 +84,12 @@ pub(super) async fn record_unseen_writes(
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
-        let writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
+        let left_at = if block.as_seeded {
+            AS_SEEDED
+        } else {
+            block.left_at.unwrap_or(0)
+        };
+        let writes = recorded(space_id, left_at, &block.writes);
         record_writes(tx, &block.block_id, edited, &writes).await?;
     }
     Ok(rewritten)
@@ -337,14 +342,27 @@ async fn apply_writes(
     let (deleted, left) = write_in_place(tx, engines, device_id, &last, seeded).await?;
     changed.extend(deleted);
     groups.extend(left);
+    changed.extend(rank_rows(tx, registry, device_id, &groups).await?);
+    Ok(changed)
+}
+
+/// Write the positions of the blocks under each parent of `groups` as its doc
+/// has them. Returns those blocks.
+async fn rank_rows(
+    tx: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    groups: &BTreeSet<(SpaceId, String)>,
+) -> Result<Vec<BlockId>, AppError> {
+    let mut ranked = Vec::new();
     for (space_id, parent) in groups {
-        let order = registry.with_engine(&space_id, device_id, |engine| {
-            engine.children_ordered_block_ids(Some(&parent))
+        let order = registry.with_engine(space_id, device_id, |engine| {
+            engine.children_ordered_block_ids(Some(parent))
         })??;
         agaric_engine::loro::projection::reproject_dense_positions(tx, &order).await?;
-        changed.extend(order.iter().map(|id| BlockId::from_trusted(id)));
+        ranked.extend(order.iter().map(|id| BlockId::from_trusted(id)));
     }
-    Ok(changed)
+    Ok(ranked)
 }
 
 /// Write each block's `writes` in the doc named with it, and the rows they
@@ -385,6 +403,10 @@ async fn write_in_place(
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, written).await?;
+    if !across.is_empty() {
+        // One that goes is seeded there from its rows, in their order.
+        rank_rows(tx, registry, device_id, &groups).await?;
+    }
     for (id, parent, after) in &across {
         if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
             groups.extend(from);
@@ -497,8 +519,8 @@ async fn writes_to_apply(
         write,
     } in last
     {
-        let superseded =
-            *left_at != WHILE_WAITING && since.iter().any(|later| later.same_slot(write));
+        let superseded = *left_at == AS_SEEDED
+            || *left_at != WHILE_WAITING && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?

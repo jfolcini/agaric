@@ -110,6 +110,9 @@ pub struct UnseenWrites {
     pub left_at: Option<i64>,
     /// This device created the block, and the purge never saw that.
     pub created: bool,
+    /// It did so by moving the block's page, and has not dragged it since: the
+    /// place among `writes` is none it chose.
+    pub as_seeded: bool,
     pub writes: Vec<BlockWrite>,
 }
 
@@ -470,7 +473,14 @@ impl LoroEngine {
             for (block_id, purge, left_at) in purged {
                 let created = purge.node.peer == own && purge.node.counter >= seen;
                 let mut writes = Vec::new();
+                let mut as_seeded = false;
                 if created {
+                    if self.moved_here_at(purge.node).is_some() {
+                        let since = reader.on(&block_id, purge.node)?;
+                        let dragged =
+                            |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
+                        as_seeded = !since.iter().any(dragged);
+                    }
                     // Its rows have the rest.
                     writes.extend(reader.place(&self.tree(), purge.node, seen));
                 } else {
@@ -481,6 +491,7 @@ impl LoroEngine {
                         block_id,
                         left_at,
                         created,
+                        as_seeded,
                         writes,
                     });
                 }
@@ -1445,6 +1456,7 @@ mod tests {
             block_id: block_id.to_owned(),
             left_at,
             created: false,
+            as_seeded: false,
             writes,
         }
     }
