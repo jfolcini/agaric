@@ -1,4 +1,4 @@
-# Session 5289 — what the query builder can say can be typed
+# Session 5310 — what the query builder can say can be typed
 
 Step 1 of #7858. The search box and query blocks read, through the one parser: comparisons and ranges on a property (`prop:rating>=4`, `prop:finished=2026-01-01..2026-06-30`), a page as its value (`prop:author=[[Ursula K. Le Guin]]`), a checkbox (`prop:done=true`), date ranges on `due:`, `scheduled:` and `edited:`, `created:`, `block-type:`, `links-to:[[…]]`, `linked-from:[[…]]`, and `NOT` before a filter or a group.
 
