@@ -548,7 +548,13 @@ impl LoroEngine {
                         as_seeded = !since.iter().any(dragged);
                     }
                     // Its rows have the rest.
-                    writes.extend(reader.place(&self.tree(), purge.node, seen));
+                    // The ones beside it went to the copy kept.
+                    let merged = self.above(purge.node).filter(|n| self.was_merged(*n));
+                    let tree = match merged {
+                        Some(_) => reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT),
+                        None => self.tree(),
+                    };
+                    writes.extend(reader.place(&tree, purge.node, seen));
                 } else {
                     writes.extend(reader.on(&block_id, purge.node)?);
                 }
@@ -664,6 +670,46 @@ impl LoroEngine {
             }
         }
         Ok((left, !carried.is_empty()))
+    }
+
+    /// Take what this device put under a copy of a block to the copy that was
+    /// kept, where the device that merged the two had not seen it: it is still
+    /// under the one that went. `before` is the index as it stood before the
+    /// import, when the doc `had` this much. Returns whether there was any.
+    pub(super) fn follow_kept_copies(
+        &mut self,
+        before: &HashMap<String, TreeID>,
+        had: &VersionVector,
+    ) -> Result<bool, AppError> {
+        let tree = self.tree();
+        let own = self.doc.peer_id();
+        let mut left: Vec<(&String, TreeID)> = Vec::new();
+        for (block_id, node) in before {
+            let placed_here = tree.get_last_move_id(node).is_some_and(|op| op.peer == own);
+            let under = self.above(*node).filter(|under| self.was_merged(*under));
+            let kept = under.and_then(|under| self.node_for(&self.block_id_of(under)?));
+            if !self.index.contains_key(block_id) && placed_here && kept.is_some() {
+                left.push((block_id, *node));
+            }
+        }
+        if left.is_empty() {
+            return Ok(false);
+        }
+        let then = fork_at(&self.doc, &self.doc.vv_to_frontiers(had))?;
+        let then = then.get_tree(super::BLOCKS_TREE_ROOT);
+        let mut places = Vec::new();
+        for (block_id, node) in left {
+            if let Some(BlockWrite::Place { parent, after }) = self.own_place_in(&then, node) {
+                places.push((block_id, node, parent, after));
+            }
+        }
+        // Left to right, so each block finds the one before it in place.
+        places.sort_by_key(|(_, _, _, after)| after.len());
+        for (block_id, node, parent, after) in &places {
+            self.index.insert((*block_id).clone(), *node);
+            self.place_after(block_id, parent, after)?;
+        }
+        Ok(!places.is_empty())
     }
 
     /// Write again what this device's seed of each of `unlinked` put in the
@@ -883,7 +929,7 @@ impl LoroEngine {
                 continue;
             }
             let purged = matches!(tree.is_node_deleted(&node), Ok(true)).then(|| {
-                let top = self.top_of(node);
+                let top = self.gone_with(node);
                 (self.block_id_of(top).unwrap_or_default(), self.left_at(top))
             });
             traces.push(NodeTrace {
@@ -955,7 +1001,7 @@ impl LoroEngine {
 
     /// The purge that took `node` was its page leaving for another space.
     pub(super) fn left_for_another_space(&self, node: TreeID) -> bool {
-        self.left_at(self.top_of(node)).is_some()
+        self.left_at(self.gone_with(node)).is_some()
     }
 
     /// When a move put the block of `node` there.
@@ -1000,6 +1046,33 @@ impl LoroEngine {
     fn top_of(&self, node: TreeID) -> TreeID {
         let nodes = std::iter::successors(Some(node), |node| self.above(*node));
         nodes.last().unwrap_or(node)
+    }
+
+    /// The node whose delete took `node`: [`Self::top_of`] it, or, under a copy
+    /// that was merged into another, of the one kept.
+    fn gone_with(&self, node: TreeID) -> TreeID {
+        let mut top = self.top_of(node);
+        while top != node && self.was_merged(top) {
+            let Some(kept) = self.kept_copy_of(top) else {
+                break;
+            };
+            top = self.top_of(kept);
+        }
+        top
+    }
+
+    /// The node the block of `merged` has, or the last it had here.
+    fn kept_copy_of(&self, merged: TreeID) -> Option<TreeID> {
+        let block_id = self.block_id_of(merged)?;
+        self.node_for(&block_id).or_else(|| {
+            let tree = self.tree();
+            let went = |node: &TreeID| self.lamport_of(tree.get_last_move_id(&self.top_of(*node))?);
+            tree.nodes()
+                .into_iter()
+                .filter(|node| self.block_id_of(*node).as_ref() == Some(&block_id))
+                .filter(|node| !self.was_merged(*node))
+                .max_by_key(|node| (went(node), *node))
+        })
     }
 
     /// How many ops this device has written in this doc.
@@ -1084,7 +1157,11 @@ impl LoroEngine {
             if !block_ids.contains(block_id.as_str()) {
                 continue;
             }
-            let top = self.top_of(node);
+            let top = self.gone_with(node);
+            // Under a copy that went: what put it there takes it to the one kept.
+            if !matches!(tree.is_node_deleted(&top), Ok(true)) {
+                continue;
+            }
             let Some(op) = tree.get_last_move_id(&top) else {
                 continue;
             };

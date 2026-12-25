@@ -533,6 +533,10 @@ impl LoroEngine {
             self.merge_twin_nodes(&twins);
             self.rebuild_index();
         }
+        if self.follow_kept_copies(&before, had)? {
+            merged = true;
+            self.rebuild_index();
+        }
         let kept = self.keep_unseen_local_blocks(&before)?;
         if !kept.is_empty() {
             self.rebuild_index();
