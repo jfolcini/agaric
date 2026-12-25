@@ -1796,6 +1796,31 @@ mod tests {
         }
     }
 
+    /// B took `P` away and back while A changed a value with a later clock: it
+    /// is not gone, so B's copy does not go over it.
+    #[test]
+    fn a_value_another_device_changed_meanwhile_is_not_put_back_7775() {
+        let (mut a, mut b) = pair();
+        leave(&mut b, 5);
+        for (id, kind, parent) in [("P", "page", None), ("OLD", "content", Some("P"))] {
+            b.apply_create_block(id, kind, "text", parent, 0).unwrap();
+        }
+        let value = |text: &str| PropertyValue::Str(text.to_owned());
+        b.apply_set_property_typed("OLD", "kind", &value("copied"))
+            .unwrap();
+        b.stamp_moved_at("P", 6).unwrap();
+        for n in 0..40 {
+            a.apply_create_block(&format!("N{n}"), "content", "n", None, 0)
+                .unwrap();
+        }
+        a.apply_set_property_typed("OLD", "kind", &value("by A"))
+            .unwrap();
+        pull(&a, &mut b);
+
+        let kept = b.read_property_typed("OLD", "kind").unwrap();
+        assert_eq!(kept, Some(value("by A")));
+    }
+
     /// B dragged a block off `P` before it heard that `P` had left with it, so
     /// the purge left B's node alone.
     #[test]
