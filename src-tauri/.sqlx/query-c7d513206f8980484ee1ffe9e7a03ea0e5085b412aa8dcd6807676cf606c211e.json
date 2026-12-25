@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS \"at!: i64\"\n           FROM sync_deferred_purges d, json_each(d.writes) w WHERE d.block_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "at!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c7d513206f8980484ee1ffe9e7a03ea0e5085b412aa8dcd6807676cf606c211e"
+}

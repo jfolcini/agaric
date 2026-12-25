@@ -13,6 +13,9 @@
 //! (a comparison that cannot be made included) is purged as before: a block
 //! the purge had seen must stay purged, or the two devices would trade it
 //! back and forth.
+//!
+//! A block whose page left for another space is not kept: it follows the page
+//! (`unseen.rs`).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -20,7 +23,7 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use loro::{ContainerTrait, Frontiers, ID, TreeID, TreeParentId};
 
-use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_i64, read_string, read_text};
+use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_string, read_text};
 
 /// A page in the Trash that now holds blocks a remote purge would have taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +43,11 @@ impl LoroEngine {
     ) -> Result<Vec<KeptLocalText>, AppError> {
         let unseen: HashSet<TreeID> = before
             .iter()
-            .filter(|(id, node)| !self.index.contains_key(*id) && self.purge_never_saw(**node))
+            .filter(|(id, node)| {
+                !self.index.contains_key(*id)
+                    && self.purge_never_saw(**node)
+                    && !self.left_for_another_space(**node)
+            })
             .map(|(_, node)| *node)
             .collect();
         let tree = self.tree();
@@ -79,166 +86,6 @@ impl LoroEngine {
             kept.push(KeptLocalText { page_id, title });
         }
         Ok(kept)
-    }
-
-    /// For each of `block_ids` a purge took from this doc: the time of the
-    /// move that had brought the purged node here ([`Self::stamp_moved_at`]),
-    /// and the text this device last wrote in it when the purge had not seen
-    /// that text. A page moved to another space is purged from this doc by
-    /// the device that moved it; the text still stands on the deleted node.
-    /// Of the nodes a block has had here, the one deleted last answers.
-    pub fn unseen_local_edits(
-        &self,
-        block_ids: &HashSet<&str>,
-    ) -> Vec<(String, Option<i64>, Option<String>)> {
-        let tree = self.tree();
-        let own = self.doc.peer_id();
-        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        let mut purged = Vec::new();
-        for node in tree.nodes() {
-            if !matches!(tree.is_node_deleted(&node), Ok(true)) {
-                continue;
-            }
-            let Ok(meta) = tree.get_meta(node) else {
-                continue;
-            };
-            let Ok(block_id) = read_string(&meta, super::FIELD_BLOCK_ID) else {
-                continue;
-            };
-            let mut deleted = node;
-            while let Some(TreeParentId::Node(parent)) = tree.parent(deleted) {
-                deleted = parent;
-            }
-            let delete_op = tree.get_last_move_id(&deleted);
-            let deleted_at = delete_op.and_then(|op| self.doc.get_change(op));
-            let (true, Some(delete_op), Some(deleted_at)) =
-                (block_ids.contains(block_id.as_str()), delete_op, deleted_at)
-            else {
-                continue;
-            };
-            let seen = self
-                .doc
-                .frontiers_to_vv(&Frontiers::from_id(delete_op))
-                .and_then(|vv| vv.get(&own).copied())
-                .unwrap_or(0);
-            let text = meta
-                .get(FIELD_CONTENT)
-                .and_then(|voc| voc.into_container().ok())
-                .filter(|content| {
-                    let unseen = usize::try_from(written.saturating_sub(seen));
-                    self.doc
-                        .get_changed_containers_in(ID::new(own, seen), unseen.unwrap_or(usize::MAX))
-                        .contains(&content.id())
-                })
-                .and_then(|_| read_text(&meta, FIELD_CONTENT).ok());
-            let moved_at = read_i64(&meta, super::FIELD_MOVED_AT).ok();
-            purged.push((deleted_at.lamport, block_id, moved_at, text));
-        }
-        // A block purged twice has two nodes here: the one purged last comes
-        // last, and it answers.
-        purged.sort_unstable();
-        let last: BTreeMap<String, (Option<i64>, Option<String>)> = purged
-            .into_iter()
-            .map(|(_, block_id, moved_at, text)| (block_id, (moved_at, text)))
-            .collect();
-        last.into_iter()
-            .map(|(block_id, (moved_at, text))| (block_id, moved_at, text))
-            .collect()
-    }
-
-    /// The delete that took each of `block_ids` from this doc, the last one
-    /// where a block has had more than one node here.
-    fn last_purges(&self, block_ids: &HashSet<&str>) -> BTreeMap<String, ID> {
-        let tree = self.tree();
-        let mut purges: BTreeMap<String, (loro::Lamport, ID)> = BTreeMap::new();
-        for node in tree.nodes() {
-            if !matches!(tree.is_node_deleted(&node), Ok(true)) {
-                continue;
-            }
-            let Ok(meta) = tree.get_meta(node) else {
-                continue;
-            };
-            let Ok(block_id) = read_string(&meta, super::FIELD_BLOCK_ID) else {
-                continue;
-            };
-            let mut deleted = node;
-            while let Some(TreeParentId::Node(parent)) = tree.parent(deleted) {
-                deleted = parent;
-            }
-            let delete_op = tree.get_last_move_id(&deleted);
-            let purge = delete_op.and_then(|op| self.doc.get_change(op));
-            let (true, Some(delete_op), Some(purge)) =
-                (block_ids.contains(block_id.as_str()), delete_op, purge)
-            else {
-                continue;
-            };
-            let last = purges.entry(block_id).or_insert((purge.lamport, delete_op));
-            *last = (*last).max((purge.lamport, delete_op));
-        }
-        purges.into_iter().map(|(id, (_, op))| (id, op)).collect()
-    }
-
-    /// The blocks of `block_ids` a purge took from this doc to whose tags or
-    /// attachments this device added without the purge having seen it. A
-    /// purge hides the tag and attachment maps it saw (`apply_purge_block`),
-    /// so the map this device wrote either still shows, or is the one the
-    /// purging device had, read from the doc as it stood before the purge.
-    /// The block is named when that map holds an entry the purging device's
-    /// did not. Of the nodes a block has had here, the one deleted last
-    /// answers.
-    pub fn additions_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<String> {
-        let own = self.doc.peer_id();
-        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        let mut before_purges: HashMap<ID, Option<loro::LoroDoc>> = HashMap::new();
-        let mut named = Vec::new();
-        for (block_id, delete_op) in self.last_purges(block_ids) {
-            let Some(before) = self.doc.frontiers_to_vv(&Frontiers::from_id(delete_op)) else {
-                continue;
-            };
-            let seen = before.get(&own).copied().unwrap_or(0);
-            let unseen = usize::try_from(written.saturating_sub(seen)).unwrap_or(usize::MAX);
-            let unseen = self
-                .doc
-                .get_changed_containers_in(ID::new(own, seen), unseen);
-            // No fork when this device wrote nothing the purge had not seen,
-            // and one for all the blocks a purge took.
-            let added = !unseen.is_empty()
-                && [super::BLOCK_TAGS_ROOT, super::BLOCK_ATTACHMENTS_ROOT]
-                    .iter()
-                    .any(|root| {
-                        let entries = |doc: &loro::LoroDoc| {
-                            let map = doc.get_map(*root).get(&block_id)?.into_container().ok()?;
-                            map.into_map().ok()
-                        };
-                        let shown = entries(&self.doc);
-                        let hidden = shown.is_none().then(|| {
-                            // The doc as of the delete itself: a purge takes
-                            // the node first and hides the maps after, and
-                            // Loro may hold both in one change with whatever
-                            // the purging device wrote before.
-                            let at = Frontiers::from_id(delete_op);
-                            let fork = before_purges
-                                .entry(delete_op)
-                                .or_insert_with(|| self.doc.fork_at(&at).ok());
-                            fork.as_ref().and_then(entries)
-                        });
-                        let had = hidden.flatten();
-                        let Some(map) =
-                            shown.or_else(|| had.as_ref().map(|had| self.doc.get_map(had.id())))
-                        else {
-                            return false;
-                        };
-                        let mut has_new = false;
-                        map.for_each(|key, _| {
-                            has_new |= had.as_ref().is_none_or(|had| had.get(key).is_none());
-                        });
-                        unseen.contains(&map.id()) && has_new
-                    });
-            if added {
-                named.push(block_id);
-            }
-        }
-        named
     }
 
     /// Write onto the node a block has now the text this device wrote on the
@@ -301,50 +148,6 @@ impl LoroEngine {
                 tracing::warn!(block_id, error = %e, "text written before a merge was not carried");
             }
         }
-    }
-
-    /// Of `block_ids`, those a purge here took from under a block a device
-    /// had put them under, without having seen that: each with the block it
-    /// was put under. A purge wins over a move (the block is not kept),
-    /// unless the purge was that block's page moving to another space: the
-    /// caller can tell. A block this device created there is not asked
-    /// about: the import kept it.
-    pub fn moves_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<(String, String)> {
-        // Nearly every sweep asks for none, and the answer reads every node.
-        if block_ids.is_empty() {
-            return Vec::new();
-        }
-        let tree = self.tree();
-        let block_id_of = |node: TreeID| {
-            let meta = tree.get_meta(node).ok()?;
-            read_string(&meta, super::FIELD_BLOCK_ID).ok()
-        };
-        let mut moved = Vec::new();
-        for node in tree.nodes() {
-            let (Some(placed), Some(TreeParentId::Node(parent))) =
-                (tree.get_last_move_id(&node), tree.parent(node))
-            else {
-                continue;
-            };
-            let mut deleted = parent;
-            while let Some(TreeParentId::Node(above)) = tree.parent(deleted) {
-                deleted = above;
-            }
-            let unseen = matches!(tree.is_node_deleted(&deleted), Ok(true))
-                && tree.get_last_move_id(&deleted).is_some_and(|delete_op| {
-                    let (delete, placed) =
-                        (Frontiers::from_id(delete_op), Frontiers::from_id(placed));
-                    matches!(self.doc.cmp_frontiers(&delete, &placed), Ok(None))
-                });
-            if let (true, Some(block_id), Some(under)) =
-                (unseen, block_id_of(node), block_id_of(parent))
-                && block_ids.contains(block_id.as_str())
-            {
-                moved.push((block_id, under));
-            }
-        }
-        moved.sort_unstable();
-        moved
     }
 
     /// This device created `node`, an ancestor of it was deleted, and that
@@ -461,64 +264,6 @@ mod tests {
         ids
     }
 
-    fn unseen(engine: &LoroEngine, ids: &[&str]) -> Vec<(String, String)> {
-        engine
-            .unseen_local_edits(&ids.iter().copied().collect())
-            .into_iter()
-            .filter_map(|(id, _, text)| Some((id, text?)))
-            .collect()
-    }
-
-    fn moved(engine: &LoroEngine, ids: &[&str]) -> Vec<(String, String)> {
-        engine.moves_a_purge_never_saw(&ids.iter().copied().collect())
-    }
-
-    const NONE: [(String, String); 0] = [];
-
-    /// B dragged a block of another page under `P` while A purged `P`.
-    #[test]
-    fn a_block_moved_under_a_block_the_purge_took_is_named_on_both_devices_7586() {
-        let (mut a, mut b) = pair();
-        b.apply_create_block("Q", "page", "Other page", None, 1)
-            .unwrap();
-        b.apply_create_block("MOVED", "content", "dragged on B", Some("Q"), 0)
-            .unwrap();
-        b.apply_create_block("NEW", "content", "written on B", Some("P"), 1)
-            .unwrap();
-        pull(&b, &mut a);
-        b.apply_move_block("MOVED", Some("P"), 1).unwrap();
-        a.apply_purge_block("P").unwrap();
-        assert_eq!(moved(&b, &["MOVED"]), NONE, "nothing is purged here yet");
-
-        pull(&a, &mut b);
-        pull(&b, &mut a);
-
-        for engine in [&a, &b] {
-            assert_eq!(
-                moved(engine, &["MOVED", "NEW", "OLD", "P"]),
-                [("MOVED".to_owned(), "P".to_owned())],
-                "the block moved there, and none created there or left alone"
-            );
-            assert_eq!(moved(engine, &["OLD"]), NONE, "only the blocks asked for");
-        }
-    }
-
-    #[test]
-    fn a_move_the_purge_had_seen_is_not_named_7586() {
-        let (mut a, mut b) = pair();
-        b.apply_create_block("Q", "page", "Other page", None, 1)
-            .unwrap();
-        b.apply_create_block("MOVED", "content", "dragged on B", Some("Q"), 0)
-            .unwrap();
-        b.apply_move_block("MOVED", Some("P"), 1).unwrap();
-        pull(&b, &mut a);
-        a.apply_purge_block("P").unwrap();
-
-        pull(&a, &mut b);
-
-        assert_eq!(moved(&b, &["MOVED"]), NONE);
-    }
-
     /// Both devices seeded `block` under a page a space move brought here.
     fn seeded_twice() -> (LoroEngine, LoroEngine) {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
@@ -566,148 +311,6 @@ mod tests {
     }
 
     #[test]
-    fn text_written_here_that_the_purge_never_saw_is_read_off_the_purged_block_7586() {
-        let (mut a, mut b) = pair();
-        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
-        a.apply_purge_block("P").unwrap();
-        assert_eq!(unseen(&b, &["OLD", "P"]), [], "nothing is purged here yet");
-
-        pull(&a, &mut b);
-
-        assert_eq!(
-            unseen(&b, &["OLD", "P"]),
-            [("OLD".to_owned(), "edited on B".to_owned())],
-            "the block B edited, and not the page it left alone"
-        );
-        assert_eq!(unseen(&b, &["P"]), [], "only the blocks asked for");
-        pull(&b, &mut a);
-        assert_eq!(unseen(&a, &["OLD", "P"]), [], "A wrote none of it");
-    }
-
-    #[test]
-    fn text_the_purge_had_seen_is_not_read_back_7586() {
-        let (mut a, mut b) = pair();
-        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
-        pull(&b, &mut a);
-        // B writes elsewhere after A saw its edit: the purge misses that only.
-        b.apply_edit_via_diff_splice("P", "Trip notes, renamed")
-            .unwrap();
-        a.apply_purge_block("OLD").unwrap();
-
-        pull(&a, &mut b);
-
-        assert_eq!(unseen(&b, &["OLD"]), []);
-    }
-
-    #[test]
-    fn the_node_purged_last_answers_for_a_block_purged_twice_7586() {
-        let (mut a, mut b) = pair();
-        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
-        a.apply_purge_block("P").unwrap();
-        pull(&a, &mut b);
-        // The page comes back to this doc and leaves again, all of it seen.
-        a.apply_create_block("P", "page", "Trip notes", None, 0)
-            .unwrap();
-        a.apply_create_block("OLD", "content", "edited on B", Some("P"), 0)
-            .unwrap();
-        pull(&a, &mut b);
-        pull(&b, &mut a);
-        a.apply_purge_block("P").unwrap();
-
-        pull(&a, &mut b);
-
-        assert_eq!(
-            unseen(&b, &["OLD"]),
-            [],
-            "the first purge's node no longer answers"
-        );
-    }
-
-    /// B added a tag or a file to blocks A then purged with their page: to a
-    /// block that had none (its map shows after the purge), and to one whose
-    /// map A knew and hid. A block B left alone is not named, nor is any
-    /// once A has seen the additions.
-    #[test]
-    fn a_tag_or_a_file_a_purge_never_saw_names_its_block_7586() {
-        let file = |name: &str| super::super::AttachmentFields {
-            filename: name.to_owned(),
-            mime_type: "image/png".to_owned(),
-            fs_path: name.to_owned(),
-            size_bytes: 1,
-            created_at: 1,
-            content_hash: None,
-        };
-        let all = ["BARE", "FILED", "OLD", "P", "TAGGED", "UNTOUCHED"];
-        let named =
-            |engine: &LoroEngine| engine.additions_a_purge_never_saw(&all.into_iter().collect());
-        let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
-        a.apply_create_block("P", "page", "Trip notes", None, 0)
-            .unwrap();
-        for id in ["BARE", "FILED", "OLD", "TAGGED", "UNTOUCHED"] {
-            a.apply_create_block(id, "content", "both have this", Some("P"), 0)
-                .unwrap();
-        }
-        a.apply_add_tag("TAGGED", "T1").unwrap();
-        a.apply_add_tag("UNTOUCHED", "T1").unwrap();
-        a.apply_add_attachment("FILED", "F1", &file("known.png"))
-            .unwrap();
-        a.apply_add_attachment("UNTOUCHED", "F2", &file("known.png"))
-            .unwrap();
-        // B receives A's ops as an update, and A imports nothing before it
-        // purges: Loro then holds A's purge in one change with all A wrote.
-        let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
-        pull(&a, &mut b);
-
-        b.apply_add_tag("BARE", "T2").unwrap();
-        b.apply_add_tag("TAGGED", "T2").unwrap();
-        b.apply_add_attachment("FILED", "F3", &file("added.png"))
-            .unwrap();
-        b.apply_add_attachment("OLD", "F4", &file("added.png"))
-            .unwrap();
-        assert_eq!(named(&b), Vec::<String>::new(), "nothing is purged yet");
-        a.apply_purge_block("P").unwrap();
-        pull(&a, &mut b);
-
-        assert_eq!(named(&b), ["BARE", "FILED", "OLD", "TAGGED"]);
-        assert_eq!(
-            b.additions_a_purge_never_saw(&["UNTOUCHED", "BARE"].into_iter().collect()),
-            ["BARE"],
-            "only the blocks asked for"
-        );
-
-        // A tag a third device added is not this device's to keep.
-        let (mut a, mut b) = pair();
-        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
-        pull(&a, &mut c);
-        c.apply_add_tag("OLD", "T3").unwrap();
-        pull(&c, &mut b);
-        b.apply_create_block("Q", "page", "B's own", None, 1)
-            .unwrap();
-        a.apply_purge_block("P").unwrap();
-        pull(&a, &mut b);
-        assert_eq!(named(&b), Vec::<String>::new());
-
-        // A tag B only took off adds nothing.
-        let (mut a, mut b) = pair();
-        a.apply_add_tag("OLD", "T1").unwrap();
-        pull(&a, &mut b);
-        b.apply_remove_tag("OLD", "T1").unwrap();
-        a.apply_purge_block("P").unwrap();
-        pull(&a, &mut b);
-        assert_eq!(named(&b), Vec::<String>::new());
-
-        // A purge that had seen the additions takes them.
-        let (mut a, mut b) = pair();
-        b.apply_add_tag("OLD", "T2").unwrap();
-        b.apply_add_attachment("OLD", "F4", &file("added.png"))
-            .unwrap();
-        pull(&b, &mut a);
-        a.apply_purge_block("P").unwrap();
-        pull(&a, &mut b);
-        assert_eq!(named(&b), Vec::<String>::new());
-    }
-
-    #[test]
     fn a_block_written_here_that_the_purge_never_saw_is_kept_in_the_trash_6561() {
         let (mut a, mut b) = pair();
         b.apply_create_block("NEW", "content", "written on B", Some("P"), 1)
@@ -749,6 +352,22 @@ mod tests {
             vec!["NEW", "NEWCHILD"],
             "the kept blocks reproject"
         );
+    }
+
+    /// A page that left for another space takes the block along, whatever way
+    /// it goes there.
+    #[test]
+    fn a_block_written_here_on_a_page_that_moved_is_not_put_in_the_trash_7775() {
+        let (mut a, mut b) = pair();
+        b.apply_create_block("NEW", "content", "written on B", Some("P"), 1)
+            .unwrap();
+        a.mark_left_at("P", 5, None).unwrap();
+        a.apply_purge_block("P").unwrap();
+
+        let delta = pull(&a, &mut b);
+
+        assert_eq!(delta.kept, []);
+        assert_eq!(ids(&delta.purged), ["NEW", "OLD", "P"]);
     }
 
     #[test]
