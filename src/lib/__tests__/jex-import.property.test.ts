@@ -9,7 +9,7 @@
  * round-trips its note count and titles.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { parseJex } from '@/lib/jex-import'
@@ -59,8 +59,8 @@ function noteItem(id: string, title: string): { name: string; data: Uint8Array }
 }
 
 describe('parseJex (property)', () => {
-  it('degrades gracefully on arbitrary bytes — never throws, always returns a result shape', () => {
-    fc.assert(
+  it('degrades gracefully on arbitrary bytes — never throws, always returns a result shape', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 4096 }), (bytes) => {
         const result = parseJex(bytes)
         expect(Array.isArray(result.notes)).toBe(true)
@@ -70,13 +70,13 @@ describe('parseJex (property)', () => {
     )
   })
 
-  it('round-trips note count and titles for a well-formed archive', () => {
+  it('round-trips note count and titles for a well-formed archive', async () => {
     // Space-free, non-empty titles so `parseJex`'s `.trim()` on the first line
     // is the identity and no note folds to the Untitled placeholder. Root-level
     // notes (empty parent_id) keep a bare, non-namespaced title.
     const arbTitle = fc.stringMatching(/^[a-zA-Z0-9]{1,20}$/)
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(arbTitle, { maxLength: 8 }), (titles) => {
         // Assign a unique 32-char id per note by index (Joplin ids are 32 hex
         // chars; digits suffice and stay unique).

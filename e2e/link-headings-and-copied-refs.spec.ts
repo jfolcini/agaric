@@ -160,7 +160,7 @@ test.describe('picking a heading after `[[Page#` @editor @pages', () => {
       const [beds] = await makePage(page, 'Garden', ['# Beds'])
       const [host] = await makePage(page, 'Host', ['old'])
       await openSource(page, 'Host')
-      await page.keyboard.press('Shift+Home')
+      await pressUntil(page, ['Shift+Home'], ({ from, to }) => from < to)
       await page.keyboard.type(text, { delay: 20 })
       await expect(options(page)).toHaveText([/Beds/, /Garden/])
       await page.keyboard.press('Enter')
@@ -176,8 +176,29 @@ async function openSource(page: Page, title: string): Promise<void> {
   await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click()
   // The buffer focuses itself once it is ready; keys sent before then are lost.
   await expect(page.getByTestId('page-source-editor')).toBeFocused()
-  await page.keyboard.press('Control+Home')
-  await page.keyboard.press('End')
+  await pressUntil(page, ['Control+Home', 'End'], ({ to }) => to > 1)
+}
+
+/**
+ * Press `keys` until the buffer's own selection is the one meant: just after
+ * focus ProseMirror writes its selection back to the DOM, which undoes a move
+ * it has not read yet.
+ */
+async function pressUntil(
+  page: Page,
+  keys: string[],
+  reached: (selection: { from: number; to: number }) => boolean,
+): Promise<void> {
+  await expect(async () => {
+    for (const key of keys) await page.keyboard.press(key)
+    const selection = await page.getByTestId('page-source-editor').evaluate((dom) => {
+      const { from, to } = (
+        dom as unknown as { editor: { state: { selection: { from: number; to: number } } } }
+      ).editor.state.selection
+      return { from, to }
+    })
+    expect(reached(selection)).toBe(true)
+  }).toPass()
 }
 
 test.describe('a copied block reference @editor @pages', () => {
@@ -185,8 +206,8 @@ test.describe('a copied block reference @editor @pages', () => {
     await openPage(page, 'Getting Started')
     await page.locator(`[data-block-id="${COPIED}"]`).first().click({ button: 'right' })
     await page.getByRole('menuitem', { name: /Copy block reference/ }).click()
-    const copied = await readClipboard(page)
-    expect(copied).toBe(`((${COPIED}))`)
+    const copied = `((${COPIED}))`
+    await expect.poll(() => readClipboard(page)).toBe(copied)
 
     for (const opened of ['((', '[[']) {
       const id = await newBlock(page, 'Quick Notes')

@@ -5,7 +5,7 @@
  */
 
 import { renderHook } from '@testing-library/react'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { makePage } from '@/__tests__/fixtures'
@@ -286,9 +286,9 @@ describe('duplicate titles (#4709)', () => {
 describe('pageBrowserRowKey', () => {
   // The virtualizer keys rows with it: two rows sharing a key share one DOM
   // node and one measured size.
-  it('keys every row apart, bookmarked, namespaced and duplicate titles included', () => {
+  it('keys every row apart, bookmarked, namespaced and duplicate titles included', async () => {
     const titles = ['a', 'b', 'a/x', 'a/x/y', 'b/', '/c', 'folder:a']
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ title: fc.constantFrom(...titles), starred: fc.boolean() }), {
           maxLength: 10,

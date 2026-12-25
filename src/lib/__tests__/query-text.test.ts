@@ -3,7 +3,7 @@
  * and the filter each token compiles to.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { FilterExpr, FilterPrimitive, LastEditedSpec } from '@/lib/bindings'
@@ -120,7 +120,7 @@ describe('isLegacyQueryText', () => {
 
   // The search serializer writes `tag:#x`, so a search-syntax text written
   // back by it can never turn legacy.
-  it('stays the search syntax through a parse and serialize round trip', () => {
+  it('stays the search syntax through a parse and serialize round trip', async () => {
     const word = fc.constantFrom(
       'tag:work',
       'tag:#work',
@@ -154,7 +154,7 @@ describe('isLegacyQueryText', () => {
         .map((parts) => parts.flat().join('')),
       fc.string({ maxLength: 30 }),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(text, (s) => {
         fc.pre(!isLegacyQueryText(s))
         expect(isLegacyQueryText(serialize(readQueryText(s).ast))).toBe(false)
@@ -877,7 +877,7 @@ describe('filterToQueryText: the text the builder saves', () => {
     })
   })
 
-  it('never writes a text that reads back as another filter, or as the older text', () => {
+  it('never writes a text that reads back as another filter, or as the older text', async () => {
     const value = fc.oneof(
       fc.constantFrom('done', 'in progress', '5', 'a*b', 'x type:y', 'tag:z', '"q"', 'a}}b', ''),
       fc.string({ maxLength: 12 }),
@@ -943,7 +943,7 @@ describe('filterToQueryText: the text the builder saves', () => {
     }))
     let written = 0
     let writtenWithOr = 0
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.array(leaf, { maxLength: 4 }).map((primitives) => built(...primitives)),

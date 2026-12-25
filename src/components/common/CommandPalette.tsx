@@ -36,7 +36,7 @@
 
 import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -291,9 +291,9 @@ export function PaletteBody({
     if (route != null) enterModeWithQuery(route.next, route.q)
   }, [query, mode, enterModeWithQuery])
 
-  // Autofocus before paint via useLayoutEffect: useEffect runs after paint,
-  // leaving a one-frame flash where the caret jumps in.
-  useLayoutEffect(() => {
+  // Not a layout effect: a sheet that closes as this one opens holds the focus
+  // until its own effects are cleaned up, and would take it back.
+  useEffect(() => {
     inputRef.current?.focus()
   }, [])
 

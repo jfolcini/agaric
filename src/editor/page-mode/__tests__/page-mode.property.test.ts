@@ -59,7 +59,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Fragment, Node as PMNode } from '@tiptap/pm/model'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { computeContentDelta } from '@/editor/content-delta'
@@ -1405,7 +1405,7 @@ function expectListsHeld(ed: Editor, page: MockPage, lists: PageLists): void {
 describe('page mode against the mock backend', () => {
   it('keeps the backend equal to the document, ids on their text, and peers’ changes', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         rowsArb,
         fc.array(stepArb, { minLength: 1, maxLength: 14 }),
         async (rows, steps) => {

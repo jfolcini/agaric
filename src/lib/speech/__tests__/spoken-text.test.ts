@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
 import { parse } from '@/editor/markdown-serializer'
@@ -389,7 +389,7 @@ function arbResolvers(ids: readonly string[]): fc.Arbitrary<SpokenTextResolvers>
 }
 
 describe('spokenUtterances — properties', () => {
-  it('never speaks a ULID, a truncated one, or an unresolved-label shape', () => {
+  it('never speaks a ULID, a truncated one, or an unresolved-label shape', async () => {
     const arbCase = fc.array(arbUlid, { minLength: 1, maxLength: 4 }).chain((ids) =>
       fc.record({
         ids: fc.constant(ids),
@@ -398,7 +398,7 @@ describe('spokenUtterances — properties', () => {
         state: fc.constantFrom(null, 'TODO', 'DONE'),
       }),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(arbCase, ({ ids, resolvers: using, lines, state }) => {
         const text = spokenUtterances([block(lines.join('\n'), state)], using, t)
           .map((u) => u.text)
@@ -426,8 +426,8 @@ describe('splitUtteranceText — properties', () => {
     )
     .map((parts) => parts.join(''))
 
-  it('rejoins to the input, keeps every chunk within the limit and every pair whole', () => {
-    fc.assert(
+  it('rejoins to the input, keeps every chunk within the limit and every pair whole', async () => {
+    await fc.assert(
       fc.property(arbText, fc.integer({ min: 2, max: 16 }), (text, max) => {
         const chunks = splitUtteranceText(text, max)
         expect(chunks.join('')).toBe(text)
@@ -441,13 +441,13 @@ describe('splitUtteranceText — properties', () => {
     )
   })
 
-  it('holds at the real limit', () => {
+  it('holds at the real limit', async () => {
     const arbLong = fc
       .array(fc.oneof(fc.constantFrom(' ', '. ', '😀'), fc.stringMatching(/^[a-z]{1,400}$/)), {
         maxLength: 60,
       })
       .map((parts) => parts.join(''))
-    fc.assert(
+    await fc.assert(
       fc.property(arbLong, (text) => {
         const chunks = splitUtteranceText(text)
         expect(chunks.join('')).toBe(text)

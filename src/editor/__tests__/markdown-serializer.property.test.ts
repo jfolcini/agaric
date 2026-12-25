@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { markSetFromMarks, parse, serialize } from '@/editor/markdown-serializer'
@@ -598,8 +598,8 @@ function hasStructuralAmbiguity(doc: DocNode): boolean {
 // -- Properties ---------------------------------------------------------------
 
 describe('property: parse safety', () => {
-  it('parse never throws for any string input', () => {
-    fc.assert(
+  it('parse never throws for any string input', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 0, maxLength: 200 }), (s) => {
         // Lines with \n are valid — they become multi-paragraph docs
         const result = parse(s)
@@ -609,8 +609,8 @@ describe('property: parse safety', () => {
     )
   })
 
-  it('parse never throws for markdown-shaped strings', () => {
-    fc.assert(
+  it('parse never throws for markdown-shaped strings', async () => {
+    await fc.assert(
       fc.property(arbMarkdownString, (s) => {
         const result = parse(s)
         expect(result.type).toBe('doc')
@@ -621,8 +621,8 @@ describe('property: parse safety', () => {
 })
 
 describe('property: serialize safety', () => {
-  it('serialize never throws for any valid doc', () => {
-    fc.assert(
+  it('serialize never throws for any valid doc', async () => {
+    await fc.assert(
       fc.property(arbDoc, (d) => {
         const result = serialize(d)
         expect(typeof result).toBe('string')
@@ -633,8 +633,8 @@ describe('property: serialize safety', () => {
 })
 
 describe('property: round-trip (text → doc → text stabilizes)', () => {
-  it('serialize(parse(s)) produces a stable fixed point: the canonicalized form re-parses unchanged', () => {
-    fc.assert(
+  it('serialize(parse(s)) produces a stable fixed point: the canonicalized form re-parses unchanged', async () => {
+    await fc.assert(
       fc.property(
         arbMarkdownString.filter((s) => !s.includes('\\#') && !s.includes('\\`')),
         (s) => {
@@ -665,8 +665,8 @@ describe('property: round-trip (text → doc → text stabilizes)', () => {
     )
   })
 
-  it('idempotent: serialize(parse(serialize(parse(s)))) === serialize(parse(s))', () => {
-    fc.assert(
+  it('idempotent: serialize(parse(serialize(parse(s)))) === serialize(parse(s))', async () => {
+    await fc.assert(
       fc.property(arbMarkdownString, (s) => {
         const once = serialize(parse(s))
         const twice = serialize(parse(once))
@@ -678,8 +678,8 @@ describe('property: round-trip (text → doc → text stabilizes)', () => {
 })
 
 describe('property: round-trip (doc → text → doc)', () => {
-  it('parse(serialize(normalize(doc))) equals normalize(doc) for docs without structural ambiguities', () => {
-    fc.assert(
+  it('parse(serialize(normalize(doc))) equals normalize(doc) for docs without structural ambiguities', async () => {
+    await fc.assert(
       fc.property(
         arbDoc.filter((d) => {
           const n = normalizeDoc(d)
@@ -698,8 +698,8 @@ describe('property: round-trip (doc → text → doc)', () => {
 })
 
 describe('property: content preservation', () => {
-  it('all ULID token IDs survive a round-trip', () => {
-    fc.assert(
+  it('all ULID token IDs survive a round-trip', async () => {
+    await fc.assert(
       fc.property(arbDoc, (d) => {
         const md = serialize(d)
         // Every ULID that was in the original doc should appear in the markdown
@@ -724,8 +724,8 @@ describe('property: content preservation', () => {
     )
   })
 
-  it('text content is preserved across parse→serialize (no silent data loss)', () => {
-    fc.assert(
+  it('text content is preserved across parse→serialize (no silent data loss)', async () => {
+    await fc.assert(
       fc.property(
         arbMarkdownString.filter(
           (s) =>
@@ -748,8 +748,8 @@ describe('property: content preservation', () => {
 })
 
 describe('property: structural invariants', () => {
-  it('parse always produces doc with valid block-level children', () => {
-    fc.assert(
+  it('parse always produces doc with valid block-level children', async () => {
+    await fc.assert(
       fc.property(arbMarkdownString, (s) => {
         const result = parse(s)
         if (result.content) {
@@ -775,8 +775,8 @@ describe('property: structural invariants', () => {
     )
   })
 
-  it('serialize output round-trips for normalized docs without structural ambiguities', () => {
-    fc.assert(
+  it('serialize output round-trips for normalized docs without structural ambiguities', async () => {
+    await fc.assert(
       fc.property(
         arbDoc.filter((d) => {
           const n = normalizeDoc(d)
@@ -793,8 +793,8 @@ describe('property: structural invariants', () => {
     )
   })
 
-  it('parse result text nodes always have non-empty text', () => {
-    fc.assert(
+  it('parse result text nodes always have non-empty text', async () => {
+    await fc.assert(
       fc.property(arbMarkdownString, (s) => {
         const result = parse(s)
         if (!result.content) return
@@ -811,8 +811,8 @@ describe('property: structural invariants', () => {
     )
   })
 
-  it('serialized output has one blank line between paragraphs (two newlines per separator)', () => {
-    fc.assert(
+  it('serialized output has one blank line between paragraphs (two newlines per separator)', async () => {
+    await fc.assert(
       fc.property(arbDoc, (d) => {
         const md = serialize(d)
         if (!d.content || d.content.length === 0) {
@@ -833,8 +833,8 @@ describe('property: structural invariants', () => {
 // -- code block fence variable-length ---------------------------------
 
 describe('property: code block round-trip handles backtick content', () => {
-  it('serialize(parse(serialize(codeBlock))) is a fixed point — no truncation', () => {
-    fc.assert(
+  it('serialize(parse(serialize(codeBlock))) is a fixed point — no truncation', async () => {
+    await fc.assert(
       fc.property(arbCodeBlock, (block) => {
         const md = serialize({ type: 'doc', content: [block] })
         const reparsed = parse(md)
@@ -849,8 +849,8 @@ describe('property: code block round-trip handles backtick content', () => {
     )
   })
 
-  it('emitted fence is always longer than the longest backtick run in content', () => {
-    fc.assert(
+  it('emitted fence is always longer than the longest backtick run in content', async () => {
+    await fc.assert(
       fc.property(arbCodeBlock, (block) => {
         const md = serialize({ type: 'doc', content: [block] })
         // The emitted markdown begins with a run of backticks (the opening fence)
@@ -893,8 +893,8 @@ const arbDelimiterExtreme: fc.Arbitrary<string> = fc
   .map(([delim, n, m, text]) => `${delim.repeat(n)}${text}${delim.repeat(m)}`)
 
 describe('property: delimiter-collision extremes round-trip (#1333)', () => {
-  it('serialize(parse(s)) is a stable fixed point for long single-family delimiter runs', () => {
-    fc.assert(
+  it('serialize(parse(s)) is a stable fixed point for long single-family delimiter runs', async () => {
+    await fc.assert(
       fc.property(arbDelimiterExtreme, (s) => {
         // Reuse the canonical-fixed-point pattern from the text→doc→text suite:
         // anchor at md1 (the form written back to storage) and assert the next
@@ -908,8 +908,8 @@ describe('property: delimiter-collision extremes round-trip (#1333)', () => {
     )
   })
 
-  it('text content is preserved across parse→serialize for delimiter extremes (no data loss)', () => {
-    fc.assert(
+  it('text content is preserved across parse→serialize for delimiter extremes (no data loss)', async () => {
+    await fc.assert(
       fc.property(
         // Escaped #/``` can legitimately produce heading/code-fence syntax on a
         // round-trip; the bare delimiter families here never do, but we keep the
@@ -958,8 +958,8 @@ const arbHardBreakDoc: fc.Arbitrary<DocNode> = fc
   .map((content) => ({ type: 'doc' as const, content }))
 
 describe('property: hardBreak full-doc round-trip (#1333)', () => {
-  it('parse(serialize(doc)) preserves doc shape for docs containing hardBreaks', () => {
-    fc.assert(
+  it('parse(serialize(doc)) preserves doc shape for docs containing hardBreaks', async () => {
+    await fc.assert(
       fc.property(arbHardBreakDoc, (doc) => {
         // Reuse the file's doc→text→doc shape assertion: serialize then parse
         // and compare against the normalized original (adjacent same-mark text
@@ -1000,8 +1000,8 @@ describe('property: parse recursion depth guard', () => {
     return out
   }
 
-  it('never throws for arbitrarily deep nested blockquotes', () => {
-    fc.assert(
+  it('never throws for arbitrarily deep nested blockquotes', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 50 }),
         fc.string({ minLength: 1, maxLength: 8 }),
@@ -1017,8 +1017,8 @@ describe('property: parse recursion depth guard', () => {
     )
   })
 
-  it('never throws for arbitrarily deep nested external-link display text', () => {
-    fc.assert(
+  it('never throws for arbitrarily deep nested external-link display text', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 30 }),
         fc.string({ minLength: 1, maxLength: 6 }),

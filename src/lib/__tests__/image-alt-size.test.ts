@@ -3,7 +3,7 @@
  * `![alt|300](url)` convention).
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { formatImageAlt, parseImageAlt } from '@/lib/image-alt-size'
@@ -62,8 +62,8 @@ describe('parseImageAlt ∘ formatImageAlt', () => {
     .filter((s) => !/\|\d+(x\d+)?$/.test(s))
   const arbWidth = fc.option(fc.integer({ min: 1, max: 100_000 }), { nil: null })
 
-  it('round-trips any text and width', () => {
-    fc.assert(
+  it('round-trips any text and width', async () => {
+    await fc.assert(
       fc.property(arbText, arbWidth, (text, width) => {
         expect(parseImageAlt(formatImageAlt(text, width))).toEqual({ text, width })
       }),
