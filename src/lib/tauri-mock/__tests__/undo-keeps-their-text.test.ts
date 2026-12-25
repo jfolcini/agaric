@@ -39,17 +39,17 @@ describe('undo of an edit another device has added to', () => {
   })
 
   it.each([
-    ['the first edit while the second shows', ['undo 0'], 'milk'],
+    ['the first edit while the last shows', ['undo 0'], 'milk'],
     ['the same, redone', ['undo 0', 'redo 0'], 'milk, bread'],
-    ['the first after an undo and redo of the second', ['undo 1', 'redo 1', 'undo 0'], 'milk'],
-    ['both, the last one first', ['undo 1', 'undo 0'], 'milk'],
+    ['the first after an undo and redo of the last', ['undo 2', 'redo 2', 'undo 0'], 'milk'],
+    ['all, the last one first', ['undo 2', 'undo 1', 'undo 0'], 'milk'],
     [
-      'the second after the first, undone and redone',
-      ['undo 0', 'redo 0', 'undo 1'],
-      'milk, bread',
+      'the last after the first, undone and redone',
+      ['undo 0', 'redo 0', 'undo 2'],
+      'milk, bread and jam',
     ],
   ])('puts back the text the edit found on one device: %s', (_, steps, shows) => {
-    const edits = ['milk, bread', 'milk, bread and jam'].map((toText) => {
+    const edits = ['milk, bread', 'milk, bread and jam', 'milk,'].map((toText) => {
       dispatch('edit_block', { blockId: LINE, toText })
       return { device_id: opLog.at(-1)?.device_id, seq: opLog.at(-1)?.seq }
     })

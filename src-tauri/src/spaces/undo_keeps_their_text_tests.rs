@@ -111,6 +111,17 @@ async fn on_one_device_an_undo_puts_back_the_text_its_edit_found() {
     assert_eq!(a.text(&line).await, second);
     a.undo(ab).await;
     assert_eq!(a.text(&line).await, "one");
+
+    // The first of three undone and redone, then the last undone.
+    let line = a.block(&page, "buy").await;
+    let red = a.write(&line, "buy red wine").await;
+    a.write(&line, "buy wine").await;
+    let none = a.write(&line, "buy ").await;
+    let undone = a.undo(red).await;
+    a.redo(undone).await;
+    assert_eq!(a.text(&line).await, "buy red wine");
+    a.undo(none).await;
+    assert_eq!(a.text(&line).await, "buy wine");
 }
 
 /// Random edits, undos and redos of one line on one device: none is replayed,
@@ -119,11 +130,11 @@ async fn on_one_device_an_undo_puts_back_the_text_its_edit_found() {
 async fn on_one_device_no_undo_or_redo_is_replayed() {
     let a = Device::new("device-A").await;
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
-    for seed in 0..12_u64 {
+    for seed in 0..40_u64 {
         let line = a.block(&page, "a line").await;
         let (mut edits, mut undos) = (Vec::new(), Vec::new());
         let mut roll = seed;
-        for step in 0..25 {
+        for step in 0..20 {
             roll = roll
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
@@ -139,7 +150,11 @@ async fn on_one_device_no_undo_or_redo_is_replayed() {
                 }
                 _ => {
                     let mut text = a.text(&line).await;
-                    text.insert_str(pick / 5 % (text.len() + 1), &format!("{step} "));
+                    let at = pick / 5 % (text.len() + 1);
+                    if pick % 2 == 0 {
+                        text.truncate(at);
+                    }
+                    text.insert_str(at, &format!("{step} "));
                     edits.push(a.write(&line, &text).await);
                 }
             }

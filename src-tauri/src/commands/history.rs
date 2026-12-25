@@ -839,8 +839,7 @@ async fn with_recorded_prior_in_tx(
 /// Make `reverse`, which takes back the edit `reversed`, on the text the block
 /// holds now: another device's edit since stays, unless the two changed the
 /// same text. The text it overwrites is recorded, so its own undo keeps that
-/// edit too. An edit that a later one of this device lies on is taken back
-/// whole, to the text it recorded.
+/// edit too. One taken back out of order goes to the text it recorded.
 async fn keep_what_came_since(
     tx: &mut CommandTx,
     reverse: &mut agaric_store::op::EditBlockPayload,
@@ -861,7 +860,7 @@ async fn keep_what_came_since(
     let Some(row) = row.filter(|r| r.now != r.wrote) else {
         return Ok(());
     };
-    if later_edit_stands(tx, block_id, reversed).await? {
+    if !is_next_in_order(tx, block_id, reversed).await? {
         return Ok(());
     }
     if let Some(kept) =
@@ -873,34 +872,45 @@ async fn keep_what_came_since(
     Ok(())
 }
 
-/// Whether an edit this device made of `block_id` after `reversed` is still in
-/// its text. Later edits, undos and redos that take each other back in turn,
-/// the last one first, leave none.
-async fn later_edit_stands(
+/// Whether `reversed` is the edit of `block_id` this device would undo next, or
+/// the undo it would redo next. The block then shows the text `reversed` wrote,
+/// but for what another device has written since. One taken back out of order
+/// leaves a text the ones before it do not fit, so the stacks start at it.
+async fn is_next_in_order(
     tx: &mut CommandTx,
     block_id: &str,
     reversed: &OpRef,
 ) -> Result<bool, AppError> {
-    let later = sqlx::query!(
-        "SELECT seq, reverses_seq FROM op_log
-         WHERE block_id = ? AND device_id = ? AND seq > ?
-           AND op_type = 'edit_block' AND is_replicated = 0
-         ORDER BY seq",
+    let ops = sqlx::query!(
+        r#"SELECT seq, reverses_seq, is_undo AS "is_undo!: bool" FROM op_log
+           WHERE block_id = ? AND device_id = ?
+             AND op_type = 'edit_block' AND is_replicated = 0
+           ORDER BY seq"#,
         block_id,
         reversed.device_id,
-        reversed.seq,
     )
     .fetch_all(&mut ***tx)
     .await?;
-    let mut standing: Vec<i64> = Vec::new();
-    for op in later {
-        if op.reverses_seq.is_some() && op.reverses_seq == standing.last().copied() {
-            standing.pop();
+    let (mut done, mut undone): (Vec<i64>, Vec<i64>) = (vec![], vec![]);
+    for op in ops {
+        let (from, to) = if op.is_undo {
+            (&mut done, &mut undone)
         } else {
-            standing.push(op.seq);
+            (&mut undone, &mut done)
+        };
+        match op.reverses_seq {
+            None => from.clear(),
+            Some(seq) if from.last() == Some(&seq) => {
+                from.pop();
+            }
+            Some(_) => {
+                from.clear();
+                to.clear();
+            }
         }
+        to.push(op.seq);
     }
-    Ok(!standing.is_empty())
+    Ok(done.last() == Some(&reversed.seq) || undone.last() == Some(&reversed.seq))
 }
 
 /// Fit a reverse `SetProperty` to the type its key is declared with now:
