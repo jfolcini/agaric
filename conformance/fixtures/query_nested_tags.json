@@ -454,6 +454,22 @@
       "name": "search_trashed_tag_still_finds_its_block_by_id",
       "rows": ["B16"],
       "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_page_name_is_read_as_typed",
+      "rows": ["B16", "B11", "B6", "B5", "B4", "B3", "B2", "B1"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_leaving_out_a_page_name_keeps_the_tags",
+      "rows": ["B18", "B12", "B10", "B9", "B8", "B7"],
+      "total_count": 6
     }
   ],
   "name": "query_nested_tags",
@@ -702,6 +718,44 @@
       "command": "search_blocks",
       "comment": "Vacuity guard for the trashed tag: asked by its own id it still finds S16, so the steps on `projects` leave S16 out because a trashed tag is not nested, not because the edge is gone.",
       "name": "search_trashed_tag_still_finds_its_block_by_id"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "Nested*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "The builder sends the pattern as typed, capitals and all: the engine folds it as search does, so the page and its blocks match.",
+      "name": "advanced_page_name_is_read_as_typed"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": true,
+              "pattern": "Nested*",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "A tag is on no page, so no page name leaves it out.",
+      "name": "advanced_leaving_out_a_page_name_keeps_the_tags"
     }
   ],
   "seed": {
