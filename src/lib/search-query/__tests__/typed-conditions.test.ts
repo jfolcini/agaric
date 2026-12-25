@@ -247,12 +247,17 @@ describe('NOT before a filter or a group', () => {
     expect(serialize(ast)).toBe('NOT state:TODO cats dogs')
   })
 
+  it('counts inside a group beside a filter without one', () => {
+    expect(compiled('(state:TODO NOT state:TODO)')).toEqual(and(todo, not(todo)))
+  })
+
   it('before a word it stays the text search’s own', () => {
     expect(parse('state:TODO cats NOT dogs')).toEqual({
       filters: [{ kind: 'state', value: 'TODO', span: [0, 10] }],
       freeText: 'cats NOT dogs',
     })
     expect(parse('state:TODO cats NOT (dogs)').freeText).toBe('cats NOT (dogs)')
+    expect(parse('state:TODO "NOT" priority:1').freeText).toBe('"NOT"')
     expect(parse('NOT').freeText).toBe('NOT')
     expect(parse('cats NOT )').freeText).toBe('cats NOT )')
     expect(parse('cats NOT (dogs').freeText).toBe('cats NOT (dogs')
