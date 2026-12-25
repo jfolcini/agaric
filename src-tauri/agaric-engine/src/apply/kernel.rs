@@ -1258,4 +1258,56 @@ mod tests {
             assert_eq!(joined, joins, "{} with {deleted_at:?}", record.op_type);
         }
     }
+
+    /// A pull cut off after the doc of the space a page moved to files its
+    /// blocks there while they are still in the old doc: a delete then marks
+    /// what is under its block in the old one too.
+    #[tokio::test]
+    async fn a_delete_marks_its_descendants_in_the_doc_that_holds_them() {
+        const FILED_UNDER: &str = "01HZ0000000000000000SPCNEW";
+        const OLD_SPACE: &str = "01HZ0000000000000000SPCXXD";
+        const PARENT: &str = "01HZ0000000000000000DEPAR1";
+        const CHILD: &str = "01HZ0000000000000000DECHD1";
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for (id, parent) in [(FILED_UNDER, None), (PARENT, None), (CHILD, Some(PARENT))] {
+            agaric_store::test_support::insert_block(&pool, id, "content", "", parent, None).await;
+        }
+        sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+            .bind(FILED_UNDER)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE blocks SET space_id = ? WHERE id IN (?, ?)")
+            .bind(FILED_UNDER)
+            .bind(PARENT)
+            .bind(CHILD)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let state = crate::loro::shared::LoroState::new();
+        let old_doc = agaric_store::space::SpaceId::from_trusted(OLD_SPACE);
+        {
+            let mut guard = state.registry.for_space(&old_doc, "dev").unwrap();
+            let engine = guard.engine_mut();
+            engine
+                .apply_create_block(PARENT, "content", "", None, 0)
+                .unwrap();
+            engine
+                .apply_create_block(CHILD, "content", "", Some(PARENT), 0)
+                .unwrap();
+        }
+        let delete = agaric_store::op::OpPayload::DeleteBlock(DeleteBlockPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(PARENT),
+        });
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", delete, 9)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx(&mut conn, &record, None, &state).await.unwrap();
+
+        let mut guard = state.registry.for_space(&old_doc, "dev").unwrap();
+        let marked = guard.engine_mut().read_deleted_at(CHILD).unwrap();
+        assert_eq!(marked.as_deref(), Some("9"));
+    }
 }

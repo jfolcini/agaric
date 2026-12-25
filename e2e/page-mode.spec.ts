@@ -817,10 +817,12 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
 
     // Enter picks the first item once the query's results are in: the real backend answers the
     // `((` search from its FTS index, which a block only just made can still be missing from.
+    // The rows can be an earlier key's, and what is typed before the answer drops the pick.
     const pick = async (typed: string, first: string) => {
       await page.keyboard.type(typed)
       await expect(activeSuggestionList(page).getByRole('option').first()).toContainText(first)
       await page.keyboard.press('Enter')
+      await expect(activeSuggestionPopup(page)).toBeHidden()
     }
     await pick(' [[Picked pa', 'Picked page')
     await pick(' #work', 'work')
