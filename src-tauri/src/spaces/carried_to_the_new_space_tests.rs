@@ -1822,17 +1822,17 @@ async fn a_file_removed_before_the_page_came_back_is_gone_7775() {
 }
 
 /// B had added a block to the page before it heard, in one doc of two, that the
-/// page left, and then drags one of another page under it.
+/// page left, and then drags another new one, of a page that stays, under it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_block_dragged_under_a_new_one_that_waits_is_in_one_doc_7775() {
     let (a, b, page, _) = plan::<1>().await;
     let stays = a.page("Stays", WORK).await;
-    let dragged = a.block(&stays, "dragged").await;
     met(&a, &b, &BOTH).await;
 
     a.move_page(&page, PERSONAL).await;
     let new = b.block(&page, "new").await;
     b.import(&a, WORK).await;
+    let dragged = b.block(&stays, "dragged").await;
     b.drag(&dragged, &new, 0).await;
 
     settle(&a, &b, &BOTH).await;
