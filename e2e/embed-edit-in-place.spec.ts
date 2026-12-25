@@ -55,6 +55,8 @@ async function insertEmbedOfWelcomeBlock(page: Page): Promise<void> {
     'Welcome to Agaric!',
   )
   await page.keyboard.press('Enter')
+  // Picked: an earlier letter lists that item too, and the picker has the keys till the last one's.
+  await expect(targets).toHaveCount(0)
 }
 
 test.describe('embed edit-in-place @editor', () => {
