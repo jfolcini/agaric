@@ -578,6 +578,11 @@ export const commands = {
 	 */
 	listReferenceClasses: (spaceId: BlockId, key: string, options?: InvokeOptions) => typedError<ReferenceClass[], AppError>(__TAURI_INVOKE("list_reference_classes", { spaceId, key }, options)),
 	/**
+	 * Tauri command: the keys under which blocks hold a page. Delegates to
+	 * [`list_referencing_keys_inner`].
+	 */
+	listReferencingKeys: (pageId: BlockId, options?: InvokeOptions) => typedError<ReferencingKey[], AppError>(__TAURI_INVOKE("list_referencing_keys", { pageId }, options)),
+	/**
 	 * Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
 	 * appended for the undo stack.
 	 */
@@ -4434,6 +4439,15 @@ export type ReferenceClass = {
 	tag_id: string,
 	name: string,
 	page_ids: string[],
+};
+
+/**
+ *  A key under which blocks hold a page, with the names of the tags that list
+ *  the key: `author`, listed by `book`.
+ */
+export type ReferencingKey = {
+	key: string,
+	tags: string[],
 };
 
 /**

@@ -900,6 +900,12 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
+  list_referencing_keys: {
+    rows: { kind: 'bare-array' },
+    token: { kind: 'id', idKey: 'key', attrKeys: ['tags'] },
+    hasMoreKey: null,
+    totalKey: null,
+  },
   list_reference_classes: {
     rows: { kind: 'bare-array' },
     token: { kind: 'id', idKey: 'tag_id', attrKeys: ['name', 'page_ids'] },

@@ -56,6 +56,7 @@ vi.mock('@/components/pages/TagNotesSection', () => ({
 }))
 vi.mock('@/components/pages/TaggedItemsSection', () => ({ TaggedItemsSection: () => null }))
 vi.mock('@/components/pages/TagPropertiesSection', () => ({ TagPropertiesSection: () => null }))
+vi.mock('@/components/pages/ReferencingSections', () => ({ ReferencingSections: () => null }))
 vi.mock('@/components/backlinks/LinkedReferences', () => ({ LinkedReferences: () => null }))
 vi.mock('@/components/backlinks/UnlinkedReferences', () => ({ UnlinkedReferences: () => null }))
 vi.mock('@/components/backlinks/OutgoingLinks', () => ({ OutgoingLinks: () => null }))

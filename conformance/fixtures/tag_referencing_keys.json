@@ -1,0 +1,507 @@
+{
+  "description": "#7857 — the keys under which blocks hold a page, alone or in a list, each with the tags that list it, which `list_referencing_keys` answers by key. A value on a template page or in the Trash, and a list under a key that holds no pages, is none. Seed: S1 is Frank, the page asked for. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Frank",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Dune",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Form",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Gone",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a note",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "Article",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 11,
+      "ops": [
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "author",
+          "op_type": "set_property"
+        },
+        {
+          "key": "editors",
+          "op_type": "set_property"
+        },
+        {
+          "key": "names",
+          "op_type": "set_property"
+        },
+        {
+          "key": "template",
+          "op_type": "set_property"
+        },
+        {
+          "key": "reviewer",
+          "op_type": "set_property"
+        },
+        {
+          "key": "owner",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "author",
+        "value": "B1",
+        "value_type": "Ref"
+      },
+      {
+        "block_id": "B3",
+        "key": "reviewer",
+        "value": "000000000000000000000000S1",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "owner",
+        "value": "000000000000000000000000S1",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "editors",
+        "value": ["B2", "B1"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B5",
+        "key": "names",
+        "value": ["B1"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B6",
+        "key": "tag_properties",
+        "value": ["author", "editors"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B7",
+        "key": "tag_properties",
+        "value": ["author"],
+        "value_type": "List"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "author_def",
+      "returns": ["author#value_type=ref#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "editors_def",
+      "returns": ["editors#value_type=ref#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"tag_properties\"]"],
+      "name": "book_lists_both",
+      "returns": ["B6"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B7#changed_keys=[\"tag_properties\"]"],
+      "name": "article_lists_author",
+      "returns": ["B7"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"author\"]"],
+      "name": "dune_by_frank",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"editors\"]"],
+      "name": "note_edited_by_two",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"names\"]"],
+      "name": "note_names_him",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"template\"]"],
+      "name": "form_flag",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"reviewer\"]"],
+      "name": "form_reviewer",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"owner\"]"],
+      "name": "gone_owner",
+      "returns": ["B4"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "gone_goes",
+      "returns": ["B4#deleted_at=DELETED#descendants_affected=1", "affected_page_ids->B4"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "frank_under_two_keys",
+      "rows": ["author#tags=[\"Article\",\"book\"]", "editors#tags=[\"book\"]"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "nothing_holds_form",
+      "rows": [],
+      "total_count": null
+    }
+  ],
+  "name": "tag_referencing_keys",
+  "ops": [
+    {
+      "args": {
+        "key": "author",
+        "multiple": null,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "comment": "One page.",
+      "name": "author_def",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "editors",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "comment": "Several pages.",
+      "name": "editors_def",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["author", "editors"]
+        }
+      },
+      "command": "set_property",
+      "comment": "`book`.",
+      "name": "book_lists_both",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["author"]
+        }
+      },
+      "command": "set_property",
+      "comment": "`Article`, whose name comes first.",
+      "name": "article_lists_author",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "author",
+        "value": {
+          "value_ref": "S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "A page.",
+      "name": "dune_by_frank",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "editors",
+        "value": {
+          "value_list": ["000000000000000000000000S2", "000000000000000000000000S1"]
+        }
+      },
+      "command": "set_property",
+      "comment": "A block, in a list.",
+      "name": "note_edited_by_two",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "names",
+        "value": {
+          "value_list": ["000000000000000000000000S1"]
+        }
+      },
+      "command": "set_property",
+      "comment": "A list under an undeclared key.",
+      "name": "note_names_him",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property",
+      "comment": "S3 is a template page.",
+      "name": "form_flag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "reviewer",
+        "value": {
+          "value_ref": "S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "On the template alone.",
+      "name": "form_reviewer",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "owner",
+        "value": {
+          "value_ref": "S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "On S4 alone,",
+      "name": "gone_owner",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "delete_block",
+      "comment": "which goes to the Trash.",
+      "name": "gone_goes",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "pageId": "S1"
+      },
+      "command": "list_referencing_keys",
+      "comment": "`author` of Article and book, `editors` of book.",
+      "name": "frank_under_two_keys"
+    },
+    {
+      "args": {
+        "pageId": "S3"
+      },
+      "command": "list_referencing_keys",
+      "comment": "No key.",
+      "expect_empty": true,
+      "name": "nothing_holds_form"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Frank",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Dune",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Form",
+        "id": "S3",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "Gone",
+        "id": "S4",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "a note",
+        "id": "S5",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "id": "S6",
+        "parent_id": null,
+        "position": 5
+      },
+      {
+        "block_type": "tag",
+        "content": "Article",
+        "id": "S7",
+        "parent_id": null,
+        "position": 6
+      }
+    ],
+    "properties": [],
+    "property_defs": [],
+    "tags": []
+  }
+}

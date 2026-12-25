@@ -206,10 +206,12 @@ To follow a target in another space, **switch space** first.
 
 ## References
 
-Under a page's own content (its blocks, *Add block*, a date page's *Tasks* and *Completed* panels, its child pages), a **References** label heads three collapsible sections.
-Each header gives its count; a section with nothing to show is hidden, and with all three hidden the label goes too.
+Under a page's own content (its blocks, *Add block*, a date page's *Tasks* and *Completed* panels, its child pages), a **References** label heads its collapsible sections.
+Each header gives its count; a section with nothing to show is hidden, and with all of them hidden the label goes too.
 The page's last line, below them, is a muted *words · blocks · created* line.
 
+- **#book · Author**: what holds this page under a property, newest first, a section per property, headed by the tags that list it.
+  A person's page lists the books with that person as `author`, each row opening where it is; one is written by setting the property, there or in the tag's table, never here.
 - **Incoming links**: every block that links to this page.
   Zoom into a block and the section lists what links to *that block* instead.
   In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.

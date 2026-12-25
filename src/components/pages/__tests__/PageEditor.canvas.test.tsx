@@ -57,6 +57,7 @@ vi.mock('@/components/pages/PageHeader', async () => {
       ) : null,
   }
 })
+vi.mock('@/components/pages/ReferencingSections', () => ({ ReferencingSections: () => null }))
 vi.mock('@/components/backlinks/LinkedReferences', () => ({
   LinkedReferences: () => <div data-testid="linked-references" />,
 }))

@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH target AS (SELECT space_id FROM blocks WHERE id = ?1),\n           held(key, block_id) AS (\n               SELECT key, block_id FROM block_properties WHERE value_ref = ?1\n               UNION ALL\n               SELECT p.key, p.block_id FROM property_definitions d\n               JOIN block_properties p ON p.key = d.key\n               WHERE d.space_id = (SELECT space_id FROM target)\n                 AND d.value_type = 'ref' AND d.multiple = 1\n                 AND instr(p.value_list, ?1) > 0\n           ),\n           keys AS MATERIALIZED (\n               SELECT DISTINCT h.key FROM held h JOIN blocks b ON b.id = h.block_id\n               WHERE b.deleted_at IS NULL AND b.block_type IN ('page', 'content')\n                 AND b.space_id = (SELECT space_id FROM target)\n                 AND NOT EXISTS (SELECT 1 FROM block_properties x\n                                 WHERE x.block_id = b.page_id AND x.key = 'template'\n                                   AND x.value_text = 'true')\n                 AND b.id NOT IN (SELECT block_id FROM block_properties WHERE key = 'saved_view')\n           )\n           SELECT k.key AS \"key!: String\",\n                  (SELECT json_group_array(t.content ORDER BY t.content COLLATE NOCASE, t.id)\n                   FROM block_properties tp JOIN blocks t ON t.id = tp.block_id\n                   WHERE tp.key = 'tag_properties' AND t.block_type = 'tag'\n                     AND t.deleted_at IS NULL AND t.space_id = (SELECT space_id FROM target)\n                     AND EXISTS (SELECT 1 FROM json_each(tp.value_list) j WHERE j.value = k.key)\n                  ) AS \"tags!: String\"\n           FROM keys k ORDER BY k.key",
+  "describe": {
+    "columns": [
+      {
+        "name": "key!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "name": "tags!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "56176d4a3de606e1b99f6b7451086bcae03c29e2af8eef247c1f7f30a248c06e"
+}

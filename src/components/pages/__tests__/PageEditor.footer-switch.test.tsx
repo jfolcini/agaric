@@ -75,6 +75,7 @@ vi.mock('@/components/pages/PageSourceEditor', () => ({
     return <div data-testid="page-source-mode" />
   },
 }))
+vi.mock('@/components/pages/ReferencingSections', () => ({ ReferencingSections: () => null }))
 vi.mock('@/components/backlinks/LinkedReferences', () => ({ LinkedReferences: () => null }))
 vi.mock('@/components/backlinks/UnlinkedReferences', () => ({ UnlinkedReferences: () => null }))
 vi.mock('@/components/pages/PagesTreeSection', () => ({ PagesTreeSection: () => null }))
