@@ -671,7 +671,7 @@ pub async fn apply_op_tx_with_mode(
         }
     }
     if let Some(waiting) = waiting {
-        Box::pin(waiting.record(conn)).await?;
+        Box::pin(waiting.record(conn, &state.registry)).await?;
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;

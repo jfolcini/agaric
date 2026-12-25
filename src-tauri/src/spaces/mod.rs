@@ -48,6 +48,7 @@ mod two_device_first_write_tests;
 mod two_device_move_proptest;
 #[cfg(test)]
 mod two_device_move_tests;
+mod two_device_trash_steps;
 #[cfg(test)]
 mod undo_in_trash_tests;
 #[cfg(test)]

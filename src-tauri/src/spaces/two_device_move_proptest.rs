@@ -14,7 +14,7 @@
 //! nothing B did is lost. A pull cut off after the new space's doc shows A's
 //! copy until the next one, so what B then writes is checked by itself.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use proptest::prelude::*;
 use tokio::runtime::Runtime;
@@ -22,6 +22,7 @@ use tokio::runtime::Runtime;
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::tests::deferred_purges;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
+use super::two_device_trash_steps::{TrashStep, a_purge, a_trash_step};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 
@@ -76,6 +77,7 @@ enum Op {
     Restore,
     /// The device's last op it has not undone.
     Undo,
+    InTrash(TrashStep),
 }
 
 #[derive(Debug, Clone)]
@@ -114,6 +116,23 @@ fn a_move_or_a_write() -> impl Strategy<Value = Op> {
     prop_oneof![4 => a_move(), 4 => a_write(), 1 => Just(Op::Undo)]
 }
 
+fn a_write_or_a_trash_step() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        3 => a_write(),
+        2 => (0..6_usize).prop_map(|block| Op::Trash { block }),
+        1 => Just(Op::Undo),
+        5 => a_trash_step().prop_map(Op::InTrash),
+    ]
+}
+
+fn a_move_or_a_trash_step() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        3 => a_move(),
+        7 => a_write_or_a_trash_step(),
+        1 => a_purge().prop_map(Op::InTrash),
+    ]
+}
+
 fn round<A, B>(on_a: impl Fn() -> A, on_b: impl Fn() -> B) -> impl Strategy<Value = Round>
 where
     A: Strategy<Value = Op>,
@@ -150,8 +169,10 @@ struct Notes {
     before: HashMap<&'static str, i64>,
     /// What was last written of each block's text, properties, task state and
     /// tag: `(block, column or key)` to value.
-    written: HashMap<(BlockId, &'static str), Option<String>>,
+    written: Values,
 }
+
+type Values = HashMap<(BlockId, &'static str), Option<String>>;
 
 /// The blocks a device has, live or in its Trash, and the space of each.
 struct Shown {
@@ -189,12 +210,26 @@ impl Notes {
         let picked = |n: usize| live.get(n % live.len().max(1));
         let mut targets = Vec::new();
         for page in &self.pages {
-            let space = dev.row(page).await.and_then(|(_, space)| space);
-            targets.push((page.clone(), space));
+            if !dev.trashed_or_purged(page).await {
+                let space = dev.row(page).await.and_then(|(_, space)| space);
+                targets.push((page.clone(), space));
+            }
         }
         targets.extend(live.iter().cloned());
+        if let Op::InTrash(step) = op {
+            let shown: Vec<BlockId> = live.into_iter().map(|(block, _)| block).collect();
+            return self.run_in_trash(dev, step, &shown).await;
+        }
+        if targets.is_empty() {
+            return;
+        }
         match *op {
-            Op::Move { page, to } => dev.move_page(&self.pages[page], spaces[to]).await,
+            Op::Move { page, to } => {
+                let page = &self.pages[page];
+                if !dev.trashed_or_purged(page).await {
+                    dev.move_page(page, spaces[to]).await;
+                }
+            }
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];
                 self.blocks.push(dev.block(under, &text).await);
@@ -253,33 +288,56 @@ impl Notes {
                     }
                 }
             }
-            Op::Undo => dev.try_undo(self.before[dev.id]).await,
+            Op::Undo => {
+                let head = dev.last_op().await;
+                dev.try_undo(self.before[dev.id]).await;
+                self.note_writes_after(dev, head).await;
+            }
             Op::Trash { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
                 }
             }
+            Op::InTrash(_) => unreachable!("run above"),
         }
     }
 
-    async fn assert_written(&self, dev: &Device) {
-        for ((block, what), value) in &self.written {
-            let shown: Option<String> = sqlx::query_scalar(
-                "SELECT CASE ?2 \
-                     WHEN 'text' THEN b.content \
-                     WHEN 'todo_state' THEN b.todo_state \
-                     WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
-                     ELSE (SELECT value_text FROM block_properties \
-                           WHERE block_id = b.id AND key = ?2) END \
-                 FROM blocks b WHERE b.id = ?1",
-            )
-            .bind(block.as_str())
-            .bind(what)
-            .fetch_one(&dev.pool)
-            .await
-            .unwrap();
-            assert_eq!(&shown, value, "{}: {what} of {block}", dev.id);
+    async fn run_in_trash(&mut self, dev: &Device, step: &TrashStep, shown: &[BlockId]) {
+        let head = dev.last_op().await;
+        step.run(dev, self.before[dev.id], &self.pages, shown).await;
+        self.note_writes_after(dev, head).await;
+    }
+
+    /// Count what `dev`'s ops after `head` wrote, an undo's or a restore's, as
+    /// written there.
+    async fn note_writes_after(&mut self, dev: &Device, head: i64) {
+        let slots: Vec<(String, String)> = sqlx::query_as(
+            "SELECT block_id, CASE op_type WHEN 'edit_block' THEN 'text' \
+                 WHEN 'add_tag' THEN 'tag' WHEN 'remove_tag' THEN 'tag' \
+                 ELSE json_extract(payload, '$.key') END AS slot \
+             FROM op_log WHERE seq > ? AND slot IS NOT NULL",
+        )
+        .bind(head)
+        .fetch_all(&dev.pool)
+        .await
+        .unwrap();
+        let mut noted = HashSet::new();
+        for (block, slot) in slots {
+            let what = ["text", "todo_state", "tag"].into_iter().chain(KEYS);
+            if let Some(what) = what.into_iter().find(|what| *what == slot) {
+                noted.insert((BlockId::from_trusted(&block), what));
+            }
         }
+        self.written.extend(dev.values(noted.iter()).await);
+    }
+
+    async fn assert_written(&self, dev: &Device) {
+        assert_eq!(
+            dev.values(self.written.keys()).await,
+            self.written,
+            "{}",
+            dev.id
+        );
     }
 
     /// What `dev` shows of each page, and which blocks are in its Trash.
@@ -289,6 +347,10 @@ impl Notes {
             outlines.push(dev.outline(page).await);
         }
         let mut trashed = self.shown(dev).await.trashed;
+        for page in &self.pages {
+            let at = dev.trashed_at(page).await;
+            trashed.extend(at.map(|at| (page.clone(), at)));
+        }
         trashed.sort_by(|(a, _), (b, _)| a.as_str().cmp(b.as_str()));
         (outlines, trashed)
     }
@@ -313,46 +375,48 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
-    /// Undo the last op after `before`, unless another device's write is in its way.
-    async fn try_undo(&self, before: i64) {
-        let last: Option<i64> = sqlx::query_scalar(
-            "SELECT MAX(o.seq) FROM op_log o WHERE o.device_id = ?1 AND o.is_undo = 0 AND o.seq > ?2 \
-             AND NOT EXISTS (SELECT 1 FROM op_log u \
-                 WHERE u.reverses_device_id = ?1 AND u.reverses_seq = o.seq)",
-        )
-        .bind(self.id)
-        .bind(before)
-        .fetch_one(&self.pool)
-        .await
-        .unwrap();
-        let Some(seq) = last else { return };
-        // Undo on a block in the Trash stays on this device (#7851).
-        let trashed: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM op_log o JOIN blocks b ON b.id = o.block_id \
-             WHERE o.device_id = ?1 AND o.seq = ?2 AND o.op_type != 'delete_block' \
-             AND b.deleted_at IS NOT NULL)",
-        )
-        .bind(self.id)
-        .bind(seq)
-        .fetch_one(&self.pool)
-        .await
-        .unwrap();
-        if trashed {
-            return;
+    /// What it has now in each of `slots`.
+    async fn values(&self, slots: impl Iterator<Item = &(BlockId, &'static str)>) -> Values {
+        let mut values = HashMap::new();
+        for (block, what) in slots {
+            let shown: Option<Option<String>> = sqlx::query_scalar(
+                "SELECT CASE ?2 \
+                     WHEN 'text' THEN b.content \
+                     WHEN 'todo_state' THEN b.todo_state \
+                     WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
+                     ELSE (SELECT value_text FROM block_properties \
+                           WHERE block_id = b.id AND key = ?2) END \
+                 FROM blocks b WHERE b.id = ?1",
+            )
+            .bind(block.as_str())
+            .bind(what)
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap();
+            values.insert((block.clone(), *what), shown.flatten());
         }
-        let device_id = self.id.to_owned();
-        let op = agaric_store::op::OpRef { device_id, seq };
-        match crate::commands::undo_op_inner(&self.pool, self.id, &self.mat, op).await {
-            Ok(_)
-            | Err(
-                AppError::Validation { .. }
-                | AppError::InvalidOperation(_)
-                | AppError::NotFound(_)
-                | AppError::NonReversible { .. },
-            ) => {}
-            Err(e) => panic!("undo op {seq}: {e}"),
-        }
-        self.mat.flush_background().await.unwrap();
+        values
+    }
+
+    async fn last_op(&self) -> i64 {
+        sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
+            .bind(self.id)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn trashed_at(&self, block: &BlockId) -> Option<i64> {
+        sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
+            .bind(block.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap()
+            .flatten()
+    }
+
+    async fn trashed_or_purged(&self, block: &BlockId) -> bool {
+        self.row(block).await.is_none() || self.trashed_at(block).await.is_some()
     }
 
     async fn has_key(&self, block: &BlockId, key: &str) -> bool {
@@ -400,11 +464,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     }
     met(&a, &b, &spaces).await;
     for device in [&a, &b] {
-        let last = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
-            .bind(device.id)
-            .fetch_one(&device.pool)
-            .await
-            .unwrap();
+        let last = device.last_op().await;
         notes.before.insert(device.id, last);
     }
 
@@ -412,8 +472,14 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     // A block B drags off a page A has moved away and back since A pulled what
     // B set on it, and B did not pull, loses that: the one known loss.
     let mut a_is_ahead = false;
-    let known_loss =
-        |a_is_ahead: bool, op: &Op| b_only_writes && a_is_ahead && matches!(op, Op::Drag { .. });
+    let known_loss = |a_is_ahead: bool, op: &Op| {
+        let may_drag = match op {
+            Op::Drag { .. } | Op::Undo => true,
+            Op::InTrash(step) => step.may_drag(),
+            _ => false,
+        };
+        b_only_writes && a_is_ahead && may_drag
+    };
     for round in rounds {
         for op in &round.on_a {
             notes.run(&a, &spaces, op).await;
@@ -463,6 +529,10 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     for dev in [&a, &b] {
         for block in notes.pages.iter().chain(&notes.blocks) {
             let holders = dev.holders(block);
+            if dev.row(block).await.is_none() {
+                assert_eq!(holders, [""; 0], "{}: {block} was deleted for good", dev.id);
+                continue;
+            }
             assert_eq!(holders.len(), 1, "{}: one doc holds {block}", dev.id);
             assert_eq!(
                 dev.nodes(&holders[0], block),
@@ -520,4 +590,14 @@ fn two_devices_that_both_move_pages_between_three_spaces_converge_7586() {
 #[test]
 fn nothing_written_on_pages_another_device_moves_is_lost_7775() {
     check(round(a_move, a_write), true);
+}
+
+#[test]
+fn two_devices_that_move_trash_restore_and_undo_converge_7775() {
+    check(round(a_move_or_a_trash_step, a_move_or_a_trash_step), false);
+}
+
+#[test]
+fn nothing_trashed_restored_or_undone_on_a_moved_page_is_lost_7775() {
+    check(round(a_move, a_write_or_a_trash_step), true);
 }

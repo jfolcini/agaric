@@ -1641,3 +1641,111 @@ async fn a_tag_taken_off_after_a_cut_off_pull_stays_off_7775() {
     settle(&a, &b, &BOTH).await;
     assert_shown(&a, &b, &page, &["1"]).await;
 }
+
+// The Trash.
+
+/// A deleted the block for good, B had written on it. Between two docs of a
+/// pull B deletes it: what B wrote is kept in the Trash all the same, on both
+/// devices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_while_its_purge_waits_is_kept_in_both_trashes_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    a.trash(&one).await;
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, one.clone())
+        .await
+        .unwrap();
+    b.edit(&one, "edited on B").await;
+    b.import(&a, WORK).await;
+    b.trash(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            deferred_purges(&device.pool).await,
+            [""; 0],
+            "{}",
+            device.id
+        );
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert!(device.trash_times().await.contains_key("edited on B"));
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Both deleted the block, and the Trash of B has it under A's time. Emptied
+/// there, it is gone on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_both_devices_deleted_goes_when_the_trash_is_emptied_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    b.trash(&one).await;
+    a.trash(&one).await;
+    b.pull(&a, &BOTH).await;
+
+    let emptied = crate::commands::purge_all_deleted_inner(&b.pool, b.id, &b.mat).await;
+    assert_eq!(emptied.unwrap().affected_count, 1);
+    b.mat.flush_background().await.unwrap();
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.holders(&one), [""; 0], "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Deleted, restored from the Trash, and both undone one after the other: the
+/// block is back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_is_undone_after_the_restore_of_it_was_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = b.delete(&one).await;
+    b.restore(&one, at).await;
+    b.undo_last("restore_block").await;
+    assert_eq!(b.outline(&page).await, ["2"]);
+
+    b.undo_last("delete_block").await;
+    assert_eq!(b.outline(&page).await, ["1", "2"]);
+    settle(&a, &b, &BOTH).await;
+    assert_eq!(a.outline(&page).await, ["1", "2"]);
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B adds a block, A deletes it, and B undoes the add: the block keeps the time
+/// it went to the Trash on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_add_of_a_block_in_the_trash_keeps_its_trash_time_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let new = b.block(&page, "added on B").await;
+    settle(&a, &b, &BOTH).await;
+    let at = a.delete(&new).await;
+    settle(&a, &b, &BOTH).await;
+
+    b.undo_last("create_block").await;
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let times = device.trash_times().await;
+        assert_eq!(times.get("added on B"), Some(&at), "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B wrote on the page before the new space's doc reached it, which shows A's
+/// copy without that. What B undoes then stays undone once the old doc lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_of_what_the_other_copy_never_had_is_kept_7775() {
+    let (a, b, page, [one, two, three, _]) = plan().await;
+    b.edit(&one, "edited on B").await;
+    b.set(&one, "kind", "from B").await;
+    b.drag(&three, &page, 0).await;
+    b.trash(&two).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    assert_eq!(b.outline(&page).await, ["1", "2", "3", "4"]);
+
+    for op_type in ["delete_block", "move_block", "set_property", "edit_block"] {
+        b.undo_last(op_type).await;
+    }
+
+    ends_as(&a, &b, &page, &["1", "2", "3", "4"]).await;
+}

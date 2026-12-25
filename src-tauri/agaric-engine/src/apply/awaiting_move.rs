@@ -16,6 +16,7 @@ use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
+use super::loro_apply::move_time_after;
 use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
 use crate::loro::registry::LoroEngineRegistry;
 
@@ -167,7 +168,7 @@ pub async fn undo_on_a_waiting_block(
 }
 
 /// Record the restore that has just brought `restored` back, if one of them
-/// waits or has writes on record. All are named: what else went to the Trash
+/// is deferred. All are named: what else went to the Trash
 /// with one of them stays there.
 pub async fn record_restored(
     conn: &mut SqliteConnection,
@@ -179,13 +180,12 @@ pub async fn record_restored(
     }
     let mut concerned = false;
     for id in restored {
-        concerned =
-            concerned || waits(conn, registry, id).await? || has_writes_on_record(conn, id).await?;
+        concerned = concerned || is_deferred(conn, id).await?;
     }
     if concerned {
         for id in restored {
             // The space of a delete is not read.
-            record_as_last(conn, id, "", false, BlockWrite::Deleted(None)).await?;
+            record_as_last(conn, registry, id, "", false, BlockWrite::Deleted(None)).await?;
         }
     }
     Ok(())
@@ -199,7 +199,7 @@ pub async fn record_one_of_several(
     record: &OpRecord,
 ) -> Result<(), AppError> {
     match write_on_a_waiting_block(conn, registry, record, &type_of(record)?).await? {
-        Some(waiting) => waiting.record(conn).await,
+        Some(waiting) => waiting.record(conn, registry).await,
         None => Ok(()),
     }
 }
@@ -209,10 +209,11 @@ fn type_of(record: &OpRecord) -> Result<OpType, AppError> {
     record.op_type.parse().map_err(unknown)
 }
 
-/// What `record` is about to write on a block that waits, put under one no doc
-/// has beside it, or write on a block with writes on record: the copy that one
-/// shows between two docs of a pull can be older than the one those were made
-/// on. `None` for any other op: nearly always, as nothing waits.
+/// What `record` is about to write on a deferred block, or put under one no doc
+/// has beside it. A doc can hold a deferred block: the copy it shows between
+/// two docs of a pull is not always the one this device last wrote on, and an
+/// undo of that write finds nothing to change there. `None` for any other op:
+/// nearly always, as nothing waits.
 pub(super) async fn write_on_a_waiting_block(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
@@ -239,7 +240,7 @@ pub(super) async fn write_on_a_waiting_block(
         None => false,
     };
     if !out_of_reach && !waits(conn, registry, block_id.as_str()).await? {
-        if !has_writes_on_record(conn, block_id.as_str()).await? {
+        if !is_deferred(conn, block_id.as_str()).await? {
             return Ok(None);
         }
         if matches!(write, Write::Slot(_)) {
@@ -432,7 +433,11 @@ async fn written_on_a_file(
 
 impl WaitingWrite {
     /// Record it, after the op has applied.
-    pub async fn record(self, conn: &mut SqliteConnection) -> Result<(), AppError> {
+    pub async fn record(
+        self,
+        conn: &mut SqliteConnection,
+        registry: &LoroEngineRegistry,
+    ) -> Result<(), AppError> {
         let id = self.block_id.as_str();
         let write = match self.write {
             Write::This(write) => write,
@@ -446,18 +451,20 @@ impl WaitingWrite {
                 };
                 for sibling in placed_under(conn, &parent).await? {
                     let write = place_in(&parent, &order, &sibling);
-                    record_as_last(conn, &sibling, &self.space_id, false, write).await?;
+                    record_as_last(conn, registry, &sibling, &self.space_id, false, write).await?;
                 }
                 place_in(&parent, &order, id)
             }
         };
-        record_as_last(conn, id, &self.space_id, self.edited, write).await
+        record_as_last(conn, registry, id, &self.space_id, self.edited, write).await
     }
 }
 
-/// Record `write` on `block_id` after every write its row holds already.
+/// Record `write` on `block_id` after every write its row holds already, and
+/// after those on a copy whose move away this device has still to receive.
 async fn record_as_last(
     conn: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
     block_id: &str,
     space_id: &str,
     edited: bool,
@@ -470,6 +477,7 @@ async fn record_as_last(
     )
     .fetch_one(&mut *conn)
     .await?;
+    let left_at = left_at.max(move_time_after(registry, block_id, 0)?);
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
         left_at,
@@ -515,13 +523,7 @@ async fn waits(
     registry: &LoroEngineRegistry,
     block_id: &str,
 ) -> Result<bool, AppError> {
-    let deferred = sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges WHERE block_id = ?) AS "row!: bool""#,
-        block_id,
-    )
-    .fetch_one(conn)
-    .await?;
-    Ok(deferred && registry.spaces_containing(block_id).is_empty())
+    Ok(is_deferred(conn, block_id).await? && registry.spaces_containing(block_id).is_empty())
 }
 
 /// Docs hold both blocks, but none holds the two: one is on the copy of the
@@ -532,13 +534,10 @@ fn in_two_docs(registry: &LoroEngineRegistry, block_id: &str, under: &str) -> bo
     !block.is_empty() && !under.is_empty() && !block.iter().any(|doc| under.contains(doc))
 }
 
-async fn has_writes_on_record(
-    conn: &mut SqliteConnection,
-    block_id: &str,
-) -> Result<bool, AppError> {
+/// `block_id` is in `sync_deferred_purges`, for the sweep to settle.
+async fn is_deferred(conn: &mut SqliteConnection, block_id: &str) -> Result<bool, AppError> {
     Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges
-                         WHERE block_id = ? AND writes != '[]') AS "any!: bool""#,
+        r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges WHERE block_id = ?) AS "row!: bool""#,
         block_id,
     )
     .fetch_one(conn)
