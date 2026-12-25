@@ -16,6 +16,6 @@ What was not obvious:
 
 Shown red, each on its named assertion, with `just falsify`:
 
-- `cargo nextest run -p agaric-store -E 'test(query)|test(filters)'`: any of the options taken as all, a range between two kinds, the end of a day in a range over a date with a time.
+- `cargo nextest run -p agaric-store -E 'test(query)|test(filters)'`: any of the options taken as all, a range between two kinds, a checkbox asked for more or less, the end of a day in a range over a date with a time.
 - `npx vitest run src/lib/__tests__/column-filter.test.ts src/components/query/__tests__/column-filters.test.tsx src/components/pages/__tests__/TaggedTable.test.tsx`: `_draft_` after an edit, the headings and the focus when no row matches, *today* after midnight in a block and on a tag, the menu that opened on the form again after a filter was asked. The browser specs found that one.
 - `just e2e-bridge e2e/query-table-columns.spec.ts e2e/tag-page-table.spec.ts`: both tests of a heading that filters, with the filters left out of the query.
