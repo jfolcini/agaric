@@ -29,6 +29,7 @@ import { axe } from 'vitest-axe'
 import { makeBlock, makeHistoryEntry } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
 import { t } from '@/lib/i18n'
+import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -758,6 +759,9 @@ describe('HistoryPanel', () => {
         undoOnClick = opts?.action?.onClick
       })
 
+      // The default the undo takes back leaves the open page's chips too.
+      const heard = vi.fn()
+      const unregister = registerPropertyChangeTarget(heard)
       undoOnClick?.()
 
       await waitFor(() => {
@@ -772,6 +776,8 @@ describe('HistoryPanel', () => {
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith('Restore undone')
       })
+      unregister()
+      expect(heard).toHaveBeenCalledExactlyOnceWith({ block_id: 'BLOCK001', changed_keys: [] })
     })
 
     it('omits the Undo action when the pre-restore snapshot fails to load', async () => {

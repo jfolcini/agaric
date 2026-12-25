@@ -33,6 +33,7 @@ import { PAGINATION_LIMIT } from '@/lib/constants'
 import { parsePayloadObject } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 import { renamePage } from '@/stores/page-rename'
@@ -237,6 +238,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           useUndoStore.getState().reanchorAfterRemoteOps,
         )
         if (isPage) renamePage(targetBlockId, previousContent, spaceId)
+        dispatchPropertyChange({ block_id: targetBlockId, changed_keys: [] })
         notify.success(t('history.restoreUndone'))
       } catch (err) {
         logger.error('HistoryPanel', 'Failed to undo restore', { blockId: targetBlockId }, err)

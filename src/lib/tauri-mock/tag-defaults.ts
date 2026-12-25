@@ -135,9 +135,9 @@ export function withTagDefaults(command: string, args: unknown, run: () => unkno
   const refs: OpRef[] = []
   for (const id of [...blocks.keys()].toSorted(compareUtf8Bytes)) {
     const block = blocks.get(id)
+    if (!block || !takesDefaults(block)) continue
     const had = before.get(id) ?? new Set<string>()
     const now = refInclusiveTags(id)
-    if (!block || !takesDefaults(block) || [...now].every((tag) => had.has(tag))) continue
     const written = refs.length
     // The nearest tag's default stands for its key, even one that does not fit.
     const settled = new Set(properties.get(id)?.keys())
