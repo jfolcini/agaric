@@ -1,4 +1,4 @@
-# Session 5284 — a query sorts by any property
+# Session 5295 — a query sorts by any property
 
 Step 1 of #7856, one table for tags, query blocks and saved views: the query engine sorts by any property, and by task state, due date and scheduled date. The later steps build the tables on it.
 
