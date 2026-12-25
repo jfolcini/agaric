@@ -184,6 +184,20 @@ describe('AdvancedQueryView', () => {
     expect(builder().getByText('tag: project')).toBeInTheDocument()
   })
 
+  it('says how groups are split and sorted while a grouping without a board shows the list', async () => {
+    const store = useAdvancedQueryStore.getState()
+    store.setGroupBy(SPACE_ID, {
+      key: { type: 'Page' },
+      inner: { type: 'State' },
+      sort: { aggregate: null, desc: false },
+    })
+    store.setView(SPACE_ID, 'board')
+    render(<AdvancedQueryView />)
+    expect(await screen.findByTestId('advanced-query-summary')).toHaveTextContent(
+      'grouped by Page › State',
+    )
+  })
+
   it('renders matched rows and the total count', async () => {
     routeInvoke(
       makeResponse({

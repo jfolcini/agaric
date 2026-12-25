@@ -185,7 +185,14 @@ export function QueryControlsBar({
   const setGroupKey = (key: GroupKey | null): void =>
     onGroupByChange(key === null ? null : { ...groupBy, key })
   const patchGroup = (patch: Partial<GroupSpec>): void => {
-    if (groupBy !== null) onGroupByChange({ ...groupBy, ...patch })
+    if (groupBy === null) return
+    const { key, inner, sort: groupSort } = { ...groupBy, ...patch }
+    // Left out, not `null`: a saved view is found again by comparing its JSON.
+    onGroupByChange({
+      key,
+      ...(inner == null ? {} : { inner }),
+      ...(groupSort == null ? {} : { sort: groupSort }),
+    })
   }
 
   // --- Aggregates -----------------------------------------------------------
@@ -318,6 +325,7 @@ export function QueryControlsBar({
             label={t('advancedQuery.group.thenLabel')}
             value={groupBy.inner ?? null}
             onChange={(inner) => patchGroup({ inner })}
+            nested
             testId="advanced-query-group-then"
           />
           <GroupSortField

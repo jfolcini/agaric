@@ -76,6 +76,9 @@ pub const SUBGROUP_PREVIEW: i64 = 10;
 /// keyset semantics change so stale cursors are rejected on decode.
 const CURSOR_VERSION: u8 = 1;
 
+/// [`CURSOR_VERSION`] for the cursor over groups.
+const GROUP_CURSOR_VERSION: u8 = 2;
+
 // ───────────────────────────────────────────────────────────────────────────
 // Sort exprs
 // ───────────────────────────────────────────────────────────────────────────
@@ -1448,9 +1451,9 @@ impl GroupCursor {
             .map_err(|e| AppError::validation(format!("invalid group cursor UTF-8: {e}")))?;
         let cursor: GroupCursor = serde_json::from_str(&json)
             .map_err(|e| AppError::validation(format!("invalid group cursor JSON: {e}")))?;
-        if cursor.version != CURSOR_VERSION {
+        if cursor.version != GROUP_CURSOR_VERSION {
             return Err(AppError::validation(format!(
-                "group cursor: unsupported version {} (expected {CURSOR_VERSION})",
+                "group cursor: unsupported version {} (expected {GROUP_CURSOR_VERSION})",
                 cursor.version
             )));
         }
@@ -2077,7 +2080,7 @@ fn grouped_page_response(
         let last = buckets.last().expect("has_more implies non-empty");
         Some(
             GroupCursor {
-                version: CURSOR_VERSION,
+                version: GROUP_CURSOR_VERSION,
                 sort: last.gsort.map(f64::to_bits),
                 count: last.gcount,
                 key: last.gkey.clone(),

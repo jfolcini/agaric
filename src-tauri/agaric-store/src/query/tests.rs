@@ -4182,3 +4182,27 @@ async fn a_property_range_holds_for_one_value() {
         set(&[])
     );
 }
+
+/// A group cursor from before groups had a sort has no place in the new order.
+#[tokio::test]
+async fn a_group_cursor_of_the_older_shape_is_refused() {
+    use base64::Engine as _;
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let old = r#"{"version":1,"count":3,"key":"TODO"}"#;
+    let mut request = req(leaf(FilterPrimitive::BlockType {
+        values: vec!["content".into()],
+        exclude: false,
+    }));
+    request.group_by = Some(super::GroupSpec {
+        key: super::GroupKey::State,
+        inner: None,
+        sort: None,
+    });
+    request.cursor = Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(old));
+    let refused = compile_and_run(&pool, request).await;
+    assert!(
+        matches!(refused, Err(AppError::Validation { ref message, .. }) if message.contains("version 1")),
+        "got: {refused:?}"
+    );
+}

@@ -41,15 +41,19 @@ export function GroupKeyField({
   label,
   value,
   onChange,
+  nested = false,
   testId,
 }: {
   label: string
   value: GroupKey | null
   onChange: (key: GroupKey | null) => void
+  /** The second key: its pickers carry its label, or they read as the first key's. */
+  nested?: boolean
   testId: string
 }): React.ReactElement {
   const { t } = useTranslation()
   const id = useId()
+  const named = (name: string): string => (nested ? `${label}: ${name}` : name)
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={id} size="xs">
@@ -75,7 +79,7 @@ export function GroupKeyField({
           className="w-40"
           value={value.key}
           onChange={(key) => onChange({ type: 'Property', key })}
-          aria-label={t('advancedQuery.group.propertyKeyLabel')}
+          aria-label={named(t('advancedQuery.group.propertyKeyLabel'))}
           data-testid={`${testId}-property-key`}
         />
       )}
@@ -85,7 +89,7 @@ export function GroupKeyField({
             value={value.source}
             onValueChange={(source) => onChange({ ...value, source: source as DateField })}
           >
-            <SelectTrigger size="sm" aria-label={t('advancedQuery.group.dateSourceLabel')}>
+            <SelectTrigger size="sm" aria-label={named(t('advancedQuery.group.dateSourceLabel'))}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -100,7 +104,7 @@ export function GroupKeyField({
             value={value.unit}
             onValueChange={(unit) => onChange({ ...value, unit: unit as DateBucketUnit })}
           >
-            <SelectTrigger size="sm" aria-label={t('advancedQuery.group.dateUnitLabel')}>
+            <SelectTrigger size="sm" aria-label={named(t('advancedQuery.group.dateUnitLabel'))}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
