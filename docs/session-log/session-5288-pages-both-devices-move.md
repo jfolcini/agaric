@@ -58,7 +58,7 @@ Of the lines written after those 44, 34 more, one build and a switch. 18 were ki
 
 - Filters that save work and change no outcome: what is news in `drops` and in `put_back_what_a_purge_hid`, whose purge it was there, a delete or an empty `had` in `a_block_came_or_went`'s gate, a doc read twice in `record_what_a_drop_lost`, an empty map in `reveal_hidden_map`.
 - Its early return: a doc of an older build can hold a plain map there, which loro refuses to turn into a shared one.
-- In `stays` and its reader: a merged twin, another device's purge, a stay without nodes, and a node of an earlier stay. The random test reaches them, no named case does.
+- In `stays` and its reader: a merged twin, another device's purge, a stay without nodes, and a node of an earlier stay. No named case shows them; not checked against the random test.
 - In `without_blocks_held_elsewhere`: a block both docs hold, and one in no doc under a block another doc holds.
 - In `unseen_writes`: the time of a block purged for good last.
 
