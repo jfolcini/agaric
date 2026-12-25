@@ -80,7 +80,7 @@ async function seed(page: Page): Promise<Record<string, string>> {
   return Object.fromEntries(books.map(([name], i) => [name.split(' ')[0] as string, ids[i] ?? '']))
 }
 
-test.describe('Typed query conditions @search @editor @properties', () => {
+test.describe('Typed query conditions @search @editor', () => {
   test('the search box finds what each condition says', async ({ page }) => {
     await openSearchView(page)
     const ids = await seed(page)
