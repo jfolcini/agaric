@@ -537,10 +537,31 @@ async fn move_into_space_doc(
     if waits {
         forget_writes(conn, &unheld).await?;
     }
+    let at = moved.as_ref().map(|(at, _)| *at).or(replayed_at);
+    let at = at.unwrap_or_else(agaric_store::db::now_ms);
+    place_page(engines, device_id, &p.block_id, new_space, at)?;
     if let Some((at, docs)) = moved {
         stamp_move(engines, device_id, block, new_doc, at, docs)?;
     }
     Ok(())
+}
+
+/// Name `space` on the node `page` has in its doc, as put there at `at`. A page
+/// that names it already keeps its time.
+pub fn place_page(
+    (registry, revert): EngineWrite<'_>,
+    device_id: &str,
+    page: &agaric_core::ulid::BlockId,
+    space: &agaric_store::space::SpaceId,
+    at: i64,
+) -> Result<(), AppError> {
+    let mut guard = registry.for_doc_recording(&doc_of(space), device_id, revert)?;
+    let engine = guard.engine_mut();
+    let there = engine.placed(page.as_str());
+    if there.is_some_and(|there| there.space == space.as_str()) {
+        return Ok(());
+    }
+    engine.place_in_space(page.as_str(), space.as_str(), at)
 }
 
 /// Drop the writes on record for `seeded`: the rows the seed read have them.

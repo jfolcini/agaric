@@ -259,6 +259,28 @@ impl Device {
         spaces
     }
 
+    /// The top-level blocks whose node does not name the space whose doc
+    /// holds them, a space's own block aside: doc, block and what it names.
+    pub(super) fn misplaced_roots(&self) -> Vec<(String, String, Option<String>)> {
+        let mut misplaced = Vec::new();
+        for doc in self.registry().doc_keys() {
+            let roots = |e: &mut agaric_engine::loro::engine::LoroEngine| {
+                let roots = e.children_ordered_block_ids(None).unwrap();
+                let named = |id: String| {
+                    let named = e.placed(&id).map(|placed| placed.space);
+                    (id, named)
+                };
+                roots.into_iter().map(named).collect::<Vec<_>>()
+            };
+            for (id, named) in self.registry().with_engine(&doc, self.id, roots).unwrap() {
+                if id != doc.as_str() && named.as_deref() != Some(doc.as_str()) {
+                    misplaced.push((doc.to_string(), id, named));
+                }
+            }
+        }
+        misplaced
+    }
+
     /// `block`'s row: its text and the space it is filed in.
     pub(super) async fn row(&self, block: &BlockId) -> Option<(String, Option<String>)> {
         sqlx::query_as("SELECT content, space_id FROM blocks WHERE id = ?")

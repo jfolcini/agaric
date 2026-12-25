@@ -1076,6 +1076,13 @@ async fn finish(mut w: World) -> Faults {
             );
             bad.insert(format!("{STALE}{}", s.artefact), what);
         }
+        for (doc, block, placed) in d.misplaced_roots() {
+            let what = format!("{}: {} of {doc} says {placed:?}", d.id, w.name(&block));
+            bad.insert(
+                "a page's node names another space than its doc's".into(),
+                what,
+            );
+        }
         d.mat.assert_saved_engines_match_live().await;
         d.mat.shutdown();
     }

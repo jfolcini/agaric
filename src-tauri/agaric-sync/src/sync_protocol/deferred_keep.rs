@@ -25,7 +25,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::loro_apply::{EngineWrite, SeedRank, hydrate_page_subtree_into_engine};
+use agaric_engine::apply::loro_apply::{
+    EngineWrite, SeedRank, hydrate_page_subtree_into_engine, place_page,
+};
 use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::{BlockSnapshot, KeptLocalText};
 use agaric_engine::loro::projection::project_block_full_to_sql;
@@ -454,16 +456,18 @@ pub(super) async fn seed_kept_page(
     .fetch_all(&mut *tx)
     .await?;
     for page in pages {
+        let page = BlockId::from_trusted(&page);
         hydrate_page_subtree_into_engine(
             &mut *tx,
             engines,
             device_id,
-            &BlockId::from_trusted(&page),
+            &page,
             &doc_of(space_id),
             SeedRank::Stamp,
             None,
         )
         .await?;
+        place_page(engines, device_id, &page, space_id, 0)?;
     }
     Ok(())
 }

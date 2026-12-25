@@ -394,11 +394,13 @@ impl LoroEngine {
             })?;
             if read_string(&meta, FIELD_BLOCK_TYPE)? == "page" {
                 let block_id = read_string(&meta, FIELD_BLOCK_ID)?;
+                let before = self.placed(&block_id);
                 tree.mov(node, TreeParentId::Root).map_err(|e| {
                     AppError::validation(format!(
                         "loro: detach nested page {block_id}: tree.mov: {e}"
                     ))
                 })?;
+                self.keep_space(&block_id, before)?;
                 // An explicit move to the root supersedes a recorded intent to
                 // hang under the departing parent.
                 self.pending_parent.remove(&block_id);

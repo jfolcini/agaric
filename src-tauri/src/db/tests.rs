@@ -6542,3 +6542,17 @@ async fn sync_deferred_purges_0144_adds_writes_and_keeps_waiting_rows() {
         "{refused}"
     );
 }
+
+/// A build whose engine reads no format above 10 ends at 0144. It must not
+/// open a vault 0145 has run on: it would overwrite the saved document.
+#[tokio::test]
+async fn loro_doc_state_0145_is_out_of_reach_of_an_older_build_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mut older = sqlx::migrate!("./migrations");
+    older.migrations.to_mut().retain(|m| m.version < 145);
+    let refused = older.run(&pool).await.unwrap_err();
+    assert!(
+        matches!(refused, sqlx::migrate::MigrateError::VersionMissing(145)),
+        "{refused}"
+    );
+}

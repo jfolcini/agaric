@@ -293,7 +293,8 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// would lose to an older copy that carries a stamp, and the page be purged
 /// everywhere. A block's property and tag maps are mergeable from `10` on
 /// too (#7838): an older build's purge hides one without emptying it, so
-/// what it held would come back with the block.
+/// what it held would come back with the block; `11` = a page's tree node
+/// names its space (#7901).
 /// Each bump makes the sync handshake turn away a peer that would carry state
 /// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via
@@ -310,7 +311,7 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// makes such a build refuse the vault at the migration check instead of
 /// opening it. `10` added none: the release before it ends at migration 0139
 /// and three later ones were already in.
-pub const ENGINE_FORMAT_VERSION: u32 = 10;
+pub const ENGINE_FORMAT_VERSION: u32 = 11;
 /// Key under [`ENGINE_META_ROOT`] recording the engine format version a doc was
 /// written under. Stored as a Loro `I64`. Absent ⇒ an unstamped export;
 /// such docs are *accepted* — see
@@ -636,6 +637,10 @@ pub use attachments::{AttachmentFields, EngineAttachment};
 /// Read-back getters and queries (`read_*`, `list_children_walk`,
 /// `count_alive_blocks`).
 mod reads;
+
+/// The space of a page, on its tree node.
+mod space;
+pub use space::Placed;
 
 /// What a remote purge must not take.
 mod keep;

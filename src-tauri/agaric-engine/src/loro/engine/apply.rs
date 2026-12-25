@@ -548,8 +548,11 @@ impl LoroEngine {
             count
         };
         let slot = clamp_slot(slot, max);
+        let before = (target == TreeParentId::Root)
+            .then(|| self.placed(block_id))
+            .flatten();
         match self.tree().mov_to(node, target, slot) {
-            Ok(()) => {}
+            Ok(()) => self.keep_space(block_id, before)?,
             Err(e) if is_cyclic_move(&e) => {
                 // Observability only: keep the skip (correct CRDT
                 // behaviour — the node stays under its old parent), but count
