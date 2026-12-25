@@ -1,4 +1,4 @@
-# Session 5283 — a click below while a line is being saved
+# Session 5290 — a click below while a line is being saved
 
 The ten-pass end-to-end round before 1.1.0 found one failure in its first 849 tests: `journal-add-block-reuses-empty.spec.ts`, "a click on the empty part below a day starts a line, or takes its empty last one", with two lines where three belong.
 
