@@ -37,10 +37,10 @@ async fn seed(pool: &SqlitePool) {
          SELECT id, 'rating', CAST(rowid % 6 AS REAL) FROM blocks \
          WHERE space_id IS NOT NULL AND rowid % 10 = 3",
         "INSERT INTO block_properties (block_id, key, value_ref) \
-         SELECT id, 'author', printf('01B%023d', (rowid * 7 % 1000) * 100) FROM blocks \
+         SELECT id, 'author', printf('01B%023d', (rowid / 10 * 7 % 1000) * 100) FROM blocks \
          WHERE space_id IS NOT NULL AND rowid % 10 = 3",
         "INSERT INTO block_links (source_id, target_id) \
-         SELECT id, printf('01B%023d', (rowid * 13 % 1000) * 100) FROM blocks \
+         SELECT id, printf('01B%023d', (rowid / 5 * 13 % 1000) * 100) FROM blocks \
          WHERE space_id IS NOT NULL AND rowid % 5 = 1",
         "ANALYZE",
     ] {

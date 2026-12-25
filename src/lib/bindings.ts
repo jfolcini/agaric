@@ -2489,10 +2489,9 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id:
- *  `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
- *  l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
- *  is a deliberate follow-up; this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
+ *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
+ *  this leaf takes a concrete id.
  */
 { type: "LinksTo"; target: string } | 
 /**

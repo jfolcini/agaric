@@ -75,6 +75,15 @@ describe('QueryResult in the search syntax', () => {
     expect(within(header()).getByText('tag:#work')).toBeInTheDocument()
   })
 
+  it('shows a page chip as its title', async () => {
+    const id = SEED_IDS.PAGE_QUICK_NOTES
+    useResolveStore.getState().batchSet([{ id, title: 'Quick Notes', deleted: false }])
+    render(<QueryResult expression={`links-to:[[${id}]] NOT prop:author=[[${id}]]`} />)
+
+    await waitFor(() => expect(header()).toHaveTextContent('links-to:[[Quick Notes]]'))
+    expect(within(header()).getByText('prop:author=[[Quick Notes]]')).toBeInTheDocument()
+  })
+
   it('names each token it cannot run in the error state, and runs nothing', async () => {
     const { container } = render(<QueryResult expression="state:todo due:<2026-0" />)
 

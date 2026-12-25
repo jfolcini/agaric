@@ -27,6 +27,7 @@ import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { type FilterNode, type FilterToken, tokenKey, tokenSource } from '@/lib/search-query'
+import { chipPageId } from '@/lib/search-query/compile-filter'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -43,18 +44,20 @@ interface ResultProperties {
 
 const NO_PROPERTIES: ResultProperties = { rows: {}, customProps: new Map() }
 
-/** A tag chip's token (`#[ULID]`, a `#name` typed in the block) as the tag's name. */
-function TagChipPill({ id }: { id: string }): React.ReactElement {
+/** `source`, which names a tag or a page by the `id` of its chip, with its name instead. */
+function ChipPill({ source, id }: { source: string; id: string }): React.ReactElement {
   const name = useResolveStore((s) => {
     const title = s.resolveTitle(id)
     return title.startsWith('[[') ? id : title
   })
-  return <Badge tone="secondary">tag:#{name}</Badge>
+  return <Badge tone="secondary">{source.replace(id, () => name)}</Badge>
 }
 
 function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
-  const chip = token.kind === 'tag' ? chipTagId(token.value) : null
-  if (chip !== null) return <TagChipPill id={chip} />
+  const tag = token.kind === 'tag' ? chipTagId(token.value) : null
+  if (tag !== null) return <ChipPill source={`tag:#${tag}`} id={tag} />
+  const page = chipPageId(token)
+  if (page !== null) return <ChipPill source={tokenSource(token)} id={page} />
   return (
     <Badge tone={token.kind === 'invalid' ? 'destructive' : 'secondary'}>
       {tokenSource(token)}
