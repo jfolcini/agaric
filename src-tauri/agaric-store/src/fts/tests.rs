@@ -8116,8 +8116,7 @@ async fn tags_via_projection_matches_legacy_count_distinct_equivalence() {
 // exclude) instead of the legacy single `append_page_glob_subselect` fragment
 // (`add_page_globs`: one IN-subselect whose inner GLOB terms are OR-joined).
 // The two emit DIFFERENT SQL shapes but, because the projection keeps the
-// LEGACY `LOWER(title) GLOB ?` dialect (NOT the Pages `COLLATE NOCASE LIKE`
-// form), they MUST return the IDENTICAL row set. This DB-level test proves
+// LEGACY `LOWER(title) GLOB ?` dialect, they MUST return the IDENTICAL row set. This DB-level test proves
 // that zero-behaviour-change equivalence end-to-end: it seeds blocks +
 // pages_cache with varied titles, runs RAW glob inputs through the SAME
 // `prepare_globs` preprocessing both paths consume, builds both WHERE clauses,
@@ -8232,9 +8231,8 @@ async fn page_globs_via_projection_matches_legacy_glob_equivalence() {
             "bracket *[ab]foo* (INCLUDE — GLOB class)",
             // A `[class]` token is NOT bare, so `prepare_globs` does NOT
             // substring-wrap it — the user supplies the wildcards. `[ab]foo`
-            // matches "afoo"/"bfoo" but NOT "cfoo": a `[class]` GLOB the
-            // Pages `COLLATE NOCASE LIKE` form could never express, proving
-            // the legacy GLOB dialect is preserved.
+            // matches "afoo"/"bfoo" but NOT "cfoo", so the legacy GLOB
+            // dialect is preserved.
             vec!["*[ab]foo*".to_string()],
             false,
             set(&[AFOO, BFOO]),

@@ -50,7 +50,8 @@ other groups are surface specialties.
   hierarchy, read by `TAG_AND_NESTED_IDS_SQL`. Pages, Search and the advanced
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
-  it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
+  it looks for: it would list itself. A tag in the Trash is still carried where it is
+  attached, and no longer where a text names it. `TagOrRef`, the leaf a tag's own page lists by,
   matches the one tag, carried the same two ways, a query block's inline tags
   included, as the Tags list counts it.
 - **`State`, `Priority`** with no value and no `is_null` filter nothing. A

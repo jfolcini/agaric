@@ -1671,9 +1671,8 @@ impl Projection for SearchProjection {
         )
     }
     fn compile_path_glob(&self, pattern: &str, exclude: bool, alias: &str) -> WhereClause {
-        // #1320 Search reads `GLOB` + brace + `[class]` patterns, NOT the
-        // Pages `COLLATE NOCASE LIKE` form. This emits the fragment of one
-        // pattern:
+        // #1320 Search reads `GLOB` + brace + `[class]` patterns. This emits
+        // the fragment of one pattern:
         //   `b.page_id IN (SELECT page_id FROM pages_cache
         //                  WHERE LOWER(title) GLOB ?)`, or for an exclude
         //   `(b.page_id IS NULL OR b.page_id NOT IN (…))`
@@ -3440,8 +3439,7 @@ mod explain_query_plan_tests {
     }
 
     /// #1320 `SearchProjection::compile_path_glob` pins the LEGACY
-    /// `LOWER(title) GLOB ?` dialect (NOT the Pages `COLLATE NOCASE LIKE`
-    /// form), proving the FTS path-glob cutover is byte-for-byte the same
+    /// `LOWER(title) GLOB ?` dialect, proving the FTS path-glob cutover is byte-for-byte the same
     /// SQL the legacy `append_page_glob_subselect` emits for one pattern.
     /// The pattern is bound verbatim as `Bind::Text` (already prepared by
     /// `prepare_globs` — this compile site does NOT preprocess). The Pages
