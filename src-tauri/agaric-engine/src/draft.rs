@@ -273,7 +273,9 @@ async fn run_sweep_once(pool: &SqlitePool, phase: &'static str) {
 ///
 /// The draft is superseded when its own device has edited or created the block
 /// since the draft was saved: an op of the block in that device's log past the
-/// draft's anchor seq. A peer's op never supersedes it. Its `seq` counts in
+/// draft's anchor seq. An op of its own that a peer sent back after a
+/// compaction is not one: the user did not write it since, and the anchor of an
+/// empty log is 0. A peer's op never supersedes it. Its `seq` counts in
 /// another log, and its text is kept by the rebase: with a `base_text`, the
 /// draft's change is replayed on the text the block holds now (the engine's,
 /// which a sync import reaches before the row), and written whole when the
@@ -297,6 +299,7 @@ pub async fn write_draft_in_tx(
          WHERE block_id = ?1 \
          AND op_type IN ('edit_block', 'create_block') \
          AND device_id = ?2 \
+         AND is_replicated = 0 \
          AND seq > ?3",
         bid_upper,
         anchor_device,
