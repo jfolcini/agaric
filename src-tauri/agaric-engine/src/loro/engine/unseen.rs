@@ -75,9 +75,16 @@ impl BlockWrite {
         }
     }
 
-    /// Whether it is kept by block, in a map each of its nodes shares.
-    fn in_a_map(&self) -> bool {
-        !matches!(self, Self::Text(_) | Self::Deleted(_) | Self::Place { .. })
+    /// The root of the map it is in, when it is kept by block: each of its nodes
+    /// shares that.
+    fn root(&self) -> Option<&'static str> {
+        match self {
+            Self::Text(_) | Self::Deleted(_) | Self::Place { .. } => None,
+            Self::Property { .. } => Some(BLOCK_PROPERTIES_ROOT),
+            Self::Tag { .. } => Some(BLOCK_TAGS_ROOT),
+            Self::File { .. } => Some(BLOCK_ATTACHMENTS_ROOT),
+            Self::Alias { .. } => Some(PAGE_ALIASES_ROOT),
+        }
     }
 
     /// Whether it put text, a tag or a file on the block.
@@ -502,7 +509,7 @@ impl LoroEngine {
             // since is a later write.
             if let Some(shown) = as_merged.get_mut(&merge.peer) {
                 let shown = shown.after_the_move(block_id, *old)?;
-                writes.retain(|write| !write.in_a_map() || !shown.contains(write));
+                writes.retain(|write| write.root().is_none() || !shown.contains(write));
             }
             if !writes.is_empty() {
                 carried.push((block_id.as_str(), writes));
@@ -521,6 +528,86 @@ impl LoroEngine {
             }
         }
         Ok((copies, !carried.is_empty()))
+    }
+
+    /// Write again what this device's seed of each of `unlinked` put in the
+    /// block's maps, where another device's purge of an older node of it took
+    /// them from the block: they are kept by block, not by node. Returns
+    /// whether there was any.
+    pub(super) fn restore_unlinked_maps(
+        &mut self,
+        unlinked: &HashSet<String>,
+        had: &VersionVector,
+    ) -> Result<bool, AppError> {
+        let mut seeded: BTreeMap<&str, TreeID> = BTreeMap::new();
+        for block_id in unlinked.iter().filter(|id| self.is_seeded_here(id)) {
+            let node = self.node_for(block_id);
+            let node = node.filter(|node| had.includes_id(ID::new(node.peer, node.counter)));
+            seeded.extend(node.map(|node| (block_id.as_str(), node)));
+        }
+        if seeded.is_empty() {
+            return Ok(false);
+        }
+        // Of two seeds in one map the last stands, and each device carries what
+        // it wrote.
+        let tree = self.tree();
+        for node in tree.nodes() {
+            let merge = tree.get_last_move_id(&node);
+            if merge.is_some_and(|op| !had.includes_id(op)) && self.was_merged(node) {
+                let block_id = self.block_id_of(node).unwrap_or_default();
+                seeded.remove(block_id.as_str());
+            }
+        }
+        let Some(first) = seeded.values().map(|node| node.counter).min() else {
+            return Ok(false);
+        };
+        let until = had.get(&self.doc.peer_id()).copied().unwrap_or(0);
+        let mut reader = OwnWrites::since(self, first..until, None);
+        let mut lost = Vec::new();
+        for block_id in seeded.into_keys() {
+            for write in reader.in_maps(block_id, first)? {
+                let Some(root) = write.root() else { continue };
+                let had = reader.map(root, block_id)?.map(|map| map.id());
+                let has = map_in(&self.doc.get_map(root), block_id).map(|map| map.id());
+                if had != has && self.lacks(block_id, &write)? {
+                    lost.push((block_id, write));
+                }
+            }
+        }
+        for (block_id, write) in &lost {
+            self.apply_block_write(block_id, write)?;
+        }
+        Ok(!lost.is_empty())
+    }
+
+    /// This device's own move put the live node of `block_id` here.
+    pub(super) fn is_seeded_here(&self, block_id: &str) -> bool {
+        self.created_here(block_id) && self.moved_at(block_id).is_some()
+    }
+
+    /// `write` put something in a map of `block_id` that has nothing there now.
+    fn lacks(&self, block_id: &str, write: &BlockWrite) -> Result<bool, AppError> {
+        Ok(match write {
+            BlockWrite::Property {
+                key,
+                value: Some(_),
+            } => self.read_property_typed(block_id, key)?.is_none(),
+            BlockWrite::Tag { id, on: true } => !self.read_tags(block_id)?.contains(id),
+            BlockWrite::Alias { alias, on: true } => !self
+                .read_page_aliases(block_id)?
+                .unwrap_or_default()
+                .contains(alias),
+            BlockWrite::File {
+                id,
+                deleted_at: None,
+                ..
+            } => !self
+                .read_attachments(block_id)?
+                .unwrap_or_default()
+                .iter()
+                .any(|entry| entry.attachment_id == *id),
+            _ => false,
+        })
     }
 
     /// `merged` as copies, one for each move of another device and whether this
@@ -1005,9 +1092,14 @@ impl<'a> OwnWrites<'a> {
             .tree()
             .get_meta(node)
             .map_err(|e| AppError::validation(format!("loro: writes on {block_id}: {e}")))?;
-        let top = self.engine.tree().get_meta(self.engine.top_of(node));
-        let left = top.map(|top| self.touched.key(&top.id(), FIELD_LEFT_AT));
-        if let Ok(Some(left)) = left {
+        let (tree, top) = (self.engine.tree(), self.engine.top_of(node));
+        // One another device dragged there was still here after that.
+        let purge = tree.get_last_move_id(&top);
+        let went_along = purge.is_some_and(|op| self.engine.brought_under(node, top, op).is_none());
+        let left = tree
+            .get_meta(top)
+            .map(|top| self.touched.key(&top.id(), FIELD_LEFT_AT));
+        if let (Ok(Some(left)), true) = (left, went_along) {
             let (engine, from, then) = (self.engine, self.ops.start, self.then.clone());
             let before = self.before_leaving.entry(left);
             let ops = from.min(left)..left;
@@ -1036,6 +1128,13 @@ impl<'a> OwnWrites<'a> {
                 deleted_at.map(|at| parse_ms(&at)).transpose()?,
             ));
         }
+        writes.extend(self.in_maps(block_id, from)?);
+        Ok(writes)
+    }
+
+    /// The part of [`Self::on`] that is kept by block.
+    fn in_maps(&mut self, block_id: &str, from: Counter) -> Result<Vec<BlockWrite>, AppError> {
+        let mut writes = Vec::new();
         if let Some((map, keys)) = self.touched_map(BLOCK_PROPERTIES_ROOT, block_id, from)? {
             for key in keys {
                 let value = map.get(&key).and_then(|v| v.into_value().ok());

@@ -188,8 +188,8 @@ struct Did {
     /// somewhere.
     placed: HashMap<BlockId, (BlockId, HashSet<&'static str>)>,
     trashed: HashSet<BlockId>,
-    /// The pages that went to the Trash with a block they were in. They are
-    /// no longer in it once its page has moved.
+    /// What went to the Trash with a block it was in. It need not be in it at
+    /// the end.
     trashed_inside: HashSet<BlockId>,
     restored: bool,
     undone: bool,
@@ -354,6 +354,8 @@ impl Notes {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
                     self.did.trashed.insert(block.clone());
+                    let gone = self.shown(dev).await.trashed.into_iter();
+                    self.did.trashed_inside.extend(gone.map(|(block, _)| block));
                 }
             }
         }
@@ -399,7 +401,7 @@ impl Notes {
         let deleted: Vec<BlockId> = trashed.iter().cloned().chain(inside).collect();
         for block in &in_trash {
             assert!(
-                trashed.contains(block) || dev.is_under_one_of(block, &deleted).await,
+                deleted.contains(block) || dev.is_under_one_of(block, &deleted).await,
                 "{}: {block} is in the Trash and no one deleted it",
                 dev.id
             );
@@ -523,7 +525,7 @@ impl Device {
     }
 
     /// Put `page` last under `under`, unless that is below it, or at the root.
-    async fn try_nest(&self, page: &BlockId, under: Option<&BlockId>) {
+    pub(super) async fn try_nest(&self, page: &BlockId, under: Option<&BlockId>) {
         let (page, under) = (page.clone(), under.cloned());
         let nested = crate::commands::move_block_inner(
             &self.pool,

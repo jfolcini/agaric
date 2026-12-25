@@ -453,7 +453,8 @@ impl LoroEngine {
         // when we are falling back. A content / property / tag edit touches no
         // tree node, so `self.index` is already current and nothing was purged —
         // take the truly-O(changed) fast path and skip all of it.
-        if !cap.has_tree_diff && !cap.fallback && !migrated {
+        let relinked = cap.relinked.iter().any(|id| self.is_seeded_here(id));
+        if !cap.has_tree_diff && !cap.fallback && !migrated && !relinked {
             // No tree diff ⇒ `affected_parents` is empty ⇒ `rank_only` is too.
             let (changed, rank_only) = self.resolve_changed_blocks(&cap);
             let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
@@ -481,7 +482,7 @@ impl LoroEngine {
             kept,
             merged,
             copies,
-        } = self.reindex_purged_and_kept(&had)?;
+        } = self.reindex_purged_and_kept(&had, &cap.relinked)?;
 
         let (changed, rank_only, tag_scope) =
             if cap.fallback || migrated || merged || !kept.is_empty() {
@@ -523,6 +524,7 @@ impl LoroEngine {
     fn reindex_purged_and_kept(
         &mut self,
         had: &loro::VersionVector,
+        relinked: &std::collections::HashSet<String>,
     ) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
@@ -537,6 +539,7 @@ impl LoroEngine {
         }
         let (copies, carried) = self.carry_to_kept_nodes(&before, had)?;
         merged |= carried;
+        merged |= self.restore_unlinked_maps(relinked, had)?;
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
@@ -1073,6 +1076,8 @@ struct DiffCapture {
     block_id_keys: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
+    /// Those of them whose map itself was added, replaced or taken away.
+    relinked: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
     def_keys: std::collections::HashSet<String>,
     /// Created, moved and restored nodes (drive tag-inheritance subtree
@@ -1123,6 +1128,10 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         cap.fallback = true;
         return;
     };
+    if let (1, loro::event::Diff::Map(delta)) = (cd.path.len(), &cd.diff) {
+        cap.relinked
+            .extend(delta.updated.keys().map(ToString::to_string));
+    }
     match name.to_string().as_str() {
         // Engine metadata (format-version stamp, sibling-order marker) is not a
         // block — ignore.

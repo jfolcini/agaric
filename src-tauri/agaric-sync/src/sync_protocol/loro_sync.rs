@@ -1601,6 +1601,7 @@ pub(super) async fn keep_latest_moves(
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();
     let mut moved_at = std::collections::HashMap::new();
     let mut winners = std::collections::HashMap::new();
+    let mut saw = std::collections::HashMap::new();
     for id in deferred {
         let copies = registry.copies_of(id);
         if copies.len() < 2 {
@@ -1612,6 +1613,9 @@ pub(super) async fn keep_latest_moves(
         for (space_id, at) in copies {
             if space_id == winner {
                 moved_at.insert(*id, at);
+                // Before any copy goes: the page's own can be one that does.
+                let put_there = what_put_it_there(registry, device_id, id, &space_id)?;
+                saw.insert(*id, put_there.map(|(_, saw)| saw));
                 winners.insert(*id, winner.clone());
             } else {
                 losing.push((id, space_id));
@@ -1632,18 +1636,20 @@ pub(super) async fn keep_latest_moves(
             record_what_the_newest_copy_lacks(&mut *tx, registry, device_id, copy).await?;
         }
     }
-    let mut under_losing: Vec<(String, &str)> = Vec::new();
+    let mut under_losing: Vec<(String, &str, Vec<String>)> = Vec::new();
     for (id, space_id) in &losing {
         let children = registry.with_engine(space_id, device_id, |engine| {
             engine.children_ordered_block_ids(Some(id))
         })??;
-        under_losing.extend(children.into_iter().map(|child| (child, *id)));
+        for (at, child) in children.iter().enumerate() {
+            let before = children[..at].iter().rev().cloned().collect();
+            under_losing.push((child.clone(), *id, before));
+        }
     }
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
-            let saw = what_put_it_there(registry, device_id, id, &winners[id])?;
-            let left_at = moved_at[id].map(|at| (at, saw.map(|(_, saw)| saw)));
+            let left_at = moved_at[id].map(|at| (at, saw[id].clone()));
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
                 .await?;
         }
@@ -1651,11 +1657,21 @@ pub(super) async fn keep_latest_moves(
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
     // A block only a losing copy held: written or moved under it by a
     // device that had not seen the later move. It goes with the kept copy.
-    for (block, parent) in under_losing {
+    for (block, parent, before) in under_losing {
         let block = agaric_core::ulid::BlockId::from_trusted(&block);
         if registry.spaces_containing(block.as_str()).is_empty()
             && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
+            for space_id in registry.spaces_containing(parent) {
+                let order = {
+                    let mut guard =
+                        registry.for_space_recording(&space_id, device_id, engines.1)?;
+                    let engine = guard.engine_mut();
+                    engine.place_after(block.as_str(), parent, &before)?;
+                    engine.children_ordered_block_ids(Some(parent))?
+                };
+                agaric_engine::loro::projection::reproject_dense_positions(tx, &order).await?;
+            }
             changed.push(block);
         }
     }
