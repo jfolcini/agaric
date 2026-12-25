@@ -276,6 +276,9 @@ impl Trail<'_> {
 /// A node, its doc, and how much of that a copy made from it reflects.
 type Apart = (SpaceId, TreeID, Option<VersionVector>);
 
+/// Some nodes of one doc with the same cut.
+type Read<'a> = (SpaceId, Option<VersionVector>, Vec<(&'a str, TreeID)>);
+
 /// Record what this device wrote on the blocks of `copy`, which a device took
 /// or is about to take from `in_space`'s doc, that the newer copy lacks.
 pub async fn record_what_a_drop_lost(
@@ -293,7 +296,7 @@ pub async fn record_what_a_drop_lost(
     };
     let mut trails = Vec::new();
     // One read for the nodes of a doc with the same cut.
-    let mut reads: Vec<(SpaceId, Option<VersionVector>, Vec<(&str, TreeID)>)> = Vec::new();
+    let mut reads: Vec<Read<'_>> = Vec::new();
     for (id, node) in &copy.nodes {
         let apart = trail.apart(id, (in_space, *node), &copy.saw)?;
         for (space_id, node, shown) in &apart {
@@ -740,7 +743,8 @@ fn in_two_docs(registry: &LoroEngineRegistry, block_id: &str, under: &str) -> bo
     !block.is_empty() && !under.is_empty() && !block.iter().any(|doc| under.contains(doc))
 }
 
-async fn has_writes_on_record(
+/// This device wrote on `block_id`, and the sweep has not applied it yet.
+pub async fn has_writes_on_record(
     conn: &mut SqliteConnection,
     block_id: &str,
 ) -> Result<bool, AppError> {

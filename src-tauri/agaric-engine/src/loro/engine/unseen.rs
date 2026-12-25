@@ -260,23 +260,30 @@ impl LoroEngine {
         })
     }
 
-    /// The older copies among the last purges of `block_ids`.
-    pub fn dropped_copies(&self, block_ids: &HashSet<&str>) -> Vec<DroppedCopy> {
+    /// The older copies among the purges of `block_ids` that the doc has not
+    /// `had` before.
+    pub fn dropped_copies(
+        &self,
+        block_ids: &HashSet<&str>,
+        had: &VersionVector,
+    ) -> Vec<DroppedCopy> {
         let mut dropped: BTreeMap<TreeID, DroppedCopy> = BTreeMap::new();
-        for (block_id, purges) in self.purges(block_ids) {
-            let Some(Purge { top, node, .. }) = purges.last() else {
+        let purges = self.purges(block_ids).into_iter();
+        let each = purges.flat_map(|(id, purges)| purges.into_iter().map(move |p| (id.clone(), p)));
+        for (block_id, Purge { op, top, node, .. }) in each {
+            if had.includes_id(op) || self.was_merged(node) {
                 continue;
-            };
-            if let Some(copy) = dropped.get_mut(top) {
-                copy.nodes.push((block_id, *node));
-            } else if let (Some(saw), Some(left_at)) = (self.left_saw(*top), self.left_at(*top)) {
+            }
+            if let Some(copy) = dropped.get_mut(&top) {
+                copy.nodes.push((block_id, node));
+            } else if let (Some(saw), Some(left_at)) = (self.left_saw(top), self.left_at(top)) {
                 let copy = DroppedCopy {
-                    nodes: vec![(block_id, *node)],
+                    nodes: vec![(block_id, node)],
                     left_at,
                     saw,
                     until: None,
                 };
-                dropped.insert(*top, copy);
+                dropped.insert(top, copy);
             }
         }
         dropped.into_values().collect()
@@ -345,7 +352,7 @@ impl LoroEngine {
             let shown = if live {
                 saw.clone()
             } else {
-                self.shown_before_the_purge(&tree, node, &saw)
+                self.shown_before_the_purge(&tree, node)
             };
             let arrived_at = self.moved_here_at(node);
             let better = |known: &NodeThen| (live, arrived_at) > (known.live, known.arrived_at);
@@ -362,32 +369,81 @@ impl LoroEngine {
         Ok(then)
     }
 
-    /// How much of this doc the rows of another device reflect that had `saw` of
-    /// it, `node` purged in `tree` included: an op that reached it with the purge
-    /// or after was on a node it no longer read.
-    fn shown_before_the_purge(
-        &self,
-        tree: &LoroTree,
-        node: TreeID,
-        saw: &VersionVector,
-    ) -> VersionVector {
-        let own = self.doc.peer_id();
-        let had = |op: ID| self.doc.frontiers_to_vv(&Frontiers::from_id(op));
+    /// How much of this doc the rows of another device reflect that had the purge
+    /// of `node` in `tree`: what the purge had, as an import brings the rows of
+    /// the blocks it takes up to that ([`Self::before_the_purges`]).
+    fn shown_before_the_purge(&self, tree: &LoroTree, node: TreeID) -> VersionVector {
         let above = |node: &TreeID| match tree.parent(*node) {
             Some(TreeParentId::Node(parent)) => Some(parent),
             _ => None,
         };
-        let top = std::iter::successors(Some(node), above).last();
-        let purge = top.and_then(|top| tree.get_last_move_id(&top));
-        if let Some(purge) = purge.filter(|purge| purge.peer != own) {
-            return had(purge).unwrap_or_default();
+        std::iter::successors(Some(node), above)
+            .last()
+            .and_then(|top| tree.get_last_move_id(&top))
+            .and_then(|purge| self.doc.frontiers_to_vv(&Frontiers::from_id(purge)))
+            .unwrap_or_default()
+    }
+
+    /// For each page of `block_ids` that another device took to another space,
+    /// which this one learns now, having `had` this much: the doc as it was
+    /// with all that device wrote before, and the blocks it took. A page
+    /// nothing was written on in between is left out.
+    pub fn before_the_purges(
+        &self,
+        block_ids: &HashSet<&str>,
+        had: &VersionVector,
+    ) -> Result<Vec<(LoroEngine, Vec<String>)>, AppError> {
+        let mut tops = BTreeSet::new();
+        for purge in self.purges(block_ids).into_values().flatten() {
+            let new = purge.op.peer != self.doc.peer_id() && !had.includes_id(purge.op);
+            if new && self.left_at(purge.top).is_some() {
+                tops.insert((purge.op, purge.top));
+            }
         }
-        // This device purged it: the other had for certain what its last op had.
-        let mut shown = VersionVector::default();
-        for (peer, ops) in saw.iter().filter(|(peer, ops)| **peer != own && **ops > 0) {
-            shown.merge(&had(ID::new(*peer, ops - 1)).unwrap_or_default());
+        let mut found = Vec::new();
+        for (purge, top) in tops {
+            let Some(before) = self.written_before(purge, top, had) else {
+                continue;
+            };
+            let doc = fork_at(&self.doc, &self.doc.vv_to_frontiers(&before))?;
+            let mut engine = LoroEngine {
+                doc,
+                ..LoroEngine::new()
+            };
+            engine.rebuild_index();
+            let taken = engine.collect_subtree_block_ids(top);
+            found.push((engine, taken));
         }
-        shown
+        Ok(found)
+    }
+
+    /// `had` with what was written up to the mark the `purge` of `top` begins
+    /// with, if that adds more than other purges.
+    fn written_before(&self, purge: ID, top: TreeID, had: &VersionVector) -> Option<VersionVector> {
+        let known = had.get(&purge.peer).copied().unwrap_or(0);
+        let mut mark = None;
+        let mut writes = false;
+        let span = IdSpan::new(purge.peer, known, purge.counter);
+        let ops = self.doc.export_json_in_id_span(span).into_iter();
+        for op in ops.flat_map(|change| change.ops) {
+            match &op.content {
+                JsonOpContent::Map(JsonMapOp::Insert { key, .. }) if key == FIELD_LEFT_AT => {
+                    if op.container == top.associated_meta_container() {
+                        mark = Some(op.counter);
+                    }
+                }
+                JsonOpContent::Map(JsonMapOp::Insert { key, .. }) if key == FIELD_LEFT_SAW => {}
+                JsonOpContent::Map(JsonMapOp::Delete { .. })
+                | JsonOpContent::Tree(JsonTreeOp::Delete { .. }) => {}
+                _ => writes = true,
+            }
+        }
+        let mark = ID::new(purge.peer, mark?);
+        let mut before = self.doc.frontiers_to_vv(&Frontiers::from_id(mark))?;
+        let mut others = before.iter().filter(|(peer, _)| **peer != purge.peer);
+        writes |= others.any(|(peer, ops)| had.get(peer).is_none_or(|had| had < ops));
+        before.merge(had);
+        writes.then_some(before)
     }
 
     /// What this device wrote on each of `nodes` that a device which was `shown`
@@ -447,9 +503,9 @@ impl LoroEngine {
         for (block_id, purges) in self.purges(block_ids) {
             let Some(last) = purges.last() else { continue };
             let gone = self.left_at(last.top).is_none();
-            let (last, dropped) = (last.op, self.left_saw(last.top).is_some());
+            let last = last.op;
             for purge in purges {
-                if dropped && purge.op == last {
+                if self.left_saw(purge.top).is_some() && !self.was_merged(purge.node) {
                     continue;
                 }
                 let left_at = self.left_at(purge.top).filter(|_| !gone);
@@ -475,7 +531,7 @@ impl LoroEngine {
                 let mut writes = Vec::new();
                 let mut as_seeded = false;
                 if created {
-                    if self.moved_here_at(purge.node).is_some() {
+                    if self.came_with_the_one_above(purge.node) {
                         let since = reader.on(&block_id, purge.node)?;
                         let dragged =
                             |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
@@ -887,6 +943,22 @@ impl LoroEngine {
     /// When a move put the block of `node` there.
     pub fn moved_here_at(&self, node: TreeID) -> Option<i64> {
         self.node_i64(node, FIELD_MOVED_AT)
+    }
+
+    /// The move that made `node` put the block it was made under there too.
+    fn came_with_the_one_above(&self, node: TreeID) -> bool {
+        let span = IdSpan::new(node.peer, node.counter, node.counter + 1);
+        let ops = self.doc.export_json_in_id_span(span).into_iter();
+        let above = ops
+            .flat_map(|change| change.ops)
+            .find_map(|op| match op.content {
+                JsonOpContent::Tree(JsonTreeOp::Create { parent, .. }) => parent,
+                _ => None,
+            });
+        let at = self.moved_here_at(node);
+        // One put on a page another device moved here has the time of that too.
+        let above = above.filter(|above| above.peer == node.peer);
+        at.is_some() && above.and_then(|above| self.moved_here_at(above)) == at
     }
 
     fn left_at(&self, node: TreeID) -> Option<i64> {

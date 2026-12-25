@@ -2631,3 +2631,115 @@ async fn a_page_both_devices_move_on_from_a_space_new_to_one_ends_in_one_7775() 
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// B had only the old doc of a page A moved when it wrote on it and moved it
+/// to a third space.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_written_on_a_waiting_page_goes_with_it_to_a_third_space_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let page = a.page("Plan", PERSONAL).await;
+    let one = a.block(&page, "1").await;
+    let two = a.block(&page, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.set(&two, "kind", "by A").await;
+    a.move_page(&page, WORK).await;
+    b.import(&a, PERSONAL).await;
+    assert_eq!(b.outline(&page).await, ["1", "2 kind=by A"]);
+    b.edit(&one, "by B").await;
+    b.move_page(&page, third.as_str()).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let kept = ["by B", "2 kind=by A"];
+        assert_eq!(device.outline(&page).await, kept, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A dragged a block to a page and moved that; B had only the old doc when it
+/// moved the page the block had been on, and wrote on the block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_block_dragged_off_a_page_does_not_go_with_that_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    met(&a, &b, &spaces).await;
+
+    a.drag(&one, &other, 0).await;
+    a.move_page(&other, WORK).await;
+    b.import(&a, PERSONAL).await;
+    b.move_page(&page, WORK).await;
+    b.edit(&one, "by B").await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
+        assert_eq!(device.outline(&other).await, ["by B"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B dragged a block off a page A had moved; A moved that page back and away
+/// again before B saw any of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_off_a_page_that_moved_back_and_away_stays_off_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&other, WORK).await;
+    b.drag(&two, &page, 1).await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&other, PERSONAL).await;
+    a.move_page(&other, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "2"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A dragged a block to a page B had moved. B moved that page back, and with
+/// only the old docs also the page the block had been on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_to_a_page_that_moved_back_outlives_a_move_of_the_other_page_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.drag(&one, &other, 1).await;
+    b.move_page(&other, WORK).await;
+    a.pull(&b, &spaces).await;
+    b.move_page(&other, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.import(&a, WORK).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
+        assert_eq!(device.outline(&other).await, ["2", "1"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}

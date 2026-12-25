@@ -21,7 +21,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    AS_SEEDED, RecordedWrite, WHILE_WAITING, record_what_a_drop_lost, record_writes,
+    AS_SEEDED, RecordedWrite, WHILE_WAITING, has_writes_on_record, record_what_a_drop_lost,
+    record_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
@@ -58,13 +59,15 @@ pub(super) async fn record_unseen_writes(
     }
     let (dropped, unseen) = registry.with_engine(space_id, device_id, |engine| {
         (
-            engine.dropped_copies(&left),
+            engine.dropped_copies(&left, had),
             engine.unseen_writes(&left, had),
         )
     })?;
     for copy in &dropped {
         record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
     }
+    // Boxed for `clippy::large_futures`: few imports take a page.
+    let mut rewritten = Box::pin(project_what_was_taken(tx, engine, (&left, had))).await?;
     let mut unseen = unseen?;
     for block in &mut unseen {
         // A purge wins over a move onto the purged page.
@@ -80,7 +83,7 @@ pub(super) async fn record_unseen_writes(
         .map(|block| block.block_id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
-    let rewritten = project_purged_subtrees(tx, engine, &placed).await?;
+    rewritten.extend(project_purged_subtrees(tx, engine, &placed).await?);
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
@@ -112,6 +115,37 @@ fn placed_by<'a>(
         BlockWrite::Place { parent, after } => Some((parent.as_str(), after.as_slice())),
         _ => None,
     })
+}
+
+/// Write the rows of the blocks an import took from `space_id`'s doc, now in
+/// none, as they were when another device moved them. This device can move
+/// them on before the doc they went to lands, and takes them as its rows have
+/// them.
+async fn project_what_was_taken(
+    tx: &mut SqliteConnection,
+    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    (left, had): (&HashSet<&str>, &loro::VersionVector),
+) -> Result<Vec<BlockId>, AppError> {
+    let (registry, device_id, space_id) = engine;
+    let taken = registry.with_engine(space_id, device_id, |engine| {
+        engine.before_the_purges(left, had)
+    })??;
+    let mut written = Vec::new();
+    for (mut before, taken) in taken {
+        let mut ids = Vec::new();
+        for id in taken {
+            if registry.spaces_containing(&id).is_empty() && !has_writes_on_record(tx, &id).await? {
+                ids.push(BlockId::from_trusted(&id));
+            }
+        }
+        let (states, _, _) = read_projection_states_from(&mut before, &ids, &HashSet::new())?;
+        project_passes_abc(tx, engine, &ids, &states).await?;
+        let ids_only: Vec<&str> = ids.iter().map(BlockId::as_str).collect();
+        defer_to_the_sweep(tx, &ids_only).await?;
+        rederive_under(tx, &ids).await?;
+        written.extend(ids);
+    }
+    Ok(written)
 }
 
 /// Write the rows of the blocks under each of `placed`, in no doc, from the

@@ -1006,6 +1006,33 @@ struct SeedNode {
     attachments: Vec<(String, crate::loro::engine::AttachmentFields)>,
 }
 
+/// The nodes to seed for `rows` in `space_id`'s doc, parents first. A row whose
+/// block another doc holds is left out with those under it: it was dragged
+/// under one that waits for its doc, and the drag, on record, takes it across.
+async fn read_nodes_to_seed(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    space_id: &agaric_store::space::SpaceId,
+    rows: Vec<SubtreeRow>,
+) -> Result<Vec<SeedNode>, AppError> {
+    let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
+    let mut elsewhere: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for row in rows {
+        let docs = registry.spaces_containing(&row.id);
+        if docs.iter().any(|doc| doc != space_id)
+            || row
+                .parent_id
+                .as_ref()
+                .is_some_and(|parent| elsewhere.contains(parent))
+        {
+            elsewhere.insert(row.id);
+            continue;
+        }
+        nodes.push(read_seed_node(conn, row).await?);
+    }
+    Ok(nodes)
+}
+
 /// [`hydrate_page_subtree_into_engine`]'s per-row read: the node's
 /// `block_properties`, `block_tags` and `attachments` rows plus the four
 /// reserved keys from its `blocks` columns, and a page's `page_aliases` rows.
@@ -1440,23 +1467,8 @@ pub async fn hydrate_page_subtree_into_engine(
     // 2. Read each node's properties + tags now (async), while we still hold no
     //    engine guard — the per-space guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
-    let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
-    let mut elsewhere: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for row in rows {
-        // Dragged under a block that waits for its doc: the drag is on record,
-        // and takes it, with what is under it, out of the doc it is in.
-        let docs = engines.0.spaces_containing(&row.id);
-        if docs.iter().any(|doc| doc != space_id)
-            || row
-                .parent_id
-                .as_ref()
-                .is_some_and(|parent| elsewhere.contains(parent))
-        {
-            elsewhere.insert(row.id);
-            continue;
-        }
-        nodes.push(read_seed_node(conn, row).await?);
-    }
+    // Boxed for `clippy::large_futures`.
+    let nodes = Box::pin(read_nodes_to_seed(conn, engines.0, space_id, rows)).await?;
     let (sql_ranks, only) = match rank {
         SeedRank::Stamp => (None, None),
         SeedRank::Sql { only } => (Some(sql_sibling_ranks(conn, &nodes).await?), Some(only)),
