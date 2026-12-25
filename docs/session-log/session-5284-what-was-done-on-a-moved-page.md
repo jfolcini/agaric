@@ -8,7 +8,7 @@ Issue #7775: one device moves a page to another space, the other had worked on i
 
 Traps, most of them found by the random test and not by thinking:
 
-- A purge must say why it happened. A move marks the node (`left_at`), the drop of an older copy leaves what the winning move had seen (`left_saw`), and a node merged into its twin is marked too (`merged`). Without the last one, a block dragged off a page that went away and back was lost on both devices.
+- A purge must say why it happened. A move marks the node (`left_at`), the drop of an older copy leaves what the winning move had seen (`left_saw`), and a node merged into its twin is marked too (`merged`): merged after the page went on, it would pass for the last purge, and that for one for good.
 - Pruning a copy is not evidence that its writes were seen: the device that prunes knows more than the move did. Hence `left_saw`.
 - Deletes are applied last: the rows under a deleted block go to the Trash with it, and one of them can be on its way to another page.
 - Places are written left to right, and recorded again for the waiting siblings when one is added; otherwise a new block and a reorder disagree.
@@ -21,6 +21,7 @@ Traps, most of them found by the random test and not by thinking:
 - A restore names each block it brought back. "What went to the Trash with it" is a guess: restoring one block under a deleted parent brings the parent back and leaves the neighbours.
 - Between two docs of a pull, two blocks on one page can be in two docs, so a drag of one under the other has no doc to go to and is recorded.
 - For the same reason the doc a write goes to is the one that holds the block (`doc_with`), not the one its row names. Bulk delete, restore, delete for good and the undo of a drag still went by the row, and the next sync took each of them back; the reviewer found it. The random test could not: both devices agreed, and it does not compare what the user put in the Trash with what is there.
+- A move made by a build before the marks, and synced after the update, has none. The sweep can still tell: a page some doc holds has moved. Read as a purge for good, it took a block dragged onto the page from both devices; the reviewer found it.
 - A list is spent once its block is seeded from rows. Kept, it puts old text back over what the other device wrote since.
 - Undoing a change whose page left keeps working because the carried write is an ordinary one of this device.
 

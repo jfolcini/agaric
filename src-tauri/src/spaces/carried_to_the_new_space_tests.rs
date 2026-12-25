@@ -1720,3 +1720,32 @@ async fn a_drag_undone_between_two_docs_stays_undone_7775() {
     b.undo_last("move_block").await;
     ends_as(&a, &b, &page, &["1", "one", "two"]).await;
 }
+
+/// A move made before the update that marks the page it takes out of a doc,
+/// first synced after it: the page another doc holds has moved all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_page_an_older_build_moved_goes_along_7775() {
+    for first in BOTH {
+        let (a, b, page, [one]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        let dragged = a.block(&other, "dragged").await;
+        met(&a, &b, &BOTH).await;
+
+        b.edit(&one, "edited on B").await;
+        b.drag(&dragged, &page, 1).await;
+        // The move finds no copy to mark in the old doc.
+        let work = agaric_store::space::SpaceId::from_trusted(WORK);
+        a.mat
+            .loro_state()
+            .registry
+            .with_engine(&work, a.id, |engine| {
+                engine.apply_purge_block(page.as_str())
+            })
+            .unwrap()
+            .unwrap();
+        a.move_page(&page, PERSONAL).await;
+        b.import(&a, first).await;
+
+        ends_as(&a, &b, &page, &["edited on B", "dragged"]).await;
+    }
+}

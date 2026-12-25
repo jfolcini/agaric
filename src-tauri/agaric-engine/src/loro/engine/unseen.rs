@@ -284,7 +284,7 @@ impl LoroEngine {
                     continue;
                 }
                 let left_at = self.left_at(purge.top).filter(|_| !gone);
-                let cut = if had.includes_id(purge.op) || self.was_merged(purge.node) {
+                let cut = if had.includes_id(purge.op) {
                     last
                 } else {
                     purge.op
@@ -1254,6 +1254,42 @@ mod tests {
         pull(&a, &mut b);
 
         assert_eq!(unseen_since(&b, &ALL, &had), []);
+    }
+
+    /// Both devices moved the page here, so each has two nodes of it, and B
+    /// merges them later than A, which moves the page on.
+    #[test]
+    fn a_node_merged_after_the_page_left_is_not_a_purge_7775() {
+        let (mut a, mut b) = pair();
+        leave(&mut a, 5);
+        pull(&a, &mut b);
+        for engine in [&mut a, &mut b] {
+            for (id, kind, parent, at) in [
+                ("P", "page", None, 0),
+                ("OLD", "content", Some("P"), 0),
+                ("OTHER", "content", Some("P"), 1),
+            ] {
+                engine
+                    .apply_create_block_at(id, kind, "moved here", parent, at)
+                    .unwrap();
+            }
+        }
+        let of_b = b.export_update_since(&a.version_vector()).unwrap();
+        for n in 0..50 {
+            b.apply_edit_via_diff_splice("Q", &format!("edit {n}"))
+                .unwrap();
+        }
+        pull(&a, &mut b);
+        b.apply_move_block_to("OLD", Some("OTHER"), 0).unwrap();
+        a.import_with_changed_purged_tagscope(&of_b).unwrap();
+        leave(&mut a, 9);
+        let had = b.doc.oplog_vv();
+        pull(&a, &mut b);
+
+        assert_eq!(
+            unseen_since(&b, &["OLD"], &had),
+            [wrote("OLD", Some(9), vec![place("OTHER", &[])])]
+        );
     }
 
     /// Purged for good, brought back, and then left: whichever device did which.
