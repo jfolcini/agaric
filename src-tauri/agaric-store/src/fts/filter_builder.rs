@@ -567,8 +567,9 @@ impl StructuralFilterBuilder {
     /// `commands::queries::prepare_search_filter`; re-preprocessing here would
     /// double-wrap. Each pattern compiles to one
     /// `SearchProjection::compile_path_glob` fragment:
-    ///   `b.page_id [NOT ]IN (SELECT page_id FROM pages_cache
-    ///                        WHERE LOWER(title) GLOB ?)`.
+    ///   `b.page_id IN (SELECT page_id FROM pages_cache
+    ///                  WHERE LOWER(title) GLOB ?)`, or for an exclude
+    ///   `(b.page_id IS NULL OR b.page_id NOT IN (…))`.
     ///
     /// ## Multiplicity (the load-bearing join semantics)
     ///
@@ -580,7 +581,7 @@ impl StructuralFilterBuilder {
     ///   OR-group atomic against the surrounding AND-joined builder clauses.
     /// - EXCLUDE (`negate == true`): the per-pattern `NOT IN`-fragments are
     ///   **AND-joined** (each via [`Self::add_projection_clause`] under `prefix`) —
-    ///   `b.page_id NOT IN (?a) AND b.page_id NOT IN (?b)`.
+    ///   so a block on no page passes them all.
     ///
     /// No-op on an empty slice. Each compiled fragment carries one `?`
     /// placeholder; `add_projection_clause` advances `next_param` by one per
@@ -1424,7 +1425,7 @@ mod tests {
             tag_leaf_8.as_str(),
             "b.space_id IN (SELECT value FROM json_each(?9))",
             "(b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?10) OR b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?11))",
-            "b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?12)",
+            "(b.page_id IS NULL OR b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?12))",
             "b.block_type IN (?13)",
             "(b.todo_state IN (?14, ?15) OR b.todo_state IS NULL)",
             "(b.todo_state IS NULL OR b.todo_state NOT IN (?16))",
