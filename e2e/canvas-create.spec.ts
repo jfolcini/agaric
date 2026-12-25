@@ -228,13 +228,16 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     await nudgeAlpha(page)
+    await settleBackend(page)
     await reopenPage(page, BOARD)
     await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
 
     await viewport(page).press('n')
     await editing(page)
+    await expect.poll(() => storedBlocks(page, pageId)).toHaveLength(3)
     await page.keyboard.press('Escape')
     await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => storedBlocks(page, pageId)).toHaveLength(2)
     await expect(viewport(page)).toBeFocused()
     await page.keyboard.press('Control+z')
 

@@ -93,6 +93,7 @@ test.describe('Escape from a block @editor @journal', () => {
 
   test('Escape selects the block without a bar, a shift or a hidden checkbox', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(rows(page).getByTestId('task-checkbox-todo')).toBeVisible()
     const atRest = await textBoxes(page)
 
     for (const text of ['task', 'parent']) {
