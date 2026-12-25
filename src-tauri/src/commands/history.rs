@@ -796,10 +796,14 @@ impl ReverseCohortFanout {
 /// A set's select value, or each item of its list, follows the key's option
 /// renames the same way, and an option rename's reverse renames back under the
 /// key the definition has now.
+///
+/// An edit keeps what another device typed since ([`keep_what_others_typed`]),
+/// except when `restoring` a point in time, which brings back the text as it was.
 async fn with_recorded_prior_in_tx(
     tx: &mut CommandTx,
     reverse: &OpPayload,
     reversed: (i64, &OpRef),
+    restoring: bool,
 ) -> Result<OpPayload, AppError> {
     let (created_at, op_ref) = reversed;
     let after = (created_at, op_ref.seq, op_ref.device_id.as_str());
@@ -823,6 +827,7 @@ async fn with_recorded_prior_in_tx(
         OpPayload::RenamePropertyOption(p) => {
             p.key = forward_definition_key(tx, p.space_id.as_str(), &p.key, after).await?;
         }
+        OpPayload::EditBlock(p) if !restoring => keep_what_others_typed(tx, p, op_ref).await?,
         OpPayload::MoveBlock(p) => {
             p.prior = super::blocks::live_placement(tx, p.block_id.as_str()).await?;
         }
@@ -832,18 +837,15 @@ async fn with_recorded_prior_in_tx(
 }
 
 /// Take the text op `reversed` back out of the text the block holds now, when
-/// another device has typed elsewhere in it since: `reverse` holds the whole text
+/// another device has typed elsewhere in it since: `p` holds the whole text
 /// from before the op, which is without theirs. Where they wrote over the op's
 /// own text that whole text stands, and so it does for an op picked from the
 /// history: a later edit made here, or the undo of an earlier one, stands.
 async fn keep_what_others_typed(
     tx: &mut CommandTx,
-    reverse: &mut OpPayload,
+    p: &mut agaric_store::op::EditBlockPayload,
     reversed: &OpRef,
 ) -> Result<(), AppError> {
-    let OpPayload::EditBlock(p) = reverse else {
-        return Ok(());
-    };
     let texts = sqlx::query!(
         r#"SELECT json_extract(o.payload, '$.to_text') AS "wrote!: String",
                   b.content AS "now!: String"
@@ -2202,6 +2204,19 @@ async fn stamp_of_the_delete(
     Ok(stamp.unwrap_or(p.deleted_at_ref))
 }
 
+/// The stamp `p`'s block carries: this batch's, when it trashed it, else its
+/// own delete's.
+async fn stamp_to_restore(
+    tx: &mut CommandTx,
+    p: &agaric_store::op::RestoreBlockPayload,
+    trashed_at: &mut std::collections::HashMap<BlockId, i64>,
+) -> Result<i64, AppError> {
+    match trashed_at.remove(&p.block_id) {
+        Some(stamp) => Ok(stamp),
+        None => stamp_of_the_delete(tx, p).await,
+    }
+}
+
 /// Phase 2 of [`revert_ops_in_tx`]: preflight, append and apply each reverse
 /// in the plan's order inside the caller's IMMEDIATE transaction. Returns the
 /// results tagged with their index in `reverses` (in APPLICATION order),
@@ -2250,17 +2265,15 @@ async fn apply_reverses_in_order(
             stays_as_it_is = is_live_block(tx, &p.block_id).await? != Some(true);
             move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
         }
-        let mut reverse_payload =
-            with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
+        let mut reverse_payload = with_recorded_prior_in_tx(
+            tx,
+            reverse_payload,
+            (*created_at, op_ref),
+            skip_non_reversible,
+        )
+        .await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload {
-            p.deleted_at_ref = match trashed_at.remove(&p.block_id) {
-                Some(stamp) => stamp,
-                None => stamp_of_the_delete(tx, p).await?,
-            };
-        }
-        // A point-in-time restore brings back the text as it was.
-        if !skip_non_reversible {
-            keep_what_others_typed(tx, &mut reverse_payload, op_ref).await?;
+            p.deleted_at_ref = stamp_to_restore(tx, p, &mut trashed_at).await?;
         }
         let reverse_payload = &reverse_payload;
 
@@ -2717,9 +2730,9 @@ pub async fn redo_page_op_inner(
         device_id: undo_device_id,
         seq: undo_seq,
     };
-    let mut reverse_payload =
-        with_recorded_prior_in_tx(&mut tx, &reverse_payload, (undo_created_at, &undo_ref)).await?;
-    keep_what_others_typed(&mut tx, &mut reverse_payload, &undo_ref).await?;
+    let reversed = (undo_created_at, &undo_ref);
+    let reverse_payload =
+        with_recorded_prior_in_tx(&mut tx, &reverse_payload, reversed, false).await?;
     let op_ts = reverse_op_timestamp(&reverse_payload);
     let op_record = op_log::append_local_redo_op_in_tx(
         &mut tx,
