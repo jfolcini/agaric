@@ -123,16 +123,8 @@ export function findLivePageByTitle(content: string | null, spaceId: string | nu
  * Two rules the backend applies and a plain `siblings.length` does not.
  * Positions are DENSE and 1-BASED (`insertAtSlotAndRenumber`), and a
  * SOFT-DELETED sibling keeps its slot, so tombstones count.
- *
- * At the ROOT the group is also per SPACE ({@link spaceRootGroup}), not the
- * whole `parent_id = NULL` set. That is why a new space comes out at 1 and the
- * first page created inside it at 2.
- *
- * The rank survives only until the next ROOT renumber: `insertAtSlotAndRenumber(null, …)`
- * densifies the whole cross-space `parent_id = null` group and overwrites it.
  */
-export function nextDenseRank(parentId: string | null, spaceId: string | null): number {
-  if (parentId === null) return spaceRootGroup(spaceId).length + 1
+export function nextDenseRank(parentId: string | null): number {
   let siblings = 0
   for (const b of blocks.values()) {
     if ((b['parent_id'] as string | null) !== parentId) continue
@@ -173,7 +165,7 @@ export function createPageInSpace(
   }
   if (holder) throw pageNameRefusal(holder, content ?? '')
   const id = fakeId()
-  const position = nextDenseRank(parentId, spaceId)
+  const position = nextDenseRank(parentId)
   const row = {
     id,
     block_type: 'page',
@@ -2077,29 +2069,6 @@ export function buildPageMetaRow(
     childBlockCount: descendants.length,
     hasOutboundLink: hasOutbound,
   }
-}
-
-/**
- * The ROOT sibling group `spaceId` owns, in `position` order. The block ROWS,
- * not their ids: `move_blocks_to_space` re-ranks them in place.
- *
- * At the root the group is per SPACE, not the whole `parent_id = NULL` set:
- * each space's tree is its own Loro doc, so two spaces each have a block at
- * rank 1. A block's space is `blocks.space_id`, except for a block that IS a
- * space — not a member of itself — which ranks in its own group.
- *
- * One grouping rule, two callers: `nextDenseRank` (where a new root block
- * lands) and `move_blocks_to_space` (which re-ranks the whole group).
- */
-export function spaceRootGroup(spaceId: string | null): Array<Record<string, unknown>> {
-  const group: Array<Record<string, unknown>> = []
-  for (const b of blocks.values()) {
-    if ((b['parent_id'] as string | null) !== null) continue
-    const owner = (b['space_id'] as string | null | undefined) ?? (b['id'] as string)
-    if (owner !== spaceId) continue
-    group.push(b)
-  }
-  return group
 }
 
 export { comparePositionThenId }

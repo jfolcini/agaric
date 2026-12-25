@@ -71,7 +71,7 @@ pub async fn engine_block_content(
 }
 
 /// [`agaric_store::space::resolve_block_space`], which skips tombstones. With
-/// `in_trash` a tombstoned row resolves through its own `doc_key`: an undo
+/// `in_trash` a tombstoned row resolves through its own `space_id`: an undo
 /// also changes a block in the Trash, and on boot replay SQL already holds the
 /// ops after this one, so the tombstone may come from a later op.
 async fn resolve_op_space(
@@ -724,7 +724,7 @@ struct RecordedPlacement {
 /// The nested pages `prune_subtree_from_space_doc` re-rooted owe that
 /// to no op, so the reverse of the space move has nothing to replay for them
 /// and the hydration back stops at them: they stayed roots. Re-nest
-/// every live root page of `doc_key` whose latest placement op —
+/// every live root page of `space_id` whose latest placement op —
 /// `create_block` or `move_block`, local or a peer's audit row — put it under
 /// `page_id` or a live block of `page_id`'s group, at the slot that op
 /// recorded. `page_id` itself, which its own move re-rooted, goes back under

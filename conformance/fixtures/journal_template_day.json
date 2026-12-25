@@ -24,7 +24,7 @@
         "id": "B2",
         "page_id": "B2",
         "parent_id": null,
-        "position": 1,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -37,7 +37,7 @@
         "id": "B3",
         "page_id": "B3",
         "parent_id": null,
-        "position": 2,
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -141,7 +141,7 @@
         "id": "B11",
         "page_id": "B11",
         "parent_id": null,
-        "position": 3,
+        "position": 4,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -245,7 +245,7 @@
         "id": "B19",
         "page_id": "B19",
         "parent_id": null,
-        "position": 4,
+        "position": 5,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id as \"id!: i64\", space_id, declared_end_vv FROM loro_sync_quarantine",
+  "query": "SELECT id as \"id!: i64\", declared_end_vv FROM loro_sync_quarantine WHERE space_id = ?",
   "describe": {
     "columns": [
       {
@@ -15,19 +15,8 @@
         }
       },
       {
-        "name": "space_id",
-        "ordinal": 1,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "loro_sync_quarantine",
-            "name": "space_id"
-          }
-        }
-      },
-      {
         "name": "declared_end_vv",
-        "ordinal": 2,
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,13 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
-      false,
       false,
       false
     ]
   },
-  "hash": "41bde81da662d38e646c0c5f38b525252598e46fe5ff31cff66a1a7b5801571f"
+  "hash": "0cfb2285abdf14f764ac217017da41e5db241376f3f76d8bd0e6e925f958c257"
 }

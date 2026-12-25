@@ -883,50 +883,10 @@ async fn verify_fixture_engine_parity(
             _ => {}
         }
     }
-    // Per BLOCK, not one space for the whole fixture. A block's engine
-    // doc is the space it belongs to (`blocks.space_id`); a block that IS a
-    // space carries no membership of its own, so its doc is keyed by its own id
-    // — which is why `ensure_test_space` leaves the harness space unstamped and
-    // why `create_space_inner` ends with `hydrate_space_block_into_own_engine`.
-    // Resolving every id against TEST_SPACE_ID alone made any fixture that
-    // created a space fail this guard on presence, which is what "outside the
-    // single-space conformance scope" actually meant.
-    //
-    // The own-id fallback applies ONLY to a block with a SQL row. A block with
-    // no row is PURGED, and `Registry::for_doc` creates an engine on miss, so
-    // keying a purged id by itself would open a fresh empty doc — under which
-    // `read_block` answers `None` and the satellites below answer `[]` by
-    // construction, making the purge half of this guard vacuous. A purged
-    // block's node and satellites, if they leaked, are still in whichever doc
-    // it lived in, so search the spaces the registry ALREADY holds
-    // (`doc_keys()` does not create) and answer from the first that has it.
-    let doc_key_of = |id: &str| -> DocKey {
-        match sql_blocks.get(id) {
-            // A block that IS a space is not a member of itself.
-            Some(block) => doc_of(&SpaceId::from_trusted(
-                block.space_id.as_deref().unwrap_or(id),
-            )),
-            None => state
-                .registry
-                .doc_keys()
-                .into_iter()
-                .find(|doc_key| {
-                    state.registry.for_doc(doc_key, DEV).is_ok_and(|mut guard| {
-                        let engine = guard.engine_mut();
-                        engine.read_block(id).is_ok_and(|row| row.is_some())
-                            || engine
-                                .read_all_properties_typed(id)
-                                .is_ok_and(|p| !p.is_empty())
-                            || engine.read_tags(id).is_ok_and(|t| !t.is_empty())
-                    })
-                })
-                .unwrap_or_else(|| doc_of(&SpaceId::from_trusted(TEST_SPACE_ID))),
-        }
-    };
-    let engine_for = |id: &str| {
+    let engine = || {
         state
             .registry
-            .for_doc(&doc_key_of(id), DEV)
+            .for_doc(&DocKey::vault(), DEV)
             .expect("for_doc (conformance parity)")
     };
 
@@ -939,27 +899,14 @@ async fn verify_fixture_engine_parity(
 
     for id in known_ids {
         let sql = sql_blocks.get(id.as_str()).copied();
-        let loro = engine_for(id)
+        let loro = engine()
             .engine_mut()
             .read_block(id)
             .map_err(|error| format!("fixture '{fixture_name}': read Loro block {id}: {error}"))?;
         if sql.is_none() || loro.is_none() {
+            // What a purged block was given stays in the document: a device
+            // that keeps the block has it.
             if sql.is_none() && loro.is_none() {
-                let properties = engine_for(id)
-                    .engine_mut()
-                    .read_all_properties_typed(id)
-                    .map_err(|error| {
-                        format!("fixture '{fixture_name}': read purged properties {id}: {error}")
-                    })?;
-                let tags = engine_for(id).engine_mut().read_tags(id).map_err(|error| {
-                    format!("fixture '{fixture_name}': read purged tags {id}: {error}")
-                })?;
-                if !properties.is_empty() || !tags.is_empty() {
-                    return fail(format!(
-                        "purged block {id} retained Loro satellites \
-                         (properties={properties:?}, tags={tags:?})"
-                    ));
-                }
                 continue;
             }
             return fail(format!(
@@ -971,7 +918,7 @@ async fn verify_fixture_engine_parity(
         }
         let sql = sql.expect("SQL presence checked");
         let loro = loro.expect("Loro presence checked");
-        let loro_deleted = engine_for(id)
+        let loro_deleted = engine()
             .engine_mut()
             .read_deleted(id)
             .map_err(|error| format!("fixture '{fixture_name}': read deleted {id}: {error}"))?;
@@ -1015,12 +962,9 @@ async fn verify_fixture_engine_parity(
         let sql_order: Vec<_> = sql_order.into_iter().map(|(_, id)| id).collect();
         let mut loro_order = Vec::new();
         for id in &sql_order {
-            let position = engine_for(id)
-                .engine_mut()
-                .read_position(id)
-                .map_err(|error| {
-                    format!("fixture '{fixture_name}': read position {id}: {error}")
-                })?;
+            let position = engine().engine_mut().read_position(id).map_err(|error| {
+                format!("fixture '{fixture_name}': read position {id}: {error}")
+            })?;
             loro_order.push((position, *id));
         }
         loro_order.sort_unstable();
@@ -1052,7 +996,7 @@ async fn verify_fixture_engine_parity(
                 .values()
                 .filter(|block| block.parent_id == *parent)
             {
-                let position = engine_for(&block.id)
+                let position = engine()
                     .engine_mut()
                     .read_position(&block.id)
                     .map_err(|error| {
@@ -1104,7 +1048,7 @@ async fn verify_fixture_engine_parity(
                 property.block_id, property.key
             ));
         };
-        let actual = engine_for(&property.block_id)
+        let actual = engine()
             .engine_mut()
             .read_all_properties_typed(&property.block_id)
             .map_err(|error| {
@@ -1124,7 +1068,7 @@ async fn verify_fixture_engine_parity(
         }
     }
     for block in sql_blocks.values() {
-        let loro_properties = engine_for(&block.id)
+        let loro_properties = engine()
             .engine_mut()
             .read_all_properties_typed(&block.id)
             .map_err(|error| format!("fixture '{fixture_name}': read properties: {error}"))?;
@@ -1182,7 +1126,7 @@ async fn verify_fixture_engine_parity(
         if !known.contains(tag.block_id.as_str()) || !sql_blocks.contains_key(tag.tag_id.as_str()) {
             continue;
         }
-        let tags = engine_for(&tag.block_id)
+        let tags = engine()
             .engine_mut()
             .read_tags(&tag.block_id)
             .map_err(|error| format!("fixture '{fixture_name}': read tags: {error}"))?;
@@ -1194,7 +1138,7 @@ async fn verify_fixture_engine_parity(
         }
     }
     for block in sql_blocks.values() {
-        for tag_id in engine_for(&block.id)
+        for tag_id in engine()
             .engine_mut()
             .read_tags(&block.id)
             .map_err(|error| format!("fixture '{fixture_name}': read tags: {error}"))?

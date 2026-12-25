@@ -1890,10 +1890,7 @@ export const pagesHandlers = {
       content: (a['name'] as string) ?? null,
       parent_id: null,
       page_id: id,
-      // A space is not a member of itself, so it ranks in its OWN group, which
-      // a freshly minted id cannot already have a member of — hence 1. This was
-      // hardcoded `0`, a rank no backend row carries.
-      position: 1,
+      position: nextDenseRank(null),
       deleted_at: null,
       todo_state: null,
       priority: null,
@@ -2303,7 +2300,7 @@ export const pagesHandlers = {
     const pageId = adopted ?? fakeId()
     if (adopted === null) {
       const space = spaceId === '' ? null : spaceId
-      const position = nextDenseRank(null, space)
+      const position = nextDenseRank(null)
       blocks.set(pageId, {
         ...makeBlock(pageId, 'page', tagged.title, null, position),
         space_id: space,
@@ -2341,7 +2338,7 @@ export const pagesHandlers = {
     warnings.push(...(names?.warnings ?? []))
 
     let blocksCreated = 0
-    let position = nextDenseRank(pageId, null)
+    let position = nextDenseRank(pageId)
     for (const [i, trimmed] of contentLines.entries()) {
       const blockId = fakeId()
       const block = makeBlock(blockId, 'content', trimmed, pageId, position)

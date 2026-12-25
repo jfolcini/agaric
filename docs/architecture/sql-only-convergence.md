@@ -5,7 +5,7 @@
 
 Every op apply routes through `apply_op_projected`
 (`src-tauri/agaric-engine/src/apply/kernel.rs`), which applies the op to the
-per-space Loro engine and projects the result to SQL in one transaction. The
+Loro engine and projects the result to SQL in one transaction. The
 engine-routed handlers (`apply_*_via_loro`,
 `src-tauri/agaric-engine/src/apply/loro_apply.rs`) early-return into a
 SQL-only fallback (`apply_*_sql_only`,
@@ -16,7 +16,7 @@ differ.
 
 ## Why it exists
 
-Two — and only two — triggers remain, both intrinsic to the per-space CRDT
+Two — and only two — triggers remain, both intrinsic to the CRDT
 model rather than accidents of test scaffolding. They are enumerated as
 `SqlOnlyFallbackReason`
 (`src-tauri/agaric-engine/src/apply/sql_only_fallback.rs`):
@@ -25,7 +25,7 @@ model rather than accidents of test scaffolding. They are enumerated as
   (on boot replay, `loro_apply::resolve_op_space`, which also reads a
   tombstoned row's own `space_id`; a replayed purge whose row is gone asks the
   engine registry which docs hold the block), so the op has no
-  per-space engine to route to: an orphan block, a block with no `space`
+  document to route to: an orphan block, a block with no `space`
   ancestor, a pre-spaces row, or a fresh page-create whose `SetProperty(space)`
   has not applied yet.
 - **`EngineMissingTarget`** — the space resolved, but the block (or a

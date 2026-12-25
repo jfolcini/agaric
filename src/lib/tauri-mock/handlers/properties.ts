@@ -107,7 +107,7 @@ import {
   spacePropertyDefs,
   todayDate,
 } from '@/lib/tauri-mock/seed'
-import { MAX_REVERT_OPS, leaveForSpace, rankArrivals } from '@/lib/tauri-mock/space-move'
+import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 /** A block id as it is stored: `BlockId::from_string(s)` answering `s` itself. */
 const CANONICAL_ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
@@ -288,7 +288,7 @@ function setSpaceProperty(
     )
   }
   const fromSpace = (target['space_id'] as string | null | undefined) ?? null
-  if (leaveForSpace(target, valueRef)) rankArrivals(valueRef, new Set([blockId]))
+  setPageGroupSpace(blocks, blockId, valueRef)
   const op = pushOp('set_property', {
     block_id: blockId,
     key: 'space',

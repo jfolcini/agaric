@@ -163,25 +163,25 @@
       "code": null,
       "error": null,
       "name": "the_work_tag",
-      "returns": ["B2#block_type=tag#content=work#parent_id=null#position=2"]
+      "returns": ["B2#block_type=tag#content=work#parent_id=null#position=1000001"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_spare_tag",
-      "returns": ["B3#block_type=tag#content=spare#parent_id=null#position=3"]
+      "returns": ["B3#block_type=tag#content=spare#parent_id=null#position=1000001"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_notes_tag",
-      "returns": ["B4#block_type=tag#content=notes#parent_id=null#position=4"]
+      "returns": ["B4#block_type=tag#content=notes#parent_id=null#position=1000001"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_extra_tag",
-      "returns": ["B5#block_type=tag#content=extra#parent_id=null#position=5"]
+      "returns": ["B5#block_type=tag#content=extra#parent_id=null#position=1000001"]
     },
     {
       "code": "DuplicatePageTitle",

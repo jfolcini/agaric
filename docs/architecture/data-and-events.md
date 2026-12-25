@@ -10,7 +10,7 @@ The system has two halves: a **logical data model** (everything is a block; refe
 | Desktop shell | Tauri 2 (Rust + WebView) |
 | Frontend | React 19, TypeScript, Vite, TipTap (ProseMirror) |
 | Backend | Rust + SQLite (via `sqlx`, async, compile-time validated) |
-| CRDT | Loro (per-space `LoroDoc` engines) |
+| CRDT | Loro (one `LoroDoc` for the vault) |
 | State | Zustand (per-feature stores; per-page stores via factory + context) |
 | Bindings | `tauri-specta` (`agaric_commands!` macro is the single source) |
 | Lint / format | OXC (oxlint + oxfmt) — no ESLint / Prettier / Biome |
@@ -67,9 +67,7 @@ The `blocks.page_id` column denormalises the owning page (set by `create_block_i
 A block is soft-deleted via `deleted_at`.
 The Trash view lists root-only soft-deleted blocks; restore brings the whole subtree back.
 Hard purge cascades via foreign-key `ON DELETE CASCADE` across every dependent table (`block_properties`, `block_tags`, `block_links`, `block_tag_refs`, `page_link_cache`, …) — no enumerated DELETE list to maintain.
-A purge that arrives by sync deletes one tree node, and every block under it dies with it; the import first moves out the blocks this device created that the delete is causally concurrent with, under a new soft-deleted page in the same doc (`agaric-engine/src/loro/engine/keep.rs`, #6561).
-The purged rows wait in `sync_deferred_purges` for the sweep that ends the pull, beside the blocks an import left in two space docs (a page two devices moved, #7586), and stay editable until it runs; the sweep keeps what was written on them meanwhile the same way: blocks created under them, and blocks marked `sync_deferred_purges.edited` (by a local edit, tag or attachment made while the purge waits, and by the import for a block whose text this device edited, or to which it gave a tag or an attachment, without the purge having seen it: `LoroEngine::unseen_writes`), while a block an engine still holds goes back where its engine has it (`agaric-sync/src/sync_protocol/deferred_keep.rs`).
-What the purge left of a page that only moved to another space then follows it there (#7586, [CRDT and recovery](crdt-and-recovery.md)), and the kept-text notice names the Trash pages that still hold a block once the sweep has run.
+A purge that arrives by sync takes the block and what is under it; the import first moves out the blocks this device created, edited, or gave a tag or a file without the purge having seen it, under a page in the Trash (`agaric-engine/src/loro/engine/keep.rs`, #6561), and the kept-text notice names that page.
 Those are engine operations with no op-log records, so History and undo do not see them.
 
 Soft-pointer columns (`block_properties.value_ref`) `CASCADE` on hard delete to keep the exactly-one-value-column CHECK valid.
@@ -101,7 +99,7 @@ If a property type is ever introduced that is *semantically* a large exact integ
 
 ## Concurrent edits
 
-Convergence is CRDT-based: every op is **eventually** applied into the per-space `LoroEngine` (`src-tauri/agaric-engine/src/loro/`), and the engine resolves concurrent writes deterministically — same op inputs produce identical state on every replica.
+Convergence is CRDT-based: every op is **eventually** applied into the `LoroEngine` (`src-tauri/agaric-engine/src/loro/`), and the engine resolves concurrent writes deterministically — same op inputs produce identical state on every replica.
 
 Both apply paths funnel through **one entry point**, `apply_op_projected` (`src-tauri/agaric-engine/src/apply/kernel.rs`): it re-derives the payload from the appended op record and runs the same engine-apply + SQL projection on both.
 The paths differ **only** in the `advance_cursor` flag.
@@ -335,7 +333,7 @@ apply_op_projected(op, advance_cursor):
   BEGIN IMMEDIATE
     INSERT INTO op_log (...) VALUES (...)        -- the audit record
     apply op to core tables (blocks, ...)        -- primary state
-    apply op to LoroEngine (per-space)           -- engine, same tx
+    apply op to LoroEngine                       -- engine, same tx
     reproject engine-owned ordering (dense-rank)  -- when the op moved things
     if advance_cursor:                            -- REMOTE / boot replay only
       advance materializer_apply_cursor           -- atomic with above
@@ -570,7 +568,7 @@ What a missed event costs, and what eventually re-converges it:
 
 `materialized_through_seq` (in `materializer_apply_cursor`) marks the local ops whose background index work is done.
 A kill takes the queue with it, so at boot every local op above the cursor gets its index fan-out dispatched again (#3298).
-Every apply path runs `apply_op_projected`, which applies the op to the SQL tables **and** the per-space `LoroEngine` inside one transaction.
+Every apply path runs `apply_op_projected`, which applies the op to the SQL tables **and** the `LoroEngine` inside one transaction.
 REMOTE apply and a replay boot advance the cursor in that transaction; the live LOCAL command path does not.
 
 Local ops move the cursor with the compaction check.

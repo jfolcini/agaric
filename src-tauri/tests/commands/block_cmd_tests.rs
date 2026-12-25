@@ -8989,7 +8989,7 @@ async fn move_blocks_to_space_propagates_space_id_to_descendants_533() {
     );
 }
 
-/// Whether `space`'s per-space doc holds `id` (#5239 doc-membership probe).
+/// Whether the engine holds `id`, in `space`.
 fn doc_holds(mat: &Materializer, space: &str, id: &str) -> bool {
     let space = agaric_store::space::SpaceId::from_trusted(space);
     let mut guard = mat
@@ -8997,10 +8997,11 @@ fn doc_holds(mat: &Materializer, space: &str, id: &str) -> bool {
         .registry
         .for_doc(&doc_of(&space), DEV)
         .expect("for_doc");
-    guard.engine_mut().contains_block(id)
+    let engine = guard.engine_mut();
+    engine.contains_block(id) && engine.space_of(id).as_deref() == Some(space.as_str())
 }
 
-/// `id`'s parent in `space`'s per-space doc; `id` must be in it.
+/// `id`'s parent in the engine, which must hold it.
 fn doc_parent(mat: &Materializer, space: &str, id: &str) -> Option<String> {
     let space = agaric_store::space::SpaceId::from_trusted(space);
     let mut guard = mat
@@ -9184,37 +9185,27 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
          moved (got {after_b:?})"
     );
 
-    // The per-space docs agree with the columns above. Before the fix
-    // the old-doc prune deleted the whole LoroTree subtree, nested page
-    // included, and the hydration seeded it into B's doc: the nested page's
-    // edits then fell back to SQL-only and peers showed it in B.
-    for id in ["MBS7_KID", "MBS7_KIDCONTENT", "MBS7_SIB"] {
-        assert!(
-            doc_holds(&mat, "MBS7_SPACE_A", id),
-            "{id} stays in space A's doc"
-        );
-        assert!(
-            !doc_holds(&mat, "MBS7_SPACE_B", id),
-            "{id} never enters space B's doc"
-        );
+    // The engine agrees with the columns above.
+    for (space, ids) in [
+        (
+            "MBS7_SPACE_A",
+            ["MBS7_KID", "MBS7_KIDCONTENT", "MBS7_SIB"].as_slice(),
+        ),
+        ("MBS7_SPACE_B", ["MBS7_PAGE", "MBS7_CONTENT"].as_slice()),
+    ] {
+        for id in ids {
+            assert!(
+                doc_holds(&mat, space, id),
+                "{id} is in {space} in the engine"
+            );
+        }
     }
-    for id in ["MBS7_PAGE", "MBS7_CONTENT"] {
-        assert!(
-            doc_holds(&mat, "MBS7_SPACE_B", id),
-            "{id} moves to space B's doc"
-        );
-        assert!(
-            !doc_holds(&mat, "MBS7_SPACE_A", id),
-            "{id} leaves space A's doc"
-        );
-    }
-    // Its parent left the doc, so the nested page is a root of A's doc now,
-    // its own subtree intact — and SQL says the same, a page cannot hang
-    // under a block of another space's doc.
+    // Its parent left the space, so the nested page is a root of A now, its
+    // own subtree intact: a page takes the space of the page it is under.
     assert_eq!(
         doc_parent(&mat, "MBS7_SPACE_A", "MBS7_KID"),
         None,
-        "the nested page is re-rooted in A's doc"
+        "the nested page is a root in the engine"
     );
     assert_eq!(
         doc_parent(&mat, "MBS7_SPACE_A", "MBS7_KIDCONTENT").as_deref(),
@@ -9227,10 +9218,7 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(
-        kid_parent, None,
-        "SQL re-roots the nested page with the doc"
-    );
+    assert_eq!(kid_parent, None, "the nested page is a root in SQL");
 }
 
 /// The Pages-view link counts and the Tags-view usage counts stop

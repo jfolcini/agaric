@@ -46,7 +46,6 @@ import {
   reservedTagPageTitle,
   renumberSiblings,
   restoreCohort,
-  spaceRootGroup,
   storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
@@ -60,6 +59,7 @@ import {
   rejectTakenPageNames,
 } from '@/lib/tauri-mock/page-names'
 import { listField } from '@/lib/tauri-mock/property-keys'
+import { setPageGroupSpace } from '@/lib/tauri-mock/revert'
 import {
   type MockOpLogEntry,
   allOrNothing,
@@ -80,8 +80,6 @@ import {
 } from '@/lib/tauri-mock/seed'
 import {
   dropAcknowledgedLosses,
-  leaveForSpace,
-  rankArrivals,
   spaceMoveLossValues,
   spaceMoveLosses,
 } from '@/lib/tauri-mock/space-move'
@@ -174,16 +172,11 @@ function purgePayload(rootId: string): Record<string, unknown> {
 function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   const ids = cohort instanceof Set ? cohort : new Set(cohort)
   // The groups the purge leaves a gap in, ranked densely again below, as
-  // `rank_purged_groups` does: a parent, or a space for its top-level blocks.
-  const parents = new Set<string>()
-  const spaces = new Set<string>()
+  // `rank_purged_groups` does: a parent, or null for the top level.
+  const parents = new Set<string | null>()
   for (const id of ids) {
-    const block = blocks.get(id)
-    const parentId = (block?.['parent_id'] ?? null) as string | null
-    const spaceId = (block?.['space_id'] ?? null) as string | null
-    if (parentId !== null) {
-      if (!ids.has(parentId)) parents.add(parentId)
-    } else if (spaceId !== null) spaces.add(spaceId)
+    const parentId = (blocks.get(id)?.['parent_id'] ?? null) as string | null
+    if (parentId === null || !ids.has(parentId)) parents.add(parentId)
   }
   for (const id of ids) {
     blocks.delete(id)
@@ -219,14 +212,6 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
     }
   }
   for (const parentId of parents) renumberSiblings(parentId)
-  for (const spaceId of spaces) {
-    spaceRootGroup(spaceId)
-      .filter((b) => b['space_id'] === spaceId)
-      .toSorted(comparePositionThenId)
-      .forEach((b, i) => {
-        b['position'] = i + 1
-      })
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1483,8 +1468,7 @@ export const blocksHandlers = {
     }
     // A page or tag created at the root of an active space: the backend stamps
     // the space in the same transaction (`create_page_in_space_inner`,
-    // `create_tag_in_space_inner`) and projects the block as a root of that
-    // space — its own page, ranked in the space's root group.
+    // `create_tag_in_space_inner`) and projects the block as its own page.
     const scopedRoot = parentId === null && (blockType === 'page' || blockType === 'tag')
     const createPageId = scopedRoot ? id : createdPageId(blockType, id, parentId, createParent)
     const row = {
@@ -1505,20 +1489,12 @@ export const blocksHandlers = {
       // can meet a block created here falls back to `ownerSpaceOf`.
       space_id: blockType === 'page' || blockType === 'tag' ? spaceId : null,
     }
-    // The root group is per space (`spaceRootGroup`); the global
-    // `parent_id = null` renumber below would rank a scoped root among every
-    // space's roots and overwrite their ranks.
-    const rootRank = scopedRoot ? spaceRootGroup(spaceId).length + 1 : null
     blocks.set(id, row)
-    if (rootRank === null) {
-      // `index` is a 0-based sibling slot; null appends (at the
-      // parent's live-child count). Insert at the slot and renumber the sibling
-      // group to dense 1-based positions.
-      const rawIndex = a['index'] as number | null | undefined
-      insertAtSlotAndRenumber(parentId, id, rawIndex == null ? appendSlot(parentId, id) : rawIndex)
-    } else {
-      row.position = rootRank
-    }
+    // `index` is a 0-based sibling slot; null appends (at the
+    // parent's live-child count). Insert at the slot and renumber the sibling
+    // group to dense 1-based positions.
+    const rawIndex = a['index'] as number | null | undefined
+    insertAtSlotAndRenumber(parentId, id, rawIndex == null ? appendSlot(parentId, id) : rawIndex)
     const position = row['position'] as number
     indexLinks(row, new Map())
     const op = pushOp('create_block', {
@@ -2277,8 +2253,6 @@ export const blocksHandlers = {
     // The drops land before the `space` ops, as on the backend.
     dropAcknowledgedLosses(inputIds, spaceId, a['acknowledgedLoss'])
     let count = 0
-    // Root arrivals, re-ranked in ONE pass after the loop (`rankArrivals`).
-    const arrivedAtRoot = new Set<string>()
     for (const blockId of inputIds) {
       const b = blocks.get(blockId)
       if (!b || b['deleted_at']) continue
@@ -2295,7 +2269,7 @@ export const blocksHandlers = {
               value_ref: fromSpace,
               value_bool: null,
             }
-      if (leaveForSpace(b, spaceId)) arrivedAtRoot.add(blockId)
+      setPageGroupSpace(blocks, blockId, spaceId)
       pushOp('set_property', {
         block_id: blockId,
         key: 'space',
@@ -2313,7 +2287,6 @@ export const blocksHandlers = {
       const b = blocks.get(blockId)
       if (b && !b['deleted_at']) rejectDuplicateName(b)
     }
-    rankArrivals(spaceId, arrivedAtRoot)
     return count
   }),
 

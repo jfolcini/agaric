@@ -2126,6 +2126,17 @@ fn liveness_divergence(
     }
 }
 
+/// The space SQL stamps on `block_id`. A space's own block names none, and a
+/// purged space registers no row to name.
+fn expected_space<'a>(
+    engine: &'a EngineBlock,
+    block_id: &str,
+    by_id: &BTreeMap<&str, &BaseBlock>,
+) -> Option<&'a str> {
+    let space = engine.space.as_deref()?;
+    (space != block_id && by_id.contains_key(space)).then_some(space)
+}
+
 /// Every engine-owned column of every node SQL also holds, then liveness in
 /// both directions.
 ///
@@ -2170,21 +2181,12 @@ fn diff_engine_columns(
             sql.block_type.clone(),
             o,
         );
-        // A space's own block names no space in SQL, and a purged space
-        // registers no row to name.
+        let space = expected_space(engine, block_id, by_id);
+        let sql_space = sql.space_id.as_deref();
         differ(
             "engine.blocks.space_id",
-            format!(
-                "{:?}",
-                engine
-                    .space
-                    .as_deref()
-                    .filter(|space| space != block_id && by_id.contains_key(space))
-            ),
-            format!(
-                "{:?}",
-                sql.space_id.as_deref().filter(|space| space != block_id)
-            ),
+            format!("{space:?}"),
+            format!("{sql_space:?}"),
             o,
         );
         differ(

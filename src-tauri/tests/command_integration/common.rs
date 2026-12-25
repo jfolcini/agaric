@@ -73,9 +73,10 @@ pub const TEST_SPACE_ID: &str = "01TESTSPACE000000000000001";
 /// `block_properties.value_ref → blocks(id)` FK requires this row to
 /// exist before any `assign_to_test_space` call lands.
 pub async fn ensure_test_space(pool: &SqlitePool) {
+    // No engine holds this row, so it ranks after every top-level block one does.
     sqlx::query(
         "INSERT OR IGNORE INTO blocks (id, block_type, content, parent_id, position, page_id) \
-         VALUES (?, 'page', 'TestSpace', NULL, NULL, ?)",
+         VALUES (?, 'page', 'TestSpace', NULL, 1000000, ?)",
     )
     .bind(TEST_SPACE_ID)
     .bind(TEST_SPACE_ID)

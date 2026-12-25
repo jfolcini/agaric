@@ -147,7 +147,7 @@ fn bench_sync_import(c: &mut Criterion) {
                     .expect("create page");
                 a.place_in_space(&page, SPACE, 0).expect("place page");
                 for c in 1..PAGE_BLOCKS {
-                    let block = format!("{}{c:04}", &page[..22]);
+                    let block = format!("{}{c:04}", page.get(..22).unwrap());
                     a.apply_create_block(&block, "content", "x", Some(&page), c as i64)
                         .expect("create block");
                 }

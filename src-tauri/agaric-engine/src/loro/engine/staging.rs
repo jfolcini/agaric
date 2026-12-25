@@ -105,7 +105,7 @@ impl LoroEngine {
     /// rollback-safe engine apply: apply in place, then on SQL-tx abort rewind the
     /// one op so the engine never gets ahead of committed SQL).
     ///
-    /// The cost is `O(n)` ([`Self::doc_as_of`]), but aborts (crash / constraint
+    /// The cost is `O(n)` (`doc_as_of`), but aborts (crash / constraint
     /// violation / COMMIT failure) are exceptional; the common commit path pays
     /// only the `O(1)` [`Self::checkpoint_frontiers`] capture.
     ///

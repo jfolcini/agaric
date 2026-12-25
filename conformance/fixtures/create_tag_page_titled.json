@@ -191,7 +191,7 @@
       "code": null,
       "error": null,
       "name": "the_book_tag",
-      "returns": ["B4#block_type=tag#content=book#parent_id=null#position=4"]
+      "returns": ["B4#block_type=tag#content=book#parent_id=null#position=1000001"]
     },
     {
       "code": null,

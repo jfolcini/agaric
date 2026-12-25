@@ -1558,7 +1558,7 @@ async fn a_retried_slot_that_still_fails_is_quarantined_again_after_one_boot() {
     let (pool, _dir) = test_pool().await;
     // Not a Loro blob: every boot replay fails to import it.
     let garbage = b"agaric #6057: not a loro blob".to_vec();
-    quarantine_slot(&pool, "SPACE_A", &garbage, 1_500).await;
+    quarantine_slot(&pool, "VAULT", &garbage, 1_500).await;
     let id = only_quarantined_id(&pool).await;
     readmit_quarantined_sync_slot_inner(&pool, id)
         .await

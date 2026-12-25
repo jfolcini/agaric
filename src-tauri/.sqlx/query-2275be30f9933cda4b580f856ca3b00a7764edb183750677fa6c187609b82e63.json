@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM property_definitions WHERE space_id NOT IN (SELECT id FROM spaces)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "2275be30f9933cda4b580f856ca3b00a7764edb183750677fa6c187609b82e63"
+}

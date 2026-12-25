@@ -374,8 +374,8 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
 }
 
 /// A purge leaves the siblings of what it purged on the engine's dense ranks:
-/// a parent's children, and a space's top-level pages. A gap would collide
-/// with the rank an import writes to one of them.
+/// a parent's children, and the top level, where the space's block ranks too. A
+/// gap would collide with the rank an import writes to one of them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn purge_commands_leave_sibling_ranks_dense() {
     for empty_trash in [false, true] {
@@ -414,7 +414,7 @@ async fn purge_commands_leave_sibling_ranks_dense() {
                 .fetch_all(&pool)
                 .await
                 .unwrap();
-        let want = [("GR_C2", 1), ("GR_C3", 2), ("GR_P2", 1), ("GR_P3", 2)]
+        let want = [("GR_C2", 1), ("GR_C3", 2), ("GR_P2", 2), ("GR_P3", 3)]
             .map(|(id, rank)| (id.to_owned(), rank));
         assert_eq!(ranks, want, "empty_trash = {empty_trash}");
     }

@@ -1,7 +1,7 @@
 use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
-use agaric_engine::loro::doc_key::{DocKey, doc_of};
+use agaric_engine::loro::doc_key::DocKey;
 use agaric_store::op::{
     DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload, PropertyValueFields,
     PurgeBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
@@ -15,7 +15,7 @@ use super::super::*;
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
 use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
-use agaric_engine::apply::loro_apply::{doc_with, engine_block_content, resolve_doc_space};
+use agaric_engine::apply::loro_apply::{engine_block_content, resolve_doc_space};
 use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
 use agaric_store::space::{SpaceId, SpaceScope};
 
@@ -1759,19 +1759,14 @@ pub async fn restore_block_inner(
 }
 
 /// One purge root's engine fan-out inputs: the appended
-/// `PurgeBlock` op record (for op identity + timestamp), the pre-cascade
-/// subtree cohort ids, and the root's space.
-type PurgeEngineFanout = (
-    Arc<op_log::OpRecord>,
-    Vec<String>,
-    Option<agaric_store::space::SpaceId>,
-);
+/// `PurgeBlock` op record (for op identity + timestamp) and the pre-cascade
+/// subtree cohort ids.
+type PurgeEngineFanout = (Arc<op_log::OpRecord>, Vec<String>);
 
 /// #1257 PRE-CASCADE capture for the engine purge fan-out.
 ///
-/// Captures a purge root's full subtree COHORT and its SPACE while the SQL
-/// rows still exist — once `purge_subtree_tables` runs they are physically
-/// gone and neither could be reconstructed. A purged block is SQL-ABSENT
+/// Captures a purge root's full subtree COHORT while the SQL rows still exist:
+/// once `purge_subtree_tables` runs they are physically gone. A purged block is SQL-ABSENT
 /// (not soft-deleted), so it does not itself create the #1257
 /// engine-live-but-SQL-deleted phantom the sync gate refuses; but the
 /// engine must still drop the purged subtree from its LoroDoc to stay in
@@ -1779,14 +1774,11 @@ type PurgeEngineFanout = (
 /// inbound peer change touching it resurrects the purged rows into SQL.
 ///
 /// The cohort walk mirrors the SQL cascade's shape (`deleted_at`-free,
-/// `depth < 100` cap). The root is soft-deleted, so the canonical
-/// `resolve_block_space` (which filters `deleted_at IS NULL`) would return
-/// `None`; the denormalized `blocks.space_id` column (which survives a
-/// soft-delete) is read directly instead. Shared by both purge bodies
+/// `depth < 100` cap). Shared by both purge bodies
 /// ([`purge_roots`] and `purge_all_deleted_inner`).
 ///
-/// The root's PAGE is read with it for the op, not for the engine. A
-/// page's `page_id` is itself, which says nothing: left out.
+/// The root's space and page are read with it for the op, not for the engine.
+/// A page's `page_id` is itself, which says nothing: left out.
 async fn capture_purge_engine_fanout(
     tx: &mut CommandTx,
     root_id: &str,
@@ -1849,24 +1841,16 @@ fn purge_op_payload(
 /// and a rollback rewinds it. The purge commands do no other engine work.
 ///
 /// Drops each purged subtree from the Loro engine using the
-/// PRE-CASCADE-captured cohort + space (the SQL rows are gone once the
-/// cascade has run, so neither could be recovered then).
-/// `engine_apply(PurgeBlock)` removes a block's
-/// `blocks`/`block_properties`/`block_tags` entries from the LoroDoc; it is
-/// per-block-id, so the whole captured cohort is driven. Mirrors the
-/// delete/restore fan-out. A no-space root is a no-op; the SQL cascade stands
-/// as the durable outcome.
+/// PRE-CASCADE-captured cohort (the SQL rows are gone once the cascade has
+/// run). The root takes what is under it in the engine along; the rest of the
+/// cohort is driven for a block SQL alone has under the root.
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
-    for (op_record, cohort, purge_space_id) in fanout {
-        let Some(space_id) = purge_space_id else {
-            continue;
-        };
+    let doc = DocKey::vault();
+    for (op_record, cohort) in fanout {
         for cohort_id in cohort {
-            let block_id = BlockId::from_trusted(cohort_id);
-            let doc = doc_with(&state.registry, &block_id, None, doc_of(space_id));
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-                block_id,
+                block_id: BlockId::from_trusted(cohort_id),
                 space_id: None,
                 descendants: Vec::new(),
                 page_id: None,
@@ -2154,7 +2138,7 @@ pub async fn purge_all_deleted_inner(
     let now = crate::db::now_ms();
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for root in &roots {
-        // #1257 PRE-CASCADE capture: cohort + space per root, read before
+        // #1257 PRE-CASCADE capture of each root, read before
         // the flat delete below erases the rows — drives the
         // engine fan-out (mirroring `purge_blocks_by_ids_inner`).
         let (cohort, space_id, page_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
@@ -2162,7 +2146,7 @@ pub async fn purge_all_deleted_inner(
         let op_record =
             Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
         tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
-        purge_fanout.push((op_record, cohort, space_id));
+        purge_fanout.push((op_record, cohort));
     }
 
     // Defer FK checks until commit
@@ -2624,8 +2608,8 @@ async fn load_purge_roots_in_tx(
 }
 
 /// [`purge_blocks_by_ids_inner`]'s op-append phase, inside its IMMEDIATE
-/// tx: one `PurgeBlock` op per root, each with the pre-cascade cohort and
-/// space capture the engine fan-out needs.
+/// tx: one `PurgeBlock` op per root, each with the pre-cascade cohort the
+/// engine fan-out needs.
 async fn append_purge_ops_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
@@ -2635,28 +2619,21 @@ async fn append_purge_ops_in_tx(
     // Emit one PurgeBlock op per root.
     //
     // #1257 CASCADE engine routing. Capture each root's full purge
-    // subtree COHORT and its SPACE BEFORE the caller's SQL cascade physically
-    // removes the rows: once the rows are gone we cannot reconstruct
-    // the cohort or resolve its space. A purged block is SQL-ABSENT (not
+    // subtree COHORT BEFORE the caller's SQL cascade physically removes the
+    // rows: once they are gone we cannot reconstruct it. A purged block is SQL-ABSENT (not
     // soft-deleted), so it does not itself create the #1257
     // Engine-live-but-SQL-deleted phantom the gate refuses; but the
     // engine must still drop the purged subtree from its LoroDoc to stay in
     // lockstep. We drive the captured cohort onto the engine via an
     // `engine_apply(PurgeBlock)` fan-out (run by the caller before it
     // commits), mirroring the delete/restore fan-out and the
-    // boot-replay path. The roots are soft-deleted, so the canonical
-    // `resolve_block_space` (which filters `deleted_at IS NULL`) returns
-    // None — we read the denormalized `blocks.space_id` column directly
-    // (it survives a soft-delete) at this pre-cascade moment. Engine-absent
-    // / no-space is a no-op; the SQL cascade stands. The op-log shape (one
-    // op per root) and the apply cursor are untouched.
+    // boot-replay path. A root the engine lacks is a no-op; the SQL cascade
+    // stands. The op-log shape (one op per root) and the apply cursor are
+    // untouched.
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for (root_id, root_block_type) in roots {
         // PRE-CASCADE capture: the full subtree (purge ignores `deleted_at`,
-        // invariant #9 exception — mirror the same shape the cascade walks)
-        // and the seed's denormalized space (read directly; the canonical
-        // resolver filters out this soft-deleted row). Shared helper used by
-        // all three purge variants.
+        // invariant #9 exception — mirror the same shape the cascade walks).
         let (cohort, purge_space_id, page_id) = capture_purge_engine_fanout(tx, root_id).await?;
         let payload = purge_op_payload(
             root_id,
@@ -2668,7 +2645,7 @@ async fn append_purge_ops_in_tx(
         // #2037 pt2: thread this root's type so a content-block purge skips
         // the page/tag-scoped rebuilds.
         tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
-        purge_fanout.push((op_record, cohort, purge_space_id));
+        purge_fanout.push((op_record, cohort));
     }
     Ok(purge_fanout)
 }

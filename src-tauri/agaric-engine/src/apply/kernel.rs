@@ -176,7 +176,7 @@ pub async fn advance_apply_cursor(
 /// INLINE, an O(N²) storm across a crash-recovery boot. The replay driver
 /// instead constructs ONE `ReplayDirtyParents`, threads a clone into each chunk
 /// it enqueues (via `MaterializeTask::ReplayApplyOps`), and once every op has
-/// applied drains it to reproject each touched `(space_id, parent)` group ONCE
+/// applied drains it to reproject each touched `(document, parent)` group ONCE
 /// from the engine's FINAL state.
 ///
 /// ## Soundness by construction
@@ -294,7 +294,7 @@ impl ApplyMode {
 /// inline.
 #[derive(Default)]
 pub struct ChunkAccumulator {
-    /// The sibling groups to re-rank, keyed `(space_id, parent)`. The space is
+    /// The sibling groups to re-rank, keyed `(document, parent)`. The space is
     /// part of the key because a transaction may create top-level blocks
     /// (`None` parent) in two spaces.
     reproject_groups: std::collections::HashSet<(DocKey, Option<String>)>,

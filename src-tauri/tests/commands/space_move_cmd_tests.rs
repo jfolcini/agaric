@@ -209,8 +209,8 @@ impl Fixture {
             .unwrap()
     }
 
-    /// The keys `space`'s doc holds for `block`, sorted; `None` when the doc
-    /// does not hold the block.
+    /// The keys the engine holds for `block`, sorted; `None` when it does not
+    /// hold the block in `space`.
     fn doc_keys(&self, space: &str, block: &BlockId) -> Option<Vec<String>> {
         let space = agaric_store::space::SpaceId::from_trusted(space);
         let mut guard = self
@@ -220,7 +220,9 @@ impl Fixture {
             .for_doc(&doc_of(&space), DEV)
             .expect("the space's doc");
         let engine = guard.engine_mut();
-        engine.contains_block(block.as_str()).then(|| {
+        let held = engine.contains_block(block.as_str())
+            && engine.space_of(block.as_str()).as_deref() == Some(space.as_str());
+        held.then(|| {
             let mut keys: Vec<String> = engine
                 .read_all_properties_typed(block.as_str())
                 .expect("read the block's properties")
@@ -353,8 +355,8 @@ async fn move_refuses_a_missing_or_stale_acknowledgement() {
 
 /// The drops and the moves are one transaction. A content block cannot change
 /// space, so a list holding one fails on it after the page's drops and its own
-/// move were appended: the op log, the values, the memberships and both
-/// spaces' docs are as they were.
+/// move were appended: the op log, the values, the memberships and the
+/// engine are as they were.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_move_that_fails_after_its_drops_writes_nothing() {
     let f = fixture().await;
@@ -367,7 +369,7 @@ async fn a_move_that_fails_after_its_drops_writes_nothing() {
     let page_in_a = f.doc_keys(&f.a, &f.page);
     assert!(
         page_in_a.is_some(),
-        "precondition: A's doc holds the page and its values"
+        "precondition: the engine holds the page in A"
     );
 
     let err = move_blocks_to_space_inner(
@@ -400,12 +402,7 @@ async fn a_move_that_fails_after_its_drops_writes_nothing() {
     assert_eq!(
         f.doc_keys(&f.a, &f.page),
         page_in_a,
-        "A's doc still holds the page with its values"
-    );
-    assert_eq!(
-        f.doc_keys(&f.b, &f.page),
-        None,
-        "B's doc was not seeded with the page"
+        "the engine still has the page in A with its values"
     );
 }
 

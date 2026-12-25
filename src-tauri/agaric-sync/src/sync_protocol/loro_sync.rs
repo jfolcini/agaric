@@ -84,7 +84,7 @@ fn cpu_block_in_place<T>(f: impl FnOnce() -> T) -> T {
 /// writer waits for the write lock that transaction holds.
 const EXPORT_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Run `export` on `space_id`'s engine once no transaction holds an engine
+/// Run `export` on `doc_key`'s engine once no transaction holds an engine
 /// write it may yet rewind.
 ///
 /// A command writes the engine before it commits and releases the engine lock
@@ -100,14 +100,14 @@ const EXPORT_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
 /// inside `cpu_block_in_place`.
 async fn export_settled<T>(
     registry: &LoroEngineRegistry,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     device_id: &str,
     mut export: impl FnMut(&mut agaric_engine::loro::engine::LoroEngine) -> T,
 ) -> Result<T, AppError> {
     let deadline = tokio::time::Instant::now() + EXPORT_SETTLE;
     loop {
         let exported = cpu_block_in_place(|| {
-            registry.with_engine(space_id, device_id, |engine| {
+            registry.with_engine(doc_key, device_id, |engine| {
                 (!registry.has_open_checkpoint()).then(|| export(engine))
             })
         })?;
@@ -116,7 +116,7 @@ async fn export_settled<T>(
         }
         if tokio::time::Instant::now() >= deadline {
             tracing::warn!(
-                space_id = %space_id.as_str(),
+                space_id = %doc_key.as_str(),
                 "loro_sync: a transaction held an engine write open; nothing exported"
             );
             return Err(AppError::PoolTimedOut);
@@ -240,7 +240,7 @@ pub fn classify_from_vv_reachability(
     Ok(None)
 }
 
-/// Build the next outgoing [`LoroSyncMessage`] for `space_id`.
+/// Build the next outgoing [`LoroSyncMessage`] for `doc_key`.
 ///
 /// * `peer_vv == None` — initial sync; the sender produces a full
 ///   snapshot via [`agaric_engine::loro::engine::LoroEngine::export_snapshot`].
@@ -252,7 +252,7 @@ pub fn classify_from_vv_reachability(
 ///
 /// `device_id` is the sender's own [`crate::device`] identity — the
 /// registry uses it to lazy-instantiate the engine if this is the
-/// first call for `space_id` since process boot.  Production callers
+/// first call for `doc_key` since process boot.  Production callers
 /// pass the process-stable UUID-v4 from `crate::device`.
 ///
 /// # Sync-export freshness gate
@@ -309,7 +309,7 @@ pub fn classify_from_vv_reachability(
 pub async fn prepare_outgoing(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     device_id: &str,
     peer_vv: Option<&[u8]>,
     sql_deleted: &std::collections::HashSet<String>,
@@ -321,27 +321,26 @@ pub async fn prepare_outgoing(
     // next export). Every engine access here goes through `with_engine`, so
     // an export that changes nothing leaves the space clean.
     let live_block_ids: Vec<String> =
-        registry.with_engine(space_id, device_id, |engine| engine.live_block_ids())??;
+        registry.with_engine(doc_key, device_id, |engine| engine.live_block_ids())??;
     let stale: Vec<String> = live_block_ids
         .into_iter()
         .filter(|id| sql_deleted.contains(id))
         .collect();
     if !stale.is_empty() {
-        let settled =
-            mirror_sql_tombstones_onto_engine(pool, registry, space_id, device_id, &stale)
-                .await
-                .unwrap_or_else(|error| {
-                    tracing::warn!(
-                        space_id = %space_id.as_str(),
-                        %error,
-                        "loro_sync: could not mirror SQL's tombstones onto the engine"
-                    );
-                    false
-                });
+        let settled = mirror_sql_tombstones_onto_engine(pool, registry, doc_key, device_id, &stale)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(
+                    space_id = %doc_key.as_str(),
+                    %error,
+                    "loro_sync: could not mirror SQL's tombstones onto the engine"
+                );
+                false
+            });
         if !settled {
             // Emit NO payload this round.
             tracing::warn!(
-                space_id = %space_id.as_str(),
+                space_id = %doc_key.as_str(),
                 device_id = %device_id,
                 stale_blocks = stale.len(),
                 "loro_sync: #1257 freshness gate REFUSED export — engine holds a \
@@ -358,19 +357,19 @@ pub async fn prepare_outgoing(
             // format version, an op the peer then holds; `with_engine` sees
             // the op log move and marks the space, so the stamp is saved, and
             // its delta is saved here.
-            let (bytes, stamp) = export_settled(registry, space_id, device_id, |engine| {
+            let (bytes, stamp) = export_settled(registry, doc_key, device_id, |engine| {
                 engine.capturing_delta(|engine| engine.export_snapshot())
             })
             .await??;
             if let Some(stamp) = &stamp
                 && let Err(error) =
-                    agaric_engine::loro::delta::save_held_delta(pool, registry, space_id, stamp)
+                    agaric_engine::loro::delta::save_held_delta(pool, registry, doc_key, stamp)
                         .await
             {
                 // As a swept-tombstone fan-out's write stands without its row:
                 // the pass that saves its engine whole is owed.
                 tracing::warn!(
-                    space_id = %space_id.as_str(),
+                    space_id = %doc_key.as_str(),
                     %error,
                     "loro_sync: the export's format stamp has no loro_doc_delta row"
                 );
@@ -378,19 +377,19 @@ pub async fn prepare_outgoing(
             let bytes = bytes?;
             Ok(Some(LoroSyncMessage::Snapshot {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                space_id: space_id.clone(),
+                space_id: doc_key.clone(),
                 bytes,
             }))
         }
         Some(vv) => {
             // Incremental — export only ops since `vv`.
-            let bytes = export_settled(registry, space_id, device_id, |engine| {
+            let bytes = export_settled(registry, doc_key, device_id, |engine| {
                 engine.export_update_since(vv)
             })
             .await??;
             Ok(Some(LoroSyncMessage::Update {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                space_id: space_id.clone(),
+                space_id: doc_key.clone(),
                 from_vv: vv.to_vec(),
                 bytes,
             }))
@@ -440,16 +439,16 @@ fn tombstone_live(
 async fn write_sql_tombstones_onto_engine(
     tx: &mut agaric_store::db::WriteTx,
     registry: &LoroEngineRegistry,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     device_id: &str,
     ids: &[String],
 ) -> Result<(Result<(), AppError>, bool), AppError> {
     let tombstones = sql_tombstones(tx, ids).await?;
-    let (written, delta) = registry.with_engine(space_id, device_id, |engine| {
+    let (written, delta) = registry.with_engine(doc_key, device_id, |engine| {
         engine.capturing_delta(|engine| tombstone_live(engine, &tombstones))
     })??;
     if let Some(delta) = &delta {
-        agaric_engine::loro::delta::insert_delta(tx, space_id, delta).await?;
+        agaric_engine::loro::delta::insert_delta(tx, doc_key, delta).await?;
     }
     Ok((written, delta.is_some()))
 }
@@ -484,12 +483,12 @@ async fn write_sql_tombstones_onto_engine(
 pub(super) async fn mirror_sql_tombstones_onto_engine(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     device_id: &str,
     stale_ids: &[String],
 ) -> Result<bool, AppError> {
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_export_repair").await?;
-    let space = space_id.as_str();
+    let space = doc_key.as_str();
     let awaits_projection = sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM loro_sync_inbox WHERE space_id = ?) AS "waiting!: bool""#,
         space,
@@ -504,7 +503,7 @@ pub(super) async fn mirror_sql_tombstones_onto_engine(
     .await?;
     let inbound_unprojected = awaits_projection
         || (!quarantined.is_empty()
-            && registry.with_engine(space_id, device_id, |engine| {
+            && registry.with_engine(doc_key, device_id, |engine| {
                 quarantined
                     .iter()
                     .any(|end_vv| super::loro_sync_quarantine::engine_holds(engine, end_vv))
@@ -513,7 +512,7 @@ pub(super) async fn mirror_sql_tombstones_onto_engine(
         return Ok(false);
     }
     let (mirrored, wrote) =
-        write_sql_tombstones_onto_engine(&mut tx, registry, space_id, device_id, stale_ids).await?;
+        write_sql_tombstones_onto_engine(&mut tx, registry, doc_key, device_id, stale_ids).await?;
     tx.commit().await?;
     mirrored?;
     if wrote
@@ -543,12 +542,12 @@ pub(super) async fn mirror_sql_tombstones_onto_engine(
 pub async fn prepare_outgoing_for_pool(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     device_id: &str,
     peer_vv: Option<&[u8]>,
 ) -> Result<Option<LoroSyncMessage>, AppError> {
     let sql_deleted = read_sql_soft_deleted_ids(pool).await?;
-    prepare_outgoing(pool, registry, space_id, device_id, peer_vv, &sql_deleted).await
+    prepare_outgoing(pool, registry, doc_key, device_id, peer_vv, &sql_deleted).await
 }
 
 /// Read the vault-wide set of SQL-soft-deleted block ids
@@ -978,7 +977,7 @@ pub async fn resolve_changed_page_ids(
 /// connection is already on its way back to the pool.
 async fn report_parent_fk_violation(
     pool: &SqlitePool,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     parent_edges: &[(&str, &str)],
     err: &sqlx::Error,
 ) {
@@ -993,7 +992,7 @@ async fn report_parent_fk_violation(
     }
     let probe = probe_parent_edges(pool, parent_edges).await;
     tracing::error!(
-        space_id = space_id.as_str(),
+        space_id = doc_key.as_str(),
         edges_checked = parent_edges.len(),
         dangling_parent_edges = ?probe.dangling,
         probes_failed = probe.probes_failed,
@@ -1445,8 +1444,8 @@ async fn project_pass_c(
     // its own mark: the peer restored a block under the seed, which brings the
     // seed back as an ancestor and leaves the seed's other descendants in its
     // Trash. Their marks did not change, so they are not in `changed_blocks`.
-    let (registry, device_id, space_id) = engine;
-    let marks = registry.with_engine(space_id, device_id, |engine| {
+    let (registry, device_id, doc_key) = engine;
+    let marks = registry.with_engine(doc_key, device_id, |engine| {
         restored
             .iter()
             .map(|id| engine.read_deleted_at(id))
@@ -1592,19 +1591,25 @@ async fn project_pass_dropped(
     Ok((healed, tags))
 }
 
-/// `changed_blocks` plus each block it lacks that a definition `retyped` or
-/// whose rows a later pass `rewrote`: those owe the cache fan-out the caller
-/// runs over the changed set.
+/// `changed_blocks` plus each block it lacks that a definition `retyped`,
+/// whose rows a later pass `rewrote`, or that was `trashed` with a block above
+/// it: those owe the cache fan-out the caller runs over the changed set.
 fn with_reprojected(
     mut changed_blocks: Vec<agaric_core::ulid::BlockId>,
     retyped: Vec<agaric_core::ulid::BlockId>,
     rewrote: Vec<agaric_core::ulid::BlockId>,
+    trashed: &[String],
 ) -> Vec<agaric_core::ulid::BlockId> {
     let mut projected: std::collections::HashSet<_> = changed_blocks.iter().cloned().collect();
     changed_blocks.extend(
         retyped
             .into_iter()
             .chain(rewrote)
+            .chain(
+                trashed
+                    .iter()
+                    .map(|id| agaric_core::ulid::BlockId::from_trusted(id)),
+            )
             .filter(|b| projected.insert(b.clone())),
     );
     changed_blocks
@@ -1660,12 +1665,12 @@ fn project_space_blocks_first(
 /// (`insert_held_delta`).
 async fn clear_inbox_slots(
     tx: &mut sqlx::SqliteConnection,
-    (registry, _, space_id): (&LoroEngineRegistry, &str, &DocKey),
+    (registry, _, doc_key): (&LoroEngineRegistry, &str, &DocKey),
     clearable_ids: &[i64],
     engine_delta: Option<&[u8]>,
 ) -> Result<(), AppError> {
     if let Some(delta) = engine_delta {
-        agaric_engine::loro::delta::insert_held_delta(&mut *tx, registry, space_id, delta).await?;
+        agaric_engine::loro::delta::insert_held_delta(&mut *tx, registry, doc_key, delta).await?;
     }
     for id in clearable_ids {
         sqlx::query!("DELETE FROM loro_sync_inbox WHERE id = ?", id)
@@ -1686,7 +1691,7 @@ async fn clear_inbox_slots(
 async fn commit_projection(
     mut tx: agaric_store::db::WriteTx,
     pool: &SqlitePool,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     block_states: &[ProjectedBlockState],
     changed_blocks: &[agaric_core::ulid::BlockId],
     purged_blocks: &[agaric_core::ulid::BlockId],
@@ -1705,7 +1710,7 @@ async fn commit_projection(
                 Some((snapshot.block_id.as_str(), snapshot.parent_id.as_deref()?))
             })
             .collect();
-        report_parent_fk_violation(pool, space_id, &parent_edges, &err).await;
+        report_parent_fk_violation(pool, doc_key, &parent_edges, &err).await;
         return Err(err.into());
     }
     Ok(())
@@ -1732,7 +1737,7 @@ pub(super) async fn fan_out_swept_tombstones(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     swept: &[String],
 ) {
     if swept.is_empty() {
@@ -1742,7 +1747,7 @@ pub(super) async fn fan_out_swept_tombstones(
         let mut tx =
             agaric_store::db::begin_immediate_logged(pool, "sync_swept_tombstones").await?;
         let (written, _) =
-            write_sql_tombstones_onto_engine(&mut tx, registry, space_id, device_id, swept).await?;
+            write_sql_tombstones_onto_engine(&mut tx, registry, doc_key, device_id, swept).await?;
         tx.commit().await?;
         written
     }
@@ -1894,7 +1899,7 @@ async fn refresh_tag_inheritance(pool: &SqlitePool, tags: TagRefresh) {
 /// and costs nothing as a single statement.
 async fn backfill_missing_ancestors(
     tx: &mut sqlx::SqliteConnection,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     ancestor_candidates: &[agaric_core::ulid::BlockId],
     ancestor_states: Vec<ProjectedBlockState>,
     changed_blocks: &mut Vec<agaric_core::ulid::BlockId>,
@@ -1924,7 +1929,7 @@ async fn backfill_missing_ancestors(
         // and recorded here so it is not rediscovered as a new defect.
         if !missing_ancestors.is_empty() {
             tracing::warn!(
-                space_id = space_id.as_str(),
+                space_id = doc_key.as_str(),
                 missing_ancestors = ?missing_ancestors
                     .iter()
                     .map(agaric_core::ulid::BlockId::as_str)
@@ -2001,7 +2006,7 @@ type ProjectedBlockState = (
 fn read_projection_states(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     changed_blocks: &[agaric_core::ulid::BlockId],
     rank_only_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<ProjectionStates, AppError> {
@@ -2011,7 +2016,7 @@ fn read_projection_states(
         .iter()
         .map(agaric_core::ulid::BlockId::as_str)
         .collect();
-    registry.with_engine(space_id, device_id, |engine| {
+    registry.with_engine(doc_key, device_id, |engine| {
         read_projection_states_from(engine, changed_blocks, &rank_only)
     })?
 }
@@ -2164,9 +2169,9 @@ type HealingDelta = (
 fn healing_fallback_delta(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
 ) -> Result<HealingDelta, AppError> {
-    let (full, defs) = registry.with_engine(space_id, device_id, |engine| {
+    let (full, defs) = registry.with_engine(doc_key, device_id, |engine| {
         (engine.live_blocks_preorder(), engine.property_def_slots())
     })?;
     Ok((
@@ -2181,7 +2186,7 @@ fn healing_fallback_delta(
 /// short-circuit" section of [`import_and_project`] for the trust rule.
 async fn noop_import_is_trusted(
     conn: &mut sqlx::SqliteConnection,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     inbox_ids: &[i64],
     delivery: InboundDeliveryKind,
 ) -> Result<bool, AppError> {
@@ -2197,7 +2202,7 @@ async fn noop_import_is_trusted(
             // runtime form to keep the rare path off the macro cache.
             let total: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_inbox WHERE space_id = ?")
-                    .bind(space_id.as_str())
+                    .bind(doc_key.as_str())
                     .fetch_one(&mut *conn)
                     .await?;
             // "no OTHER slot pending for this space" now means
@@ -2281,14 +2286,14 @@ async fn stamp_purged_tombstone(
 fn clearable_slot_ids(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     inbox_ids: &[i64],
     require_covered: &[(i64, Vec<(PeerID, Counter)>)],
     pending_changes: &[(PeerID, Counter, Counter)],
 ) -> Result<Vec<i64>, AppError> {
     if !pending_changes.is_empty() {
         tracing::warn!(
-            space_id = space_id.as_str(),
+            space_id = doc_key.as_str(),
             slots = inbox_ids.len(),
             pending = ?pending_changes,
             "#3194: the import left changes buffered in loro's pending_changes — \
@@ -2305,7 +2310,7 @@ fn clearable_slot_ids(
         inbox_ids.to_vec()
     } else {
         let shortfalls: Vec<(i64, Option<String>)> =
-            registry.with_engine(space_id, device_id, |engine| {
+            registry.with_engine(doc_key, device_id, |engine| {
                 inbox_ids
                     .iter()
                     .map(|id| {
@@ -2322,7 +2327,7 @@ fn clearable_slot_ids(
             match shortfall {
                 None => clearable.push(id),
                 Some(reason) => tracing::warn!(
-                    space_id = space_id.as_str(),
+                    space_id = doc_key.as_str(),
                     inbox_id = id,
                     reason = %reason,
                     "#3194: the import did not reach this slot's declared end \
@@ -2364,11 +2369,11 @@ type ImportedWithDelta = (
 fn import_payload_into_engine(
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     payload: agaric_engine::loro::engine::ImportPayload<'_>,
 ) -> Result<ImportedWithDelta, AppError> {
     cpu_block_in_place(|| {
-        registry.with_engine(space_id, device_id, |engine| {
+        registry.with_engine(doc_key, device_id, |engine| {
             let (imported, delta) = engine.capturing_delta(|engine| match payload {
                 agaric_engine::loro::engine::ImportPayload::Single(bytes) => {
                     engine.import_with_changed_purged_tagscope(bytes)
@@ -2493,7 +2498,7 @@ pub(crate) async fn import_and_project(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     payload: agaric_engine::loro::engine::ImportPayload<'_>,
     inbox_ids: &[i64],
     tombstone_purged: &[agaric_core::ulid::BlockId],
@@ -2505,7 +2510,7 @@ pub(crate) async fn import_and_project(
         pool,
         registry,
         device_id,
-        space_id,
+        doc_key,
         payload,
         inbox_ids,
         tombstone_purged,
@@ -2521,17 +2526,17 @@ pub(crate) async fn import_and_project(
         stamp_purged_tombstone(pool, inbox_ids, &unsaved.purged, tombstone_purged).await
     {
         tracing::warn!(
-            space_id = space_id.as_str(),
+            space_id = doc_key.as_str(),
             %error,
             "loro_sync: a failed import's purged ids were not saved; their rows stay"
         );
     }
     if let Some(delta) = unsaved.delta
         && let Err(error) =
-            agaric_engine::loro::delta::save_held_delta(pool, registry, space_id, &delta).await
+            agaric_engine::loro::delta::save_held_delta(pool, registry, doc_key, &delta).await
     {
         tracing::warn!(
-            space_id = space_id.as_str(),
+            space_id = doc_key.as_str(),
             %error,
             "loro_sync: an import's loro_doc_delta row was not saved; the full \
              pass it owes saves its space"
@@ -2564,15 +2569,15 @@ struct Unsaved {
 /// in front, and the space's own block first of all.
 async fn states_in_projection_order(
     tx: &mut sqlx::SqliteConnection,
-    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &DocKey),
+    (registry, device_id, doc_key): (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &mut Vec<agaric_core::ulid::BlockId>,
     rank_only: &[agaric_core::ulid::BlockId],
 ) -> Result<Vec<ProjectedBlockState>, AppError> {
     let (mut block_states, ancestor_candidates, ancestor_states) =
-        read_projection_states(registry, device_id, space_id, changed_blocks, rank_only)?;
+        read_projection_states(registry, device_id, doc_key, changed_blocks, rank_only)?;
     backfill_missing_ancestors(
         &mut *tx,
-        space_id,
+        doc_key,
         &ancestor_candidates,
         ancestor_states,
         changed_blocks,
@@ -2601,7 +2606,7 @@ async fn import_and_project_saving(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    space_id: &DocKey,
+    doc_key: &DocKey,
     // ONE inbound blob (the live `apply_remote` shape) or a whole boot-
     // replay batch imported as a single diff-producing unit. Everything after
     // the import is payload-agnostic — the passes below project the UNION the
@@ -2649,7 +2654,7 @@ async fn import_and_project_saving(
     // global rebuild on any diff shape it cannot resolve.
     let mut tx = begin_projection_tx(pool).await?;
     let (imported, engine_delta, exports) =
-        import_payload_into_engine(registry, device_id, space_id, payload)?;
+        import_payload_into_engine(registry, device_id, doc_key, payload)?;
     unsaved.delta = engine_delta;
     unsaved._exports = exports;
     let agaric_engine::loro::engine::ImportDelta {
@@ -2677,7 +2682,7 @@ async fn import_and_project_saving(
     let clearable_ids = clearable_slot_ids(
         registry,
         device_id,
-        space_id,
+        doc_key,
         // A failed import clears no slot.
         if failed.is_some() { &[] } else { inbox_ids },
         require_covered,
@@ -2691,17 +2696,17 @@ async fn import_and_project_saving(
     // section of the fn docs for the trust rule applied here. The trusted
     // fast path only saves the ops the import added and clears the slot.
     let noop_diff = is_noop_diff(&changed_blocks, &purged_blocks, &def_keys, &tag_scope);
-    let engine = (registry, device_id, space_id);
+    let engine = (registry, device_id, doc_key);
     // `changed_blocks` is `mut` for the ancestor backfill below, which may
     // prepend engine ancestors SQL has no row for.
     let (mut changed_blocks, rank_only_blocks, tag_scope, def_keys) = if noop_diff {
-        if noop_import_is_trusted(&mut tx, space_id, inbox_ids, delivery).await? {
+        if noop_import_is_trusted(&mut tx, doc_key, inbox_ids, delivery).await? {
             clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
             tx.commit().await?;
             *unsaved = Unsaved::default();
             return failed.map_or(Ok(Projected::default()), Err);
         }
-        healing_fallback_delta(registry, device_id, space_id)?
+        healing_fallback_delta(registry, device_id, doc_key)?
     } else {
         (changed_blocks, rank_only_blocks, tag_scope, def_keys)
     };
@@ -2726,17 +2731,11 @@ async fn import_and_project_saving(
 
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
 
-    // A block trashed with a block above it: its own state in the doc did not change.
-    also_changed.extend(
-        swept_tombstones
-            .iter()
-            .map(|id| agaric_core::ulid::BlockId::from_trusted(id)),
-    );
-    let changed = with_reprojected(changed_blocks, retyped, also_changed);
-    commit_projection(tx, pool, space_id, &block_states, &changed, &purged).await?;
+    let changed = with_reprojected(changed_blocks, retyped, also_changed, &swept_tombstones);
+    commit_projection(tx, pool, doc_key, &block_states, &changed, &purged).await?;
     *unsaved = Unsaved::default();
 
-    fan_out_swept_tombstones(pool, registry, device_id, space_id, &swept_tombstones).await;
+    fan_out_swept_tombstones(pool, registry, device_id, doc_key, &swept_tombstones).await;
     // A `((ref))` to a purged block no longer shows its text.
     agaric_engine::materializer::reindex_purge_referrers_fts(pool, &fts_referrers).await;
 

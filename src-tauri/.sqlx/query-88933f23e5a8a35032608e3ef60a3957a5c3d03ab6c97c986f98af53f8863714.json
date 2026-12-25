@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE blocks SET position = v.rank FROM (SELECT json_extract(value, '$[0]') AS id, json_extract(value, '$[1]') AS parent_id, json_extract(value, '$[2]') AS rank FROM json_each(?1)) AS v WHERE blocks.id = v.id AND blocks.parent_id IS v.parent_id AND blocks.position IS NOT v.rank",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "88933f23e5a8a35032608e3ef60a3957a5c3d03ab6c97c986f98af53f8863714"
+}

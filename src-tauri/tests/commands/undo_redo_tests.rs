@@ -8817,32 +8817,27 @@ async fn undo_ops_reverses_move_of_appended_block() {
 // Reverse-path parity with the forward path
 // ======================================================================
 
-/// Is `id` a node of `space`'s per-space doc right now?
+/// Does the engine hold `id`, in `space`?
 fn in_doc(state: &agaric_engine::loro::shared::LoroState, space: &str, id: &str) -> bool {
     let space = SpaceId::from_trusted(space);
     let mut guard = state
         .registry
         .for_doc(&doc_of(&space), DEV)
         .expect("for_doc");
-    let present = guard
-        .engine_mut()
-        .read_block(id)
-        .expect("read_block")
-        .is_some();
+    let engine = guard.engine_mut();
+    let held = engine.contains_block(id) && engine.space_of(id).as_deref() == Some(space.as_str());
     drop(guard);
-    present
+    held
 }
 
-/// Undoing a "Move to space" must re-home the page's subtree between
-/// the per-space docs exactly as the forward op did: out of the destination
-/// doc, back into the source doc. The SQL-only reverse left it in the
-/// destination doc, so every later edit took the SQL-only fallback and never
-/// synced.
+/// Undoing a "Move to space" puts the page and its blocks back in the space
+/// they left, in SQL and in the engine: a reverse that wrote SQL alone would
+/// never reach another device.
 ///
 /// Counter-delta test: reads the process-global `sql_only_fallback::count()`
 /// (`src-tauri/tests/AGENTS.md` § "Process-global state"; nextest only).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
+async fn undo_move_to_space_puts_the_page_back_in_its_space_5238() {
     use agaric_engine::apply::sql_only_fallback;
 
     let (pool, _dir) = test_pool().await;
@@ -8872,8 +8867,8 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     settle(&mat).await;
     for id in [page.as_str(), child.as_str()] {
         assert!(
-            in_doc(state, TEST_SPACE_B_ID, id) && !in_doc(state, TEST_SPACE_ID, id),
-            "sanity: after the move {id} is in B's doc and out of A's"
+            in_doc(state, TEST_SPACE_B_ID, id),
+            "sanity: after the move {id} is in B"
         );
     }
 
@@ -8903,11 +8898,7 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
         );
         assert!(
             in_doc(state, TEST_SPACE_ID, id),
-            "{id}: the undo must hydrate the page back into A's doc"
-        );
-        assert!(
-            !in_doc(state, TEST_SPACE_B_ID, id),
-            "{id}: the undo must purge the page from B's doc"
+            "{id}: the undo must put the page back in A in the engine too"
         );
     }
 
@@ -8942,7 +8933,7 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
         "A's doc carries the post-undo edit"
     );
 
-    // Redo takes the same arm the other way: out of A's doc, back into B's.
+    // Redo takes the same arm the other way.
     redo_page_op_inner(
         &pool,
         DEV,
@@ -8955,21 +8946,19 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     settle(&mat).await;
     for id in [page.as_str(), child.as_str()] {
         assert!(
-            in_doc(state, TEST_SPACE_B_ID, id) && !in_doc(state, TEST_SPACE_ID, id),
-            "{id}: the redo must purge the page from A's doc and hydrate it into B's"
+            in_doc(state, TEST_SPACE_B_ID, id),
+            "{id}: the redo must put the page in B again"
         );
     }
     mat.shutdown();
 }
 
-/// `ids` live in `space` — the SQL column and the per-space docs agree — and
-/// are gone from `other`'s doc.
+/// `ids` live in `space`: the SQL column and the engine agree.
 async fn assert_homed_in(
     pool: &SqlitePool,
     mat: &Materializer,
     ids: &[&BlockId],
     space: &str,
-    other: &str,
     when: &str,
 ) {
     for id in ids {
@@ -8982,11 +8971,7 @@ async fn assert_homed_in(
         assert_eq!(space_id.as_deref(), Some(space), "{when}: {id} in SQL");
         assert!(
             in_doc(mat.loro_state(), space, id.as_str()),
-            "{when}: {id} must be in {space}'s doc"
-        );
-        assert!(
-            !in_doc(mat.loro_state(), other, id.as_str()),
-            "{when}: {id} must be out of {other}'s doc"
+            "{when}: {id} must be in {space} in the engine"
         );
     }
 }
@@ -9087,15 +9072,7 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
     .await
     .unwrap();
     settle(&mat).await;
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&to, &block],
-        TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
-        "sanity",
-    )
-    .await;
+    assert_homed_in(&pool, &mat, &[&to, &block], TEST_SPACE_B_ID, "sanity").await;
 
     // The Activity Feed's (and the History view's) revert.
     let err = revert_ops_inner(&pool, DEV, &mat, vec![move_ref])
@@ -9116,15 +9093,7 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
         Some(to.as_str()),
         "the refused revert leaves the block where it is"
     );
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&block],
-        TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
-        "after the refusal",
-    )
-    .await;
+    assert_homed_in(&pool, &mat, &[&block], TEST_SPACE_B_ID, "after the refusal").await;
     assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_B_ID).await;
     mat.shutdown();
 }
@@ -9282,7 +9251,6 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
         mat,
         &[&page, &block],
         TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
         "sanity: after the move",
     )
     .await;
@@ -9317,7 +9285,6 @@ async fn page_undo_group_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_ID,
-        TEST_SPACE_B_ID,
         "after the group undo",
     )
     .await;
@@ -9350,7 +9317,6 @@ async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_ID,
-        TEST_SPACE_B_ID,
         "after the undo",
     )
     .await;
@@ -9370,7 +9336,6 @@ async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
         "after the redo",
     )
     .await;

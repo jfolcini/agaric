@@ -186,7 +186,8 @@ async fn a_second_tag_or_file_added_before_the_purge_arrived_keeps_the_block_758
 }
 
 /// Each device gave the block its first tag, or file, and neither had the
-/// other's when A purged the page: what B wrote keeps the block.
+/// other's when A purged the page: what B wrote keeps the block, with what both
+/// gave it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
     for purged_by_a in [true, false] {
@@ -230,8 +231,8 @@ async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
 
         for device in [&a, &b] {
             let ctx = format!("{}, purged by {}", device.id, purging.id);
-            assert_eq!(device.kept(&tagged).await, Some((1, 0, true)), "{ctx}");
-            assert_eq!(device.kept(&filed).await, Some((0, 1, true)), "{ctx}");
+            assert_eq!(device.kept(&tagged).await, Some((2, 0, true)), "{ctx}");
+            assert_eq!(device.kept(&filed).await, Some((0, 2, true)), "{ctx}");
         }
         a.mat.shutdown();
         b.mat.shutdown();

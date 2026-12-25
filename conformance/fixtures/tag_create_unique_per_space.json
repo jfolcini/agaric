@@ -37,7 +37,7 @@
         "id": "B3",
         "page_id": "B3",
         "parent_id": null,
-        "position": 1,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -50,7 +50,7 @@
         "id": "B4",
         "page_id": "B4",
         "parent_id": null,
-        "position": 2,
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -111,13 +111,13 @@
       "code": null,
       "error": null,
       "name": "the_same_name_in_another_space_is_a_new_tag",
-      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=2"]
+      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=1000001"]
     },
     {
       "code": null,
       "error": null,
       "name": "a_case_variant_resolves_to_the_existing_tag",
-      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=2"]
+      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=3"]
     }
   ],
   "expected_queries": [
