@@ -11,6 +11,7 @@ import {
 } from '@/components/query/QueryColumnPicker'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { QueryResultTable, type QueryResultTableProps } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Badge } from '@/components/ui/badge'
@@ -231,7 +232,7 @@ export function QueryResult({
   const [builderOpen, setBuilderOpen] = useState(false)
 
   const {
-    results,
+    results: found,
     loading,
     error,
     hasMore,
@@ -250,18 +251,22 @@ export function QueryResult({
     ? structured.table
     : parseQueryExpression(expression).params['table'] === 'true'
 
+  const [results, setEditing] = useHeldWhileEditing(found)
+
   // Custom (non-reserved) properties are not carried on `BlockRow`; fetch them
   // for the result blocks only in table mode, where they become columns.
   const [{ rows: propertyRows, customProps }, setProperties] = useState(NO_PROPERTIES)
   useEffect(() => {
-    if (!tableMode || results.length === 0) {
+    // The found ones too: they show as soon as a cell's editor lets go of the held.
+    const ids = new Set([...results, ...found].map((b) => b.id))
+    if (!tableMode || ids.size === 0) {
       // oxlint-disable-next-line react/set-state-in-effect -- drops the property columns when the table view turns off or empties; they come from the `getBatchProperties` IPC this effect dispatches, not from render inputs; see #4407
       setProperties(NO_PROPERTIES)
       return
     }
     let cancelled = false
     void commands
-      .getBatchProperties(results.map((b) => b.id))
+      .getBatchProperties([...ids])
       .then(unwrap)
       .then((batch) => {
         if (cancelled) return
@@ -447,6 +452,7 @@ export function QueryResult({
               resolveBlockTitle={resolveBlockTitle}
               customProps={customProps}
               propertyRows={propertyRows}
+              onEditing={setEditing}
             />
           )}
           {!loading && !error && (

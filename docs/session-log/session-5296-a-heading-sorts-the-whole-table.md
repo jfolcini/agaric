@@ -10,3 +10,9 @@ What was not obvious:
 - **An older text query that the engine cannot run** (`property:priority!=1`) goes through the old command, which has no order. Its headings are plain text instead of buttons that would do nothing.
 - **The browser mock does not sort.** The vitest suites hold what is asked for and what is kept; `query-table-columns.spec.ts` and `tag-page-table.spec.ts` show the order on the real backend, over more rows than one page.
 - **The Rust side reads the `v2:` payload too**, for the export and the import, and drops what its struct does not name. `sort` is in it now, with a round-trip test.
+- **A sort makes an edited row leave the page.** The review found it: change the sorted value in one cell, open the next cell of the row, and the row went to a page not loaded, with what was typed. A query's table now holds its rows while a cell is edited, as a tag's did.
+
+Shown red, each on its named assertion:
+
+- `npx vitest run src/lib/__tests__/query-result-columns.test.ts src/components/pages/__tests__/TaggedTable.test.tsx src/components/query/__tests__/QueryResult.sort.test.tsx`: a sort on a key with an escaped `_`, a tag still sorted by a property taken off it, the row that left while the next cell was edited. The review broke six more points and saw each go red, among them the rows that stand while a new order loads and the rollback of a failed save.
+- `just e2e-bridge e2e/query-table-columns.spec.ts`: "a row its edited cell sorts off the page stays until the next cell is done", without the hold.
