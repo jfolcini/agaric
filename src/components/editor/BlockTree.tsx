@@ -90,6 +90,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
 import { pageFootnotes } from '@/editor/footnotes'
+import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
@@ -544,7 +545,6 @@ export function BlockTree({
     openVoiceNoteRecorder,
     openMeetingDialog,
     openMoveToPage,
-    handleEmojiSelect,
     handleQuerySave,
   } = useBlockDialogs({
     focusedBlockId,
@@ -1805,7 +1805,7 @@ export function BlockTree({
               handleQuerySave={handleQuerySave}
               emojiPickerOpen={emojiPickerOpen}
               setEmojiPickerOpen={setEmojiPickerOpen}
-              handleEmojiSelect={handleEmojiSelect}
+              handleEmojiSelect={(char) => insertEmoji(rovingEditor.editor, char)}
               voiceNoteBlockId={voiceNoteBlockId}
               setVoiceNoteBlockId={setVoiceNoteBlockId}
               meetingBlockId={meetingBlockId}

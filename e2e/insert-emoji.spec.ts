@@ -62,6 +62,34 @@ async function stored(page: Page, pageId: string): Promise<Array<string | null>>
 const staticBlock = (page: Page, id: string | undefined) =>
   page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
 
+test('an emoji picked before the editor had opened lands in the block @editor', async ({
+  page,
+}) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/assets\/RovingEditorHost-.*\.js$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await waitForBoot(page)
+  const { pageId, ids } = await seedPage(page, TITLE, [[0, TEXT]])
+  await openPage(page, TITLE)
+
+  await rightClickIn(staticBlock(page, ids[0]), 4)
+  await insertRow(page).click()
+  await expect(activeDialog(page).getByRole('searchbox')).toBeFocused()
+  release()
+  const editor = page.getByTestId('block-editor').locator('.ProseMirror')
+  await expect(editor).toHaveText(TEXT)
+  await pickRocket(page)
+  await expect(editor).toHaveText(WITH_ROCKET)
+
+  await saveBlock(page, 'Escape')
+  expect(await stored(page, pageId)).toEqual([WITH_ROCKET])
+})
+
 test('a block that is not being edited takes the emoji where it was right-clicked @editor', async ({
   page,
 }) => {
@@ -73,6 +101,7 @@ test('a block that is not being edited takes the emoji where it was right-clicke
   await openPage(page, TITLE)
   // With another block open, whose text is saved first.
   await staticBlock(page, ids[1]).click()
+  await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toBeFocused()
   await page.keyboard.type(' block')
 
   await rightClickIn(staticBlock(page, ids[0]), 4)
