@@ -7,6 +7,11 @@ Issue #7775, after #7884: the random test of two devices now also trashes, resto
 Traps:
 
 - An undo can find nothing to change on the copy shown and still be what the user did. It is recorded all the same.
+- Whether a doc has a write cannot be read off the value alone. A file another device attached and an alias with a capital never compare equal, and two docs can hold the same value. `ops_before` tells which doc took the op. The review found it, with four histories that `main` got right; the random test has no files or aliases, and both devices agreed on the wrong result.
+- A write a doc has does not keep its block in the Trash after a purge: the purge can have seen it. One that had not says so itself.
+- Between two docs, the rows under a block both hold can be in the newest doc alone. An import of the older one writes on them too, so they are written again with the block (`defer_doubled_blocks`).
+- A block goes across to another doc from its rows, before anything else is written on it. Projected from its old doc first, it took the Trash time of the page it had been dragged off.
+- A block no doc holds, deleted for good, needs a purge the other device can see: it is made and deleted again in the doc it was dragged in (`purge_left_behind`).
 - A block deleted for good can be in two docs. It has to go from each, as `spaces_containing` lists them.
 - A restore names what the delete it takes back had put in the Trash, by the record and by the docs: the rows can show a copy on which it never was.
 - Undoing a restore trashes the block with a new time, so the undo of the delete before it looks the time up in the op log (`stamp_of_the_delete`). The map kept per batch missed an undo made in two goes.
@@ -14,6 +19,6 @@ Traps:
 - "Purged by this device, no copy left" is not always a delete. A block dragged onto a page that waits leaves the doc with its old page when that page is moved or deleted next.
 - The local rank of top-level pages is dense per space, while the doc also ranks the space's own page. The debug check of `hydrate_page_subtree_into_engine` compared the two and failed on ranks it had not written; it now looks at the seeded ones only. Ranking the roots the doc's way instead broke `purge_commands_leave_sibling_ranks_dense` and a conformance fixture, both right.
 
-**Suites.** `cargo nextest run --workspace`: 9150 run, the two failures just named; both pass since the check was narrowed. `just clippy` is clean. The new cases were red before their fix (`cargo nextest run -p agaric -E 'test(/carried_to_the_new/)'`), for example `a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775`: the block is on neither page and not in the Trash.
+**Suites.** `just clippy` is clean. `cargo nextest run --workspace` before the review: 9150 run, two failures, both on a rank change taken out since; after it, the sync, engine and app crates again. The new cases were red before their fix (`cargo nextest run -p agaric -E 'test(/carried_to_the_new/)'`), for example `a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775`: the block is on neither page and not in the Trash.
 
-**Not done.** 740 runs of 48 histories on this code found four more, listed in the pull request with their histories.
+**Not done.** A block dragged off a page that the other device moves three times is under its old parent again. The history is in the pull request; it is with the work on drags and on pages moved back.

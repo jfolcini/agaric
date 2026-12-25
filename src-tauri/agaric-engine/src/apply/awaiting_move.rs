@@ -634,7 +634,8 @@ async fn record_newest(
         let own =
             registry.with_engine(&newest, device_id, |engine| engine.own_writes(&[block_id]))??;
         copies.retain(|(doc, _)| *doc != newest);
-        in_doc = Some(newest).filter(|_| own.values().flatten().any(|own| *own == write));
+        let stands = own.values().flatten().any(|own| *own == write);
+        in_doc = stands.then_some(newest);
     }
     if in_doc.is_none() {
         ensure_row(conn, block_id).await?;
