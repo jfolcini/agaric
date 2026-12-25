@@ -53,7 +53,7 @@ const TITLES: [&str; 7] = [
     "Old projects",
     "a_b%",
 ];
-const GLOBS: [&str; 13] = [
+const GLOBS: [&str; 15] = [
     "Projects/*",
     "*PROJECTS*",
     "alpha",
@@ -67,6 +67,8 @@ const GLOBS: [&str; 13] = [
     "Projects/Alpha",
     "?_b%",
     "old*s",
+    " , ",
+    "alpha,",
 ];
 const WORDS: [&str; 5] = ["apple", "Banana bread", "cherry", "apple cherry", ""];
 const TEXTS: [&str; 9] = [
@@ -86,9 +88,22 @@ const MOMENT_OPERANDS: [&str; 3] = [
     "2026-03-01T12:00+00:00",
 ];
 /// The keys a row may hold and a filter may name.
-const KEYS: [&str; 14] = [
-    "rating", "status", "author", "finished", "done", "starts", "site", "note", "mark", "names",
-    "scores", "days", "people", "slots",
+const KEYS: [&str; 15] = [
+    "rating",
+    "status",
+    "author",
+    "finished",
+    "done",
+    "starts",
+    "site",
+    "note",
+    "mark",
+    "names",
+    "scores",
+    "days",
+    "people",
+    "slots",
+    "repeat-count",
 ];
 /// The keys that live on the block itself.
 const BLOCK_KEYS: [&str; 5] = [
@@ -133,7 +148,7 @@ fn list(item: impl Strategy<Value = Item> + 'static) -> BoxedStrategy<Value> {
 fn fitting(key: &str) -> BoxedStrategy<Value> {
     let text = |pool: &'static [&'static str]| string(pool).prop_map(Item::Text);
     match key {
-        "rating" => select(&NUMBERS[..]).prop_map(Value::Num).boxed(),
+        "rating" | "repeat-count" => select(&NUMBERS[..]).prop_map(Value::Num).boxed(),
         "author" => (0..SLOTS).prop_map(Value::Ref).boxed(),
         "finished" => string(&DATES).prop_map(Value::Date).boxed(),
         "done" => any::<bool>().prop_map(Value::Bool).boxed(),
@@ -152,7 +167,11 @@ fn fitting(key: &str) -> BoxedStrategy<Value> {
 /// Mostly what the key is declared as; now and then what a type change left.
 fn property() -> impl Strategy<Value = (String, Value)> {
     select(&KEYS[..]).prop_flat_map(|key| {
-        prop_oneof![6 => fitting(key), 1 => scalar()].prop_map(move |v| (key.to_owned(), v))
+        // Of what may not fit, a text that reads as a number is the one a
+        // summary could take for the key's own.
+        let number_as_text = Just(Value::Text("3".to_owned()));
+        prop_oneof![3 => fitting(key), 1 => scalar(), 1 => number_as_text]
+            .prop_map(move |v| (key.to_owned(), v))
     })
 }
 
@@ -249,8 +268,8 @@ pub(super) fn vault() -> impl Strategy<Value = Vault> {
 
 /// Make the rows a vault the app could hold: a block is in its page's space
 /// and in the Trash with what it sits under, only content has a parent or
-/// text to write tags and links in, and nothing names a missing row or one of
-/// another space.
+/// text to write tags in, only it and the first page link, and no tag, link
+/// or single reference names a missing row, nor a tag or link another space's.
 fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
     let drawn: BTreeMap<usize, Row> = drawn.collect();
     let mut rows: BTreeMap<usize, Row> = BTreeMap::new();
@@ -272,6 +291,8 @@ fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
         }
         if !content {
             row.inline_tags.clear();
+        }
+        if !content && slot != 0 {
             row.links.clear();
         }
         rows.insert(slot, row);

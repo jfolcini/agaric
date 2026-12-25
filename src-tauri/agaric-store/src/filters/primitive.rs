@@ -1671,15 +1671,12 @@ impl Projection for SearchProjection {
         )
     }
     fn compile_path_glob(&self, pattern: &str, exclude: bool, alias: &str) -> WhereClause {
-        // #1320 Search keeps the LEGACY `LOWER(title) GLOB ?`
-        // dialect verbatim (NOT the Pages `COLLATE NOCASE LIKE` form), so
-        // routing the FTS path-glob filter through `SearchProjection` is a
-        // ZERO-behaviour-change cutover: search users keep their current
-        // `GLOB` + brace + `[class]` semantics. This emits the single-
-        // pattern fragment matching one term of the legacy
-        // `append_page_glob_subselect` OR-chain:
-        //   `b.page_id [NOT ]IN (SELECT page_id FROM pages_cache
-        //                        WHERE LOWER(title) GLOB ?)`
+        // #1320 Search reads `GLOB` + brace + `[class]` patterns, NOT the
+        // Pages `COLLATE NOCASE LIKE` form. This emits the fragment of one
+        // pattern:
+        //   `b.page_id IN (SELECT page_id FROM pages_cache
+        //                  WHERE LOWER(title) GLOB ?)`, or for an exclude
+        //   `(b.page_id IS NULL OR b.page_id NOT IN (…))`
         // The `pattern` is ALREADY brace-expanded, substring-wrapped and
         // ASCII-lowercased by `prepare_globs` (the column-side `LOWER()`
         // folds ASCII only, so both sides agree per #381) — this method
