@@ -10,7 +10,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
@@ -98,6 +98,7 @@ export function TaggedTable({
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
   const query = useTaggedRows(tagId, { kind: 'table', keys }, nested)
+  const hasNested = useHasNestedTags(tagName)
   const [madeIds, setMadeIds] = useState<string[]>([])
   // The ones made since the last sort, which stand last.
   const [lastIds, setLastIds] = useState<string[]>([])
@@ -153,7 +154,8 @@ export function TaggedTable({
     setLastIds(place)
   }, [])
 
-  if (query.isPending) return <LoadingSkeleton count={3} height="h-10" />
+  // The switch comes with the table, not above it once it is there.
+  if (query.isPending || hasNested === undefined) return <LoadingSkeleton count={3} height="h-10" />
   const failed = query.isError && !query.isFetching
   const error = (failed || madeFailed) && (
     <ListErrorState
@@ -169,7 +171,7 @@ export function TaggedTable({
     // Hung by a cell's `px-3`, so the titles start under the page's own.
     <div className="-mx-3" data-testid="tagged-table">
       {error && <div className="mx-3 mb-2">{error}</div>}
-      <NestedSwitch tagId={tagId} tagName={tagName} nested={nested} />
+      {hasNested && <NestedSwitch tagId={tagId} nested={nested} />}
       <QueryResultTable
         roomy
         results={editing ? held : rows}
@@ -213,17 +215,26 @@ export function TaggedTable({
 /** The switch, on a tag that others nest under. */
 function NestedSwitch({
   tagId,
-  tagName,
   nested,
-}: Pick<TaggedTableProps, 'tagId' | 'tagName' | 'nested'>): React.ReactElement | null {
+}: Pick<TaggedTableProps, 'tagId' | 'nested'>): React.ReactElement {
   const { t } = useTranslation()
   const id = useId()
-  const hasNested = useHasNestedTags(tagId, tagName)
   const write = useNestedRowsWrite(tagId)
-  if (!hasNested) return null
+  // What was last asked for, until it is written: a press meanwhile turns that round.
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const last = useRef(Promise.resolve())
+  const change = (on: boolean): void => {
+    setAsked(on)
+    const done: Promise<void> = last.current
+      .then(() => write(on))
+      .then(() => {
+        if (last.current === done) setAsked(null)
+      })
+    last.current = done
+  }
   return (
     <div className="mx-3 mb-2 flex items-center gap-2">
-      <Switch id={id} checked={nested} onCheckedChange={(on) => void write(on)} />
+      <Switch id={id} checked={asked ?? nested} onCheckedChange={change} />
       <Label htmlFor={id}>{t('taggedItems.includeNested')}</Label>
     </div>
   )

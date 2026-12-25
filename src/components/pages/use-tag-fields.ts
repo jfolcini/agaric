@@ -9,6 +9,7 @@ import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
+import { useSpaceTags } from '@/hooks/useSpaceTags'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -120,33 +121,14 @@ export function useNestedRows(tagId: string): UseQueryResult<boolean> {
   return useTagRows(tagId, listsNested)
 }
 
-/** Whether a tag is nested under `tagName` (`book/novel` under `book`). */
-export function useHasNestedTags(tagId: string, tagName: string): boolean {
-  const { t } = useTranslation()
-  const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  const { data = false } = useQuery(
-    {
-      queryKey: [...TAG_FIELDS_KEY, tagId, 'nested', spaceId, tagName],
-      staleTime: 0,
-      enabled: spaceId !== null,
-      queryFn: async (): Promise<boolean> => {
-        try {
-          const tags = unwrap(
-            await commands.listAllTagsInSpace(requireActiveScope(spaceId as string)),
-          )
-          return tags.some((tag) => tag.name.toLowerCase().startsWith(`${tagName.toLowerCase()}/`))
-        } catch (err) {
-          reportIpcError('useHasNestedTags', 'tagProperties.loadFailed', err, t, { tagId })
-          return false
-        }
-      },
-    },
-    queryClient,
-  )
-  return data
+/** Whether a tag is nested under `tagName` (`book/novel` under `book`); `undefined` until read. */
+export function useHasNestedTags(tagName: string): boolean | undefined {
+  const { tags, loading } = useSpaceTags(useSpaceStore((s) => s.currentSpaceId))
+  if (loading) return undefined
+  return tags.some((tag) => tag.name.toLowerCase().startsWith(`${tagName.toLowerCase()}/`))
 }
 
-/** Writes whether the table of `tagId` lists the nested tags' rows too. */
+/** Writes whether the table of `tagId` lists the nested tags' rows too; done once it is read back. */
 export function useNestedRowsWrite(tagId: string): (nested: boolean) => Promise<void> {
   const { t } = useTranslation()
   return async (nested) => {
@@ -156,7 +138,7 @@ export function useNestedRowsWrite(tagId: string): (nested: boolean) => Promise<
     } catch (err) {
       reportIpcErrorWithReason('useNestedRowsWrite', 'tagProperties.saveFailed', err, t, { tagId })
     } finally {
-      void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
+      await queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
     }
   }
 }

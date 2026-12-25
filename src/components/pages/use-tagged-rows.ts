@@ -1,4 +1,4 @@
-/** The rows a tag is on directly, newest first, a page of them at a time. */
+/** The rows a tag is on, newest first, a page of them at a time. */
 
 import { ofType, useQueryRows } from '@/components/pages/use-query-rows'
 import type { FilterExpr } from '@/lib/bindings'
@@ -26,6 +26,14 @@ function partFilter(part: TaggedPart): FilterExpr[] {
     : [ofType('content'), { type: 'Not', child: { type: 'Or', children: filled } }]
 }
 
+/** What carries `tagId`, or with `nested` a tag nested under it too. */
+function carries(tagId: string, nested: boolean): FilterExpr {
+  const own: FilterExpr = { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } }
+  if (!nested) return own
+  // `Tag` leaves out a query block that names the tag, which `own` lists.
+  return { type: 'Or', children: [own, { type: 'Leaf', primitive: { type: 'Tag', tag: tagId } }] }
+}
+
 /**
  * The rows of `part` that carry `tagId` directly, or with `nested` a tag nested
  * under it; the table's come with their properties.
@@ -33,10 +41,7 @@ function partFilter(part: TaggedPart): FilterExpr[] {
 export function useTaggedRows(tagId: string, part: TaggedPart, nested = false) {
   return useQueryRows(
     [...TAGGED_ITEMS_KEY, tagId, part, nested],
-    [
-      { type: 'Leaf', primitive: { type: nested ? 'Tag' : 'TagOrRef', tag: tagId } },
-      ...partFilter(part),
-    ],
+    [carries(tagId, nested), ...partFilter(part)],
     part.kind === 'table',
   )
 }

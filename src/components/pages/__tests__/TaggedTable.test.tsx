@@ -13,9 +13,10 @@ import { axe } from 'vitest-axe'
 
 import { answerInvokeFromMock, mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
-import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
+import type { BlockRow, PropertyRow, ResolvedBlock, TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -223,6 +224,114 @@ describe('a tag with fields', () => {
     await user.click(await toggle())
     await waitFor(() => expect(titles()).toEqual(['Atlas']))
     expect(await toggle()).not.toBeChecked()
+  })
+
+  it('turned on and straight off again ends off, and shows each press at once', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let releaseOff = () => {}
+    const heldOff = new Promise<void>((resolve) => {
+      releaseOff = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          set_property: async (args) => {
+            await held
+            return (await dispatch('set_property', args)) as never
+          },
+          delete_property: async (args) => {
+            await heldOff
+            return (await dispatch('delete_property', args)) as never
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
+    await user.click(toggle)
+    expect(toggle).toBeChecked()
+    await user.click(toggle)
+    expect(toggle).not.toBeChecked()
+    release()
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
+        blockId: book,
+        key: 'tag_nested_rows',
+      }),
+    )
+    expect(toggle).not.toBeChecked()
+    releaseOff()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const rows = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+    expect(rows.map((row) => row.key)).not.toContain('tag_nested_rows')
+    expect(toggle).not.toBeChecked()
+  })
+
+  it('keeps a query block that names the tag when nested tags are included', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    await dispatch('create_block', {
+      blockType: 'content',
+      content: `{{query tag:#[${book}]}}`,
+      parentId: await createPage('Reading notes'),
+      index: null,
+      scope: { kind: 'active', space_id: SPACE },
+      blockId: null,
+    })
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    const also = () => screen.findByRole('heading', { name: /^Also tagged/ })
+    expect(await also()).toHaveTextContent('1')
+    await user.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(await also()).toHaveTextContent('1')
+  })
+
+  it('comes with its switch, not before it', async () => {
+    const id = await createTag('Film', ['project'])
+    await createTag('film/short', [])
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          list_all_tags_in_space: async (args) => {
+            await held
+            return (await dispatch('list_all_tags_in_space', args)) as TagCacheRow[]
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
+    show(id, 'Film')
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('run_advanced_query', expect.anything()),
+    )
+    await act(async () => {
+      await dispatch('list_all_tags_in_space', { scope: { kind: 'active', space_id: SPACE } })
+    })
+    expect(screen.queryByTestId('tagged-table')).not.toBeInTheDocument()
+    release()
+    await screen.findByTestId('tagged-table')
+    expect(screen.getByRole('switch', { name: 'Include nested tags' })).toBeInTheDocument()
+  })
+
+  it('gets its switch when the first nested tag is made while it is open', async () => {
+    show()
+    await screen.findByTestId('tagged-table')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    await createTag('book/novel', [])
+    act(() => invalidateNameCaches())
+    expect(await screen.findByRole('switch', { name: 'Include nested tags' })).toBeInTheDocument()
   })
 
   it('has no switch when no tag is nested under it', async () => {

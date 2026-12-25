@@ -57,6 +57,7 @@ import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { SPACE_TAGS_KEY } from '@/hooks/useSpaceTags'
 import type { BacklinkGroup, BlockRow, QueryResultRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -84,12 +85,15 @@ export function TaggedItemsSection({
   onNavigateToPage,
 }: TaggedItemsSectionProps): React.ReactElement {
   const { t } = useTranslation()
-  // A sync or MCP write can tag or untag anything while this page is open.
+  // A sync or MCP write can tag or untag anything while this page is open, and
+  // any write can make the first tag nested under this one.
   useEffect(
     () =>
       subscribeToNameChanges((change) => {
         if (change.kind === 'invalidated') {
-          void queryClient.invalidateQueries({ queryKey: TAGGED_ITEMS_KEY })
+          for (const queryKey of [TAGGED_ITEMS_KEY, SPACE_TAGS_KEY]) {
+            void queryClient.invalidateQueries({ queryKey })
+          }
         }
       }),
     [],
