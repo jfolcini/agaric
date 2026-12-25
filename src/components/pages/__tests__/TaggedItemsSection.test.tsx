@@ -334,9 +334,9 @@ describe('TaggedItemsSection', () => {
       'Failed to load what this tag is on.',
     )
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'TaggedItemsSection',
-      'failed to load tagged items',
-      { tagId: TAG, kind: 'page' },
+      'useQueryRows',
+      'failed to load rows',
+      { queryKey: ['taggedItems', TAG, { kind: 'page' }] },
       expect.any(Error),
     )
 

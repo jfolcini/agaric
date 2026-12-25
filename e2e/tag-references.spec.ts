@@ -1,7 +1,7 @@
 /**
  * A page-reference key takes the pages of a tag: set beside the key in *Fields
  * and bulk edit*, its pickers list the tag's pages first and *Create* tags the
- * new page.
+ * new page. The page then lists what holds it under the key.
  *
  * On the real backend: which pages carry the tag is read from the tables the
  * tagging, and a tag typed in a title, write.
@@ -69,6 +69,9 @@ const LONG_TITLE = 'Notes on every letter the publisher kept from that year'
 const authorValue = (page: Page): Locator =>
   page.getByRole('button', { name: 'author value', exact: true })
 
+let frank: string
+let dune: string
+
 /**
  * `book` lists `author`; *Frank Herbert* has the tag `person` attached, *Zadie
  * Smith* has it in the title, and *Dune* is by Frank Herbert.
@@ -91,9 +94,9 @@ test.beforeEach(async ({ page }) => {
   await createPage(page, `Zadie Smith #[${person}]`)
   await createPage(page, 'Aardvark notes')
   await createPage(page, LONG_TITLE)
-  const frank = await createPage(page, 'Frank Herbert')
+  frank = await createPage(page, 'Frank Herbert')
   await ipc(page, 'add_tag', { blockId: frank, tagId: person })
-  const dune = await createPage(page, 'Dune')
+  dune = await createPage(page, 'Dune')
   await ipc(page, 'set_property', { blockId: dune, key: 'author', value: { value_ref: frank } })
 })
 
@@ -150,4 +153,32 @@ test('Undo gives the key every page alike again @pages', async ({ page }) => {
   const picker = await openAuthorPicker(page, 'Dune')
   await expect(picker.getByRole('button', { name: 'Frank Herbert', exact: true })).toBeVisible()
   await expect(picker.getByText('Tagged #person')).toHaveCount(0)
+})
+
+test('a page lists what holds it under a property, and follows it there and back @pages', async ({
+  page,
+}) => {
+  await openPage(page, 'Frank Herbert')
+  const books = page.getByRole('region', { name: '#book · Author', exact: true })
+  await expect(books.getByRole('listitem')).toHaveText(['Dune'])
+  await books.getByRole('listitem').click()
+  await expect(pageTitle(page)).toHaveText('Dune')
+
+  // Written on another page, a block's value is there on the way back.
+  const { id: note } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'Read the letters',
+    parentId: dune,
+    index: null,
+    scope: { kind: 'active', space_id: SPACE },
+    blockId: null,
+  })
+  await ipc(page, 'set_property', { blockId: note, key: 'author', value: { value_ref: frank } })
+  await openPage(page, 'Frank Herbert')
+  await expect(books.getByRole('button', { name: '#book · Author 2' })).toBeVisible()
+  await expect(books.getByRole('listitem')).toHaveCount(2)
+  await expect(books.getByRole('listitem').first()).toContainText('Read the letters')
+
+  await openPage(page, 'Aardvark notes')
+  await expect(books).toHaveCount(0)
 })

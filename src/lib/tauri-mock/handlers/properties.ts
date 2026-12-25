@@ -746,6 +746,17 @@ function writeTypedPropertyRow(
   return b ? { ...b, op_refs: [{ device_id: op.device_id, seq: op.seq }] } : null
 }
 
+/** A live page or content block of `spaceId`, neither under a template page nor a saved view. */
+function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boolean {
+  return (
+    (b['block_type'] === 'page' || b['block_type'] === 'content') &&
+    b['deleted_at'] == null &&
+    ownerSpaceOf(b) === spaceId &&
+    properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
+    !properties.get(b['id'] as string)?.has('saved_view')
+  )
+}
+
 /**
  * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
@@ -756,18 +767,12 @@ function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
   const tag = blocks.get(tagId)
   const tagIds = includeNested ? tagAndNestedIds(tagId) : new Set([tagId])
   return [...blocks.values()]
-    .filter((b) => {
-      const id = b['id'] as string
-      return (
-        (b['block_type'] === 'page' || b['block_type'] === 'content') &&
-        b['deleted_at'] == null &&
+    .filter(
+      (b) =>
         tag !== undefined &&
-        ownerSpaceOf(b) === ownerSpaceOf(tag) &&
-        properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
-        !properties.get(id)?.has('saved_view') &&
-        [...refInclusiveTags(id)].some((t) => tagIds.has(t))
-      )
-    })
+        isQueriedRow(b, ownerSpaceOf(tag)) &&
+        [...refInclusiveTags(b['id'] as string)].some((t) => tagIds.has(t)),
+    )
     .map((b) => b['id'] as string)
     .toSorted(compareUtf8Bytes)
 }
@@ -1742,6 +1747,42 @@ export const propertiesHandlers = {
     suggestedProperties((args as Record<string, unknown>)['blockId'] as string),
 
   // `commands/tag_references.rs`.
+  list_referencing_keys: (args) => {
+    const pageId = (args as { pageId: string }).pageId
+    const page = blocks.get(pageId)
+    const spaceId = page === undefined ? null : ownerSpaceOf(page)
+    const keys = new Set<string>()
+    for (const b of blocks.values()) {
+      if (!isQueriedRow(b, spaceId)) continue
+      for (const [key, row] of properties.get(b['id'] as string) ?? []) {
+        const list = row['value_list']
+        const def = propertyDefinition(spaceId, key)
+        const listed =
+          def?.['value_type'] === 'ref' &&
+          def['multiple'] === true &&
+          Array.isArray(list) &&
+          list.includes(pageId)
+        const held = row['value_ref'] === pageId || listed
+        if (held) keys.add(key)
+      }
+    }
+    const listing = (key: string) =>
+      [...blocks.values()]
+        .filter((tag) => {
+          const listed = properties.get(tag['id'] as string)?.get('tag_properties')?.['value_list']
+          return (
+            tag['block_type'] === 'tag' &&
+            tag['deleted_at'] == null &&
+            ownerSpaceOf(tag) === spaceId &&
+            Array.isArray(listed) &&
+            listed.includes(key)
+          )
+        })
+        .map((tag) => tag['content'] as string)
+        .toSorted((a, b) => compareUtf8Bytes(foldAsciiUppercase(a), foldAsciiUppercase(b)))
+    return [...keys].toSorted(compareUtf8Bytes).map((key) => ({ key, tags: listing(key) }))
+  },
+
   list_reference_classes: (args) => {
     const { spaceId, key } = args as { spaceId: string; key: string }
     return [...blocks.values()]
@@ -1966,6 +2007,7 @@ export const propertiesHandlers = {
   | 'move_unfit_property_values'
   | 'list_suggested_properties'
   | 'list_reference_classes'
+  | 'list_referencing_keys'
   | 'preview_set_property_on_tagged_blocks'
   | 'set_property_on_tagged_blocks'
   | 'set_canvas_properties'
