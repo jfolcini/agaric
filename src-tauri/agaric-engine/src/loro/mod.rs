@@ -36,6 +36,7 @@ pub mod peer_epoch;
 // mirroring the engine's view.
 pub mod projection;
 
+pub mod one_doc;
 pub mod registry;
 
 // Rollback-safe engine-apply wiring: the per-tx revert log + RAII scope
