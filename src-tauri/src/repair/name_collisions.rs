@@ -164,7 +164,7 @@ async fn collisions_due(
         let tags = space_tag_names(&mut conn, &space.id).await?;
         let merged = merged_tags_in_use(&mut conn, &space.id).await?;
         let mut merges = Vec::new();
-        for tie in merges_due(&space.id, tags, merged, registry) {
+        for tie in merges_due(&space.id, tags, &merged, registry) {
             if used_outside_its_space(&mut conn, &tie).await? {
                 tracing::debug!(
                     tag_id = %tie.later, keeper = %tie.keeper,
@@ -325,7 +325,7 @@ async fn merged_tags_in_use(
 fn merges_due(
     space_id: &str,
     tags: Vec<(String, String)>,
-    merged: Vec<(String, String)>,
+    merged: &[(String, String)],
     registry: &LoroEngineRegistry,
 ) -> Vec<TagTie> {
     let space = SpaceId::from_trusted(space_id);
