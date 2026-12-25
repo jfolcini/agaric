@@ -3485,6 +3485,40 @@ async fn malformed_last_edited_range_is_rejected_before_compile_4638() {
     }
 }
 
+/// The compiler compares a due or scheduled date as text and drops a creation
+/// bound it cannot read, so a malformed one would change the answer in silence.
+#[tokio::test]
+async fn a_malformed_date_in_a_filter_is_refused() {
+    use crate::filters::primitive::DatePredicate;
+    let (pool, _dir) = test_pool().await;
+    let typo = || "2026-13-01".to_owned();
+    let on = || DatePredicate::On { date: typo() };
+    for primitive in [
+        FilterPrimitive::DueDate { predicate: on() },
+        FilterPrimitive::Scheduled { predicate: on() },
+        FilterPrimitive::Created {
+            after: Some(typo()),
+            before: None,
+        },
+        FilterPrimitive::Created {
+            after: None,
+            before: Some(typo()),
+        },
+    ] {
+        let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
+        assert!(
+            matches!(
+                refused,
+                Err(AppError::Validation {
+                    code: Some(agaric_core::error::ValidationCode::InvalidDateFilter),
+                    ..
+                })
+            ),
+            "{primitive:?}: {refused:?}"
+        );
+    }
+}
+
 const TPL_PAGE: &str = "01TPLPAGE0000000000000000";
 const TPL_CHILD: &str = "01TPLCHILD000000000000000";
 const PLAIN_PAGE: &str = "01PLAINPAGE00000000000000";
