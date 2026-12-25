@@ -484,7 +484,7 @@ async fn record_as_last(
     .await?;
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at: left_at.max(after.saturating_add(1)),
+        left_at: left_at.max(after).saturating_add(1),
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

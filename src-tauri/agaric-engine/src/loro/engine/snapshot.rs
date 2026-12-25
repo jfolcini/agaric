@@ -538,14 +538,18 @@ impl LoroEngine {
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        self.put_back_what_a_purge_hid(had)?;
+        let mut elsewhere = std::collections::BTreeSet::new();
+        // Each of these reads every node: most imports have none of it.
+        if !had.is_empty() && self.a_block_came_or_went(had) {
+            self.put_back_what_a_purge_hid(had)?;
+            elsewhere.append(&mut self.put_elsewhere(had));
+            elsewhere.append(&mut self.moved_here_too(had));
+        }
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        let mut elsewhere = self.put_elsewhere(had);
-        elsewhere.append(&mut self.moved_here_too(had));
         let replaced = before
             .iter()
             .filter(|(id, node)| {

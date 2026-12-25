@@ -254,6 +254,19 @@ impl Notes {
         shown
     }
 
+    /// Between two docs a block can be dragged under one that was dragged
+    /// under it, which the screen does not show there yet: the later drag wins.
+    fn forget_a_place_under(&mut self, block: &BlockId, under: &BlockId) {
+        let mut at = under.clone();
+        while let Some(Some(parent)) = self.written.get(&(at.clone(), "parent")).cloned() {
+            if parent == block.as_str() {
+                self.written.remove(&(at, "parent"));
+                return;
+            }
+            at = BlockId::from_trusted(&parent);
+        }
+    }
+
     async fn run(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
         self.ops += 1;
         let text = format!("{} op {}", dev.id, self.ops);
@@ -289,6 +302,7 @@ impl Notes {
                 };
                 let (under, to) = &targets[under % targets.len()];
                 if from == to && dev.try_drag(block, under, slot).await {
+                    self.forget_a_place_under(block, under);
                     self.written
                         .insert((block.clone(), "parent"), Some(under.to_string()));
                 }

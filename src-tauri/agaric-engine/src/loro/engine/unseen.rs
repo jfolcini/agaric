@@ -206,26 +206,34 @@ impl LoroEngine {
     }
 
     /// The older copies among the last purges of `block_ids`.
-    pub fn dropped_copies(&self, block_ids: &HashSet<&str>) -> Vec<DroppedCopy> {
+    pub fn dropped_copies(
+        &self,
+        block_ids: &HashSet<&str>,
+        had: &VersionVector,
+    ) -> Vec<DroppedCopy> {
         let mut dropped: BTreeMap<TreeID, DroppedCopy> = BTreeMap::new();
         for (block_id, purges) in self.purges(block_ids) {
-            let Some(Purge { top, .. }) = purges.last() else {
-                continue;
-            };
-            if let Some(copy) = dropped.get_mut(top) {
-                copy.blocks.push(block_id);
-            } else if let (Some(saw), Some(left_at)) = (self.left_saw(*top), self.left_at(*top)) {
-                let copy = DroppedCopy {
-                    blocks: vec![block_id],
+            for Purge { top, .. } in purges.iter().filter(|purge| self.drops(purge, had)) {
+                let (Some(saw), Some(left_at)) = (self.left_saw(*top), self.left_at(*top)) else {
+                    continue;
+                };
+                let copy = dropped.entry(*top).or_insert_with(|| DroppedCopy {
+                    blocks: Vec::new(),
                     left_at,
                     saw,
                     moved_here: top.peer == self.doc.peer_id(),
                     until: None,
-                };
-                dropped.insert(*top, copy);
+                });
+                copy.blocks.push(block_id.clone());
             }
         }
         dropped.into_values().collect()
+    }
+
+    /// `purge`, news to a doc that `had` its ops before an import, took a copy
+    /// because another doc has a newer one.
+    fn drops(&self, purge: &Purge, had: &VersionVector) -> bool {
+        !had.includes_id(purge.op) && self.left_saw(purge.top).is_some()
     }
 
     /// What this device wrote on each of `block_ids` that a device which had
@@ -306,9 +314,9 @@ impl LoroEngine {
         for (block_id, purges) in &all {
             let Some(last) = purges.last() else { continue };
             let gone = self.left_at(last.top).is_none();
-            let (last, dropped) = (last.op, self.left_saw(last.top).is_some());
+            let last = last.op;
             for purge in purges {
-                if dropped && purge.op == last {
+                if self.drops(purge, had) {
                     continue;
                 }
                 let left_at = self.left_at(purge.top).filter(|_| !gone);
@@ -368,6 +376,25 @@ impl LoroEngine {
         Ok(unseen)
     }
 
+    /// An import after which the doc no longer has just the ops it `had` brought
+    /// a block moved here from another space, or took one away for good.
+    pub(super) fn a_block_came_or_went(&self, had: &VersionVector) -> bool {
+        let latest = self.doc.oplog_vv();
+        latest.iter().any(|(peer, end)| {
+            let start = had.get(peer).copied().unwrap_or(0);
+            let news = self
+                .doc
+                .export_json_in_id_span(IdSpan::new(*peer, start, *end));
+            let mut ops = news.iter().flat_map(|change| &change.ops);
+            start < *end
+                && ops.any(|op| match &op.content {
+                    JsonOpContent::Map(JsonMapOp::Insert { key, .. }) => key == FIELD_MOVED_AT,
+                    JsonOpContent::Tree(JsonTreeOp::Delete { .. }) => true,
+                    _ => false,
+                })
+        })
+    }
+
     /// Put back what a device that left this doc took from the copy another one
     /// made here meanwhile, once an import brings the two together: its purge
     /// emptied the block's maps, and the copies share them. Both devices do so,
@@ -389,6 +416,8 @@ impl LoroEngine {
                 copies.entry(node.peer).or_default().push(made);
             }
         }
+        let ids = copies.values().flatten().map(|(id, _)| id.as_str());
+        let purges = self.purges(&ids.collect());
         let mut hidden = Vec::new();
         for (maker, copies) in copies {
             let Some(made_last) = last(maker) else {
@@ -410,10 +439,16 @@ impl LoroEngine {
                 let Some(other_saw) = seen_by(wrote_last) else {
                     continue;
                 };
-                let news = |made: ID| !had.includes_id(made) || !had.includes_id(wrote_last);
+                let hid = |block_id: &str, made: ID| {
+                    let purged = purges.get(block_id).into_iter().flatten();
+                    let purged = purged.filter(|purge| purge.op.peer == other);
+                    purged
+                        .filter(|purge| !had.includes_id(made) || !had.includes_id(purge.op))
+                        .any(|purge| !maker_saw.includes_id(purge.op))
+                };
                 let apart = copies
                     .iter()
-                    .filter(|(_, made)| news(*made) && !other_saw.includes_id(*made));
+                    .filter(|(id, made)| !other_saw.includes_id(*made) && hid(id, *made));
                 concerned.extend(apart.map(|(block_id, _)| block_id.as_str()));
             }
             if concerned.is_empty() {
