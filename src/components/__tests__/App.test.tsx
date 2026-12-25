@@ -2030,9 +2030,9 @@ describe('App', () => {
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
       expect(inView).toHaveFocus()
 
-      // Or with what opened over it, as find in page does.
+      // Or to a field that opened over it, as find in page's.
       act(() => useNavigationStore.getState().setView('pages'))
-      const over = document.createElement('button')
+      const over = document.createElement('input')
       document.body.append(over)
       over.focus()
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
@@ -2040,9 +2040,14 @@ describe('App', () => {
 
       over.remove()
       inView.remove()
+      // Not with the button a closing palette gives it back to.
       act(() => useNavigationStore.getState().setView('tags'))
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
       expect(main).toContainElement(document.activeElement as HTMLElement)
+      opener.remove()
     })
 
     // The main content scroller re-applies the bottom safe-area

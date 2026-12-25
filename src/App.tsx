@@ -91,6 +91,7 @@ import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { useWelcomeGate } from '@/hooks/useWelcomeGate'
 import { unwrap } from '@/lib/app-error'
 import { commands, type PeerRef } from '@/lib/bindings'
+import { isEditableTarget } from '@/lib/keyboard-config/match'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
@@ -581,10 +582,11 @@ function App() {
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
       if (isOverlayOpen()) return
-      // What was pressed or opened since, or a new page's editor, has it by now.
+      // What was pressed in the new view, its editor, or a field opened over it (find in page) has
+      // it by now. A button outside it has not: the palette gives its opener the focus as it closes.
       const main = mainContentRef.current
       const focused = document.activeElement
-      const taken = focused !== before && focused !== document.body
+      const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
