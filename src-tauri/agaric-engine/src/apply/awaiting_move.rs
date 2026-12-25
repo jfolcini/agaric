@@ -30,6 +30,7 @@ pub struct RecordedWrite {
     pub space_id: String,
     /// When the block's page left that doc: a write in a doc the page reached
     /// by a later move is the later one.
+    /// `i64::MAX` for a write recorded as it was made.
     pub left_at: i64,
     pub write: BlockWrite,
 }
@@ -476,7 +477,8 @@ impl WaitingWrite {
     }
 }
 
-/// Record `write` on `block_id` after every write its row holds already.
+/// Record `write`, just made on `block_id`, as later than any write a doc
+/// holds: until the sweep, each one after it is recorded too.
 async fn record_as_last(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -484,16 +486,9 @@ async fn record_as_last(
     edited: bool,
     write: BlockWrite,
 ) -> Result<(), AppError> {
-    let left_at = sqlx::query_scalar!(
-        r#"SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS "at!: i64"
-           FROM sync_deferred_purges d, json_each(d.writes) w WHERE d.block_id = ?"#,
-        block_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at,
+        left_at: i64::MAX,
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

@@ -2070,3 +2070,29 @@ async fn a_block_a_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
 async fn a_block_b_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
     dragged_off_a_page_moved_away_and_back(false).await;
 }
+
+/// B dragged a block off a page A had moved. A's purge came in a pull that
+/// broke off, and B dragged the block back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_back_before_the_pull_ended_stays_there_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.drag(&one, &other, 0).await;
+    b.import(&a, PERSONAL).await;
+    b.drag(&one, &page, 0).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
