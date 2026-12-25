@@ -352,7 +352,8 @@ async fn apply_writes(
         } else {
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
-        let writes = writes_to_apply(tx, (block, space_id), since).await?;
+        let arrived_at = registry.with_engine(space_id, device_id, |e| e.moved_at(id))?;
+        let writes = writes_to_apply(tx, (block, space_id), (since, arrived_at)).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -536,17 +537,24 @@ fn in_order<'a>(
 }
 
 /// The last write of each slot in `block`'s record that still counts in
-/// `space_id`'s doc, where this device has written `since` the block came.
+/// `space_id`'s doc, where a move put the block at `arrived_at` and this device
+/// has written `since`.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
     (block, space_id): (&Deferred, &SpaceId),
-    since: &[BlockWrite],
+    (since, arrived_at): (&[BlockWrite], Option<i64>),
 ) -> Result<Vec<BlockWrite>, AppError> {
     let mut last: Vec<&RecordedWrite> = Vec::new();
     for write in &block.writes {
         last.retain(|earlier| !earlier.write.same_slot(&write.write));
         last.push(write);
     }
+    // One the list names already is no later one where the node the block has is
+    // older than what came after it there.
+    let named = |write: &BlockWrite| block.writes.iter().any(|w| w.write.repeats(write));
+    let is_later = |later: &BlockWrite, left_at: i64| {
+        arrived_at.is_some_and(|at| at >= left_at) || !named(later)
+    };
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
@@ -555,7 +563,10 @@ async fn writes_to_apply(
     } in last
     {
         let superseded = *left_at == AS_SEEDED
-            || *left_at != WHILE_WAITING && since.iter().any(|later| later.same_slot(write));
+            || *left_at != WHILE_WAITING
+                && since
+                    .iter()
+                    .any(|later| later.same_slot(write) && is_later(later, *left_at));
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?

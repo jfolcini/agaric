@@ -75,6 +75,14 @@ impl BlockWrite {
         }
     }
 
+    /// It says what `other` does. The siblings a place names can have changed.
+    pub fn repeats(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Place { parent: a, .. }, Self::Place { parent: b, .. }) => a == b,
+            _ => self == other,
+        }
+    }
+
     /// The root of the map it is in, when it is kept by block: each of its nodes
     /// shares that.
     fn root(&self) -> Option<&'static str> {

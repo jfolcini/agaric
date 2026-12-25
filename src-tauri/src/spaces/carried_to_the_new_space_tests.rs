@@ -2845,3 +2845,31 @@ async fn a_drag_off_a_page_that_came_back_as_a_second_copy_is_kept_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// B dragged a block off a page A had moved, got half of a sync, and dragged it
+/// back there. A brought the page back meanwhile.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_back_across_a_cut_off_pull_stays_there_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    a.block(&page, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.drag(&one, &other, 0).await;
+    b.import(&a, WORK).await;
+    a.move_page(&page, PERSONAL).await;
+    b.drag(&one, &page, 1).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["2", "1"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
