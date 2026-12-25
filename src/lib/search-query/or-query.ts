@@ -43,14 +43,15 @@ type Sym =
 
 type Item =
   | { t: 'word'; tok: RawToken }
-  | { t: 'filter'; token: FilterToken }
+  /** `stray`: a parenthesis with no partner and no filter in it, which a `NOT` before it leaves as text. */
+  | { t: 'filter'; token: FilterToken; stray?: boolean }
   | { t: 'or'; span: Span }
   | { t: 'group'; open: Span; close: Span; items: Item[] }
   | { t: 'not'; span: Span; item: Operand }
 
-/** A tree over the token objects, indexed once every token is known. */
 type Operand = Exclude<Item, { t: 'or' }>
 
+/** A tree over the token objects, indexed once every token is known. */
 type Node =
   | { kind: 'token'; token: FilterToken }
   | { kind: 'not'; child: Node }
@@ -123,13 +124,18 @@ function parseItems(
         items.push({
           t: 'filter',
           token: invalid(input, sym.span, t('searchQuery.unbalancedParen')),
+          stray: !inner.items.some(holdsFilter),
         })
         items.push(...inner.items)
       }
       pos = inner.next
     } else if (sym.t === 'close') {
       if (depth > 0) return { items: withNots(items), next: pos + 1, close: sym.span }
-      items.push({ t: 'filter', token: invalid(input, sym.span, t('searchQuery.unbalancedParen')) })
+      items.push({
+        t: 'filter',
+        token: invalid(input, sym.span, t('searchQuery.unbalancedParen')),
+        stray: true,
+      })
       pos++
     } else if (sym.t === 'or') {
       items.push({ t: 'or', span: sym.span })
@@ -146,11 +152,8 @@ function parseItems(
 const isNotWord = (item: Item): item is Extract<Item, { t: 'word' }> =>
   item.t === 'word' && item.tok.kind === 'word' && item.tok.text.toUpperCase() === 'NOT'
 
-const isStrayParen = (token: FilterToken): boolean =>
-  token.kind === 'invalid' && (token.source === '(' || token.source === ')')
-
 const holdsFilter = (item: Item): item is Operand =>
-  (item.t === 'filter' && !isStrayParen(item.token)) ||
+  (item.t === 'filter' && item.stray !== true) ||
   item.t === 'not' ||
   (item.t === 'group' && item.items.some(holdsFilter))
 

@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import type { PageIds } from '@/lib/search-query/compile-filter'
@@ -34,7 +35,10 @@ export function usePageRefs(
           titles.map(
             async (title) => unwrap(await commands.resolvePageTitle(title, scope)).page_id,
           ),
-        )
+        ).catch((err: unknown) => {
+          logger.warn('SearchPanel', 'page resolution failed', { spaceId }, err)
+          throw err
+        })
         return new Map(titles.flatMap((title, i) => (found[i] ? [[title, found[i]]] : [])))
       },
     },

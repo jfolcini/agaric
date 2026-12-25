@@ -16,6 +16,7 @@ import { closesFence, documentFenceOpener, type FenceRun } from '@/editor/source
 import { dashedTagName, tagPageTitle } from '@/lib/name-tokens'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { needsTree, parse, serialize } from '@/lib/search-query'
+import { readOrdered, readsAsTyped } from '@/lib/search-query/property-value'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
 /** The info string of the code block an untranslated query is kept in. */
@@ -159,7 +160,9 @@ function propertyClause(args: Sexp[]): Node {
   if (args.length > 2 || args[1]?.k === 'page' || nativeKey || /[\s"=]/.test(key)) {
     throw new Unsupported()
   }
-  return filters({ kind: 'prop', key, value, span: noSpan })
+  // Logseq has no ranges, and a string holding `[[…]]` is no page reference: both are text.
+  const quoted = readsAsTyped(value) && readOrdered(value) === null
+  return filters({ kind: 'prop', key, value, ...(quoted ? { quoted } : {}), span: noSpan })
 }
 
 function tagClause(name: string): Node {
