@@ -1773,3 +1773,23 @@ async fn a_block_added_to_a_page_an_older_build_moved_is_in_the_trash_7775() {
         assert_same_notes(&a, &b, &BOTH).await;
     }
 }
+
+/// No doc has the page: the purge was one for good, and takes what B dragged
+/// there with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    b.drag(&dragged, &page, 0).await;
+    a.purge(&page).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+        assert!(device.trash_times().await.is_empty(), "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
