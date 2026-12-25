@@ -2531,10 +2531,9 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id:
- *  `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
- *  l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
- *  is a deliberate follow-up; this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
+ *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
+ *  this leaf takes a concrete id.
  */
 { type: "LinksTo"; target: string } | 
 /**
@@ -4083,7 +4082,13 @@ export type PropertyPredicate =
  *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
-{ type: "StartsWith"; value: PropertyValue };
+{ type: "StartsWith"; value: PropertyValue } | 
+/**
+ *  Property value is from `from` to `to`, both included. For a list, one
+ *  item is: `Gte` and `Lte` AND-ed would take an item each. Two operands of
+ *  different kinds match nothing.
+ */
+{ type: "Between"; from: PropertyValue; to: PropertyValue };
 
 export type PropertyRow = {
 	key: string,

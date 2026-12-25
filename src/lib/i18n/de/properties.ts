@@ -20,6 +20,7 @@ export const properties: Record<string, string> = {
   'query.failed': 'Abfrage fehlgeschlagen',
   'query.text.problem': '{{token}} (Spalte {{column}}): {{message}}',
   'query.text.unknownTag': "kein Tag namens '{{name}}' in diesem Bereich",
+  'query.text.unknownPage': "keine Seite mit dem Titel '{{name}}' in diesem Bereich",
   'query.resultCount_one': '{{count}} Ergebnis',
   'query.resultCount_other': '{{count}} Ergebnisse',
   'query.resultCountPartial_one': '{{count}} bisher geladen',

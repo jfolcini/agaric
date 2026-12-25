@@ -252,15 +252,16 @@ Results load more on demand, stay in the active space, and a table sorts by a co
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
-A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
+A filter the search syntax cannot express (a condition on the parent block, a value that holds a `"`) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 
-A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
+A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
+A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
-A token it cannot read (a misspelt state, a half-typed date, a tag the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
+A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.

@@ -328,20 +328,6 @@ impl Device {
         .await
         .unwrap();
         let Some(seq) = last else { return };
-        // Undo on a block in the Trash stays on this device (#7851).
-        let trashed: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM op_log o JOIN blocks b ON b.id = o.block_id \
-             WHERE o.device_id = ?1 AND o.seq = ?2 AND o.op_type != 'delete_block' \
-             AND b.deleted_at IS NOT NULL)",
-        )
-        .bind(self.id)
-        .bind(seq)
-        .fetch_one(&self.pool)
-        .await
-        .unwrap();
-        if trashed {
-            return;
-        }
         let device_id = self.id.to_owned();
         let op = agaric_store::op::OpRef { device_id, seq };
         match crate::commands::undo_op_inner(&self.pool, self.id, &self.mat, op).await {

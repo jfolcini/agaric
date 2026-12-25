@@ -407,8 +407,14 @@ describe('SavedViews', () => {
 
   it.each([
     [
-      'words beside a NOT',
-      { ...TODO_SPEC, filter: { type: 'Not', child: TODO_SPEC.filter } as const },
+      'words beside a condition on the parent',
+      {
+        ...TODO_SPEC,
+        filter: {
+          type: 'Leaf',
+          primitive: { type: 'HasParentMatching', matcher: TODO_SPEC.filter },
+        } as const,
+      },
       'Search words and these conditions do not fit in one block',
     ],
     [

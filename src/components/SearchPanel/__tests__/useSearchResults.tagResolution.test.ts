@@ -32,6 +32,7 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
 // `commands.*` surface and resolves the `{ status: 'ok', data }` shape.
 const mockedListTags = vi.hoisted(() => vi.fn())
 const mockBatchResolve = vi.hoisted(() => vi.fn())
+const mockResolvePageTitle = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -41,6 +42,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       listAllTagsInSpace: (...args: unknown[]) =>
         mockedListTags(...args).then((data: unknown) => ({ status: 'ok', data })),
       batchResolve: mockBatchResolve,
+      resolvePageTitle: mockResolvePageTitle,
     },
   }
 })
@@ -160,6 +162,48 @@ describe('useSearchResults — tag resolution gating (#717)', () => {
     expect(mockedListTags).not.toHaveBeenCalled()
     expect(searchPayloads()[0]?.tagIds).toBeUndefined()
     expect(searchPayloads()[0]?.query).toBe('meeting')
+  })
+})
+
+describe('useSearchResults — a page named in the query', () => {
+  const PAGE = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  const links = { type: 'Leaf', primitive: { type: 'LinksTo', target: PAGE } }
+
+  it('holds the search until the title is looked up, then sends the page id', async () => {
+    let found!: (row: unknown) => void
+    mockResolvePageTitle.mockReturnValue(new Promise((resolve) => (found = resolve)))
+    renderSearch('links-to:[[Ursula K. Le Guin]]')
+
+    await waitFor(() => expect(mockResolvePageTitle).toHaveBeenCalledTimes(1))
+    expect(mockResolvePageTitle.mock.calls[0]?.[0]).toBe('Ursula K. Le Guin')
+    expect(mockedSearchBlocks).not.toHaveBeenCalled()
+
+    await act(async () => found({ status: 'ok', data: { page_id: PAGE } }))
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())
+    expect(searchPayloads()[0]?.filterExpr).toEqual({ type: 'And', children: [links] })
+  })
+
+  it.each([
+    ['a title no page has', () => ({ status: 'ok', data: { page_id: null } })],
+    ['a failed lookup', () => ({ status: 'error', error: { kind: 'internal', message: 'down' } })],
+  ])('finds nothing for %s, not every block', async (_name, answer) => {
+    mockResolvePageTitle.mockImplementation(async () => answer())
+    renderSearch('links-to:[[Nobody]]')
+
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())
+    for (const payload of searchPayloads()) {
+      expect(payload.filterExpr).toEqual({
+        type: 'And',
+        children: [{ type: 'Or', children: [] }],
+      })
+    }
+  })
+
+  it('looks nothing up for an id', async () => {
+    renderSearch(`NOT links-to:[[${PAGE}]]`)
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())
+    expect(mockResolvePageTitle).not.toHaveBeenCalled()
+    expect(searchPayloads()[0]?.filterExpr).toEqual({ type: 'Not', child: links })
   })
 })
 
