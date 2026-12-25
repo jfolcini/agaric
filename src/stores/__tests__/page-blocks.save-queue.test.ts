@@ -222,6 +222,19 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect(shown(BLOCK)).toBeUndefined()
   })
 
+  it('a split before an edit the editor had not seen shows and stores it in the new block', async () => {
+    const peers = `${text.slice(5, -1)}PEER${text.slice(-1)}`
+    const split = page
+      .getState()
+      .splitOff(BLOCK, text.slice(0, 5), text.slice(5), NEW_ID, { baseText: text })
+    peerEdits(`${text.slice(0, 5)}${peers}`)
+    await answer(0, 'stored')
+
+    expect(await split).toBe(true)
+    expect([stored(BLOCK), stored(NEW_ID)]).toEqual([text.slice(0, 5), peers])
+    expect([shown(BLOCK), shown(NEW_ID)]).toEqual([text.slice(0, 5), peers])
+  })
+
   it('a split that fails under a later edit reloads without waiting for itself', async () => {
     const split = page
       .getState()

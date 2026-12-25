@@ -30,6 +30,7 @@ import { unwrap } from '@/lib/app-error'
 import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { editBlock } from '@/lib/edit-block'
 import { parsePayloadObject } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -214,6 +215,9 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // separate step every other rename surface performs via `renamePage`
   // (`@/stores/page-rename`), which does no IPC of its own.
   //
+  // `restoredContent` is what the restore wrote, so what was written to the
+  // block after it stays.
+  //
   // `spaceId` is the space `handleRestore` captured when it restored
   // `targetBlockId`, not a read at the Undo click: it must describe the space
   // the block lives in even if the user switched spaces in between.
@@ -221,13 +225,17 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
     async (
       targetBlockId: string,
       previousContent: string,
+      restoredContent: string,
       isPage: boolean,
       spaceId: string | null,
     ) => {
       try {
-        const resp = unwrap(await commands.editBlock(targetBlockId, previousContent, null))
-        applyRestoredContentToStore(targetBlockId, previousContent, resp.op_refs)
-        if (isPage) renamePage(targetBlockId, previousContent, spaceId)
+        const resp = unwrap(
+          await editBlock(targetBlockId, previousContent, { base: restoredContent }),
+        )
+        const written = resp.content ?? previousContent
+        applyRestoredContentToStore(targetBlockId, written, resp.op_refs)
+        if (isPage) renamePage(targetBlockId, written, spaceId)
         notify.success(t('history.restoreUndone'))
       } catch (err) {
         logger.error('HistoryPanel', 'Failed to undo restore', { blockId: targetBlockId }, err)
@@ -278,7 +286,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           )
         }
 
-        const resp = unwrap(await commands.editBlock(blockId, toText, null))
+        const resp = unwrap(await editBlock(blockId, toText, { replaceAll: true }))
         applyRestoredContentToStore(blockId, toText, resp.op_refs)
         // A restored PAGE block's `content` IS its title, and `editBlock` only
         // writes the raw block row, so the picker's name caches, open tabs and
@@ -294,7 +302,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
             action: {
               label: t('action.undo'),
               onClick: () => {
-                void handleUndoRestore(blockId, captured, isPage, spaceId)
+                void handleUndoRestore(blockId, captured, toText, isPage, spaceId)
               },
             },
           })

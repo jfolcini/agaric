@@ -5,6 +5,7 @@
  * Twin of `src-tauri/src/commands/blocks/split_merge.rs`.
  */
 
+import { rebaseEdit } from '@/lib/tauri-mock/edit-rebase'
 import { blocksHandlers } from '@/lib/tauri-mock/handlers/blocks'
 import {
   type Handler,
@@ -28,6 +29,14 @@ function requestOf(args: unknown): Record<string, unknown> {
   return (args as Record<string, unknown>)['request'] as Record<string, unknown>
 }
 
+/** `after_unseen_edit`. */
+function afterUnseenEdit(request: Record<string, unknown>, now: string): string {
+  const after = request['after'] as string
+  const base = request['baseText'] as string | null | undefined
+  if (base == null || rebaseEdit(base, request['before'] as string, now) !== null) return after
+  return rebaseEdit(base, after, now) ?? after
+}
+
 export const splitMergeHandlers = {
   split_block: allOrNothing((args: unknown) => {
     const request = requestOf(args)
@@ -40,7 +49,7 @@ export const splitMergeHandlers = {
     const parentId = (source['parent_id'] as string | null) ?? null
     const { op_refs: createRefs, ...created } = blocksHandlers.create_block({
       blockType: 'content',
-      content: request['after'],
+      content: afterUnseenEdit(request, (source['content'] as string | null) ?? ''),
       parentId,
       index: liveChildIds(parentId).indexOf(blockId) + 1,
       blockId: request['newBlockId'],
