@@ -1628,13 +1628,14 @@ async function editBlock(page: Page, block: Locator) {
  * iPhone user agent maps to Meta.
  */
 export async function replaceEditorText(page: Page, text: string): Promise<void> {
-  await page
-    .locator('[data-testid="block-editor"] [contenteditable="true"]')
-    .evaluate((el) =>
-      (
-        el as HTMLElement & { editor: { commands: { selectAll: () => boolean } } }
-      ).editor.commands.selectAll(),
-    )
+  const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+  // It takes the focus a frame after it shows, and a key sent before that goes nowhere.
+  await expect(editor).toBeFocused()
+  await editor.evaluate((el) =>
+    (
+      el as HTMLElement & { editor: { commands: { selectAll: () => boolean } } }
+    ).editor.commands.selectAll(),
+  )
   await page.keyboard.press('Delete')
   if (text !== '') await page.keyboard.insertText(text)
 }

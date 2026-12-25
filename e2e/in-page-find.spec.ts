@@ -364,7 +364,7 @@ test.describe('In-page find after a direct move between views @pages @journal @s
     await waitForBoot(page)
     await page.getByRole('button', { name: 'Next day' }).click()
     await page.getByRole('button', { name: 'Add your first block' }).click()
-    await expect(page.getByTestId('block-editor')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     await page.keyboard.type('water the ferns')
     await page.keyboard.press('Escape')
     await openPage(page, 'Getting Started')
