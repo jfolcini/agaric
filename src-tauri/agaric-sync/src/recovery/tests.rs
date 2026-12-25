@@ -615,9 +615,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
         "no synthetic clobbering op should be created"
     );
 
-    // blocks.content must still reflect the pre-recovery value ("old content"),
-    // not the stale draft. Recovery classified the draft as already-flushed and
-    // must not have written anything to blocks.
+    // The boot wrote the edit to the block, and nothing of the draft over it.
     let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
         .bind(block_id)
         .fetch_one(&pool)
@@ -625,7 +623,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
         .unwrap();
     assert_eq!(
         content.as_deref(),
-        Some("old content"),
+        Some("newer real edit"),
         "recovery must not have clobbered the block with stale draft content"
     );
 }

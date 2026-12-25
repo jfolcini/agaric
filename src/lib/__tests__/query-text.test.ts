@@ -706,6 +706,9 @@ describe('filterToQueryText: the text the builder saves', () => {
       fulltext: '',
       textOnly: true,
     })
+    expect(compileQueryTextWithTags('not-prop:k=1..5', [])).toMatchObject({ textOnly: true })
+    // Text that looks like a range, which the form can hold.
+    expect(compileQueryTextWithTags('prop:k~=1..5', [])).toMatchObject({ textOnly: false })
   })
 
   /** The leaves of a root `And`, in an order that does not depend on theirs. */
@@ -874,6 +877,16 @@ describe('filterToQueryText: the text the builder saves', () => {
       'NOT (state:TODO state:DOING)',
     ],
     [
+      'a negated group of one',
+      { type: 'Not', child: { type: 'And', children: [asLeaf(todo)] } },
+      'NOT state:TODO',
+    ],
+    [
+      'a negation twice',
+      { type: 'Not', child: { type: 'Not', child: asLeaf(todo) } },
+      'NOT NOT state:TODO',
+    ],
+    [
       'an And inside an Or',
       { type: 'Or', children: [{ type: 'And', children: [asLeaf(todo), work] }, home] },
       `state:TODO #[${TAG_WORK}] OR #[${TAG_HOME}]`,
@@ -909,6 +922,10 @@ describe('filterToQueryText: the text the builder saves', () => {
     ['a parent', built({ type: 'HasParentMatching', matcher: asLeaf(todo) })],
     // The text would read these back as another filter.
     ['text holding a Markdown escape', built(text('a\\*b'))],
+    [
+      'a page name holding a Markdown escape',
+      built({ type: 'PathGlob', pattern: 'a\\*b', exclude: false }),
+    ],
     ['text holding a legacy key', built(text('x type:y'))],
     ['text holding a quote', built(text('a "b" c'))],
     ['two state leaves, which the text would merge', built(todo, { ...todo, values: ['DOING'] })],

@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest'
 import type { FilterExpr } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { parse, removeFilterAt, serialize } from '@/lib/search-query'
-import { compileFilterTree, searchTree } from '@/lib/search-query/compile-filter'
+import {
+  chipPageId,
+  compileFilterTree,
+  pageTitleOf,
+  searchTree,
+} from '@/lib/search-query/compile-filter'
+import { pageRef, readOrdered, shiftDay } from '@/lib/search-query/property-value'
 
 const PAGE = '01HZPAGE0000000000000000AA'
 const PAGES = new Map([['Ursula K. Le Guin', PAGE]])
@@ -28,6 +34,50 @@ const errorOf = (text: string): string | null => {
   const [token] = parse(text).filters
   return token?.kind === 'invalid' ? token.error : null
 }
+
+describe('how a typed value is read', () => {
+  it.each([
+    ['100.5', 100.5],
+    ['.25', 0.25],
+    ['1e5', 100000],
+  ])('%s is a number', (raw, value) => {
+    expect(readOrdered(raw)).toEqual({ type: 'Num', value })
+  })
+
+  it.each(['0x10', ' 5', '5 '])('%j is no number', (raw) => {
+    expect(readOrdered(raw)).toBeNull()
+  })
+
+  it('a page has its brackets on both sides', () => {
+    expect(pageRef('[[Plans]]')).toBe('Plans')
+    expect(pageRef('Plans]]')).toBeNull()
+  })
+
+  it('the last day the engine reads has a day before it', () => {
+    expect(shiftDay('9999-12-31', -1)).toBe('9999-12-30')
+  })
+
+  it('a single bracket does not hold its spaces', () => {
+    const ast = parse('prop:a=[one two]]')
+    expect(ast.filters).toMatchObject([{ kind: 'prop', key: 'a', value: '[one' }])
+    expect(ast.freeText).toBe('two]]')
+  })
+
+  it.each([
+    ['links-to:[[Plans]]', 'Plans', null],
+    ['linked-from:[[Plans]]', 'Plans', null],
+    ['prop:a=[[Plans]]', 'Plans', null],
+    ['not-prop:a=[[Plans]]', 'Plans', null],
+    [`linked-from:[[${PAGE}]]`, null, PAGE],
+    ['prop:a="[[Plans]]"', null, null],
+    ['prop:a~=[[Plans]]', null, null],
+    ['tag:#Plans', null, null],
+  ])('%s names the page %s, or the chip %s', (text, title, chip) => {
+    const [token] = parse(text).filters
+    if (token === undefined) throw new Error('no filter')
+    expect([pageTitleOf(token), chipPageId(token)]).toEqual([title, chip])
+  })
+})
 
 describe('prop: comparisons', () => {
   it.each([
@@ -147,12 +197,24 @@ describe('date ranges', () => {
     expect(serialize(parse(text))).toBe(text)
   })
 
-  it.each(['2026-01-31..2026-01-01', '2026-01-01..', '..2026-01-01', 'today..2026-01-01'])(
-    'refuses due:%s',
-    (value) => {
-      expect(errorOf(`due:${value}`)).toContain(t('searchQuery.rangeInvalid', { value }))
-    },
-  )
+  it.each([
+    '2026-01-31..2026-01-01',
+    '2026-01-01..',
+    '..2026-01-01',
+    'today..2026-01-01',
+    'soon..later',
+    '1..5',
+  ])('refuses due:%s', (value) => {
+    expect(errorOf(`due:${value}`)).toContain(t('searchQuery.rangeInvalid', { value }))
+  })
+
+  it.each(['prop', 'not-prop'])('asks for the key and value of a bare %s:', (prefix) => {
+    expect(errorOf(`${prefix}:`)).toBe(t('searchQuery.propKeyValueRequired', { prefix }))
+  })
+
+  it('names the filter it refuses', () => {
+    expect(parse('due:soon').filters).toMatchObject([{ kind: 'invalid', source: 'due:soon' }])
+  })
 })
 
 describe('created:', () => {
@@ -263,6 +325,15 @@ describe('NOT before a filter or a group', () => {
     expect(parse('cats NOT (dogs').freeText).toBe('cats NOT (dogs')
   })
 
+  it('stays with its words beside a NOT before a filter', () => {
+    expect(parse('cats NOT dogs NOT state:TODO').freeText).toBe('cats NOT dogs')
+    expect(parse('NOT state:TODO cats NOT').freeText).toBe('cats NOT')
+  })
+
+  it('is no text before an unclosed group that holds a word and a filter', () => {
+    expect(parse('NOT (cats state:TODO').freeText).toBe('cats')
+  })
+
   it('an unclosed group of filters is flagged, not read without its NOT', () => {
     expect(parse('NOT (state:TODO tag:#a').filters[0]).toMatchObject({
       kind: 'invalid',
@@ -284,6 +355,19 @@ describe('NOT before a filter or a group', () => {
 describe('searchTree', () => {
   it('is null for a query the flat search fields hold', () => {
     expect(searchTree(parse('tag:#a prop:rating=4 due:2026-01-01 cats'))).toBeNull()
+  })
+
+  it('holds a block type left out, which has no flat field', () => {
+    expect(compiled('not-block-type:page')).toEqual(
+      and({ type: 'Leaf', primitive: { type: 'BlockType', values: ['page'], exclude: true } }),
+    )
+  })
+
+  it('compiles to no condition when nothing in it can run', () => {
+    const ast = parse('links-to:nowhere')
+    expect(compileFilterTree({ ...ast, expr: { kind: 'token', index: 0 } }, () => null)).toEqual(
+      and(),
+    )
   })
 
   it('takes every filter of the query once one needs it', () => {
