@@ -86,12 +86,11 @@ pub(super) async fn record_unseen_writes(
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
-        let left_at = if block.as_seeded {
-            AS_SEEDED
-        } else {
-            block.left_at.unwrap_or(0)
-        };
-        let writes = recorded(space_id, left_at, &block.writes);
+        let mut writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
+        let place = |write: &&mut RecordedWrite| matches!(write.write, BlockWrite::Place { .. });
+        if let Some(place) = writes.iter_mut().find(place).filter(|_| block.as_seeded) {
+            place.left_at = AS_SEEDED;
+        }
         record_writes(tx, &block.block_id, edited, &writes).await?;
     }
     Ok(rewritten)

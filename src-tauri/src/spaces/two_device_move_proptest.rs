@@ -253,7 +253,7 @@ impl Notes {
         }
         let pages = targets.clone();
         targets.extend(live.iter().cloned());
-        let before = self.written.clone();
+        let mut before = std::mem::take(&mut self.written);
         match *op {
             Op::Move { page, to } => {
                 // The app offers the other spaces.
@@ -279,11 +279,9 @@ impl Notes {
                 }
             }
             Op::Drag { block, under, slot } => {
-                let Some((block, from)) = picked(block) else {
-                    return;
-                };
                 let (under, to) = &targets[under % targets.len()];
-                if from == to
+                if let Some((block, from)) = picked(block)
+                    && from == to
                     && let Some(moved) = dev.try_drag(block, under, slot).await
                 {
                     self.did.place(dev, block, under, moved);
@@ -304,11 +302,10 @@ impl Notes {
                 }
             }
             Op::Nest { page, under } => {
-                let Some((page, from)) = pages.get(page) else {
-                    return;
-                };
                 let under = under.map(|under| &targets[under % targets.len()]);
-                if under.is_none_or(|(_, to)| from == to) {
+                if let Some((page, from)) = pages.get(page)
+                    && under.is_none_or(|(_, to)| from == to)
+                {
                     dev.try_nest(page, under.map(|(under, _)| under)).await;
                 }
             }
@@ -365,12 +362,12 @@ impl Notes {
                 }
             }
         }
-        for (slot, value) in &self.written {
-            if before.get(slot) != Some(value) {
-                let writers = self.did.writers.entry(slot.clone()).or_default();
-                writers.insert(dev.id);
-            }
+        for slot in self.written.keys() {
+            let writers = self.did.writers.entry(slot.clone()).or_default();
+            writers.insert(dev.id);
         }
+        before.extend(std::mem::take(&mut self.written));
+        self.written = before;
     }
 
     /// Of two drags that make a ring, one is given up. `dev` has just pulled.

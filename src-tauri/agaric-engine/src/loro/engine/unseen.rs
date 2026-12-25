@@ -561,13 +561,15 @@ impl LoroEngine {
                 let mut writes = Vec::new();
                 let mut as_seeded = false;
                 if created {
-                    if self.came_with_the_one_above(purge.node) {
-                        let since = reader.on(&block_id, purge.node)?;
-                        let dragged =
-                            |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
-                        as_seeded = !since.iter().any(dragged);
+                    // Its rows have what it came with. Another device's move can
+                    // have put a copy where it goes, so what came since is named.
+                    if self.moved_here_at(purge.node).is_some() {
+                        writes = reader.on(&block_id, purge.node)?;
+                        let had = writes.len();
+                        writes.retain(|write| !matches!(write, BlockWrite::Place { .. }));
+                        let dragged = writes.len() < had;
+                        as_seeded = !dragged && self.came_with_the_one_above(purge.node);
                     }
-                    // Its rows have the rest.
                     // The ones beside it went to the copy kept.
                     let merged = self.above(purge.node).filter(|n| self.was_merged(*n));
                     let tree = match merged {

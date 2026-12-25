@@ -3087,3 +3087,35 @@ async fn a_block_dragged_off_a_moved_page_stays_off_when_that_comes_back_7775() 
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// Both devices moved a page, and B brought it back, dragged a block from it to
+/// one A moved, and set a property on it there: A's copy of the block gets that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_property_of_a_block_brought_back_and_dragged_off_is_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.move_page(&page, WORK).await;
+    b.move_page(&page, PERSONAL).await;
+    a.move_page(&other, WORK).await;
+    b.drag(&one, &other, 0).await;
+    b.set(&one, "kind", "by B").await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            device.outline(&other).await,
+            ["1 kind=by B"],
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
