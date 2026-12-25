@@ -902,3 +902,14 @@ frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	5
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+# #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
+rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
+rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
+# #7858 to-search-filter: the arm for what only a tree holds is a bare `break`, there so that the switch names every filter; without it, or with its body empty, the token falls out of the switch and changes nothing
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'created':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'blockType':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'notBlockType':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksTo':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
+frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
+frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {
