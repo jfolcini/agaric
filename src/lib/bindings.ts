@@ -2665,14 +2665,27 @@ source: DateField;
 unit: DateBucketUnit };
 
 /**
- *  A grouping directive: bucket the matched rows by ONE dimension.
- * 
- *  A later change will extend this with per-group aggregates; for now it carries only
- *  the [`GroupKey`].
+ *  The number groups are ordered by. Ties go to the larger group, then to the
+ *  key; a group with no value comes last in either direction.
+ */
+export type GroupSort = {
+	/**  Which of the request's `aggregates`, by index. `None` → the row count. */
+	aggregate?: number | null,
+	/**  Highest first when `true` (default lowest first). */
+	desc?: boolean,
+};
+
+/**
+ *  A grouping directive: bucket the matched rows by one dimension, or by a
+ *  second one inside each bucket of the first.
  */
 export type GroupSpec = {
 	/**  The dimension to bucket by. */
 	key: GroupKey,
+	/**  The dimension each bucket is split by, into [`QueryGroup::groups`]. */
+	inner?: GroupKey | null,
+	/**  The order of the buckets, on both levels. `None` → the largest first. */
+	sort?: GroupSort | null,
 };
 
 /**  Response for grouped backlink queries — backlinks organized by source page. */
@@ -4294,6 +4307,13 @@ export type QueryGroup = {
 	 *  applies). Empty when no aggregates were requested.
 	 */
 	aggregates?: AggregateResult[],
+	/**
+	 *  With [`GroupSpec::inner`], the first [`engine::SUBGROUP_PREVIEW`] groups
+	 *  inside this one, each with its own members; `members` is then empty.
+	 */
+	groups?: QueryGroup[],
+	/**  With [`GroupSpec::inner`], how many groups are inside this one. */
+	groupCount?: number | null,
 };
 
 /**

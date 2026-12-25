@@ -120,6 +120,12 @@ export const properties: Record<string, string> = {
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
   // a drop-down of properties (screen-reader label).
   'advancedQuery.group.label': 'Group by',
+  'advancedQuery.group.thenLabel': 'Then by',
+  'advancedQuery.group.sortLabel': 'Sort groups by',
+  'advancedQuery.group.sortDirLabel': 'Order of the groups',
+  'advancedQuery.group.sortCount': 'Number of blocks',
+  'advancedQuery.group.more_one': '{{count}} more group',
+  'advancedQuery.group.more_other': '{{count}} more groups',
   'advancedQuery.group.none': 'None',
   'advancedQuery.group.tag': 'Tag',
   'advancedQuery.group.page': 'Page',
@@ -223,6 +229,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.summary.text': 'text “{{text}}”',
   'advancedQuery.summary.sort': 'sorted by {{keys}}',
   'advancedQuery.summary.group': 'grouped by {{key}}',
+  'advancedQuery.summary.groupSort': 'groups sorted by {{key}}',
   'advancedQuery.form.edit': 'Edit query',
 
   // Translators: Advanced Query filter builder (nested AND / OR groups of conditions), also in the

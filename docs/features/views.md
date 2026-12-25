@@ -106,6 +106,8 @@ A dedicated builder for queries too complex for the search box.
   Template pages and their blocks are left out, and so are the journal template's tasks; the *Templates* view lists template pages.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
 - **Controls bar**: full-text term, sort, group-by (tag, page, state, block type, priority, a property picked from the space's list, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
+  *Then by* splits each group by a second key, and *Sort groups by* orders the groups, on both levels, by their number of blocks or by a summary, either way: pages by their number of open tasks, most first.
+  A group with no value for the summary comes last. A group shows the first ten groups inside it and says how many more there are. A board has neither.
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
   A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.
   A task's priority and dates stand after its text and change there, as in [the Agenda](journal-and-agenda.md#task-rows).

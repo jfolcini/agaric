@@ -10,7 +10,7 @@
  *     since the engine rejects `Relevance` without `fulltext`).
  *   - Group-by → `AdvancedQueryRequest.groupBy` (None default, one of the
  *     single-dimension `GroupKey`s, a `Property` key, or a `DateBucket`
- *     source × unit pair).
+ *     source × unit pair), a second one inside it, and the groups' order.
  *   - Aggregates → `AdvancedQueryRequest.aggregates` (op + optional column target).
  *   - View: list or board; the board only for a group key that has one, or for
  *     none, where it groups by state.
@@ -26,6 +26,8 @@ import type React from 'react'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { GroupKeyField } from '@/components/AdvancedQuery/GroupKeyField'
+import { GroupSortField } from '@/components/AdvancedQuery/GroupSortField'
 import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,8 +45,6 @@ import type {
   AggOp,
   AggregateColumn,
   AggregateSpec,
-  DateBucketUnit,
-  DateField,
   GroupKey,
   GroupSpec,
   SortColumn,
@@ -62,36 +62,20 @@ const SORT_COLUMNS: readonly SortColumn[] = [
   'title',
 ]
 
-/** The single-dimension `GroupKey`s offered in the group-by picker (None = no grouping). */
-const GROUP_KEYS = ['Tag', 'Page', 'State', 'BlockType', 'Priority'] as const
-type SimpleGroupKeyType = (typeof GROUP_KEYS)[number]
-
-/** The `DateField` sources offered for a `DateBucket` grouping, in display order. */
-const DATE_FIELDS: readonly DateField[] = ['due', 'scheduled', 'created', 'lastEdited']
-
-/** The `DateBucketUnit`s offered for a `DateBucket` grouping, in display order. */
-const DATE_UNITS: readonly DateBucketUnit[] = ['day', 'week', 'month']
-
-/** The `DateBucket` grouping seeded when the option is picked (the two Selects refine it). */
-const DEFAULT_DATE_BUCKET: GroupKey = { type: 'DateBucket', source: 'due', unit: 'week' }
-
 /** The aggregate operators offered in the op picker, in display order. */
 const AGG_OPS: readonly AggOp[] = ['count', 'sum', 'avg', 'min', 'max']
 
 /** The aggregate column targets offered (`none` = `COUNT(*)` / no target). */
 const AGG_COLUMNS: readonly AggregateColumn[] = ['priority', 'position']
 
-/** Sentinel option value for "no group-by / no target" (Select needs a string). */
+/** Sentinel option value for "no target" (Select needs a string). */
 const NONE = '__none__'
 /**
  * Sentinel value encoding the `Property` variant in the aggregate
- * target Select and the group-by Select (mirrors `RELEVANCE` below for
- * `SortSource`). Selecting it reveals a property-key text input; the emitted
- * target / group key is `{ type: 'Property', key }` once a key is typed.
+ * target Select (mirrors `RELEVANCE` below for `SortSource`). Selecting it
+ * reveals a property-key text input; the emitted target is `{ type: 'Property', key }` once a key is typed.
  */
 const PROPERTY = '__property__'
-/** Sentinel group-by value encoding the `DateBucket` variant (source + unit Selects). */
-const DATE_BUCKET = '__date__'
 /** Sentinel `SortSource` value encoding the Relevance variant in the Select. */
 const RELEVANCE = '__relevance__'
 
@@ -136,7 +120,6 @@ export function QueryControlsBar({
 }: QueryControlsBarProps): React.ReactElement {
   const { t } = useTranslation()
   const fulltextId = useId()
-  const groupId = useId()
   const viewId = useId()
   const groupKey = groupBy?.key
   const boardAvailable = groupKey == null || keyHasBoard
@@ -199,34 +182,11 @@ export function QueryControlsBar({
   }
 
   // --- Group-by -------------------------------------------------------------
-  const handleGroupBy = (value: string): void => {
-    if (value === NONE) {
-      onGroupByChange(null)
-      return
-    }
-    const key: GroupKey =
-      value === PROPERTY
-        ? { type: 'Property', key: '' }
-        : value === DATE_BUCKET
-          ? DEFAULT_DATE_BUCKET
-          : { type: value as SimpleGroupKeyType }
-    onGroupByChange({ key })
+  const setGroupKey = (key: GroupKey | null): void =>
+    onGroupByChange(key === null ? null : { ...groupBy, key })
+  const patchGroup = (patch: Partial<GroupSpec>): void => {
+    if (groupBy !== null) onGroupByChange({ ...groupBy, ...patch })
   }
-  const setGroupPropertyKey = (key: string): void => {
-    onGroupByChange({ key: { type: 'Property', key } })
-  }
-  const setGroupDate = (patch: { source?: DateField; unit?: DateBucketUnit }): void => {
-    if (groupKey?.type !== 'DateBucket') return
-    onGroupByChange({ key: { ...groupKey, ...patch } })
-  }
-  const groupValue: string =
-    groupKey == null
-      ? NONE
-      : groupKey.type === 'Property'
-        ? PROPERTY
-        : groupKey.type === 'DateBucket'
-          ? DATE_BUCKET
-          : groupKey.type
 
   // --- Aggregates -----------------------------------------------------------
   const addAggregate = (): void => {
@@ -234,6 +194,12 @@ export function QueryControlsBar({
   }
   const removeAggregate = (index: number): void => {
     onAggregatesChange(aggregates.filter((_, i) => i !== index))
+    // The groups' order names a summary by its place in this list.
+    const sortedBy = groupBy?.sort?.aggregate
+    if (groupBy?.sort == null || sortedBy == null || sortedBy < index) return
+    patchGroup({
+      sort: sortedBy === index ? null : { ...groupBy.sort, aggregate: sortedBy - 1 },
+    })
   }
   const setAggOp = (index: number, value: string): void => {
     onAggregatesChange(aggregates.map((a, i) => (i === index ? { ...a, op: value as AggOp } : a)))
@@ -340,69 +306,27 @@ export function QueryControlsBar({
       </div>
 
       {/* Group-by */}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={groupId} size="xs">
-          {t('advancedQuery.group.label')}
-        </Label>
-        <Select value={groupValue} onValueChange={handleGroupBy}>
-          <SelectTrigger id={groupId} size="sm" data-testid="advanced-query-group">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>{t('advancedQuery.group.none')}</SelectItem>
-            {GROUP_KEYS.map((key) => (
-              <SelectItem key={key} value={key}>
-                {t(`advancedQuery.group.${key.charAt(0).toLowerCase()}${key.slice(1)}`)}
-              </SelectItem>
-            ))}
-            <SelectItem value={PROPERTY}>{t('advancedQuery.group.property')}</SelectItem>
-            <SelectItem value={DATE_BUCKET}>{t('advancedQuery.group.dateBucket')}</SelectItem>
-          </SelectContent>
-        </Select>
-        {groupKey?.type === 'Property' && (
-          <PropertyKeySelect
-            className="w-40"
-            value={groupKey.key}
-            onChange={setGroupPropertyKey}
-            aria-label={t('advancedQuery.group.propertyKeyLabel')}
-            data-testid="advanced-query-group-property-key"
+      <GroupKeyField
+        label={t('advancedQuery.group.label')}
+        value={groupKey ?? null}
+        onChange={setGroupKey}
+        testId="advanced-query-group"
+      />
+      {groupBy !== null && view === 'list' && (
+        <>
+          <GroupKeyField
+            label={t('advancedQuery.group.thenLabel')}
+            value={groupBy.inner ?? null}
+            onChange={(inner) => patchGroup({ inner })}
+            testId="advanced-query-group-then"
           />
-        )}
-        {groupKey?.type === 'DateBucket' && (
-          <div className="flex items-center gap-2" data-testid="advanced-query-group-date">
-            <Select
-              value={groupKey.source}
-              onValueChange={(v) => setGroupDate({ source: v as DateField })}
-            >
-              <SelectTrigger size="sm" aria-label={t('advancedQuery.group.dateSourceLabel')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DATE_FIELDS.map((field) => (
-                  <SelectItem key={field} value={field}>
-                    {t(`advancedQuery.group.dateSource.${field}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={groupKey.unit}
-              onValueChange={(v) => setGroupDate({ unit: v as DateBucketUnit })}
-            >
-              <SelectTrigger size="sm" aria-label={t('advancedQuery.group.dateUnitLabel')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DATE_UNITS.map((unit) => (
-                  <SelectItem key={unit} value={unit}>
-                    {t(`advancedQuery.group.dateUnit.${unit}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </div>
+          <GroupSortField
+            sort={groupBy.sort ?? null}
+            aggregates={aggregates}
+            onChange={(groupSort) => patchGroup({ sort: groupSort })}
+          />
+        </>
+      )}
 
       {/* View */}
       <div className="flex flex-col items-start gap-1">

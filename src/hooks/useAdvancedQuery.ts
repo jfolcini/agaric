@@ -35,8 +35,10 @@ import type {
   BlockRow,
   FilterExpr,
   FilterPrimitive,
+  GroupKey,
   GroupSpec,
   QueryGroup,
+  QueryResultRow,
   SortKey,
 } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
@@ -197,6 +199,27 @@ function buildQueryArgs(
   return { request, groupBy: groupBySpec }
 }
 
+/** What a query groups by, from the outside in. */
+export function groupKeys(groupBy: GroupSpec | null | undefined): GroupKey[] {
+  return [groupBy?.key, groupBy?.inner].filter((key) => key != null)
+}
+
+/** The members and the block-id keys in `groups` and in the groups inside them. */
+function titleSources(
+  groups: readonly QueryGroup[],
+  [key, ...inner]: readonly GroupKey[],
+): { members: QueryResultRow[]; ids: string[] } {
+  const nested = groups.map((g) => titleSources(g.groups ?? [], inner))
+  const own =
+    key?.type === 'Tag' || key?.type === 'Page'
+      ? groups.map((g) => g.key).filter((k) => k !== 'none')
+      : []
+  return {
+    members: [...groups.flatMap((g) => g.members), ...nested.flatMap((n) => n.members)],
+    ids: [...own, ...nested.flatMap((n) => n.ids)],
+  }
+}
+
 /** One resolved page of advanced-query results plus its own parent-page titles.
  *  Folding titles INTO each page (rather than a separate merge step) lets
  *  TanStack own the page list — the merged `pageTitles` map, the flat rows /
@@ -292,17 +315,11 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           // render links.
           if (parsedGroupBy != null) {
             const pageGroups = response.groups ?? []
-            const memberRows = pageGroups.flatMap((g) => g.members as unknown as BlockRow[])
             // For Tag/Page grouping the bucket key is a raw block id (a tag's /
             // page's block id), not a human label — fold those keys into the
             // same `batchResolve` so the header renders the resolved title.
-            // Other dimensions' keys are already display-ready;
-            // `"none"` is the NULL bucket and has no id to resolve.
-            const groupKeyType = parsedGroupBy.key.type
-            const groupKeyIds =
-              groupKeyType === 'Tag' || groupKeyType === 'Page'
-                ? pageGroups.map((g) => g.key).filter((k) => k !== 'none')
-                : []
+            const { members, ids: groupKeyIds } = titleSources(pageGroups, groupKeys(parsedGroupBy))
+            const memberRows = members as unknown as BlockRow[]
             const titles = await resolvePageTitles(memberRows, currentSpaceId, groupKeyIds)
             return {
               rows: [],

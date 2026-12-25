@@ -253,7 +253,10 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 - **Response:** `AdvancedQueryResponse { rows, groups, next_cursor, has_more, total_count, aggregates }`,
   where each `QueryResultRow` is an `ActiveBlockRow` flattened with a `score`.
   A `group_by` request runs the grouped path (`run_grouped`): `groups` carries
-  the bucket page and `rows` stays empty.
+  the bucket page and `rows` stays empty. `GroupSpec::inner` splits each bucket
+  by a second key into its own `groups` (at most `SUBGROUP_PREVIEW`, with
+  `group_count` for the rest), and `GroupSpec::sort` orders both levels by the
+  row count or by one of the request's aggregates.
 
 ### Pipeline
 

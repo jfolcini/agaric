@@ -18,7 +18,7 @@
  * `AdvancedQueryView.test.tsx`.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -189,6 +189,34 @@ describe('GroupedResults header labels (#1447)', () => {
     // Sanity: both headers resolved as expected before auditing.
     const headers = screen.getAllByTestId('advanced-query-group-key')
     expect(headers.map((h) => h.textContent)).toEqual(['project', '(none)'])
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('shows the groups inside a group under its own key, and how many it leaves out', async () => {
+    const pageId = '01J000000000000000000PAGE0'
+    const { container } = render(
+      <GroupedResults
+        groups={[
+          makeGroup({
+            key: pageId,
+            count: 5,
+            members: [],
+            groups: [
+              makeGroup({ key: '1', count: 3, members: [makeRow({ content: 'Urgent row' })] }),
+              makeGroup({ key: 'none', count: 1, members: [makeRow({ content: 'Other row' })] }),
+            ],
+            groupCount: 3,
+          }),
+        ]}
+        groupBy={{ key: { type: 'Page' }, inner: { type: 'Priority' } } satisfies GroupSpec}
+        pageTitles={new Map([[pageId, 'Roadmap']])}
+      />,
+    )
+    const headers = screen.getAllByTestId('advanced-query-group-key')
+    expect(headers.map((h) => h.textContent)).toEqual(['Roadmap', 'P1', '(none)'])
+    const inside = screen.getByRole('list', { name: 'Roadmap' })
+    expect(within(inside).getByText('Urgent row')).toBeInTheDocument()
+    expect(screen.getByText('1 more group')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 })

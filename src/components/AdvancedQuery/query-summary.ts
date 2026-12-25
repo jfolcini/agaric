@@ -5,7 +5,9 @@
 
 import type { TFunction } from 'i18next'
 
+import { groupSortText } from '@/components/AdvancedQuery/GroupSortField'
 import { pageFilterSummary } from '@/components/PageBrowser/PageBrowserFilterRow'
+import { groupKeys } from '@/hooks/useAdvancedQuery'
 import type { FilterPrimitive, GroupKey, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import type { AdvancedQueryControls, BuilderGroupNode, BuilderNode } from '@/stores/advancedQuery'
@@ -114,7 +116,17 @@ export function querySummary(
     parts.push(t('advancedQuery.summary.sort', { keys }))
   }
   if (controls.groupBy != null) {
-    parts.push(t('advancedQuery.summary.group', { key: groupText(controls.groupBy.key, t) }))
+    const { aggregates, view } = controls
+    // A board has one key and orders its columns by the key's values.
+    const groupBy = view === 'board' ? { key: controls.groupBy.key } : controls.groupBy
+    const key = groupKeys(groupBy)
+      .map((k) => groupText(k, t))
+      .join(' › ')
+    parts.push(t('advancedQuery.summary.group', { key }))
+    if (groupBy.sort != null) {
+      const by = groupSortText(groupBy.sort, aggregates, t)
+      parts.push(t('advancedQuery.summary.groupSort', { key: by }))
+    }
   }
   return parts.join(' · ')
 }

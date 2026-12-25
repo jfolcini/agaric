@@ -253,4 +253,32 @@ describe('useAdvancedQuery — grouped mode', () => {
     expect(mockedRun).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'GCUR', groupBy }))
     expect(result.current.groups?.map((g) => g.key)).toEqual(['g1', 'g2'])
   })
+
+  it('resolves the titles of the keys and the members inside each group', async () => {
+    mockedRun.mockResolvedValue(
+      makeResponse({
+        groups: [
+          makeGroup({
+            key: 'DONE',
+            groups: [
+              makeGroup({
+                key: 'PAGE_1',
+                members: [{ id: 'B1', page_id: 'PAGE_2' } as QueryGroup['members'][number]],
+              }),
+            ],
+            groupCount: 1,
+          }),
+        ],
+      }),
+    )
+    renderHook(() =>
+      useAdvancedQuery({
+        filters: [],
+        groupBy: { key: { type: 'State' }, inner: { type: 'Page' } },
+      }),
+    )
+    await waitFor(() =>
+      expect(mockedResolve).toHaveBeenCalledWith(['PAGE_2', 'PAGE_1'], expect.anything()),
+    )
+  })
 })

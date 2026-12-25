@@ -1376,7 +1376,7 @@ async fn invalid_fts_query_is_validation_error() {
 
 // ── Grouping (#1280 grouping fast-follow) ─────────────────────────────────
 
-use crate::query::{DateBucketUnit, DateField, GroupKey, GroupSpec, QueryGroup};
+use crate::query::{DateBucketUnit, DateField, GroupKey, GroupSort, GroupSpec, QueryGroup};
 
 /// Build a grouped request over SPACE with the given filter + group key.
 fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
@@ -1387,7 +1387,11 @@ fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
         cursor: None,
         limit: None,
         fulltext: None,
-        group_by: Some(GroupSpec { key }),
+        group_by: Some(GroupSpec {
+            key,
+            inner: None,
+            sort: None,
+        }),
         aggregates: Vec::new(),
     }
 }
@@ -2555,6 +2559,76 @@ async fn global_aggregate_over_position_column() {
     let resp = compile_and_run(&pool, request).await.unwrap();
     assert!(approx(agg_at(&resp, 0).value.unwrap(), 10.0), "{resp:?}");
     assert!(approx(agg_at(&resp, 1).value.unwrap(), 4.0), "{resp:?}");
+}
+
+/// The keys of every page of `request`'s groups, one group a page.
+async fn paged_group_keys(pool: &SqlitePool, mut request: AdvancedQueryRequest) -> Vec<String> {
+    request.limit = Some(1);
+    let mut keys = Vec::new();
+    loop {
+        let resp = compile_and_run(pool, request.clone()).await.unwrap();
+        keys.extend(resp.groups.into_iter().map(|g| g.key));
+        request.cursor = resp.next_cursor;
+        if request.cursor.is_none() {
+            return keys;
+        }
+    }
+}
+
+#[tokio::test]
+async fn groups_sort_by_a_summary_with_no_value_last_either_way() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    seed_estimates(&pool).await;
+    // Sums as in `per_group_aggregates_correct`: TODO 11, DONE 5, none NULL.
+    let mut request = group_req(default_filter(), GroupKey::State);
+    request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
+    for (desc, keys) in [
+        (true, ["TODO", "DONE", "none"]),
+        (false, ["DONE", "TODO", "none"]),
+    ] {
+        request.group_by.as_mut().unwrap().sort = Some(GroupSort {
+            aggregate: Some(0),
+            desc,
+        });
+        assert_eq!(paged_group_keys(&pool, request.clone()).await, keys);
+    }
+}
+
+#[tokio::test]
+async fn a_group_sort_names_a_summary_the_query_has() {
+    let (pool, _d) = test_pool().await;
+    let mut request = group_req(default_filter(), GroupKey::State);
+    request.group_by.as_mut().unwrap().sort = Some(GroupSort {
+        aggregate: Some(0),
+        desc: true,
+    });
+    let err = compile_and_run(&pool, request).await.unwrap_err();
+    assert!(matches!(err, AppError::Validation { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn groups_split_by_a_second_property_keep_both_keys_apart() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    seed_estimates(&pool).await;
+    let property = |key: &str| GroupKey::Property { key: key.into() };
+    let mut request = group_req(default_filter(), property("estimate"));
+    request.group_by.as_mut().unwrap().inner = Some(GroupKey::State);
+    request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
+    let resp = compile_and_run(&pool, request.clone()).await.unwrap();
+    let three = find_group(&resp, "3");
+    assert!(three.members.is_empty());
+    assert_eq!(three.group_count, Some(1));
+    assert_eq!(three.groups[0].key, "TODO");
+    assert_eq!(three.groups[0].members.len(), 1);
+    assert!(approx(three.groups[0].aggregates[0].value.unwrap(), 3.0));
+
+    // The same join twice, each level with its own key.
+    request.group_by.as_mut().unwrap().inner = Some(property("absent"));
+    let resp = compile_and_run(&pool, request).await.unwrap();
+    let three = find_group(&resp, "3");
+    assert_eq!(three.groups[0].key, "none");
 }
 
 #[tokio::test]

@@ -69,6 +69,9 @@ pub const MAX_LIMIT: i64 = 200;
 /// "expand group" flat query scoped to that bucket's key.
 pub const GROUP_MEMBER_PREVIEW: i64 = 10;
 
+/// How many of a group's own groups a page carries, when groups nest.
+pub const SUBGROUP_PREVIEW: i64 = 10;
+
 /// Cursor schema version. Bump when the encoded cursor's field layout or
 /// keyset semantics change so stale cursors are rejected on decode.
 const CURSOR_VERSION: u8 = 1;
@@ -1288,15 +1291,15 @@ struct GroupKeySql<'a> {
     expr: &'a str,
     /// The join the key needs (`" JOIN block_tags …"`), or empty.
     join: &'a str,
-    /// The key's single property bind, when the key has one.
-    bind: Option<&'a Bind>,
+    /// The property binds of the key: one for each level that groups by one.
+    binds: &'a [Bind],
 }
 
 impl GroupKeySql<'_> {
     /// The first `?N` slot after the group key's own bind, for the two grouped
     /// statements that number their binds from it.
     fn first_free_pos(&self, ctx: &QueryCtx) -> usize {
-        ctx.next_pos + usize::from(self.bind.is_some())
+        ctx.next_pos + self.binds.len()
     }
 }
 
@@ -1328,11 +1331,14 @@ fn canonical_number(expr: &str) -> String {
 /// — never interpolated as an identifier — so grouping cannot inject SQL.
 /// `pos` is that `?N` slot; the bind appears once (in the JOIN) and is
 /// positional, so its number is independent of textual placement.
-fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) {
+///
+/// `level` numbers the joined aliases, so two levels can join the same table.
+fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Option<Bind>) {
+    let (gp, gi) = (format!("gp{level}"), format!("gi{level}"));
     match key {
         GroupKey::Tag => (
-            "bt.tag_id".to_string(),
-            " JOIN block_tags bt ON bt.block_id = b.id".to_string(),
+            format!("bt{level}.tag_id"),
+            format!(" JOIN block_tags bt{level} ON bt{level}.block_id = b.id"),
             None,
         ),
         GroupKey::Page => ("b.page_id".to_string(), String::new(), None),
@@ -1354,17 +1360,17 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
             // `value_bool` as `true`/`false`, where a stored 0 is a value, not
             // an absence. An absent key falls through to the `none` bucket.
             format!(
-                "COALESCE(gp.value_text, {}, gp.value_date, gp.value_ref, \
-                 CASE gp.value_bool WHEN 1 THEN 'true' WHEN 0 THEN 'false' END, \
-                 CASE gi.type WHEN 'text' THEN gi.value ELSE {} END)",
-                canonical_number("gp.value_num"),
-                canonical_number("gi.value"),
+                "COALESCE({gp}.value_text, {}, {gp}.value_date, {gp}.value_ref, \
+                 CASE {gp}.value_bool WHEN 1 THEN 'true' WHEN 0 THEN 'false' END, \
+                 CASE {gi}.type WHEN 'text' THEN {gi}.value ELSE {} END)",
+                canonical_number(&format!("{gp}.value_num")),
+                canonical_number(&format!("{gi}.value")),
             ),
             format!(
-                " LEFT JOIN block_properties gp ON gp.block_id = b.id AND gp.key = ?{pos} \
-                 LEFT JOIN json_each(gp.value_list) gi ON NOT EXISTS (\
-                 SELECT 1 FROM json_each(gp.value_list) gj \
-                 WHERE gj.key < gi.key AND gj.value = gi.value)"
+                " LEFT JOIN block_properties {gp} ON {gp}.block_id = b.id AND {gp}.key = ?{pos} \
+                 LEFT JOIN json_each({gp}.value_list) {gi} ON NOT EXISTS (\
+                 SELECT 1 FROM json_each({gp}.value_list) gj \
+                 WHERE gj.key < {gi}.key AND gj.value = {gi}.value)"
             ),
             Some(Bind::Text(key.clone())),
         ),
@@ -1414,11 +1420,14 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
     }
 }
 
-/// One decoded group-level keyset cursor: the `(count, key)` of the last
-/// group on the previous page, in the `gcount DESC, gkey ASC` order.
+/// One decoded group-level keyset cursor: where the last group on the previous
+/// page stands in the order of [`group_order`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct GroupCursor {
     version: u8,
+    /// The bits of the number that group is ordered by, which JSON's decimals
+    /// need not give back; `None` when it has none.
+    sort: Option<u64>,
     /// The last group's full bucket count.
     count: i64,
     /// The last group's rendered key.
@@ -1454,6 +1463,8 @@ impl GroupCursor {
 /// `a0…aN` columns; empty when no aggregates were requested).
 struct GroupBucketRow {
     gkey: String,
+    /// The number the group is ordered by.
+    gsort: Option<f64>,
     gcount: i64,
     aggregates: Vec<AggregateResult>,
 }
@@ -1478,7 +1489,7 @@ struct GroupMemberRow {
 }
 
 /// Run the grouped path: bucket the matched rows by `spec`'s dimension,
-/// paginate over GROUPS (keyset on `gcount DESC, gkey ASC`), and attach a
+/// paginate over GROUPS (keyset on [`group_order`]), and attach a
 /// bounded per-group member preview.
 async fn run_grouped(
     pool: &SqlitePool,
@@ -1487,10 +1498,10 @@ async fn run_grouped(
     ctx: &QueryCtx,
     limit: i64,
 ) -> Result<AdvancedQueryResponse, AppError> {
-    // The group-key property bind (if any) occupies the first free slot after
-    // the space + filter binds; every subsequent bind follows it.
-    let key_pos = ctx.next_pos;
-    let (raw_key_expr, join, key_bind) = group_key_expr(&spec.key, key_pos);
+    // The group keys' property binds (if any) occupy the first free slots after
+    // the space + filter binds; every subsequent bind follows them.
+    let (raw_key_expr, join, key_bind) = group_key_expr(&spec.key, 1, ctx.next_pos);
+    let key_binds: Vec<Bind> = key_bind.into_iter().collect();
     // The rendered key: NULL/absent → the `"none"` bucket. Reused verbatim in
     // SELECT / GROUP BY / HAVING / PARTITION BY / IN so a single key bind (if
     // any) feeds every occurrence.
@@ -1498,8 +1509,16 @@ async fn run_grouped(
     let key_sql = GroupKeySql {
         expr: &gkey_expr,
         join: &join,
-        bind: key_bind.as_ref(),
+        binds: &key_binds,
     };
+    if let Some(index) = spec.sort.as_ref().and_then(|sort| sort.aggregate)
+        && index as usize >= request.aggregates.len()
+    {
+        return Err(AppError::validation(format!(
+            "groups cannot be sorted by summary {index}: the query has {}",
+            request.aggregates.len()
+        )));
+    }
 
     let group_cursor = match request.cursor.as_deref() {
         Some(s) => Some(GroupCursor::decode(s)?),
@@ -1526,6 +1545,7 @@ async fn run_grouped(
         ctx,
         &key_sql,
         &request.aggregates,
+        spec.sort.as_ref(),
         group_cursor.as_ref(),
         limit,
     )
@@ -1549,9 +1569,103 @@ async fn run_grouped(
     }
 
     let page_keys: Vec<String> = buckets.iter().map(|b| b.gkey.clone()).collect();
-    let by_key = fetch_member_preview(pool, ctx, &key_sql, &page_keys).await?;
+    let groups = match &spec.inner {
+        None => {
+            let by_key = fetch_member_preview(pool, ctx, &key_sql, &page_keys).await?;
+            with_members(&buckets, by_key)
+        }
+        Some(inner) => {
+            nested_groups(
+                pool, ctx, &key_sql, inner, request, spec, &buckets, &page_keys,
+            )
+            .await?
+        }
+    };
 
-    grouped_page_response(&buckets, by_key, has_more, total_count, aggregates)
+    grouped_page_response(&buckets, groups, has_more, total_count, aggregates)
+}
+
+/// The page's groups, each split by `inner`.
+#[allow(clippy::too_many_arguments)]
+async fn nested_groups(
+    pool: &SqlitePool,
+    ctx: &QueryCtx,
+    outer: &GroupKeySql<'_>,
+    inner: &GroupKey,
+    request: &AdvancedQueryRequest,
+    spec: &GroupSpec,
+    buckets: &[GroupBucketRow],
+    page_keys: &[String],
+) -> Result<Vec<QueryGroup>, AppError> {
+    let (raw_key_expr, join, bind) = group_key_expr(inner, 2, outer.first_free_pos(ctx));
+    let inner_expr = format!("COALESCE({raw_key_expr}, 'none')");
+    let join = format!("{}{join}", outer.join);
+    let binds: Vec<Bind> = outer.binds.iter().cloned().chain(bind).collect();
+    // Both levels as one key, so the members of an inner group are fetched as
+    // those of an outer one are. U+001F is in no key a label shows.
+    let path_expr = format!("({} || char(31) || {inner_expr})", outer.expr);
+    let path = GroupKeySql {
+        expr: &path_expr,
+        join: &join,
+        binds: &binds,
+    };
+    let subgroups = fetch_subgroups(
+        pool,
+        ctx,
+        outer.expr,
+        &inner_expr,
+        &path,
+        &request.aggregates,
+        spec.sort.as_ref(),
+        page_keys,
+    )
+    .await?;
+    let paths: Vec<String> = subgroups
+        .iter()
+        .map(|g| group_path(&g.outer, &g.bucket.gkey))
+        .collect();
+    let mut members = fetch_member_preview(pool, ctx, &path, &paths).await?;
+    let mut inside: rustc_hash::FxHashMap<String, (i64, Vec<QueryGroup>)> =
+        rustc_hash::FxHashMap::default();
+    for (group, path) in subgroups.iter().zip(&paths) {
+        let entry = inside
+            .entry(group.outer.clone())
+            .or_insert_with(|| (group.siblings, Vec::new()));
+        entry.1.push(query_group(
+            &group.bucket,
+            members.remove(path).unwrap_or_default(),
+        ));
+    }
+    Ok(buckets
+        .iter()
+        .map(|bucket| {
+            let (count, groups) = inside.remove(&bucket.gkey).unwrap_or_default();
+            QueryGroup {
+                groups,
+                group_count: Some(count),
+                ..query_group(bucket, Vec::new())
+            }
+        })
+        .collect())
+}
+
+fn group_path(outer: &str, inner: &str) -> String {
+    format!("{outer}\u{1f}{inner}")
+}
+
+/// The number groups are ordered by, as SQL, and the order that reads it as
+/// `gsort`: [`super::GroupSort`]'s.
+fn group_order(sort: Option<&super::GroupSort>, terms: &[AggTerm]) -> (String, &'static str) {
+    let number = match sort.and_then(|sort| sort.aggregate) {
+        Some(index) => terms[index as usize].expr.as_str(),
+        None => "COUNT(*)",
+    };
+    let order = if sort.is_none_or(|sort| sort.desc) {
+        "gsort DESC NULLS LAST, gcount DESC, gkey ASC"
+    } else {
+        "gsort ASC NULLS LAST, gcount DESC, gkey ASC"
+    };
+    (format!("CAST({number} AS REAL)"), order)
 }
 
 /// How many buckets the match set has in total — the grouped page's
@@ -1578,7 +1692,7 @@ async fn grouped_total_count(
     for b in &ctx.filter_binds {
         q = bind_scalar(q, b);
     }
-    if let Some(b) = key.bind {
+    for b in key.binds {
         q = bind_scalar(q, b);
     }
     if ctx.has_fulltext() {
@@ -1618,24 +1732,24 @@ async fn global_aggregates(
     .await
 }
 
-/// One page of buckets, keyset-ordered by `gcount DESC, gkey ASC`.
+/// One page of buckets, keyset-ordered by [`group_order`].
 ///
 /// The resume predicate is a `HAVING` rather than a `WHERE` because it filters
-/// the GROUPED rows: a bucket is strictly after the cursor iff its count is
-/// smaller, or equal-count with a strictly-greater key. `gkey` is COALESCE'd,
-/// so NULL never occurs.
+/// the GROUPED rows. `gkey` is COALESCE'd, so NULL never occurs in it; it does
+/// in `gsort`, which the order puts last.
 async fn fetch_group_buckets(
     pool: &SqlitePool,
     ctx: &QueryCtx,
     key: &GroupKeySql<'_>,
     specs: &[AggregateSpec],
+    sort: Option<&super::GroupSort>,
     cursor: Option<&GroupCursor>,
     limit: i64,
 ) -> Result<Vec<GroupBucketRow>, AppError> {
     let mut next_pos = key.first_free_pos(ctx);
     // Named locals so the statement below reads as the one `run_grouped` used
     // to inline, and so `format!`'s inline captures still resolve.
-    let (gkey_expr, join, key_bind) = (key.expr, key.join, key.bind);
+    let (gkey_expr, join, key_binds) = (key.expr, key.join, key.binds);
     // The aggregates' property-key binds occupy the slots RIGHT AFTER the
     // group-key bind, advancing `next_pos`, so the HAVING / LIMIT slots below
     // are numbered past them. Empty specs → no extra columns and no binds.
@@ -1647,22 +1761,42 @@ async fn fetch_group_buckets(
         .enumerate()
         .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
         .collect();
-    let having = if cursor.is_some() {
-        let p_count = next_pos;
-        let p_count2 = next_pos + 1;
-        let p_key = next_pos + 2;
-        next_pos += 3;
-        format!(" HAVING (gcount < ?{p_count} OR (gcount = ?{p_count2} AND gkey > ?{p_key}))")
-    } else {
-        String::new()
-    };
+    let (gsort_expr, order) = group_order(sort, &agg_terms);
+    let mut having = String::new();
+    let mut cursor_binds: Vec<Bind> = Vec::new();
+    if let Some(c) = cursor {
+        let mut bind = |b: Bind| {
+            cursor_binds.push(b);
+            next_pos += 1;
+            next_pos - 1
+        };
+        let count = bind(Bind::Int(c.count));
+        let gkey = bind(Bind::Text(c.key.clone()));
+        let tie = format!("(gcount < ?{count} OR (gcount = ?{count} AND gkey > ?{gkey}))");
+        having = match c.sort {
+            None => format!(" HAVING gsort IS NULL AND {tie}"),
+            Some(bits) => {
+                let value = bind(Bind::Real(f64::from_bits(bits)));
+                let after = if sort.is_none_or(|sort| sort.desc) {
+                    "<"
+                } else {
+                    ">"
+                };
+                format!(
+                    " HAVING (gsort {after} ?{value} OR gsort IS NULL \
+                       OR (gsort = ?{value} AND {tie}))"
+                )
+            }
+        };
+    }
     let limit_pos = next_pos;
     let limit_plus_one = limit + 1;
 
     let group_sql = format!(
-        "SELECT {gkey_expr} AS gkey, COUNT(*) AS gcount{agg_select} FROM {from}{join} \
+        "SELECT {gkey_expr} AS gkey, COUNT(*) AS gcount, {gsort_expr} AS gsort{agg_select} \
+         FROM {from}{join} \
          WHERE {pred} GROUP BY gkey{having} \
-         ORDER BY gcount DESC, gkey ASC LIMIT ?{limit_pos}",
+         ORDER BY {order} LIMIT ?{limit_pos}",
         from = ctx.from_clause,
         pred = ctx.predicate,
     );
@@ -1675,7 +1809,7 @@ async fn fetch_group_buckets(
     for b in &ctx.filter_binds {
         q = bind_raw(q, b);
     }
-    if let Some(b) = key_bind {
+    for b in key_binds {
         q = bind_raw(q, b);
     }
     // Per-group aggregate property-key binds follow the group-key bind, in the
@@ -1683,8 +1817,8 @@ async fn fetch_group_buckets(
     for b in &agg_binds {
         q = bind_raw(q, b);
     }
-    if let Some(c) = cursor {
-        q = q.bind(c.count).bind(c.count).bind(c.key.clone());
+    for b in &cursor_binds {
+        q = bind_raw(q, b);
     }
     q = q.bind(limit_plus_one);
     let bucket_rows: Vec<sqlx::sqlite::SqliteRow> = if ctx.has_fulltext() {
@@ -1692,24 +1826,105 @@ async fn fetch_group_buckets(
     } else {
         q.fetch_all(pool).await?
     };
-    // Decode each bucket: `gkey`, `gcount`, then the dynamic `a0…aN` aggregate
-    // columns parsed into per-group [`AggregateResult`]s (empty when no
-    // aggregates were requested).
+    bucket_rows
+        .iter()
+        .map(|row| decode_bucket(row, &agg_terms))
+        .collect()
+}
+
+/// A fetched bucket: `gkey`, `gsort`, `gcount`, then the dynamic `a0…aN`
+/// aggregate columns.
+fn decode_bucket(
+    row: &sqlx::sqlite::SqliteRow,
+    agg_terms: &[AggTerm],
+) -> Result<GroupBucketRow, AppError> {
     use sqlx::Row as _;
-    let mut buckets: Vec<GroupBucketRow> = Vec::with_capacity(bucket_rows.len());
-    for row in &bucket_rows {
-        let gkey: String = row.try_get("gkey")?;
-        let gcount: i64 = row.try_get("gcount")?;
-        let cells: Vec<Option<f64>> = (0..agg_terms.len())
-            .map(|i| row.try_get::<Option<f64>, _>(agg_alias(i).as_str()))
-            .collect::<Result<_, _>>()?;
-        buckets.push(GroupBucketRow {
-            gkey,
-            gcount,
-            aggregates: decode_aggregates(&agg_terms, &cells),
-        });
+    let cells: Vec<Option<f64>> = (0..agg_terms.len())
+        .map(|i| row.try_get::<Option<f64>, _>(agg_alias(i).as_str()))
+        .collect::<Result<_, _>>()?;
+    Ok(GroupBucketRow {
+        gkey: row.try_get("gkey")?,
+        gsort: row.try_get("gsort")?,
+        gcount: row.try_get("gcount")?,
+        aggregates: decode_aggregates(agg_terms, &cells),
+    })
+}
+
+/// A group inside another.
+struct SubgroupRow {
+    /// The key of the group it is in.
+    outer: String,
+    /// How many groups are in that one.
+    siblings: i64,
+    bucket: GroupBucketRow,
+}
+
+/// The first `SUBGROUP_PREVIEW` groups by `inner` in each group of `outer_keys`,
+/// in the order of [`group_order`]. One windowed statement over the grouped
+/// rows; `path` brings both keys' joins and binds.
+#[allow(clippy::too_many_arguments)]
+async fn fetch_subgroups(
+    pool: &SqlitePool,
+    ctx: &QueryCtx,
+    outer: &str,
+    inner: &str,
+    path: &GroupKeySql<'_>,
+    specs: &[AggregateSpec],
+    sort: Option<&super::GroupSort>,
+    outer_keys: &[String],
+) -> Result<Vec<SubgroupRow>, AppError> {
+    use sqlx::Row as _;
+    let mut next_pos = path.first_free_pos(ctx);
+    let (agg_terms, agg_binds) = resolve_aggregates(specs, &mut next_pos);
+    let agg_select: String = agg_terms
+        .iter()
+        .enumerate()
+        .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
+        .collect();
+    let (gsort_expr, order) = group_order(sort, &agg_terms);
+    let keys_pos = next_pos;
+    let limit_pos = next_pos + 1;
+    let sql = format!(
+        "SELECT * FROM ( \
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY gouter ORDER BY {order}) AS __rn, \
+             COUNT(*) OVER (PARTITION BY gouter) AS siblings \
+           FROM ( \
+             SELECT {outer} AS gouter, {inner} AS gkey, COUNT(*) AS gcount, \
+               {gsort_expr} AS gsort{agg_select} \
+             FROM {from}{join} \
+             WHERE {pred} AND {outer} IN (SELECT value FROM json_each(?{keys_pos})) \
+             GROUP BY gouter, gkey) \
+         ) WHERE __rn <= ?{limit_pos} ORDER BY __rn",
+        from = ctx.from_clause,
+        join = path.join,
+        pred = ctx.predicate,
+    );
+    // dynamic-sql: two GROUP-BY keys + aggregate SELECT + WHERE are the runtime GroupKeys + AggregateSpec set + compiled FilterExpr tree + optional FTS5 MATCH (macro form cannot express it); all values are bound params.
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
+    if let Some(m) = ctx.match_sanitized.as_ref() {
+        q = q.bind(m.to_string()); // ?1 = MATCH
     }
-    Ok(buckets)
+    q = q.bind(&ctx.space_id); // ?space_pos
+    for b in ctx.filter_binds.iter().chain(path.binds).chain(&agg_binds) {
+        q = bind_raw(q, b);
+    }
+    q = q
+        .bind(serde_json::to_string(outer_keys)?)
+        .bind(SUBGROUP_PREVIEW);
+    let rows = if ctx.has_fulltext() {
+        q.fetch_all(pool).await.map_err(map_fts_error)?
+    } else {
+        q.fetch_all(pool).await?
+    };
+    rows.iter()
+        .map(|row| {
+            Ok(SubgroupRow {
+                outer: row.try_get("gouter")?,
+                siblings: row.try_get("siblings")?,
+                bucket: decode_bucket(row, &agg_terms)?,
+            })
+        })
+        .collect()
 }
 
 /// The `ORDER BY` the preview window ranks each bucket's members by:
@@ -1744,7 +1959,7 @@ async fn fetch_member_preview(
     key: &GroupKeySql<'_>,
     page_keys: &[String],
 ) -> Result<rustc_hash::FxHashMap<String, Vec<QueryResultRow>>, AppError> {
-    let (gkey_expr, join, key_bind) = (key.expr, key.join, key.bind);
+    let (gkey_expr, join, key_binds) = (key.expr, key.join, key.binds);
     let preview_order = preview_order_clause(ctx.has_fulltext())?;
 
     // `IN (?,?,…)` over the page's group keys; binds follow the per-statement
@@ -1783,7 +1998,7 @@ async fn fetch_member_preview(
     for b in &ctx.filter_binds {
         mq = bind_as(mq, b);
     }
-    if let Some(b) = key_bind {
+    for b in key_binds {
         mq = bind_as(mq, b);
     }
     for k in page_keys {
@@ -1797,7 +2012,7 @@ async fn fetch_member_preview(
     };
 
     // Distribute members back into their buckets, preserving the group order
-    // (the `buckets` page order is the `gcount DESC, gkey ASC` order). The
+    // (the `buckets` page order). The
     // member query returns rows window-ordered within each partition, but the
     // overall row order across partitions is unspecified, so bucket by key.
     // Trusted internal keys (group-key strings we produced) — use `FxHashMap`
@@ -1814,29 +2029,41 @@ async fn fetch_member_preview(
     Ok(by_key)
 }
 
-/// Fold the page's buckets and their members into the grouped response.
-fn grouped_page_response(
+fn query_group(bucket: &GroupBucketRow, members: Vec<QueryResultRow>) -> QueryGroup {
+    QueryGroup {
+        key: bucket.gkey.clone(),
+        count: bucket.gcount,
+        members,
+        aggregates: bucket.aggregates.clone(),
+        groups: Vec::new(),
+        group_count: None,
+    }
+}
+
+fn with_members(
     buckets: &[GroupBucketRow],
     mut by_key: rustc_hash::FxHashMap<String, Vec<QueryResultRow>>,
+) -> Vec<QueryGroup> {
+    buckets
+        .iter()
+        .map(|b| query_group(b, by_key.remove(&b.gkey).unwrap_or_default()))
+        .collect()
+}
+
+/// The grouped response over the page's `groups`, which `buckets` ends.
+fn grouped_page_response(
+    buckets: &[GroupBucketRow],
+    groups: Vec<QueryGroup>,
     has_more: bool,
     total_count: Option<i64>,
     aggregates: Vec<AggregateResult>,
 ) -> Result<AdvancedQueryResponse, AppError> {
-    let groups: Vec<QueryGroup> = buckets
-        .iter()
-        .map(|b| QueryGroup {
-            key: b.gkey.clone(),
-            count: b.gcount,
-            members: by_key.remove(&b.gkey).unwrap_or_default(),
-            aggregates: b.aggregates.clone(),
-        })
-        .collect();
-
     let next_cursor = if has_more {
         let last = buckets.last().expect("has_more implies non-empty");
         Some(
             GroupCursor {
                 version: CURSOR_VERSION,
+                sort: last.gsort.map(f64::to_bits),
                 count: last.gcount,
                 key: last.gkey.clone(),
             }

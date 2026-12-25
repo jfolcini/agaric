@@ -256,8 +256,8 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
       'State',
       'BlockType',
       'Priority',
-      '__property__',
-      '__date__',
+      'Property',
+      'DateBucket',
     ])
     expect(screen.queryByTestId('advanced-query-group-property-key')).not.toBeInTheDocument()
     expect(screen.queryByTestId('advanced-query-group-date')).not.toBeInTheDocument()
@@ -276,7 +276,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     await user.selectOptions(keySelect, 'status')
     expect(onChange).toHaveBeenLastCalledWith({ key: { type: 'Property', key: 'status' } })
     expect(keySelect).toHaveValue('status')
-    expect(groupSelect().value).toBe('__property__')
+    expect(groupSelect().value).toBe('Property')
   })
 
   it('picking Date seeds due/week and reveals source + unit selects that emit the pair', async () => {
@@ -288,7 +288,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     expect(onChange).toHaveBeenLastCalledWith({
       key: { type: 'DateBucket', source: 'due', unit: 'week' },
     })
-    expect(groupSelect().value).toBe('__date__')
+    expect(groupSelect().value).toBe('DateBucket')
 
     const dateRow = screen.getByTestId('advanced-query-group-date')
     const source = within(dateRow).getByLabelText('Date to group by') as HTMLSelectElement
@@ -315,7 +315,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
     const { rerender } = render(
       <Harness initial={{ key: { type: 'Property', key: 'estimate' } }} onChange={vi.fn()} />,
     )
-    expect(groupSelect().value).toBe('__property__')
+    expect(groupSelect().value).toBe('Property')
     expect(screen.getByLabelText('Property key to group by')).toHaveValue('estimate')
 
     rerender(
@@ -324,7 +324,7 @@ describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', 
         groupBy={{ key: { type: 'DateBucket', source: 'scheduled', unit: 'day' } }}
       />,
     )
-    expect(groupSelect().value).toBe('__date__')
+    expect(groupSelect().value).toBe('DateBucket')
     expect(screen.getByLabelText('Date to group by')).toHaveValue('scheduled')
     expect(screen.getByLabelText('Bucket size')).toHaveValue('day')
   })
@@ -388,6 +388,91 @@ describe('QueryControlsBar — view (#6542)', () => {
   it('has no a11y violations with the board unavailable', async () => {
     const { container } = render(
       <QueryControlsBar {...baseProps} groupBy={{ key: { type: 'Tag' } }} boardAvailable={false} />,
+    )
+    await waitFor(async () => {
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+})
+
+describe('QueryControlsBar — groups inside groups, and their order (#7858)', () => {
+  const byPage: GroupSpec = { key: { type: 'Page' } }
+  const summaries: AggregateSpec[] = [
+    { op: 'count', target: null },
+    { op: 'sum', target: { type: 'Property', key: 'estimate' } },
+  ]
+
+  function Harness({
+    groupBy: initialGroup,
+    onChange,
+  }: {
+    groupBy: GroupSpec
+    onChange: (groupBy: GroupSpec | null) => void
+  }): React.ReactElement {
+    const [groupBy, setGroupBy] = useState<GroupSpec | null>(initialGroup)
+    const [aggregates, setAggregates] = useState(summaries)
+    return (
+      <QueryControlsBar
+        {...baseProps}
+        groupBy={groupBy}
+        onGroupByChange={(next) => {
+          onChange(next)
+          setGroupBy(next)
+        }}
+        aggregates={aggregates}
+        onAggregatesChange={setAggregates}
+      />
+    )
+  }
+
+  it('offers neither without a grouping, nor on a board', () => {
+    const { rerender } = render(<QueryControlsBar {...baseProps} />)
+    expect(screen.queryByLabelText('Then by')).not.toBeInTheDocument()
+    rerender(<QueryControlsBar {...baseProps} groupBy={byPage} view="board" boardAvailable />)
+    expect(screen.queryByLabelText('Then by')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Sort groups by')).not.toBeInTheDocument()
+  })
+
+  it('adds a second key and an order, and keeps them when the first key changes', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness groupBy={byPage} onChange={onChange} />)
+
+    await user.selectOptions(screen.getByLabelText('Then by'), 'State')
+    expect(onChange).toHaveBeenLastCalledWith({ ...byPage, inner: { type: 'State' } })
+    await user.selectOptions(screen.getByLabelText('Sort groups by'), 'Sum (estimate)')
+    await user.selectOptions(screen.getByLabelText('Order of the groups'), 'Ascending')
+    await user.selectOptions(screen.getByLabelText('Group by'), 'Tag')
+    expect(onChange).toHaveBeenLastCalledWith({
+      key: { type: 'Tag' },
+      inner: { type: 'State' },
+      sort: { aggregate: 1, desc: false },
+    })
+  })
+
+  it.each([
+    { sorted: 1, removed: 0, left: { aggregate: 0, desc: true } },
+    { sorted: 1, removed: 1, left: null },
+    { sorted: 0, removed: 1, left: { aggregate: 0, desc: true } },
+  ])(
+    'removing summary $removed keeps groups sorted by summary $sorted, or by none',
+    async ({ sorted, removed, left }) => {
+      const user = userEvent.setup()
+      const sort = { aggregate: sorted, desc: true }
+      let last: GroupSpec | null = { ...byPage, sort }
+      render(<Harness groupBy={last} onChange={(next) => (last = next)} />)
+      const remove = screen.getAllByRole('button', { name: t('advancedQuery.aggregate.remove') })
+      await user.click(remove[removed] as HTMLElement)
+      expect(last?.sort).toEqual(left)
+    },
+  )
+
+  it('has no a11y violations with both shown', async () => {
+    const { container } = render(
+      <Harness
+        groupBy={{ ...byPage, inner: { type: 'State' }, sort: { aggregate: 1, desc: true } }}
+        onChange={vi.fn()}
+      />,
     )
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()

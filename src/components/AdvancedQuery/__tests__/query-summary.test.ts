@@ -113,6 +113,25 @@ describe('querySummary', () => {
     expect(by({ type: 'Property', key: 'status' })).toBe('tag: work · grouped by status')
     expect(by({ type: 'Property', key: '' })).toBe('tag: work · grouped by Property')
   })
+
+  it('names both keys and the order of the groups, except on a board, which has neither', () => {
+    const controls: AdvancedQueryControls = {
+      ...CONTROLS,
+      groupBy: {
+        key: { type: 'Page' },
+        inner: { type: 'State' },
+        sort: { aggregate: 0, desc: true },
+      },
+      aggregates: [{ op: 'sum', target: { type: 'Property', key: 'estimate' } }],
+    }
+    const filter = group('And', [leaf('TAG_A')])
+    expect(querySummary(filter, controls, t, label)).toBe(
+      'tag: work · grouped by Page › State · groups sorted by Sum (estimate) ↓',
+    )
+    expect(querySummary(filter, { ...controls, view: 'board' }, t, label)).toBe(
+      'tag: work · grouped by Page',
+    )
+  })
 })
 
 describe('isEmptyQuery', () => {
