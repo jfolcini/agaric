@@ -21,6 +21,7 @@ import {
   type TypedHandlers,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
+import { isSavedViewPage } from '@/lib/tauri-mock/page-names'
 import { blocks, properties } from '@/lib/tauri-mock/seed'
 
 /** `MAX_SEARCH_RESULTS`: the search commands refuse a larger page. */
@@ -151,6 +152,7 @@ export const searchHandlers = {
     const matched = liveBlocks().filter(
       (b) =>
         ownerSpaceOf(b) === request['spaceId'] &&
+        !isSavedViewPage(b) &&
         (withTemplates || !isTemplateBlock(b)) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), filter) &&
         (fulltext === '' || holdsText(b, fulltext)),
@@ -216,6 +218,7 @@ export const searchHandlers = {
     const matched = liveBlocks().filter(
       (b) =>
         ownerSpaceOf(b) === spaceId &&
+        !isSavedViewPage(b) &&
         propertyFilters.every((pf) => propertyEquals(b, pf)) &&
         fbqTagFilterMatches(b, tagFilters),
     )

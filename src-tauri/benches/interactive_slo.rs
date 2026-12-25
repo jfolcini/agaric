@@ -2546,6 +2546,27 @@ fn bench_advanced_query_sorted(c: &mut Criterion) {
         QUERY_PAGE_SIZE,
         "{CMD}: the page"
     );
+    // Ids run in another order than the titles, `Page 10` before `Page 2`.
+    let by_title: Vec<String> = rt
+        .block_on(
+            sqlx::query_scalar(
+                "SELECT id FROM blocks WHERE block_type = 'page' ORDER BY lower(content)",
+            )
+            .fetch_all(&pool),
+        )
+        .unwrap();
+    let mut on: Vec<&str> = observed
+        .rows
+        .iter()
+        .map(|row| row.block.page_id.as_ref().unwrap().as_str())
+        .collect();
+    on.dedup();
+    assert!(
+        on.len() > 2,
+        "{CMD}: one page of rows covers {} pages",
+        on.len()
+    );
+    assert_eq!(on, by_title[..on.len()], "{CMD}: the order");
 
     let mut group = c.benchmark_group("interactive_slo");
     group.sample_size(SAMPLE_SIZE);
