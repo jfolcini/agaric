@@ -442,7 +442,10 @@ async fn write_in_place(
     for (id, parent, after) in &across {
         if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
             groups.extend(from);
-            groups.insert((to, (*parent).clone()));
+            let arrived = (to, (*parent).clone());
+            // The parent can be the next to go.
+            rank_rows(tx, registry, device_id, &BTreeSet::from([arrived.clone()])).await?;
+            groups.insert(arrived);
         }
     }
     // The new parent can be in the Trash, and one can have gone on with the

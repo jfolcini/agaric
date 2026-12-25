@@ -3121,3 +3121,38 @@ async fn a_property_of_a_block_brought_back_and_dragged_off_is_kept_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// A moved two pages to two spaces. B had put a block of each under a third,
+/// and that on one of the pages: they keep their order.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_of_two_pages_under_a_dragged_one_keep_their_order_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&page, "2").await;
+    let three = a.block(&other, "3").await;
+    let four = a.block(&other, "4").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&other, WORK).await;
+    a.move_page(&page, third.as_str()).await;
+    b.drag(&two, &four, 0).await;
+    b.drag(&three, &four, 1).await;
+    b.drag(&four, &one, 0).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            device.outline(&page).await,
+            ["1", "  4", "    2", "    3"],
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
