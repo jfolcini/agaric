@@ -12,7 +12,7 @@ use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{record_restored, undo_on_a_waiting_block};
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
-    apply_rename_attachment_via_loro, resolve_doc_space,
+    apply_rename_attachment_via_loro, doc_with, resolve_doc_space,
 };
 use agaric_engine::apply::property_defs::{
     apply_rename_property_key_via_loro, apply_rename_property_option_via_loro,
@@ -355,6 +355,8 @@ async fn reverse_move_in_engine(
         );
         return Ok(None);
     };
+    let parent = p.new_parent_id.as_ref();
+    let space_id = doc_with(&state.registry, &p.block_id, parent, space_id);
     let placed = agaric_store::op::MoveBlockPayload {
         new_index: Some(i64::try_from(slot).unwrap_or(i64::MAX)),
         ..p.clone()

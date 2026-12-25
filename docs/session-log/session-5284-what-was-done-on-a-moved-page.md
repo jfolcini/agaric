@@ -1,10 +1,10 @@
-# Session 5283 — what was done on a moved page follows it
+# Session 5284 — what was done on a moved page follows it
 
 Issue #7775: one device moves a page to another space, the other had worked on it offline. Since #7718 its text and its new blocks followed the page; properties, task states, tags, order and deletes did not, nor did anything after a second move or after a sync that was cut off.
 
 **How it works now.** The import that brings the purge reads off the purged node what this device wrote and the purge had not seen, as a list of writes, and stores the list in `sync_deferred_purges.writes` (migration 0144). The sweep that ends a complete pull applies it where the block is then. One mechanism replaces `carry_to_new_spaces` and its helpers; `carry_writes.rs`, `unseen.rs` and `awaiting_move.rs` hold it, `docs/architecture/crdt-and-recovery.md` explains it. Only the device that wrote a thing carries it, so nothing arrives twice.
 
-**Rules a to e of the issue are proposals** until the maintainer answers them; `docs/features/sync.md` states them.
+**Rules a to e of the issue** were accepted as proposed; `docs/features/sync.md` states them.
 
 Traps, most of them found by the random test and not by thinking:
 
@@ -20,6 +20,7 @@ Traps, most of them found by the random test and not by thinking:
 - A block's properties and tags hang on its id, not on its node, so a new copy shows what this device wrote on the old one. Only what it wrote after it had the new copy is newer than the list.
 - A restore names each block it brought back. "What went to the Trash with it" is a guess: restoring one block under a deleted parent brings the parent back and leaves the neighbours.
 - Between two docs of a pull, two blocks on one page can be in two docs, so a drag of one under the other has no doc to go to and is recorded.
+- For the same reason the doc a write goes to is the one that holds the block (`doc_with`), not the one its row names. Bulk delete, restore, delete for good and the undo of a drag still went by the row, and the next sync took each of them back; the reviewer found it. The random test could not: both devices agreed, and it does not compare what the user put in the Trash with what is there.
 - A list is spent once its block is seeded from rows. Kept, it puts old text back over what the other device wrote since.
 - Undoing a change whose page left keeps working because the carried write is an ordinary one of this device.
 
@@ -31,4 +32,4 @@ Traps, most of them found by the random test and not by thinking:
 
 **Known loss, left:** A pulls what B set on a block of a page A has moved, B does not pull, A moves the page back, and B drags that block off it before it syncs: what B set is lost. A's move back clears the block's shared maps, and B's node was never purged, so nothing names the write. The random test leaves out that drag (`known_loss`).
 
-**Filed:** #7851, undo of a change to a block in the Trash does not reach the other device. The random test leaves that step out until then.
+**Filed:** #7851, undo of a change to a block in the Trash does not reach the other device; fixed on `main` by #7859. The random test still leaves that step out.

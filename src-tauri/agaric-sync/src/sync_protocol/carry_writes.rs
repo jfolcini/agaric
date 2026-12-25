@@ -70,7 +70,7 @@ pub(super) async fn record_unseen_writes(
     }
     let placed: HashSet<&str> = unseen
         .iter()
-        .filter(|block| placed_by(&block.writes).is_some())
+        .filter(|block| placed_by(block.writes.iter()).is_some())
         .map(|block| block.block_id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
@@ -97,8 +97,11 @@ fn recorded(space_id: &SpaceId, left_at: i64, writes: &[BlockWrite]) -> Vec<Reco
     writes.iter().map(one).collect()
 }
 
-fn placed_by(writes: &[BlockWrite]) -> Option<(&str, &[String])> {
-    writes.iter().rev().find_map(|write| match write {
+/// Where the last of `writes` that places the block puts it.
+fn placed_by<'a>(
+    writes: impl DoubleEndedIterator<Item = &'a BlockWrite>,
+) -> Option<(&'a str, &'a [String])> {
+    writes.rev().find_map(|write| match write {
         BlockWrite::Place { parent, after } => Some((parent.as_str(), after.as_slice())),
         _ => None,
     })
@@ -158,12 +161,8 @@ struct Deferred {
 impl Deferred {
     /// Where this device put the block, if it did.
     fn place(&self) -> Option<(&str, &[String])> {
-        self.writes.iter().rev().find_map(|w| match &w.write {
-            BlockWrite::Place { parent, after } if !w.in_doc => {
-                Some((parent.as_str(), after.as_slice()))
-            }
-            _ => None,
-        })
+        let made = self.writes.iter().filter(|recorded| !recorded.in_doc);
+        placed_by(made.map(|recorded| &recorded.write))
     }
 }
 
@@ -313,7 +312,7 @@ async fn apply_writes(
         let since: &[BlockWrite] = if seeded.contains(id) {
             &[]
         } else {
-            &own_writes[id]
+            own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
         let writes = writes_to_apply(tx, (block, space_id), since).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
