@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::sync::LazyLock;
 
+use crate::db::reserved_key_blocks_column;
 use crate::filters::primitive::{
     Bind, FilterPrimitive, PropertyPredicate, last_edited_ms_sql, ulid_created_ms_sql,
 };
@@ -1062,6 +1063,10 @@ fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind
             };
             (numeric_coerce(col), None)
         }
+        // The one task field with numbers in it; `block_properties` never has its key.
+        AggregateTarget::Property { key } if key == "priority" => {
+            (numeric_coerce("b.priority"), None)
+        }
         AggregateTarget::Property { key } => {
             let declared = crate::op::builtin_property_def(key).map_or_else(
                 || {
@@ -1346,6 +1351,10 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
         GroupKey::State => ("b.todo_state".to_string(), String::new(), None),
         GroupKey::BlockType => ("b.block_type".to_string(), String::new(), None),
         GroupKey::Priority => ("b.priority".to_string(), String::new(), None),
+        // A task field's value is in its column, never in `block_properties`.
+        GroupKey::Property { key } if let Some(column) = reserved_key_blocks_column(key) => {
+            (format!("b.{column}"), String::new(), None)
+        }
         GroupKey::Property { key } => (
             // One LEFT JOIN (`block_properties` is keyed `(block_id, key)`, so at
             // most one row matches), looked up once per candidate row and reused
