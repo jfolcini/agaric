@@ -167,7 +167,7 @@ struct Purge {
 /// A block of which an import merged two nodes.
 struct Merged {
     block_id: String,
-    /// The one this device had made.
+    /// The one this device had.
     old: TreeID,
     other: TreeID,
     /// The delete of the one that was not kept.
@@ -471,11 +471,13 @@ impl LoroEngine {
         before: &HashMap<String, TreeID>,
         had: &VersionVector,
     ) -> Result<(Vec<DroppedCopy>, bool), AppError> {
-        let merged = self.merged_since(before, had);
-        let Some(first) = merged.iter().map(|merged| merged.old.counter).min() else {
-            return Ok((Vec::new(), false));
-        };
+        let mut merged = self.merged_since(before, had);
         let until = had.get(&self.doc.peer_id()).copied().unwrap_or(0);
+        let copies = self.merged_copies(&merged, until);
+        merged.retain(|merged| merged.old.peer == self.doc.peer_id());
+        let Some(first) = merged.iter().map(|merged| merged.old.counter).min() else {
+            return Ok((copies, false));
+        };
         let mut reader = OwnWrites::since(self, first..until, None);
         let mut as_merged: BTreeMap<PeerID, OwnWrites<'_>> = BTreeMap::new();
         for (peer, op) in last_by_peer(&merged) {
@@ -518,12 +520,13 @@ impl LoroEngine {
                 self.apply_block_write(block_id, write)?;
             }
         }
-        Ok((self.merged_copies(&merged), !carried.is_empty()))
+        Ok((copies, !carried.is_empty()))
     }
 
-    /// `merged` as copies, one for each move of another device.
-    fn merged_copies(&self, merged: &[Merged]) -> Vec<DroppedCopy> {
-        let mut copies: BTreeMap<i64, DroppedCopy> = BTreeMap::new();
+    /// `merged` as copies, one for each move of another device and whether this
+    /// one had moved the blocks here too. It had `until` ops before the import.
+    fn merged_copies(&self, merged: &[Merged], until: Counter) -> Vec<DroppedCopy> {
+        let mut copies: BTreeMap<(i64, bool), DroppedCopy> = BTreeMap::new();
         for Merged {
             block_id,
             old,
@@ -531,54 +534,54 @@ impl LoroEngine {
             ..
         } in merged
         {
-            // A copy no move put here says nothing of the other.
-            let (Some(at), true) = (
-                self.moved_here_at(*other),
-                self.moved_here_at(*old).is_some(),
-            ) else {
+            // A copy no move put here says nothing of this device's.
+            let Some(at) = self.moved_here_at(*other) else {
                 continue;
             };
-            if let Some(copy) = copies.get_mut(&at) {
+            let moved_here = old.peer == self.doc.peer_id() && self.moved_here_at(*old).is_some();
+            let until = Some(if moved_here { old.counter } else { until });
+            if let Some(copy) = copies.get_mut(&(at, moved_here)) {
                 copy.blocks.push(block_id.clone());
-                copy.until = copy.until.min(Some(old.counter));
+                copy.until = copy.until.min(until);
             } else if let Some(saw) = self.what_the_move_saw(at) {
                 let copy = DroppedCopy {
                     blocks: vec![block_id.clone()],
                     top: block_id.clone(),
                     left_at: at,
                     saw,
-                    moved_here: true,
-                    until: Some(old.counter),
+                    moved_here,
+                    until,
                 };
-                copies.insert(at, copy);
+                copies.insert((at, moved_here), copy);
             }
         }
         copies.into_values().collect()
     }
 
-    /// The blocks this device had `before` an import on a node it had made
-    /// itself, and of which the import merged that node and another device's.
+    /// The blocks this device had `before` an import, of which the import merged
+    /// the node it had them on and another device's.
     fn merged_since(&self, before: &HashMap<String, TreeID>, had: &VersionVector) -> Vec<Merged> {
-        let own = self.doc.peer_id();
         let tree = self.tree();
         let mut merged = BTreeMap::new();
         for node in tree.nodes() {
-            let known = had.includes_id(ID::new(node.peer, node.counter));
-            if (node.peer != own && known) || !self.was_merged(node) {
+            let merge = tree.get_last_move_id(&node);
+            let Some(merge) = merge.filter(|op| self.was_merged(node) && !had.includes_id(*op))
+            else {
                 continue;
-            }
+            };
             let Some(block_id) = self.block_id_of(node) else {
                 continue;
             };
-            let Some(old) = before.get(&block_id).filter(|old| old.peer == own) else {
+            let Some(old) = before.get(&block_id) else {
                 continue;
             };
+            let known = had.includes_id(ID::new(node.peer, node.counter));
             let other = if node == *old {
                 self.node_for(&block_id)
             } else {
                 (!known).then_some(node)
             };
-            if let (Some(other), Some(merge)) = (other, tree.get_last_move_id(&node)) {
+            if let Some(other) = other {
                 let found = Merged {
                     block_id: block_id.clone(),
                     old: *old,

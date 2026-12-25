@@ -2031,3 +2031,42 @@ async fn a_block_dragged_to_a_page_moved_before_the_pull_ended_stays_there_7775(
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// `on_a` or B dragged a block off a page, set its task state and wrote under
+/// it while the other device moved that page away and back.
+async fn dragged_off_a_page_moved_away_and_back(on_a: bool) {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let [one, two] = [a.block(&page, "1").await, a.block(&other, "2").await];
+    met(&a, &b, &spaces).await;
+    let (dev, moving) = if on_a { (&a, &b) } else { (&b, &a) };
+
+    dev.drag(&one, &two, 0).await;
+    dev.edit(&one, "1, edited").await;
+    dev.task(&one, "TODO").await;
+    dev.block(&one, "3").await;
+    moving.move_page(&page, WORK).await;
+    moving.move_page(&page, PERSONAL).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let shown = ["2", "  1, edited TODO", "    3"];
+        assert_eq!(device.outline(&other).await, shown, "{}", device.id);
+        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_a_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
+    dragged_off_a_page_moved_away_and_back(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_b_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
+    dragged_off_a_page_moved_away_and_back(false).await;
+}
