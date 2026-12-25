@@ -31,7 +31,7 @@ mod block_move_across_spaces_tests;
 #[cfg(test)]
 mod carried_to_the_new_space_tests;
 #[cfg(test)]
-mod everyday_probe;
+mod everyday_history_tests;
 #[cfg(test)]
 mod everyday_wider;
 #[cfg(test)]
