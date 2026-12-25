@@ -482,11 +482,7 @@ async fn move_into_space_doc(
         )
         .fetch_one(&mut *conn)
         .await?;
-    let taken_off = if waits {
-        Vec::new()
-    } else {
-        waiting_on_page(conn, &state.registry, block).await?
-    };
+    let taken_off = taken_off_page(conn, &state.registry, block).await?;
     let mut moved = None;
     if waits || copies.iter().any(|(old, _)| old != new_space) {
         // Later than the move it follows whatever this device's clock
@@ -570,12 +566,16 @@ async fn forget_writes(
 }
 
 /// The blocks no doc holds that the rows have on `page`, which one does:
-/// another device took them off it, and where to is yet to come.
-async fn waiting_on_page(
+/// another device took them off it, and where to is yet to come. None when no
+/// doc holds `page` either.
+async fn taken_off_page(
     conn: &mut sqlx::SqliteConnection,
     registry: &crate::loro::registry::LoroEngineRegistry,
     page: &str,
 ) -> Result<Vec<String>, AppError> {
+    if registry.spaces_containing(page).is_empty() {
+        return Ok(Vec::new());
+    }
     let mut waiting = sqlx::query_scalar!(
         "SELECT p.block_id FROM sync_deferred_purges p \
          JOIN blocks b ON b.id = p.block_id WHERE b.page_id = ?",

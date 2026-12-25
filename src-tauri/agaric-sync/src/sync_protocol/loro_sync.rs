@@ -1599,7 +1599,9 @@ pub(super) async fn keep_latest_moves(
     let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();
-    let mut moved_at = std::collections::HashMap::new();
+    // What the drop of an older copy says of the move that made the kept one.
+    // Read before a page that loses too takes the kept copy of a block along.
+    let mut left_at = std::collections::HashMap::new();
     let mut winners = std::collections::HashMap::new();
     for id in deferred {
         let copies = registry.copies_of(id);
@@ -1611,7 +1613,8 @@ pub(super) async fn keep_latest_moves(
         };
         for (space_id, at) in copies {
             if space_id == winner {
-                moved_at.insert(*id, at);
+                let saw = what_put_it_there(registry, device_id, id, &winner)?;
+                left_at.insert(*id, at.map(|at| (at, saw.map(|(_, saw)| saw))));
                 winners.insert(*id, winner.clone());
             } else {
                 losing.push((id, space_id));
@@ -1633,13 +1636,7 @@ pub(super) async fn keep_latest_moves(
         }
     }
     let mut under_losing: Vec<(String, &str)> = Vec::new();
-    // Read before a page that loses too takes the kept copy of one along.
-    let mut saw = std::collections::HashMap::new();
     for (id, space_id) in &losing {
-        saw.insert(
-            *id,
-            what_put_it_there(registry, device_id, id, &winners[id])?,
-        );
         let children = registry.with_engine(space_id, device_id, |engine| {
             engine.children_ordered_block_ids(Some(id))
         })??;
@@ -1648,8 +1645,7 @@ pub(super) async fn keep_latest_moves(
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
-            let saw = saw[id].clone().map(|(_, saw)| saw);
-            let left_at = moved_at[id].map(|at| (at, saw));
+            let left_at = left_at[id].clone();
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
                 .await?;
         }
