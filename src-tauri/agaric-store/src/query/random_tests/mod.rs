@@ -44,6 +44,7 @@ const FILTERS: usize = 30;
 fn assert_summaries(
     got: &[AggregateResult],
     expected: &[Option<f64>],
+    specs: &[AggregateSpec],
 ) -> Result<(), TestCaseError> {
     prop_assert_eq!(got.len(), expected.len());
     for (got, expected) in got.iter().zip(expected) {
@@ -53,7 +54,7 @@ fn assert_summaries(
             (Some(got), Some(expected)) => (got - expected).abs() < 1e-9,
             (got, expected) => got == *expected,
         };
-        prop_assert!(near, "{:?} is not {:?}", got, expected);
+        prop_assert!(near, "{:?} is not {:?} in {:?}", got, expected, specs);
     }
     Ok(())
 }
@@ -245,7 +246,7 @@ fn groups_and_summaries_are_the_references() {
             let mut request = request(filter);
             request.aggregates.clone_from(&summaries);
             let flat = compile_and_run(&pool, request.clone()).await.unwrap();
-            assert_summaries(&flat.aggregates, &summary(&slots))?;
+            assert_summaries(&flat.aggregates, &summary(&slots), &summaries)?;
 
             let expected = vault.grouped(&slots, &key);
             request.group_by = Some(GroupSpec { key });
@@ -253,7 +254,7 @@ fn groups_and_summaries_are_the_references() {
             let first = compile_and_run(&pool, request.clone()).await.unwrap();
             let total = i64::try_from(expected.len()).ok();
             prop_assert_eq!(first.total_count, total, "{:?}", request);
-            assert_summaries(&first.aggregates, &summary(&slots))?;
+            assert_summaries(&first.aggregates, &summary(&slots), &summaries)?;
             let mut groups = first.groups;
             let mut cursor = first.next_cursor;
             while cursor.is_some() {
@@ -285,7 +286,7 @@ fn groups_and_summaries_are_the_references() {
                     .map(|row| row.block.id.as_str().to_owned())
                     .collect();
                 prop_assert_eq!(got, members, "group {} of {:?}", label, request);
-                assert_summaries(&group.aggregates, &summary(slots))?;
+                assert_summaries(&group.aggregates, &summary(slots), &summaries)?;
             }
         }
         Ok(())

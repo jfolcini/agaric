@@ -437,6 +437,8 @@ function parsePropToken(
   if (key.length === 0) {
     return invalid(source, t('searchQuery.propKeyEmpty', { prefix: label }), span)
   }
+  // `not-prop:author:(…)` for `NOT prop:author:(…)`, or `prop:author(…)` without its colon.
+  if (/[()]/.test(key)) return invalid(source, t('searchQuery.propKeyParens', { key }), span)
   // `prop:key="value with spaces"`: strip the surrounding
   // quotes (shared helper; see `stripSurroundingQuotes`).
   const text = stripSurroundingQuotes(raw)

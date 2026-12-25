@@ -1225,10 +1225,11 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     )
   },
   Related: (r, f) =>
-    // `compile_related_at`: a live row the relation leads to, judged on its own columns.
+    // `compile_related_at`: a live row of the same space the relation leads to, judged on its own columns.
     relatedRows(r, f['by'] as Relation).some(
       (b) =>
         b['deleted_at'] == null &&
+        ownerSpaceOf(b) === ownerSpaceOf({ id: r.id, page_id: r.pageId }) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), f['matcher'] as Record<string, unknown>),
     ),
 }
