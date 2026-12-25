@@ -4274,8 +4274,8 @@ async fn apply_reverse_delete_attachment_on_nonexistent_is_idempotent() {
 ///    `blocks` column (pre-fix: INSERT into block_properties → CHECK abort);
 /// 2. reverse `DeleteProperty` of a reserved key → NULL the column
 ///    (pre-fix: 0-row DELETE no-op left the column stale);
-/// 3. reverse `SetProperty`/`DeleteProperty` of `space` → stamp/clear
-///    `blocks.space_id` for the whole owning-page group.
+/// 3. reverse `SetProperty` of `space` → stamp `blocks.space_id` for the whole
+///    owning-page group; its reverse `DeleteProperty` leaves it.
 #[tokio::test]
 async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
     let (pool, _dir) = test_pool().await;
@@ -4429,7 +4429,7 @@ async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
     }
 
     // 5. Reverse DeleteProperty(space) — undo of a first space assignment
-    //    clears space_id for the whole page group.
+    //    leaves the space: the undo of the page's create finds its doc by it.
     let mut tx = pool.begin().await.unwrap();
     apply_reverse_in_tx(
         &mut tx,
@@ -4454,8 +4454,9 @@ async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
             .await
             .unwrap();
         assert_eq!(
-            space, None,
-            "reverse DeleteProperty(space) must clear space_id for the whole page group ({id})"
+            space.as_deref(),
+            Some(TEST_SPACE_ID),
+            "reverse DeleteProperty(space) must leave the page group in its space ({id})"
         );
     }
 
