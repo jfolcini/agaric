@@ -56,8 +56,8 @@ export function useZoomPan({
     nodeRef.current = el
   }, [])
   // State, not a ref, so the wheel effect re-attaches exactly when the DOM node
-  // changes: a Radix Portal mounts in two passes, so an effect keyed on
-  // anything else can run before the node exists.
+  // changes: a Radix dialog that opens mounts its content in a second pass, so
+  // an effect keyed on anything else can run before the node exists.
   const [gestureNode, setGestureNode] = useState<HTMLElement | null>(null)
   const [zoom, setZoom] = useState(minZoom)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })

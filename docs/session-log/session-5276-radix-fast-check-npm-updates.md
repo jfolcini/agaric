@@ -13,3 +13,5 @@ One change would have reached a user. An Android launcher's *Search* shortcut pr
 The lock file holds the versions of the three Dependabot lock files and nothing more. knip's nested `strip-json-comments` is new because knip 6.56.2 pins 5.0.3.
 
 Falsified with `just falsify`: a `clampLimit` that returns its input turns the `safe-limit` fuzz property red with a counterexample; a graph that never starts its worker turns 13 of the 14 changed tests red, and the 14th covers the main-thread fallback the mutation forces; an assert without `await` fails oxlint.
+
+Ran: the whole vitest suite and, by the independent reviewer, the whole mock Playwright lane on the first commit, which found the two focus changes above and nothing else; the related specs again after each fix. The reviewer's one finding, a comment in `useZoomPan` that named `Portal` as the cause of the second pass where it is `Presence`, is fixed. The bridge and WebdriverIO lanes are left to CI.
