@@ -526,6 +526,7 @@ describe('GraphView', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+      expect(MockWorker.instances).toHaveLength(1)
     })
 
     // d3-selection: select() is called for the SVG container
@@ -535,7 +536,6 @@ describe('GraphView', () => {
     expect(forceSimulation).not.toHaveBeenCalled()
 
     // Instead a Worker was spawned and received the start message
-    expect(MockWorker.instances).toHaveLength(1)
     const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
     expect(worker.postMessageCalls).toContainEqual(
       expect.objectContaining({
@@ -1381,10 +1381,10 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       // Worker was spawned and received nodes even though there are no edges
-      expect(MockWorker.instances).toHaveLength(1)
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
       expect(worker.postMessageCalls[0]).toMatchObject({
         type: 'start',
@@ -1429,6 +1429,7 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       // Access the d3 mock chain to extract the keydown handler on node groups
@@ -1467,6 +1468,7 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       const svg = screen.getByTestId('graph-svg')
@@ -1497,6 +1499,7 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       const svg = screen.getByTestId('graph-svg')
@@ -1529,10 +1532,13 @@ describe('GraphView', () => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
       })
 
-      const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as any
       // MockWorker settles every node at (100, 100); the first settle fits it.
       const fitted = fitTransform([{ x: 100, y: 100 }], 800, 600)
-      expect(zoomInstance.transform.mock.calls.map((c: unknown[]) => c[1])).toEqual([fitted])
+      await waitFor(() => {
+        const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as any
+        expect(zoomInstance.transform.mock.calls.map((c: unknown[]) => c[1])).toEqual([fitted])
+      })
+      const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as any
 
       const svg = screen.getByTestId('graph-svg')
       fireEvent.keyDown(svg, { key: '0' })
@@ -1570,6 +1576,7 @@ describe('GraphView', () => {
 
         await waitFor(() => {
           expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+          expect(MockWorker.instances).toHaveLength(1)
         })
 
         const svg = screen.getByTestId('graph-svg')
@@ -1745,9 +1752,9 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
-      expect(MockWorker.instances).toHaveLength(1)
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
       const startMsg = worker.postMessageCalls.find((m: any) => m.type === 'start')
       expect(startMsg).toBeDefined()
@@ -1778,9 +1785,9 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
-      expect(MockWorker.instances).toHaveLength(1)
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
       expect(worker.terminated).toBe(false)
 
@@ -1816,13 +1823,13 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(forceSimulation).toHaveBeenCalledTimes(1)
       })
 
       // No worker was spawned
       expect(MockWorker.instances).toHaveLength(0)
 
       // Main-thread forceSimulation was used as fallback
-      expect(forceSimulation).toHaveBeenCalledTimes(1)
       expect(forceSimulation).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ id: 'page-1', label: 'Page One' }),
@@ -1858,10 +1865,10 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       // Worker was spawned initially
-      expect(MockWorker.instances).toHaveLength(1)
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
       expect(worker.terminated).toBe(false)
 
@@ -1920,9 +1927,9 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
-      expect(MockWorker.instances).toHaveLength(1)
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
 
       // A messageerror (e.g. non-cloneable response) should trigger fallback too.
@@ -1962,6 +1969,7 @@ describe('GraphView', () => {
       render(<GraphView />)
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
@@ -2083,6 +2091,7 @@ describe('GraphView', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('graph-view')).toBeInTheDocument()
+        expect(MockWorker.instances).toHaveLength(1)
       })
 
       // Non-page blocks are filtered out — the worker receives only the 2 pages.

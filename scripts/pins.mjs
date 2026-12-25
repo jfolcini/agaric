@@ -12,12 +12,18 @@
 //       exit 1 if any is, or if an upstream could not be read (fail closed).
 //       A release younger than COOLDOWN_DAYS is reported, not flagged, the
 //       same quarantine Dependabot and .npmrc apply.
+//   node scripts/pins.mjs crates <base>            exit 1 if a Cargo.lock has a
+//       crate version <base> does not and that is younger than COOLDOWN_DAYS or
+//       of unknown age. Dependabot's cooldown covers the versions it names, not
+//       the ones its lock update resolves to (#7870). A commit since <base> with
+//       the trailer `Allow-Young: <crate> <version>` lets one through.
 //
 // Zero dependencies, so it runs before `npm ci`.
 
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { errorMessage } from './lib/error-message.mjs'
 
@@ -100,7 +106,7 @@ export async function bumpText(text, name, version, sha256Of, checkAge) {
     lines[pin.line] = lines[pin.line].replace(/^(\s*version\s+\S+\s+)\S+/, `$1${version}`)
   for (const a of assets.filter((x) => x.name === name)) {
     const sha = await sha256Of(expandUrl(a.url, version))
-    if (sha === a.sha256 && !a.url.includes('{version}') && version !== pin.version)
+    if (sha === a.sha256 && !a.url.includes('{version}'))
       throw new Error(`${a.url} is still the file pinned now; put the new one's name in pins.txt`)
     lines[a.line] = lines[a.line].replace(a.sha256, sha)
   }
@@ -370,6 +376,31 @@ export function assertCooled(name, version, published, now = Date.now()) {
   )
 }
 
+/** Every `<crate> <version>` a Cargo.lock takes from crates.io. */
+export function lockedCrates(lock) {
+  const crates = lock.matchAll(/^name = "(.+)"\nversion = "(.+)"\nsource = "registry\+/gm)
+  return new Set(Array.from(crates, ([, name, version]) => `${name} ${version}`))
+}
+
+/** The crates in `after` and not in `before` that are too young, with why. */
+export async function youngCrates(before, after, http, now = Date.now()) {
+  const known = lockedCrates(before)
+  const young = []
+  for (const crate of lockedCrates(after)) {
+    if (known.has(crate)) continue
+    const [name = '', version = ''] = crate.split(' ')
+    const dir = name.length < 4 ? [name.length, name[0]] : [name.slice(0, 2), name.slice(2, 4)]
+    const path = (name.length < 3 ? [name.length, name] : [...dir, name]).join('/').toLowerCase()
+    const index = await http.text(`https://index.crates.io/${path}`)
+    const entry = index.split('\n').find((line) => line.includes(`"vers":"${version}"`))
+    const published = Date.parse(JSON.parse(entry ?? '{}').pubtime ?? '')
+    if (now - published >= COOLDOWN_DAYS * DAY_MS) continue
+    const when = Number.isNaN(published) ? 'unknown' : new Date(published).toISOString()
+    young.push({ crate, when })
+  }
+  return young
+}
+
 /** The command that bumps a stale row. */
 function bumpLine(r) {
   return `just pin-bump ${r.name} ${r.latest}`
@@ -462,7 +493,30 @@ async function main(argv) {
     if (process.env['GITHUB_STEP_SUMMARY']) appendFileSync(process.env['GITHUB_STEP_SUMMARY'], md)
     return rows.some((r) => r.status === 'stale' || r.status === 'error') ? 1 : 0
   }
-  throw new Error('usage: pins.mjs bump <name> <version> [--allow-young] | stale')
+  if (cmd === 'crates') {
+    if (!name) throw new Error('usage: pins.mjs crates <base>')
+    const git = (...args) =>
+      execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
+    const allowed = git('log', '--format=%(trailers:key=Allow-Young,valueonly)', `${name}..HEAD`)
+    let failed = 0
+    for (const lock of ['src-tauri/Cargo.lock', 'src-tauri/fuzz/Cargo.lock']) {
+      const after = readFileSync(join(ROOT, lock), 'utf8')
+      if (lockedCrates(after).size === 0) throw new Error(`${lock}: no crates.io crate found`)
+      for (const { crate, when } of await youngCrates(
+        git('show', `${name}:${lock}`),
+        after,
+        httpClient(),
+      )) {
+        if (allowed.split('\n').includes(crate)) continue
+        failed = 1
+        console.error(
+          `::error file=${lock}::${crate} is younger than ${COOLDOWN_DAYS} days (published: ${when}). Lock an older one: cd ${dirname(lock)} && cargo update -p ${crate.replace(' ', '@')} --precise <version>. For a security fix that cannot wait, add the commit trailer "Allow-Young: ${crate}".`,
+        )
+      }
+    }
+    return failed
+  }
+  throw new Error('usage: pins.mjs bump <name> <version> [--allow-young] | stale | crates <base>')
 }
 
 if (import.meta.main) {

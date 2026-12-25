@@ -94,11 +94,11 @@ asset   zizmor linux-aarch64  aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa08
 asset   zizmor darwin-x86_64  8b609d38243c6dd6ddd29bf93d02d886eb507383fe4735b1cde73e66e4de4f29 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-x86_64-apple-darwin.tar.gz
 asset   zizmor darwin-arm64   68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-aarch64-apple-darwin.tar.gz
 
-version cargo-nextest 0.9.152  taiki:cargo-nextest
-asset   cargo-nextest linux-x86_64   d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz
-asset   cargo-nextest linux-aarch64  ca1f81a5b86533eb45ab97e0064aa88e925e53aab9a698ca6331a7cad1f85f07 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-aarch64-unknown-linux-gnu.tar.gz
-asset   cargo-nextest darwin-x86_64  2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
-asset   cargo-nextest darwin-arm64   2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
+version cargo-nextest 0.9.154  taiki:cargo-nextest
+asset   cargo-nextest linux-x86_64   4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz
+asset   cargo-nextest linux-aarch64  991bd6d0abb41769429936b95e3ae3f925e61a6098cc205d73aca3b1bffabe80 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-aarch64-unknown-linux-gnu.tar.gz
+asset   cargo-nextest darwin-x86_64  0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
+asset   cargo-nextest darwin-arm64   0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
 
 version shellcheck    0.12.0   taiki:shellcheck
 asset   shellcheck linux-x86_64   28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.xz

@@ -7,7 +7,7 @@
  * an image. SCOPE: `![alt](url)` parse/serialize + render only — binary
  * paste/drag-drop → attachment is a deferred FOLLOW-UP.
  */
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { parse } from '@/editor/markdown-parse'
@@ -221,10 +221,10 @@ describe('image inside a link — round trip (#6342)', () => {
     expect(serialize(parse(md))).toBe(md)
   })
 
-  it('any linked image between text round-trips unchanged', () => {
+  it('any linked image between text round-trips unchanged', async () => {
     const word = fc.stringMatching(/^[a-z]{1,6}$/)
     const href = fc.constantFrom('https://x.com/a', 'https://x.com/(b)', 'rel/path', '#frag')
-    fc.assert(
+    await fc.assert(
       fc.property(word, word, href, word, (alt, src, link, tail) => {
         const md = `${tail} [![${alt}](${src}.png)](${link}) ${tail}`
         expect(serialize(parse(md))).toBe(md)

@@ -140,7 +140,7 @@ describe('computeContentDelta — large-doc performance', () => {
 })
 
 describe('computeContentDelta — property: parse(s) is never a phantom edit', () => {
-  it('for arbitrary text, a no-edit blur is unchanged and equals serialize(parse(s))', () => {
+  it('for arbitrary text, a no-edit blur is unchanged and equals serialize(parse(s))', async () => {
     // Mirror the markdown-serializer property generators: a small alphabet that
     // includes markdown-significant characters, so we hit escaping/canonical
     // edge cases without generating ambiguous multi-block structures.
@@ -151,7 +151,7 @@ describe('computeContentDelta — property: parse(s) is never a phantom edit', (
       // separate code path (shouldSplitOnBlur), not computeContentDelta's domain.
       .filter((s) => !s.includes('\n'))
 
-    fc.assert(
+    await fc.assert(
       fc.property(arbText, (s) => {
         const canonical = serialize(parse(s))
         const delta = computeContentDelta(s, parse(s) as DocNode)

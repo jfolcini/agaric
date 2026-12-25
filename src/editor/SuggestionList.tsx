@@ -48,6 +48,8 @@ export interface PickerItem {
   aliasText?: string
   /** Other words that find a slash command, beside its label. */
   aliases?: string[]
+  /** A block, not a page: the `[[` picker's heading rows, which insert a block reference. */
+  isBlock?: boolean
   /** Category for grouping in the slash command menu (e.g. "Tasks", "Dates"). */
   category?: string
   /** Icon component from lucide-react, rendered inline before the label. */
@@ -227,6 +229,10 @@ export const SuggestionList = ({
     }
     return groupOrder.map((cat) => ({ category: cat, items: groupMap.get(cat) ?? [] }))
   }, [items, hasCategories])
+
+  // The `[[` picker lists a page's headings once a `#` follows its name.
+  const headingHint =
+    triggerChar === '[[' && query !== undefined && query !== '' && !query.includes('#')
 
   if (items.length === 0) {
     // The block-ref search ('((') returns [] for queries under
@@ -443,6 +449,11 @@ export const SuggestionList = ({
             : items.map((item, index) => renderItem(item, index))}
         </div>
       </ScrollArea>
+      {headingHint && (
+        <p className="border-t border-border/50 px-2 py-1 text-xs text-muted-foreground">
+          {t('suggestion.hint.headings')}
+        </p>
+      )}
       {/* Keyboard-only (`useKeyboardHints`): a touch screen without a hardware
           keyboard has no keys to press. Decorative → `aria-hidden`. */}
       {keyboardHints && (

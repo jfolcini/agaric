@@ -23,7 +23,7 @@ import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ExternalLink } from '@/editor/extensions/external-link'
@@ -280,8 +280,8 @@ function apply(revealing: Editor, plain: Editor, op: Op): void {
 }
 
 describe('MarkdownReveal never changes what is saved', () => {
-  it('saves the same Markdown and undo history as the plain editor under the same edits', () => {
-    fc.assert(
+  it('saves the same Markdown and undo history as the plain editor under the same edits', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 6 }),
         fc.array(arbSegment, { minLength: 1, maxLength: 8 }),

@@ -286,7 +286,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await blockActions(page).tap()
     const menu = page.getByRole('menu', { name: 'Block actions' })
     await expect(menu).toBeVisible()
-    await expect(menu.locator(':focus')).toHaveCount(1)
+    await expect(menu).toBeFocused()
     await expectEditing(page)
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()

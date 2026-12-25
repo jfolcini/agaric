@@ -27,10 +27,12 @@ import {
   expandUrl,
   filePinVersion,
   httpClient,
+  lockedCrates,
   parsePins,
   publishedAt,
   staleMarkdown,
   staleRows,
+  youngCrates,
 } from './pins.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -525,6 +527,47 @@ void describe('pins.sh fetch', () => {
       assert.equal(readFileSync(join(dir, 'a\\b'), 'utf8'), bytes)
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+void describe('youngCrates', () => {
+  const lock = (...crates) =>
+    crates
+      .map((c) => {
+        const [name, version] = c.split(' ')
+        return `[[package]]\nname = "${name}"\nversion = "${version}"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`
+      })
+      .join('\n')
+  const now = Date.parse('2026-12-25T00:00:00Z')
+  const index = {
+    'https://index.crates.io/zu/ne/zune-core':
+      '{"vers":"0.5.5","pubtime":"2026-12-16T00:00:00Z"}\n{"vers":"0.5.6","pubtime":"2026-12-23T12:00:00Z"}\n',
+    'https://index.crates.io/3/j/jni': '{"vers":"1.0.0"}\n',
+    'https://index.crates.io/2/cc': '{"vers":"1.0.0","pubtime":"2026-12-18T00:00:00Z"}\n',
+  }
+  const http = { json: assert.fail, text: (url) => Promise.resolve(index[url] ?? assert.fail(url)) }
+
+  void it('names each new version that is too young, undated or not in the index', async () => {
+    const after = lock('zune-core 0.5.6', 'jni 1.0.0', 'cc 1.0.0', 'cc 9.9.9')
+    assert.deepEqual(await youngCrates('', after, http, now), [
+      { crate: 'zune-core 0.5.6', when: '2026-12-23T12:00:00.000Z' },
+      { crate: 'jni 1.0.0', when: 'unknown' },
+      { crate: 'cc 9.9.9', when: 'unknown' },
+    ])
+  })
+
+  void it('passes an old enough version and one the base already has', async () => {
+    const before = lock('zune-core 0.5.6')
+    const after = lock('zune-core 0.5.6', 'zune-core 0.5.5')
+    assert.deepEqual(await youngCrates(before, after, http, now), [])
+  })
+
+  void it('reads every crates.io crate of the real lock files', () => {
+    for (const file of ['src-tauri/Cargo.lock', 'src-tauri/fuzz/Cargo.lock']) {
+      const text = readFileSync(join(ROOT, file), 'utf8')
+      const names = text.match(/^source = "registry/gm)
+      assert.equal(lockedCrates(text).size, names?.length, file)
     }
   })
 })

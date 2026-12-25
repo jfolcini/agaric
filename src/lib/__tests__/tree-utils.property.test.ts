@@ -16,7 +16,7 @@
  *    subset of the selection.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/logger', () => ({
@@ -138,8 +138,8 @@ const arbDragScenario = fc
 // -- 1. buildFlatTree is a valid DFS flatten -----------------------------------
 
 describe('property: buildFlatTree DFS validity', () => {
-  it('emits every node exactly once, parents before children, depth = parent depth + 1', () => {
-    fc.assert(
+  it('emits every node exactly once, parents before children, depth = parent depth + 1', async () => {
+    await fc.assert(
       fc.property(arbForestSpec, (spec) => {
         const rows = specToRows(spec)
         const flat = buildFlatTree(rows, null)
@@ -165,8 +165,8 @@ describe('property: buildFlatTree DFS validity', () => {
     )
   })
 
-  it('reads as an outline: the nearest preceding shallower row is exactly the parent', () => {
-    fc.assert(
+  it('reads as an outline: the nearest preceding shallower row is exactly the parent', async () => {
+    await fc.assert(
       fc.property(arbFlatTree, (flat) => {
         for (const [i, item] of flat.entries()) {
           if (item.depth === 0) continue
@@ -184,8 +184,8 @@ describe('property: buildFlatTree DFS validity', () => {
     )
   })
 
-  it('orders every sibling group by a STABLE position sort of the input bag', () => {
-    fc.assert(
+  it('orders every sibling group by a STABLE position sort of the input bag', async () => {
+    await fc.assert(
       fc.property(arbForestSpec, (spec) => {
         const rows = specToRows(spec)
         const flat = buildFlatTree(rows, null)
@@ -219,8 +219,8 @@ describe('property: buildFlatTree DFS validity', () => {
 // -- 2. getProjection never offers an illegal drop ------------------------------
 
 describe('property: getProjection safety', () => {
-  it('never projects a parent equal to the dragged block or inside its subtree', () => {
-    fc.assert(
+  it('never projects a parent equal to the dragged block or inside its subtree', async () => {
+    await fc.assert(
       fc.property(
         arbDragScenario,
         ({ items, activeId, descendants, overId, dragOffset, subtreeHeight }) => {
@@ -243,8 +243,8 @@ describe('property: getProjection safety', () => {
     )
   })
 
-  it('never exceeds the MAX_BLOCK_DEPTH ceiling for the dragged subtree', () => {
-    fc.assert(
+  it('never exceeds the MAX_BLOCK_DEPTH ceiling for the dragged subtree', async () => {
+    await fc.assert(
       fc.property(arbDragScenario, ({ items, activeId, overId, dragOffset, subtreeHeight }) => {
         const proj = getProjection(items, activeId, overId, dragOffset, INDENT, null, subtreeHeight)
         // The dragged HEAD may sit no deeper than the ceiling that keeps its
@@ -258,8 +258,8 @@ describe('property: getProjection safety', () => {
     )
   })
 
-  it('projects a parent whose depth is exactly depth - 1 (or the root at depth 0)', () => {
-    fc.assert(
+  it('projects a parent whose depth is exactly depth - 1 (or the root at depth 0)', async () => {
+    await fc.assert(
       fc.property(arbDragScenario, ({ items, activeId, overId, dragOffset, subtreeHeight }) => {
         const proj = getProjection(items, activeId, overId, dragOffset, INDENT, null, subtreeHeight)
         if (proj.depth === 0) {
@@ -280,8 +280,8 @@ describe('property: getProjection safety', () => {
 // -- 3. computeDropIndex slot bounds --------------------------------------------
 
 describe('property: computeDropIndex slot bounds', () => {
-  it('always returns a slot within [0, live sibling count] for the projected parent', () => {
-    fc.assert(
+  it('always returns a slot within [0, live sibling count] for the projected parent', async () => {
+    await fc.assert(
       fc.property(arbDragScenario, ({ items, activeId, overId, dragOffset, subtreeHeight }) => {
         const proj = getProjection(items, activeId, overId, dragOffset, INDENT, null, subtreeHeight)
         const slot = computeDropIndex(items, proj.parentId, overId, activeId)
@@ -333,8 +333,8 @@ describe('property: computeSelectionRoots', () => {
       .map((selected) => ({ flat, selected }))
   })
 
-  it('returns a document-ordered, prefix-free subset covering every selected id', () => {
-    fc.assert(
+  it('returns a document-ordered, prefix-free subset covering every selected id', async () => {
+    await fc.assert(
       fc.property(arbTreeAndSelection, ({ flat, selected }) => {
         const roots = computeSelectionRoots(flat, selected)
         const rootSet = new Set(roots)
