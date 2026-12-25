@@ -1234,6 +1234,33 @@ async fn fulltext_pagination_under_relevance_equals_one_big_page() {
     );
 }
 
+/// A rank read again can come back a hair off the one the page ended on.
+#[tokio::test]
+async fn a_relevance_page_goes_on_after_its_last_row_when_the_rank_is_a_hair_off() {
+    use base64::Engine as _;
+    let base64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let (pool, _d) = test_pool().await;
+    seed_ft(&pool).await;
+    let page = |cursor: Option<String>| {
+        let mut req = ft_req("alpha");
+        req.limit = Some(1);
+        req.cursor = cursor;
+        compile_and_run(&pool, req)
+    };
+    let cursor = page(None).await.unwrap().next_cursor.unwrap();
+    let next = page(Some(cursor.clone())).await.unwrap().rows;
+
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&base64.decode(&cursor).unwrap()).unwrap();
+    let rank = held["values"][0]["v"].as_f64().unwrap();
+    for off in [1.0 - 1e-12, 1.0 + 1e-12] {
+        held["values"][0]["v"] = (rank * off).into();
+        let moved = base64.encode(held.to_string());
+        let rows = page(Some(moved)).await.unwrap().rows;
+        assert_eq!(rows[0].block.id, next[0].block.id, "{off}");
+    }
+}
+
 /// A word most blocks hold ranks near -1e-6, and blocks differing by one
 /// character rank closer together than 1e-9: both sort directions have to keep
 /// those ranks apart. The `b.id` tiebreak is descending, so ids run with the
