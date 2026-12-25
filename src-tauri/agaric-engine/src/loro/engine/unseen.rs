@@ -597,12 +597,19 @@ impl LoroEngine {
             as_seeded = !writes.iter().any(is_place) && self.came_with_the_one_above(node);
             writes.retain(|write| !is_place(write));
         }
-        // The ones beside a block on a merged copy went to the copy kept.
-        let tree = match self.above(node).filter(|above| self.was_merged(*above)) {
-            Some(_) => reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT),
-            None => self.tree(),
-        };
-        writes.extend(reader.place(&tree, node, reader.ops.start));
+        let mut place = reader.place(&self.tree(), node, reader.ops.start);
+        // The ones beside it can have gone since this device put it there.
+        let then = reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
+        if let Some(BlockWrite::Place { parent, after }) = &mut place
+            && let Some(BlockWrite::Place {
+                parent: under,
+                after: beside,
+            }) = self.own_place_in(&then, node)
+            && *parent == under
+        {
+            *after = beside;
+        }
+        writes.extend(place);
         Ok((writes, as_seeded))
     }
 
@@ -1659,11 +1666,8 @@ impl<'a> OwnWrites<'a> {
         map: &LoroMap,
         key: &str,
     ) -> Result<Option<String>, AppError> {
-        if self.standing {
-            let taken_off = self.touched.key(&map.id(), key);
-            return taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key));
-        }
-        if self.then_doc.is_none()
+        if !self.standing
+            && self.then_doc.is_none()
             && let Some(then) = &self.then
         {
             self.then_doc = Some(fork_at(&self.engine.doc, then)?);
@@ -1672,7 +1676,12 @@ impl<'a> OwnWrites<'a> {
             .then_doc
             .as_ref()
             .and_then(|doc| map_in(&doc.get_map(BLOCK_TAGS_ROOT), block_id));
-        Ok(had.and_then(|map| read_string(&map, key).ok()))
+        if let Some(tag) = had.and_then(|map| read_string(&map, key).ok()) {
+            return Ok(Some(tag));
+        }
+        // An earlier move than the one that saw `then` can have taken the map.
+        let taken_off = self.touched.key(&map.id(), key);
+        taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key))
     }
 
     /// The tag `key` named on `block_id` right before this device's `op`.

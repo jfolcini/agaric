@@ -631,7 +631,7 @@ impl Device {
         .unwrap()
     }
 
-    async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
+    pub(super) async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
         sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM block_tags WHERE block_id = ? AND tag_id = ?)",
         )

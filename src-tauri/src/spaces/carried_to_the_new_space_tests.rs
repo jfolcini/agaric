@@ -3156,3 +3156,63 @@ async fn blocks_of_two_pages_under_a_dragged_one_keep_their_order_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// A moved two pages, one after the other. B dragged a block from the first to
+/// the second and took a tag off it that A had.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_taken_off_a_block_dragged_between_moved_pages_stays_off_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let tag = a.tag_block("tag", PERSONAL).await;
+    let one = a.block(&page, "1").await;
+    a.add_tag(&one, &tag).await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    a.move_page(&other, WORK).await;
+    b.drag(&one, &other, 0).await;
+    b.untag(&one, &tag).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, ["1"], "{}", device.id);
+        assert!(!device.has_tag(&one, &tag).await, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A moved two pages. B had dragged a block from the first to the second
+/// between the two, and added one behind it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_added_behind_a_dragged_one_stays_behind_it_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.drag(&one, &other, 1).await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&other, WORK).await;
+    b.block(&other, "new").await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            device.outline(&other).await,
+            ["2", "1", "new"],
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
