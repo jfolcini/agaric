@@ -24,7 +24,8 @@ use agaric_engine::apply::awaiting_move::{
     RecordedWrite, in_order_made, record_unseen, record_what_a_drop_lost,
 };
 use agaric_engine::apply::loro_apply::{
-    EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
+    EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under,
+    set_parent_in_rows, stamp_move,
 };
 use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
@@ -317,8 +318,9 @@ async fn seed_placed_blocks(
 /// rows again. A block this device `seeded` came from its rows: they hold what
 /// it wrote in the last doc the block was in, not in one before that.
 ///
-/// Deletes come last: the rows under a deleted block go to the Trash with it,
-/// and one of them can be on its way to a page in another space.
+/// Deletes come last, in the order they were made: the rows under a deleted
+/// block go to the Trash with it, and one of them can be on its way to a page
+/// in another space, or have gone to the Trash with a block deleted earlier.
 async fn apply_writes(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
@@ -343,27 +345,32 @@ async fn apply_writes(
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
         let writes = writes_to_apply(tx, (block, space_id), since).await?;
-        let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
-            .into_iter()
-            .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
-        if !gone.is_empty() {
-            deletes.push((id, gone));
+        let mut others = Vec::new();
+        for write in writes {
+            match write {
+                BlockWrite::Deleted(Some(at)) => deletes.push((at, id)),
+                write => others.push(write),
+            }
         }
+        let writes = others;
         if !writes.is_empty() || seeded.contains(id) {
             to_write.push((space_id.clone(), id, writes));
         }
     }
     let (mut changed, mut groups) =
         write_in_place(tx, engines, device_id, &to_write, seeded).await?;
-    let mut last = Vec::new();
-    for (id, gone) in deletes {
-        if let [space_id] = registry.spaces_containing(id).as_slice() {
-            last.push((space_id.clone(), id, gone));
+    deletes.sort_by_key(|(at, _)| *at);
+    for together in deletes.chunk_by(|(one, _), (next, _)| one == next) {
+        let mut gone = Vec::new();
+        for (at, id) in together {
+            if let [space_id] = registry.spaces_containing(id).as_slice() {
+                gone.push((space_id.clone(), *id, vec![BlockWrite::Deleted(Some(*at))]));
+            }
         }
+        let (deleted, left) = write_in_place(tx, engines, device_id, &gone, seeded).await?;
+        changed.extend(deleted);
+        groups.extend(left);
     }
-    let (deleted, left) = write_in_place(tx, engines, device_id, &last, seeded).await?;
-    changed.extend(deleted);
-    groups.extend(left);
     for (space_id, parent) in groups {
         let order = registry.with_engine(&space_id, device_id, |engine| {
             engine.children_ordered_block_ids(Some(&parent))
@@ -374,11 +381,9 @@ async fn apply_writes(
     Ok(changed)
 }
 
-/// Write each block's `writes` in the doc named with it, and the rows they
-/// change. A place in another doc takes the block there first, from its rows as
-/// this device shows them: the page it was on can have gone to the Trash since.
-/// Returns the blocks whose rows it wrote and the parents whose blocks need
-/// their positions.
+/// Write each block's `writes` in the doc that holds it once every block is in
+/// its place, and the rows they change. Returns the blocks whose rows it wrote
+/// and the parents whose blocks need their positions.
 async fn write_in_place(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
@@ -388,27 +393,7 @@ async fn write_in_place(
 ) -> Result<(Vec<BlockId>, BTreeSet<(SpaceId, String)>), AppError> {
     let (registry, revert) = engines;
     let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
-    let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
-    let mut across = Vec::new();
-    for (space_id, id, writes) in writes {
-        for write in writes {
-            if let BlockWrite::Place { parent, after } = write {
-                let deep = registry.with_engine(space_id, device_id, |doc| {
-                    (!doc.contains_block(parent)).then(|| doc.depth_of(id))
-                })?;
-                across.extend(deep.map(|depth| (depth, *id, parent, after)));
-            }
-        }
-    }
-    // A block takes along what is under it in its old doc: those that go
-    // somewhere of their own leave first.
-    across.sort_by_key(|(depth, ..)| std::cmp::Reverse(*depth));
-    for (_, id, parent, after) in across {
-        if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
-            groups.extend(from);
-            groups.insert((to, parent.clone()));
-        }
-    }
+    let mut groups = Box::pin(put_in_place(tx, engines, device_id, writes)).await?;
     for (_, id, writes) in writes {
         // One can have gone on with the block it is under.
         for space_id in registry.spaces_containing(id) {
@@ -576,34 +561,159 @@ async fn defined_alike(
     Ok(of(from) == of(to))
 }
 
-/// Move `id` under a block of another space's doc, as its page's own move
-/// would. Returns the parent group it left, if any, and the space it went to;
-/// `None` when no doc holds `parent`.
+/// Put each block where `writes` place it, and return the parents whose blocks
+/// that changed. A block going to another space's doc takes along what is under
+/// it, by its rows: so the places within a doc come first, then all that leave a
+/// doc do, and each goes in once what it is to be under is there.
+async fn put_in_place(
+    tx: &mut SqliteConnection,
+    engines: EngineWrite<'_>,
+    device_id: &str,
+    writes: &[(SpaceId, &str, Vec<BlockWrite>)],
+) -> Result<BTreeSet<(SpaceId, String)>, AppError> {
+    let (registry, _) = engines;
+    let mut within = Vec::new();
+    let mut across = Vec::new();
+    for (from, id, writes) in writes {
+        for write in writes {
+            if let BlockWrite::Place { parent, after } = write
+                && let Some(to) = registry.spaces_containing(parent).into_iter().next()
+            {
+                let place = Placed {
+                    id,
+                    from,
+                    to,
+                    parent,
+                    after,
+                };
+                if place.to == *from {
+                    within.push(place);
+                } else {
+                    across.push(place);
+                }
+            }
+        }
+    }
+    let mut groups = place_within(tx, engines, device_id, within).await?;
+    groups.extend(move_across(tx, engines, device_id, across).await?);
+    Ok(groups)
+}
+
+/// Block `id`, which `from`'s doc holds, goes under `parent`, which `to`'s
+/// does, behind the first of `after` that is there.
+struct Placed<'a> {
+    id: &'a str,
+    from: &'a SpaceId,
+    to: SpaceId,
+    parent: &'a str,
+    after: &'a [String],
+}
+
+/// Put each of `places` under its parent, in the doc and in the rows. One that
+/// is to go under a block now under it waits for that one to leave it.
+async fn place_within(
+    tx: &mut SqliteConnection,
+    (registry, revert): EngineWrite<'_>,
+    device_id: &str,
+    mut places: Vec<Placed<'_>>,
+) -> Result<BTreeSet<(SpaceId, String)>, AppError> {
+    let mut groups = BTreeSet::new();
+    loop {
+        let before = places.len();
+        let mut left = Vec::new();
+        for place in places {
+            {
+                let mut guard = registry.for_space_recording(&place.to, device_id, revert)?;
+                let engine = guard.engine_mut();
+                let under = engine.subtree_ids(place.id);
+                if under.iter().any(|block| block == place.parent) {
+                    left.push(place);
+                    continue;
+                }
+                groups.extend(
+                    engine
+                        .read_parent(place.id)?
+                        .map(|old| (place.to.clone(), old)),
+                );
+                engine.place_after(place.id, place.parent, place.after)?;
+            }
+            set_parent_in_rows(tx, place.id, Some(place.parent)).await?;
+        }
+        if left.is_empty() || left.len() == before {
+            return Ok(groups);
+        }
+        places = left;
+    }
+}
+
+/// Move each of `places` to another space's doc, as its page's own move would.
 async fn move_across(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
     device_id: &str,
-    id: &str,
-    (parent, after): (&str, &[String]),
-) -> Result<Option<(Option<(SpaceId, String)>, SpaceId)>, AppError> {
+    places: Vec<Placed<'_>>,
+) -> Result<BTreeSet<(SpaceId, String)>, AppError> {
     let (registry, revert) = engines;
-    let (Some(from), Some(to)) = (
-        registry.spaces_containing(id).into_iter().next(),
-        registry.spaces_containing(parent).into_iter().next(),
-    ) else {
-        return Ok(None);
-    };
-    let at = move_time_after(registry, id, agaric_store::db::now_ms())?;
-    let docs = registry.docs_that_had(id);
-    let old_parent = registry.with_engine(&from, device_id, |engine| engine.read_parent(id))??;
-    prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some((at, None))).await?;
-    seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
-    stamp_move(engines, device_id, id, &to, at, docs)?;
-    registry
-        .for_space_recording(&to, device_id, revert)?
-        .engine_mut()
-        .place_after(id, parent, after)?;
-    Ok(Some((old_parent.map(|old| (from, old)), to)))
+    let mut groups = BTreeSet::new();
+    let mut moves = Vec::new();
+    for place in parents_first(registry, device_id, places)? {
+        let at = move_time_after(registry, place.id, agaric_store::db::now_ms())?;
+        let docs = registry.docs_that_had(place.id);
+        let depth = registry.with_engine(place.from, device_id, |doc| doc.depth_of(place.id))?;
+        moves.push((place, at, docs, depth));
+    }
+    // One still in the doc would go with the block above it.
+    let mut deepest_first: Vec<_> = moves.iter().collect();
+    deepest_first.sort_by_key(|(.., depth)| std::cmp::Reverse(*depth));
+    for (place, at, ..) in deepest_first {
+        let Placed { id, from, .. } = *place;
+        let old = registry.with_engine(from, device_id, |engine| engine.read_parent(id))??;
+        groups.extend(old.map(|old| (from.clone(), old)));
+        prune_subtree_from_space_doc(tx, engines, device_id, id, from, Some((*at, None))).await?;
+        set_parent_in_rows(tx, id, None).await?;
+    }
+    for (place, at, docs, _) in moves {
+        let (id, parent) = (place.id, place.parent);
+        seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
+        // The parent can have come from another doc itself.
+        for to in registry.spaces_containing(id) {
+            stamp_move(engines, device_id, id, &to, at, docs.clone())?;
+            registry
+                .for_space_recording(&to, device_id, revert)?
+                .engine_mut()
+                .place_after(id, parent, place.after)?;
+            groups.insert((to, parent.to_owned()));
+        }
+    }
+    Ok(groups)
+}
+
+/// `places` with each behind those that move a block above its new parent. Two
+/// that move under each other stay where they are.
+fn parents_first<'a>(
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    mut places: Vec<Placed<'a>>,
+) -> Result<Vec<Placed<'a>>, AppError> {
+    let mut sorted = Vec::new();
+    loop {
+        let moving: HashSet<&str> = places.iter().map(|place| place.id).collect();
+        let mut left = Vec::new();
+        for place in places {
+            let above = registry.with_engine(&place.to, device_id, |doc| {
+                doc.ancestors_outside(&[place.parent])
+            })?;
+            if moving.contains(place.parent) || above.iter().any(|a| moving.contains(a.as_str())) {
+                left.push(place);
+            } else {
+                sorted.push(place);
+            }
+        }
+        if left.is_empty() || left.len() == moving.len() {
+            return Ok(sorted);
+        }
+        places = left;
+    }
 }
 
 /// Those of `gone`, blocks no doc holds, that a later pull brings a doc for.

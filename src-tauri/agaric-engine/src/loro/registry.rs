@@ -873,9 +873,9 @@ impl LoroEngineRegistry {
             })
             .collect();
         let tops = ends.iter().map(|(_, _, top, _)| *top);
-        let landed: std::collections::HashSet<(String, i64)> = traces_of(&tops.collect())
+        let mut landed: std::collections::HashMap<(String, i64), bool> = traces_of(&tops.collect())
             .into_iter()
-            .filter_map(|(_, trace)| Some((trace.block_id, trace.moved_at?)))
+            .filter_map(|(_, trace)| Some(((trace.block_id, trace.moved_at?), true)))
             .collect();
         let mut fates: std::collections::HashMap<String, Fate> = std::collections::HashMap::new();
         let purged_for_good = |(space, node): (&SpaceId, TreeID)| {
@@ -884,12 +884,14 @@ impl LoroEngineRegistry {
         };
         for (end, id, top, left_at) in ends {
             let page_held = !self.spaces_containing(top).is_empty();
-            let has_landed = |at| {
-                let before = |engine: &LoroEngine| engine.was_moved_here_before(top, at);
-                landed.contains(&(top.to_owned(), at))
-                    || !self
+            // All blocks of one page share the answer.
+            let mut has_landed = |at| {
+                *landed.entry((top.to_owned(), at)).or_insert_with(|| {
+                    let before = |engine: &LoroEngine| engine.was_moved_here_before(top, at);
+                    !self
                         .probe_engines(|engine| before(engine).then_some(()))
                         .is_empty()
+                })
             };
             let fate = match left_at {
                 Some(at) if !has_landed(at) => Fate::OnItsWay,

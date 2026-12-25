@@ -10,7 +10,8 @@ Traps:
 - Whether a doc has a write cannot be read off the value alone. A file another device attached and an alias with a capital never compare equal, and two docs can hold the same value. `ops_before` tells which doc took the op. The review found it, with four histories that `main` got right; the random test has no files or aliases, and both devices agreed on the wrong result.
 - A write a doc has does not keep its block in the Trash after a purge: the purge can have seen it. One that had not says so itself.
 - Between two docs, the rows under a block both hold can be in the newest doc alone. An import of the older one writes on them too, so they are written again with the block (`defer_doubled_blocks`).
-- Of the blocks that go across, the deepest goes first: a block takes along what its old doc has under it, and a child dragged somewhere else by itself was then in no doc.
+- Places are settled before anything else is written, in three steps: those within a doc, then every block that leaves a doc leaves it, then each goes in once its new parent is there (`put_in_place`). One place at a time failed three ways in review: a child dragged elsewhere was in no doc, a child kept on the page went along with the block it had been under, and two blocks turned round were not.
+- Deletes are applied in the order they were made. With the page first, a new block under an older deletion took the page's Trash time.
 - A move to the space the page already is in writes its time over the earlier one on the same node. A device that waits for the earlier one finds it in the doc's history (`was_moved_here_before`).
 - A block goes across to another doc from its rows, before anything else is written on it. Projected from its old doc first, it took the Trash time of the page it had been dragged off.
 - A block no doc holds, deleted for good, needs a purge the other device can see: it is made and deleted again in the doc it was dragged in (`purge_left_behind`).
@@ -23,4 +24,4 @@ Traps:
 
 **Suites.** `just clippy` is clean. `cargo nextest run --workspace` before the review: 9150 run, two failures, both on a rank change taken out since; after it, the sync, engine and app crates again. The new cases were red before their fix (`cargo nextest run -p agaric -E 'test(/carried_to_the_new/)'`), for example `a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775`: the block is on neither page and not in the Trash.
 
-**Not done.** A block dragged off a page that the other device moves three times is under its old parent again. The history is in the pull request; it is with the work on drags and on pages moved back.
+**Not done.** Two that `main` has too: a block of a page that has not arrived, deleted for good on it, comes back; and a block dragged onto such a page stays out of the Trash only when that device finishes its own pull first. A block dragged off a page that the other device moves three times is under its old parent again. The history is in the pull request; it is with the work on drags and on pages moved back.

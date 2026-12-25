@@ -2484,3 +2484,84 @@ async fn a_block_deleted_for_good_on_a_page_moved_where_it_was_goes_from_both_77
     }
     assert_same_notes(&a, &b, &all).await;
 }
+
+/// B put a block, with a new one under it, in the Trash, then the page. In
+/// the new space too the new one is there with the block it is under, not with
+/// the page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_block_stays_in_the_trash_with_the_one_above_it_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    b.block(&one, "by B").await;
+    a.move_page(&page, PERSONAL).await;
+    b.trash(&one).await;
+    b.trash(&page).await;
+    let times = b.trash_times().await;
+    assert_ne!(times["by B"], times["Plan"]);
+
+    b.pull(&a, &[WORK, PERSONAL]).await;
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.trash_times().await, times, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B drags a block to a page in the old space, and what was under it back to
+/// the page A moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_child_kept_on_the_page_does_not_go_with_the_block_it_was_under_7775() {
+    for between_docs in [false, true] {
+        for child_first in [true, false] {
+            let (a, b, page, [one, two]) = plan().await;
+            let child = a.block(&one, "child").await;
+            let under = a.block(&child, "under it").await;
+            let other = a.page("Other", WORK).await;
+            met(&a, &b, &BOTH).await;
+
+            a.move_page(&page, PERSONAL).await;
+            if between_docs {
+                b.import(&a, WORK).await;
+            }
+            if child_first {
+                b.drag(&child, &two, 0).await;
+                b.drag(&one, &other, 0).await;
+            } else {
+                b.drag(&one, &other, 0).await;
+                b.drag(&child, &two, 0).await;
+            }
+            b.trash(&one).await;
+            b.edit(&under, "under it, edited").await;
+            let shown = ["2", "  child", "    under it, edited"];
+            assert_eq!(b.outline(&page).await, shown);
+
+            b.pull(&a, &BOTH).await;
+            settle(&a, &b, &BOTH).await;
+            for device in [&a, &b] {
+                let case = format!("{} {between_docs} {child_first}", device.id);
+                assert_eq!(device.outline(&page).await, shown, "{case}");
+                assert_eq!(device.outline(&other).await, [""; 0], "{case}");
+            }
+            assert_same_notes(&a, &b, &BOTH).await;
+        }
+    }
+}
+
+/// B turns a block and the one under it round on the page A moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_and_the_one_under_it_turned_round_stay_so_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let child = a.block(&one, "child").await;
+    let grand = a.block(&child, "grand").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.drag(&grand, &one, 0).await;
+    b.drag(&child, &grand, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["1", "  grand", "    child", "2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}

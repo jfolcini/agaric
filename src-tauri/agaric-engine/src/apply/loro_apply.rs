@@ -687,13 +687,7 @@ pub async fn seed_block_under(
     let Some(to) = engines.0.spaces_containing(parent).into_iter().next() else {
         return Ok(false);
     };
-    sqlx::query!(
-        "UPDATE blocks SET parent_id = ? WHERE id = ?",
-        parent,
-        block
-    )
-    .execute(&mut *conn)
-    .await?;
+    set_parent_in_rows(conn, block, Some(parent)).await?;
     // The rows of the group are as the last import left them, and the seed
     // ranks from its slot on.
     let group = engines.0.with_engine(&to, device_id, |engine| {
@@ -720,6 +714,22 @@ pub async fn seed_block_under(
     agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
     tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
     Ok(true)
+}
+
+/// Put `block_id` under `parent` in SQL alone.
+pub async fn set_parent_in_rows(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    parent: Option<&str>,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "UPDATE blocks SET parent_id = ? WHERE id = ?",
+        parent,
+        block_id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Drop `block_id`'s subtree from `old_space`'s doc before it is seeded
