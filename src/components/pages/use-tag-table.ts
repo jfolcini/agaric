@@ -23,7 +23,9 @@ const PLAIN: TagTable = { sort: [] }
 export function readTagTable(value: string | null | undefined): TagTable {
   if (value == null) return PLAIN
   try {
-    const { sort } = JSON.parse(value) as Partial<Record<keyof TagTable, unknown>>
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== 'object' || parsed === null) return PLAIN
+    const { sort } = parsed as Partial<Record<keyof TagTable, unknown>>
     return { sort: readSortKeys(sort) }
   } catch (err) {
     logger.warn('useTagTable', 'a tag table cannot be read; it shows as if none was set', {}, err)

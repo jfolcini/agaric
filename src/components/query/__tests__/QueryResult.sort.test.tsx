@@ -1,7 +1,7 @@
 /**
  * The headings of a query block's table write its sort into the block, and the
  * query asks the engine for it. What order comes back is the engine's, which
- * the mock does not have: `e2e/table-sort.spec.ts` shows it.
+ * the mock does not have: `e2e/query-table-columns.spec.ts` shows it.
  */
 
 import { invoke } from '@tauri-apps/api/core'
