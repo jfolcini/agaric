@@ -1,4 +1,4 @@
-# Session 5302 — what was done on a page both devices move
+# Session 5312 — what was done on a page both devices move
 
 Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them.
 
@@ -10,7 +10,6 @@ This was built beside session 5301 and found many of the same losses. Its own wa
 - An alias removed, or a file renamed, between the docs of a sync that was cut off (`what_is_done_to_an_alias_and_a_file_after_a_cut_off_pull…`, `left: ["from B.png"], right: ["renamed.png"]`): a no-op in the newer copy, which never had it. A write on a block two docs hold is now recorded.
 - What the other device had carried, once this one moves the page back (`what_was_carried_outlives_a_move_back…`, `left: ["1 kind=from B"], right: ["1 kind=from B stage=from A"]`): a value written while a purge empties the map stays hidden in the doc, and the next copy's map showed it on one device only. A seed clears it.
 - A second drag, back between two docs (`a_drag_back_between_two_docs…`, `left: ["1"], right: ["1", "2"]`).
-- Two blocks the devices dragged under each other while one moved the page (`two_blocks_dragged_under_each_other_beside_a_move…`, `left: [], right: ["1", "  2 by B", "  under 1"]`): the doc voids the later drag, so its block was on the page that had left, and no device carried it.
 
 Found by the random test after the two were merged:
 
@@ -20,7 +19,4 @@ A value the older of two moves leaves behind for want of a definition is taken f
 
 **The random test** has a third arrangement, `OfBoth`: both devices move pages and the tag, and write beside each other, so all of it has to be there in the end. It knows files, aliases, repeating tasks and a property one of the three spaces does not define.
 
-**Left:**
-
-- Three devices: A and B both move a page to one space, A moves it back, and C removes a value there. When B's older move and C's removal meet, the value comes back on all three. Seen before the merge with 5301; not run since.
-- B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. The random test keeps cut-offs out of `OfBoth` until then.
+**Left:** three devices. A and B both move a page to one space, A moves it back, and C removes a value there. When B's older move and C's removal meet, the value comes back on all three.

@@ -170,6 +170,9 @@ struct Purge {
     top: TreeID,
 }
 
+/// Nodes that went in one purge: the block, and whether its page left.
+type Purged = Vec<(String, TreeID, bool)>;
+
 /// The containers and keys a span of this device's ops wrote, each with the
 /// number of the last op that did, short of its [`NO_EDIT`]s.
 #[derive(Default)]
@@ -474,7 +477,7 @@ impl LoroEngine {
         had: &VersionVector,
     ) -> Result<Vec<UnseenWrites>, AppError> {
         let own = self.doc.peer_id();
-        let mut by_cut: BTreeMap<(ID, ID), Vec<(String, TreeID, bool)>> = BTreeMap::new();
+        let mut by_cut: BTreeMap<(ID, ID), Purged> = BTreeMap::new();
         let mut at_cut = BTreeMap::new();
         for (block_id, purges) in self.purges(block_ids) {
             let Some(last) = purges.last() else { continue };
