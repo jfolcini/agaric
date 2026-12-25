@@ -4387,13 +4387,13 @@ export type RecoveryStatus = {
  *  tests.
  */
 export type Relation = 
-/** The page the block is on. A page is on itself. */
+/**  The page the block is on. A page is on itself. */
 { type: "Page" } | 
-/** A page the block's text links to, as `LinksTo` reads it. */
+/**  A page the block's text links to, as `LinksTo` reads it. */
 { type: "LinksTo" } | 
-/** A page with a link to the block anywhere on it, as `LinkedFrom` reads it. */
+/**  A page with a link to the block anywhere on it, as `LinkedFrom` reads it. */
 { type: "LinkedFrom" } | 
-/** A page the block's `key` property holds, alone or in a list. */
+/**  A page the block's `key` property holds, alone or in a list. */
 { type: "Property"; key: string };
 
 /**
