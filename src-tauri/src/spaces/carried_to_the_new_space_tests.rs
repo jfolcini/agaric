@@ -2070,3 +2070,27 @@ async fn a_delete_undone_on_a_copy_without_it_is_undone_7775() {
         assert_shown(&a, &b, &page, &["1", "  under", "2"]).await;
     }
 }
+
+/// B took a tag off and dragged the block to another page; A moved the page
+/// twice, and the first move cleared the block's tags in the old doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_taken_off_a_block_dragged_off_a_page_moved_twice_stays_off_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [WORK, PERSONAL, third.as_str()];
+    let tag = a.tag_block("tag", WORK).await;
+    let other = a.page("Other", WORK).await;
+    a.add_tag(&one, &tag).await;
+    settle(&a, &b, &spaces).await;
+
+    b.untag(&one, &tag).await;
+    b.drag(&one, &other, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, third.as_str()).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, ["1"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}

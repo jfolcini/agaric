@@ -242,9 +242,8 @@ impl LoroEngine {
         let saw = saw.map_err(|e| AppError::validation(format!("loro: move_saw: {e}")))?;
         let saw = saw.unwrap_or_default();
         let seen = saw.get(&self.doc.peer_id()).copied().unwrap_or(0);
-        let then = (saw <= self.doc.oplog_vv()).then(|| self.doc.vv_to_frontiers(&saw));
         let purges = self.purges(block_ids);
-        let mut reader = OwnWrites::since(self, seen..self.own_ops(), then);
+        let mut reader = OwnWrites::since(self, seen..self.own_ops());
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let purged = purges.get(*block_id).into_iter().flatten();
@@ -301,7 +300,7 @@ impl LoroEngine {
                 continue;
             }
             let seen = ops.start;
-            let mut reader = OwnWrites::since(self, ops, Some(Frontiers::from_id(cut)));
+            let mut reader = OwnWrites::since(self, ops);
             for (block_id, purge, left_at) in purged {
                 let created = purge.node.peer == own && purge.node.counter >= seen;
                 let mut writes = Vec::new();
@@ -654,16 +653,12 @@ struct OwnWrites<'a> {
     /// The doc as of the last of them: a purge hides a block's
     /// property, tag, file and alias maps. Forked when a map is asked for.
     own: Option<LoroDoc>,
-    /// The doc as the other device had it, for the id of a tag taken off
-    /// since.
-    then: Option<Frontiers>,
-    then_doc: Option<LoroDoc>,
     /// Leave out what another device has written over.
     standing: bool,
 }
 
 impl<'a> OwnWrites<'a> {
-    fn since(engine: &'a LoroEngine, ops: Range<Counter>, then: Option<Frontiers>) -> Self {
+    fn since(engine: &'a LoroEngine, ops: Range<Counter>) -> Self {
         let own = engine.doc.peer_id();
         let mut touched = Touched::default();
         let span = IdSpan::new(own, ops.start, ops.end);
@@ -688,8 +683,6 @@ impl<'a> OwnWrites<'a> {
             ops,
             touched,
             own: None,
-            then,
-            then_doc: None,
             standing: false,
         }
     }
@@ -700,7 +693,7 @@ impl<'a> OwnWrites<'a> {
         Self {
             own: Some(engine.doc.clone()),
             standing: true,
-            ..Self::since(engine, from..engine.own_ops(), None)
+            ..Self::since(engine, from..engine.own_ops())
         }
     }
 
@@ -757,7 +750,7 @@ impl<'a> OwnWrites<'a> {
 
     /// What `keys` of `block_id`'s tag map hold now.
     fn tags(
-        &mut self,
+        &self,
         block_id: &str,
         map: &LoroMap,
         keys: BTreeSet<String>,
@@ -766,7 +759,9 @@ impl<'a> OwnWrites<'a> {
         for key in keys {
             if let Ok(id) = read_string(map, &key) {
                 on.push(BlockWrite::Tag { id, on: true });
-            } else if let Some(id) = self.tag_then(block_id, map, &key)? {
+            } else if let Some(op) = self.touched.key(&map.id(), &key)
+                && let Some(id) = self.tag_before(op, block_id, &key)?
+            {
                 off.push(BlockWrite::Tag { id, on: false });
             }
         }
@@ -842,30 +837,6 @@ impl<'a> OwnWrites<'a> {
     fn stands(&self, map: &LoroMap, key: &str) -> bool {
         let editor = map.get_last_editor(key);
         !self.standing || editor.is_none_or(|peer| peer == self.engine.doc.peer_id())
-    }
-
-    /// The tag `key` of `map`, `block_id`'s, named before this device took it
-    /// off.
-    fn tag_then(
-        &mut self,
-        block_id: &str,
-        map: &LoroMap,
-        key: &str,
-    ) -> Result<Option<String>, AppError> {
-        if self.standing {
-            let taken_off = self.touched.key(&map.id(), key);
-            return taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key));
-        }
-        if self.then_doc.is_none()
-            && let Some(then) = &self.then
-        {
-            self.then_doc = Some(fork_at(&self.engine.doc, then)?);
-        }
-        let had = self
-            .then_doc
-            .as_ref()
-            .and_then(|doc| map_in(&doc.get_map(BLOCK_TAGS_ROOT), block_id));
-        Ok(had.and_then(|map| read_string(&map, key).ok()))
     }
 
     /// The tag `key` named on `block_id` right before this device's `op`.
@@ -1113,8 +1084,7 @@ mod tests {
         let unseen = b
             .writes_unseen_with(&["OLD"].into_iter().collect(), Some(&saw))
             .unwrap();
-        let gone = vec![tag("T-OLD", false)];
-        assert_eq!(unseen, [("OLD".to_owned(), gone)]);
+        assert_eq!(unseen, [("OLD".to_owned(), own)]);
     }
 
     /// A's change of what B had written came to B since, so B's no longer
