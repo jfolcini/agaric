@@ -410,9 +410,6 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
     let numeric = matches!(value, PropertyValue::Num { .. });
     let (op, bind) = match cmp {
         PropCmp::Op(op) => {
-            if op != "=" && matches!(value, PropertyValue::Bool { .. }) {
-                return WhereClause::new("1=0", Vec::new());
-            }
             let val_bind = match value {
                 PropertyValue::Num { value } => Bind::Real(*value),
                 PropertyValue::Bool { value } => Bind::Int(i64::from(*value)),
