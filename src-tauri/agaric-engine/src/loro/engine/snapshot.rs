@@ -538,6 +538,7 @@ impl LoroEngine {
         if !kept.is_empty() {
             self.rebuild_index();
         }
+        self.put_back_what_a_purge_hid(had)?;
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))

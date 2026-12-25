@@ -117,8 +117,10 @@ pub async fn record_what_a_drop_lost(
         let unseen = registry.with_engine(&space_id, device_id, |engine| {
             engine.writes_unseen_with(&ids, saw)
         })??;
-        for (id, writes) in unseen {
-            let recorded: Vec<RecordedWrite> = writes
+        for block in unseen {
+            let left_at = block.left_at.unwrap_or(left_at);
+            let recorded: Vec<RecordedWrite> = block
+                .writes
                 .into_iter()
                 .map(|write| RecordedWrite {
                     space_id: space_id.as_str().to_owned(),
@@ -126,7 +128,7 @@ pub async fn record_what_a_drop_lost(
                     write,
                 })
                 .collect();
-            record_writes(conn, &id, false, &recorded).await?;
+            record_writes(conn, &block.block_id, false, &recorded).await?;
         }
     }
     Ok(())

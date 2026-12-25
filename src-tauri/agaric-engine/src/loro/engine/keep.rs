@@ -202,10 +202,6 @@ mod tests {
         ids
     }
 
-    fn text(engine: &LoroEngine, id: &str) -> String {
-        engine.read_block_content(id).unwrap().unwrap()
-    }
-
     #[test]
     fn a_block_written_here_that_the_purge_never_saw_is_kept_in_the_trash_6561() {
         let (mut a, mut b) = pair();

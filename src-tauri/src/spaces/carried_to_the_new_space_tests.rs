@@ -1566,6 +1566,60 @@ async fn what_was_set_on_a_page_the_other_device_moved_away_and_back_is_kept_777
     assert_same_notes(&a, &b, &spaces).await;
 }
 
+/// The doc B's move takes the page to has A's copy of it already, made and
+/// purged before B's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_moved_where_the_other_device_had_it_for_a_while_keeps_all_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let dir = tempfile::TempDir::new().unwrap();
+    let file = b.attach(dir.path(), &one, "from B.png").await;
+    b.set(&one, "kind", "from B").await;
+    b.set_aliases(&page, &["from B"]).await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, WORK).await;
+    b.rename_file(file, "renamed.png").await;
+    b.set(&one, "kind", "later").await;
+    b.move_page(&page, PERSONAL).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.holders(&page), [PERSONAL], "{id}");
+        assert_eq!(device.outline(&page).await, ["1 kind=later"], "{id}");
+        assert_eq!(device.attachments(&one).await, ["renamed.png"], "{id}");
+        assert_eq!(device.aliases(&page).await, ["from B"], "{id}");
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B set the property before it heard that the page had been away and back,
+/// moved the page itself, and then took the property off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_property_carried_and_then_taken_off_stays_off_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, third.as_str()).await;
+    a.move_page(&page, PERSONAL).await;
+    b.set(&one, "kind", "from B").await;
+    met(&a, &b, &spaces).await;
+    a.move_page(&page, third.as_str()).await;
+    b.move_page(&page, WORK).await;
+    b.unset(&one, "kind").await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.holders(&page), [WORK], "{id}");
+        assert_eq!(device.outline(&page).await, ["1"], "{id}");
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
 /// B's drag and its new block are both seeded onto the page, which its rows
 /// still rank as B had it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
