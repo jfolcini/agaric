@@ -295,7 +295,7 @@ async fn a_property_key_is_never_spliced_into_the_statement() {
 }
 
 #[tokio::test]
-async fn the_task_fields_sort_as_columns() {
+async fn the_task_fields_sort_by_their_column_under_either_name() {
     let (pool, _dir) = space_of(6).await;
     for (n, state) in [
         (0, "DONE"),
@@ -311,32 +311,33 @@ async fn the_task_fields_sort_as_columns() {
         )
         .await;
     }
-    assert_order(
-        &pool,
-        column(SortColumn::TaskState),
-        &[1, 4, 0, 3, 2, 5],
-        &[2, 3, 0, 4, 1, 5],
-    )
-    .await;
-    for (field, name) in [
-        ("due_date", SortColumn::DueDate),
-        ("scheduled_date", SortColumn::ScheduledDate),
+    for source in [column(SortColumn::TaskState), property("todo_state")] {
+        assert_order(&pool, source, &[1, 4, 0, 3, 2, 5], &[2, 3, 0, 4, 1, 5]).await;
+    }
+    for (field, name, [low, high]) in [
+        (
+            "due_date",
+            SortColumn::DueDate,
+            ["2026-01-01", "2026-02-01"],
+        ),
+        (
+            "scheduled_date",
+            SortColumn::ScheduledDate,
+            ["2026-01-01", "2026-02-01"],
+        ),
+        ("priority", SortColumn::Priority, ["1", "2"]),
     ] {
-        for (n, day) in [(1, "2026-02-01"), (4, "2026-01-01"), (5, "2026-02-01")] {
+        for (n, value) in [(1, high), (4, low), (5, high)] {
             exec(
                 &pool,
                 &format!("UPDATE blocks SET {field} = ?2 WHERE id = ?1"),
-                &[&row_id(n), day],
+                &[&row_id(n), value],
             )
             .await;
         }
-        assert_order(
-            &pool,
-            column(name),
-            &[4, 5, 1, 3, 2, 0],
-            &[5, 1, 4, 3, 2, 0],
-        )
-        .await;
+        for source in [column(name), property(field)] {
+            assert_order(&pool, source, &[4, 5, 1, 3, 2, 0], &[5, 1, 4, 3, 2, 0]).await;
+        }
     }
 }
 

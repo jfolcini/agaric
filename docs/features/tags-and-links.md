@@ -243,7 +243,7 @@ Results load more on demand and stay in the active space.
 A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
 Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
-A heading's menu sorts, moves its column left or right and hides it: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
+A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
 *None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
 Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.

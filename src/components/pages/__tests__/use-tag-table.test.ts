@@ -13,6 +13,14 @@ it('puts the columns in the order chosen, without the hidden', () => {
   expect(withColumns(table, KEYS, null)).toEqual(PLAIN)
 })
 
+it('takes a hidden column out of the sort, and leaves the rest of it', () => {
+  const by = (key: string) => ({ source: { type: 'Property' as const, key }, desc: true })
+  const title = { source: { type: 'Column' as const, name: 'content' as const }, desc: false }
+  const table = { ...PLAIN, sort: [by('rating'), title, by('author')] }
+  expect(withColumns(table, KEYS, ['finished', 'author']).sort).toEqual([title, by('author')])
+  expect(withColumns(table, KEYS, null).sort).toEqual(table.sort)
+})
+
 it('shows a key the tag offers since then after them, and none it offers no more', () => {
   const table = withColumns(PLAIN, KEYS, ['finished', 'author'])
   expect(shownKeys(['author', 'rating', 'isbn'], table)).toEqual(['author', 'isbn'])

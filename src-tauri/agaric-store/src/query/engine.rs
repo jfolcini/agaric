@@ -290,6 +290,17 @@ fn column_sort_expr(name: SortColumn, sort: &mut ResolvedSort, first: usize) -> 
     }
 }
 
+/// The column of a property a block keeps in one, and never in `block_properties`.
+fn property_column(key: &str) -> Option<SortColumn> {
+    match key {
+        "todo_state" => Some(SortColumn::TaskState),
+        "priority" => Some(SortColumn::Priority),
+        "due_date" => Some(SortColumn::DueDate),
+        "scheduled_date" => Some(SortColumn::ScheduledDate),
+        _ => None,
+    }
+}
+
 /// Resolve the request's [`SortKey`]s into ordered [`SortTerm`]s, ALWAYS
 /// terminating in the `b.id` tiebreaker so the keyset is total. Binds are
 /// numbered from `first`.
@@ -322,9 +333,13 @@ fn resolve_sort(
         let expr = match &key.source {
             SortSource::Column { name } => column_sort_expr(*name, &mut resolved, first),
             SortSource::Property { key } => {
-                let undeclared = SortDefinition::default();
-                let def = defs.get(key).unwrap_or(&undeclared);
-                property_sort_expr(key, def, &mut resolved, first)
+                if let Some(name) = property_column(key) {
+                    column_sort_expr(name, &mut resolved, first)
+                } else {
+                    let undeclared = SortDefinition::default();
+                    let def = defs.get(key).unwrap_or(&undeclared);
+                    property_sort_expr(key, def, &mut resolved, first)
+                }
             }
             SortSource::Relevance if has_fulltext => {
                 resolved.terms.push(relevance(key.desc));

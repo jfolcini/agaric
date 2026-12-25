@@ -90,8 +90,8 @@ const NONE = '__none__'
 /**
  * Sentinel value encoding the `Property` variant in the sort, aggregate
  * target and group-by Selects (mirrors `RELEVANCE` below for
- * `SortSource`). Selecting it reveals a property-key text input; the emitted
- * target / group key is `{ type: 'Property', key }` once a key is typed.
+ * `SortSource`). Selecting it reveals the property picker; the emitted
+ * target / group key is `{ type: 'Property', key }` once a key is picked.
  */
 const PROPERTY = '__property__'
 /** Sentinel group-by value encoding the `DateBucket` variant (source + unit Selects). */

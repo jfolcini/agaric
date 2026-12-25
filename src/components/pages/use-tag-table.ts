@@ -9,7 +9,7 @@ import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { TAG_TABLE_KEY } from '@/lib/block-utils'
 import { type ColumnFilter, readColumnFilters } from '@/lib/column-filter'
-import { readSortKeys } from '@/lib/column-sort'
+import { readSortKeys, withoutKeys } from '@/lib/column-sort'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -42,15 +42,16 @@ export function withColumns(
   shown: string[] | null,
 ): TagTable {
   if (shown === null) return { ...table, order: [], hidden: [] }
-  return { ...table, order: shown, hidden: keys.filter((key) => !shown.includes(key)) }
+  const hidden = keys.filter((key) => !shown.includes(key))
+  return { ...table, sort: withoutKeys(table.sort, hidden), order: shown, hidden }
 }
 
 export function readTagTable(value: string | null | undefined): TagTable {
   if (value == null) return PLAIN
   try {
-    const { sort, order, hidden, filters } = JSON.parse(value) as Partial<
-      Record<keyof TagTable, unknown>
-    >
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== 'object' || parsed === null) return PLAIN
+    const { sort, order, hidden, filters } = parsed as Partial<Record<keyof TagTable, unknown>>
     return {
       sort: readSortKeys(sort),
       order: readKeys(order),
