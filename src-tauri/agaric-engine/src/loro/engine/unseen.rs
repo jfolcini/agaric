@@ -150,7 +150,7 @@ pub struct MergedCopies {
     /// For what this device wrote before its move.
     pub copies: Vec<DroppedCopy>,
     /// Where it put a block since, or where one it had dragged fell back to
-    /// ([`LoroEngine::fell_back`]), under one that is not here any more.
+    /// (`LoroEngine::fell_back`), under one that is not here any more.
     pub unplaced: Vec<(String, BlockWrite)>,
 }
 
