@@ -1870,6 +1870,20 @@ async fn a_tag_the_moving_device_had_follows_a_drag_to_the_next_page_7775() {
     assert_same_notes(&a, &b, &BOTH).await;
 }
 
+/// Both devices moved the page to one space, and the one that had not heard of
+/// the other's move had edited a block before its own and does so after it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_written_before_and_after_the_later_of_two_moves_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+
+    b.move_page(&page, PERSONAL).await;
+    a.edit(&one, "before").await;
+    a.move_page(&page, PERSONAL).await;
+    a.edit(&one, "after").await;
+
+    ends_as(&a, &b, &page, &["after"]).await;
+}
+
 /// A put a block of the page elsewhere and then moved the page, as B had with
 /// the block still on it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

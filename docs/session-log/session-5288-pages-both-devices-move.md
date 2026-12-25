@@ -28,6 +28,7 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - A drag onto a page yet to arrive, where the end of the pull moves another block first (`a_drag_back_onto_a_page_yet_to_arrive…`), and one the moving device heard of before it moved the page away and back (`a_drag_the_moving_device_heard_of…`). What is written on a waiting block is now recorded as later than any move.
 - What the other device had carried, once this one moves the page back. A value another device writes while a purge empties the map stays hidden in the doc, and the next copy's map showed it on one device only (`what_was_carried_outlives_a_move_back…`). A seed clears it.
 - A tag on a block of a page that had left, dragged to a second page that then left too: the second purge had seen the tag, but the first is the one that took the block (`a_tag_the_moving_device_had…`).
+- The later of two texts, one written before and one after the device's own move, where both had moved the page: both carry one time, and the earlier doc was recorded second (`text_written_before_and_after…`, `left: ["before"], right: ["after"]`).
 - A block dragged under a new one that waits ended in two docs, and then on its old page (`a_block_dragged_under_a_new_one_that_waits…`).
 
 **What came back after it was removed:**

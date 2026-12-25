@@ -111,13 +111,14 @@ pub async fn record_what_a_drop_lost(
     (space_id, copy): (&SpaceId, &DroppedCopy),
 ) -> Result<(), AppError> {
     let ids: std::collections::HashSet<&str> = copy.blocks.iter().map(String::as_str).collect();
-    let mut docs = vec![(space_id.clone(), copy.left_at, copy.until)];
+    let mut docs = Vec::new();
     if copy.moved_here {
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&ids).into_iter();
         let earlier = earlier.filter(|(earlier, _)| earlier != space_id);
         docs.extend(earlier.map(|(space_id, left_at)| (space_id, left_at, None)));
     }
+    docs.push((space_id.clone(), copy.left_at, copy.until));
     for (space_id, left_at, until) in docs {
         let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
         let unseen = registry.with_engine(&space_id, device_id, |engine| {
