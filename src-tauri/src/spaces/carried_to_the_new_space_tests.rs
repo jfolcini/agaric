@@ -4125,3 +4125,58 @@ async fn a_property_on_a_block_that_came_under_a_page_that_had_left_is_kept_7775
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// A and B both moved the page to one space and A moved it back, where C took a
+/// value off. B hears of that with its own, older move still in its doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "still red: the value is back on all three devices (#7775)"]
+async fn what_a_third_device_removed_after_two_devices_moved_stays_removed_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let c = Device::new("device-C").await;
+    a.set(&one, "kind", "as synced").await;
+    met(&a, &b, &BOTH).await;
+    met(&a, &c, &BOTH).await;
+    b.pull(&c, &BOTH).await;
+
+    b.move_page(&page, PERSONAL).await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, WORK).await;
+    c.pull(&a, &BOTH).await;
+    c.unset(&one, "kind").await;
+    b.pull(&c, &BOTH).await;
+
+    for _ in 0..3 {
+        for (device, other) in [(&a, &b), (&c, &a), (&b, &c)] {
+            device.pull(other, &BOTH).await;
+        }
+    }
+    for device in [&a, &b, &c] {
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+    }
+}
+
+/// B's pull ended after the doc A had moved the page out of, and B then moved
+/// that page too, without what A had set there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_moved_after_a_cut_off_pull_keeps_what_the_other_device_set_7775() {
+    for (a_to_third, b_to) in [(true, 0), (true, 1), (true, 2), (false, 1), (false, 2)] {
+        let (a, b, page, [one]) = plan().await;
+        let third = a.space("Third").await;
+        let spaces = [PERSONAL, WORK, third.as_str()];
+        met(&a, &b, &spaces).await;
+
+        a.set(&one, "kind", "from A").await;
+        a.move_page(&page, spaces[if a_to_third { 2 } else { 0 }])
+            .await;
+        b.import(&a, WORK).await;
+        b.end_session().await;
+        b.move_page(&page, spaces[b_to]).await;
+
+        settle(&a, &b, &spaces).await;
+        for device in [&a, &b] {
+            let ctx = format!("{}, {a_to_third} {b_to}", device.id);
+            assert_eq!(device.outline(&page).await, ["1 kind=from A"], "{ctx}");
+        }
+        assert_same_notes(&a, &b, &spaces).await;
+    }
+}
