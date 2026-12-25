@@ -768,7 +768,8 @@ impl World {
                             | K::NewSpace
                             | K::RestoreTo
                             | K::Revert
-                    ) {
+                    ) && !brought_its_page(&before, &after)
+                    {
                         self.did[*d].push(Done {
                             ops: (self.done_to[*d] + 1, last),
                             before,
@@ -2276,6 +2277,12 @@ impl World {
             {
                 continue;
             }
+            // Two pages given one alias while apart: the page with the lower id keeps it.
+            if s.starts_with("alias:")
+                && rows.keys().any(|x| x != b && !slot(&rows, x, s).is_empty())
+            {
+                continue;
+            }
             if s == "trash" {
                 if ok.len() == 1 && ok.contains("trashed") && r.trashed.is_none() {
                     bad.insert("deleted block back".into(), self.name(b));
@@ -2748,6 +2755,17 @@ fn caught<T: Default>(
             T::default(),
         )
     })
+}
+
+/// Whether a restore also took a block above it out of the Trash, one deleted
+/// apart from it. An undo puts back the block alone and leaves that one.
+fn brought_its_page(before: &Rows, after: &Rows) -> bool {
+    let back: BTreeSet<i64> = before
+        .iter()
+        .filter(|(b, _)| after.get(*b).is_some_and(|r| r.trashed.is_none()))
+        .filter_map(|(_, r)| r.trashed)
+        .collect();
+    back.len() > 1
 }
 
 /// 0: something is lost, or devices, rows and document differ. 1: a derived
