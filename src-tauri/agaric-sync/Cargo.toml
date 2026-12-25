@@ -91,7 +91,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # `sync_events::SyncProgressUpdate` + `snapshot_fallback_metrics` derive
-# `specta::Type`; `chrono` feature matches the app crate.
+# `specta::Type`; `chrono04` feature matches the app crate.
 specta = { version = "=2.0.0-rc.29", features = ["derive", "chrono04"] }
 chrono = { version = "0.4.44", features = ["serde"] }
 tracing = { version = "0.1.44", features = ["attributes"] }
