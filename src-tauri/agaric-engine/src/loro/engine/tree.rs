@@ -477,6 +477,11 @@ impl LoroEngine {
                     tracing::warn!(block_id, error = %e, "a twin's child stayed under it");
                 }
             }
+            // A block that is gone for good has no such mark.
+            let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
+            if let Err(e) = tree.get_meta(*twin).and_then(mark) {
+                tracing::warn!(block_id, error = %e, "a twin node could not be marked");
+            }
             if let Err(e) = tree.delete(*twin) {
                 tracing::warn!(block_id, error = %e, "a twin node could not be deleted");
             }
