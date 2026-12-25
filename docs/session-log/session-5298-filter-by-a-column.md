@@ -10,9 +10,12 @@ What was not obvious:
 - **A page is kept as its link**, `[[id]]`, also inside the coded payload, because that is what an export turns into a title and an import back into the new page. A tag's table goes to the space file, which has no titles to turn it into, so a filter that names a page stays behind.
 - **The title column has no filter.** The engine matches a block's text by search only, and this step adds no primitive for it.
 - **A tag keeps its filters between visits.** The issue left it open; `TagTable.filters` is the one place that decides.
+- **A day in a filter goes stale at midnight.** The review found a table left open that still showed yesterday under *today*, and whose next page would have asked for another range. The day is part of what a query's and a tag's rows are kept under now, so they are asked again; `due:today` in a query block had the same fault.
+- **`_` at the edge of a word is emphasis to the editor**, so a filter by `_draft_` was lost at the block's next edit. It is coded there, and left as it is inside `due_date`.
+- **A filter no row matches keeps the headings**, or the focus and the other columns' filters go with the table.
 
 Shown red, each on its named assertion, with `just falsify`:
 
 - `cargo nextest run -p agaric-store -E 'test(query)|test(filters)'`: any of the options taken as all, a range between two kinds, the end of a day in a range over a date with a time.
-- `npx vitest run src/components/query/__tests__/column-filters.test.tsx`: the menu that opened on the form again after a filter was asked. The browser specs found that one.
+- `npx vitest run src/lib/__tests__/column-filter.test.ts src/components/query/__tests__/column-filters.test.tsx src/components/pages/__tests__/TaggedTable.test.tsx`: `_draft_` after an edit, the headings and the focus when no row matches, *today* after midnight in a block and on a tag, the menu that opened on the form again after a filter was asked. The browser specs found that one.
 - `just e2e-bridge e2e/query-table-columns.spec.ts e2e/tag-page-table.spec.ts`: both tests of a heading that filters, with the filters left out of the query.

@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type React from 'react'
 import { useState } from 'react'
@@ -208,14 +208,46 @@ describe('a query block', () => {
     expect(await screen.findByRole('button', { name: 'Hide' })).toBeInTheDocument()
   })
 
-  it('keeps its chips in sight when no row matches', async () => {
+  it('keeps its chips and its headings when no row matches', async () => {
     const user = userEvent.setup()
     render(<Block initial="prop:kind=book table:true filters:rating:gte:9" />)
     const remove = await screen.findByRole('button', { name: 'Remove filter Rating ≥ 9' })
-    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument())
+    expect(await screen.findByText('No results')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Options for Rating' })).toBeInTheDocument()
     await user.click(remove)
     expect(await screen.findByText('Middlemarch')).toBeInTheDocument()
     expect(saved).toBe('prop:kind=book table:true')
+  })
+
+  it('leaves the focus on the heading whose filter no row matches', async () => {
+    const user = userEvent.setup()
+    render(<Block initial="prop:kind=book table:true" />)
+    await screen.findByText('Middlemarch')
+    await addRating(user, '9')
+    expect(await screen.findByText('No results')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Options for Rating' })).toHaveFocus()
+  })
+
+  it('asks again for "today" when the day turns, and for its next page by the same day', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date(2026, 11, 24, 23, 59),
+      shouldAdvanceTime: true,
+    })
+    try {
+      render(<Block initial="prop:kind=book table:true filters:due_date:within:today" />)
+      await screen.findByText('No results')
+      const asked = () =>
+        JSON.stringify(
+          mockedInvoke.mock.calls.findLast(([cmd]) => cmd === 'run_advanced_query')?.[1],
+        )
+      expect(asked()).toContain('2026-12-24')
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000))
+      await waitFor(() => expect(asked()).toContain('2026-12-25'))
+      expect(asked()).not.toContain('2026-12-24')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps its chips in reach when the query fails, and shows none where they do nothing', async () => {

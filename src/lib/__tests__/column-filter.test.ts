@@ -1,6 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
+import { parse, serialize } from '@/editor/markdown-serializer'
 import type { FilterExpr, PropertyDefinition } from '@/lib/bindings'
 import {
   addColumnFilter,
@@ -16,6 +17,7 @@ import {
   valueCount,
   withColumnFilters,
 } from '@/lib/column-filter'
+import { unescapeQueryText } from '@/lib/query-text'
 
 const PAGE = '01HZ0000000000000000000PAG'
 /** A Friday. */
@@ -162,6 +164,23 @@ describe('the word of a text query', () => {
     expect(parseFilterWord(word)).toEqual(filters)
   })
 
+  // What the editor writes back once the block was edited, read as the query reads it.
+  const edited = (text: string): string => unescapeQueryText(serialize(parse(text)))
+
+  it.each(['_draft_', '__init__', '_a|b_', 'due_date'])(
+    'comes back from the editor with %s',
+    (value) => {
+      const word = filterWord([filter('author', 'any', ...value.split('|'))])
+      expect(edited(`tag:#x table:true filters:${word}`)).toBe(`tag:#x table:true filters:${word}`)
+    },
+  )
+
+  it('leaves a key readable whose _ is inside a word', () => {
+    expect(filterWord([filter('due_date', 'within', 'this-week')])).toBe(
+      'due_date:within:this-week',
+    )
+  })
+
   it('has nothing Markdown or the search would read in it, whatever the text', () => {
     const op = fc.constantFrom<ColumnFilterOp>('contains', 'is', 'starts', 'eq', 'on')
     void fc.assert(
@@ -172,6 +191,7 @@ describe('the word of a text query', () => {
         (column, one, value) => {
           const word = filterWord([filter(column, one, value)])
           expect(word).not.toMatch(/[\s*~()"{}[\]`<>\\]/)
+          expect(edited(word)).toBe(word)
           expect(parseFilterWord(word)).toEqual([filter(column, one, value)])
         },
       ),

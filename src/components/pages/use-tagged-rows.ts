@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import type {
   AdvancedQueryResponse,
@@ -83,9 +84,11 @@ async function rowPageTitles(
 /** The rows of `part` that carry `tagId` directly; the table's come with their properties. */
 export function useTaggedRows(tagId: string, part: TaggedPart) {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const today = useToday()
   const query = useInfiniteQuery(
     {
-      queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part],
+      // The day too: a filter such as *this week* asks for another then.
+      queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part, today],
       queryFn: async ({ pageParam }): Promise<TaggedPage> => {
         if (currentSpaceId == null) return { ...NOTHING, properties: {}, titles: new Map() }
         try {
