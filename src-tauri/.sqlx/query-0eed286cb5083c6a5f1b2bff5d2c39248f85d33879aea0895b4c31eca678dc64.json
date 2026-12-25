@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT writes FROM sync_deferred_purges WHERE block_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "writes",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "writes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0eed286cb5083c6a5f1b2bff5d2c39248f85d33879aea0895b4c31eca678dc64"
+}

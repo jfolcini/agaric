@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sync_deferred_purges SET edited = MAX(edited, ?), writes = ? WHERE block_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "32313bbc8efd01e3def8a0ef9b6ba26797b23619b088d6b8aef5556fda834db7"
+}

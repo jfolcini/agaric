@@ -25,7 +25,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::loro_apply::{EngineWrite, SeedRank, hydrate_page_subtree_into_engine};
+use agaric_engine::apply::loro_apply::{
+    EngineWrite, SeedRank, hydrate_page_subtree_into_engine, resolve_doc_space,
+};
 use agaric_engine::loro::engine::{BlockSnapshot, KeptLocalText};
 use agaric_engine::loro::projection::project_block_full_to_sql;
 use agaric_engine::loro::registry::LoroEngineRegistry;
@@ -345,13 +347,13 @@ async fn keep_in_trash(
     origin: &str,
     roots: &[&str],
 ) -> Result<(KeptLocalText, SpaceId), AppError> {
-    let space_id =
-        agaric_store::space::resolve_block_space(&mut *tx, &BlockId::from_trusted(origin))
-            .await?
-            .filter(|space_id| registry.space_ids().contains(space_id))
-            .ok_or_else(|| {
-                AppError::validation(format!("no engine holds the space of purged {origin}"))
-            })?;
+    // In the Trash too: the block can have been deleted here since.
+    let space_id = resolve_doc_space(tx, registry, &BlockId::from_trusted(origin), true)
+        .await?
+        .filter(|space_id| registry.space_ids().contains(space_id))
+        .ok_or_else(|| {
+            AppError::validation(format!("no engine holds the space of purged {origin}"))
+        })?;
     let origin_row = kept_row(tx, origin).await?;
     let mut root_rows = Vec::with_capacity(roots.len());
     for root in roots {

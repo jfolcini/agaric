@@ -224,6 +224,17 @@ impl Device {
         self.undo(agaric_store::op::OpRef { device_id, seq }).await
     }
 
+    /// Delete `block` for good, from the Trash or from the page.
+    async fn delete_for_good(&self, block: &BlockId) {
+        if !self.trashed(block).await {
+            self.trash(block).await;
+        }
+        crate::commands::purge_block_inner(&self.pool, self.id, &self.mat, block.clone())
+            .await
+            .unwrap();
+        self.mat.flush_background().await.unwrap();
+    }
+
     /// The titles of the pages in the Trash.
     pub(super) async fn trashed_pages(&self) -> Vec<String> {
         sqlx::query_scalar(
@@ -1642,44 +1653,6 @@ async fn a_tag_taken_off_after_a_cut_off_pull_stays_off_7775() {
     assert_shown(&a, &b, &page, &["1"]).await;
 }
 
-/// A pulled what B set on a block of a page A had moved. B, which had not
-/// heard of the move, then dragged the block onto another page. A had moved
-/// that one too, or the first one back.
-async fn a_block_set_and_dragged_off_a_page_that_had_left(other_leaves: bool) {
-    let (a, b, page, [one, _]) = plan().await;
-    let other = a.page("Other", WORK).await;
-    let target = a.block(&other, "target").await;
-    met(&a, &b, &BOTH).await;
-
-    a.move_page(&page, PERSONAL).await;
-    b.set(&one, "kind", "from B").await;
-    a.pull(&b, &BOTH).await;
-    if other_leaves {
-        a.move_page(&other, PERSONAL).await;
-    } else {
-        a.move_page(&page, WORK).await;
-    }
-    b.drag(&one, &target, 0).await;
-
-    settle(&a, &b, &BOTH).await;
-    for device in [&a, &b] {
-        let shown = device.outline(&other).await;
-        assert_eq!(shown, ["target", "  1 kind=from B"], "{}", device.id);
-        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &BOTH).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_was_set_on_a_block_dragged_from_one_moved_page_to_another_is_kept_7775() {
-    a_block_set_and_dragged_off_a_page_that_had_left(true).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_was_set_on_a_block_dragged_off_a_page_that_came_back_is_kept_7775() {
-    a_block_set_and_dragged_off_a_page_that_had_left(false).await;
-}
-
 // Between two docs: B has the doc the page moved to and not yet the one it
 // left, so a block B added is filed in the new space and is in the old doc.
 
@@ -1892,6 +1865,421 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
         assert_eq!(device.outline(&other).await, dragged, "{}", device.id);
     }
     assert_same_notes(&a, &b, &BOTH).await;
+}
+
+// The Trash.
+
+/// A deleted the block for good, B had written on it. Between two docs of a
+/// pull B deletes it: what B wrote is kept in the Trash all the same, on both
+/// devices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_while_its_purge_waits_is_kept_in_both_trashes_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    a.trash(&one).await;
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, one.clone())
+        .await
+        .unwrap();
+    b.edit(&one, "edited on B").await;
+    b.import(&a, WORK).await;
+    b.trash(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            deferred_purges(&device.pool).await,
+            [""; 0],
+            "{}",
+            device.id
+        );
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert!(device.trash_times().await.contains_key("edited on B"));
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Both deleted the block, and the Trash of B has it under A's time. Emptied
+/// there, it is gone on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_both_devices_deleted_goes_when_the_trash_is_emptied_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    b.trash(&one).await;
+    a.trash(&one).await;
+    b.pull(&a, &BOTH).await;
+
+    let emptied = crate::commands::purge_all_deleted_inner(&b.pool, b.id, &b.mat).await;
+    assert_eq!(emptied.unwrap().affected_count, 1);
+    b.mat.flush_background().await.unwrap();
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.holders(&one), [""; 0], "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Deleted, restored from the Trash, and both undone one after the other: the
+/// block is back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_is_undone_after_the_restore_of_it_was_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = b.delete(&one).await;
+    b.restore(&one, at).await;
+    b.undo_last("restore_block").await;
+    assert_eq!(b.outline(&page).await, ["2"]);
+
+    b.undo_last("delete_block").await;
+    assert_eq!(b.outline(&page).await, ["1", "2"]);
+    settle(&a, &b, &BOTH).await;
+    assert_eq!(a.outline(&page).await, ["1", "2"]);
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B adds a block, A deletes it, and B undoes the add: the block keeps the time
+/// it went to the Trash on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_add_of_a_block_in_the_trash_keeps_its_trash_time_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let new = b.block(&page, "added on B").await;
+    settle(&a, &b, &BOTH).await;
+    let at = a.delete(&new).await;
+    settle(&a, &b, &BOTH).await;
+
+    b.undo_last("create_block").await;
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let times = device.trash_times().await;
+        assert_eq!(times.get("added on B"), Some(&at), "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B wrote on the page before the new space's doc reached it, which shows A's
+/// copy without that. What B undoes then stays undone once the old doc lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_of_what_the_other_copy_never_had_is_kept_7775() {
+    let (a, b, page, [one, two, three, _]) = plan().await;
+    b.edit(&one, "edited on B").await;
+    b.set(&one, "kind", "from B").await;
+    b.drag(&three, &page, 0).await;
+    b.trash(&two).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    assert_eq!(b.outline(&page).await, ["1", "2", "3", "4"]);
+
+    for op_type in ["delete_block", "move_block", "set_property", "edit_block"] {
+        b.undo_last(op_type).await;
+    }
+
+    ends_as(&a, &b, &page, &["1", "2", "3", "4"]).await;
+}
+
+/// B wrote on the page between the two docs of a pull; A pulled that and wrote
+/// over it. B's next pull keeps what A wrote.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_made_over_one_between_two_docs_is_kept_7775() {
+    let (a, b, page, [one, two]) = plan().await;
+    b.edit(&one, "edited on B").await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    for block in [&one, &two] {
+        b.edit(block, "edited again on B").await;
+    }
+    a.pull(&b, &BOTH).await;
+    assert_eq!(
+        a.outline(&page).await,
+        ["edited again on B", "edited again on B"]
+    );
+    for block in [&one, &two] {
+        a.edit(block, "then on A").await;
+    }
+
+    ends_as(&a, &b, &page, &["then on A", "then on A"]).await;
+}
+
+/// B dragged a block off the page A moves away, and undoes that once it has the
+/// old space's doc: the block goes back under the page, and with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_drag_off_a_page_no_doc_has_yet_stays_undone_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = b.page("Other", WORK).await;
+    b.drag(&one, &other, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, WORK).await;
+
+    b.undo_last("move_block").await;
+    assert_eq!(b.outline(&page).await, ["1"]);
+
+    ends_as(&a, &b, &page, &["1"]).await;
+}
+
+/// B restored a block A's copy of the page has in the Trash, and A pulled that
+/// before B has the old space's doc: the block is back on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_the_other_device_pulls_first_is_kept_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = b.delete(&one).await;
+    a.pull(&b, &BOTH).await;
+    a.move_page(&page, PERSONAL).await;
+    b.restore(&one, at).await;
+    b.import(&a, PERSONAL).await;
+    a.pull(&b, &BOTH).await;
+
+    ends_as(&a, &b, &page, &["1", "2"]).await;
+}
+
+/// Both devices moved the page, and B has both copies when it deletes a block
+/// for good: neither brings it back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_for_good_on_two_copies_is_gone_from_both_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    settle(&a, &b, &spaces).await;
+    b.trash(&one).await;
+    b.move_page(&page, third.as_str()).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.delete_for_good(&one).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.holders(&one), [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B wrote on the page's new copy between two docs, and A in the same line
+/// before it moved the page on: B's text is not lost with that copy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_text_both_wrote_on_a_copy_between_two_docs_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.edit(&one, "1 edited on B").await;
+    a.edit(&one, "from A: 1").await;
+    a.move_page(&page, WORK).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["from A: 1 edited on B"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B added a block to a page A had moved away and back, and once A had it too,
+/// deleted it for good: it goes from A.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_carried_block_deleted_for_good_goes_from_both_7775() {
+    let (a, b, page, [one]) = plan().await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, WORK).await;
+    let new = b.block(&one, "added on B").await;
+    settle(&a, &b, &BOTH).await;
+    b.delete_for_good(&new).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let row = device.row(&new).await;
+        assert_eq!(row, None, "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B deleted the page and undoes that when it shows A's copy, which was never
+/// deleted: the page is back, with all that went to the Trash with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_undone_on_a_copy_without_it_is_undone_7775() {
+    for old_doc_is_in in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        b.block(&one, "under").await;
+        settle(&a, &b, &BOTH).await;
+        b.trash(&page).await;
+        a.move_page(&page, PERSONAL).await;
+        if old_doc_is_in {
+            a.move_page(&page, WORK).await;
+            b.import(&a, WORK).await;
+        } else {
+            b.import(&a, PERSONAL).await;
+        }
+        let show = async |t: &str, d: &Device| {
+            let w: Vec<(String, String)> =
+                sqlx::query_as("SELECT block_id, writes FROM sync_deferred_purges")
+                    .fetch_all(&d.pool)
+                    .await
+                    .unwrap();
+            eprintln!(
+                "ZZ {t} {} {:?} holders {:?} waits {w:#?}",
+                d.id,
+                d.outline(&page).await,
+                d.holders(&page)
+            );
+        };
+        show("cut", &b).await;
+        b.undo_last("delete_block").await;
+        show("undone", &b).await;
+        if old_doc_is_in {
+            a.move_page(&page, PERSONAL).await;
+        }
+
+        settle(&a, &b, &BOTH).await;
+        show("end", &b).await;
+        assert_shown(&a, &b, &page, &["1", "  under", "2"]).await;
+    }
+}
+
+/// B took a tag off and dragged the block to another page; A moved the page
+/// twice, and the first move cleared the block's tags in the old doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_taken_off_a_block_dragged_off_a_page_moved_twice_stays_off_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [WORK, PERSONAL, third.as_str()];
+    let tag = a.tag_block("tag", WORK).await;
+    let other = a.page("Other", WORK).await;
+    a.add_tag(&one, &tag).await;
+    settle(&a, &b, &spaces).await;
+
+    b.untag(&one, &tag).await;
+    b.drag(&one, &other, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, third.as_str()).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, ["1"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B restored a block and the one above it, deleted one after the other, from a
+/// page that A moved. The block is the older of the two, so its id sorts first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_restored_with_the_one_above_it_is_kept_7775() {
+    let (a, b, page, [one, two]) = plan().await;
+    b.drag(&one, &two, 0).await;
+    let one_at = b.delete(&one).await;
+    let two_at = b.delete(&two).await;
+    settle(&a, &b, &BOTH).await;
+    a.move_page(&page, PERSONAL).await;
+    b.restore(&two, two_at).await;
+    b.restore(&one, one_at).await;
+
+    settle(&a, &b, &BOTH).await;
+    assert_shown(&a, &b, &page, &["2", "  1"]).await;
+}
+
+/// B dragged a block under one of the page A moved, and deleted that one for
+/// good: it took the dragged block with it, on A too, whose copy of the other
+/// went on with the page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_under_one_deleted_for_good_goes_with_it_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.drag(&dragged, &one, 0).await;
+    b.trash(&one).await;
+    b.delete_for_good(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&dragged).await, None, "{}", device.id);
+        assert_eq!(
+            deferred_purges(&device.pool).await,
+            [""; 0],
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Between two docs of a pull B drags a block onto a page that A moved or
+/// deleted for good, then does the same with the page it was on. It goes with
+/// the page B put it on, to the Trash if that one is gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775() {
+    for (a_moves, b_moves) in [(true, true), (true, false), (false, true), (false, false)] {
+        let (a, b, page, [one, _]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        a.block(&other, "there").await;
+        met(&a, &b, &BOTH).await;
+
+        if a_moves {
+            a.move_page(&other, PERSONAL).await;
+        } else {
+            a.trash(&other).await;
+            a.delete_for_good(&other).await;
+        }
+        b.import(&a, WORK).await;
+        b.drag(&one, &other, 0).await;
+        if b_moves {
+            b.move_page(&page, PERSONAL).await;
+        } else {
+            b.trash(&page).await;
+            b.delete_for_good(&page).await;
+        }
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            let case = format!("{} {a_moves} {b_moves}", device.id);
+            let left: &[&str] = if b_moves { &["2"] } else { &[] };
+            assert_eq!(device.outline(&page).await, left, "{case}");
+            if a_moves {
+                assert_eq!(device.outline(&other).await, ["1", "there"], "{case}");
+            } else {
+                let trash = device.trash_times().await;
+                assert!(trash.contains_key("1"), "{case}: {trash:?}");
+            }
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}
+
+/// A pulled what B set on a block of a page A had moved. B, which had not
+/// heard of the move, then dragged the block onto another page. A had moved
+/// that one too, or the first one back.
+async fn a_block_set_and_dragged_off_a_page_that_had_left(other_leaves: bool) {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let target = a.block(&other, "target").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.set(&one, "kind", "from B").await;
+    a.pull(&b, &BOTH).await;
+    if other_leaves {
+        a.move_page(&other, PERSONAL).await;
+    } else {
+        a.move_page(&page, WORK).await;
+    }
+    b.drag(&one, &target, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = device.outline(&other).await;
+        assert_eq!(shown, ["target", "  1 kind=from B"], "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_on_a_block_dragged_from_one_moved_page_to_another_is_kept_7775() {
+    a_block_set_and_dragged_off_a_page_that_had_left(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_on_a_block_dragged_off_a_page_that_came_back_is_kept_7775() {
+    a_block_set_and_dragged_off_a_page_that_had_left(false).await;
 }
 
 /// Three devices that have met, with two pages in Personal: "One" of "1" and

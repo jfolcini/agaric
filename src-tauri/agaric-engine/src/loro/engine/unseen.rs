@@ -134,7 +134,8 @@ pub struct NodeTrace {
     /// When a space move brought it here ([`LoroEngine::stamp_moved_at`]).
     pub moved_at: Option<i64>,
     /// The block whose purge took it, and when that one left for another
-    /// space, if it did. `None` for a live node.
+    /// space, if it did. `None` for a live node and for one merged into its
+    /// twin, which goes on for it.
     pub purged: Option<(String, Option<i64>)>,
 }
 
@@ -840,6 +841,17 @@ impl LoroEngine {
         })
     }
 
+    /// Those of `block_ids` that a delete of this device's took from this doc
+    /// last.
+    pub fn taken_here(&self, block_ids: &HashSet<&str>) -> Vec<String> {
+        let own = self.doc.peer_id();
+        let here = |purges: &Vec<Purge>| purges.last().is_some_and(|last| last.op.peer == own);
+        let purges = self.purges(block_ids).into_iter();
+        purges
+            .filter_map(|(id, p)| here(&p).then_some(id))
+            .collect()
+    }
+
     /// Write `write` onto the live node of `block_id`. A `Place` goes through
     /// [`Self::place_after`].
     pub fn apply_block_write(
@@ -1309,7 +1321,9 @@ impl<'a> OwnWrites<'a> {
             let map = &self.as_written((BLOCK_TAGS_ROOT, block_id), map, &key)?;
             if let Ok(id) = read_string(map, &key) {
                 on.push(BlockWrite::Tag { id, on: true });
-            } else if let Some(id) = self.tag_then(block_id, map, &key)? {
+            } else if let Some(op) = self.touched.key(&map.id(), &key)
+                && let Some(id) = self.tag_before(op, block_id, &key)?
+            {
                 off.push(BlockWrite::Tag { id, on: false });
             }
         }
@@ -1462,18 +1476,6 @@ impl<'a> OwnWrites<'a> {
     fn stands(&self, map: &LoroMap, key: &str) -> bool {
         let editor = map.get_last_editor(key);
         !self.standing || editor.is_none_or(|peer| peer == self.engine.doc.peer_id())
-    }
-
-    /// The tag `key` of `map`, `block_id`'s, named before this device took it
-    /// off.
-    fn tag_then(
-        &mut self,
-        block_id: &str,
-        map: &LoroMap,
-        key: &str,
-    ) -> Result<Option<String>, AppError> {
-        let taken_off = self.touched.key(&map.id(), key);
-        taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key))
     }
 
     /// The tag `key` named on `block_id` right before this device's `op`.

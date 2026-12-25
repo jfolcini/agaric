@@ -13,7 +13,7 @@ use super::super::*;
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
 use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
-use agaric_engine::apply::loro_apply::{doc_with, engine_block_content, resolve_doc_space};
+use agaric_engine::apply::loro_apply::{engine_block_content, resolve_doc_space};
 use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
 use agaric_store::space::{SpaceId, SpaceScope};
 
@@ -1498,13 +1498,13 @@ pub async fn delete_blocks_by_ids_inner(
     // above stands as the durable outcome.
     let state = materializer.loro_state();
     for (op_record, cohort, delete_space_id) in &delete_fanout {
-        record_one_of_several(&mut tx, &state.registry, op_record).await?;
         crate::materializer::dispatch_delete_descendants(
             op_record,
             cohort,
             delete_space_id.as_ref(),
             state,
         );
+        record_one_of_several(&mut tx, &state.registry, op_record).await?;
     }
 
     tx.commit_and_dispatch(materializer).await?;
@@ -1857,7 +1857,8 @@ fn purge_op_payload(
 /// cascade has run, so neither could be recovered then).
 /// `engine_apply(PurgeBlock)` removes a block's
 /// `blocks`/`block_properties`/`block_tags` entries from the LoroDoc; it is
-/// per-block-id, so the whole captured cohort is driven. Mirrors the
+/// per-block-id, so the whole captured cohort is driven, in each doc that holds
+/// the block: between two docs of a pull a moved page can be in both. Mirrors the
 /// delete/restore fan-out. A no-space root is a no-op; the SQL cascade stands
 /// as the durable outcome.
 ///
@@ -1870,14 +1871,12 @@ fn purge_op_payload(
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
     for (op_record, cohort, purge_space_id) in fanout {
-        let Some(space_id) = purge_space_id else {
+        if purge_space_id.is_none() {
             continue;
-        };
+        }
         for cohort_id in cohort {
-            let block_id = BlockId::from_trusted(cohort_id);
-            let doc = doc_with(&state.registry, &block_id, None, space_id.clone());
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-                block_id,
+                block_id: BlockId::from_trusted(cohort_id),
                 space_id: None,
                 descendants: Vec::new(),
                 page_id: None,
@@ -1886,14 +1885,16 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 "{}/{}#cohort/{}",
                 op_record.device_id, op_record.seq, cohort_id,
             );
-            agaric_engine::merge::engine_apply(
-                &op_id,
-                &payload,
-                &op_record.device_id,
-                &doc,
-                &op_record.created_at.to_string(),
-                state,
-            );
+            for doc in state.registry.spaces_containing(cohort_id) {
+                agaric_engine::merge::engine_apply(
+                    &op_id,
+                    &payload,
+                    &op_record.device_id,
+                    &doc,
+                    &op_record.created_at.to_string(),
+                    state,
+                );
+            }
         }
     }
     for cohort_id in fanout.iter().flat_map(|(_, cohort, _)| cohort) {
@@ -1946,8 +1947,7 @@ struct TrashCascadeRoot {
     block_type: String,
 }
 
-/// C9 — derive cascade roots from the op-log when one exists,
-/// falling back to the structural heuristic only for op-less tombstones.
+/// C9 — derive cascade roots from the op log, and from the tree.
 ///
 /// Production deletes go through `delete_block_inner`, which appends one
 /// `DeleteBlock` op per root with `op.created_at == blocks.deleted_at`
@@ -1968,12 +1968,10 @@ struct TrashCascadeRoot {
 /// monotonic across pool connections, so a pure structural test could
 /// never be made collision-safe; the op id is authoritative.
 ///
-/// The structural fallback (the `OR NOT EXISTS(delete_block op)` branch)
-/// is retained ONLY for tombstones with no `delete_block` op at all —
-/// op-less soft-deletes from recovery, legacy data, or the low-level
-/// `cascade_soft_delete` primitive (which does not append to `op_log`).
-/// For those there is no op id to key on, so the original parent-vs-self
-/// `deleted_at` comparison remains the best available signal.
+/// The structural test beside it is the one `list_trash` shows entries by. It
+/// names the tombstones no op here has the time of: another device's delete,
+/// whether or not this one deleted the block too, and op-less ones from
+/// recovery or legacy data.
 /// #2037 pt2: select `block_type` so each per-root dispatch can narrow
 /// the rebuild fan-out for a CONTENT root.
 async fn select_trash_cascade_roots_in_tx(
@@ -1990,18 +1988,10 @@ async fn select_trash_cascade_roots_in_tx(
                AND o.block_id = b.id \
                AND o.created_at = b.deleted_at \
            ) \
-           OR ( \
-             NOT EXISTS ( \
-               SELECT 1 FROM op_log o \
-               WHERE o.op_type = 'delete_block' AND o.block_id = b.id \
-             ) \
-             AND ( \
-               b.parent_id IS NULL \
-               OR NOT EXISTS ( \
-                 SELECT 1 FROM blocks p \
-                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
-               ) \
-             ) \
+           OR b.parent_id IS NULL \
+           OR NOT EXISTS ( \
+             SELECT 1 FROM blocks p \
+             WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
            ) \
          )"
     )
@@ -2434,8 +2424,10 @@ async fn restore_in_engine(
 ) -> Result<(), AppError> {
     for (op_record, cohort, ancestors) in restore_fanout {
         let restored = [&cohort[..], ancestors].concat();
-        record_restored(tx, &state.registry, &restored).await?;
         crate::materializer::dispatch_restored(tx, op_record, cohort, ancestors, None, state).await;
+        let engine = (&state.registry, op_record.device_id.as_str());
+        let restore = serde_json::from_str(&op_record.payload)?;
+        record_restored(tx, engine, &restore, &restored).await?;
         crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
     }
     Ok(())

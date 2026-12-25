@@ -670,11 +670,11 @@ pub async fn apply_op_tx_with_mode(
             apply_property_def_op(conn, state, record, op_type).await?;
         }
     }
-    if let Some(waiting) = waiting {
-        Box::pin(waiting.record(conn)).await?;
-    }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
+    if !replay {
+        Box::pin(record_on_deferred(conn, state, record, waiting, &effects)).await?;
+    }
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
     // atomically with the block mutations. A no-op for op types that cannot
@@ -847,12 +847,28 @@ async fn apply_restore_block_op(
         &effects.restored_ancestors,
     )
     .await?;
-    if !replay {
-        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
-        super::awaiting_move::record_restored(conn, &state.registry, &restored).await?;
-    }
 
     Ok(PreOpState::Deferred)
+}
+
+/// Record for the sweep what the op wrote on blocks that wait for it.
+async fn record_on_deferred(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    record: &OpRecord,
+    waiting: Option<super::awaiting_move::WaitingWrite>,
+    effects: &ApplyEffects,
+) -> Result<(), AppError> {
+    if let Some(waiting) = waiting {
+        waiting.record(conn, &state.registry).await?;
+    }
+    if record.op_type != OpType::RestoreBlock.as_str() {
+        return Ok(());
+    }
+    let restore: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
+    let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
+    let engine = (&state.registry, record.device_id.as_str());
+    super::awaiting_move::record_restored(conn, engine, &restore, &restored).await
 }
 
 /// The space whose engine shows the cascade of a replayed delete or restore.

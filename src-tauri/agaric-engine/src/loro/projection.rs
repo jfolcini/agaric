@@ -218,13 +218,15 @@ pub async fn reproject_dense_tail(
 }
 
 /// The oracle for [`reproject_dense_tail`]: the whole-group write it replaces
-/// must find every rank already in place.
+/// must find every rank from index `first_new` on already in place.
 #[cfg(any(test, feature = "test-util"))]
 pub(crate) async fn assert_dense_positions(
     conn: &mut SqliteConnection,
     ordered_block_ids: &[String],
+    first_new: usize,
 ) -> Result<(), AppError> {
-    let rewritten = write_dense_ranks(conn, ordered_block_ids, 0).await?;
+    let tail = &ordered_block_ids[first_new..];
+    let rewritten = write_dense_ranks(conn, tail, first_new).await?;
     assert_eq!(
         rewritten, 0,
         "reprojecting the tail left {rewritten} sibling(s) off the rank the whole-group \
@@ -6190,7 +6192,7 @@ mod tests {
             .expect("tail");
 
         assert!(written);
-        assert_dense_positions(&mut conn, &order)
+        assert_dense_positions(&mut conn, &order, 0)
             .await
             .expect("every rank is the engine's");
     }
@@ -6203,7 +6205,7 @@ mod tests {
         let mut conn = pool.acquire().await.expect("acquire");
         let mut order = five_ranked_children(&mut conn).await;
         order.swap(1, 2);
-        let _ = assert_dense_positions(&mut conn, &order).await;
+        let _ = assert_dense_positions(&mut conn, &order, 0).await;
     }
 
     /// Under the inbound tx's `defer_foreign_keys = ON`, a block may be

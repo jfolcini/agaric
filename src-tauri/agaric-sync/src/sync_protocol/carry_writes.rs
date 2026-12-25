@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    RecordedWrite, record_what_the_moves_lacked, record_writes, recorded_writes,
+    RecordedWrite, record_unseen, record_what_the_moves_lacked, recorded_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
@@ -68,11 +68,17 @@ pub(super) async fn record_unseen_writes(
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
     let rewritten = project_purged_subtrees(tx, engine, &placed).await?;
+    let mut by_block: BTreeMap<&str, (bool, Vec<RecordedWrite>)> = BTreeMap::new();
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
         let writes = recorded(space_id, block.came_at, &block.writes);
-        record_writes(tx, &block.block_id, edited, &writes).await?;
+        let entry = by_block.entry(&block.block_id).or_default();
+        entry.0 |= edited;
+        entry.1.extend(writes);
+    }
+    for (block_id, (edited, writes)) in by_block {
+        record_unseen(tx, block_id, edited, writes).await?;
     }
     Ok(rewritten)
 }
@@ -108,6 +114,7 @@ fn recorded(space_id: &SpaceId, came_at: i64, writes: &[BlockWrite]) -> Vec<Reco
     let one = |write: &BlockWrite| RecordedWrite {
         space_id: space_id.as_str().to_owned(),
         came_at,
+        in_doc: false,
         write: write.clone(),
     };
     writes.iter().map(one).collect()
@@ -243,7 +250,8 @@ pub(super) async fn settle_what_moved(
         .map(|block| block.id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
-    let fates = registry.fates_of(&unheld);
+    let mut fates = registry.fates_of(&unheld);
+    keep_what_was_put_elsewhere(registry, &mut deferred, &mut fates);
     let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
     changed.extend(apply_writes(tx, engines, device_id, &deferred, &seeded).await?);
     let mut known = HashSet::new();
@@ -311,6 +319,33 @@ async fn keep_places_to_come(
     let blocks: Vec<BlockId> = kept.iter().map(|id| BlockId::from_trusted(id)).collect();
     rederive_under(tx, &blocks).await?;
     Ok(kept)
+}
+
+/// This device moved or purged the page a block was on after it had put the
+/// block on a page that waits, which no doc shows: the block went from the doc
+/// with the first, and still goes to the other, or to the Trash with it.
+fn keep_what_was_put_elsewhere(
+    registry: &LoroEngineRegistry,
+    deferred: &mut [Deferred],
+    fates: &mut HashMap<String, Fate>,
+) {
+    let put_here = |recorded: &RecordedWrite| {
+        recorded.came_at == i64::MAX && matches!(recorded.write, BlockWrite::Place { .. })
+    };
+    let mut put: Vec<&mut Deferred> = deferred
+        .iter_mut()
+        .filter(|block| {
+            fates
+                .get(&block.id)
+                .is_some_and(|fate| *fate != Fate::OnItsWay)
+        })
+        .filter(|block| block.writes.iter().any(put_here))
+        .collect();
+    let taken = registry.taken_here(&put.iter().map(|block| block.id.as_str()).collect());
+    for block in put.iter_mut().filter(|block| taken.contains(&block.id)) {
+        block.edited = true;
+        fates.insert(block.id.clone(), Fate::LeftBehind { page_held: false });
+    }
 }
 
 /// Seed each of `deferred` that this device put under a block of a page that
@@ -562,10 +597,14 @@ async fn writes_to_apply(
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
+        in_doc,
         write,
         ..
     } in last
     {
+        if *in_doc {
+            continue;
+        }
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 defined_alike(tx, from, space_id.as_str(), key).await?

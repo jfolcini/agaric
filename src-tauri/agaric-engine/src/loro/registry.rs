@@ -253,16 +253,17 @@ pub fn latest_move(copies: &[(SpaceId, Option<i64>)]) -> Option<&SpaceId> {
 }
 
 /// What became of a block no engine holds ([`LoroEngineRegistry::fates_of`]).
-/// Ordered by what is left of it.
+/// The last one counts where nodes of the block differ: a node left behind can
+/// have been brought to its page since, and that one purged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fate {
-    /// Purged for good.
-    Purged,
     /// Its page moved without it: the move had not seen the block there.
     LeftBehind {
         /// Some engine still holds that page.
         page_held: bool,
     },
+    /// Purged for good.
+    Purged,
     /// Its page moved to a space whose doc has not landed here yet.
     OnItsWay,
 }
@@ -1013,6 +1014,18 @@ impl LoroEngineRegistry {
             *known = (*known).max(fate);
         }
         fates
+    }
+
+    /// Those of `block_ids` that a delete of this device's took from a doc
+    /// last. The caller must hold no engine guard.
+    pub fn taken_here(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> std::collections::HashSet<String> {
+        self.probe_engines(|engine| Some(engine.taken_here(block_ids)))
+            .into_iter()
+            .flat_map(|(_, ids)| ids)
+            .collect()
     }
 
     /// The registered space and block whose engine holds an entry for

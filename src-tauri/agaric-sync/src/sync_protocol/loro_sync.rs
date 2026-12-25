@@ -324,10 +324,7 @@ pub async fn prepare_outgoing(
     // an export that changes nothing leaves the space clean.
     let live_block_ids: Vec<String> =
         registry.with_engine(space_id, device_id, |engine| engine.live_block_ids())??;
-    let stale: Vec<String> = live_block_ids
-        .into_iter()
-        .filter(|id| sql_deleted.contains(id))
-        .collect();
+    let stale = trashed_in_rows_alone(registry, space_id, live_block_ids, sql_deleted);
     if !stale.is_empty() {
         let settled =
             mirror_sql_tombstones_onto_engine(pool, registry, space_id, device_id, &stale)
@@ -398,6 +395,25 @@ pub async fn prepare_outgoing(
             }))
         }
     }
+}
+
+/// Those of `live`, live in `space_id`'s doc, that SQL has in the Trash. The
+/// rows of a block in several docs are those of the copy moved last, and say
+/// nothing of the others.
+fn trashed_in_rows_alone(
+    registry: &LoroEngineRegistry,
+    space_id: &SpaceId,
+    mut live: Vec<String>,
+    sql_deleted: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    live.retain(|id| {
+        let newest = |copies: &[(SpaceId, Option<i64>)]| {
+            let last = agaric_engine::loro::registry::latest_move(copies);
+            last.is_none_or(|last| last == space_id)
+        };
+        sql_deleted.contains(id) && newest(&registry.copies_of(id))
+    });
+    live
 }
 
 /// Those of `ids` in SQL's Trash, each with its time there.
@@ -1565,13 +1581,26 @@ async fn defer_doubled_blocks(
     }
     let mut swept = Vec::new();
     for (newest, ids) in elsewhere {
-        let (states, _, _) = read_projection_states(registry, device_id, &newest, &ids, &[])?;
         let engine = (registry, device_id, &newest);
-        let tombstones = project_passes_abc(&mut *tx, engine, &ids, &states).await?;
+        let (ids, tombstones) = project_from_doc(tx, engine, ids).await?;
         super::carry_writes::rederive_under(tx, &ids).await?;
         swept.push((newest, tombstones));
     }
     Ok(swept)
+}
+
+/// Write the rows of `ids` from the doc `engine` names, parents first. Returns
+/// them in that order, and Pass C's swept tombstones.
+async fn project_from_doc(
+    tx: &mut sqlx::SqliteConnection,
+    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    mut ids: Vec<agaric_core::ulid::BlockId>,
+) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<String>), AppError> {
+    let (registry, device_id, space_id) = engine;
+    registry.with_engine(space_id, device_id, |doc| doc.sort_parents_first(&mut ids))?;
+    let (states, _, _) = read_projection_states(registry, device_id, space_id, &ids, &[])?;
+    let swept = project_passes_abc(tx, engine, &ids, &states).await?;
+    Ok((ids, swept))
 }
 
 /// Passes A, B and C over `changed_blocks` of `space_id`'s doc, in the order
@@ -1710,9 +1739,7 @@ pub(super) async fn reproject_rows(
     let (registry, _) = engines;
     let mut changed = Vec::new();
     for (space_id, ids) in by_space {
-        let (states, _, _) = read_projection_states(registry, device_id, &space_id, &ids, &[])?;
-        let swept =
-            project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
+        let (ids, swept) = project_from_doc(tx, (registry, device_id, &space_id), ids).await?;
         tombstone_in_engine(tx, engines, device_id, &space_id, &swept).await?;
         changed.extend(ids);
     }

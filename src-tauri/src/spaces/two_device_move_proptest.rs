@@ -14,7 +14,7 @@
 //! nothing B did is lost. A pull cut off after the new space's doc shows A's
 //! copy until the next one, so what B then writes is checked by itself.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use proptest::prelude::*;
 use tokio::runtime::Runtime;
@@ -22,20 +22,20 @@ use tokio::runtime::Runtime;
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::tests::deferred_purges;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
+use super::two_device_trash_steps::{TrashStep, a_purge, a_trash_step};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_store::space::SpaceId;
 
 // Each case builds two vaults and runs the real commands and import path.
 const CASES: u32 = 48;
-const SPACES: usize = 3;
+pub(super) const SPACES: usize = 3;
 const PAGES: usize = 2;
 const KEYS: [&str; 2] = ["kind", "stage"];
 
 /// `block` counts through the blocks the device shows, `under` through its
 /// pages and then those blocks.
 #[derive(Debug, Clone)]
-enum Op {
+pub(super) enum Op {
     Move {
         page: usize,
         to: usize,
@@ -77,6 +77,7 @@ enum Op {
     Restore,
     /// The device's last op it has not undone.
     Undo,
+    InTrash(TrashStep),
 }
 
 #[derive(Debug, Clone)]
@@ -91,11 +92,11 @@ struct Round {
     pull: Option<(bool, bool, Vec<usize>)>,
 }
 
-fn a_move() -> impl Strategy<Value = Op> {
+pub(super) fn a_move() -> impl Strategy<Value = Op> {
     (0..PAGES, 0..SPACES).prop_map(|(page, to)| Op::Move { page, to })
 }
 
-fn a_write() -> impl Strategy<Value = Op> {
+pub(super) fn a_write() -> impl Strategy<Value = Op> {
     let block = || 0..6_usize;
     prop_oneof![
         3 => block().prop_map(|block| Op::Edit { block }),
@@ -111,8 +112,25 @@ fn a_write() -> impl Strategy<Value = Op> {
     ]
 }
 
-fn a_move_or_a_write() -> impl Strategy<Value = Op> {
+pub(super) fn a_move_or_a_write() -> impl Strategy<Value = Op> {
     prop_oneof![4 => a_move(), 4 => a_write(), 1 => Just(Op::Undo)]
+}
+
+fn a_write_or_a_trash_step() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        3 => a_write(),
+        2 => (0..6_usize).prop_map(|block| Op::Trash { block }),
+        1 => Just(Op::Undo),
+        5 => a_trash_step().prop_map(Op::InTrash),
+    ]
+}
+
+fn a_move_or_a_trash_step() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        3 => a_move(),
+        7 => a_write_or_a_trash_step(),
+        1 => a_purge().prop_map(Op::InTrash),
+    ]
 }
 
 fn round<A, B>(on_a: impl Fn() -> A, on_b: impl Fn() -> B) -> impl Strategy<Value = Round>
@@ -142,26 +160,60 @@ where
 }
 
 #[derive(Clone)]
-struct Notes {
-    pages: Vec<BlockId>,
-    blocks: Vec<BlockId>,
-    tag: BlockId,
+pub(super) struct Notes {
+    pub(super) pages: Vec<BlockId>,
+    pub(super) blocks: Vec<BlockId>,
+    pub(super) tag: BlockId,
     /// Counts the ops, so each text and value is written once.
-    ops: usize,
+    pub(super) ops: usize,
     /// The last op of each device before the first round.
-    before: HashMap<&'static str, i64>,
-    /// What was last written of each block's text, properties, task state and
-    /// tag: `(block, column or key)` to value.
-    written: HashMap<(BlockId, &'static str), Option<String>>,
+    pub(super) before: HashMap<&'static str, i64>,
+    /// What was last written of each block's text, properties, task state, tag
+    /// and place: `(block, column or key)` to value.
+    pub(super) written: Values,
+    replaced: Replaced,
     /// The parent each device last gave a block of its own, and whether it left
     /// it in the Trash.
-    left_at: HashMap<String, (String, bool)>,
+    pub(super) left_at: HashMap<String, (String, bool)>,
     /// The devices that dragged a block: another's block beside it has no
     /// place of its own among the others then.
-    dragged: Vec<&'static str>,
+    pub(super) dragged: Vec<&'static str>,
     /// The one device that writes on each block; empty when all do on any.
-    writer: HashMap<BlockId, &'static str>,
+    pub(super) writer: HashMap<BlockId, &'static str>,
 }
+
+/// The texts and property values a device has written over, each its own. None
+/// may be what the devices end with: whoever wrote over it had seen it.
+#[derive(Clone, Default)]
+struct Replaced {
+    values: HashSet<(BlockId, &'static str, String)>,
+    /// What each device wrote last.
+    last: HashMap<(&'static str, BlockId, &'static str), String>,
+    /// Deleted for good on a device: another one's copy can come back with its
+    /// page.
+    purged: HashSet<BlockId>,
+}
+
+impl Replaced {
+    fn note(&mut self, dev: &'static str, shown: &Values, written: &Values) {
+        for ((block, slot), value) in written {
+            if *slot != "text" && !KEYS.contains(slot) {
+                continue;
+            }
+            let last = self.last.remove(&(dev, block.clone(), *slot));
+            let shown = shown.get(&(block.clone(), *slot)).cloned().flatten();
+            for old in last.into_iter().chain(shown) {
+                self.values.insert((block.clone(), *slot, old));
+            }
+            if let Some(value) = value {
+                self.values.remove(&(block.clone(), *slot, value.clone()));
+                self.last.insert((dev, block.clone(), *slot), value.clone());
+            }
+        }
+    }
+}
+
+pub(super) type Values = HashMap<(BlockId, &'static str), Option<String>>;
 
 /// The blocks a device has, live or in its Trash, and the space of each.
 struct Shown {
@@ -171,7 +223,7 @@ struct Shown {
 
 impl Notes {
     /// The pages of `a`, two blocks on each, before any other device has them.
-    async fn on(a: &Device) -> Self {
+    pub(super) async fn on(a: &Device) -> Self {
         let mut notes = Notes {
             pages: Vec::new(),
             blocks: Vec::new(),
@@ -179,6 +231,7 @@ impl Notes {
             ops: 0,
             before: HashMap::new(),
             written: HashMap::new(),
+            replaced: Replaced::default(),
             left_at: HashMap::new(),
             dragged: Vec::new(),
             writer: HashMap::new(),
@@ -202,17 +255,12 @@ impl Notes {
     }
 
     /// `dev` can undo what it does from now on, and nothing before.
-    async fn starts(&mut self, dev: &Device) {
-        let last =
-            sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
-                .bind(dev.id)
-                .fetch_one(&dev.pool)
-                .await
-                .unwrap();
+    pub(super) async fn starts(&mut self, dev: &Device) {
+        let last = dev.last_op().await;
         self.before.insert(dev.id, last);
     }
 
-    fn may_write(&self, dev: &Device, block: &BlockId) -> bool {
+    pub(super) fn may_write(&self, dev: &Device, block: &BlockId) -> bool {
         self.writer
             .get(block)
             .is_none_or(|writer| *writer == dev.id)
@@ -223,11 +271,8 @@ impl Notes {
             live: Vec::new(),
             trashed: Vec::new(),
         };
-        for block in self
-            .blocks
-            .iter()
-            .filter(|block| self.may_write(dev, block))
-        {
+        let own = self.blocks.iter();
+        for block in own.filter(|block| self.may_write(dev, block)) {
             let row: Option<(Option<String>, Option<i64>)> =
                 sqlx::query_as("SELECT space_id, deleted_at FROM blocks WHERE id = ?")
                     .bind(block.as_str())
@@ -244,19 +289,89 @@ impl Notes {
         shown
     }
 
-    async fn run(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
+    pub(super) async fn run(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
+        let head = dev.last_op().await;
+        let shown = self.texts_and_values(dev).await;
+        let were_in = self.where_each_is(dev).await;
+        self.run_op(dev, spaces, op).await;
+        let written = self.writes_after(dev, head).await;
+        self.replaced.note(dev.id, &shown, &written);
+        for (slot, now) in self.where_each_is(dev).await {
+            if dev.under_trashed(&slot.0).await {
+                // It goes where that goes.
+                self.written.remove(&slot);
+            } else if now.as_deref() == Some("the page") && were_in.get(&slot) != Some(&now) {
+                // It came out of the Trash with what the op names.
+                self.written.insert(slot, now);
+            }
+        }
+        self.written.extend(written);
+        for block in &self.blocks {
+            if dev.row(block).await.is_none() {
+                self.replaced.purged.insert(block.clone());
+            }
+        }
+    }
+
+    async fn where_each_is(&self, dev: &Device) -> Values {
+        let blocks = self.pages.iter().chain(&self.blocks);
+        let slots: Vec<_> = blocks.map(|block| (block.clone(), "in")).collect();
+        dev.values(slots.iter()).await
+    }
+
+    async fn texts_and_values(&self, dev: &Device) -> Values {
+        let slots: Vec<(BlockId, &str)> = self
+            .blocks
+            .iter()
+            .flat_map(|block| {
+                let slots = ["text"].into_iter().chain(KEYS);
+                slots.map(|slot| (block.clone(), slot))
+            })
+            .collect();
+        dev.values(slots.iter()).await
+    }
+
+    /// No text or property value on `dev` is one a device had written over.
+    async fn assert_nothing_replaced_is_back(&self, dev: &Device) {
+        for ((block, slot), value) in self.texts_and_values(dev).await {
+            if let Some(value) = value
+                && !self.replaced.purged.contains(&block)
+            {
+                let back = self.replaced.values.contains(&(block, slot, value.clone()));
+                assert!(!back, "{}: {slot} {value:?} was written over", dev.id);
+            }
+        }
+    }
+
+    async fn run_op(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
         self.ops += 1;
         let text = format!("{} op {}", dev.id, self.ops);
         let Shown { live, trashed } = self.shown(dev).await;
         let picked = |n: usize| live.get(n % live.len().max(1));
         let mut targets = Vec::new();
         for page in &self.pages {
-            let space = dev.row(page).await.and_then(|(_, space)| space);
-            targets.push((page.clone(), space));
+            if !dev.trashed_or_purged(page).await {
+                let space = dev.row(page).await.and_then(|(_, space)| space);
+                targets.push((page.clone(), space));
+            }
         }
         targets.extend(live.iter().cloned());
+        if let Op::InTrash(step) = op {
+            let shown: Vec<BlockId> = live.into_iter().map(|(block, _)| block).collect();
+            return step
+                .run(dev, self.before[dev.id], &self.pages, &shown)
+                .await;
+        }
+        if targets.is_empty() {
+            return;
+        }
         match *op {
-            Op::Move { page, to } => dev.move_page(&self.pages[page], spaces[to]).await,
+            Op::Move { page, to } => {
+                let page = &self.pages[page];
+                if !dev.trashed_or_purged(page).await {
+                    dev.move_page(page, spaces[to]).await;
+                }
+            }
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];
                 let block = dev.block(under, &text).await;
@@ -275,24 +390,19 @@ impl Notes {
                     return;
                 };
                 let (under, to) = &targets[under % targets.len()];
-                if from == to {
-                    let dragged = dev.try_drag(block, under, slot).await;
-                    if dragged {
-                        // Dragged to where it is, it changes no row.
-                        self.left_at.remove(block.as_str());
-                    }
+                if from == to && dev.try_drag(block, under, slot).await {
+                    // Dragged to where it is, it changes no row.
+                    self.left_at.remove(block.as_str());
                 }
             }
             Op::Edit { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.edit(block, &text).await;
-                    self.written.insert((block.clone(), "text"), Some(text));
                 }
             }
             Op::Set { block, key } => {
                 if let Some((block, _)) = picked(block) {
                     dev.set(block, KEYS[key], &text).await;
-                    self.written.insert((block.clone(), KEYS[key]), Some(text));
                 }
             }
             Op::Unset { block, key } => {
@@ -300,43 +410,44 @@ impl Notes {
                     && dev.has_key(block, KEYS[key]).await
                 {
                     dev.unset(block, KEYS[key]).await;
-                    self.written.insert((block.clone(), KEYS[key]), None);
                 }
             }
             Op::Task { block, done } => {
                 if let Some((block, _)) = picked(block) {
                     let state = if done { "DONE" } else { "TODO" };
                     dev.task(block, state).await;
-                    let state = Some(state.to_owned());
-                    self.written.insert((block.clone(), "todo_state"), state);
                 }
             }
             Op::Tag { block } => {
                 if let Some((block, space)) = picked(block) {
                     if dev.has_tag(block, &self.tag).await {
                         dev.untag(block, &self.tag).await;
-                        self.written.insert((block.clone(), "tag"), None);
                     } else if space.as_deref() == Some(SPACE_PERSONAL_ULID) {
                         dev.add_tag(block, &self.tag).await;
-                        let tag = Some(self.tag.to_string());
-                        self.written.insert((block.clone(), "tag"), tag);
                     }
                 }
             }
-            Op::Undo => dev.try_undo(self.before[dev.id]).await,
+            Op::Undo => {
+                dev.try_undo(self.before[dev.id]).await;
+            }
             Op::Trash { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
                 }
             }
+            Op::InTrash(_) => unreachable!("run above"),
         }
     }
 
-    /// Each page and block is in one doc, once, with its row filed there, and
-    /// nothing waits.
-    async fn assert_settled(&self, dev: &Device) {
+    /// Each page and block is in one doc, once, with its row filed there, or
+    /// deleted for good, and nothing waits.
+    pub(super) async fn assert_settled(&self, dev: &Device) {
         for block in self.pages.iter().chain(&self.blocks) {
             let holders = dev.holders(block);
+            if dev.row(block).await.is_none() {
+                assert_eq!(holders, [""; 0], "{}: {block} was deleted for good", dev.id);
+                continue;
+            }
             assert_eq!(holders.len(), 1, "{}: one doc holds {block}", dev.id);
             assert_eq!(
                 dev.nodes(&holders[0], block),
@@ -365,28 +476,43 @@ impl Notes {
         );
     }
 
-    async fn assert_written(&self, dev: &Device) {
-        for ((block, what), value) in &self.written {
-            if !self.may_write(dev, block) {
-                continue;
+    /// What `dev`'s ops after `head` wrote.
+    async fn writes_after(&self, dev: &Device, head: i64) -> Values {
+        let slots: Vec<(String, String)> = sqlx::query_as(
+            "SELECT block_id, CASE op_type WHEN 'edit_block' THEN 'text' \
+                 WHEN 'add_tag' THEN 'tag' WHEN 'remove_tag' THEN 'tag' \
+                 WHEN 'create_block' THEN 'in' WHEN 'delete_block' THEN 'in' \
+                 WHEN 'restore_block' THEN 'in' WHEN 'move_block' THEN 'under' \
+                 ELSE json_extract(payload, '$.key') END AS slot \
+             FROM op_log WHERE device_id = ? AND seq > ? AND slot IS NOT NULL",
+        )
+        .bind(dev.id)
+        .bind(head)
+        .fetch_all(&dev.pool)
+        .await
+        .unwrap();
+        let mut noted = HashSet::new();
+        for (block, slot) in slots {
+            let what = ["text", "todo_state", "tag", "in", "under"]
+                .into_iter()
+                .chain(KEYS);
+            if let Some(what) = what.into_iter().find(|what| *what == slot) {
+                noted.insert((BlockId::from_trusted(&block), what));
             }
-            let shown: Option<String> = sqlx::query_scalar(
-                "SELECT CASE ?2 \
-                     WHEN 'text' THEN b.content \
-                     WHEN 'todo_state' THEN b.todo_state \
-                     WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
-                     ELSE (SELECT value_text FROM block_properties \
-                           WHERE block_id = b.id AND key = ?2) END \
-                 FROM blocks b WHERE b.id = ?1",
-            )
-            .bind(block.as_str())
-            .bind(what)
-            .fetch_optional(&dev.pool)
-            .await
-            .unwrap()
-            .unwrap_or_else(|| panic!("{}: {block} is gone", dev.id));
-            assert_eq!(&shown, value, "{}: {what} of {block}", dev.id);
         }
+        dev.values(noted.iter()).await
+    }
+
+    /// A block left on the page is in the Trash all the same where what it is
+    /// under is.
+    async fn assert_written(&self, dev: &Device) {
+        let mut shown = dev.values(self.written.keys()).await;
+        for (slot, value) in &self.written {
+            if value.as_deref() == Some("the page") && dev.under_trashed(&slot.0).await {
+                shown.insert(slot.clone(), value.clone());
+            }
+        }
+        assert_eq!(shown, self.written, "{}", dev.id);
     }
 
     /// What `dev` shows of each page, and which blocks are in its Trash.
@@ -396,6 +522,10 @@ impl Notes {
             outlines.push(dev.outline(page).await);
         }
         let mut trashed = self.shown(dev).await.trashed;
+        for page in &self.pages {
+            let at = dev.trashed_at(page).await;
+            trashed.extend(at.map(|at| (page.clone(), at)));
+        }
         trashed.sort_by(|(a, _), (b, _)| a.as_str().cmp(b.as_str()));
         (outlines, trashed)
     }
@@ -421,46 +551,76 @@ impl Device {
         }
     }
 
-    /// Undo the last op after `before`, unless another device's write is in its way.
-    async fn try_undo(&self, before: i64) {
-        let last: Option<i64> = sqlx::query_scalar(
-            "SELECT MAX(o.seq) FROM op_log o WHERE o.device_id = ?1 AND o.is_undo = 0 AND o.seq > ?2 \
-             AND NOT EXISTS (SELECT 1 FROM op_log u \
-                 WHERE u.reverses_device_id = ?1 AND u.reverses_seq = o.seq)",
+    /// What it has now in each of `slots`.
+    pub(super) async fn values(
+        &self,
+        slots: impl Iterator<Item = &(BlockId, &'static str)>,
+    ) -> Values {
+        let mut values = HashMap::new();
+        for (block, what) in slots {
+            let shown: Option<Option<String>> = sqlx::query_scalar(
+                "SELECT CASE ?2 \
+                     WHEN 'text' THEN b.content \
+                     WHEN 'todo_state' THEN b.todo_state \
+                     WHEN 'in' THEN iif(b.deleted_at IS NULL, 'the page', 'the Trash') \
+                     WHEN 'under' THEN b.parent_id \
+                     WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
+                     ELSE (SELECT value_text FROM block_properties \
+                           WHERE block_id = b.id AND key = ?2) END \
+                 FROM blocks b WHERE b.id = ?1",
+            )
+            .bind(block.as_str())
+            .bind(what)
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap();
+            values.insert((block.clone(), *what), shown.flatten());
+        }
+        values
+    }
+
+    async fn last_op(&self) -> i64 {
+        sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
+            .bind(self.id)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn moved_a_page(&self, before: i64) -> bool {
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM op_log WHERE device_id = ? AND seq > ? \
+             AND json_extract(payload, '$.key') = 'space')",
         )
         .bind(self.id)
         .bind(before)
         .fetch_one(&self.pool)
         .await
-        .unwrap();
-        let Some(seq) = last else { return };
-        // Undo on a block in the Trash stays on this device (#7851).
-        let trashed: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM op_log o JOIN blocks b ON b.id = o.block_id \
-             WHERE o.device_id = ?1 AND o.seq = ?2 AND o.op_type != 'delete_block' \
-             AND b.deleted_at IS NOT NULL)",
+        .unwrap()
+    }
+
+    async fn trashed_at(&self, block: &BlockId) -> Option<i64> {
+        sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
+            .bind(block.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap()
+            .flatten()
+    }
+
+    async fn under_trashed(&self, block: &BlockId) -> bool {
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM blocks b JOIN blocks p ON p.id = b.parent_id \
+             WHERE b.id = ? AND p.deleted_at IS NOT NULL)",
         )
-        .bind(self.id)
-        .bind(seq)
+        .bind(block.as_str())
         .fetch_one(&self.pool)
         .await
-        .unwrap();
-        if trashed {
-            return;
-        }
-        let device_id = self.id.to_owned();
-        let op = agaric_store::op::OpRef { device_id, seq };
-        match crate::commands::undo_op_inner(&self.pool, self.id, &self.mat, op).await {
-            Ok(_)
-            | Err(
-                AppError::Validation { .. }
-                | AppError::InvalidOperation(_)
-                | AppError::NotFound(_)
-                | AppError::NonReversible { .. },
-            ) => {}
-            Err(e) => panic!("undo op {seq}: {e}"),
-        }
-        self.mat.flush_background().await.unwrap();
+        .unwrap()
+    }
+
+    async fn trashed_or_purged(&self, block: &BlockId) -> bool {
+        self.row(block).await.is_none() || self.trashed_at(block).await.is_some()
     }
 
     async fn has_key(&self, block: &BlockId, key: &str) -> bool {
@@ -547,11 +707,17 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         notes.assert_settled(dev).await;
     }
     assert_same_notes(&a, &b, &spaces).await;
+    // Two devices that move one page to one space keep what each wrote after its
+    // own move, not before.
+    let before = &notes.before;
+    if !(a.moved_a_page(before[a.id]).await && b.moved_a_page(before[b.id]).await) {
+        notes.assert_nothing_replaced_is_back(&a).await;
+    }
     a.mat.shutdown();
     b.mat.shutdown();
 }
 
-fn run_cases<S, F>(cases: S, run: impl Fn(S::Value) -> F)
+pub(super) fn run_cases<S, F>(cases: S, run: impl Fn(S::Value) -> F)
 where
     S: Strategy,
     F: Future<Output = ()>,
@@ -587,312 +753,12 @@ fn nothing_written_on_pages_another_device_moves_is_lost_7775() {
     check(round(a_move, a_write), true);
 }
 
-const DEVICES: [&str; 3] = ["device-A", "device-B", "device-C"];
-
-/// How a pull ends: swept, broken off after so many docs, or with the app
-/// killed inside the import of one. It boots again after a kill.
-#[derive(Debug, Clone)]
-enum End {
-    Whole,
-    Cut { after: usize, killed: bool },
-    KilledIn(usize),
-}
-
-#[derive(Debug, Clone)]
-enum Step {
-    Do(usize, Op),
-    Pull {
-        by: usize,
-        from: usize,
-        order: Vec<usize>,
-        end: End,
-    },
-    Restart(usize),
-}
-
-fn a_step(mover: BoxedStrategy<Op>, writer: BoxedStrategy<Op>) -> impl Strategy<Value = Step> {
-    let end = prop_oneof![
-        4 => Just(End::Whole),
-        3 => (0..=SPACES, any::<bool>()).prop_map(|(after, killed)| End::Cut { after, killed }),
-        1 => (0..SPACES).prop_map(End::KilledIn),
-    ];
-    let order = Just((0..SPACES).collect::<Vec<_>>()).prop_shuffle();
-    let pull = (0..DEVICES.len(), 1..DEVICES.len(), order, end).prop_map(|(by, on, order, end)| {
-        let from = (by + on) % DEVICES.len();
-        Step::Pull {
-            by,
-            from,
-            order,
-            end,
-        }
-    });
-    prop_oneof![
-        3 => mover.prop_map(|op| Step::Do(0, op)),
-        4 => (1..DEVICES.len(), writer).prop_map(|(dev, op)| Step::Do(dev, op)),
-        5 => pull,
-        1 => (0..DEVICES.len()).prop_map(Step::Restart),
-    ]
-}
-
-impl Device {
-    /// Import what this device lacks of `space`'s doc.
-    async fn receive_news(&self, from: &Device, space: &str) -> Result<(), AppError> {
-        let vv = self.registry().loro_vv(&SpaceId::from_trusted(space));
-        self.receive(from, space, vv).await
-    }
-
-    /// The app is killed inside the import of `space`'s doc: what the import
-    /// brought is in the inbox and in no other row.
-    async fn die_in_import(&self, from: &Device, space: &str) {
-        sqlx::query(
-            "CREATE TRIGGER died_7775 BEFORE DELETE ON loro_sync_inbox \
-             BEGIN SELECT RAISE(ABORT, 'died in the import'); END",
-        )
-        .execute(&self.pool)
-        .await
-        .unwrap();
-        let saved: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM loro_doc_delta")
-            .fetch_one(&self.pool)
-            .await
-            .unwrap();
-        self.receive_news(from, space)
-            .await
-            .expect_err("the import dies before its rows commit");
-        sqlx::query("DROP TRIGGER died_7775")
-            .execute(&self.pool)
-            .await
-            .unwrap();
-        // A failed import, unlike a killed one, saves what the engine took.
-        sqlx::query("DELETE FROM loro_doc_delta WHERE id > ?")
-            .bind(saved)
-            .execute(&self.pool)
-            .await
-            .unwrap();
-    }
-
-    async fn pull_until(&mut self, from: &Device, order: &[&str], end: &End) {
-        let landing = match *end {
-            End::Whole => order.len(),
-            End::Cut { after, .. } | End::KilledIn(after) => after,
-        };
-        for space in &order[..landing] {
-            self.receive_news(from, space).await.unwrap();
-        }
-        match *end {
-            End::Whole => self.end_session().await,
-            End::Cut { killed: false, .. } => {}
-            End::Cut { killed: true, .. } => self.restart().await,
-            End::KilledIn(n) => {
-                self.die_in_import(from, order[n]).await;
-                self.restart().await;
-            }
-        }
-    }
-}
-
-/// Every device pulls from every other, `times` over.
-async fn all_pull(devices: &[Device], spaces: &[&str], times: usize) {
-    for _ in 0..times {
-        for by in devices {
-            for from in devices.iter().filter(|from| from.id != by.id) {
-                by.pull(from, spaces).await;
-            }
-        }
-    }
-}
-
-impl Notes {
-    /// The parent of each block `dev` writes on and when it went to the Trash,
-    /// the live ones under one parent in their order, unless another device
-    /// dragged one.
-    async fn own_blocks(&self, dev: &Device) -> Vec<(String, String, Option<i64>)> {
-        let own = self
-            .blocks
-            .iter()
-            .filter(|block| self.may_write(dev, block));
-        let own = serde_json::to_string(&own.collect::<Vec<_>>()).unwrap();
-        sqlx::query_as(
-            "SELECT parent_id, id, deleted_at FROM blocks \
-             WHERE id IN (SELECT value FROM json_each(?)) \
-             ORDER BY deleted_at IS NOT NULL, parent_id, \
-                 CASE WHEN deleted_at IS NULL AND ? THEN position END, id",
-        )
-        .bind(own)
-        .bind(self.dragged.iter().all(|by| *by == dev.id))
-        .fetch_all(&dev.pool)
-        .await
-        .unwrap()
-    }
-}
-
-impl Notes {
-    /// What an op of `dev` changed of the places it had `before`.
-    async fn note_places(&mut self, dev: &Device, before: &[(String, String, Option<i64>)]) {
-        for row in self.own_blocks(dev).await {
-            if !before.contains(&row) || !self.left_at.contains_key(&row.1) {
-                let (mut parent, id, deleted_at) = row;
-                // A delete puts it nowhere: between the halves of a pull it can
-                // show an older place.
-                let before = before.iter().find(|(_, block, _)| *block == id);
-                if let (Some((shown, ..)), Some((left, _))) = (before, self.left_at.get(&id))
-                    && *shown == parent
-                {
-                    parent.clone_from(left);
-                }
-                self.left_at.insert(id, (parent, deleted_at.is_some()));
-            }
-        }
-    }
-
-    /// A block between the halves of a pull can show one that was deleted: what
-    /// is written under it then goes to the Trash with it.
-    async fn assert_places(&self, dev: &Device) {
-        let deleted = |id: &str| self.left_at.get(id).is_some_and(|(_, deleted)| *deleted);
-        for (parent, id, deleted_at) in self.own_blocks(dev).await {
-            if deleted_at.is_some() && deleted(&parent) {
-                continue;
-            }
-            if let Some(left) = self.left_at.get(&id) {
-                assert_eq!(
-                    &(parent, deleted_at.is_some()),
-                    left,
-                    "{}: {id}'s place",
-                    dev.id
-                );
-            }
-        }
-    }
-}
-
-/// What every case starts from, built once: three devices that have met.
-struct Met {
-    devices: Vec<Device>,
-    third: BlockId,
-    notes: Notes,
-}
-
-impl Met {
-    async fn new(own_blocks: bool) -> Self {
-        let mut devices = Vec::new();
-        for id in DEVICES {
-            devices.push(Device::new(id).await);
-        }
-        let third = devices[0].space("Third").await;
-        let mut notes = Notes::on(&devices[0]).await;
-        if own_blocks {
-            for (n, block) in notes.blocks.iter().enumerate() {
-                notes.writer.insert(block.clone(), DEVICES[1 + n % 2]);
-            }
-        }
-        let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
-        all_pull(&devices, &spaces, 1).await;
-        for dev in &devices {
-            notes.starts(dev).await;
-            dev.mat.flush_background().await.unwrap();
-            dev.mat.shutdown();
-        }
-        Self {
-            devices,
-            third,
-            notes,
-        }
-    }
-}
-
-/// `own_blocks`: B and C each write on blocks of their own, and neither loses
-/// anything.
-async fn run_three(met: &Met, steps: &[Step], own_blocks: bool) {
-    let mut devices = Vec::new();
-    for dev in &met.devices {
-        devices.push(dev.copied().await);
-    }
-    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, met.third.as_str()];
-    let mut notes = met.notes.clone();
-
-    let mut between_docs = [false; DEVICES.len()];
-    for step in steps {
-        let (by, from, order, end) = match step {
-            Step::Do(dev, op) => {
-                let dev = &devices[*dev];
-                if matches!(op, Op::Drag { .. }) {
-                    notes.dragged.push(dev.id);
-                }
-                let before = notes.own_blocks(dev).await;
-                notes.run(dev, &spaces, op).await;
-                notes.note_places(dev, &before).await;
-                continue;
-            }
-            Step::Restart(dev) => {
-                devices[*dev].restart().await;
-                continue;
-            }
-            Step::Pull {
-                by,
-                from,
-                order,
-                end,
-            } => (*by, *from, order, end),
-        };
-        let order: Vec<&str> = order.iter().map(|n| spaces[*n]).collect();
-        let before = notes.own_blocks(&devices[by]).await;
-        let [dev, from] = devices.get_disjoint_mut([by, from]).unwrap();
-        dev.pull_until(from, &order, end).await;
-        let whole = matches!(end, End::Whole);
-        if own_blocks && by > 0 && whole {
-            notes.assert_written(dev).await;
-            notes.assert_places(dev).await;
-            if !between_docs[by] {
-                let after = notes.own_blocks(dev).await;
-                assert_eq!(after, before, "{}: after a pull", dev.id);
-            }
-        }
-        between_docs[by] = !whole;
-    }
-
-    let mut before = Vec::new();
-    for dev in &devices {
-        before.push(notes.own_blocks(dev).await);
-    }
-    all_pull(&devices, &spaces, 3).await;
-    for (n, dev) in devices.iter().enumerate() {
-        if own_blocks && n > 0 {
-            notes.assert_written(dev).await;
-            notes.assert_places(dev).await;
-            if !between_docs[n] {
-                let after = notes.own_blocks(dev).await;
-                assert_eq!(after, before[n], "{}: at the end", dev.id);
-            }
-        }
-        notes.assert_settled(dev).await;
-        assert_same_notes(&devices[0], dev, &spaces).await;
-    }
-    for dev in &devices {
-        dev.mat.shutdown();
-    }
-}
-
-fn check_three(steps: impl Strategy<Value = Step>, own_blocks: bool) {
-    let met = Runtime::new().unwrap().block_on(Met::new(own_blocks));
-    let steps = prop::collection::vec(steps, 1..=16);
-    run_cases(steps, |steps| {
-        let met = &met;
-        async move { run_three(met, &steps, own_blocks).await }
-    });
+#[test]
+fn two_devices_that_move_trash_restore_and_undo_converge_7775() {
+    check(round(a_move_or_a_trash_step, a_move_or_a_trash_step), false);
 }
 
 #[test]
-fn three_devices_whose_syncs_break_off_converge_7775() {
-    let any = || a_move_or_a_write().boxed();
-    check_three(a_step(any(), any()), false);
-}
-
-#[test]
-fn nothing_two_devices_write_on_moved_pages_is_lost_when_syncs_break_off_7775() {
-    check_three(a_step(a_move().boxed(), a_write().boxed()), true);
-}
-
-#[test]
-fn nothing_two_devices_write_on_pages_all_three_move_is_lost_7775() {
-    let any = prop_oneof![a_move(), a_write()].boxed();
-    check_three(a_step(a_move().boxed(), any), true);
+fn nothing_trashed_restored_or_undone_on_a_moved_page_is_lost_7775() {
+    check(round(a_move, a_write_or_a_trash_step), true);
 }
