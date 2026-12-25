@@ -611,8 +611,10 @@ impl WaitingWrite {
             record_newest(conn, engine, to, false, write, None).await?;
         }
         let write = place_in(&parent, &order, id);
+        // A doc without the parent took the op and left the block where it was.
+        let in_doc = in_doc.filter(|doc| registry.spaces_containing(&parent).contains(doc));
         let to = (id, self.space_id.as_str());
-        record_newest(conn, engine, to, self.edited, write, None).await
+        record_newest(conn, engine, to, self.edited, write, in_doc).await
     }
 }
 

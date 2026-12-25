@@ -884,11 +884,9 @@ impl LoroEngine {
         out
     }
 
-    /// Sort `block_ids`, live here, each after those above it: the order the
-    /// projection of their Trash times needs.
-    pub fn sort_parents_first(&self, block_ids: &mut [agaric_core::ulid::BlockId]) {
-        let tree = self.tree();
-        block_ids.sort_by_cached_key(|id| self.tree_depth_of(id.as_str(), &tree));
+    /// How many blocks are above `block_id`, live here.
+    pub fn depth_of(&self, block_id: &str) -> usize {
+        self.tree_depth_of(block_id, &self.tree())
     }
 
     /// Number of `Node` ancestors of `block_id` (root depth = 0).

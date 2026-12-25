@@ -479,6 +479,35 @@ impl LoroEngine {
         })
     }
 
+    /// A move at `at` had brought `block_id` here, and a later one to this
+    /// same space has written its own time over that.
+    pub fn was_moved_here_before(&self, block_id: &str, at: i64) -> bool {
+        let tree = self.tree();
+        let of_block = |node: &TreeID| self.block_id_of(*node).as_deref() == Some(block_id);
+        let later = |node: &TreeID| self.node_i64(*node, FIELD_MOVED_AT) > Some(at);
+        let nodes = tree.nodes().into_iter();
+        let metas: Vec<ContainerID> = nodes
+            .filter(|node| of_block(node) && later(node))
+            .filter_map(|node| Some(tree.get_meta(node).ok()?.id()))
+            .collect();
+        if metas.is_empty() {
+            return false;
+        }
+        let ends = self.doc.oplog_vv();
+        ends.iter().any(|(peer, end)| {
+            let changes = self.doc.export_json_in_id_span(IdSpan::new(*peer, 0, *end));
+            let mut ops = changes.into_iter().flat_map(|change| change.ops);
+            ops.any(|op| match op.content {
+                JsonOpContent::Map(JsonMapOp::Insert { key, value }) => {
+                    key == FIELD_MOVED_AT
+                        && value == LoroValue::from(at)
+                        && metas.contains(&op.container)
+                }
+                _ => false,
+            })
+        })
+    }
+
     /// Those of `block_ids` that a delete of this device's took from this doc
     /// last.
     pub fn taken_here(&self, block_ids: &HashSet<&str>) -> Vec<String> {

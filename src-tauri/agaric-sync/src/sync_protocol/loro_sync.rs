@@ -1598,7 +1598,9 @@ async fn project_from_doc(
     mut ids: Vec<agaric_core::ulid::BlockId>,
 ) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<String>), AppError> {
     let (registry, device_id, space_id) = engine;
-    registry.with_engine(space_id, device_id, |doc| doc.sort_parents_first(&mut ids))?;
+    registry.with_engine(space_id, device_id, |doc| {
+        ids.sort_by_cached_key(|id| doc.depth_of(id.as_str()));
+    })?;
     let (states, _, _) = read_projection_states(registry, device_id, space_id, &ids, &[])?;
     let swept = project_passes_abc(tx, engine, &ids, &states).await?;
     Ok((ids, swept))

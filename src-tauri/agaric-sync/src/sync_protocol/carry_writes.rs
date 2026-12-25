@@ -3,9 +3,10 @@
 //!
 //! The import that takes the page out of its old doc records what the move had
 //! not seen in `sync_deferred_purges.writes` ([`record_unseen_writes`]); a
-//! local write on a block in that table, or put under one, is added to it (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull
-//! applies the record where the block is now ([`settle_what_moved`]), as
-//! writes made there, and each only once: a later move sees them.
+//! local write on a block in that table, or put under one, is added to it
+//! (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull applies
+//! the record where the block is now ([`settle_what_moved`]), as writes made
+//! there, and each only once: a later move sees them.
 //!
 //! The rule for two devices that changed the same thing: what the device that
 //! did not move the page wrote is kept, unless it has written there since. A
@@ -388,16 +389,24 @@ async fn write_in_place(
     let (registry, revert) = engines;
     let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
     let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
+    let mut across = Vec::new();
     for (space_id, id, writes) in writes {
         for write in writes {
-            if let BlockWrite::Place { parent, after } = write
-                && !registry.with_engine(space_id, device_id, |doc| doc.contains_block(parent))?
-                && let Some((from, to)) =
-                    move_across(tx, engines, device_id, id, (parent, after)).await?
-            {
-                groups.extend(from);
-                groups.insert((to, parent.clone()));
+            if let BlockWrite::Place { parent, after } = write {
+                let deep = registry.with_engine(space_id, device_id, |doc| {
+                    (!doc.contains_block(parent)).then(|| doc.depth_of(id))
+                })?;
+                across.extend(deep.map(|depth| (depth, *id, parent, after)));
             }
+        }
+    }
+    // A block takes along what is under it in its old doc: those that go
+    // somewhere of their own leave first.
+    across.sort_by_key(|(depth, ..)| std::cmp::Reverse(*depth));
+    for (_, id, parent, after) in across {
+        if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
+            groups.extend(from);
+            groups.insert((to, parent.clone()));
         }
     }
     for (_, id, writes) in writes {

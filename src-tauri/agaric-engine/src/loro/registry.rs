@@ -884,8 +884,15 @@ impl LoroEngineRegistry {
         };
         for (end, id, top, left_at) in ends {
             let page_held = !self.spaces_containing(top).is_empty();
+            let has_landed = |at| {
+                let before = |engine: &LoroEngine| engine.was_moved_here_before(top, at);
+                landed.contains(&(top.to_owned(), at))
+                    || !self
+                        .probe_engines(|engine| before(engine).then_some(()))
+                        .is_empty()
+            };
             let fate = match left_at {
-                Some(at) if !landed.contains(&(top.to_owned(), at)) => Fate::OnItsWay,
+                Some(at) if !has_landed(at) => Fate::OnItsWay,
                 // Unmarked, as a build before the mark moved it: a page that
                 // is held has moved all the same.
                 None if !page_held => Fate::Purged,

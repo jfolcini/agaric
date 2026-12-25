@@ -1,4 +1,4 @@
-# Session 5302 — Trash and undo around a moved page
+# Session 5314 — Trash and undo around a moved page
 
 Issue #7775, after #7884: the random test of two devices now also trashes, restores, undoes, redoes, empties the Trash, deletes for good and restores to a point in time, before and after a move on either device (`two_device_trash_steps.rs`). #7851, which the test had left out, is in it. Every fault below is a named case in `carried_to_the_new_space_tests.rs`.
 
@@ -10,6 +10,8 @@ Traps:
 - Whether a doc has a write cannot be read off the value alone. A file another device attached and an alias with a capital never compare equal, and two docs can hold the same value. `ops_before` tells which doc took the op. The review found it, with four histories that `main` got right; the random test has no files or aliases, and both devices agreed on the wrong result.
 - A write a doc has does not keep its block in the Trash after a purge: the purge can have seen it. One that had not says so itself.
 - Between two docs, the rows under a block both hold can be in the newest doc alone. An import of the older one writes on them too, so they are written again with the block (`defer_doubled_blocks`).
+- Of the blocks that go across, the deepest goes first: a block takes along what its old doc has under it, and a child dragged somewhere else by itself was then in no doc.
+- A move to the space the page already is in writes its time over the earlier one on the same node. A device that waits for the earlier one finds it in the doc's history (`was_moved_here_before`).
 - A block goes across to another doc from its rows, before anything else is written on it. Projected from its old doc first, it took the Trash time of the page it had been dragged off.
 - A block no doc holds, deleted for good, needs a purge the other device can see: it is made and deleted again in the doc it was dragged in (`purge_left_behind`).
 - A block deleted for good can be in two docs. It has to go from each, as `spaces_containing` lists them.
