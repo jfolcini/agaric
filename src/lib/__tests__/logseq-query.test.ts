@@ -28,6 +28,13 @@ const SUPPORTED: [form: string, expression: string, block: string][] = [
     '(property status "in progress")',
     '{{query prop:status="in progress"}}',
   ],
+  [
+    'property, a page in quotes is text',
+    '(property author "[[Foo Bar]]")',
+    '{{query prop:author="[[Foo Bar]]"}}',
+  ],
+  ['property, two dots are no range', '(property pages "1..5")', '{{query prop:pages="1..5"}}'],
+  ['property, a number', '(property rating 4)', '{{query prop:rating=4}}'],
   ['property, a key alone', '(property owner)', '{{query prop:owner=}}'],
   ['page-property', '(page-property type book)', '{{query prop:type=book}}'],
   ['page', '(page inbox)', '{{query path:[i]nbox}}'],
