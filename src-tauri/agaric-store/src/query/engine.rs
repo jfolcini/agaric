@@ -111,7 +111,7 @@ struct ResolvedSort {
 #[derive(Default)]
 struct SortDefinition {
     value_type: Option<String>,
-    /// A `select`'s options, as the JSON array the definition stores.
+    /// A `select`'s options, as the JSON array the definition stores; no other type has any.
     options: Option<String>,
 }
 
@@ -252,10 +252,8 @@ fn property_sort_expr(
          NULLIF(sp{n}.value_text, ''), sr{n}.content, {item})"
     );
     let ranked = match &def.options {
-        Some(options) if def.value_type.as_deref() == Some("select") => {
-            option_rank(&value, bind(&mut sort.binds, options))
-        }
-        _ => value,
+        Some(options) => option_rank(&value, bind(&mut sort.binds, options)),
+        None => value,
     };
     in_text_order(&ranked)
 }
