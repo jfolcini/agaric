@@ -1,8 +1,8 @@
 # Session 5288 — what was done on a page both devices move
 
-Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them. The mechanism of session 5284 stays; this fixes where it did not look.
+Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them. The mechanism of session 5291 stays; this fixes where it did not look.
 
-**The loss session 5284 left is gone, and it did not need the author of each value.** The block B had dragged off the page was never purged on B, so nothing asked what the purge had not seen. The import now asks for each block the leaving page had on the moving device (`taken_off_before`), judged by that same purge. `known_loss` is out of the random test.
+**The loss session 5291 left is gone, and it did not need the author of each value.** The block B had dragged off the page was never purged on B, so nothing asked what the purge had not seen. The import now asks for each block the leaving page had on the moving device (`taken_off_before`), judged by that same purge. `known_loss` is out of the random test.
 
 **What a user would have lost**, each with its named case in `carried_to_the_new_space_tests.rs`:
 
