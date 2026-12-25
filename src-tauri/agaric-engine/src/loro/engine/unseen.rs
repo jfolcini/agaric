@@ -138,9 +138,28 @@ pub struct DroppedCopy {
     pub saw: MoveSaw,
     /// This device's ops from this one on came after.
     pub until: Option<Counter>,
-    /// Merged into the newer one, in this doc: what this device wrote here is on
-    /// the kept nodes already.
-    pub carried: bool,
+    pub on_kept: OnKept,
+}
+
+/// What this device wrote on the dropped nodes that is on the kept ones already.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OnKept {
+    Nothing,
+    /// Merged into nodes that left with their page before this device could write
+    /// on them. The maps are kept by block, so the purge answers for those.
+    Maps,
+    /// Merged into the newer copy, in this doc.
+    All,
+}
+
+impl OnKept {
+    pub fn has(self, write: &BlockWrite) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Maps => write.root().is_some(),
+            Self::All => true,
+        }
+    }
 }
 
 /// What an import that merged the copies two devices' moves put here left to
@@ -152,6 +171,15 @@ pub struct MergedCopies {
     /// Where it put a block since, or where one it had dragged fell back to
     /// (`LoroEngine::fell_back`), under one that is not here any more.
     pub unplaced: Vec<(String, BlockWrite)>,
+}
+
+/// A page as it was before another device took it from a doc
+/// ([`LoroEngine::before_the_purges`]).
+pub struct BeforePurge {
+    pub engine: LoroEngine,
+    /// The blocks that went, each with whether this device had it.
+    pub taken: Vec<(String, bool)>,
+    pub stripped: Vec<String>,
 }
 
 /// The node a device had a block on when it moved it.
@@ -307,7 +335,7 @@ impl LoroEngine {
                     saw,
                     // The import can have merged two copies: that came after.
                     until: had.get(&self.doc.peer_id()).copied(),
-                    carried: false,
+                    on_kept: OnKept::Nothing,
                 };
                 dropped.insert(top, copy);
             }
@@ -413,13 +441,13 @@ impl LoroEngine {
     /// For each page of `block_ids` that another device took to another space,
     /// which this one learns now, having `had` this much: the doc as it was
     /// with all that device wrote before, and the blocks it took, each with
-    /// whether this one had it. A page nothing was written on in between is left
-    /// out.
+    /// whether this one had it, and those it stripped ([`Self::stripped_by`]). A
+    /// page nothing was written on in between is left out.
     pub fn before_the_purges(
         &self,
         block_ids: &HashSet<&str>,
         had: &VersionVector,
-    ) -> Result<Vec<(LoroEngine, Vec<(String, bool)>)>, AppError> {
+    ) -> Result<Vec<BeforePurge>, AppError> {
         let mut tops = BTreeSet::new();
         for purge in self.purges(block_ids).into_values().flatten() {
             let new = purge.op.peer != self.doc.peer_id() && !had.includes_id(purge.op);
@@ -429,9 +457,13 @@ impl LoroEngine {
         }
         let mut found = Vec::new();
         for (purge, top) in tops {
-            let Some(before) = self.written_before(purge, top, had) else {
+            let stripped = self.stripped_by(purge, had);
+            let Some((before, writes)) = self.written_before(purge, top, had) else {
                 continue;
             };
+            if !writes && stripped.is_empty() {
+                continue;
+            }
             let doc = fork_at(&self.doc, &self.doc.vv_to_frontiers(&before))?;
             let mut engine = LoroEngine {
                 doc,
@@ -442,7 +474,11 @@ impl LoroEngine {
             let taken = engine.answer_for_all_under(top).into_iter();
             let known = |node: TreeID| had.includes_id(ID::new(node.peer, node.counter));
             let taken = taken.map(|(id, node)| (id, known(node))).collect();
-            found.push((engine, taken));
+            found.push(BeforePurge {
+                engine,
+                taken,
+                stripped,
+            });
         }
         Ok(found)
     }
@@ -464,8 +500,13 @@ impl LoroEngine {
     }
 
     /// `had` with what was written up to the mark the `purge` of `top` begins
-    /// with, if that adds more than other purges.
-    fn written_before(&self, purge: ID, top: TreeID, had: &VersionVector) -> Option<VersionVector> {
+    /// with, and whether that adds more than other purges.
+    fn written_before(
+        &self,
+        purge: ID,
+        top: TreeID,
+        had: &VersionVector,
+    ) -> Option<(VersionVector, bool)> {
         let known = had.get(&purge.peer).copied().unwrap_or(0);
         let mut mark = None;
         let mut writes = false;
@@ -489,7 +530,52 @@ impl LoroEngine {
         let mut others = before.iter().filter(|(peer, _)| **peer != purge.peer);
         writes |= others.any(|(peer, ops)| had.get(peer).is_none_or(|had| had < ops));
         before.merge(had);
-        writes.then_some(before)
+        Some((before, writes))
+    }
+
+    /// The blocks still on the node they had when the doc `had` this much, whose
+    /// maps went with the `purge`: this device had dragged them off the page, and
+    /// the maps are kept by block.
+    fn stripped_by(&self, purge: ID, had: &VersionVector) -> Vec<String> {
+        let end = self.doc.oplog_vv().get(&purge.peer).copied();
+        let span = IdSpan::new(purge.peer, purge.counter, end.unwrap_or(purge.counter));
+        let ops = self.doc.export_json_in_id_span(span).into_iter();
+        let known = |node: TreeID| had.includes_id(ID::new(node.peer, node.counter));
+        let mut stripped = BTreeSet::new();
+        for op in ops.flat_map(|change| change.ops) {
+            match (&op.content, &op.container) {
+                // The next page.
+                (JsonOpContent::Map(JsonMapOp::Insert { key, .. }), _) if key == FIELD_LEFT_AT => {
+                    break;
+                }
+                (JsonOpContent::Map(JsonMapOp::Delete { key }), ContainerID::Root { .. })
+                    if self.node_for(key).is_some_and(known) =>
+                {
+                    stripped.insert(key.clone());
+                }
+                _ => {}
+            }
+        }
+        stripped.into_iter().collect()
+    }
+
+    /// What this device wrote on each node of `block_ids` that a move put here
+    /// and that has gone since, with the time of that move.
+    pub fn writes_on_nodes_left(
+        &self,
+        block_ids: &HashSet<&str>,
+    ) -> Result<Vec<(String, i64, Vec<BlockWrite>)>, AppError> {
+        let purges = self.purges(block_ids);
+        let nodes: Vec<(&str, TreeID)> = purges
+            .iter()
+            .flat_map(|(id, purges)| purges.iter().map(|purge| (id.as_str(), purge.node)))
+            .filter(|(_, node)| self.moved_here_at(*node).is_some() && !self.was_merged(*node))
+            .collect();
+        let on = self.writes_on(&nodes, None, None)?;
+        let found = nodes.iter().zip(on).filter_map(|((id, node), on)| {
+            Some(((*id).to_owned(), self.moved_here_at(*node)?, on.writes))
+        });
+        Ok(found.collect())
     }
 
     /// What this device wrote on each of `nodes` that a device which was `shown`
@@ -950,7 +1036,7 @@ impl LoroEngine {
     /// `merged` as copies, one for each move of another device and whether this
     /// one had moved the blocks here too. It had `until` ops before the import.
     fn merged_copies(&self, merged: &[Merged], until: Counter) -> Vec<DroppedCopy> {
-        let mut copies: BTreeMap<(i64, bool), DroppedCopy> = BTreeMap::new();
+        let mut copies: BTreeMap<(i64, OnKept), DroppedCopy> = BTreeMap::new();
         for Merged {
             block_id,
             old,
@@ -963,7 +1049,12 @@ impl LoroEngine {
                 continue;
             };
             let moved_here = old.peer == self.doc.peer_id() && self.moved_here_at(*old).is_some();
-            if let Some(copy) = copies.get_mut(&(at, moved_here)) {
+            let on_kept = match self.node_for(block_id) {
+                _ if !moved_here => OnKept::Nothing,
+                Some(_) => OnKept::All,
+                None => OnKept::Maps,
+            };
+            if let Some(copy) = copies.get_mut(&(at, on_kept)) {
                 copy.nodes.push((block_id.clone(), *old));
             } else if let Some(saw) = self.what_the_move_saw(at) {
                 let copy = DroppedCopy {
@@ -971,9 +1062,9 @@ impl LoroEngine {
                     left_at: at,
                     saw,
                     until: Some(until),
-                    carried: moved_here,
+                    on_kept,
                 };
-                copies.insert((at, moved_here), copy);
+                copies.insert((at, on_kept), copy);
             }
         }
         copies.into_values().collect()
@@ -998,7 +1089,8 @@ impl LoroEngine {
             };
             let known = had.includes_id(ID::new(node.peer, node.counter));
             let other = if node == *old {
-                self.node_for(&block_id)
+                // It can have left since, with its page.
+                self.kept_copy_of(node)
             } else {
                 (!known).then_some(node)
             };
@@ -2346,16 +2438,43 @@ mod tests {
 
         let mut found = b.before_the_purges(&ids(&ALL), &had).unwrap();
         assert_eq!(found.len(), 1);
-        let (before, taken) = found.remove(0);
+        let BeforePurge {
+            engine: before,
+            taken,
+            stripped,
+        } = found.remove(0);
         assert_eq!(ids(&["P", "OLD", "OTHER", "APART"]), {
             taken.iter().map(|(id, _)| id.as_str()).collect()
         });
+        assert_eq!(stripped, [""; 0]);
         assert_eq!(before.read_tags("OLD").unwrap(), ["T"]);
         assert_eq!(before.read_block("OTHER").unwrap().unwrap().content, "by B");
         let known = b.doc.oplog_vv();
         assert!(b.before_the_purges(&ids(&ALL), &known).unwrap().is_empty());
         let had = VersionVector::default();
         assert!(a.before_the_purges(&ids(&ALL), &had).unwrap().is_empty());
+    }
+
+    /// The maps are kept by block, so a page takes those of one B had dragged off
+    /// it, also when A had written nothing since.
+    #[test]
+    fn a_block_dragged_off_a_page_that_left_is_named_as_stripped_7775() {
+        let (mut a, mut b) = pair();
+        a.apply_add_tag("OLD", "T").unwrap();
+        pull(&a, &mut b);
+        b.apply_move_block_to("OLD", Some("Q"), 0).unwrap();
+        leave(&mut a, 5);
+        let had = b.doc.oplog_vv();
+        pull(&a, &mut b);
+        assert_eq!(b.read_tags("OLD").unwrap(), [""; 0]);
+
+        let found = b.before_the_purges(&ids(&ALL), &had).unwrap();
+        let [page] = found.as_slice() else {
+            panic!("one page left, found {}", found.len());
+        };
+        assert_eq!(page.stripped, ["OLD"]);
+        assert_eq!(page.engine.read_tags("OLD").unwrap(), ["T"]);
+        assert_eq!(page.engine.read_parent("OLD").unwrap(), Some("Q".into()));
     }
 
     /// The doc is not read again for a page whose rows cannot differ, nor for
@@ -2393,7 +2512,10 @@ mod tests {
         let found = b.before_the_purges(&ids(&ALL), &had).unwrap();
         let read = |engine: &LoroEngine| engine.read_block("OLD").unwrap().map(|b| b.content);
         assert_eq!(
-            found.iter().map(|(e, _)| read(e)).collect::<Vec<_>>(),
+            found
+                .iter()
+                .map(|page| read(&page.engine))
+                .collect::<Vec<_>>(),
             [Some("by C".to_owned())]
         );
     }
@@ -2420,7 +2542,7 @@ mod tests {
             left_at: 5,
             saw,
             until: had.get(&b.doc.peer_id()).copied(),
-            carried: false,
+            on_kept: OnKept::Nothing,
         };
         assert_eq!(b.dropped_copies(&ids(&["OLD"]), &had), [dropped]);
         assert_eq!(unseen_since(&b, &["OLD"], &had), []);

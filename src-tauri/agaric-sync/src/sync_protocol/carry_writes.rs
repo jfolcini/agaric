@@ -27,7 +27,7 @@ use agaric_engine::apply::awaiting_move::{
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
-use agaric_engine::loro::engine::{BlockWrite, LoroEngine, MergedCopies};
+use agaric_engine::loro::engine::{BeforePurge, BlockWrite, LoroEngine, MergedCopies};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -129,7 +129,12 @@ async fn project_what_was_taken(
         engine.before_the_purges(left, had)
     })??;
     let mut written = Vec::new();
-    for (mut before, taken) in taken {
+    for BeforePurge {
+        engine: mut before,
+        taken,
+        stripped,
+    } in taken
+    {
         let had: Vec<&str> = taken.iter().map(|(id, _)| id.as_str()).collect();
         let had = serde_json::to_string(&had)?;
         let rows: HashSet<String> = sqlx::query_scalar!(
@@ -155,6 +160,12 @@ async fn project_what_was_taken(
         project_passes_abc(tx, engine, &ids, &states).await?;
         let ids_only: Vec<&str> = ids.iter().map(BlockId::as_str).collect();
         defer_to_the_sweep(tx, &ids_only).await?;
+        // One it had dragged off the page is still in this doc, without its maps.
+        let mut kept: Vec<BlockId> = stripped.iter().map(|s| BlockId::from_trusted(s)).collect();
+        kept.retain(|id| matches!(registry.spaces_containing(id.as_str()).as_slice(), [_]));
+        let (states, _, _) = read_projection_states_from(&mut before, &kept, &HashSet::new())?;
+        project_passes_abc(tx, engine, &kept, &states).await?;
+        ids.append(&mut kept);
         rederive_under(tx, &ids).await?;
         written.extend(ids);
     }
@@ -358,6 +369,13 @@ async fn apply_writes(
         own_writes
             .extend(registry.with_engine(space_id, device_id, |engine| engine.own_writes(ids))??);
     }
+    // What it wrote on a copy that has gone since came after an older record.
+    let ids = held.values().flatten().copied().collect();
+    let mut on_gone: HashMap<String, Vec<(i64, BlockWrite)>> = HashMap::new();
+    for (id, at, writes) in registry.writes_on_nodes_left(&ids)? {
+        let writes = writes.into_iter().map(|write| (at, write));
+        on_gone.entry(id).or_default().extend(writes);
+    }
     let mut to_write = Vec::new();
     let mut deletes = Vec::new();
     for (space_id, block) in in_order(deferred, &held) {
@@ -368,7 +386,9 @@ async fn apply_writes(
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
         let arrived_at = registry.with_engine(space_id, device_id, |e| e.moved_at(id))?;
-        let writes = writes_to_apply(tx, (block, space_id), (since, arrived_at)).await?;
+        let gone = on_gone.get(id).map_or(&[][..], Vec::as_slice);
+        let later = (since, arrived_at, gone);
+        let writes = writes_to_apply(tx, (block, space_id), later).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -577,11 +597,12 @@ fn in_order<'a>(
 
 /// The last write of each slot in `block`'s record that still counts in
 /// `space_id`'s doc, where a move put the block at `arrived_at` and this device
-/// has written `since`.
+/// has written `since`. `gone` has what it wrote on copies that went, each with
+/// the time that one was made.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
     (block, space_id): (&Deferred, &SpaceId),
-    (since, arrived_at): (&[BlockWrite], Option<i64>),
+    (since, arrived_at, gone): (&[BlockWrite], Option<i64>, &[(i64, BlockWrite)]),
 ) -> Result<Vec<BlockWrite>, AppError> {
     let mut last: Vec<&RecordedWrite> = Vec::new();
     for write in &block.writes {
@@ -601,11 +622,14 @@ async fn writes_to_apply(
         write,
     } in last
     {
-        let superseded = *left_at == AS_SEEDED
-            || *left_at != WHILE_WAITING
-                && since
+        let written_since = || {
+            let mut here = since.iter();
+            here.any(|later| later.same_slot(write) && is_later(later, *left_at))
+                || gone
                     .iter()
-                    .any(|later| later.same_slot(write) && is_later(later, *left_at));
+                    .any(|(at, later)| at >= left_at && later.same_slot(write) && !named(later))
+        };
+        let superseded = *left_at == AS_SEEDED || (*left_at != WHILE_WAITING && written_since());
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
 use crate::loro::engine::{
-    AttachmentFields, BlockWrite, DroppedCopy, LastSeed, LoroEngine, MoveSaw, NodeThen,
+    AttachmentFields, BlockWrite, DroppedCopy, LastSeed, LoroEngine, MoveSaw, NodeThen, OnKept,
     PropertyValue,
 };
 use crate::loro::registry::LoroEngineRegistry;
@@ -94,7 +94,7 @@ pub async fn record_what_the_newest_copy_lacks(
         left_at: at,
         saw,
         until: None,
-        carried: false,
+        on_kept: OnKept::Nothing,
     };
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
@@ -156,7 +156,7 @@ pub async fn record_what_a_lone_copy_lacks(
                     left_at,
                     saw: saw.clone(),
                     until: None,
-                    carried: false,
+                    on_kept: OnKept::Nothing,
                 };
                 record_what_a_drop_lost(conn, registry, device_id, (&space_id, &copy)).await?;
             }
@@ -351,9 +351,7 @@ pub async fn record_what_a_drop_lost(
             let mut writes = on.writes;
             writes.retain(|write| !later.iter().any(|later| later.same_slot(write)));
             later.extend(writes.iter().cloned());
-            if here && copy.carried {
-                continue;
-            }
+            writes.retain(|write| !here || !copy.on_kept.has(write));
             lost.extend(writes.into_iter().map(|write| RecordedWrite {
                 space_id: space_id.as_str().to_owned(),
                 left_at,

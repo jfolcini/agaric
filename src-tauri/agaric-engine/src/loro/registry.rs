@@ -828,6 +828,17 @@ impl LoroEngineRegistry {
         last.into_values().collect()
     }
 
+    /// [`LoroEngine::writes_on_nodes_left`] of every doc. The caller must hold no
+    /// engine guard.
+    pub fn writes_on_nodes_left(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Result<Vec<(String, i64, Vec<crate::loro::engine::BlockWrite>)>, AppError> {
+        let found = self.probe_engines(|engine| Some(engine.writes_on_nodes_left(block_ids)));
+        let found: Result<Vec<_>, AppError> = found.into_iter().map(|(_, on)| on).collect();
+        Ok(found?.into_iter().flatten().collect())
+    }
+
     /// The last time a move took `block_id` out of a doc or put it in one.
     /// The caller must hold no engine guard.
     pub fn last_moved_at(&self, block_id: &str) -> Option<i64> {
