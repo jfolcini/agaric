@@ -105,6 +105,7 @@ test('a click below that closes the block menu or the slash list starts no line 
   await page.keyboard.press('End')
   await page.keyboard.type(' /tem')
   await expect(page.getByTestId('suggestion-popup')).toBeVisible()
+  await afterFrame(page)
   await pressBelow(page)
   await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
   await expect(page.getByTestId('block-editor')).toHaveCount(0)

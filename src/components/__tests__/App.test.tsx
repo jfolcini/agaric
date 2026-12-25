@@ -2030,6 +2030,15 @@ describe('App', () => {
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
       expect(inView).toHaveFocus()
 
+      // Or with what opened over it, as find in page does.
+      act(() => useNavigationStore.getState().setView('pages'))
+      const over = document.createElement('button')
+      document.body.append(over)
+      over.focus()
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(over).toHaveFocus()
+
+      over.remove()
       inView.remove()
       act(() => useNavigationStore.getState().setView('tags'))
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))

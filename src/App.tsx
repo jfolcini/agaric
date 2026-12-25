@@ -576,13 +576,15 @@ function App() {
   // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
   useEffect(() => {
+    const before = document.activeElement
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
       if (isOverlayOpen()) return
-      // What was pressed, or a new page's editor, has it by now.
+      // What was pressed or opened since, or a new page's editor, has it by now.
       const main = mainContentRef.current
       const focused = document.activeElement
-      if (focused !== main && main?.contains(focused)) return
+      const taken = focused !== before && focused !== document.body
+      if (focused !== main && (taken || main?.contains(focused))) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })

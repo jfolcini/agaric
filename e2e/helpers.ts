@@ -1214,6 +1214,7 @@ export async function openPageMobile(page: Page, title: string) {
 
   await expect(sheet).toHaveCount(0)
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+  await afterFrame(page)
 
   // The page-title header mounts a beat before the BlockTree finishes its
   // async fetch+render of the child rows. Under CI parallel load (many specs
