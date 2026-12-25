@@ -118,19 +118,21 @@ async fn split_block_keeps_before_and_creates_after_as_the_next_sibling() {
 }
 
 /// A peer's edit that arrived while the block was open is on the part it was
-/// made in, once.
+/// made in, once, also when the split was sent with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn split_block_keeps_an_edit_the_editor_had_not_seen_on_either_side() {
-    for (now, before, after) in [
-        ("buy ripe milk and bread", "buy ripe milk", " and bread"),
-        ("buy milk and rye bread", "buy milk", " and rye bread"),
+    let (plain, rye) = (" and bread", " and rye bread");
+    for (now, sent, before, after) in [
+        ("buy ripe milk and bread", plain, "buy ripe milk", plain),
+        ("buy milk and rye bread", plain, "buy milk", rye),
+        ("buy milk and rye bread", rye, "buy milk", rye),
     ] {
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         let block = create_block_inner(&pool, DEV, &mat, "content".into(), now.into(), None, None)
             .await
             .unwrap();
-        let mut request = split(&block.id, "buy milk", " and bread", NEW_ID);
+        let mut request = split(&block.id, "buy milk", sent, NEW_ID);
         request.base_text = Some("buy milk and bread".into());
 
         split_block_inner(&pool, DEV, &mat, request).await.unwrap();

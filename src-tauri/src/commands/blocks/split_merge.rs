@@ -57,9 +57,10 @@ pub struct MergeResponse {
 }
 
 /// `after` with the edit that turned `base` into `now` while the editor was
-/// open, unless the edit of the split block, which takes `before`, has it.
+/// open, unless the split already holds that edit or the split block, which
+/// takes `before`, gets it.
 fn after_unseen_edit(base: &str, before: &str, after: String, now: &str) -> String {
-    if rebase_edit(base, before, now).is_some() {
+    if format!("{before}{after}") == now || rebase_edit(base, before, now).is_some() {
         return after;
     }
     rebase_edit(base, &after, now).unwrap_or(after)

@@ -32,8 +32,9 @@ function requestOf(args: unknown): Record<string, unknown> {
 /** `after_unseen_edit`. */
 function afterUnseenEdit(request: Record<string, unknown>, now: string): string {
   const after = request['after'] as string
+  const before = request['before'] as string
   const base = request['baseText'] as string | null | undefined
-  if (base == null || rebaseEdit(base, request['before'] as string, now) !== null) return after
+  if (base == null || before + after === now || rebaseEdit(base, before, now) !== null) return after
   return rebaseEdit(base, after, now) ?? after
 }
 
