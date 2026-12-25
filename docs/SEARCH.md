@@ -123,7 +123,7 @@ The case, whole-word and regex toggles belong to the search box alone.
 | `under:#name` | What `tag:#name` finds, and also the blocks that inherit such a tag from their page or a parent block. | What a tag's *Search everything under #tag* link opens. Repeats AND-combine. Cannot sit beside `tag:#` or a bare `#name`: those chips turn invalid. |
 | `not-tag:#name` | The block carries neither the tag nor a tag nested under it, attached or written in its text. | Repeats drop a block carrying any of them. Inherited tags do not count. |
 | `path:GLOB` | The page title matches the glob ([Glob matching](#glob-matching)). | Comma-separated globs in one token OR-combine. |
-| `not-path:GLOB` | The page title does not match the glob. | |
+| `not-path:GLOB` | The page title does not match the glob. | Keeps blocks on no page, such as tags. |
 | `state:VALUE` | The block's task state is `TODO`, `DOING`, `DONE` or `CANCELLED` (upper case), or `none` for no state. | Repeats OR-combine. Any other value is an invalid chip. |
 | `not-state:VALUE` | The block's task state is not `VALUE`. | Keeps blocks with no state. Repeats extend the exclusion. `not-state:none` keeps blocks that have a state. |
 | `priority:VALUE` | The block's priority is `1`, `2` or `3`, or `none` for no priority. | Repeats OR-combine. Any other value is an invalid chip. |
