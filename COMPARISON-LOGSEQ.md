@@ -50,7 +50,7 @@ The table is the summary. [The feature matrix](COMPARISON-LOGSEQ-MATRIX.md) has 
 | Whiteboards | File version only; removed from the DB version | A canvas: a page's blocks as cards laid out freely, with shapes, colours and labelled connectors. No drawing |
 | Zotero and Org-mode | File version only; both dropped from the DB version | BibTeX / CSL-JSON import; Org files import as an outline and are not an editing format |
 | Publishing | Export public pages as a site; the DB version also has Logseq Publish, hosted and paid, or self-hosted | None |
-| Agents and automation | An MCP server and HTTP API on a local port with a token, a REST API with graph-scoped tokens, a `logseq` CLI, scripting | An MCP server on a local socket: an agent per client with its own token, read-only or read-write mode and spaces; edits attributed in History; `agaric-mcp call` for scripts ([a guide](docs/guides/second-brain-with-an-agent.md)) |
+| Agents and automation | An MCP server and HTTP API on a local port with a token, a REST API with graph-scoped tokens, a `logseq` CLI, scripting | An MCP server on a local socket: an agent per client with its own token and spaces, each read-only or read-write; edits attributed in History; `agaric-mcp call` for scripts ([a guide](docs/guides/second-brain-with-an-agent.md)) |
 | History | File version: page history with Logseq Sync, or Git auto-commit. DB version: a history of property values, on for task status and priority, and deleted pages kept 30 days; no history of text was found | Every change is an operation: per-block and per-page history, restore to a point, undo across a page. Old operations are compacted after a retention period |
 | Platforms | Desktop on Electron, ARM64 included; mobile as above; a browser build | Desktop on Tauri (the system webview); Android. No browser build |
 
@@ -74,7 +74,7 @@ The table is the summary. [The feature matrix](COMPARISON-LOGSEQ-MATRIX.md) has 
 - **Search and replace**, with typed filters and replace across pages.
 - **Separate work and personal notes** in one app, with spaces.
 - **History.** Every change to every block can be inspected and reverted.
-- **Scoped agent access.** Each MCP client is limited to a mode and a set of spaces, and its edits are named in History.
+- **Scoped agent access.** Each MCP client is limited to a set of spaces, reading and writing in some and only reading others if you like, and its edits are named in History.
 
 ## Moving from Logseq
 
