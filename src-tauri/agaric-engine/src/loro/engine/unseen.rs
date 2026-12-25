@@ -252,8 +252,10 @@ impl LoroEngine {
         let saw = saw.unwrap_or_default();
         let seen = saw.get(&self.doc.peer_id()).copied().unwrap_or(0);
         let then = (saw <= self.doc.oplog_vv()).then(|| self.doc.vv_to_frontiers(&saw));
+        let theirs = then.as_ref().map(|then| fork_at(&self.doc, then));
+        let theirs = theirs.transpose()?;
         let purges = self.purges(block_ids);
-        let mut reader = OwnWrites::since(self, seen..self.own_ops(), then);
+        let mut readers = BTreeMap::new();
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let purged = purges.get(*block_id).into_iter().flatten();
@@ -262,6 +264,16 @@ impl LoroEngine {
                 .map(|purge| purge.node)
                 .chain(self.node_for(block_id))
             {
+                // It had purged the node already: what came after is on no copy.
+                let taken = theirs.as_ref().and_then(|doc| taken_in(doc, node));
+                let taken = taken.map(|taken| taken.op);
+                let reader = readers.entry(taken).or_insert_with(|| match taken {
+                    Some(op) => {
+                        let ops = self.own_ops_seen_by(op)..self.own_ops();
+                        OwnWrites::since(self, ops, Some(Frontiers::from_id(op)))
+                    }
+                    None => OwnWrites::since(self, seen..self.own_ops(), then.clone()),
+                });
                 writes.extend(reader.on(block_id, node)?);
             }
             if !writes.is_empty() {
@@ -621,12 +633,7 @@ impl LoroEngine {
         if let std::collections::btree_map::Entry::Vacant(entry) = views.entry(view) {
             entry.insert(fork_at(&self.doc, &Frontiers::from_id(view))?);
         }
-        let tree = views[&view].get_tree(super::BLOCKS_TREE_ROOT);
-        if !matches!(tree.is_node_deleted(&node), Ok(true)) {
-            return Ok(None);
-        }
-        let top = top_in(&tree, node);
-        Ok(tree.get_last_move_id(&top).map(|op| Taken { op, top }))
+        Ok(taken_in(&views[&view], node))
     }
 
     fn lamport_of(&self, op: ID) -> Option<Lamport> {
@@ -985,6 +992,17 @@ fn read_saw(meta: &LoroMap, field: &str) -> Option<MoveSaw> {
         _ => Vec::new(),
     };
     Some(docs.iter().map(|(id, v)| (id.clone(), vv(v))).collect())
+}
+
+/// The delete that took `node` from `doc`, if one had.
+fn taken_in(doc: &LoroDoc, node: TreeID) -> Option<Taken> {
+    let tree = doc.get_tree(super::BLOCKS_TREE_ROOT);
+    if !matches!(tree.is_node_deleted(&node), Ok(true)) {
+        return None;
+    }
+    let top = top_in(&tree, node);
+    let op = tree.get_last_move_id(&top)?;
+    Some(Taken { op, top })
 }
 
 /// The node at the top of `node`'s chain.

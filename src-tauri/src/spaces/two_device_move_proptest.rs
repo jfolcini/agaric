@@ -153,6 +153,12 @@ struct Notes {
     /// What was last written of each block's text, properties, task state and
     /// tag: `(block, column or key)` to value.
     written: HashMap<(BlockId, &'static str), Option<String>>,
+    /// The parent each device last gave a block of its own, and whether it left
+    /// it in the Trash.
+    left_at: HashMap<String, (String, bool)>,
+    /// The devices that dragged a block: another's block beside it has no
+    /// place of its own among the others then.
+    dragged: Vec<&'static str>,
     /// The one device that writes on each block; empty when all do on any.
     writer: HashMap<BlockId, &'static str>,
 }
@@ -173,6 +179,8 @@ impl Notes {
             ops: 0,
             before: HashMap::new(),
             written: HashMap::new(),
+            left_at: HashMap::new(),
+            dragged: Vec::new(),
             writer: HashMap::new(),
         };
         for n in 0..PAGES {
@@ -682,7 +690,8 @@ async fn all_pull(devices: &[Device], spaces: &[&str], times: usize) {
 
 impl Notes {
     /// The parent of each block `dev` writes on and when it went to the Trash,
-    /// the live ones under one parent in their order.
+    /// the live ones under one parent in their order, unless another device
+    /// dragged one.
     async fn own_blocks(&self, dev: &Device) -> Vec<(String, String, Option<i64>)> {
         let own = self
             .blocks
@@ -693,12 +702,38 @@ impl Notes {
             "SELECT parent_id, id, deleted_at FROM blocks \
              WHERE id IN (SELECT value FROM json_each(?)) \
              ORDER BY deleted_at IS NOT NULL, parent_id, \
-                 CASE WHEN deleted_at IS NULL THEN position END, id",
+                 CASE WHEN deleted_at IS NULL AND ? THEN position END, id",
         )
         .bind(own)
+        .bind(self.dragged.iter().all(|by| *by == dev.id))
         .fetch_all(&dev.pool)
         .await
         .unwrap()
+    }
+}
+
+impl Notes {
+    /// What an op of `dev` changed of the places it had `before`.
+    async fn note_places(&mut self, dev: &Device, before: &[(String, String, Option<i64>)]) {
+        for row in self.own_blocks(dev).await {
+            if !before.contains(&row) {
+                let (parent, id, deleted_at) = row;
+                self.left_at.insert(id, (parent, deleted_at.is_some()));
+            }
+        }
+    }
+
+    async fn assert_places(&self, dev: &Device) {
+        for (parent, id, deleted_at) in self.own_blocks(dev).await {
+            if let Some(left) = self.left_at.get(&id) {
+                assert_eq!(
+                    &(parent, deleted_at.is_some()),
+                    left,
+                    "{}: {id}'s place",
+                    dev.id
+                );
+            }
+        }
     }
 }
 
@@ -751,7 +786,13 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
     for step in steps {
         let (by, from, order, end) = match step {
             Step::Do(dev, op) => {
-                notes.run(&devices[*dev], &spaces, op).await;
+                let dev = &devices[*dev];
+                if matches!(op, Op::Drag { .. }) {
+                    notes.dragged.push(dev.id);
+                }
+                let before = notes.own_blocks(dev).await;
+                notes.run(dev, &spaces, op).await;
+                notes.note_places(dev, &before).await;
                 continue;
             }
             Step::Restart(dev) => {
@@ -772,6 +813,7 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
         let whole = matches!(end, End::Whole);
         if a_only_moves && by > 0 && whole {
             notes.assert_written(dev).await;
+            notes.assert_places(dev).await;
             if !between_docs[by] {
                 let after = notes.own_blocks(dev).await;
                 assert_eq!(after, before, "{}: after a pull", dev.id);
@@ -788,6 +830,7 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
     for (n, dev) in devices.iter().enumerate() {
         if a_only_moves && n > 0 {
             notes.assert_written(dev).await;
+            notes.assert_places(dev).await;
             if !between_docs[n] {
                 let after = notes.own_blocks(dev).await;
                 assert_eq!(after, before[n], "{}: at the end", dev.id);
