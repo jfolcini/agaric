@@ -24,11 +24,10 @@ const state: RefPickerEditorState = {
   setOpen: vi.fn(),
   search: '',
   setSearch: vi.fn(),
-  filteredPages: [],
+  pages: [],
   savingRefPageId: null,
   handleOpen: vi.fn(),
   handleSelectPage: vi.fn(),
-  handleCreateNewPage: vi.fn(),
 }
 
 function cacheTitle(title: string) {
@@ -45,9 +44,7 @@ beforeEach(() => {
 
 describe('RefEditor', () => {
   it("follows the target's title when the resolve cache changes it", async () => {
-    const { container } = render(
-      <RefEditor prop={prop} state={state} ariaLabel="owner value" hasCreateNewPage={false} />,
-    )
+    const { container } = render(<RefEditor prop={prop} state={state} ariaLabel="owner value" />)
     const trigger = screen.getByRole('button', { name: 'owner value' })
     expect(trigger).toHaveTextContent('Old title')
 

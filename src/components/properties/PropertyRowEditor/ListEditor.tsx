@@ -40,7 +40,6 @@ export interface ListEditorProps {
   refPicker: RefPickerEditorState
   /** The list's name, `{{key}} value`. */
   ariaLabel: string
-  hasCreateNewPage: boolean
   onWritten?: ((refs: OpRef[]) => void) | undefined
 }
 
@@ -50,7 +49,6 @@ export function ListEditor({
   def,
   refPicker,
   ariaLabel,
-  hasCreateNewPage,
   onWritten,
 }: ListEditorProps): React.ReactElement {
   const { t } = useTranslation()
@@ -96,7 +94,6 @@ export function ListEditor({
         items={items}
         refPicker={refPicker}
         ariaLabel={addLabel}
-        hasCreateNewPage={hasCreateNewPage}
         disabled={busy}
         onAdd={(item) => write([...items, item])}
       />
@@ -128,14 +125,13 @@ interface AddItemControlProps {
   items: PropertyList
   refPicker: RefPickerEditorState
   ariaLabel: string
-  hasCreateNewPage: boolean
   disabled: boolean
   /** Resolves whether the item was written. */
   onAdd: (item: string | number) => Promise<boolean>
 }
 
 function AddItemControl(props: AddItemControlProps): React.ReactElement {
-  const { def, items, refPicker, ariaLabel, hasCreateNewPage, disabled, onAdd } = props
+  const { def, items, refPicker, ariaLabel, disabled, onAdd } = props
   switch (def.value_type) {
     case 'ref': {
       return (
@@ -151,7 +147,6 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
             }}
             state={refPicker}
             ariaLabel={ariaLabel}
-            hasCreateNewPage={hasCreateNewPage}
           />
         </div>
       )

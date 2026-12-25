@@ -7,11 +7,11 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The hook now calls the generated `commands.getPropertyDef` /
-// `commands.listBlocks`, so mocking only the hand-written wrapper no longer
+// `commands.listAllPagesInSpace`, so mocking only the hand-written wrapper no longer
 // intercepts. Back the generated surface instead, resolving the same typed-result
 // envelope `unwrap` expects.
 const mockGetPropertyDef = vi.hoisted(() => vi.fn())
-const mockListBlocks = vi.hoisted(() => vi.fn())
+const mockListAllPages = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -21,8 +21,8 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       ...actual.commands,
       getPropertyDef: (...args: unknown[]) =>
         mockGetPropertyDef(...args).then((data: unknown) => ({ status: 'ok', data })),
-      listBlocks: (...args: unknown[]) =>
-        mockListBlocks(...args).then((data: unknown) => ({ status: 'ok', data })),
+      listAllPagesInSpace: (...args: unknown[]) =>
+        mockListAllPages(...args).then((data: unknown) => ({ status: 'ok', data })),
     },
   }
 })
@@ -31,42 +31,28 @@ const mockLoggerWarn = vi.fn()
 vi.mock('@/lib/logger', () => ({
   logger: {
     warn: (...args: unknown[]) => mockLoggerWarn(...args),
+    error: vi.fn(),
   },
 }))
 
+import { makePageHeading } from '@/__tests__/fixtures'
 import { usePropertyDefForEdit } from '@/hooks/usePropertyDefForEdit'
-import type { BlockRow } from '@/lib/bindings'
+import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
-function makePage(id: string, content: string): BlockRow {
-  return {
-    id,
-    block_type: 'page',
-    content,
-    parent_id: null,
-    position: null,
-    deleted_at: null,
-    todo_state: null,
-    priority: null,
-    due_date: null,
-    scheduled_date: null,
-    page_id: null,
-  }
+function makePage(id: string, content: string) {
+  return makePageHeading({ id, content })
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  queryClient.clear()
   // The definitions looked up are the active space's.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // Single-key PK lookup; default mock returns null
   // (no def for the requested key).
   mockGetPropertyDef.mockResolvedValue(null)
-  mockListBlocks.mockResolvedValue({
-    items: [],
-    next_cursor: null,
-    has_more: false,
-    total_count: null,
-  })
+  mockListAllPages.mockResolvedValue([])
 })
 
 describe('usePropertyDefForEdit', () => {
@@ -129,12 +115,10 @@ describe('usePropertyDefForEdit', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [makePage('PAGE_1', 'Project A'), makePage('PAGE_2', 'Project B')],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([
+      makePage('PAGE_1', 'Project A'),
+      makePage('PAGE_2', 'Project B'),
+    ])
 
     const editingProp = { key: 'related', value: '' }
     const { result } = renderHook(() => usePropertyDefForEdit(editingProp))
@@ -146,28 +130,12 @@ describe('usePropertyDefForEdit', () => {
       expect(result.current.refPages).toHaveLength(2)
     })
     expect(result.current.selectOptions).toBeNull()
-    // The active space is forwarded to `list_blocks` as an active
-    // SpaceScope, alongside the `ListBlocksRequest` DTO (the real wire shape
-    // since #2927 phase 6 removed the wrapper).
-    expect(mockListBlocks).toHaveBeenCalledWith(
-      {
-        parentId: null,
-        blockType: 'page',
-        tagId: null,
-        date: null,
-        dateRange: null,
-        source: null,
-        excludeTodoStates: null,
-        cursor: null,
-        limit: null,
-      },
-      { kind: 'active', space_id: 'SPACE_1' },
-    )
+    expect(mockListAllPages).toHaveBeenCalledWith({ kind: 'active', space_id: 'SPACE_1' }, null)
   })
 
   it('looks nothing up with no active space and edits as plain text (#5841)', async () => {
     // Definitions are per space: with none active, nothing but the built-ins
-    // is declared, and `listBlocks` has no cross-space form.
+    // is declared, and `listAllPagesInSpace` has no cross-space form.
     useSpaceStore.setState({ currentSpaceId: null })
     mockGetPropertyDef.mockResolvedValue({
       key: 'related',
@@ -187,7 +155,7 @@ describe('usePropertyDefForEdit', () => {
     expect(result.current.isRefProp).toBe(false)
     expect(result.current.refPages).toEqual([])
     expect(mockGetPropertyDef).not.toHaveBeenCalled()
-    expect(mockListBlocks).not.toHaveBeenCalled()
+    expect(mockListAllPages).not.toHaveBeenCalled()
   })
 
   it('logs a warning and clears state when getPropertyDef rejects', async () => {

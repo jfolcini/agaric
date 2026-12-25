@@ -15,15 +15,14 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
+import { type RefPage, RefPageList } from '@/components/properties/RefPageList'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { unwrap } from '@/lib/app-error'
-import type { BlockRow, PropertyRow } from '@/lib/bindings'
+import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { applySafePosition } from '@/lib/floating-position'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
@@ -43,7 +42,7 @@ export interface BlockPropertyEditorProps {
   setEditingKey: (keyInfo: { oldKey: string; value: string } | null) => void
   selectOptions: string[] | null
   isRefProp: boolean
-  refPages: BlockRow[]
+  refPages: RefPage[]
   refSearch: string
   setRefSearch: (search: string) => void
   /**
@@ -175,6 +174,29 @@ export function BlockPropertyEditor({
     },
     [blockId, editingProp, closeSavedProp, t],
   )
+
+  const saveRef = async (pageId: string): Promise<void> => {
+    if (!editingProp) return
+    const { key } = editingProp
+    try {
+      unwrap(
+        await commands.setProperty(blockId, key, {
+          value_text: null,
+          value_num: null,
+          value_date: null,
+          value_ref: pageId,
+          value_bool: null,
+        }),
+      )
+    } catch (err) {
+      reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
+        blockId,
+        key,
+        refPageId: pageId,
+      })
+    }
+    closeSavedProp()
+  }
 
   const handleSelectListboxKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -474,55 +496,14 @@ export function BlockPropertyEditor({
             value={refSearch}
             onChange={(e) => setRefSearch(e.target.value)}
           />
-          <ScrollArea className="max-h-48 flex flex-col gap-0.5">
-            {(() => {
-              // Unicode-aware fold.
-              const filtered = refPages.filter((page) =>
-                matchesSearchFolded(page.content || '', refSearch),
-              )
-              if (filtered.length === 0) {
-                return (
-                  <div
-                    className="px-2 py-1 text-sm text-muted-foreground"
-                    data-testid="ref-no-results"
-                  >
-                    {t('block.noPagesFound')}
-                  </div>
-                )
-              }
-              return filtered.map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  className={menuRowVariants({ active: page.id === editingProp.value })}
-                  onClick={() =>
-                    void (async () => {
-                      try {
-                        unwrap(
-                          await commands.setProperty(blockId, editingProp.key, {
-                            value_text: null,
-                            value_num: null,
-                            value_date: null,
-                            value_ref: page.id,
-                            value_bool: null,
-                          }),
-                        )
-                      } catch (err) {
-                        reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
-                          blockId,
-                          key: editingProp.key,
-                          refPageId: page.id,
-                        })
-                      }
-                      closeSavedProp()
-                    })()
-                  }
-                >
-                  <span className="truncate">{page.content || t('block.untitled')}</span>
-                </button>
-              ))
-            })()}
-          </ScrollArea>
+          <RefPageList
+            propKey={editingProp.key}
+            pages={refPages}
+            search={refSearch}
+            selectedId={editingProp.value}
+            savingId={null}
+            onPick={(page) => void saveRef(page.id)}
+          />
         </fieldset>
       ) : (
         <Input

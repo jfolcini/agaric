@@ -324,6 +324,7 @@ describe('ListEditor', () => {
         makePageHeading({ id: 'PAGE_A', content: 'Alpha page' }),
         makePageHeading({ id: 'PAGE_B', content: 'Beta page' }),
       ],
+      list_reference_classes: () => [],
       set_property: () => written,
     })
     const { onWritten } = renderList(listDef('ref'), ['PAGE_A'])

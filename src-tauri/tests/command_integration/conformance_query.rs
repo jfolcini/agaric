@@ -1726,6 +1726,26 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
+        // `<tag_id>#name=<name>#page_ids=<ids>` per tag, by name.
+        "list_reference_classes" => {
+            let rows = list_reference_classes_inner(
+                pool,
+                &arg_req::<String>(args, "spaceId"),
+                &arg_req::<String>(args, "key"),
+            )
+            .await?;
+            let v = serde_json::to_value(&rows).expect("serialize Vec<ReferenceClass>");
+            RawResult {
+                rows: v.as_array().map_or_default(|a| {
+                    a.iter()
+                        .map(|r| row_token(r, "tag_id", &["name", "page_ids"]))
+                        .collect()
+                }),
+                has_more: None,
+                total_count: None,
+                next_cursor: None,
+            }
+        }
         // One headed row, `tagged_write_counts#added=<n>#changed=<n>`.
         "preview_set_property_on_tagged_blocks" => {
             let counts =
@@ -3285,7 +3305,10 @@ mod reader_delegation_tests {
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
     // #7603 wired `list_block_tags_in_page`: one `query_as!` SELECT over
     // `blocks` and `block_tags` (`commands/tags.rs`). Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 74;
+    // #7857 wired `list_reference_classes`: one `query!` SELECT over
+    // `block_properties`, `blocks`, `block_tags` and `block_tag_refs`
+    // (`commands/tag_references.rs`). Writer set unchanged.
+    const SWEPT_ARM_COUNT: usize = 75;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

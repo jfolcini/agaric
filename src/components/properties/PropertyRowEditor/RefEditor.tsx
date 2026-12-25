@@ -2,48 +2,31 @@
  * RefEditor — renders a popover-driven page picker for ref-typed properties.
  *
  * Trigger button shows the resolved title (or the empty-state placeholder);
- * the popover hosts a search input + a scrollable list of pages with a
- * Spinner gated on the per-page save promise (sub-fix 8). When the
- * `onCreateNewPage` callback is wired and the search has content, the empty
- * State offers a `t('properties.createNewPageAction', { name })` affordance (sub-fix 1).
+ * the popover hosts a search input + the pages (`RefPageList`), with a
+ * Spinner gated on the per-page save promise.
  */
 
-import { FileSearch, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { EmptyState } from '@/components/common/EmptyState'
 import { readCurrentValue } from '@/components/properties/PropertyRowEditor/shared'
 import type { RefPickerEditorState } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
+import { RefPageList } from '@/components/properties/RefPageList'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { menuRowVariants } from '@/components/ui/menu-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Spinner } from '@/components/ui/spinner'
 import type { PropertyRow } from '@/lib/bindings'
-import { cn } from '@/lib/utils'
 
 export interface RefEditorProps {
   prop: PropertyRow
   state: RefPickerEditorState
   ariaLabel: string
-  hasCreateNewPage: boolean
 }
 
-export function RefEditor({ prop, state, ariaLabel, hasCreateNewPage }: RefEditorProps) {
+export function RefEditor({ prop, state, ariaLabel }: RefEditorProps) {
   const { t } = useTranslation()
-  const {
-    open,
-    setOpen,
-    search,
-    setSearch,
-    filteredPages,
-    savingRefPageId,
-    handleOpen,
-    handleSelectPage,
-    handleCreateNewPage,
-  } = state
+  const { open, setOpen, search, setSearch, pages, savingRefPageId, handleOpen, handleSelectPage } =
+    state
   const refDisplayTitle = useRefTitle(prop.value_ref)
 
   return (
@@ -73,85 +56,15 @@ export function RefEditor({ prop, state, ariaLabel, hasCreateNewPage }: RefEdito
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- this search input is the first element of the ref-picker popover content that opens on demand; focusing it lets the user start filtering pages immediately without an extra click/tab
           autoFocus
         />
-        <ScrollArea className="max-h-48">
-          <div className="flex flex-col gap-0.5" aria-busy={savingRefPageId !== null}>
-            {filteredPages.length === 0 ? (
-              <RefPickerEmpty
-                search={search}
-                hasCreateNewPage={hasCreateNewPage}
-                onCreateNewPage={() => void handleCreateNewPage()}
-              />
-            ) : (
-              filteredPages.map((page) => (
-                <RefPageRow
-                  key={page.id}
-                  pageId={page.id}
-                  content={page.content}
-                  saving={savingRefPageId === page.id}
-                  disabled={savingRefPageId !== null}
-                  onClick={() => void handleSelectPage(page)}
-                />
-              ))
-            )}
-          </div>
-        </ScrollArea>
+        <RefPageList
+          propKey={prop.key}
+          pages={pages}
+          search={search}
+          selectedId={prop.value_ref}
+          savingId={savingRefPageId}
+          onPick={(page) => void handleSelectPage(page)}
+        />
       </PopoverContent>
     </Popover>
-  )
-}
-
-interface RefPickerEmptyProps {
-  search: string
-  hasCreateNewPage: boolean
-  onCreateNewPage: () => void
-}
-
-function RefPickerEmpty({ search, hasCreateNewPage, onCreateNewPage }: RefPickerEmptyProps) {
-  const { t } = useTranslation()
-  const trimmed = search.trim()
-  const action =
-    hasCreateNewPage && trimmed ? (
-      <Button
-        variant="ghost"
-        size="xs"
-        onClick={onCreateNewPage}
-        data-testid="ref-picker-create-page"
-      >
-        <Plus />
-        {t('properties.createNewPageAction', { name: trimmed })}
-      </Button>
-    ) : undefined
-  return (
-    <EmptyState
-      icon={FileSearch}
-      message={t('properties.refPickerEmptyTitle')}
-      description={t('properties.refPickerEmptyDescription')}
-      compact
-      action={action}
-    />
-  )
-}
-
-interface RefPageRowProps {
-  pageId: string
-  content: string | null
-  saving: boolean
-  disabled: boolean
-  onClick: () => void
-}
-
-function RefPageRow({ content, saving, disabled, onClick }: RefPageRowProps) {
-  const { t } = useTranslation()
-  return (
-    <button
-      type="button"
-      className={cn(menuRowVariants(), 'text-xs')}
-      onClick={onClick}
-      disabled={disabled}
-      aria-busy={saving}
-    >
-      {saving && <Spinner size="sm" label={t('properties.savingRefValue')} />}
-      <span className="truncate">{content || t('block.untitled')}</span>
-    </button>
   )
 }
