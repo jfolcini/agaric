@@ -490,10 +490,11 @@ updates:
         versions: ['>=4.19']
 
   # Fuzz crate (#2734): security fixes only. `src-tauri/fuzz` is its own
-  # workspace, and its `Cargo.lock` stays at the app's versions, so the fuzz
-  # targets run what ships. Version updates would move it away from them every
-  # week; the limit of 0 turns those off and leaves security updates on. To
-  # catch up with the app: docs/BUILD.md, the `src-tauri/fuzz/Cargo.lock` note.
+  # workspace, and its `Cargo.lock` is meant to hold the app's versions, so the
+  # fuzz targets run what ships. Version updates resolve it on their own and
+  # move it away from them; the limit of 0 turns those off and leaves security
+  # updates on. It falls behind when the app's lock moves: docs/BUILD.md, the
+  # `src-tauri/fuzz/Cargo.lock` note, says how to catch up.
   #
   # `lockfile-only` is load-bearing (#3432): the fuzz crate path-depends on the
   # app's crates, so Dependabot reads their manifests too, and by default it
