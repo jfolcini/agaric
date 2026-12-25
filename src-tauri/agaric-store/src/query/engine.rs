@@ -1488,6 +1488,19 @@ struct GroupMemberRow {
     gkey: String,
 }
 
+/// A sort by a summary the query does not compute is refused.
+fn validate_group_sort(spec: &GroupSpec, request: &AdvancedQueryRequest) -> Result<(), AppError> {
+    if let Some(index) = spec.sort.as_ref().and_then(|sort| sort.aggregate)
+        && index as usize >= request.aggregates.len()
+    {
+        return Err(AppError::validation(format!(
+            "groups cannot be sorted by summary {index}: the query has {}",
+            request.aggregates.len()
+        )));
+    }
+    Ok(())
+}
+
 /// Run the grouped path: bucket the matched rows by `spec`'s dimension,
 /// paginate over GROUPS (keyset on [`group_order`]), and attach a
 /// bounded per-group member preview.
@@ -1511,14 +1524,7 @@ async fn run_grouped(
         join: &join,
         binds: &key_binds,
     };
-    if let Some(index) = spec.sort.as_ref().and_then(|sort| sort.aggregate)
-        && index as usize >= request.aggregates.len()
-    {
-        return Err(AppError::validation(format!(
-            "groups cannot be sorted by summary {index}: the query has {}",
-            request.aggregates.len()
-        )));
-    }
+    validate_group_sort(spec, request)?;
 
     let group_cursor = match request.cursor.as_deref() {
         Some(s) => Some(GroupCursor::decode(s)?),
@@ -1732,6 +1738,39 @@ async fn global_aggregates(
     .await
 }
 
+/// The `HAVING` that resumes [`group_order`] after `cursor`, and its binds.
+fn group_keyset(
+    cursor: &GroupCursor,
+    sort: Option<&super::GroupSort>,
+    next_pos: &mut usize,
+) -> (String, Vec<Bind>) {
+    let mut binds: Vec<Bind> = Vec::new();
+    let mut bind = |b: Bind| {
+        binds.push(b);
+        *next_pos += 1;
+        *next_pos - 1
+    };
+    let count = bind(Bind::Int(cursor.count));
+    let gkey = bind(Bind::Text(cursor.key.clone()));
+    let tie = format!("(gcount < ?{count} OR (gcount = ?{count} AND gkey > ?{gkey}))");
+    let having = match cursor.sort {
+        None => format!(" HAVING gsort IS NULL AND {tie}"),
+        Some(bits) => {
+            let value = bind(Bind::Real(f64::from_bits(bits)));
+            let after = if sort.is_none_or(|sort| sort.desc) {
+                "<"
+            } else {
+                ">"
+            };
+            format!(
+                " HAVING (gsort {after} ?{value} OR gsort IS NULL \
+                   OR (gsort = ?{value} AND {tie}))"
+            )
+        }
+    };
+    (having, binds)
+}
+
 /// One page of buckets, keyset-ordered by [`group_order`].
 ///
 /// The resume predicate is a `HAVING` rather than a `WHERE` because it filters
@@ -1762,33 +1801,9 @@ async fn fetch_group_buckets(
         .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
         .collect();
     let (gsort_expr, order) = group_order(sort, &agg_terms);
-    let mut having = String::new();
-    let mut cursor_binds: Vec<Bind> = Vec::new();
-    if let Some(c) = cursor {
-        let mut bind = |b: Bind| {
-            cursor_binds.push(b);
-            next_pos += 1;
-            next_pos - 1
-        };
-        let count = bind(Bind::Int(c.count));
-        let gkey = bind(Bind::Text(c.key.clone()));
-        let tie = format!("(gcount < ?{count} OR (gcount = ?{count} AND gkey > ?{gkey}))");
-        having = match c.sort {
-            None => format!(" HAVING gsort IS NULL AND {tie}"),
-            Some(bits) => {
-                let value = bind(Bind::Real(f64::from_bits(bits)));
-                let after = if sort.is_none_or(|sort| sort.desc) {
-                    "<"
-                } else {
-                    ">"
-                };
-                format!(
-                    " HAVING (gsort {after} ?{value} OR gsort IS NULL \
-                       OR (gsort = ?{value} AND {tie}))"
-                )
-            }
-        };
-    }
+    let (having, cursor_binds) = cursor
+        .map(|c| group_keyset(c, sort, &mut next_pos))
+        .unwrap_or_default();
     let limit_pos = next_pos;
     let limit_plus_one = limit + 1;
 
