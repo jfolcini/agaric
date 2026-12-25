@@ -275,10 +275,16 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    relevance sort source. An FTS5 parse error surfaces as `AppError::Validation`,
    not `Database`.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
-   to a *literal* column (the `SortColumn` enum is closed —
-   `Created` / `LastEdited` / `Position` / `Priority` / `Title` — so a sort key
-   can never be a user string spliced into SQL, and `Title` is the title of the
-   page the block is on); `SortSource::Relevance` sorts
+   to a *literal* column (the `SortColumn` enum is closed, so a sort key
+   can never be a user string spliced into SQL); `Title` is the title of the
+   page the block is on, `Content` the block's own text.
+   `SortSource::Property { key }`
+   binds its key and joins that property's one row (and the page a `ref`
+   names), in the order of its type: numbers by size (a checkbox is 0 or 1),
+   dates by time, a select by its option's place, a page by its title, a list by
+   its first item. Under one key numbers come before text, and a missing value is
+   last in both directions. Text sorts in the `TEXT_ORDER` collation
+   (`db::TEXT_ORDER`), the order of `title_sort_key`. `SortSource::Relevance` sorts
    on `fts.rank` and is **rejected unless** a `fulltext` term is present. Every
    sort terminates in the `b.id` tiebreaker so the keyset is total; the default
    is `b.id DESC` (newest-first), or relevance-first when full-text is present.
@@ -297,7 +303,7 @@ hybrid stage lands non-breaking — **none of this is implemented today**:
 - `QueryResultRow::score` is a generic ranking channel. Today it carries the
   full-text `bm25` rank (or `None` for purely structural queries); a future
   vector pass could fill the same channel.
-- `SortSource` is a tagged enum with only `Column` and `Relevance` built. Its
+- `SortSource` is a tagged enum with only `Column`, `Property` and `Relevance` built. Its
   doc reserves `Aggregate` and `VectorScore` (vector similarity) variants,
   intentionally **not** added. Grouped queries run through the separate
   `run_grouped` path rather than a `SortSource::Aggregate`, and there is no

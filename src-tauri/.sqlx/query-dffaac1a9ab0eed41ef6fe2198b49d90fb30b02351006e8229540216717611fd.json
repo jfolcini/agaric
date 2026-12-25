@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: String\", t.content AS \"content!: String\" FROM blocks t\n           WHERE t.block_type = 'tag' AND t.deleted_at IS NOT NULL AND t.content IS NOT NULL\n             AND t.space_id = ?1\n             AND EXISTS (SELECT 1 FROM op_log o\n                         WHERE o.block_id = t.id AND o.op_type = 'delete_block'\n                           AND o.origin = 'housekeeping')\n             AND NOT EXISTS (SELECT 1 FROM op_log o\n                             WHERE o.block_id = t.id AND o.op_type = 'delete_block'\n                               AND o.origin <> 'housekeeping')\n             AND (EXISTS (SELECT 1 FROM block_tags bt\n                          JOIN blocks b ON b.id = bt.block_id AND b.deleted_at IS NULL\n                          WHERE bt.tag_id = t.id)\n                  OR EXISTS (SELECT 1 FROM blocks b\n                             WHERE b.deleted_at IS NULL\n                               AND instr(b.content, '#[' || t.id || ']') > 0))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "content!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "dffaac1a9ab0eed41ef6fe2198b49d90fb30b02351006e8229540216717611fd"
+}

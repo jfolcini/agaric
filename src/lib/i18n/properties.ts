@@ -108,12 +108,19 @@ export const properties: Record<string, string> = {
   'advancedQuery.sort.relevance': 'Relevance',
 
   // Translators: Advanced Query view, options of the sort field dropdown. "Created" / "Last
-  // edited" = dates; "Position" = the block's place in its page outline.
+  // edited" = dates; "Position" = the block's place in its page outline; "Page title" = the
+  // page a block is on; "Text" = the block's own words. Choosing "Property" shows a drop-down of properties
+  // (screen-reader label).
   'advancedQuery.sort.column.created': 'Created',
   'advancedQuery.sort.column.lastEdited': 'Last edited',
   'advancedQuery.sort.column.position': 'Position',
   'advancedQuery.sort.column.priority': 'Priority',
   'advancedQuery.sort.column.title': 'Page title',
+  'advancedQuery.sort.column.content': 'Text',
+  'advancedQuery.sort.column.taskState': 'State',
+  'advancedQuery.sort.column.dueDate': 'Due date',
+  'advancedQuery.sort.column.scheduledDate': 'Scheduled',
+  'advancedQuery.sort.propertyKeyLabel': 'Property to sort by',
 
   // Translators: Advanced Query view, "Group by" dropdown and its options. "None" = no grouping;
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
