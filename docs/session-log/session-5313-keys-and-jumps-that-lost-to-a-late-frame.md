@@ -1,4 +1,4 @@
-# Session 5301 — keys and jumps that lost to a late frame
+# Session 5313 — keys and jumps that lost to a late frame
 
 The ten-pass end-to-end round before 1.1.0 found one more failure after 1,696 clean tests on the real commands: `embed-and-link-pickers.spec.ts`, a second Escape sent before the editor had its focus back. That is a race with the next animation frame, so the whole suite was run with every frame 80 ms late, and again with every backend answer up to 300 ms late, which turns such races into failures that repeat. Most were tests that act within a frame of what they wait for. These were the app:
 
