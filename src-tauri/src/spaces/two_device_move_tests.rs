@@ -101,16 +101,33 @@ impl Device {
     }
 
     pub(super) async fn move_page(&self, page: &BlockId, space: &str) {
+        self.move_page_without(page, space, &[]).await;
+    }
+
+    /// Move it knowing that so many values of these keys stay behind.
+    pub(super) async fn move_page_without(
+        &self,
+        page: &BlockId,
+        space: &str,
+        lost: &[(&str, i64)],
+    ) {
         // A move's time is a clock reading: two moves in one test are never
         // in the same millisecond.
         crate::db::distinct_now_ms();
+        let lost: Vec<_> = lost
+            .iter()
+            .map(|(key, count)| crate::commands::PropertyLoss {
+                key: (*key).to_owned(),
+                count: *count,
+            })
+            .collect();
         crate::commands::move_blocks_to_space_inner(
             &self.pool,
             self.id,
             &self.mat,
             vec![page.clone()],
             space.to_owned(),
-            &[],
+            &lost,
         )
         .await
         .unwrap();

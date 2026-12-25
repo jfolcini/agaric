@@ -88,7 +88,9 @@ impl LoroEngine {
         err.map_or(Ok(Some(aliases)), Err)
     }
 
-    /// Every alias claim in the doc, as `(page_id, alias as written)`.
+    /// Every alias claim of the pages in the doc, as
+    /// `(page_id, alias as written)`. A page that left for another space can
+    /// leave one behind: what a device that had not seen it go wrote.
     /// A page whose slot cannot be read is logged and skipped: the hand-off
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
@@ -96,6 +98,7 @@ impl LoroEngine {
         self.doc
             .get_map(PAGE_ALIASES_ROOT)
             .for_each(|page_id, _| pages.push(page_id.to_owned()));
+        pages.retain(|page_id| self.contains_block(page_id));
         let mut claims = Vec::new();
         for page_id in pages {
             match self.read_page_aliases(&page_id) {
@@ -216,13 +219,17 @@ mod tests {
         const OTHER: &str = "01HZ0000000000000000000P02";
         const PURGED: &str = "01HZ0000000000000000000P03";
         let mut e = peer("dev-a");
+        for page in [PAGE, OTHER, PURGED] {
+            e.apply_create_block(page, "page", "Page", None, 1)
+                .expect("create page");
+        }
         e.apply_add_page_alias(PAGE, "Plans").expect("add");
         e.apply_add_page_alias(PAGE, "roadmap").expect("add");
         e.apply_add_page_alias(OTHER, "PLANS").expect("add");
-        e.apply_create_block(PURGED, "page", "Gone", None, 1)
-            .expect("create page");
         e.apply_add_page_alias(PURGED, "gone").expect("add");
         e.apply_purge_block(PURGED).expect("purge");
+        e.apply_add_page_alias(PURGED, "written on another device")
+            .expect("add");
         let mut claims = e.page_alias_claims();
         claims.sort();
         assert_eq!(

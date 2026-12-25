@@ -21,6 +21,7 @@ use tracing::instrument;
 
 use crate::db::{CommandTx, ReadPool};
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::projection::project_delete_property_to_sql;
 use agaric_store::op::{DeletePropertyPayload, PropertyValueFields};
 use agaric_store::pagination::{Cursor, PageRequest, build_page_response};
 use agaric_store::space::SpaceId;
@@ -148,7 +149,6 @@ async fn space_move_loss_values(
 /// the page back before it restores the values.
 pub(super) async fn drop_acknowledged_losses_in_tx(
     tx: &mut CommandTx,
-    materializer: &Materializer,
     device_id: &str,
     block_ids_json: &str,
     target: &str,
@@ -183,9 +183,10 @@ pub(super) async fn drop_acknowledged_losses_in_tx(
     }
     let rows = space_move_loss_values(tx, block_ids_json, target, None, None, values).await?;
     for row in rows {
+        let key = row.key;
         let payload = OpPayload::DeleteProperty(DeletePropertyPayload {
             block_id: BlockId::from_trusted(&row.block_id),
-            key: row.key,
+            key: key.clone(),
             prior: Some(PropertyValueFields {
                 value_text: row.value_text,
                 value_num: row.value_num,
@@ -197,8 +198,10 @@ pub(super) async fn drop_acknowledged_losses_in_tx(
         });
         let record =
             op_log::append_local_op_in_tx(tx, device_id, payload, crate::db::now_ms()).await?;
-        crate::materializer::apply_op_projected(tx, &record, materializer.loro_state(), false)
-            .await?;
+        // Not in the doc, which the move empties of the block: it would read
+        // there as a value the user removed, and a newer move of another
+        // device, to a space that defines the key alike, would lose it.
+        project_delete_property_to_sql(tx, &row.block_id, &key).await?;
         tx.enqueue_background(Arc::new(record));
     }
     Ok(())

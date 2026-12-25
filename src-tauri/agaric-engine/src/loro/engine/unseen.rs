@@ -362,8 +362,8 @@ impl LoroEngine {
             .collect()
     }
 
-    /// Those of `block_ids` that [`Self::moved_here_too`] names, as copies the
-    /// move that brought the other one had not seen all of. The later of the
+    /// Those of `block_ids` that both this device and another moved to this
+    /// space, as copies the move that brought the other one had not seen all of. The later of the
     /// two moves is no matter: both copies are one now, and each device adds
     /// what the other's lacks.
     pub fn merged_copies(
@@ -717,8 +717,7 @@ impl LoroEngine {
     }
 
     /// How many of them came before this device had `op`. An import writes on
-    /// what it brought: it merges twins, and takes text to a node that came
-    /// back.
+    /// what it brought: it merges twins.
     fn own_ops_before(&self, op: ID) -> Counter {
         let own = self.doc.peer_id();
         if op.peer == own {

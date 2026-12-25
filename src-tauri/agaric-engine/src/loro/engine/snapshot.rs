@@ -539,7 +539,6 @@ impl LoroEngine {
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        self.carry_text_to_replacing_nodes(&before);
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))

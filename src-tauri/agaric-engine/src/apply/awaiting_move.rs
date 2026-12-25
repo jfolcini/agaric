@@ -135,6 +135,9 @@ pub async fn record_what_a_drop_lost(
 /// A local op on a waiting block, to be recorded once it has applied.
 pub struct WaitingWrite {
     block_id: String,
+    /// The last move of the block this device has heard of: what the doc it
+    /// left is yet to bring was written before this.
+    after: i64,
     space_id: String,
     edited: bool,
     write: Write,
@@ -184,7 +187,7 @@ pub async fn record_restored(
     if concerned {
         for id in restored {
             // The space of a delete is not read.
-            record_as_last(conn, id, "", false, BlockWrite::Deleted(None)).await?;
+            record_as_last(conn, id, "", false, BlockWrite::Deleted(None), 0).await?;
         }
     }
     Ok(())
@@ -237,8 +240,16 @@ pub(super) async fn write_on_a_waiting_block(
         }
         None => false,
     };
+    let copies = registry.copies_of(block_id.as_str());
     if !out_of_reach && !waits(conn, registry, block_id.as_str()).await? {
-        if !has_writes_on_record(conn, block_id.as_str()).await? {
+        // The rows still show a file and an alias that only the older copy
+        // has: what is done to one can leave no trace in the newer.
+        let shown_from_both = copies.len() > 1
+            && matches!(
+                write,
+                Write::This(BlockWrite::File { .. } | BlockWrite::Alias { .. })
+            );
+        if !shown_from_both && !has_writes_on_record(conn, block_id.as_str()).await? {
             return Ok(None);
         }
         if matches!(write, Write::Slot(_)) {
@@ -254,8 +265,10 @@ pub(super) async fn write_on_a_waiting_block(
     .fetch_optional(&mut *conn)
     .await?
     .flatten();
+    let moved_at = copies.into_iter().filter_map(|(_, at)| at).max();
     Ok(Some(WaitingWrite {
         block_id: block_id.into_string(),
+        after: moved_at.unwrap_or(0),
         space_id: space_id.unwrap_or_default(),
         edited,
         write,
@@ -445,22 +458,24 @@ impl WaitingWrite {
                 };
                 for sibling in placed_under(conn, &parent).await? {
                     let write = place_in(&parent, &order, &sibling);
-                    record_as_last(conn, &sibling, &self.space_id, false, write).await?;
+                    record_as_last(conn, &sibling, &self.space_id, false, write, 0).await?;
                 }
                 place_in(&parent, &order, id)
             }
         };
-        record_as_last(conn, id, &self.space_id, self.edited, write).await
+        record_as_last(conn, id, &self.space_id, self.edited, write, self.after).await
     }
 }
 
-/// Record `write` on `block_id` after every write its row holds already.
+/// Record `write` on `block_id` after every write its row holds already, and
+/// those a move at `after` is yet to add.
 async fn record_as_last(
     conn: &mut SqliteConnection,
     block_id: &str,
     space_id: &str,
     edited: bool,
     write: BlockWrite,
+    after: i64,
 ) -> Result<(), AppError> {
     let left_at = sqlx::query_scalar!(
         r#"SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS "at!: i64"
@@ -471,7 +486,7 @@ async fn record_as_last(
     .await?;
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at,
+        left_at: left_at.max(after.saturating_add(1)),
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

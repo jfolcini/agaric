@@ -25,6 +25,7 @@ use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
 use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
+use agaric_engine::loro::projection::reproject_page_aliases_from_engine;
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -205,6 +206,7 @@ pub(super) async fn settle_what_moved(
     let fates = registry.fates_of(&unheld);
     let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
     changed.extend(apply_writes(tx, engines, device_id, &deferred, &seeded).await?);
+    drop_what_no_longer_is(tx, engines, device_id, &deferred).await?;
     let mut known = HashSet::new();
     changed.retain(|block| known.insert(block.clone()));
     rederive_under(tx, &changed).await?;
@@ -338,6 +340,47 @@ async fn apply_writes(
         changed.extend(order.iter().map(|id| BlockId::from_trusted(id)));
     }
     Ok(changed)
+}
+
+/// Take from the rows of `deferred` the files and aliases the doc a move
+/// brought each block to does not hold: removed before that move, in a doc the
+/// block has left. An import leaves such rows alone, as the boot backfill may
+/// not have reached them, but a move seeds all a block has.
+async fn drop_what_no_longer_is(
+    tx: &mut SqliteConnection,
+    (registry, _): EngineWrite<'_>,
+    device_id: &str,
+    deferred: &[Deferred],
+) -> Result<(), AppError> {
+    for block in deferred {
+        let id = block.id.as_str();
+        let [space_id] = &registry.spaces_containing(id)[..] else {
+            continue;
+        };
+        let held = registry.with_engine(space_id, device_id, |engine| {
+            let Some(_) = engine.moved_at(id) else {
+                return Ok::<_, AppError>(None);
+            };
+            let files = engine.read_attachments(id)?.unwrap_or_default();
+            let aliases = engine.read_page_aliases(id)?.unwrap_or_default();
+            Ok(Some((files, aliases)))
+        })??;
+        let Some((files, aliases)) = held else {
+            continue;
+        };
+        let files: Vec<&str> = files.iter().map(|f| f.attachment_id.as_str()).collect();
+        let files = serde_json::to_string(&files)?;
+        sqlx::query!(
+            "DELETE FROM attachments WHERE block_id = ? \
+             AND id NOT IN (SELECT value FROM json_each(?))",
+            id,
+            files,
+        )
+        .execute(&mut *tx)
+        .await?;
+        reproject_page_aliases_from_engine(&mut *tx, id, &aliases).await?;
+    }
+    Ok(())
 }
 
 /// Write each block's `writes` in the doc named with it, and the rows they
