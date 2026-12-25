@@ -1,0 +1,179 @@
+{
+  "name": "query_below_blocks",
+  "description": "A filter on any block under the block, as the text of a query block compiles it (`query-text-conformance.test.ts` pins text to request). The TODO S3 is two levels under the page S1; the one under S6 is trashed.",
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Garden",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "beds",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "dig",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Kitchen",
+        "id": "S4",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "paint",
+        "id": "S5",
+        "parent_id": "S4",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Attic",
+        "id": "S6",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "sweep",
+        "id": "S7",
+        "parent_id": "S6",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  },
+  "ops": [
+    {
+      "command": "set_todo_state",
+      "args": {
+        "blockId": "S3",
+        "state": "TODO"
+      }
+    },
+    {
+      "command": "set_todo_state",
+      "args": {
+        "blockId": "S5",
+        "state": "DONE"
+      }
+    },
+    {
+      "command": "set_todo_state",
+      "args": {
+        "blockId": "S7",
+        "state": "TODO"
+      }
+    },
+    {
+      "command": "delete_block",
+      "args": {
+        "blockId": "S7"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "name": "below",
+      "comment": "`below:(state:TODO)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Below"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "State",
+                          "values": ["TODO"],
+                          "is_null": false,
+                          "exclude": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "pages_with_none",
+      "comment": "`block-type:page NOT below:(state:TODO)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "BlockType",
+                  "values": ["page"],
+                  "exclude": false
+                }
+              },
+              {
+                "type": "Not",
+                "child": {
+                  "type": "Leaf",
+                  "primitive": {
+                    "type": "Related",
+                    "by": {
+                      "type": "Below"
+                    },
+                    "matcher": {
+                      "type": "And",
+                      "children": [
+                        {
+                          "type": "Leaf",
+                          "primitive": {
+                            "type": "State",
+                            "values": ["TODO"],
+                            "is_null": false,
+                            "exclude": false
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    }
+  ]
+}

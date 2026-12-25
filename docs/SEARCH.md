@@ -171,6 +171,7 @@ A query block also takes filters that hold a query of their own, which another b
 |---|---|
 | `on-page:(…)` | The page the block is on passes the query: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client`. A page is on itself. |
 | `parent:(…)` | The block right above it passes the query. |
+| `below:(…)` | A block under it, at any depth, passes the query: `tag:#project NOT below:(state:TODO OR state:DOING)` lists the projects with no open task. |
 | `links-to:(…)` | The block's text links to a page that passes the query. |
 | `linked-from:(…)` | A page that passes the query links to the block, from anywhere on it. |
 | `prop:KEY:(…)` | The block's property `KEY` holds a page that passes the query, alone or in a list: `prop:author:(prop:country=France)`. |

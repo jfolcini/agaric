@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   CalendarOff,
   CalendarPlus,
+  CornerDownRight,
   CornerLeftUp,
   File,
   FileText,
@@ -29,6 +30,7 @@ import { DATE_ICONS } from '@/lib/date-icons'
 /** The glyph of each filter, the same one wherever a menu offers it. */
 export const FILTER_ICONS = {
   ...DATE_ICONS,
+  below: CornerDownRight,
   blockType: Shapes,
   completed: CalendarCheck,
   contains: TextSearch,

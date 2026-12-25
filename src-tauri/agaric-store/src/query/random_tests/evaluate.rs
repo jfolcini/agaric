@@ -164,6 +164,12 @@ impl Vault {
                 .filter(|(_, r)| !r.trashed && !r.is_query && r.links.contains(&slot))
                 .filter_map(|(other, _)| self.page_of(*other))
                 .collect(),
+            Relation::Below => self
+                .rows
+                .keys()
+                .copied()
+                .filter(|other| self.is_under(*other, slot))
+                .collect(),
             Relation::Property { key } => match row.props.get(key) {
                 Some(Value::Ref(held)) => pages(&[*held]),
                 Some(Value::List(items)) => pages(
@@ -178,6 +184,12 @@ impl Vault {
                 _ => Vec::new(),
             },
         }
+    }
+
+    fn is_under(&self, slot: usize, above: usize) -> bool {
+        self.rows[&slot]
+            .parent
+            .is_some_and(|parent| parent == above || self.is_under(parent, above))
     }
 
     fn slot_of(&self, wanted: &str) -> Option<usize> {

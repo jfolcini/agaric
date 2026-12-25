@@ -38,6 +38,10 @@ describe('a filter on another block, typed', () => {
     ['on-page:(tag:#client)', and(onPage(and(client)))],
     ['parent:(state:TODO)', and(parent(and(state('TODO'))))],
     ['links-to:(tag:#client)', and(related({ type: 'LinksTo' }, and(client)))],
+    [
+      'NOT below:(state:TODO)',
+      { type: 'Not', child: related({ type: 'Below' }, and(state('TODO'))) },
+    ],
     ['linked-from:(tag:#client)', and(related({ type: 'LinkedFrom' }, and(client)))],
     ['prop:author:(tag:#client)', and(related({ type: 'Property', key: 'author' }, and(client)))],
     [
@@ -90,6 +94,7 @@ describe('a filter on another block, typed', () => {
     ['on-page:()', 'on-page:()', 1],
     ['on-page:(cats)', 'on-page:(cats)', 1],
     ['on-page:', 'on-page:', 1],
+    ['below:', 'below:', 1],
     ['links-to:(state:TODO', 'links-to:(state:TODO', 1],
     ['prop:author:()', 'prop:author:()', 1],
     ['state:TODO prop:author:(stat:x)', 'stat:x', 25],
@@ -141,6 +146,7 @@ describe('the builder saves it as text', () => {
   it.each([
     [and(onPage(client)), `on-page:(#[${TAG}])`],
     [and(related({ type: 'LinksTo' }, client)), `links-to:(#[${TAG}])`],
+    [and(related({ type: 'Below' }, client)), `below:(#[${TAG}])`],
     [and(related({ type: 'LinkedFrom' }, client)), `linked-from:(#[${TAG}])`],
     [and(related({ type: 'Property', key: 'author' }, client)), `prop:author:(#[${TAG}])`],
     [and(parent(and(state('TODO'), client))), `parent:(state:TODO #[${TAG}])`],

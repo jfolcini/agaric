@@ -299,6 +299,14 @@ function blockItems(
         form: (close) => related(close, { type: 'LinkedFrom' }),
       },
       {
+        key: 'below',
+        icon: FILTER_ICONS.below,
+        label: t('pageBrowser.filter.facetBelow'),
+        example: t('filterState.todo'),
+        description: t('pageBrowser.filter.facetBelowDesc'),
+        form: (close) => related(close, { type: 'Below' }),
+      },
+      {
         key: 'propertyMatching',
         icon: FILTER_ICONS.property,
         label: t('pageBrowser.filter.facetPropertyMatching'),

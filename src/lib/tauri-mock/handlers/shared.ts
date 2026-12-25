@@ -1233,6 +1233,15 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     ),
 }
 
+/** Whether `row` is under the block `above`, at any depth. */
+function isUnder(row: Record<string, unknown>, above: string): boolean {
+  const parentId = row['parent_id'] as string | null
+  if (parentId === null) return false
+  if (parentId === above) return true
+  const parent = blocks.get(parentId)
+  return parent !== undefined && isUnder(parent, above)
+}
+
 /** The rows `by` leads to from `r`. */
 function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown>> {
   const pages = [...blocks.values()].filter((b) => b['block_type'] === 'page')
@@ -1253,6 +1262,9 @@ function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown
           .map((b) => b['page_id']),
       )
       return pages.filter((page) => from.has(page['id']))
+    }
+    case 'Below': {
+      return [...blocks.values()].filter((b) => isUnder(b, r.id))
     }
     case 'Property': {
       const held = properties.get(r.id)?.get(by.key)

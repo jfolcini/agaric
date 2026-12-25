@@ -325,6 +325,7 @@ fn describe_primitive(p: &FilterPrimitive, page_titles: &HashMap<String, String>
                 Relation::Page => "on-page".to_string(),
                 Relation::LinksTo => "links-to".to_string(),
                 Relation::LinkedFrom => "linked-from".to_string(),
+                Relation::Below => "below".to_string(),
                 Relation::Property { key } => format!("prop:{key}"),
             };
             format!("{word}:[{}]", describe(matcher, page_titles))

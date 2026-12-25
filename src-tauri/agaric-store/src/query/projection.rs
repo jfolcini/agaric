@@ -234,10 +234,10 @@ fn compile_related_at(
     if inner.is_unsupported() {
         return WhereClause::unsupported();
     }
+    let matching = format!("{row}.deleted_at IS NULL AND ({})", inner.sql);
     let pages = format!(
         "(SELECT {row}.id FROM blocks {row} \
-         WHERE {row}.block_type = 'page' AND {row}.deleted_at IS NULL AND ({}))",
-        inner.sql
+         WHERE {row}.block_type = 'page' AND {matching})"
     );
     let mut binds = inner.binds;
     let sql = match by {
@@ -260,6 +260,17 @@ fn compile_related_at(
                  WHERE bp.key = ? AND COALESCE(bp.value_ref, li.value) IN {pages})"
             )
         }
+        // Up from every match, so the matcher runs once and not once per
+        // block above it.
+        Relation::Below => format!(
+            "{outer}.id IN (WITH RECURSIVE above(id, depth) AS (\
+               SELECT {row}.parent_id, 1 FROM blocks {row} \
+               WHERE {row}.parent_id IS NOT NULL AND {matching} \
+               UNION SELECT up.parent_id, above.depth + 1 FROM above \
+                 JOIN blocks up ON up.id = above.id \
+               WHERE up.parent_id IS NOT NULL AND above.depth < 100) \
+             SELECT id FROM above)"
+        ),
     };
     WhereClause::new(sql, binds)
 }

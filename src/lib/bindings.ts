@@ -4394,7 +4394,9 @@ export type Relation =
 /** A page with a link to the block anywhere on it, as `LinkedFrom` reads it. */
 { type: "LinkedFrom" } | 
 /** A page the block's `key` property holds, alone or in a list. */
-{ type: "Property"; key: string };
+{ type: "Property"; key: string } | 
+/** Any block under the block, at any depth. */
+{ type: "Below" };
 
 /**
  *  The device-local reminder preferences, stored in `app_settings` so the

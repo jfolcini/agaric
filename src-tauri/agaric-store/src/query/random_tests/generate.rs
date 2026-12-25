@@ -495,6 +495,7 @@ fn relation() -> impl Strategy<Value = Relation> {
         Just(Relation::Page),
         Just(Relation::LinksTo),
         Just(Relation::LinkedFrom),
+        Just(Relation::Below),
         prop::sample::select(vec!["author", "people", "note", "names", "nobody"]).prop_map(|key| {
             Relation::Property {
                 key: key.to_owned(),
