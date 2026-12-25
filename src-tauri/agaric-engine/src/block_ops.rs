@@ -1595,24 +1595,6 @@ pub async fn set_active_block_content(
     )
 }
 
-/// Overwrite a block's content unconditionally (draft recovery re-applies the
-/// unflushed draft text): `UPDATE blocks SET content = ? WHERE id = ?` — NO
-/// `deleted_at` guard, matching the former app-crate statement exactly.
-/// (`recovery::draft_recovery`.)
-pub async fn set_block_content(
-    conn: &mut sqlx::SqliteConnection,
-    block_id: &str,
-    content: &str,
-) -> Result<u64, AppError> {
-    // dynamic-sql: byte-identical to the former app-crate literal.
-    Ok(sqlx::query("UPDATE blocks SET content = ? WHERE id = ?")
-        .bind(content)
-        .bind(block_id)
-        .execute(conn)
-        .await?
-        .rows_affected())
-}
-
 /// Restore a single seed's connected same-cohort subtree (downward only): the
 /// shared `descendants_cte_cohort!` walk + `UPDATE ... deleted_at = NULL WHERE
 /// id IN (SELECT id FROM descendants) AND deleted_at = ?`. Byte-identical to

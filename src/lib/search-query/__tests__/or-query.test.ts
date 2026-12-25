@@ -87,6 +87,7 @@ describe('the OR grammar (#6742)', () => {
   it('flags NOT before a group of words, keeping NOT between words', () => {
     const ast = parse('NOT (cats OR dogs) state:TODO')
     expect(errorOf(ast, 'NOT')).toBe(i18n.t('searchQuery.notBeforeWords'))
+    expect(errorOf(ast, '(cats OR dogs)')).toBeUndefined()
     expect(parse('(cats NOT dogs) (tag:#a OR tag:#b)').freeText).toBe('cats NOT dogs')
   })
 

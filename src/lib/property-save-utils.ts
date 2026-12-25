@@ -92,8 +92,9 @@ export const APP_MANAGED_BUILTIN_KEYS: ReadonlySet<string> = new Set(
 )
 
 /**
- * The keys `delete_property` refuses, which only state transitions and
- * recurrence write. Mirrors `SYSTEM_MANAGED_PROPERTY_KEYS` in
+ * The keys `delete_property` refuses: those only state transitions and
+ * recurrence write, and `space`, which a page or tag only moves between.
+ * Mirrors `SYSTEM_MANAGED_PROPERTY_KEYS` in
  * `src-tauri/src/commands/properties.rs`; every other property, the repeat
  * rule included, is the user's to remove.
  */
@@ -102,6 +103,7 @@ export const SYSTEM_MANAGED_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   'completed_at',
   'repeat-seq',
   'repeat-origin',
+  'space',
 ])
 
 /**

@@ -2533,7 +2533,15 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
 async fn a_text_that_only_looks_like_a_number_is_not_summed() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "-")] {
+    let dash = "01DASH0000000000000000000";
+    insert_block(&pool, dash, Some(SPACE), "content", None, None, None).await;
+    for (block, value) in [
+        (B1, "-2.5"),
+        (B2, "2026-01-05"),
+        (B3, "1.2.3"),
+        (B4, "1-2"),
+        (dash, "-"),
+    ] {
         set_property(&pool, block, "misc", value).await;
     }
     let mut request = req(default_filter());

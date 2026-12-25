@@ -3,12 +3,13 @@ import { expect, it, vi } from 'vitest'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { editBlock, editFrom, type EditFrom } from '@/lib/edit-block'
+import { editBlock, type EditFrom } from '@/lib/edit-block'
 
 it.each<[EditFrom, string | null]>([
   [{ base: 'old' }, 'old'],
   // An empty block is a base: text typed there since is kept.
   [{ base: '' }, ''],
+  [{ base: null }, null],
   [{ replaceAll: true }, null],
 ])('sends %o as baseText %o', async (from, baseText) => {
   vi.mocked(invoke).mockImplementation(
@@ -32,10 +33,4 @@ it('hands on the refusal of the command', async () => {
   await expect(editBlock('A', 'new', { replaceAll: true })).resolves.toMatchObject({
     status: 'error',
   })
-})
-
-it('takes a text to start from as the base, the empty one too, and none as a whole new text', () => {
-  expect(editFrom('old')).toEqual({ base: 'old' })
-  expect(editFrom('')).toEqual({ base: '' })
-  expect(editFrom(null)).toEqual({ replaceAll: true })
 })

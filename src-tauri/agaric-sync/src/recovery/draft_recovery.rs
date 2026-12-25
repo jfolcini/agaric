@@ -3,7 +3,6 @@ use std::collections::HashSet;
 
 use agaric_core::error::AppError;
 use agaric_engine::apply::kernel::apply_op_projected;
-use agaric_engine::block_ops::set_block_content;
 use agaric_engine::draft::DraftWrite;
 use agaric_store::cache::raise_pages_last_edited_ms;
 
@@ -105,13 +104,14 @@ pub(super) async fn recover_single_draft(
             // `block_drafts` row stays, but nothing reads one back. `Err`, not
             // `Ok(false)`, because the caller deletes the row on either `Ok`.
             DraftWrite::Oversized(len) => Err(agaric_engine::draft::oversized_draft(len)),
-            DraftWrite::Written { record, to_text } => {
-                // By the id the draft names, which the op holds in uppercase.
-                let block_id = draft.block_id.as_str();
-                set_block_content(&mut tx, block_id, &to_text).await?;
+            DraftWrite::Written { record, .. } => {
                 apply_op_projected(&mut tx, &record, state, false).await?;
                 // As a command's commit does for its ops.
-                raise_pages_last_edited_ms(&mut tx, &[(block_id, record.created_at)]).await?;
+                raise_pages_last_edited_ms(
+                    &mut tx,
+                    &[(draft.block_id.as_str(), record.created_at)],
+                )
+                .await?;
                 Ok(true)
             }
         }

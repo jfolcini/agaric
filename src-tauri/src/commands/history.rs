@@ -1617,21 +1617,14 @@ async fn apply_reverse_set_property(
 /// `DeleteProperty` arm of [`apply_reverse_in_tx`].
 ///
 /// Same routing note as [`apply_reverse_set_property`]: reserved keys NULL
-/// their `blocks` column, generic keys DELETE the `block_properties` row. All
-/// branches are idempotent (0-row UPDATE/DELETE no-ops).
-///
-/// `space` stays: the reverse of the first space a page or tag got would leave
-/// it in none, and the undo of its create, which comes next, finds the doc to
-/// delete it from by its space.
+/// their `blocks` column, generic keys DELETE the `block_properties` row,
+/// `space` stays. All branches are idempotent (0-row UPDATE/DELETE no-ops).
 async fn apply_reverse_delete_property(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     p: &agaric_store::op::DeletePropertyPayload,
 ) -> Result<(), AppError> {
-    if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
-        return Ok(());
-    }
     agaric_engine::loro::projection::project_delete_property_to_sql(
         tx,
         p.block_id.as_str(),
@@ -2443,7 +2436,9 @@ pub async fn restore_page_to_op_inner(
 /// only its stamp to be compared by.
 ///
 /// Left out: the restore of a delete later than the target. The block was live
-/// at the target, so reversing that restore would trash it.
+/// at the target, so reversing that restore would trash it. Two deletes can
+/// share a millisecond, so the block's own is preferred to one that took it
+/// along.
 ///
 /// NOTE: We intentionally do NOT filter by deleted_at IS NULL in the blocks
 /// subquery. We need to find ops on blocks that may have been deleted after
@@ -2470,7 +2465,8 @@ async fn select_ops_after_target(
              WHERE is_replicated = 0 \
              AND NOT (op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' \
-                  AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref')), \
+                  AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref') \
+                  ORDER BY d.block_id = op_log.block_id DESC LIMIT 1), \
                  json_extract(payload, '$.deleted_at_ref') > ?1)) \
              AND CASE WHEN device_id = ?3 THEN seq > ?2 \
                  ELSE (created_at, seq, device_id) > (?1, ?2, ?3) END \
@@ -2520,7 +2516,8 @@ async fn select_ops_after_target(
              AND o.is_replicated = 0 \
              AND NOT (o.op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?3 FROM op_log d WHERE d.device_id = ?4 AND d.op_type = 'delete_block' \
-                  AND d.created_at = json_extract(o.payload, '$.deleted_at_ref')), \
+                  AND d.created_at = json_extract(o.payload, '$.deleted_at_ref') \
+                  ORDER BY d.block_id = o.block_id DESC LIMIT 1), \
                  json_extract(o.payload, '$.deleted_at_ref') > ?2)) \
              AND CASE WHEN o.device_id = ?4 THEN o.seq > ?3 \
                  ELSE (o.created_at, o.seq, o.device_id) > (?2, ?3, ?4) END \
