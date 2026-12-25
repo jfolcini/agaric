@@ -422,9 +422,13 @@ test('a heading dragged or moved from its menu, and a hidden one, stay so after 
   await expect(headings(table).nth(3)).toHaveAttribute('aria-sort', 'none')
 
   const menu = table.getByRole('button', { name: 'Options for Author' })
-  await menu.focus()
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Move left' }).click()
+  const moveLeft = page.getByRole('button', { name: 'Move left' })
+  // For a moment after a drop the drag takes every click, the one Enter makes too.
+  await expect(async () => {
+    await menu.press('Enter')
+    await expect(moveLeft).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await moveLeft.click()
   await expect(headings(table)).toHaveText(['Title', 'Series', 'Author', 'Shelf', ''])
   await expect(menu).toBeFocused()
   await table.getByRole('button', { name: 'Sort by Series' }).click({ button: 'right' })
