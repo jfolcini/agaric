@@ -479,7 +479,7 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
-        } = self.reindex_purged_and_kept()?;
+        } = self.reindex_purged_and_kept(&had)?;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -523,36 +523,41 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those another node came for, the
+    /// gone after the rebuild), those a space move put on a new node, even one
+    /// that is gone again, the
     /// Trash pages of the local blocks kept from that purge, and whether it
     /// merged any twin.
-    fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
+    fn reindex_purged_and_kept(
+        &mut self,
+        had: &loro::VersionVector,
+    ) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
         let merged = !twins.is_empty();
-        let twin_ids: std::collections::HashSet<&String> = twins.iter().map(|(_, id)| id).collect();
         if merged {
             self.merge_twin_nodes(&twins);
             self.rebuild_index();
         }
+        let merged = self.follow_merged_parents(&before, had)? || merged;
         let kept = self.keep_unseen_local_blocks(&before)?;
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        self.carry_text_to_replacing_nodes(&before);
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        let replaced = before
+        let gone_on = |(id, node): &(&String, &TreeID)| {
+            self.index.get(*id).is_some_and(|now| now != *node)
+                && self.left_for_another_space(**node)
+        };
+        let gone_on = before.iter().filter(gone_on).map(|(id, _)| id.clone());
+        let mut replaced = self.arrived_by_moves(had);
+        replaced.extend(gone_on);
+        let replaced = replaced
             .iter()
-            .filter(|(id, node)| {
-                twin_ids.contains(id)
-                    || self.index.get(*id).is_some_and(|now| now != *node)
-                        && self.left_for_another_space(**node)
-            })
-            .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
+            .map(|id| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();
         Ok(Reindexed {
             purged,

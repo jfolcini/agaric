@@ -745,14 +745,14 @@ struct Met {
 }
 
 impl Met {
-    async fn new(a_only_moves: bool) -> Self {
+    async fn new(own_blocks: bool) -> Self {
         let mut devices = Vec::new();
         for id in DEVICES {
             devices.push(Device::new(id).await);
         }
         let third = devices[0].space("Third").await;
         let mut notes = Notes::on(&devices[0]).await;
-        if a_only_moves {
+        if own_blocks {
             for (n, block) in notes.blocks.iter().enumerate() {
                 notes.writer.insert(block.clone(), DEVICES[1 + n % 2]);
             }
@@ -772,9 +772,9 @@ impl Met {
     }
 }
 
-/// `a_only_moves`: A does nothing but move pages, B and C each write on blocks
-/// of their own, and neither loses anything.
-async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
+/// `own_blocks`: B and C each write on blocks of their own, and neither loses
+/// anything.
+async fn run_three(met: &Met, steps: &[Step], own_blocks: bool) {
     let mut devices = Vec::new();
     for dev in &met.devices {
         devices.push(dev.copied().await);
@@ -811,7 +811,7 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
         let [dev, from] = devices.get_disjoint_mut([by, from]).unwrap();
         dev.pull_until(from, &order, end).await;
         let whole = matches!(end, End::Whole);
-        if a_only_moves && by > 0 && whole {
+        if own_blocks && by > 0 && whole {
             notes.assert_written(dev).await;
             notes.assert_places(dev).await;
             if !between_docs[by] {
@@ -828,7 +828,7 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
     }
     all_pull(&devices, &spaces, 3).await;
     for (n, dev) in devices.iter().enumerate() {
-        if a_only_moves && n > 0 {
+        if own_blocks && n > 0 {
             notes.assert_written(dev).await;
             notes.assert_places(dev).await;
             if !between_docs[n] {
@@ -844,12 +844,12 @@ async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
     }
 }
 
-fn check_three(steps: impl Strategy<Value = Step>, a_only_moves: bool) {
-    let met = Runtime::new().unwrap().block_on(Met::new(a_only_moves));
+fn check_three(steps: impl Strategy<Value = Step>, own_blocks: bool) {
+    let met = Runtime::new().unwrap().block_on(Met::new(own_blocks));
     let steps = prop::collection::vec(steps, 1..=16);
     run_cases(steps, |steps| {
         let met = &met;
-        async move { run_three(met, &steps, a_only_moves).await }
+        async move { run_three(met, &steps, own_blocks).await }
     });
 }
 
@@ -862,4 +862,10 @@ fn three_devices_whose_syncs_break_off_converge_7775() {
 #[test]
 fn nothing_two_devices_write_on_moved_pages_is_lost_when_syncs_break_off_7775() {
     check_three(a_step(a_move().boxed(), a_write().boxed()), true);
+}
+
+#[test]
+fn nothing_two_devices_write_on_pages_all_three_move_is_lost_7775() {
+    let any = prop_oneof![a_move(), a_write()].boxed();
+    check_three(a_step(a_move().boxed(), any), true);
 }

@@ -175,7 +175,7 @@ impl Device {
     pub(super) async fn restart(&mut self) {
         self.mat.shutdown();
         self.mat = Self::boot(&self.pool, self.id).await;
-        self.mat.flush_background().await.unwrap();
+        self.mat.flush_inbound_rebuilds().await.unwrap();
     }
 
     async fn boot(pool: &SqlitePool, id: &str) -> Materializer {

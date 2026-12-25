@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use loro::{ContainerTrait, Frontiers, ID, TreeID, TreeParentId};
+use loro::{Frontiers, ID, TreeID, TreeParentId};
 
 use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_string, read_text};
 
@@ -86,68 +86,6 @@ impl LoroEngine {
             kept.push(KeptLocalText { page_id, title });
         }
         Ok(kept)
-    }
-
-    /// Write onto the node a block has now the text this device wrote on the
-    /// node it had before the import, when a space move seeded that node here
-    /// and the text came after the move. Two devices that each moved a page
-    /// into this space each seeded a node per block, and one is kept; a
-    /// device that moved a page away and back seeded new ones. Either way the
-    /// text stands on a deleted node nobody reads. Only the device that
-    /// wrote it carries it, so it arrives once.
-    pub(super) fn carry_text_to_replacing_nodes(&mut self, before: &HashMap<String, TreeID>) {
-        let tree = self.tree();
-        let own = self.doc.peer_id();
-        let (mut metas, mut texts) = (HashMap::new(), HashMap::new());
-        let mut from = loro::Counter::MAX;
-        for (block_id, old) in before {
-            let replaced = self.index.get(block_id).is_some_and(|now| now != old);
-            let (true, true, Ok(meta)) = (old.peer == own, replaced, tree.get_meta(*old)) else {
-                continue;
-            };
-            let Some(Ok(text)) = meta
-                .get(FIELD_CONTENT)
-                .map(loro::ValueOrContainer::into_container)
-            else {
-                continue;
-            };
-            metas.insert(meta.id(), block_id.as_str());
-            texts.insert(text.id(), (block_id.as_str(), meta));
-            from = from.min(old.counter);
-        }
-        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        if texts.is_empty() {
-            return;
-        }
-        let (mut moved, mut carried) = (HashSet::<&str>::new(), BTreeMap::new());
-        for change in self
-            .doc
-            .export_json_in_id_span(loro::IdSpan::new(own, from, written))
-        {
-            for op in change.ops {
-                match op.content {
-                    loro::JsonOpContent::Map(loro::JsonMapOp::Insert { key, .. })
-                        if key == super::FIELD_MOVED_AT =>
-                    {
-                        moved.extend(metas.get(&op.container).copied());
-                    }
-                    loro::JsonOpContent::Text(_) => {
-                        if let Some((block_id, meta)) = texts.get(&op.container)
-                            && moved.contains(block_id)
-                            && let Ok(text) = read_text(meta, FIELD_CONTENT)
-                        {
-                            carried.insert((*block_id).to_owned(), text);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        for (block_id, text) in carried {
-            if let Err(e) = self.apply_edit_via_diff_splice(&block_id, &text) {
-                tracing::warn!(block_id, error = %e, "text written before a merge was not carried");
-            }
-        }
     }
 
     /// This device created `node`, an ancestor of it was deleted, and that
@@ -264,52 +202,6 @@ mod tests {
         ids
     }
 
-    /// Both devices seeded `block` under a page a space move brought here.
-    fn seeded_twice() -> (LoroEngine, LoroEngine) {
-        let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
-        let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
-        for engine in [&mut a, &mut b] {
-            engine
-                .apply_create_block("P", "page", "Trip notes", None, 0)
-                .unwrap();
-            engine
-                .apply_create_block("TWIN", "content", "as both had it", Some("P"), 0)
-                .unwrap();
-            engine.stamp_moved_at("P", 10).unwrap();
-        }
-        (a, b)
-    }
-
-    fn text(engine: &LoroEngine, id: &str) -> String {
-        engine.read_block_content(id).unwrap().unwrap()
-    }
-
-    /// Whichever device's node is kept, the text written after the move is
-    /// on it, on both. The device that wrote nothing carries nothing: the
-    /// text its node was seeded with is no edit.
-    #[test]
-    fn text_written_on_a_twin_after_the_move_is_on_the_kept_node_7586() {
-        for writer_is_a in [true, false] {
-            let (mut a, mut b) = seeded_twice();
-            let writer = if writer_is_a { &mut a } else { &mut b };
-            writer
-                .apply_edit_via_diff_splice("TWIN", "written after the move")
-                .unwrap();
-
-            pull(&a, &mut b);
-            pull(&b, &mut a);
-            pull(&a, &mut b);
-
-            for engine in [&a, &b] {
-                assert_eq!(
-                    text(engine, "TWIN"),
-                    "written after the move",
-                    "written on A: {writer_is_a}"
-                );
-            }
-        }
-    }
-
     #[test]
     fn a_block_written_here_that_the_purge_never_saw_is_kept_in_the_trash_6561() {
         let (mut a, mut b) = pair();
@@ -361,7 +253,7 @@ mod tests {
         let (mut a, mut b) = pair();
         b.apply_create_block("NEW", "content", "written on B", Some("P"), 1)
             .unwrap();
-        a.mark_left_at("P", 5, None).unwrap();
+        a.mark_left_at("P", 5).unwrap();
         a.apply_purge_block("P").unwrap();
 
         let delta = pull(&a, &mut b);

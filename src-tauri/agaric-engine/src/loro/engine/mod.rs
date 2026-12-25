@@ -262,9 +262,6 @@ const FIELD_LEFT_AT: &str = "left_at";
 /// On the block a space move took along, where it went: what the moving device
 /// had of each doc the block was in. See [`LoroEngine::note_what_the_move_saw`].
 const FIELD_MOVE_SAW: &str = "move_saw";
-/// On a node purged as the older of two copies of its block: the
-/// [`FIELD_MOVE_SAW`] of the copy kept. See [`LoroEngine::mark_left_at`].
-const FIELD_LEFT_SAW: &str = "left_saw";
 /// On a node merged into another one of its block and then deleted. See
 /// [`LoroEngine::merge_twin_nodes`].
 const FIELD_MERGED: &str = "merged";
@@ -642,7 +639,7 @@ mod keep;
 pub use keep::KeptLocalText;
 
 mod unseen;
-pub use unseen::{BlockWrite, DroppedCopy, MoveSaw, NodeTrace, UnseenWrites};
+pub use unseen::{BlockWrite, Brought, MoveSaw, NodeTrace, Unseen, UnseenWrites};
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;

@@ -20,11 +20,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost, record_writes};
+use agaric_engine::apply::awaiting_move::{
+    RecordedWrite, record_what_the_moves_lacked, record_writes,
+};
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
-use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
+use agaric_engine::loro::engine::{BlockWrite, LoroEngine, UnseenWrites};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -50,24 +52,20 @@ pub(super) async fn record_unseen_writes(
     if left.is_empty() {
         return Ok(Vec::new());
     }
-    let (dropped, unseen) = registry.with_engine(space_id, device_id, |engine| {
-        (
-            engine.dropped_copies(&left),
-            engine.unseen_writes(&left, had),
-        )
-    })?;
-    for copy in &dropped {
-        record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
-    }
-    let mut unseen = unseen?;
+    let at = (space_id, device_id);
+    record_what_the_moves_lacked(tx, registry, at, &left, had).await?;
+    let mut unseen = registry.with_engine(space_id, device_id, |engine| {
+        engine.unseen_writes(&left, had)
+    })??;
     for block in &mut unseen {
         // A purge wins over a move onto the purged page.
-        if block.left_at.is_none() {
+        if !block.left {
             block
                 .writes
                 .retain(|write| !matches!(write, BlockWrite::Place { .. }));
         }
     }
+    drop_what_was_written_since(registry, device_id, &mut unseen)?;
     let placed: HashSet<&str> = unseen
         .iter()
         .filter(|block| placed_by(block.writes.iter()).is_some())
@@ -78,16 +76,43 @@ pub(super) async fn record_unseen_writes(
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
-        let writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
+        let writes = recorded(space_id, block.came_at, &block.writes);
         record_writes(tx, &block.block_id, edited, &writes).await?;
     }
     Ok(rewritten)
 }
 
-fn recorded(space_id: &SpaceId, left_at: i64, writes: &[BlockWrite]) -> Vec<RecordedWrite> {
+/// Leave out of `unseen` what this device has written again on the copy of the
+/// block that another doc holds.
+fn drop_what_was_written_since(
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    unseen: &mut [UnseenWrites],
+) -> Result<(), AppError> {
+    let mut held: BTreeMap<SpaceId, Vec<&str>> = BTreeMap::new();
+    for block in unseen.iter() {
+        for space_id in registry.spaces_containing(&block.block_id) {
+            held.entry(space_id).or_default().push(&block.block_id);
+        }
+    }
+    let mut since: HashMap<String, Vec<BlockWrite>> = HashMap::new();
+    for (space_id, ids) in held {
+        since
+            .extend(registry.with_engine(&space_id, device_id, |engine| engine.own_writes(&ids))??);
+    }
+    for block in unseen {
+        if let Some(since) = since.get(&block.block_id) {
+            let again = |write: &BlockWrite| since.iter().any(|later| later.same_slot(write));
+            block.writes.retain(|write| !again(write));
+        }
+    }
+    Ok(())
+}
+
+fn recorded(space_id: &SpaceId, came_at: i64, writes: &[BlockWrite]) -> Vec<RecordedWrite> {
     let one = |write: &BlockWrite| RecordedWrite {
         space_id: space_id.as_str().to_owned(),
-        left_at,
+        came_at,
         write: write.clone(),
     };
     writes.iter().map(one).collect()
@@ -171,7 +196,7 @@ async fn deferred_blocks(tx: &mut SqliteConnection) -> Result<Vec<Deferred>, App
     let mut deferred = Vec::with_capacity(rows.len());
     for row in rows {
         let mut writes: Vec<RecordedWrite> = serde_json::from_str(&row.writes)?;
-        writes.sort_by_key(|write| write.left_at);
+        writes.sort_by_key(|write| write.came_at);
         deferred.push(Deferred {
             id: row.block_id,
             edited: row.edited,
@@ -295,21 +320,11 @@ async fn apply_writes(
 ) -> Result<Vec<BlockId>, AppError> {
     let (registry, _) = engines;
     let held = held_with_writes(registry, deferred);
-    let mut own_writes: HashMap<String, Vec<BlockWrite>> = HashMap::new();
-    for (space_id, ids) in &held {
-        own_writes
-            .extend(registry.with_engine(space_id, device_id, |engine| engine.own_writes(ids))??);
-    }
     let mut to_write = Vec::new();
     let mut deletes = Vec::new();
     for (space_id, block) in in_order(deferred, &held) {
         let id = block.id.as_str();
-        let since: &[BlockWrite] = if seeded.contains(id) {
-            &[]
-        } else {
-            own_writes.get(id).map_or(&[][..], Vec::as_slice)
-        };
-        let writes = writes_to_apply(tx, registry, device_id, (block, space_id), since).await?;
+        let writes = writes_to_apply(tx, block, space_id).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -473,28 +488,17 @@ fn in_order<'a>(
 }
 
 /// The last write of each slot in `block`'s record that still counts in
-/// `space_id`'s doc, where this device has written `since` the block came.
+/// `space_id`'s doc.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
-    (block, space_id): (&Deferred, &SpaceId),
-    since: &[BlockWrite],
+    block: &Deferred,
+    space_id: &SpaceId,
 ) -> Result<Vec<BlockWrite>, AppError> {
     let mut last: Vec<&RecordedWrite> = Vec::new();
     for write in &block.writes {
         last.retain(|earlier| !earlier.write.same_slot(&write.write));
         last.push(write);
     }
-    if last.is_empty() {
-        return Ok(Vec::new());
-    }
-    let id = block.id.as_str();
-    let parent = registry.with_engine(space_id, device_id, |engine| engine.read_parent(id))??;
-    let parent_in_rows = sqlx::query_scalar!("SELECT parent_id FROM blocks WHERE id = ?", id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
@@ -502,19 +506,11 @@ async fn writes_to_apply(
         ..
     } in last
     {
-        let superseded = since.iter().any(|later| later.same_slot(write));
         let applies = match write {
-            // Dragged under a waiting block, which no doc heard of: only the
-            // row has it there.
-            BlockWrite::Place { parent: under, .. }
-                if parent_in_rows.as_ref() == Some(under) && parent.as_ref() != Some(under) =>
-            {
-                true
-            }
             BlockWrite::Property { key, .. } => {
-                !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
+                defined_alike(tx, from, space_id.as_str(), key).await?
             }
-            _ => !superseded,
+            _ => true,
         };
         if applies {
             writes.push(write.clone());
@@ -569,7 +565,7 @@ async fn move_across(
     let at = move_time_after(registry, id, agaric_store::db::now_ms())?;
     let docs = registry.docs_that_had(id);
     let old_parent = registry.with_engine(&from, device_id, |engine| engine.read_parent(id))??;
-    prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some((at, None))).await?;
+    prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some(at)).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
     stamp_move(engines, device_id, id, &to, at, docs)?;
     registry

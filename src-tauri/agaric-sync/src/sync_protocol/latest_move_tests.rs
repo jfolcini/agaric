@@ -281,7 +281,7 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
     {
         let mut guard = a.for_space(&from, "device-A").expect("for_space");
         let engine = guard.engine_mut();
-        engine.mark_left_at(PAGE, 10, None).expect("mark");
+        engine.mark_left_at(PAGE, 10).expect("mark");
         engine
             .apply_purge_block(PAGE)
             .expect("A's move took the page out of its old doc");

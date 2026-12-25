@@ -81,7 +81,7 @@ use loro::{ExportMode, LoroDoc};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
-use crate::loro::engine::{LoroEngine, PropertyValue};
+use crate::loro::engine::{LoroEngine, MoveSaw, PropertyValue, Unseen};
 use agaric_core::error::AppError;
 use agaric_store::space::SpaceId;
 
@@ -811,16 +811,60 @@ impl LoroEngineRegistry {
         })
     }
 
-    /// The docs a move took `block_id` out of that do not hold it now, each
-    /// with the last time one did. The caller must hold no engine guard.
-    pub fn docs_left_by(&self, block_id: &str) -> Vec<(SpaceId, i64)> {
-        let asked = [block_id].into_iter().collect();
-        self.probe_engines(|engine| {
-            let traces = engine.node_traces(&asked);
-            let left = |trace: &crate::loro::engine::NodeTrace| trace.purged.as_ref()?.1;
-            let at = traces.iter().filter_map(left).max();
-            at.filter(|_| !engine.contains_block(block_id))
+    /// Another doc holds a copy of `block_id` that a later move put there, and
+    /// that move had not seen this one, which made its node with `made` in
+    /// `space_id`'s doc at `at`: they are no two steps of one page. The caller
+    /// must hold no engine guard.
+    pub fn outdone_unseen(
+        &self,
+        block_id: &str,
+        (space_id, at): (&SpaceId, i64),
+        made: loro::ID,
+    ) -> bool {
+        let copies = self.copies_of(block_id);
+        let Some(newest) = latest_move(&copies).filter(|newest| *newest != space_id) else {
+            return false;
+        };
+        let later = copies
+            .iter()
+            .any(|(id, moved_at)| id == newest && *moved_at > Some(at));
+        let shared = { self.inner.lock().get(newest).map(Arc::clone) };
+        let Some(shared) = shared.filter(|_| later) else {
+            return false;
+        };
+        let engine = shared.lock();
+        let asked = std::iter::once(block_id).collect();
+        let moves = engine.brought_by_moves(&asked, &engine.oplog_vv());
+        !moves.iter().any(|brought| {
+            let saw = brought.saw.get(space_id.as_str());
+            let saw = saw.and_then(|saw| loro::VersionVector::decode(saw).ok());
+            saw.is_some_and(|saw| saw.includes_id(made))
         })
+    }
+
+    /// [`LoroEngine::writes_unseen_with`] in each doc, for a move that had
+    /// `saw`. The doc of `space_id` `had` this much before the import that
+    /// brought the blocks, which writes there itself. The caller must hold no
+    /// engine guard.
+    pub fn writes_unseen_with(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+        saw: &MoveSaw,
+        (space_id, had): (&SpaceId, &loro::VersionVector),
+    ) -> Result<Vec<(SpaceId, Vec<Unseen>)>, AppError> {
+        let mut unseen = Vec::new();
+        for (doc, _) in self.probe_engines(|_| Some(())) {
+            let shared = { self.inner.lock().get(&doc).map(Arc::clone) };
+            let Some(shared) = shared else {
+                continue;
+            };
+            let engine = shared.lock();
+            let until = (doc == *space_id).then(|| had.get(&engine.peer_id()).copied());
+            let until = until.map(Option::unwrap_or_default);
+            let saw = saw.get(doc.as_str()).map(Vec::as_slice);
+            unseen.push((doc, engine.writes_unseen_with(block_ids, saw, until)?));
+        }
+        Ok(unseen)
     }
 
     /// The last time a move took `block_id` out of a doc or put it in one.
@@ -1444,7 +1488,7 @@ mod tests {
 
         r.with_engine(&SpaceId::from_trusted(SPACE_A), "device-A", |engine| {
             engine.apply_purge_block("ALONE").unwrap();
-            engine.mark_left_at("P", 5, None).unwrap();
+            engine.mark_left_at("P", 5).unwrap();
             engine.apply_purge_block("P").unwrap();
         })
         .unwrap();
@@ -1474,7 +1518,7 @@ mod tests {
         let r = LoroEngineRegistry::new();
         land(&r, SPACE_A, &["P"], 1);
         r.with_engine(&SpaceId::from_trusted(SPACE_A), "device-A", |engine| {
-            engine.mark_left_at("P", 50, None).unwrap();
+            engine.mark_left_at("P", 50).unwrap();
             engine.apply_purge_block("P").unwrap();
         })
         .unwrap();

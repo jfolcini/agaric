@@ -498,7 +498,7 @@ async fn move_into_space_doc(
     }
     for (old_space, _) in &copies {
         if old_space != new_space {
-            let left_at = moved.as_ref().map(|(at, _)| (*at, None));
+            let left_at = moved.as_ref().map(|(at, _)| *at);
             prune_subtree_from_space_doc(conn, engines, device_id, block, old_space, left_at)
                 .await?;
         }
@@ -581,7 +581,7 @@ async fn unheld_of_page(
 /// Take the copies of `page` and of the blocks under it that `newest`, the doc
 /// it was last moved to, has too out of the other docs. The user moves the page
 /// between the two halves of a pull that was cut off; what this device wrote on
-/// those copies is recorded for the end of the next one.
+/// those copies was recorded when the newest one landed.
 async fn drop_stale_copies(
     conn: &mut sqlx::SqliteConnection,
     engines: EngineWrite<'_>,
@@ -601,15 +601,7 @@ async fn drop_stale_copies(
             continue;
         }
         for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
-            let copy = (block, stale, newest);
-            super::awaiting_move::record_what_the_newest_copy_lacks(
-                conn, registry, device_id, copy,
-            )
-            .await?;
-            let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
-                .map(|(_, saw)| saw);
-            let left = Some((at, saw));
-            prune_subtree_from_space_doc(conn, engines, device_id, block, stale, left).await?;
+            prune_subtree_from_space_doc(conn, engines, device_id, block, stale, Some(at)).await?;
         }
     }
     Ok(())
@@ -721,7 +713,7 @@ pub async fn prune_subtree_from_space_doc(
     device_id: &str,
     block_id: &str,
     old_space: &agaric_store::space::SpaceId,
-    left_at: Option<(i64, Option<crate::loro::engine::MoveSaw>)>,
+    left_at: Option<i64>,
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
@@ -730,8 +722,8 @@ pub async fn prune_subtree_from_space_doc(
         let engine = guard.engine_mut();
         let old_parent = engine.read_block(block_id)?.map(|s| s.parent_id);
         let detached = engine.detach_nested_pages(block_id)?;
-        if let Some((at, saw)) = left_at.filter(|_| old_parent.is_some()) {
-            engine.mark_left_at(block_id, at, saw)?;
+        if let Some(at) = left_at.filter(|_| old_parent.is_some()) {
+            engine.mark_left_at(block_id, at)?;
         }
         engine.apply_purge_block(block_id)?;
         let mut groups: Vec<Vec<String>> = Vec::new();

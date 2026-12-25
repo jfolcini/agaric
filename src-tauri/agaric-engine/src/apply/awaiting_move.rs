@@ -15,8 +15,9 @@ use agaric_store::op_log::OpRecord;
 use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
+use std::collections::HashSet;
 
-use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
+use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, PropertyValue, Unseen};
 use crate::loro::registry::LoroEngineRegistry;
 
 /// One entry of `sync_deferred_purges.writes`.
@@ -24,9 +25,9 @@ use crate::loro::registry::LoroEngineRegistry;
 pub struct RecordedWrite {
     /// The space whose doc the block was in, or the one its row names.
     pub space_id: String,
-    /// When the block's page left that doc: a write in a doc the page reached
-    /// by a later move is the later one.
-    pub left_at: i64,
+    /// [`Unseen::came_at`] of the node it was on; the latest there is for one
+    /// recorded as it was made.
+    pub came_at: i64,
     pub write: BlockWrite,
 }
 
@@ -56,78 +57,42 @@ pub async fn record_writes(
     Ok(())
 }
 
-/// `stale` and `newest` both hold `block_id`: record what this device wrote on
-/// it and the blocks under it, in `stale` or a doc its own moves took it out
-/// of, that the move which put it in `newest` had not seen.
-pub async fn record_what_the_newest_copy_lacks(
+/// Record what this device wrote on each of `asked`, blocks that moves put in
+/// `space_id`'s doc since it `had` this much, that the move which brought it
+/// had not seen in any doc. Each move is asked once, when it
+/// comes: a later one has seen the writes, but not on the copy it took along.
+pub async fn record_what_the_moves_lacked(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
-    device_id: &str,
-    (block_id, stale, newest): (&str, &SpaceId, &SpaceId),
+    (space_id, device_id): (&SpaceId, &str),
+    asked: &HashSet<&str>,
+    had: &loro::VersionVector,
 ) -> Result<(), AppError> {
-    // A copy no move put there says nothing of this one.
-    let Some((at, saw)) = what_put_it_there(registry, device_id, block_id, newest)? else {
-        return Ok(());
-    };
-    let (mut ids, moved_here) = registry.with_engine(stale, device_id, |engine| {
-        (engine.subtree_ids(block_id), engine.created_here(block_id))
+    let moves = registry.with_engine(space_id, device_id, |engine| {
+        engine.brought_by_moves(asked, had)
     })?;
-    ids.retain(|id| registry.spaces_containing(id).contains(newest));
-    let copy = DroppedCopy {
-        blocks: ids,
-        top: block_id.to_owned(),
-        left_at: at,
-        saw,
-        moved_here,
-    };
-    record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
-}
-
-/// When the move that put `block_id` in `space_id`'s doc happened, and what it
-/// had seen. `None` for a copy no such move made.
-pub fn what_put_it_there(
-    registry: &LoroEngineRegistry,
-    device_id: &str,
-    block_id: &str,
-    space_id: &SpaceId,
-) -> Result<Option<(i64, MoveSaw)>, AppError> {
-    registry.with_engine(space_id, device_id, |engine| {
-        let at = engine.moved_at(block_id)?;
-        Some((at, engine.what_the_move_saw(at)?))
-    })
-}
-
-/// Record what this device wrote on the blocks of `copy`, which a device took
-/// or is about to take from `space_id`'s doc, that the newer copy lacks.
-pub async fn record_what_a_drop_lost(
-    conn: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
-    (space_id, copy): (&SpaceId, &DroppedCopy),
-) -> Result<(), AppError> {
-    let ids: std::collections::HashSet<&str> = copy.blocks.iter().map(String::as_str).collect();
-    let mut docs = vec![(space_id.clone(), copy.left_at)];
-    if copy.moved_here {
-        // Its seed holds what this device wrote before it moved the block.
-        let earlier = registry.docs_left_by(&copy.top).into_iter();
-        docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
-        docs.sort_by_key(|(_, left_at)| *left_at);
-    }
-    for (space_id, left_at) in docs {
-        let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
-        let unseen = registry.with_engine(&space_id, device_id, |engine| {
-            engine.writes_unseen_with(&ids, saw)
-        })??;
-        for (id, writes) in unseen {
-            let recorded: Vec<RecordedWrite> = writes
-                .into_iter()
-                .map(|write| RecordedWrite {
-                    space_id: space_id.as_str().to_owned(),
-                    left_at,
+    for Brought { at, saw, blocks } in moves {
+        let mut ids: HashSet<&str> = HashSet::new();
+        for (id, made) in &blocks {
+            if !registry.outdone_unseen(id, (space_id, at), *made) {
+                ids.insert(id);
+            }
+        }
+        for (doc, unseen) in registry.writes_unseen_with(&ids, &saw, (space_id, had))? {
+            for Unseen {
+                block_id,
+                came_at,
+                writes,
+            } in unseen
+            {
+                let recorded = |write| RecordedWrite {
+                    space_id: doc.as_str().to_owned(),
+                    came_at,
                     write,
-                })
-                .collect();
-            record_writes(conn, &id, false, &recorded).await?;
+                };
+                let writes: Vec<RecordedWrite> = writes.into_iter().map(recorded).collect();
+                record_writes(conn, &block_id, false, &writes).await?;
+            }
         }
     }
     Ok(())
@@ -463,16 +428,9 @@ async fn record_as_last(
     edited: bool,
     write: BlockWrite,
 ) -> Result<(), AppError> {
-    let left_at = sqlx::query_scalar!(
-        r#"SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS "at!: i64"
-           FROM sync_deferred_purges d, json_each(d.writes) w WHERE d.block_id = ?"#,
-        block_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at,
+        came_at: i64::MAX,
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

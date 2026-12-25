@@ -472,11 +472,8 @@ impl LoroEngine {
             let Some(kept) = self.node_for(block_id) else {
                 continue;
             };
-            for child in tree.children(TreeParentId::Node(*twin)).unwrap_or_default() {
-                if let Err(e) = tree.mov(child, TreeParentId::Node(kept)) {
-                    tracing::warn!(block_id, error = %e, "a twin's child stayed under it");
-                }
-            }
+            let children = self.child_ids(&tree, *twin);
+            self.move_children(*twin, block_id, kept, children);
             // A block that is gone for good has no such mark.
             let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
             if let Err(e) = tree.get_meta(*twin).and_then(mark) {
@@ -487,6 +484,97 @@ impl LoroEngine {
             }
         }
         self.doc.commit();
+    }
+    /// The children of `parent` in `tree`, in order, each with its block.
+    fn child_ids(&self, tree: &LoroTree, parent: TreeID) -> Vec<(TreeID, String)> {
+        let children = tree.children(TreeParentId::Node(parent));
+        let children = children.unwrap_or_default().into_iter();
+        children
+            .filter_map(|child| Some((child, self.block_id_of(child)?)))
+            .collect()
+    }
+    /// Put the children of `from`, a node of `block_id` that is merged into
+    /// `kept`, under that one, each behind the sibling before it in `children`.
+    /// Returns whether it moved any.
+    fn move_children(
+        &mut self,
+        from: TreeID,
+        block_id: &str,
+        kept: TreeID,
+        children: Vec<(TreeID, String)>,
+    ) -> bool {
+        let tree = self.tree();
+        let mut after: Vec<String> = Vec::new();
+        let mut moved = false;
+        for (child, id) in children {
+            if tree.parent(child) != Some(TreeParentId::Node(from)) {
+                after.insert(0, id);
+                continue;
+            }
+            let placed = if self.node_for(&id) == Some(child) || !self.index.contains_key(&id) {
+                self.index.insert(id.clone(), child);
+                self.place_after(&id, block_id, &after)
+            } else {
+                // A twin too, deleted in its turn.
+                tree.mov(child, TreeParentId::Node(kept))
+                    .map_err(|e| AppError::validation(e.to_string()))
+            };
+            match placed {
+                Ok(()) => moved = true,
+                Err(error) => {
+                    tracing::warn!(block_id, %error, "a twin's child stayed under it");
+                }
+            }
+            after.insert(0, id);
+        }
+        moved
+    }
+    /// Another device merged a node and had not seen what this one put under it:
+    /// each such block of `before`, the index of the doc when it `had` this
+    /// much, goes under the node kept for its parent. Returns whether one did,
+    /// and then the index is rebuilt.
+    pub(super) fn follow_merged_parents(
+        &mut self,
+        before: &HashMap<String, TreeID>,
+        had: &loro::VersionVector,
+    ) -> Result<bool, AppError> {
+        let tree = self.tree();
+        let mut parents = std::collections::BTreeSet::new();
+        for (_, node) in before
+            .iter()
+            .filter(|(id, _)| !self.index.contains_key(*id))
+        {
+            let mut above = *node;
+            while let Some(TreeParentId::Node(parent)) = tree.parent(above) {
+                if self.was_merged(parent) && !self.was_merged(above) {
+                    parents.insert(parent);
+                    break;
+                }
+                above = parent;
+            }
+        }
+        if parents.is_empty() {
+            return Ok(false);
+        }
+        // The merge took the siblings this device had them behind.
+        let then = super::unseen::fork_at(&self.doc, &self.doc.vv_to_frontiers(had))?;
+        let then = then.get_tree(super::BLOCKS_TREE_ROOT);
+        let mut moved = false;
+        for parent in parents {
+            let Some(block_id) = self.block_id_of(parent) else {
+                continue;
+            };
+            let Some(kept) = self.node_for(&block_id) else {
+                continue;
+            };
+            let children = self.child_ids(&then, parent);
+            moved |= self.move_children(parent, &block_id, kept, children);
+        }
+        if moved {
+            self.doc.commit();
+            self.rebuild_index();
+        }
+        Ok(moved)
     }
     /// Record that a space move put `block_id` and every block under it in
     /// this doc at `at`. When two devices move one page to different spaces
