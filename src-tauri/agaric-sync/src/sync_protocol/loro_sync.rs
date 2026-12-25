@@ -3035,6 +3035,7 @@ async fn import_and_project_saving(
         purged: purged_blocks,
         replaced,
         had,
+        merged,
         tag_scope,
         def_keys,
         // Changes loro parked in `pending_changes` for missing deps. They
@@ -3111,6 +3112,15 @@ async fn import_and_project_saving(
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =
         super::carry_writes::record_unseen_writes(&mut tx, engine, written_on, &had).await?;
+    for copy in &merged {
+        agaric_engine::apply::awaiting_move::record_what_a_drop_lost(
+            &mut tx,
+            registry,
+            device_id,
+            (space_id, copy),
+        )
+        .await?;
+    }
     let swept_elsewhere = defer_doubled_blocks(&mut tx, engine, &changed_blocks, &left).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;

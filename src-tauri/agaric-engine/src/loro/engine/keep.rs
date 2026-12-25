@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use loro::{ContainerTrait, Frontiers, ID, TreeID, TreeParentId};
+use loro::{Frontiers, ID, TreeID, TreeParentId};
 
 use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_string, read_text};
 
@@ -86,68 +86,6 @@ impl LoroEngine {
             kept.push(KeptLocalText { page_id, title });
         }
         Ok(kept)
-    }
-
-    /// Write onto the node a block has now the text this device wrote on the
-    /// node it had before the import, when a space move seeded that node here
-    /// and the text came after the move. Two devices that each moved a page
-    /// into this space each seeded a node per block, and one is kept; a
-    /// device that moved a page away and back seeded new ones. Either way the
-    /// text stands on a deleted node nobody reads. Only the device that
-    /// wrote it carries it, so it arrives once.
-    pub(super) fn carry_text_to_replacing_nodes(&mut self, before: &HashMap<String, TreeID>) {
-        let tree = self.tree();
-        let own = self.doc.peer_id();
-        let (mut metas, mut texts) = (HashMap::new(), HashMap::new());
-        let mut from = loro::Counter::MAX;
-        for (block_id, old) in before {
-            let replaced = self.index.get(block_id).is_some_and(|now| now != old);
-            let (true, true, Ok(meta)) = (old.peer == own, replaced, tree.get_meta(*old)) else {
-                continue;
-            };
-            let Some(Ok(text)) = meta
-                .get(FIELD_CONTENT)
-                .map(loro::ValueOrContainer::into_container)
-            else {
-                continue;
-            };
-            metas.insert(meta.id(), block_id.as_str());
-            texts.insert(text.id(), (block_id.as_str(), meta));
-            from = from.min(old.counter);
-        }
-        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
-        if texts.is_empty() {
-            return;
-        }
-        let (mut moved, mut carried) = (HashSet::<&str>::new(), BTreeMap::new());
-        for change in self
-            .doc
-            .export_json_in_id_span(loro::IdSpan::new(own, from, written))
-        {
-            for op in change.ops {
-                match op.content {
-                    loro::JsonOpContent::Map(loro::JsonMapOp::Insert { key, .. })
-                        if key == super::FIELD_MOVED_AT =>
-                    {
-                        moved.extend(metas.get(&op.container).copied());
-                    }
-                    loro::JsonOpContent::Text(_) => {
-                        if let Some((block_id, meta)) = texts.get(&op.container)
-                            && moved.contains(block_id)
-                            && let Ok(text) = read_text(meta, FIELD_CONTENT)
-                        {
-                            carried.insert((*block_id).to_owned(), text);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        for (block_id, text) in carried {
-            if let Err(e) = self.apply_edit_via_diff_splice(&block_id, &text) {
-                tracing::warn!(block_id, error = %e, "text written before a merge was not carried");
-            }
-        }
     }
 
     /// This device created `node`, an ancestor of it was deleted, and that

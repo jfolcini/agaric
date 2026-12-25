@@ -463,6 +463,7 @@ impl LoroEngine {
                 purged: Vec::new(),
                 replaced: Vec::new(),
                 had,
+                merged: Vec::new(),
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -479,7 +480,8 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
-        } = self.reindex_purged_and_kept()?;
+            copies,
+        } = self.reindex_purged_and_kept(&had)?;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -494,6 +496,7 @@ impl LoroEngine {
                 purged,
                 replaced,
                 had,
+                merged: copies,
                 tag_scope: TagScope::Global,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -513,6 +516,7 @@ impl LoroEngine {
             purged,
             replaced,
             had,
+            merged: copies,
             tag_scope,
             def_keys: sorted(cap.def_keys),
             pending,
@@ -524,12 +528,15 @@ impl LoroEngine {
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
     /// gone after the rebuild), those a page brought back on another node, the
-    /// Trash pages of the local blocks kept from that purge, and whether it
-    /// merged any twin.
-    fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
+    /// Trash pages of the local blocks kept from that purge, whether it merged
+    /// any twin or wrote on one that was, and the copies those were.
+    fn reindex_purged_and_kept(
+        &mut self,
+        had: &loro::VersionVector,
+    ) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
-        let merged = !twins.is_empty();
+        let mut merged = !twins.is_empty();
         if merged {
             self.merge_twin_nodes(&twins);
             self.rebuild_index();
@@ -538,7 +545,8 @@ impl LoroEngine {
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        self.carry_text_to_replacing_nodes(&before);
+        let (copies, carried) = self.carry_to_kept_nodes(&before, had)?;
+        merged |= carried;
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
@@ -557,6 +565,7 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
+            copies,
         })
     }
 
@@ -952,6 +961,7 @@ struct Reindexed {
     replaced: Vec<agaric_core::ulid::BlockId>,
     kept: Vec<super::KeptLocalText>,
     merged: bool,
+    copies: Vec<super::DroppedCopy>,
 }
 
 /// What to feed the shared import driver: one blob, or a batch that
@@ -1001,6 +1011,9 @@ pub struct ImportDelta {
     pub replaced: Vec<agaric_core::ulid::BlockId>,
     /// What the doc held before this import.
     pub had: VersionVector,
+    /// The copies of blocks this import merged into the ones another device's
+    /// move had put here, or the other way round.
+    pub merged: Vec<super::DroppedCopy>,
     /// How to refresh the derived inherited-tag cache.
     pub tag_scope: TagScope,
     /// Keys whose definition this import created, changed or deleted in the
@@ -1034,6 +1047,7 @@ impl ImportDelta {
             purged: Vec::new(),
             replaced: Vec::new(),
             had: VersionVector::default(),
+            merged: Vec::new(),
             tag_scope: TagScope::Subtrees(Vec::new()),
             def_keys: Vec::new(),
             pending,

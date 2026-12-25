@@ -3,6 +3,8 @@
 //! landed or has not got the block yet. The sweep that ends a pull applies
 //! the writes to the block there.
 
+use std::collections::BTreeMap;
+
 use agaric_core::error::AppError;
 use agaric_core::ulid::{AttachmentId, BlockId};
 use agaric_store::op::{
@@ -79,6 +81,7 @@ pub async fn record_what_the_newest_copy_lacks(
         left_at: at,
         saw,
         moved_here,
+        until: None,
     };
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
@@ -98,37 +101,47 @@ pub fn what_put_it_there(
 }
 
 /// Record what this device wrote on the blocks of `copy`, which a device took
-/// or is about to take from `space_id`'s doc, that the newer copy lacks.
+/// or is about to take from `in_space`'s doc, that the newer copy lacks.
 pub async fn record_what_a_drop_lost(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    (space_id, copy): (&SpaceId, &DroppedCopy),
+    (in_space, copy): (&SpaceId, &DroppedCopy),
 ) -> Result<(), AppError> {
     let ids: std::collections::HashSet<&str> = copy.blocks.iter().map(String::as_str).collect();
-    let mut docs = vec![(space_id.clone(), copy.left_at)];
+    let mut docs = vec![(in_space.clone(), copy.left_at)];
     if copy.moved_here {
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&copy.top).into_iter();
-        docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
+        docs.extend(earlier.filter(|(earlier, _)| earlier != in_space));
         docs.sort_by_key(|(_, left_at)| *left_at);
     }
+    let mut lost: BTreeMap<String, Vec<RecordedWrite>> = BTreeMap::new();
     for (space_id, left_at) in docs {
         let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
-        let unseen = registry.with_engine(&space_id, device_id, |engine| {
-            engine.writes_unseen_with(&ids, saw)
+        let until = copy.until.filter(|_| space_id == *in_space);
+        let (all, unseen) = registry.with_engine(&space_id, device_id, |engine| {
+            let all = engine.writes_unseen_with(&ids, None, None)?;
+            Ok::<_, AppError>((all, engine.writes_unseen_with(&ids, saw, until)?))
         })??;
-        for (id, writes) in unseen {
-            let recorded: Vec<RecordedWrite> = writes
-                .into_iter()
-                .map(|write| RecordedWrite {
-                    space_id: space_id.as_str().to_owned(),
-                    left_at,
-                    write,
-                })
-                .collect();
-            record_writes(conn, &id, false, &recorded).await?;
+        // What was carried here is a write in this doc, and it may have been
+        // seen in this one alone.
+        for (id, writes) in all {
+            if let Some(earlier) = lost.get_mut(&id) {
+                earlier.retain(|earlier| !writes.iter().any(|w| w.same_slot(&earlier.write)));
+            }
         }
+        for (id, writes) in unseen {
+            let recorded = writes.into_iter().map(|write| RecordedWrite {
+                space_id: space_id.as_str().to_owned(),
+                left_at,
+                write,
+            });
+            lost.entry(id).or_default().extend(recorded);
+        }
+    }
+    for (id, writes) in &lost {
+        record_writes(conn, id, false, writes).await?;
     }
     Ok(())
 }
