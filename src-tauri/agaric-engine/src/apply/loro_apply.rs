@@ -490,11 +490,10 @@ async fn move_into_space_doc(
         let at = move_time_after(&state.registry, block, now)?;
         moved = Some((at, state.registry.versions()));
     }
-    let newest = crate::loro::registry::latest_move(&copies);
-    if let (Some(newest), Some((at, _))) = (newest, &moved) {
+    if let Some((at, _)) = &moved {
         // Boxed for `clippy::large_futures`: nearly no move has one to drop.
-        let newest = (block, newest);
-        Box::pin(drop_stale_copies(conn, engines, device_id, newest, *at)).await?;
+        let page = (block, copies.as_slice());
+        Box::pin(drop_stale_copies(conn, engines, device_id, page, *at)).await?;
     }
     for (old_space, _) in &copies {
         if old_space != new_space {
@@ -578,28 +577,39 @@ async fn unheld_of_page(
     Ok(group.into_iter().filter(unheld).collect())
 }
 
-/// Take the copies of `page` and of the blocks under it that `newest`, the doc
-/// it was last moved to, has too out of the other docs. The user moves the page
-/// between the two halves of a pull that was cut off; what this device wrote on
-/// those copies is recorded for the end of the next one.
+/// Leave one copy of `page` and of each block under it, in whichever of
+/// `copies` it is there: the one moved last. The user moves the page between
+/// the two halves of a pull that was cut off; what this device wrote on the
+/// other copies is recorded for the end of the next one.
 async fn drop_stale_copies(
     conn: &mut sqlx::SqliteConnection,
     engines: EngineWrite<'_>,
     device_id: &str,
-    (page, newest): (&str, &agaric_store::space::SpaceId),
+    (page, copies): (&str, &[(agaric_store::space::SpaceId, Option<i64>)]),
     at: i64,
 ) -> Result<(), AppError> {
     let (registry, _) = engines;
-    let blocks = registry.with_engine(newest, device_id, |engine| engine.subtree_ids(page))?;
-    let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
-    // Parents first, and each takes along what is under it.
-    let doubled: std::collections::HashSet<&str> =
-        registry.held_by_several(&blocks).into_iter().collect();
-    for block in blocks.into_iter().filter(|block| doubled.contains(block)) {
-        let copies = registry.copies_of(block);
-        if crate::loro::registry::latest_move(&copies) != Some(newest) {
-            continue;
+    let newest_page = crate::loro::registry::latest_move(copies);
+    let mut going = Vec::new();
+    let mut blocks = Vec::new();
+    for (space_id, _) in copies {
+        let under = registry.with_engine(space_id, device_id, |engine| engine.subtree_ids(page))?;
+        if Some(space_id) == newest_page {
+            going.clone_from(&under);
         }
+        blocks.extend(under);
+    }
+    let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
+    let doubled = registry.held_by_several(&blocks);
+    // Parents first, and each takes along what is under it.
+    for block in doubled {
+        let copies = registry.copies_of(block);
+        let Some(newest) = crate::loro::registry::latest_move(&copies) else {
+            continue;
+        };
+        let goes_along = Some(newest) == newest_page && going.iter().any(|id| id == block);
+        let moved_at = copies.iter().find(|(space_id, _)| space_id == newest);
+        let left_at = moved_at.and_then(|(_, at)| *at).filter(|_| !goes_along);
         for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
             let copy = (block, stale, newest);
             super::awaiting_move::record_what_the_newest_copy_lacks(
@@ -608,7 +618,7 @@ async fn drop_stale_copies(
             .await?;
             let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
                 .map(|(_, saw)| saw);
-            let left = Some((at, saw));
+            let left = Some((left_at.unwrap_or(at), saw));
             prune_subtree_from_space_doc(conn, engines, device_id, block, stale, left).await?;
         }
     }
