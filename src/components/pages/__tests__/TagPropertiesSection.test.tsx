@@ -278,6 +278,8 @@ describe('TagPropertiesSection', () => {
 
       const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
       expect(message).toBe(t('tagProperties.defaultSaved', { key: 'context' }))
+      // One toast per tag: an older one's Undo would take back the later defaults too.
+      expect(options).toMatchObject({ id: `tag_defaults:${WORK}` })
       const action = (options as { action: { onClick: (e: unknown) => void } }).action
       await act(async () => action.onClick({ preventDefault: () => {} }))
       await waitFor(() => expect(defaults()).toBeNull())

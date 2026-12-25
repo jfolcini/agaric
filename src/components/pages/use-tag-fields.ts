@@ -118,7 +118,7 @@ export function useTagKeysWrite(tagId: string): (next: string[], message: UiCopy
   return async (next, message) => {
     try {
       const refs = await savePropertyList(tagId, KEY, next)
-      notifyDefinitionWrite(message, refs, refresh)
+      notifyDefinitionWrite(message, refs, refresh, `${KEY}:${tagId}`)
       refresh()
     } catch (err) {
       reportIpcErrorWithReason('useTagKeysWrite', 'tagProperties.saveFailed', err, t, { tagId })
@@ -162,7 +162,7 @@ export function useTagDefaultWrite(
         value === null
           ? t('tagProperties.defaultRemoved', { key })
           : t('tagProperties.defaultSaved', { key })
-      notifyDefinitionWrite(message, refs, refresh)
+      notifyDefinitionWrite(message, refs, refresh, `${DEFAULTS_KEY}:${tagId}`)
     } catch (err) {
       reportIpcErrorWithReason('useTagDefaultWrite', 'tagProperties.saveFailed', err, t, { tagId })
     } finally {

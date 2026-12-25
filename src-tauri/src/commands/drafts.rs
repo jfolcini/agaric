@@ -8,6 +8,7 @@ use crate::db::{CommandTx, ReadPool, WriteCtx, WritePool};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::block_ops::fetch_live_block_in_tx;
 use agaric_engine::draft::{self, DraftWrite};
 
 use super::tag_defaults::commit_with_tag_defaults;
@@ -244,6 +245,7 @@ pub async fn flush_all_drafts_inner(
             continue;
         };
 
+        let held = fetch_live_block_in_tx(&mut tx, block_id).await?.content;
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
         match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
             DraftWrite::Superseded => {}
@@ -264,6 +266,7 @@ pub async fn flush_all_drafts_inner(
             // Projected as `flush_draft_inner` projects it.
             DraftWrite::Written { record, .. } => {
                 crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+                tx.note_text_before(block_id, held.as_deref());
                 tx.enqueue_edit_background(record, block_type);
             }
         }
@@ -272,7 +275,7 @@ pub async fn flush_all_drafts_inner(
 
     // Single commit covers every flushed draft. Materializer fans out
     // per-block cache tasks in enqueue (= updated_at) order.
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(FlushAllDraftsResult { flushed })
 }

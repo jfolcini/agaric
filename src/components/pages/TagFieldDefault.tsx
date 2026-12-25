@@ -48,11 +48,11 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
   const isToday = value === TODAY_DEFAULT
 
   return (
-    <fieldset aria-label={label} className="flex min-w-0 items-center gap-2 text-sm">
+    <fieldset aria-label={label} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
         {t('tagProperties.default')}
       </span>
-      <div className="min-w-0 max-w-64 flex-1">
+      <div className="min-w-32 max-w-64 flex-1">
         {valueType === 'date' ? (
           <DateField
             value={isToday ? t('tagProperties.defaultToday') : (value ?? '')}

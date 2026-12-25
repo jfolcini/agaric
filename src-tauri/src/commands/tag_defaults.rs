@@ -3,8 +3,12 @@
 //! and so in its undo.
 //!
 //! A command that can tag a block commits through
-//! [`commit_with_tag_defaults`]. Import, sync, undo, restore, duplicate and
-//! repair do not: they bring blocks as they are.
+//! [`commit_with_tag_defaults`]. Import, sync, undo, a restore from the Trash,
+//! duplicate, repair and boot's draft recovery do not: they bring blocks as
+//! they are.
+//!
+//! A default is an ordinary write, so between devices the later write of its
+//! key stands, over a value typed on the other one too.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -147,10 +151,11 @@ impl Tagging {
         &self,
         block: &TaggedBlock,
         text_before: Option<&String>,
+        text_moved: Option<&String>,
     ) -> (HashSet<String>, HashSet<String>) {
         let attached: Vec<String> = serde_json::from_str(&block.attached).unwrap_or_default();
         let pair = |tag: &String| (block.id.clone(), tag.clone());
-        let before = if self.created.contains(&block.id) {
+        let mut before = if self.created.contains(&block.id) {
             HashSet::new()
         } else {
             let mut before = inline_tags(text_before.unwrap_or(&block.content));
@@ -168,6 +173,7 @@ impl Tagging {
             );
             before
         };
+        before.extend(text_moved.map_or_default(|text| inline_tags(text)));
         let mut now = inline_tags(&block.content);
         now.extend(attached);
         (before, now)
@@ -259,7 +265,8 @@ struct DefaultWrite {
 }
 
 /// The defaults to write, of the blocks a tag's values are set on
-/// (`tag_properties`' set: no template page's block, no saved view).
+/// (`tag_properties`' set without the journal template: every new
+/// day copies its blocks, a default included).
 async fn plan(
     tx: &mut CommandTx,
     tagging: &Tagging,
@@ -277,7 +284,8 @@ async fn plan(
            WHERE b.block_type IN ('page', 'content') AND b.deleted_at IS NULL
              AND b.space_id IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM block_properties tp
-                             WHERE tp.block_id = b.page_id AND tp.key = 'template'
+                             WHERE tp.block_id = b.page_id
+                               AND tp.key IN ('template', 'journal-template')
                                AND tp.value_text = 'true')
              AND NOT EXISTS (SELECT 1 FROM block_properties sv
                              WHERE sv.block_id = b.id AND sv.key = 'saved_view')
@@ -286,11 +294,15 @@ async fn plan(
     )
     .fetch_all(&mut ***tx)
     .await?;
-    let texts_before = tx.texts_before();
+    let (texts_before, texts_moved) = (tx.texts_before(), tx.texts_moved());
     let changed: Vec<_> = blocks
         .into_iter()
         .filter_map(|block| {
-            let (before, now) = tagging.before_and_now(&block, texts_before.get(&block.id));
+            let (before, now) = tagging.before_and_now(
+                &block,
+                texts_before.get(&block.id),
+                texts_moved.get(&block.id),
+            );
             (!now.is_subset(&before)).then_some((block, before, now))
         })
         .collect();

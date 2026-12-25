@@ -6,6 +6,10 @@
 use std::collections::BTreeMap;
 
 use super::prelude::*;
+use agaric_lib::commands::meeting_attachments::{
+    AddMeetingRequest, MeetingLink, MeetingTarget, add_meeting_inner,
+};
+use agaric_lib::commands::pages::create_page_from_source_inner;
 use agaric_store::op::{
     OpRef, PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields,
 };
@@ -228,7 +232,7 @@ impl Fixture {
                 .bind(content)
                 .fetch_one(&self.pool)
                 .await
-                .unwrap();
+                .unwrap_or_else(|err| panic!("{content}: {err}"));
         BlockId::from_trusted(&id)
     }
 
@@ -644,6 +648,7 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
     let appended = f.found(&f.inline("appended")).await;
     assert_eq!(f.stage(&appended).await, some("draft"));
 
+    // A tag the split's, or the merge's, own text brings.
     let split = f.block("left right").await;
     let right = BlockId::new();
     f.refs(split_block_inner(
@@ -660,14 +665,15 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
     ))
     .await;
     assert_eq!(f.stage(&right).await, some("draft"));
+    let plain = f.block("plain").await;
     f.refs(merge_blocks_inner(
         pool,
         DEV,
         mat,
         MergeBlocksRequest {
-            block_id: right,
+            block_id: plain,
             into_id: split.clone(),
-            merged_text: f.inline("left right"),
+            merged_text: f.inline("left plain"),
             base_text: None,
         },
     ))
@@ -727,6 +733,146 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
         .await
         .unwrap();
     assert_eq!(f.stage(&drafted).await, some("draft"));
+    let left = f.block("left").await;
+    agaric_engine::draft::save_draft(pool, DEV, left.as_str(), &f.inline("left"), None)
+        .await
+        .unwrap();
+    flush_all_drafts_inner(pool, DEV, mat).await.unwrap();
+    assert_eq!(f.stage(&left).await, some("draft"));
+}
+
+/// A page that is made gives its blocks, and its title, their tags' defaults.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_page_made_gives_the_default_7857() {
+    let f = fixture().await;
+    let (pool, mat) = (&f.pool, &f.mat);
+    let titled = f.page(&f.inline("Titled")).await;
+    assert_eq!(f.stage(&titled).await, some("draft"));
+
+    let source = "# Written\n\n- from a file #book\n".to_owned();
+    f.refs(create_page_from_source_inner(
+        pool,
+        DEV,
+        mat,
+        &f.space,
+        "Written",
+        source,
+        vec![None; 4],
+    ))
+    .await;
+    let written = f.found(&f.inline("from a file")).await;
+    assert_eq!(f.stage(&written).await, some("draft"));
+
+    let date = |day| chrono::NaiveDate::from_ymd_opt(2031, 3, day).unwrap();
+    f.refs(capture_to_journal_inner(
+        pool,
+        DEV,
+        mat,
+        &f.space,
+        date(14),
+        "- told an agent #book",
+    ))
+    .await;
+    let told = f.found(&f.inline("told an agent")).await;
+    assert_eq!(f.stage(&told).await, some("draft"));
+
+    let template = f.page("Day").await;
+    f.set(&template, "journal-template", text("true"))
+        .await
+        .unwrap();
+    let kept = append_child(pool, mat, &template, &f.inline("read <% page title %>")).await;
+    assert_eq!(
+        f.stage(&kept).await,
+        None,
+        "the journal template's own block"
+    );
+    f.refs(journal_for_date_inner(pool, DEV, mat, date(15), &f.space))
+        .await;
+    let day: String = sqlx::query_scalar(
+        "SELECT b.id FROM blocks b JOIN blocks p ON p.id = b.page_id \
+         WHERE p.content = '2031-03-15' AND b.block_type = 'content'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        f.stage(&BlockId::from_trusted(&day)).await,
+        some("draft"),
+        "the day's copy of the template"
+    );
+
+    let meeting = f.tag("meeting").await;
+    f.gives(&meeting, &["stage"], r#"{"stage":"final"}"#).await;
+    let request = AddMeetingRequest {
+        space_id: f.space.clone(),
+        target: MeetingTarget::New {
+            title: "Design review".into(),
+            date: date(16),
+            template_id: None,
+            link: MeetingLink::Block(f.page.clone()),
+        },
+        audio: None,
+        transcript: None,
+        summary: None,
+    };
+    let made = add_meeting_inner(pool, DEV, mat, f.dir.path(), request)
+        .await
+        .unwrap();
+    settle(mat).await;
+    assert_eq!(f.stage(&made.page_id).await, some("final"));
+}
+
+/// Text that a split or a merge moves brings its tags along: they are not new
+/// to it, so the value left behind, or gone, is not replaced by the default.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_moved_by_a_split_or_a_merge_gives_no_default_7857() {
+    let f = fixture().await;
+    let (pool, mat) = (&f.pool, &f.mat);
+    let held = f.block(&f.inline("Dune")).await;
+    f.set(&held, "stage", text("final")).await.unwrap();
+    let below = BlockId::new();
+    f.refs(split_block_inner(
+        pool,
+        DEV,
+        mat,
+        SplitBlockRequest {
+            block_id: held.clone(),
+            new_block_id: below.clone(),
+            before: String::new(),
+            after: f.inline("Dune"),
+            base_text: None,
+        },
+    ))
+    .await;
+    assert_eq!(f.stage(&held).await, some("final"));
+    assert_eq!(f.stage(&below).await, None, "the tag moved here");
+
+    let above = f.block("above").await;
+    f.refs(merge_blocks_inner(
+        pool,
+        DEV,
+        mat,
+        MergeBlocksRequest {
+            block_id: below,
+            into_id: above.clone(),
+            merged_text: f.inline("above Dune"),
+            base_text: None,
+        },
+    ))
+    .await;
+    assert_eq!(f.stage(&above).await, None);
+}
+
+/// `Book` is the parent of `book/novel`, as tag names compare.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_parent_is_found_whatever_its_case_7857() {
+    let f = fixture().await;
+    let film = f.tag("Film").await;
+    f.gives(&film, &["stage"], r#"{"stage":"final"}"#).await;
+    let short = f.tag("film/short").await;
+    let block = f.block("Night").await;
+    f.attach(&block, &short).await;
+    assert_eq!(f.stage(&block).await, some("final"));
 }
 
 /// A duplicate is the block as it is: one whose value was taken off has a copy

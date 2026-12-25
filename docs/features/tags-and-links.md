@@ -53,7 +53,10 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A date can be *Day tagged*, the day the block gets the tag; properties that hold pages or several values take no default.
   A nested tag gives its own defaults first, then its parents'.
   A value the block holds stays, blocks already tagged stay as they are (*Set on tagged blocks* is for those), and nothing is written by sync, import, duplicating, on template pages or on a block that only inherits the tag.
+  Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
+  Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
   A default that no longer fits its property, such as a removed option, is left out.
+  When you tag one block on two devices while they are apart, the later write of the key stands, so a default can replace a value typed on the other device.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.

@@ -298,8 +298,9 @@ No event names the blocks: the change feed refreshes the views.
 **Defaults of a tag (#7857).**
 A tag block's `tag_defaults` is a JSON object: under each user key, the text a property line would write (`validate_tag_defaults`); `today` under a date key is the device's day at the write.
 A command that can tag a block commits through `commit_with_tag_defaults` (`src-tauri/src/commands/tag_defaults.rs`): from the ops of its transaction and the texts it replaced it works out the tags each block gained, and appends one ordinary `SetProperty` per key such a tag, or one it nests under, both lists in `tag_properties` and gives a default for, where the block holds no value.
-The op is in the command's own transaction and op refs, so one `undo_ops` reverts the tag and the value, and two devices that tag one block apart merge two writes of one key as any others.
-Import, sync, undo, restore, duplicate, repair and the boot flush of drafts commit without it.
+The op is in the command's own transaction and op refs, so one `undo_ops` reverts the tag and the value, and two devices that tag one block apart merge two writes of one key as any others: the later one stands, be it the default or a value typed on the other device.
+A tag in the text a split or a merge moves is not gained (`note_text_moved`).
+Import, sync, undo, a restore from the Trash, duplicate, repair and boot's draft recovery write none.
 The command's answer does not name the values, so the change feed's event lists the blocks in `defaults_given` and the frontend reads their properties again.
 
 **A tag's page (#6755).**

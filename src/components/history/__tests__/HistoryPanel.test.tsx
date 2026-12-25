@@ -711,7 +711,7 @@ describe('HistoryPanel', () => {
   // preserves this contract — the in-panel flow is the new primary path.
   // ===========================================================================
   describe(' restore Undo round-trip (in-panel flow)', () => {
-    it('attaches an Undo action to the success toast that re-applies the snapshot', async () => {
+    it('attaches an Undo action to the success toast that reverses every op of the restore', async () => {
       const user = userEvent.setup()
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'Old content' })],
@@ -719,7 +719,6 @@ describe('HistoryPanel', () => {
         has_more: false,
         total_count: null,
       }
-      let editBlockCallCount = 0
       setupInvokeRouter({
         get_block_history: () => page,
         get_block: () => ({
@@ -727,10 +726,17 @@ describe('HistoryPanel', () => {
           block_type: 'content',
           content: 'CURRENT TEXT',
         }),
-        edit_block: () => {
-          editBlockCallCount++
-          return { id: 'BLOCK001', block_type: 'content', content: 'whatever' }
-        },
+        // The text, and the default a tag in it brought.
+        edit_block: () => ({
+          id: 'BLOCK001',
+          block_type: 'content',
+          content: 'whatever',
+          op_refs: [
+            { device_id: 'D', seq: 7 },
+            { device_id: 'D', seq: 8 },
+          ],
+        }),
+        undo_ops: () => [],
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })
@@ -752,19 +758,16 @@ describe('HistoryPanel', () => {
         undoOnClick = opts?.action?.onClick
       })
 
-      // Fire the Undo action — the previously-captured snapshot is re-applied.
       undoOnClick?.()
 
       await waitFor(() => {
-        expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
-          blockId: 'BLOCK001',
-          toText: 'CURRENT TEXT',
-          baseText: null,
+        expect(mockedInvoke).toHaveBeenCalledWith('undo_ops', {
+          ops: [
+            { device_id: 'D', seq: 8 },
+            { device_id: 'D', seq: 7 },
+          ],
         })
       })
-
-      // Expect at least 2 edit_block calls — original restore + undo.
-      expect(editBlockCallCount).toBeGreaterThanOrEqual(2)
 
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith('Restore undone')
@@ -792,6 +795,7 @@ describe('HistoryPanel', () => {
           // these refs into the undo store (ref-addressed undo entry).
           op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
         }),
+        undo_ops: () => [],
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })
@@ -937,8 +941,7 @@ describe('HistoryPanel', () => {
         expect(undoOnClick).toBeDefined()
       })
 
-      // Re-seed stale undo state between restore and its toast-Undo so the
-      // second raw editBlock is verified to reset it too.
+      // Stale undo state between the restore and its Undo, which bypasses the stack.
       useUndoStore.setState({
         pages: new Map([
           [
@@ -959,8 +962,7 @@ describe('HistoryPanel', () => {
       })
       await waitFor(() => {
         expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
-          // See above: the toast-Undo edit is itself ref-addressed.
-          undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
+          undoStack: [],
           redoStack: [],
           redoGroupSizes: [],
         })

@@ -326,6 +326,8 @@ pub struct CommandTx {
     undispatched: Vec<agaric_store::op_log::OpRecord>,
     /// See [`note_text_before`](Self::note_text_before).
     texts_before: HashMap<String, String>,
+    /// See [`note_text_moved`](Self::note_text_moved).
+    texts_moved: HashMap<String, String>,
     /// See [`note_left_out`](Self::note_left_out).
     left_out: Vec<agaric_engine::materializer::LeftOutValue>,
     /// Set to `true` the instant `self.inner.commit()` returns `Ok` inside
@@ -386,6 +388,7 @@ impl CommandTx {
             pending: Vec::new(),
             undispatched: Vec::new(),
             texts_before: HashMap::new(),
+            texts_moved: HashMap::new(),
             left_out: Vec::new(),
             committed: false,
             label,
@@ -508,6 +511,19 @@ impl CommandTx {
     /// ([`note_text_before`](Self::note_text_before)).
     pub fn texts_before(&self) -> &HashMap<String, String> {
         &self.texts_before
+    }
+
+    /// `block_id` takes text from a block that held `text`, as a split's and a
+    /// merge's does: a tag in it is not one this transaction gave.
+    pub fn note_text_moved(&mut self, block_id: &str, text: Option<&str>) {
+        self.texts_moved
+            .insert(block_id.to_owned(), text.unwrap_or_default().to_owned());
+    }
+
+    /// Each block that took text from another, with what that one held
+    /// ([`note_text_moved`](Self::note_text_moved)).
+    pub fn texts_moved(&self) -> &HashMap<String, String> {
+        &self.texts_moved
     }
 
     /// The op records queued for the post-commit dispatch, in order.

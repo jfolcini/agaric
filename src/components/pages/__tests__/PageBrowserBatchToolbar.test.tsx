@@ -441,7 +441,15 @@ describe('PageBrowserBatchToolbar', () => {
     // list_all_tags_in_space → tag rows; add_tags_by_ids → count
     stubInvoke({
       list_all_tags_in_space: () => tagRows,
-      add_tags_by_ids: () => ({ tagged: 2, op_refs: [] }),
+      // The tag, and the default it gave.
+      add_tags_by_ids: () => ({
+        tagged: 2,
+        op_refs: [
+          { device_id: 'D', seq: 1 },
+          { device_id: 'D', seq: 2 },
+        ],
+      }),
+      undo_ops: () => [],
     })
     const { onClearSelection, onMutated } = renderToolbar()
 
@@ -469,7 +477,17 @@ describe('PageBrowserBatchToolbar', () => {
     })
     expect(onClearSelection).toHaveBeenCalledTimes(1)
     expect(onMutated).toHaveBeenCalledTimes(1)
-    expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.tagged', { count: 2 }))
+    const [message, options] = mockedToastSuccess.mock.lastCall ?? []
+    expect(message).toBe(t('pageBrowser.batch.tagged', { count: 2 }))
+    const { action } = options as unknown as { action: { onClick: () => void } }
+    action.onClick()
+    await waitFor(() => expect(onMutated).toHaveBeenCalledTimes(2))
+    expect(mockedInvoke).toHaveBeenCalledWith('undo_ops', {
+      ops: [
+        { device_id: 'D', seq: 2 },
+        { device_id: 'D', seq: 1 },
+      ],
+    })
   })
 
   it('Move to space lists target spaces (excluding current) and fires move_blocks_to_space', async () => {

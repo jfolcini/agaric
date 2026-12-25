@@ -1329,6 +1329,15 @@ async fn a_tag_an_agent_gives_brings_its_default_7857() {
     .expect("append_block");
     let appended = appended["id"].as_str().expect("the block's id").to_owned();
     assert_eq!(stage(appended).await.as_deref(), Some("draft"));
+
+    let edited = mk_in_space_content_block(&pool, &mat, &space, "e").await;
+    call(
+        "update_block_content",
+        json!({ "block_id": edited.id, "content": format!("e #[{tag}]"), "space_id": space }),
+    )
+    .await
+    .expect("update_block_content");
+    assert_eq!(stage(edited.id.to_string()).await.as_deref(), Some("draft"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

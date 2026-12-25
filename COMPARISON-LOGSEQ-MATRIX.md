@@ -320,7 +320,7 @@ A judgment, not a count: each product is scored 1 to 10 per category on what it 
 | Page management | 9 | 9 | 9 | Names made on two devices settle after a sync |
 | Editor formatting | 8 | 8 | 9 | Page mode is opt-in and capped |
 | Linking system | 10 | 9 | 7 | No inline reference content, embeds that change only text and a task's checkbox, a `[[` picker without blocks |
-| Properties | 6 | 10 | 9 | No defaults or display control; a list two devices edit before they sync keeps one device's whole |
+| Properties | 6 | 10 | 9 | Defaults on a tag only, no display control; a list two devices edit before they sync keeps one device's whole |
 | Tags | 8 | 10 | 8 | Suggested keys with defaults, not classes: no `Extends`; one table per tag, where Logseq has filtered, grouped and saved views |
 | Query system | 9 | 9 | 8 | A board, picked columns, editable table cells, text queries and synced views; no Datalog, and no negated group or property comparison in the text |
 | Task management | 7 | 8 | 8 | Fixed states, no time tracking |

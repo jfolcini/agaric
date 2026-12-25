@@ -774,7 +774,7 @@ export function refInclusiveTags(blockId: string): Set<string> {
 }
 
 /** `TAG_REF_RE` — `#[ULID]` (`src-tauri/agaric-store/src/cache/mod.rs`). */
-const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
+export const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
 
 /**
  * `validate_content_refs_in_space`: refuse a write of `content` into a

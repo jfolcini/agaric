@@ -1,7 +1,7 @@
 //! Enter inside a block's text and a merge into the block above, each as one
 //! transaction of the ops the single commands append.
 
-use agaric_engine::block_ops::create_block_in_tx;
+use agaric_engine::block_ops::{create_block_in_tx, fetch_live_block_in_tx};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tracing::instrument;
@@ -82,6 +82,8 @@ pub async fn split_block_inner(
     let placement = live_placement(&mut tx, &block_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("block '{block_id}' (not found or deleted)")))?;
+    let source = fetch_live_block_in_tx(&mut tx, &block_id).await?;
+    tx.note_text_moved(request.new_block_id.as_str(), source.content.as_deref());
     let (created, create_op) = create_block_in_tx(
         &mut tx,
         state,
@@ -142,6 +144,11 @@ pub async fn merge_blocks_inner(
     let mut tx = CommandTx::begin_immediate(pool, "merge_blocks").await?;
     tx.arm_engine_rollback(state);
 
+    let source = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .flatten();
+    tx.note_text_moved(request.into_id.as_str(), source.as_deref());
     let block = edit_block_in_tx(
         &mut tx,
         state,

@@ -236,5 +236,5 @@ export function dispatch(cmd: string, args: unknown): unknown {
     logger.warn('TauriMock', 'unhandled command', { command: cmd })
     return null
   }
-  return withTagDefaults(cmd, () => handler(args))
+  return withTagDefaults(cmd, args, () => handler(args))
 }
