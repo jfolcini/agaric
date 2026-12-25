@@ -809,6 +809,7 @@ describe('AdvancedQueryView', () => {
       await set('kind', { value_text: 'book' })
       await set('rating', { value_num: rating })
       if (author) await set('author', { value_text: author })
+      return id
     }
     const book: FilterPrimitive = {
       type: 'HasProperty',
@@ -880,6 +881,25 @@ describe('AdvancedQueryView', () => {
       expect(screen.queryByText('Emma')).not.toBeInTheDocument()
       await user.click(remove)
       expect(await screen.findByText('Emma')).toBeInTheDocument()
+    })
+
+    it('shows a row that came while a cell was edited with its properties', async () => {
+      const user = userEvent.setup()
+      useAdvancedQueryStore.getState().setView(SPACE, 'table')
+      render(<AdvancedQueryView />)
+      await user.click(await screen.findByRole('button', { name: 'Edit Rating: 3' }))
+      await add('Ubik', 4, 'Dick')
+      // The cell's write reads the results again, and the next cell is open by then.
+      await user.clear(screen.getByRole('spinbutton'))
+      await user.type(screen.getByRole('spinbutton'), '2')
+      await user.click(screen.getByRole('button', { name: 'Edit Rating: 5' }))
+      await screen.findByText('3 matching blocks')
+      await screen.findByRole('button', { name: 'Edit Rating: 2' })
+      expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
+
+      await user.keyboard('{Escape}')
+      expect(screen.getByText('Ubik')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Edit Author: Dick' })).toBeInTheDocument()
     })
 
     it('takes a hidden column out of the sort, and leaves the rest of it', async () => {
